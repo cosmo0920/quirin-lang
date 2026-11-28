@@ -24,6 +24,13 @@
 //! and a re-publication of it already refuse or are accused (each requires a
 //! live, unmarked identity).
 //!
+//! Now a `Borrowed` actual whose binding may denote a forget-marked identity
+//! refuses with the `forget-marked-use` reason, naming the clause's callee
+//! and line, at the use's line: the six shapes are `Unknown`, and
+//! `MEMBER_ACTUAL` and `REPUBLISHED` gain the reason beside their
+//! `UnknownAlias`. Nothing is accused, and a fresh acquisition (rebound, or a
+//! loop generation) stays `Safe`.
+//!
 //! The rows are the caller's status, its leak count and its other leaves.
 //! Every `Unsafe` is provisional, over the synthetic trusted fixture
 //! contracts; no row here claims that the drain released anything.
@@ -175,27 +182,44 @@ fn analysed(body: &str) -> Row {
     (status, leaks, leaves)
 }
 
-/// The pinned rows, by shape.
+/// The refusal of the borrowed actual `place` after the drain at `line`.
+fn refused(place: &str, line: usize) -> String {
+    format!(
+        "borrowed actual `{place}` of `q_use` may denote an object the ElementsReleased clause \
+         of `drain` at line {line} released (forget-marked-use)"
+    )
+}
+
+/// The pinned rows, by shape. The base row is in the comment where it
+/// differs.
 fn expected(shape: &str) -> (AnalysisStatus, usize, Vec<String>) {
     use AnalysisStatus::{Safe, Unknown, Unsafe};
     let alias = |name: &str| format!("UnknownAlias {{ variable: \"{name}\" }}");
     let (status, leaks, leaves): (AnalysisStatus, usize, Vec<String>) = match shape {
-        "BOTH_ARMS_USE_AFTER" => (Safe, 0, vec![]),
-        "STRAIGHT_USE_AFTER" => (Safe, 0, vec![]),
+        // Base: Safe.
+        "BOTH_ARMS_USE_AFTER" => (Unknown, 0, vec![refused("x", 24)]),
+        // Base: Safe.
+        "STRAIGHT_USE_AFTER" => (Unknown, 0, vec![refused("x", 22)]),
         "MEMBER_READ" => (Unknown, 0, vec![alias("x")]),
         "MEMBER_STORE" => (Unknown, 0, vec![alias("x")]),
-        "MEMBER_ACTUAL" => (Unknown, 0, vec![alias("x")]),
+        // Base: the `UnknownAlias` alone.
+        "MEMBER_ACTUAL" => (Unknown, 0, vec![alias("x"), refused("x->payload", 22)]),
         "ADDRESS_ACTUAL" => (Unknown, 0, vec![alias("x")]),
         "CONSUMED_ACTUAL" => (Unsafe, 0, vec![CUSTODY_CONFLICT.into()]),
         "RELEASED_ACTUAL" => (Unsafe, 0, vec![RELEASE_AFTER_ESCAPE.into()]),
-        "ALIAS_USE" => (Safe, 0, vec![]),
+        // Base: Safe.
+        "ALIAS_USE" => (Unknown, 0, vec![refused("y", 22)]),
         "RETURNED" => (Unsafe, 0, vec![CUSTODY_CONFLICT.into()]),
         "REACQUIRED" => (Safe, 0, vec![]),
         "LOOP_FRESH_GENERATION" => (Safe, 0, vec![]),
-        "REPUBLISHED" => (Unknown, 0, vec![alias("x")]),
-        "ONE_ARM_USE" => (Safe, 0, vec![]),
-        "ONE_ARM_DRAIN" => (Safe, 0, vec![]),
-        "LOOP_CARRIED_USE" => (Safe, 0, vec![]),
+        // Base: the `UnknownAlias` alone.
+        "REPUBLISHED" => (Unknown, 0, vec![alias("x"), refused("x", 22)]),
+        // Base: Safe.
+        "ONE_ARM_USE" => (Unknown, 0, vec![refused("x", 22)]),
+        // Base: Safe.
+        "ONE_ARM_DRAIN" => (Unknown, 0, vec![refused("x", 22)]),
+        // Base: Safe.
+        "LOOP_CARRIED_USE" => (Unknown, 0, vec![refused("x", 23)]),
         "USE_BEFORE" => (Safe, 0, vec![]),
         "NEVER_PUBLISHED" => (Safe, 0, vec![]),
         other => panic!("no pin for {other}"),

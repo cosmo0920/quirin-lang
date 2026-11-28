@@ -215,15 +215,21 @@ def atUse (pub1 pub2 drain1 drain2 reacquired : Bool) : St :=
 
 /-- `(first path publishes, second path publishes, first path drains, second
 path drains, re-acquired, marked at the use, refused)`, one row per fixture
-shape of `tests/cross_unit_elements_released/forget_marked_use.rs`. The Rust
-`tests/unit/legacy_forget_marked_use.rs` parses this table and checks it
-against the Rust transfer. -/
+shape of `tests/cross_unit_elements_released/forget_marked_use.rs` and
+`forget_published.rs`. The Rust `tests/unit/legacy_forget_marked_use.rs`
+parses this table and checks it against the Rust transfer. -/
 def vectors : List (Bool × Bool × Bool × Bool × Bool × Bool × Bool) := [
+  -- BOTH_ARMS_USE_AFTER, STRAIGHT_USE_AFTER, ALIAS_USE, ONE_ARM_USE
   (true, true, true, true, false, true, true),
+  -- ONE_ARM_DRAIN
   (true, true, false, true, false, true, true),
+  -- USE_BEFORE
   (true, true, false, false, false, false, false),
+  -- NEVER_PUBLISHED
   (false, false, true, true, false, false, false),
+  -- REACQUIRED, LOOP_FRESH_GENERATION
   (true, true, true, true, true, false, false),
+  -- USE_AFTER (forget_published.rs: published on one arm)
   (true, false, true, true, false, true, true)
 ]
 

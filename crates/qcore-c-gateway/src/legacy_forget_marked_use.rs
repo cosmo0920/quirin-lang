@@ -105,9 +105,6 @@ pub(super) fn rename(state: &mut AbstractState, from: usize, into: usize) {
     }
 }
 
-/// Probe commit only: the census runs, the refusal does not.
-const REFUSAL: bool = false;
-
 /// The reason's stable token.
 pub(crate) const FORGET_MARKED_USE: &str = "forget-marked-use";
 
@@ -225,9 +222,8 @@ pub(super) fn refuse_uses(
 ) {
     let found = uses(cfg, incoming, owners);
     record_census(cfg, incoming, &found);
-    if !REFUSAL
-        || !crate::gateway_rules::enabled(super::container_publication::element_release::RULE)
-    {
+    // With rule 43 off no forget runs, so nothing is marked; checked anyway.
+    if !crate::gateway_rules::enabled(super::container_publication::element_release::RULE) {
         return;
     }
     for found in found {
