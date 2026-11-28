@@ -272,6 +272,7 @@ import QCore.LiteralTailActual
 import QCore.LocalCondition
 import QCore.LocalSourceBindings
 import QCore.LocalTypedAtoms
+import QCore.LogArgumentOrder
 import QCore.LoggerEffects
 import QCore.LogicalAndOperand
 import QCore.LookupRestrictedReuse

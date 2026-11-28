@@ -35,6 +35,11 @@ use crate::typed_source_nodes::{self, NodeAdmission};
 // the importer's private statement and path types.
 #[path = "typed_source_control.rs"]
 pub mod control;
+
+// Card FB-LEDGER-LOG-ARGUMENT-ORDER (rule 92): the opt-in operand-ordering
+// reading of a call's argument list.
+#[path = "typed_source_ordering.rs"]
+pub mod ordering;
 pub use control::{CONTROL_TABLE, ControlAdmission, ControlFacts};
 
 /// Default declarative acceptance rules used by the legacy typed-path importer.
@@ -432,6 +437,26 @@ pub fn import_source_functions_admitting_control(
     admission: &NodeAdmission,
     control: &ControlAdmission,
 ) -> Result<Vec<SourceResult>, String> {
+    import_with_getters(
+        unit,
+        source_revision,
+        functions,
+        profile,
+        (admission, control),
+        None,
+    )
+}
+
+// The shared importer; `bodies` is `Some` only for a consumer that asks for
+// the ordering reading (rule 92, `ordering`).
+fn import_with_getters(
+    unit: &C11TranslationUnit<'_>,
+    source_revision: &str,
+    functions: &[&str],
+    profile: &SourceImportProfile<'_>,
+    (admission, control): (&NodeAdmission, &ControlAdmission),
+    bodies: Option<&[&C11TranslationUnit<'_>]>,
+) -> Result<Vec<SourceResult>, String> {
     admission.validate()?;
     control.validate()?;
     // Card CG30-DIALECTS-FLAGS-TYPES (rule 11y): the unit's own target
@@ -488,6 +513,9 @@ pub fn import_source_functions_admitting_control(
                 normalize_result_type(&mut ast, &source, unit)?;
                 let constants = enum_constants(&ast, &source, unit)?;
                 let arrays = array_types(&ast, &source, unit)?;
+                let getters = bodies.map_or_else(Default::default, |bodies| {
+                    ordering::prove_getters(&source, unit, bodies, &[&ast])
+                });
                 derive(
                     &ast,
                     function,
@@ -495,7 +523,7 @@ pub fn import_source_functions_admitting_control(
                     &fields,
                     &constants,
                     &arrays,
-                    (profile, admission, control),
+                    (profile, admission, control, getters),
                 )
             });
             match result {
@@ -1303,6 +1331,9 @@ struct Path {
     /// skipped until its target takes it; every scope it leaves ends its
     /// locals on the way.
     jump: Option<control::Jump>,
+    /// Rule 92's ordering reading: the getters proved read-only (empty for
+    /// every other consumer).
+    getters: std::rc::Rc<ordering::ReadOnlyGetters>,
 }
 
 impl Path {
@@ -1421,7 +1452,7 @@ impl Path {
         signature: &str,
         arguments: &[Expr],
     ) -> Result<SourceValue, String> {
-        reject_unsequenced(&arguments.iter().collect::<Vec<_>>())?;
+        ordering::check_call_arguments(arguments, &self.getters)?;
         let arguments = arguments
             .iter()
             .map(|arg| self.evaluate(arg))
@@ -2027,7 +2058,12 @@ fn derive(
     fields: &BTreeMap<(String, String), String>,
     constants: &BTreeMap<String, SourceValue>,
     arrays: &BTreeSet<String>,
-    (profile, admission, control): (&SourceImportProfile<'_>, &NodeAdmission, &ControlAdmission),
+    (profile, admission, control, getters): (
+        &SourceImportProfile<'_>,
+        &NodeAdmission,
+        &ControlAdmission,
+        ordering::ReadOnlyGetters,
+    ),
 ) -> Result<SourceSummary, String> {
     let expected_signature = profile
         .signature_constraints
@@ -2078,6 +2114,7 @@ fn derive(
     };
     let mut path = Path {
         next_local: parameters.len(),
+        getters: std::rc::Rc::new(getters),
         ..Path::default()
     };
     for (index, parameter) in parameters.iter().enumerate() {
