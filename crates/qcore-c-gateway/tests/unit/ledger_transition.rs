@@ -718,6 +718,10 @@ fn decision_vectors() {
     );
 }
 
+/// Card FB-LEDGER-LOG-ARGUMENT-ORDER: the real log argument lists.
+#[path = "ledger_log_order.rs"]
+mod log_order;
+
 // ---------------------------------------------------------------------------
 // FB-LEDGER-MEM-BUF-LIMIT-BOUND: the pause/resume shapes of `mem_buf_limit`.
 // ---------------------------------------------------------------------------
