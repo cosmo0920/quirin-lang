@@ -50,6 +50,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "call_once",
+      "module": "libc/threads.qv",
+      "contract_sha256": "14b9c4f109f41277d4179e42f84a97ed527384d6bfaabd56c4e01056ed7ee04f",
+      "pinned_at": "2026-11-28T19:49:46Z"
+    },
+    {
       "function": "calloc",
       "module": "libc/memory.qv",
       "contract_sha256": "beb03c3611449ac83f20c1ebeffcdcc66adadc385fe9e8cb28b37f9ab2c95fa1",
