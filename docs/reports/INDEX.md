@@ -638,6 +638,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fluent-bit-moving-revisions](archive/language-and-tooling/fluent-bit-moving-revisions/README.md) | Moving Fluent Bit revisions — 2026-09-07 |
 
+| [forget-mark-borrowed-use](forget-mark-borrowed-use/README.md) | FORGET-MARK-BORROWED-USE: a borrowed use of an object rule 43's forget withdrew refuses |
+
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
