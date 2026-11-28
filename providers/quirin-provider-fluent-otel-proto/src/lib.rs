@@ -26,6 +26,13 @@
 //! definition and prototype: a regenerated file holds the declarations whose
 //! sites changed (`contract-pin-mismatch`, Unknown).
 //!
+//! `fluent_otel_proto/wellformed.qv` (card
+//! **OTEL-PROTO-NULL-CONDITIONAL-READING**, gateway rule 93) is the crate's
+//! bounds view: `ensures normal wellformed_result();` on the four
+//! export-request `__unpack` functions, the protobuf-c unpack postcondition
+//! the null property reads as a well-formed mark. Written by hand, pinned in
+//! `bounds-contracts.lock`.
+//!
 //! [`IDENTITY`] is the crate's protocol identity on the vendored basis
 //! (opentelemetry-proto v1.10.0): the pinned opentelemetry-proto commit and
 //! `.proto` digests, and the digest of every compiled `.pb-c.c`/`.pb-c.h`
@@ -53,6 +60,12 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_otel_proto/runtime.qv",
         include_str!("../contracts/fluent_otel_proto/runtime.qv"),
+    ),
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING: the bounds view's module,
+    // the four unpacks' `wellformed_result` (null property only).
+    (
+        "fluent_otel_proto/wellformed.qv",
+        include_str!("../contracts/fluent_otel_proto/wellformed.qv"),
     ),
 ];
 
@@ -247,6 +260,41 @@ mod tests {
                 .collect();
             assert_eq!(declared, array(id, "\"declared\": {", key), "{module}");
         }
+    }
+
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the bounds module states
+    /// `wellformed_result()` on exactly the `__unpack` functions
+    /// `generated.qv` declares, with their prototypes, and nothing else.
+    #[test]
+    fn the_wellformed_results_are_exactly_the_unpacks() {
+        let prototypes = |module: &str| -> Vec<String> {
+            contract(module)
+                .unwrap()
+                .lines()
+                .filter(|l| l.starts_with("extern fn ") && l.contains("__unpack("))
+                .map(str::to_owned)
+                .collect()
+        };
+        let unpacks = prototypes("fluent_otel_proto/generated.qv");
+        assert_eq!(unpacks.len(), 4);
+        let module = contract("fluent_otel_proto/wellformed.qv").unwrap();
+        let declared: Vec<String> = module
+            .lines()
+            .filter(|l| l.starts_with("extern fn "))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(declared, unpacks);
+        assert_eq!(
+            module
+                .matches("    ensures normal wellformed_result();")
+                .count(),
+            4
+        );
+        assert_eq!(
+            module.matches("    requires bounds_contract_v1;").count(),
+            4
+        );
+        assert!(!module.contains("resource_"));
     }
 
     /// A stale identity is refused: a changed commit, a changed, missing or

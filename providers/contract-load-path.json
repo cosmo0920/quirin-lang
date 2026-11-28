@@ -811,14 +811,17 @@
       "dependencies": [],
       "modules": [
         "fluent_otel_proto/generated.qv",
-        "fluent_otel_proto/runtime.qv"
+        "fluent_otel_proto/runtime.qv",
+        "fluent_otel_proto/wellformed.qv"
       ],
       "published": {},
       "resource_view": [
         "fluent_otel_proto/generated.qv",
         "fluent_otel_proto/runtime.qv"
       ],
-      "bounds_view": [],
+      "bounds_view": [
+        "fluent_otel_proto/wellformed.qv"
+      ],
       "outer_view": []
     },
     {

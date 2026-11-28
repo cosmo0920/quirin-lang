@@ -335,6 +335,7 @@ import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion
 import QCore.NeutralPrefixPreservation
 import QCore.NoBuildScope
+import QCore.NullConditional
 import QCore.NullDeref
 import QCore.NullDerefGrade
 import QCore.NullJoinDischarge

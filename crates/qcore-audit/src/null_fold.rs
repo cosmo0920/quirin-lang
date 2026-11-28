@@ -560,6 +560,83 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
             changed.insert(row_at);
         }
     }
+    // ---- Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): an external
+    // definition's kept `quant wellformed` clause at a caller in another
+    // unit. Marks do not travel, so the actual never discharges it: the
+    // caller gains a candidate check (from every defining unit, ambiguous or
+    // not).
+    let mut wellformed_homes: BTreeMap<(String, u64), (BTreeSet<usize>, String)> = BTreeMap::new();
+    for (name, defined) in &definitions {
+        for (unit, definition) in defined {
+            if definition["external"] != true {
+                continue;
+            }
+            for pair in definition["wellformed"].as_array().into_iter().flatten() {
+                let (Some(position), Some(text)) = (pair[0].as_u64(), pair[1].as_str()) else {
+                    continue;
+                };
+                let entry = wellformed_homes
+                    .entry((name.clone(), position))
+                    .or_insert_with(|| (BTreeSet::new(), text.to_owned()));
+                entry.0.insert(*unit);
+            }
+        }
+    }
+    let mut wellformed_checks = 0usize;
+    for (unit_index, unit) in evidence.iter().enumerate() {
+        if wellformed_homes.is_empty() {
+            break;
+        }
+        let library = unit["library"].as_str().unwrap_or("");
+        let file = unit["file"].as_str().unwrap_or("");
+        for call in unit["external_calls"].as_array().into_iter().flatten() {
+            let callee = call["callee"].as_str().unwrap_or("");
+            let position = call["position"].as_u64().unwrap_or(u64::MAX);
+            let Some((homes, text)) = wellformed_homes.get(&(callee.to_owned(), position)) else {
+                continue;
+            };
+            if homes.contains(&unit_index) {
+                continue;
+            }
+            let function = call["function"].as_str().unwrap_or("").to_owned();
+            let Some(&row_at) =
+                row_index.get(&(library.to_owned(), file.to_owned(), function.clone()))
+            else {
+                continue;
+            };
+            let row = &mut rows[row_at];
+            let next = row["null"]["checks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c["id"].as_u64())
+                .max()
+                .map_or(0, |m| m + 1);
+            let check = json!({
+                "id": next,
+                "kind": "call-precondition",
+                "line": call["line"],
+                "subject": format!(
+                    "{} at cross-unit inferred `{callee}` {text} (marks do not travel)",
+                    call["subject"].as_str().unwrap_or("?")
+                ),
+                "outcome": "candidate",
+                "sources": [format!("other:cross-unit wellformed `{callee}`")],
+                "origin": call["origin"],
+            });
+            if let Some(checks) = row["null"]["checks"].as_array_mut() {
+                checks.push(check);
+            }
+            add_dependencies(
+                row,
+                &BTreeSet::from([format!("cross-unit-wellformed:{callee}")]),
+                &premises,
+            );
+            wellformed_checks += 1;
+            travelled_rows.insert(row_at);
+            changed.insert(row_at);
+        }
+    }
     // ---- withdrawal: checks a withdrawn member or result proved.
     let mut demoted_checks = 0usize;
     for (index, row) in rows.iter_mut().enumerate() {
@@ -662,6 +739,11 @@ pub fn fold(rows: &mut [Value], evidence: &[Value], environment: &BoundsContract
         "rows_changed": changed.len(),
         "verdict_moves": moved,
     });
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING: present only when a check
+    // was added, so a run without one writes the section it wrote before.
+    if wellformed_checks > 0 {
+        section["travel"]["wellformed_checks_added"] = json!(wellformed_checks);
+    }
     // Card NULL-MEMBER-INVARIANT-SCOPE: present only when declared, so an
     // environment without them writes the section it wrote before.
     if stable_section.as_object().is_some_and(|o| !o.is_empty()) {
@@ -781,6 +863,43 @@ mod tests {
             1
         );
         assert_eq!(section["verdict_moves"]["Safe -> Unknown"], 1);
+    }
+
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a kept `quant
+    /// wellformed` clause of an external definition is a candidate at every
+    /// caller in another unit (a proved actual included: marks do not
+    /// travel), and the home unit's own callers gain nothing.
+    #[test]
+    fn a_wellformed_clause_at_a_cross_unit_caller_is_a_candidate() {
+        let mut rows = vec![
+            row(
+                "a.c",
+                "f",
+                json!([{"id": 0, "line": 2, "subject": "x", "outcome": "proved", "proofs": ["tested:1"]}]),
+                json!([]),
+                "Safe",
+            ),
+            row("b.c", "h", json!([]), json!([]), "Safe"),
+        ];
+        let evidence = vec![
+            json!({"library": "l", "file": "a.c", "member_stores": [], "definitions": [{"function": "f", "external": true, "parameters": 0, "inferred": [], "returns_non_null": false, "returns_null_on_a_path": false, "dependencies": []}],
+                   "external_calls": [{"function": "f", "callee": "g", "position": 0, "arguments": 1, "line": 5, "subject": "p", "outcome": "proved", "proofs": ["tested:4"]}]}),
+            json!({"library": "l", "file": "b.c", "member_stores": [],
+                   "external_calls": [{"function": "h", "callee": "g", "position": 0, "arguments": 1, "line": 9, "subject": "q", "outcome": "proved", "proofs": ["tested:8"]}],
+                   "definitions": [{"function": "g", "external": true, "parameters": 1, "inferred": [], "wellformed": [[0, "quant wellformed #m"]], "returns_non_null": false, "returns_null_on_a_path": false, "dependencies": []}]}),
+        ];
+        let section = fold(&mut rows, &evidence, &BoundsContracts::default());
+        assert_eq!(rows[0]["null"]["verdict"], "Unknown");
+        let added = &rows[0]["null"]["checks"][1];
+        assert_eq!(added["outcome"], "candidate");
+        assert!(
+            added["subject"]
+                .as_str()
+                .unwrap()
+                .contains("quant wellformed #m (marks do not travel)")
+        );
+        assert_eq!(rows[1]["null"]["verdict"], "Safe");
+        assert_eq!(section["travel"]["wellformed_checks_added"], 1);
     }
 
     #[test]

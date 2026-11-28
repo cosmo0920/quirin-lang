@@ -131,6 +131,7 @@ impl ViewDeclaration {
                     SourceContractClauseKind::QuantNullDeref => "quant null-deref".into(),
                     SourceContractClauseKind::QuantDeref => "quant deref".into(),
                     SourceContractClauseKind::QuantLive => "quant live".into(),
+                    SourceContractClauseKind::QuantWellformed => "quant wellformed".into(),
                     SourceContractClauseKind::QuantOuter => "quant".into(),
                     SourceContractClauseKind::QuantConditionBinding => "quant".into(),
                     SourceContractClauseKind::QuantConditionBlock { negated, .. } => {
