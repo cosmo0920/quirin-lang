@@ -15499,13 +15499,6 @@
    "recorded_by": "FB-LEDGER-MEM-BUF-LIMIT-BOUND"
   },
   {
-   "id": "FORGET-MARK-BORROWED-USE",
-   "title": "A borrowed use of an object rule 43's forget withdrew is neither refused nor reported",
-   "why": "Rule 43's text says a later unlink, release or use of an object withdrawn at an ElementsReleased clause refuses. FORGET-PUBLISHED-STALE-MARK's BOTH_ARMS_USE_AFTER fixture (x published on both arms, drain(q); q_use(x);) is Safe: the borrowed use of a forget-marked ESCAPED object (which the call may have released) is accepted with no diagnostic. The program's forget reads the must set, so this is the base's behaviour. DISCHARGE: decide whether a borrowed use of a forget-marked identity must refuse (or be reported as a possible use after release), with fixtures and a census.",
-   "source": "docs/reports/forget-published-stale-mark/README.md",
-   "recorded_by": "FORGET-PUBLISHED-STALE-MARK"
-  },
-  {
    "id": "OUT-SLOT-REWRITE-AFTER-OWN-TEST",
    "title": "A body that writes its out slot, tests it with a scalar and re-stores it has no summary",
    "why": "rdkafka_subscription.c rd_kafka_assignment and rd_kafka_subscription store the moved member into *partitions/*topics, then `if (!*partitions && !err) *partitions = rd_kafka_topic_partition_list_new(0);`. Rule 74l refuses the second store (owned result of resource API rd_kafka_topic_partition_list_new stored through *partitions without an out-parameter contract): no summary reads a slot the body itself first wrote, then tested together with a scalar, then re-stored. Measured at base 431700364 on the opt-in current route (docs/reports/out-slot-call-write-fresh-object/evidence/named-rows-base.txt). DISCHARGE: decide whether a slot the body writes on every path and re-stores only where it reads null may publish a W4 Out summary (the re-store owning the fresh list, the first store the moved member), with fixtures and Lean parity, or keep the refusal.",
