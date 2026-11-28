@@ -1,0 +1,80 @@
+{
+ "note": "K2-CALLER-NONZERO-PRECONDITION scoped card gate (compact summary of private/gate/gate.json)",
+ "raw_sha256": "2c0756bbda025848e67c0f51143d3ae48994e0ce6d207582996c9c722cd09bb8",
+ "base": "431700364f82ff8942aa6a9bd19f0c6bd389ea05",
+ "head": "bca765c9c8aa925619b81e65b39cf9564e1fce0f",
+ "ok": true,
+ "started": "20261128T113805Z",
+ "finished": "20261128T133007Z",
+ "steps": [
+  {
+   "name": "submodules",
+   "exit": 0,
+   "seconds": 0.1,
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "exit": 0,
+   "seconds": 7.1,
+   "counts": {}
+  },
+  {
+   "name": "clippy",
+   "exit": 0,
+   "seconds": 53.5,
+   "counts": {}
+  },
+  {
+   "name": "rust-suite",
+   "exit": 0,
+   "seconds": 6427.4,
+   "counts": {
+    "units": 728,
+    "passed": 10477,
+    "failed": 0,
+    "ignored": 24,
+    "measured": 0,
+    "filtered": 150,
+    "summaries": 773,
+    "packages": null,
+    "targets": null,
+    "summary": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a86965a26d598f628/private/gate/rust-suite/summary.json",
+    "ok": true
+   }
+  },
+  {
+   "name": "probe-reevaluation_probe",
+   "exit": 0,
+   "seconds": 0.2,
+   "counts": {}
+  },
+  {
+   "name": "probe-reevaluation_followup",
+   "exit": 0,
+   "seconds": 0.5,
+   "counts": {}
+  },
+  {
+   "name": "lean",
+   "exit": 0,
+   "seconds": 103.2,
+   "counts": {
+    "audits": 542
+   }
+  },
+  {
+   "name": "python",
+   "exit": 0,
+   "seconds": 130.1,
+   "counts": {
+    "tests": 834,
+    "skipped": 0,
+    "ok": true
+   }
+  }
+ ]
+}
