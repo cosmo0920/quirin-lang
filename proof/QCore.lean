@@ -260,6 +260,7 @@ import QCore.LaterDeclarator
 import QCore.LayoutExtents
 import QCore.LegacyCAnalyzer
 import QCore.LexicalClosureNestedAssignment
+import QCore.LibcCallbackPremise
 import QCore.LibcReadingPremises
 import QCore.LibcReadingSiteEvidence
 import QCore.LibcurlContractPlugin

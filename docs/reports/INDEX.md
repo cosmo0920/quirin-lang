@@ -779,6 +779,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [lexical-scalar-noop-alias-read](archive/gateway-and-clang/lexical-scalar-noop-alias-read/README.md) | LEXICAL-SCALAR-NOOP-ALIAS-READ |
 
+| [libc-callback-declarations](libc-callback-declarations/README.md) | LIBC-CALLBACK-DECLARATIONS: the callback-actual premise at the libc callees |
+
 | [libc-gap-declarations](archive/contracts-and-premises/libc-gap-declarations/README.md) | LIBC-GAP-DECLARATIONS |
 
 | [libc-reading-site-evidence](libc-reading-site-evidence/README.md) | Libc reading-site evidence v1 |
