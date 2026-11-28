@@ -571,9 +571,10 @@ fn the_pinned_log_argument_list_is_refused_before_the_ledger() {
         return;
     }
     // The pinned `flb_warn` arguments pass `flb_output_name(...)` beside the
-    // ledger reads; T has no ordering model for an opaque call among
-    // unsequenced operands, so the faithful bodies stay Unknown for the
-    // ledger property (follow-up FB-LEDGER-LOG-ARGUMENT-ORDER).
+    // ledger reads; T's base entry has no ordering model for an opaque call
+    // among unsequenced operands. Rule 92's ordered import reads the
+    // faithful bodies once the getter's body proves it read-only
+    // (FB-LEDGER-LOG-ARGUMENT-ORDER, `log_order`).
     const UNSEQUENCED: &str = "unsequenced call/read operands require an explicit ordering model";
     assert_eq!(
         import(
@@ -717,6 +718,10 @@ fn decision_vectors() {
         ]
     );
 }
+
+/// Card FB-LEDGER-LOG-ARGUMENT-ORDER: the real log argument lists.
+#[path = "ledger_log_order.rs"]
+mod log_order;
 
 // ---------------------------------------------------------------------------
 // FB-LEDGER-MEM-BUF-LIMIT-BOUND: the pause/resume shapes of `mem_buf_limit`.
@@ -1077,7 +1082,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
 
     /// One path as the reading sees it, in order.
     #[derive(Clone, Debug, PartialEq, Eq)]
-    enum Event {
+    pub(super) enum Event {
         /// The callee or field a guard compares, the literal it compares
         /// with (empty for a truth test), and whether it was taken.
         Guard(String, String, bool),
@@ -1181,13 +1186,13 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
         import_mbl(source, function).unwrap_or_else(|reason| panic!("{function}: {reason}"))
     }
 
-    fn paths(summary: &SourceSummary) -> Vec<Vec<Event>> {
+    pub(super) fn paths(summary: &SourceSummary) -> Vec<Vec<Event>> {
         summary.paths().iter().map(events).collect()
     }
 
     /// `in->storage_type` as `QCore.MemBufLimitBound.Store` names it.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    enum Store {
+    pub(super) enum Store {
         Mem,
         Memrb,
         Fs,
@@ -1202,12 +1207,12 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
         }
     }
 
-    type ProtectRow = (bool, bool, Store, bool, bool);
+    pub(super) type ProtectRow = (bool, bool, Store, bool, bool);
 
     /// One row per path of `flb_input_chunk_protect`: (storage overlimit,
     /// rate gate fired, store, memory overlimit, pauses). A test the path
     /// does not reach reads as the value `protect_vectors` fills in.
-    fn protect_rows(summary: &SourceSummary) -> Vec<ProtectRow> {
+    pub(super) fn protect_rows(summary: &SourceSummary) -> Vec<ProtectRow> {
         paths(summary)
             .iter()
             .map(|events| {
@@ -1230,7 +1235,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     }
 
     /// `QCore.MemBufLimitBound.protect_vectors`, row for row.
-    const PROTECT_VECTORS: [ProtectRow; 6] = [
+    pub(super) const PROTECT_VECTORS: [ProtectRow; 6] = [
         (true, false, Store::Mem, true, false),
         (false, true, Store::Mem, true, false),
         (false, false, Store::Fs, true, false),

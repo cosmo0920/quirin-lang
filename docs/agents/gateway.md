@@ -15704,18 +15704,50 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     Premises, stated and not proved: exclusive access to the ledger while the
     function runs (P-LEDGER-EXCLUSIVE), callees do not write the ledger
     (P-LEDGER-CALLEES), the supplied maximum is the ABI's (P-LEDGER-ABI), and
-    faithful Clang extraction (trust boundary 28). The pinned Fluent Bit
-    bodies themselves stay `Unknown` here: T refuses their `flb_warn`
-    argument list (an opaque `flb_output_name(...)` call beside unsequenced
-    reads) before rule 92 reads them, so the certified fixtures replace that
-    argument by a literal. `QCore.BacklogLedger` (`decide_vectors`,
+    faithful Clang extraction (trust boundary 28). **Amended by card
+    FB-LEDGER-LOG-ARGUMENT-ORDER** (`typed_source_ordering.rs`, three small
+    hooks in `typed_source.rs`, `import_ledger_functions`): rule 92 imports
+    through route T's **operand-ordering reading**, which only this consumer
+    asks for; every other T entry keeps the base refusal "unsequenced
+    call/read operands require an explicit ordering model". In one call's
+    argument list it admits operands that are side-effect-free reads or calls
+    to a **getter proved read-only from its body**: exactly one definition
+    across the caller's unit and the units the consumer supplies, with the
+    caller's signature, non-variadic, built only from `return`, `if` (no init
+    or condition variable), parameter references, integer and string
+    literals, member and subscript reads, value casts, `?:` and
+    non-assigning, non-dividing operators, with no `volatile` access, and
+    called with call-free arguments. No name list proves a getter. Such
+    operands leave memory unchanged, so each has the same value in every
+    evaluation order and T sequences them in AST order. The enclosing call
+    and the getter call stay ordinary opaque calls on the path (nothing is
+    elided or inlined), covered by the premises above (and
+    P-MBL-NO-REENTRY for the memory-buffer readings). Kept refused: an
+    operand with any other call (no body, two bodies, another signature, a
+    body that writes, increments, assigns, calls, declares, loops or reads
+    `volatile`), a getter call with a call among its arguments, and every
+    unsequenced pair outside a call's argument list. With `flb_output_name`'s
+    and `flb_input_name`'s bodies (`flb_output.c:1321-1328`,
+    `flb_input.c:1143-1150`), rule 92 reads the pinned `flb_warn` sites
+    whole (`flb_input_chunk.c:66-92`, `sb.c:262-290`, and `sb.c:228-238` as
+    its loop iteration) with the same transitions as the literal-argument
+    fixtures; `flb_input_chunk_protect` reads whole and verbatim (8 paths,
+    `protect_vectors` row for row), and `flb_input_chunk_set_limits` passes
+    its log arguments and stops at the 64-path bound (FB-MBL-PINNED-BODIES).
+    **Do not** prove a getter from its name or a contract, admit a getter
+    without its body, extend the reading to an operator's operands, or read
+    it as a claim about the enclosing call's effect.
+    `QCore.LogArgumentOrder` (`kind_vectors`, `readOnly_any_order`,
+    `writer_breaks_order`, `readOnlyBody_preserves`,
+    `call_operand_readOnly`). `QCore.BacklogLedger` (`decide_vectors`,
     `guarded_sub_does_not_wrap`, `guarded_add_does_not_wrap`,
     `bare_sub_wraps`, `append_preserves`, `remove_preserves`,
     `remove_underflow_clamp_unreachable`, `repeated_removal_is_a_no_op`,
     `residency_preserves`, `partial_fanout_preserves`, `rollback_restores`,
     `missing_discharge_breaks`, `doubled_discharge_breaks_or_clamps`,
     `wouldExceed_iff`, `batch_overshoot_bound`, `negative_magnitude`);
-    [report](../reports/fb-backlog-accounting/README.md).
+    [report](../reports/fb-backlog-accounting/README.md);
+    [amendment report](../reports/fb-ledger-log-argument-order/README.md).
 
 <a id="constraint-94"></a>
 
