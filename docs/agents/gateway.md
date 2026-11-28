@@ -915,6 +915,11 @@ effect marks that the settled exit would otherwise claim is decided from the
 settled states too (a witnessed leak, or the `Unknown` reason
 `mark-without-refusal`).
 
+Rule 6 is amended by [rule 43](#constraint-43) (card
+FORGET-PUBLISHED-STALE-MARK): rule 43's forget marks every may-published
+site, so it is monotone and its marks no longer depend on which arm reaches
+a drain first.
+
 <a id="constraint-7"></a>
 
 7. Leak diagnostics are **34** across the pinned 185-unit corpus
@@ -4436,6 +4441,51 @@ own anchor here.
     (`transfer_sound`, `a_reaching_call_poisons_a_bound_slot`,
     `bound_kept_only_when_excluded`, `the_old_reading_is_unsound`).
 
+    **Amendment (OUT-SLOT-CALL-WRITE-FRESH-OBJECT, user decision 2026-11-28
+    "launch OUT-SLOT-CALL-WRITE-FRESH-OBJECT"): (9) a call that releases a
+    clean fresh local does not reach caller memory through it.** At a call of
+    (8)'s frame, a position whose actual is the value of a **clean** local
+    does not reach when the call's own contract releases that position
+    (`Released`, `Consumed`; every matching applied call), and every other
+    position keeps (8)'s reading byte for byte
+    (`legacy_out_slot_fresh_object.rs`). A local is clean when the frame's own
+    flow proves that its object, and everything its members may designate,
+    hold no caller address: an automatic pointer local (not `static`,
+    `extern` or a formal) that is initialised, and assigned only in statement
+    position, from a null pointer constant or a direct call of a **fresh
+    constructor** (a callee every lowered call of which in the analysis
+    states `resource_return_owned` of heap kind; a reference-kind, `Removed`,
+    `Reallocated`, derived or non-owning result is not one) whose every actual
+    **carries no address**; and whose every other mention is a null test
+    (`!`, `==`, `!=`, `&&`, `||`, an `if`/`while`/`do`/`?:` condition), a
+    `->` member read (`.` chains allowed) of integer, floating or enumeration
+    type, a member store of a value carrying no address, or an actual of a
+    directly named call with a `void` or such a scalar result whose other
+    actuals carry no address. An actual carries no address when it is
+    positively read as an integer, floating or enumeration value, a function
+    pointer, a null pointer constant, a string literal, or the address (or
+    decay) of (8)'s pointer-free frame object; a pointer to `const` is **not**
+    exempt (the callee may read a caller pointer through it and store it into
+    the object). The address taken, a copy, arithmetic, `sizeof`, a pointer,
+    record or array member read (the move-out shape), a member store of
+    another value, a call handing it an address or returning a pointer, and a
+    non-releasing position all leave (8)'s reading. Premise stated, not
+    proved: (8)'s frame extended to a constructor's result (a callee reaches
+    caller memory only through what its actuals designate and what is
+    reachable from there, so a constructor handed no address stores none into
+    its fresh result, which is distinct from every object live at entry);
+    file-scope reach stays OUT-SLOT-CALL-GLOBAL-REACH's. `rd_kafka_assignment`
+    and `rd_kafka_subscription` stay refused: `rko` comes from
+    `rd_kafka_op_req2(rkcg->rkcg_ops, …)` and its pointer member is read into
+    the slot. **Do not** spare a local the frame cannot prove clean, spare a
+    clean local at a non-releasing position, read a `const` pointer as
+    carrying no address, or read a destroyer's member release as a premise
+    without a contract statement of it.
+    [Report](../reports/out-slot-call-write-fresh-object/README.md);
+    `QCore.OutSlotCallWriteFresh` (`a_clean_object_reaches_nothing`,
+    `an_unlisted_mention_can_reach`, `transfer_sound`,
+    `agrees_with_eleven_r_eight`, `fresh_vectors_hold`).
+
 <a id="constraint-11s"></a>
 
 11s. **Bounds is a separately selected property: every access is
@@ -7309,6 +7359,33 @@ own anchor here.
     `a_safe_path_never_uses_an_invalid_name`, `slot_vectors_hold`,
     `slot_trace_vectors_hold`); tests `tests/slot_move_interior_borrow.rs`,
     `crates/qcore-contract/tests/slot_move_clause.rs`; [report](../reports/archive/language-and-tooling/slot-move-and-interior-borrow/README.md).
+    Amended in place by card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: **an actual
+    of the moving call that names the slot's object refuses the move.** The
+    aliases of the old object die at the call on every outcome, so one read
+    at the call is refused as one read after it is: where the table moves
+    (`&L` holding one identity no structure holds), every identifier the
+    call's other actuals mention (any depth: a cast, a parenthesis, an
+    arithmetic or a nested call) is read, and one whose binding targets the
+    slot's identity refuses the call (`slot-move-alias`, the description
+    naming the actual, `Unknown`, never accused: the callee may read it
+    first, or tolerate a source inside the old object as `cfl_sds_cat` does
+    at `046accf6`, and no declaration states either). The decision
+    (`crates/qcore-c-gateway/src/slot_move_co_actual.rs`,
+    `decide_co_actuals`, `co_actual_call`, `CO_ACTUAL_VECTORS`,
+    `CO_ACTUAL_TRACE_VECTORS`) composes after the table and only ever turns
+    a move into a refusal; hooks: `SlotOperand::Move::co_actuals` (read in
+    `Parser::slot_operands`) and the move arm of `apply` in
+    `legacy_slot_move_borrow.rs`. A caller's slot passed through is
+    unchanged: nothing moves in that body. Measured: no status move on the
+    opt-in current route. `QCore.SlotMoveCoActual`
+    (`a_call_handing_the_callee_an_alias_is_refused`,
+    `the_slot_read_at_its_own_call_is_refused`,
+    `a_safe_call_hands_the_callee_no_alias`,
+    `a_safe_call_keeps_the_slot_and_its_obligation`,
+    `the_amendment_never_admits_more`, `co_actual_vectors_hold`,
+    `co_actual_trace_vectors_hold`); tests
+    `tests/slot_move_interior_borrow/in_place_realloc.rs`;
+    [report](../reports/w46-sds-cat-safe-in-place-realloc/README.md).
 
 <a id="constraint-12y"></a>
 
@@ -11829,6 +11906,108 @@ that only when every arriving edge has it.
     `crates/qcore-c-gateway/tests/element_release_summary.rs` (with its
     switched child); [report](../reports/archive/language-and-tooling/list-entry-release-identity/README.md).
 
+Rule 43 (4) is amended by card FORGET-PUBLISHED-STALE-MARK
+(`crates/qcore-c-gateway/src/legacy_forget_published.rs`, new; thin hooks:
+the `published_may` field and its join line in `legacy_transfer.rs`, the
+publication, unlink and fresh-custody steps in
+`legacy_container_publication.rs`, the generation shift in
+`legacy_loop_generations.rs`, `forget_published` itself, one `mod` line in
+`legacy_c.rs`, and rule 84's replay cut in `legacy_joined_leak_witness.rs`).
+**The forget is monotone.** `forget_published` read the published set,
+which joins by intersection, while the marks it adds join by union, so a
+larger incoming state withdrew less; the work list seeds a node's incoming
+state from its first edge and accumulates every output, so when the arm that
+published `x` reached the drain first an iterate's mark outlived the join
+that dropped `x` from the published set. At `431700364` a one-arm
+publication with the drain after the join carried a mark no settled step
+produces, and rule 11c's floor refused its exit, only when the publishing arm
+arrived first; a publication on a `break` path, or of a loop-carried
+generation, was not withdrawn at all once the join had dropped it. **The
+may-published set** (`AbstractState::published_may`) holds every site some
+arriving path published: each step that adds a site to or removes it from
+`published` does the same here (`publish`, `unpublish`; a generation shift
+renames both), and it joins by union, so it is a superset of `published`.
+The forget withdraws every may-published site (`forgettable`) and clears
+both sets: the call may have released any object some path into it
+published. It is then monotone, the work list reaches the same settled states
+and leaves in every arm order, and on a single path nothing changes. **Rule
+84's replay cut** (amended there): the extra mark joins the paths that never
+published `x` too, so in a function that applies a clause (`applies_clause`)
+the restricted replay for `x` also cuts an edge whose state may-publishes it
+(`cuts`); the paths it keeps never published `x` (or unlinked it), so the
+forget marks it on none of them (P-LERI-CALLER-PUBLISHED), and the open arm's
+leak stays witnessed. Moves possible: a leaf `EXIT_WITHHELD` added beside a
+leak, `Safe -> Unknown` where a new mark withholds an exit no witness carries,
+`Unsafe -> Unknown` for a leak whose only live path published and unlinked the
+identity; never `-> Safe`. **Do not** read the must-published set alone at a
+forget, or cut a replay path in a function with no clause. **Switch.** With
+`43` in `QCORE_GATEWAY_RULES_OFF` the forget reads `published` alone and the
+replay cuts nothing extra, as before. Pinned in
+`tests/cross_unit_elements_released/forget_published.rs` (nine shapes in two
+arm orders: `JOINED`, `USE_AFTER` and `LOOP_ONE_PATH` now `Unsafe`, one leak,
+`EXIT_WITHHELD` in both orders; publication on both arms, a drain before the
+join, a loop-carried publication, no drain, an unlink before the join and a
+release after the drain unchanged) and `tests/unit/legacy_forget_published.rs`.
+`QCore.ForgetPublishedJoin` (`forget_is_monotone`,
+`the_base_forget_is_not_monotone`, `settle_is_the_forget_of_the_join`,
+`settle_is_order_independent`, `the_base_read_the_schedule`,
+`every_may_published_identity_is_marked`, `the_base_marks_are_kept`,
+`a_single_path_is_unchanged`, `the_cut_replay_adds_no_mark`,
+`the_cut_only_removes_paths`, `joined_open_arm_is_unmarked_in_both_orders`,
+`vectors_hold`), bound to `VECTORS`;
+[report](../reports/forget-published-stale-mark/README.md).
+
+Rule 43 (4) is amended by card FORGET-MARK-BORROWED-USE
+(`crates/qcore-c-gateway/src/legacy_forget_marked_use.rs`, new; thin hooks:
+the `forget_marked` field and its join line in `legacy_transfer.rs` and the
+settled pass beside `require_live_borrowed_actuals`, the clause's forget in
+`legacy_container_publication.rs`, the generation shift in
+`legacy_loop_generations.rs`, and one `mod` line in `legacy_c.rs`). **A
+borrowed use of a withdrawn object refuses.** (4)'s "a later unlink, release
+or use refuses" held for every position that requires a live, unmarked
+identity (a release, a consumption, a member access, a publication, an
+unlink), but not for a `Borrowed` actual: the borrow-liveness pass declines
+an identity under an unresolved effect, so at `1e7b9a0f1` `drain(q);
+q_use(x);` with `x` published before the drain was `Safe`, although `q_use`
+may read an object `drain` released. **The forget marks**
+(`AbstractState::forget_marked`): each identity the forget withdraws, with
+its contained and field-linked descendants (the closure the unresolved mark
+reaches), records the clause (`(line, callee)`); joined by union, so a mark
+is a may-fact, and a loop's back edge carries it; a loop generation shift
+moves it to the earlier generation, so a fresh acquisition at the site, like
+a name rebound to another acquisition, is unmarked. **The refusal**
+(`refuse_uses`), read from the settled states (rule 6): a `Borrowed` actual
+of a contract call (an admitted nested call's included) whose binding, or
+its root's for a member path or an address, may denote a forget-marked
+identity records the `Unknown` reason "borrowed actual `A` of `F` may denote
+an object the ElementsReleased clause of `G` at line L released
+(forget-marked-use)" at the use's line. It is never an accusation: the
+clause says the call *may* release what it reaches, so the use is a possible
+use after release, not a validated one; an `Unsafe` row stays `Unsafe` only
+for its own accusations. The pass is read-only and runs after rule 84's
+decisions, so the fixed point, every leak decision and rule 84's witness
+are unchanged. Moves possible: `Safe -> Unknown`, and the reason added
+beside another non-`Safe` leaf; never `-> Safe`, never `-> Unsafe`. **Do
+not** read a forget mark as a release, clear it at a re-publication (a
+re-publication of a marked object already refuses), or skip a borrowed use
+because its identity is escaped. **Switch.** With `43` in
+`QCORE_GATEWAY_RULES_OFF` no forget runs and nothing is marked or refused.
+Census: `QCORE_FORGET_USE_CENSUS` (feature `indirect-census`), one line per
+borrowed use of a forget-marked identity. Pinned in
+`tests/cross_unit_elements_released/forget_marked_use.rs` (eighteen shapes:
+six `Safe -> Unknown`; a member actual and a re-publication gain the reason;
+member reads and stores, an address, a consumption, a release and a return
+unchanged; a rebinding, a fresh loop generation, a use before the drain and
+an object never published stay `Safe`), `forget_published.rs`'s
+`BOTH_ARMS_USE_AFTER` (`Unknown`) and `USE_AFTER` (the reason beside its
+leak), and `tests/unit/legacy_forget_marked_use.rs`. `QCore.ForgetMarkedUse`
+(`a_forget_marked_use_is_never_safe`, `the_base_accepted_the_use`,
+`the_refusal_never_accuses`, `the_forget_marks_every_may_published_identity`,
+`the_join_keeps_the_mark`, `the_refusal_is_monotone`,
+`a_fresh_generation_clears_the_mark`, `the_shift_moves_the_mark`,
+`an_unpublished_identity_is_unmarked`, `vectors_hold`), bound to the Rust
+vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
+
 <a id="constraint-44"></a>
 
 44. **A counted `for` loop carries a checked measure as a fact beside the
@@ -15129,6 +15308,23 @@ mark (`Safe`, no reason). `QCore.SettledLeakLeafless` (`leafless`, `outcome`,
 `outcome_vectors_hold`);
 [report](../reports/settled-leak-mark-leafless/README.md).
 
+Rule 84 is amended by card FORGET-PUBLISHED-STALE-MARK (two lines in
+`legacy_joined_leak_witness.rs`: the restricted fixed point and the witness's
+edge test call `forget_published_route::cuts`). **A path that published the
+identity is cut.** Rule 43's forget now marks every site some path into the
+call published ([rule 43](#constraint-43), amended), so at a drain after a
+join the mark reaches the arm that never published the identity too. In a
+function that applies an `ElementsReleased` clause, the replay for an
+identity also cuts an edge whose state may-publishes it: the paths kept never
+published it, or unlinked it, and the forget marks it on none of them
+(P-LERI-CALLER-PUBLISHED). A cut only removes paths, so it adds no witness;
+the uncut replay (`debug_assertions`) is unchanged. Without it the one-arm
+publication with a drain after the join was `Unknown` with the
+`mark-without-refusal` reason in both orders; with it the open arm's leak is
+published in both (`tests/cross_unit_elements_released/forget_published.rs`).
+`QCore.ForgetPublishedJoin` (`the_cut_replay_adds_no_mark`,
+`the_cut_only_removes_paths`, `joined_open_arm_is_unmarked_in_both_orders`).
+
 <a id="constraint-85"></a>
 
 85. **An in-out slot is a keep-or-deliver summary only when both entries
@@ -15508,18 +15704,50 @@ mark (`Safe`, no reason). `QCore.SettledLeakLeafless` (`leafless`, `outcome`,
     Premises, stated and not proved: exclusive access to the ledger while the
     function runs (P-LEDGER-EXCLUSIVE), callees do not write the ledger
     (P-LEDGER-CALLEES), the supplied maximum is the ABI's (P-LEDGER-ABI), and
-    faithful Clang extraction (trust boundary 28). The pinned Fluent Bit
-    bodies themselves stay `Unknown` here: T refuses their `flb_warn`
-    argument list (an opaque `flb_output_name(...)` call beside unsequenced
-    reads) before rule 92 reads them, so the certified fixtures replace that
-    argument by a literal. `QCore.BacklogLedger` (`decide_vectors`,
+    faithful Clang extraction (trust boundary 28). **Amended by card
+    FB-LEDGER-LOG-ARGUMENT-ORDER** (`typed_source_ordering.rs`, three small
+    hooks in `typed_source.rs`, `import_ledger_functions`): rule 92 imports
+    through route T's **operand-ordering reading**, which only this consumer
+    asks for; every other T entry keeps the base refusal "unsequenced
+    call/read operands require an explicit ordering model". In one call's
+    argument list it admits operands that are side-effect-free reads or calls
+    to a **getter proved read-only from its body**: exactly one definition
+    across the caller's unit and the units the consumer supplies, with the
+    caller's signature, non-variadic, built only from `return`, `if` (no init
+    or condition variable), parameter references, integer and string
+    literals, member and subscript reads, value casts, `?:` and
+    non-assigning, non-dividing operators, with no `volatile` access, and
+    called with call-free arguments. No name list proves a getter. Such
+    operands leave memory unchanged, so each has the same value in every
+    evaluation order and T sequences them in AST order. The enclosing call
+    and the getter call stay ordinary opaque calls on the path (nothing is
+    elided or inlined), covered by the premises above (and
+    P-MBL-NO-REENTRY for the memory-buffer readings). Kept refused: an
+    operand with any other call (no body, two bodies, another signature, a
+    body that writes, increments, assigns, calls, declares, loops or reads
+    `volatile`), a getter call with a call among its arguments, and every
+    unsequenced pair outside a call's argument list. With `flb_output_name`'s
+    and `flb_input_name`'s bodies (`flb_output.c:1321-1328`,
+    `flb_input.c:1143-1150`), rule 92 reads the pinned `flb_warn` sites
+    whole (`flb_input_chunk.c:66-92`, `sb.c:262-290`, and `sb.c:228-238` as
+    its loop iteration) with the same transitions as the literal-argument
+    fixtures; `flb_input_chunk_protect` reads whole and verbatim (8 paths,
+    `protect_vectors` row for row), and `flb_input_chunk_set_limits` passes
+    its log arguments and stops at the 64-path bound (FB-MBL-PINNED-BODIES).
+    **Do not** prove a getter from its name or a contract, admit a getter
+    without its body, extend the reading to an operator's operands, or read
+    it as a claim about the enclosing call's effect.
+    `QCore.LogArgumentOrder` (`kind_vectors`, `readOnly_any_order`,
+    `writer_breaks_order`, `readOnlyBody_preserves`,
+    `call_operand_readOnly`). `QCore.BacklogLedger` (`decide_vectors`,
     `guarded_sub_does_not_wrap`, `guarded_add_does_not_wrap`,
     `bare_sub_wraps`, `append_preserves`, `remove_preserves`,
     `remove_underflow_clamp_unreachable`, `repeated_removal_is_a_no_op`,
     `residency_preserves`, `partial_fanout_preserves`, `rollback_restores`,
     `missing_discharge_breaks`, `doubled_discharge_breaks_or_clamps`,
     `wouldExceed_iff`, `batch_overshoot_bound`, `negative_magnitude`);
-    [report](../reports/fb-backlog-accounting/README.md).
+    [report](../reports/fb-backlog-accounting/README.md);
+    [amendment report](../reports/fb-ledger-log-argument-order/README.md).
 
 <a id="constraint-94"></a>
 
@@ -15587,6 +15815,56 @@ mark (`Safe`, no reason). `QCore.SettledLeakLeafless` (`leafless`, `outcome`,
     `decision_vectors_hold`, `the_tables_are_counted`), bound to the builtin
     table, `PROOF_VECTORS` and `DECISION_VECTORS` by shared-vector unit
     tests; [report](../reports/k2-builtin-bit-counts/README.md).
+    **Entry premise.** Card K2-CALLER-NONZERO-PRECONDITION (the same
+    module; hooks: the delimited block above, which now also hands the
+    build a token stream, and two lines in
+    `literal_premise::unmet_callee` / `unmet_description`), on the user's
+    decision of 2026-11-28 ("Carry it to callers"). A site refused only for
+    want of a guard (`bit-count-operand-not-proved-nonzero`) whose object is
+    the function's parameter at index `K` (stable as above: never written,
+    never address-taken, read through widening conversions only) is
+    admitted under the entry premise `bit-count-entry-nonzero:F:K` when
+    every invocation of `F` is a direct call of the unit: `F` has internal
+    linkage and every other occurrence of its name in the token stream is a
+    direct call (never after `.`, `->` or `&`) or a file-scope prototype
+    (an address taken, a parenthesised name or a block-scope declarator
+    refuses). The function is then admitted as above when every site is
+    admitted or premised, and each premise is carried (ARM obligations, as
+    rule [90](#constraint-90)'s) into every row whose derivation reaches
+    `F`, its own included: that row's `Safe` is conditioned on the premise,
+    listed among its assumptions (`rule_obligations`), never unconditional;
+    a caller whose calls discharge it lists it too (attribution is by
+    declaration). **Discharge.** Every CFG build reads, from each called
+    function's AST alone, the formals a premise would name (closure-blind,
+    a superset of what is admitted), and, for each such callee with a
+    contract in force, each call's actual at `K`: it discharges the premise
+    exactly when it is a site this rule admits (a stable named object
+    through widening conversions to the parameter's type, with a guard on
+    the call's path proving it nonzero, the forms above). A call that does
+    not (or whose line's token and AST calls of the callee disagree in
+    number, or in a body whose AST is not read) is refused: its callee
+    spelling becomes `qcore_premise_unmet__bit_count_nonzero_K__F`, read
+    everywhere as an undeclared callee, with the refusal ``call to `F`
+    outside its entry premise `bit-count-entry-nonzero:F:K` (the actual is
+    not proved nonzero)`` (or the position's own text), recorded on the
+    parity stream as position `bit-count-entry-premise`. **Do not** take a
+    premise for a local, a written or narrowed formal, an external or
+    address-taken function, carry a premise through another formal (a
+    callee passing its own formal on unguarded is refused at that call), or
+    read a narrowing conversion as keeping a value nonzero (lz4's
+    `(U32)val` keeps `LZ4_NbCommonBytes` refused whole). Premises stated,
+    not proved: the token stream is the whole preprocessed unit, and Clang's
+    AST of the callee and the caller (trust boundary 28).
+    `QCore.BitCountEntryPremise` (`entry_agrees_with_rule_94`,
+    `a_premise_needs_a_closed_stable_formal`,
+    `an_open_function_takes_no_premise`, `a_local_takes_no_premise`,
+    `a_refused_site_refuses_the_function`, `a_premised_row_is_conditioned`,
+    `an_undischarged_call_is_refused_naming_the_premise`,
+    `an_applied_call_discharges_every_premise`,
+    `every_invocation_meets_the_premise`, `the_formal_is_nonzero`,
+    `the_premised_builtin_is_defined`, `entry_vectors_hold`,
+    `call_vectors_hold`), bound to `ENTRY_VECTORS` and `CALL_VECTORS`;
+    [report](../reports/k2-caller-nonzero-precondition/README.md).
 
 <a id="constraint-96"></a>
 

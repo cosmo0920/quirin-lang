@@ -30,6 +30,7 @@ import QCore.AtomicSourceRoute
 import QCore.AuditComposition
 import QCore.BacklogLedger
 import QCore.BitCountBuiltins
+import QCore.BitCountEntryPremise
 import QCore.BitfieldSourceConcurrency
 import QCore.Bitwise
 import QCore.BodyClauseStanding
@@ -212,6 +213,8 @@ import QCore.FixedScalarQuery
 import QCore.FloatPayloads
 import QCore.FloatTypes
 import QCore.Flow
+import QCore.ForgetMarkedUse
+import QCore.ForgetPublishedJoin
 import QCore.FormalBindingEnvironments
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
@@ -272,6 +275,7 @@ import QCore.LiteralTailActual
 import QCore.LocalCondition
 import QCore.LocalSourceBindings
 import QCore.LocalTypedAtoms
+import QCore.LogArgumentOrder
 import QCore.LoggerEffects
 import QCore.LogicalAndOperand
 import QCore.LookupRestrictedReuse
@@ -376,6 +380,7 @@ import QCore.OtelProtoObligations
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
 import QCore.OutSlotCallWrite
+import QCore.OutSlotCallWriteFresh
 import QCore.OutSlotKeepOrDeliver
 import QCore.OuterContract
 import QCore.OuterListCandidates
@@ -521,6 +526,7 @@ import QCore.SingleEmissionRoute
 import QCore.SizeofOperand
 import QCore.SlicePermissions
 import QCore.SlotMove
+import QCore.SlotMoveCoActual
 import QCore.SocketCellRoute
 import QCore.SocketEventCompose
 import QCore.SocketFootprint

@@ -1,0 +1,372 @@
+[
+ {
+  "program": "JOINED / unpublished arm first",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    true,
+    true,
+    true,
+    [
+     23
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "JOINED / published arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    false,
+    true,
+    true,
+    []
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    true,
+    true,
+    [
+     23
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "BOTH_ARMS / then arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "BOTH_ARMS / else arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "DRAIN_BEFORE_JOIN / open arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    true,
+    true,
+    true,
+    [
+     22
+    ]
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    true,
+    true,
+    true,
+    [
+     22
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "DRAIN_BEFORE_JOIN / drained arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    false,
+    true,
+    true,
+    [
+     22
+    ]
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    true,
+    true,
+    [
+     22
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "LOOP_CARRIED / publication last",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    22,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "LOOP_CARRIED / publication first",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    22,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "LOOP_ONE_PATH / exit edge first",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    true,
+    true,
+    true,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "LOOP_ONE_PATH / break first",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    true,
+    true,
+    true,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "NO_DRAIN / unpublished arm first",
+  "base": [],
+  "tip": []
+ },
+ {
+  "program": "NO_DRAIN / published arm first",
+  "base": [],
+  "tip": []
+ },
+ {
+  "program": "UNLINKED / plain arm first",
+  "base": [],
+  "tip": []
+ },
+ {
+  "program": "UNLINKED / unlinking arm first",
+  "base": [],
+  "tip": []
+ },
+ {
+  "program": "RELEASE_AFTER / unpublished arm first",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     23
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "RELEASE_AFTER / published arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    []
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     23
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "USE_AFTER / unpublished arm first",
+  "base": [],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    true,
+    true,
+    true,
+    [
+     23
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "USE_AFTER / published arm first",
+  "base": [
+   [
+    0,
+    0,
+    21,
+    false,
+    true,
+    true,
+    []
+   ]
+  ],
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    true,
+    true,
+    [
+     23
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "BOTH_ARMS_USE_AFTER / then arm first",
+  "base": null,
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ]
+ },
+ {
+  "program": "BOTH_ARMS_USE_AFTER / else arm first",
+  "base": null,
+  "tip": [
+   [
+    0,
+    0,
+    21,
+    false,
+    false,
+    false,
+    [
+     24
+    ]
+   ]
+  ]
+ }
+]

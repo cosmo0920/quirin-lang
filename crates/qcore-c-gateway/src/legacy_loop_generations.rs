@@ -193,6 +193,10 @@ fn rename(state: &mut AbstractState, from: usize, into: usize) {
         state.refused_release_sites.insert(into);
     }
     replace_in(&mut state.published, from, into);
+    // Card FORGET-PUBLISHED-STALE-MARK: the may-published set follows.
+    replace_in(&mut state.published_may, from, into);
+    // Card FORGET-MARK-BORROWED-USE: the forget marks follow.
+    super::forget_marked_use_route::rename(state, from, into);
     match state.collections.remove(&from) {
         // A summary's element ranges would describe several arrays at once:
         // two generations' ranges (or one generation's ranges and another

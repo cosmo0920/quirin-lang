@@ -1,0 +1,122 @@
+{
+ "raw_lines": 88,
+ "raw_sha256": "afb48f12929e7599e5d87b0b2608ea1a2eff77bbf634b5c1e410bac27419a4d0",
+ "uses": [
+  {
+   "test": "forget_marked_use::forget_marked_use_rows",
+   "function": "subject",
+   "line": 22,
+   "called": "q_use",
+   "place": "x",
+   "clauses": [
+    [
+     22,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 27
+  },
+  {
+   "test": "forget_marked_use::forget_marked_use_rows",
+   "function": "subject",
+   "line": 22,
+   "called": "q_use",
+   "place": "x->payload",
+   "clauses": [
+    [
+     22,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 4
+  },
+  {
+   "test": "forget_marked_use::forget_marked_use_rows",
+   "function": "subject",
+   "line": 22,
+   "called": "q_use",
+   "place": "y",
+   "clauses": [
+    [
+     22,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 9
+  },
+  {
+   "test": "forget_marked_use::forget_marked_use_rows",
+   "function": "subject",
+   "line": 23,
+   "called": "q_use",
+   "place": "x",
+   "clauses": [
+    [
+     22,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 4
+  },
+  {
+   "test": "forget_marked_use::forget_marked_use_rows",
+   "function": "subject",
+   "line": 23,
+   "called": "q_use",
+   "place": "x",
+   "clauses": [
+    [
+     23,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 9
+  },
+  {
+   "test": "forget_marked_use::forget_marked_use_rows",
+   "function": "subject",
+   "line": 24,
+   "called": "q_use",
+   "place": "x",
+   "clauses": [
+    [
+     24,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 9
+  },
+  {
+   "test": "forget_published::forget_published_rows_in_both_orders",
+   "function": "subject",
+   "line": 23,
+   "called": "q_use",
+   "place": "x",
+   "clauses": [
+    [
+     23,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 8
+  },
+  {
+   "test": "forget_published::forget_published_rows_in_both_orders",
+   "function": "subject",
+   "line": 24,
+   "called": "q_use",
+   "place": "x",
+   "clauses": [
+    [
+     24,
+     "drain"
+    ]
+   ],
+   "analysis_runs": 18
+  }
+ ],
+ "tests": [
+  "forget_marked_use::forget_marked_use_rows",
+  "forget_published::forget_published_rows_in_both_orders"
+ ]
+}

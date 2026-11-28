@@ -295,6 +295,16 @@ pub(super) struct AbstractState {
     /// Empty in every function that calls no declared publication, which keeps
     /// the join, and with it the work-list schedule, as it was (constraint 6).
     pub(super) published: BTreeSet<usize>,
+    /// Card **FORGET-PUBLISHED-STALE-MARK** (gateway rule 43): the sites some
+    /// arriving path published ([`forget_published_route`]), a superset of
+    /// `published`. Joined by union; empty in every function that calls no
+    /// declared publication.
+    pub(super) published_may: BTreeSet<usize>,
+    /// Card **FORGET-MARK-BORROWED-USE** (gateway rule 43): the identities a
+    /// clause's forget withdrew on some arriving path, with the clauses
+    /// ([`forget_marked_use_route`]). Joined by union; empty in every
+    /// function that applies no `ElementsReleased` clause.
+    pub(super) forget_marked: BTreeMap<usize, forget_marked_use_route::Clauses>,
     /// Card **CG25-RESOURCE-KINDS** (rule 11v): `status name -> (site,
     /// storage)` for an in-place initialiser whose status the name still
     /// holds. Joined by intersection; empty in every function that calls no
@@ -509,6 +519,9 @@ impl AbstractState {
             .extend(incoming.lookup_aliases.iter().cloned());
         self.join_field_links(incoming);
         container_publication::join(&mut self.published, &incoming.published);
+        forget_published_route::join(&mut self.published_may, &incoming.published_may);
+        // Card FORGET-MARK-BORROWED-USE: the forget marks, by union.
+        forget_marked_use_route::join(&mut self.forget_marked, &incoming.forget_marked);
         in_place_custody::join_witnesses(&mut self.status_witnesses, &incoming.status_witnesses);
         self.retained.extend(incoming.retained.iter().cloned());
         self.poisoned.extend(incoming.poisoned.iter().cloned());
@@ -2056,6 +2069,7 @@ fn analyze_cfg_with_entry_collected(
         out_slot_call_write: out_slot_call_write::frame(
             &cfg.function,
             &entry_custody.sanctioned_places(),
+            cfg.nodes.iter().map(|node| &node.instruction),
         ),
         traversal: cfg.traversal.clone(),
         thread_local_reads: cfg.thread_local_reads.clone(),
@@ -2330,6 +2344,14 @@ fn analyze_cfg_with_entry_collected(
     // would depend on the work-list schedule. Read-only — see
     // [`crate::borrow_liveness`].
     require_live_borrowed_actuals(
+        &cfg,
+        &incoming,
+        &context.collection_owners(),
+        &mut diagnostics,
+    );
+    // Card FORGET-MARK-BORROWED-USE (rule 43): a borrowed use of an identity
+    // a clause's forget withdrew, from the same settled states. Read-only.
+    forget_marked_use_route::refuse_uses(
         &cfg,
         &incoming,
         &context.collection_owners(),

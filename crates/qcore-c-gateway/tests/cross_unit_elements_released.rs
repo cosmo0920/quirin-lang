@@ -448,3 +448,11 @@ fn child_rule_43_off() {
 // 43's modelled effect beside no non-`Safe` leaf.
 #[path = "cross_unit_elements_released/mark_leafless.rs"]
 mod mark_leafless;
+// Card FORGET-PUBLISHED-STALE-MARK (rule 43, amended): the forget after a join
+// of paths that published differently, in both arm orders.
+#[path = "cross_unit_elements_released/forget_published.rs"]
+mod forget_published;
+// Card FORGET-MARK-BORROWED-USE (rule 43, amended): a use of an object the
+// forget withdrew.
+#[path = "cross_unit_elements_released/forget_marked_use.rs"]
+mod forget_marked_use;

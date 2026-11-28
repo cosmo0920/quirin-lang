@@ -234,6 +234,8 @@ impl Replay<'_, '_> {
         let mut incoming = vec![None::<AbstractState>; cfg.nodes.len()];
         incoming[cfg.entry] = Some(self.entry.state.clone());
         let mut work = VecDeque::from([cfg.entry]);
+        // Card FORGET-PUBLISHED-STALE-MARK: a path that published `cut`.
+        let clause = cut.is_some() && super::forget_published_route::applies_clause(cfg);
         while let Some(node_id) = work.pop_front() {
             let Some(state) = incoming[node_id].clone() else {
                 continue;
@@ -243,7 +245,10 @@ impl Replay<'_, '_> {
                 let Some(edge_output) = edge_output else {
                     continue;
                 };
-                if cut.is_some_and(|site| !clean(&edge_output, site)) {
+                if cut.is_some_and(|site| {
+                    !clean(&edge_output, site)
+                        || super::forget_published_route::cuts(clause, &edge_output, site)
+                }) {
                     continue;
                 }
                 let successor = cfg.nodes[node_id].successors[edge];
@@ -313,6 +318,8 @@ impl Replay<'_, '_> {
             })
         };
         let base = crate::loop_generations::base(site);
+        // Card FORGET-PUBLISHED-STALE-MARK: the replay's cut, on the path too.
+        let clause = super::forget_published_route::applies_clause(self.cfg);
         let mut previous = BTreeMap::<usize, Option<usize>>::new();
         let mut queue = VecDeque::new();
         for (node, n) in self.cfg.nodes.iter().enumerate() {
@@ -340,9 +347,11 @@ impl Replay<'_, '_> {
             };
             for (edge, edge_output) in step.edges.iter().enumerate() {
                 let successor = self.cfg.nodes[node].successors[edge];
-                let carries = edge_output
-                    .as_ref()
-                    .is_some_and(|state| live(state, site) && clean(state, site));
+                let carries = edge_output.as_ref().is_some_and(|state| {
+                    live(state, site)
+                        && clean(state, site)
+                        && !super::forget_published_route::cuts(clause, state, site)
+                });
                 if carries && !previous.contains_key(&successor) && arrives(successor) {
                     previous.insert(successor, Some(node));
                     queue.push_back(successor);

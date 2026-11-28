@@ -1,0 +1,7 @@
+lib/librdkafka-2.15.0/src/snappy.c find_lsb_set_non_zero Unknown -> Safe
+   - 19673 call to uncontracted function `__builtin_ctz`
+lib/librdkafka-2.15.0/src/snappy.c find_lsb_set_non_zero64 Unknown -> Safe
+   - 19677 call to uncontracted function `__builtin_ctzll`
+lib/librdkafka-2.15.0/src/snappy.c find_match_length Unknown -> Unknown
+   - 20021 call to uncontracted function `find_lsb_set_non_zero64`
+   + 20021 call to `find_lsb_set_non_zero64` outside its entry premise `bit-count-entry-nonzero:find_lsb_set_non_zero64:0` (the actual is not proved nonzero)

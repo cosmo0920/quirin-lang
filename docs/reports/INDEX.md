@@ -614,6 +614,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-event-loop-retention](archive/contracts-and-premises/fb-event-loop-retention/README.md) | FB-EVENT-LOOP-RETENTION-AND-REGISTRATION |
 
+| [fb-ledger-log-argument-order](fb-ledger-log-argument-order/README.md) | FB-LEDGER-LOG-ARGUMENT-ORDER: rule 92 over the real log argument lists |
+
 | [fb-ledger-mem-buf-limit-bound](fb-ledger-mem-buf-limit-bound/README.md) | FB-LEDGER-MEM-BUF-LIMIT-BOUND: mem_buf_limit + one write, certified under named premises |
 
 | [fb-loop-chain-blockers](archive/contracts-and-premises/fb-loop-chain-blockers/README.md) | FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS: the access and identity blockers on the event-loop chains |
@@ -639,6 +641,10 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [fluent-bit-link-prepare](archive/language-and-tooling/fluent-bit-link-prepare/README.md) | FLUENT-BIT-LINK-PREPARE |
 
 | [fluent-bit-moving-revisions](archive/language-and-tooling/fluent-bit-moving-revisions/README.md) | Moving Fluent Bit revisions — 2026-09-07 |
+
+| [forget-mark-borrowed-use](forget-mark-borrowed-use/README.md) | FORGET-MARK-BORROWED-USE: a borrowed use of an object rule 43's forget withdrew refuses |
+
+| [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
@@ -719,6 +725,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [k1-call-actual-access](archive/wave-48/k1-call-actual-access/README.md) | K1-CALL-ACTUAL-ACCESS: call-actual access reads, re-censused; rule 75 |
 
 | [k2-builtin-bit-counts](k2-builtin-bit-counts/README.md) | K2-BUILTIN-BIT-COUNTS: a bit-count builtin under a nonzero guard |
+
+| [k2-caller-nonzero-precondition](k2-caller-nonzero-precondition/README.md) | K2-CALLER-NONZERO-PRECONDITION: a bit-count operand's nonzero premise carried to callers |
 
 | [k2-no-typed-access](archive/wave-48/k2-no-typed-access/README.md) | K2-NO-TYPED-ACCESS: leaves with no typed access, re-censused |
 
@@ -963,6 +971,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [out-parameter-scalar-frame-premise](archive/language-and-tooling/out-parameter-scalar-frame-premise/README.md) | OUT-PARAMETER-SCALAR-FRAME-PREMISE |
 
 | [out-slot-call-write-aliasing](archive/language-and-tooling/out-slot-call-write-aliasing/README.md) | OUT-SLOT-CALL-WRITE-ALIASING |
+
+| [out-slot-call-write-fresh-object](out-slot-call-write-fresh-object/README.md) | OUT-SLOT-CALL-WRITE-FRESH-OBJECT: a released clean fresh local keeps a bound out slot |
 
 | [out-slot-conditional-delivery](archive/language-and-tooling/out-slot-conditional-delivery/README.md) | OUT-SLOT-CONDITIONAL-DELIVERY: the keep-or-deliver summary of an in-out slot |
 
@@ -1763,6 +1773,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [w46-metric-aggregate-contracts](archive/waves-40-47/w46-metric-aggregate-contracts/README.md) | W46 metric aggregate contracts |
 
 | [w46-metric-trace-contract-gaps](archive/waves-40-47/w46-metric-trace-contract-gaps/README.md) | W46-METRIC-TRACE-CONTRACT-GAPS |
+
+| [w46-sds-cat-safe-in-place-realloc](w46-sds-cat-safe-in-place-realloc/README.md) | W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: in-place reallocation through a slot |
 
 | [w47-access-path-position-residuals](archive/waves-40-47/w47-access-path-position-residuals/README.md) | W47-ACCESS-PATH-POSITION-RESIDUALS |
 

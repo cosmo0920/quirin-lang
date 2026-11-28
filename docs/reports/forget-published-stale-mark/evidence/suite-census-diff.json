@@ -1,0 +1,63 @@
+{
+ "base_lines": 221,
+ "tip_lines": 281,
+ "tests_with_changed_lines": 2,
+ "changed": {
+  "forget_published::forget_published_rows_in_both_orders": [
+   {
+    "function": "subject",
+    "exit_line": 0,
+    "acquisition_line": 21,
+    "witnessed": false,
+    "claimable": false,
+    "leaves": {
+     "Unsafe": 1
+    },
+    "base": 4,
+    "tip": 8
+   },
+   {
+    "function": "subject",
+    "exit_line": 0,
+    "acquisition_line": 21,
+    "witnessed": false,
+    "claimable": false,
+    "leaves": {},
+    "base": 18,
+    "tip": 36
+   },
+   {
+    "function": "subject",
+    "exit_line": 0,
+    "acquisition_line": 21,
+    "witnessed": true,
+    "claimable": true,
+    "leaves": {},
+    "base": 16,
+    "tip": 32
+   },
+   {
+    "function": "subject",
+    "exit_line": 0,
+    "acquisition_line": 22,
+    "witnessed": false,
+    "claimable": false,
+    "leaves": {},
+    "base": 0,
+    "tip": 18
+   }
+  ],
+  "mark_leafless::both_orders_of_a_leafless_mark_decide_the_same": [
+   {
+    "function": "subject",
+    "exit_line": 0,
+    "acquisition_line": 21,
+    "witnessed": true,
+    "claimable": true,
+    "leaves": {},
+    "base": 12,
+    "tip": 16
+   }
+  ]
+ }
+}

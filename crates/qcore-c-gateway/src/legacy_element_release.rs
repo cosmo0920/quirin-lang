@@ -86,8 +86,12 @@ pub(in crate::legacy_c) fn destroyer_takes_held(state: &AbstractState, site: usi
 
 /// Part 2, at a call: the call may have released every object this path
 /// published, so none of them is published any longer, and each is withdrawn.
+/// Card FORGET-PUBLISHED-STALE-MARK: every object some path into the call
+/// published ([`super::super::forget_published_route::forgettable`]), so the
+/// forget is monotone over the fixed point.
 pub(in crate::legacy_c) fn forget_published(state: &mut AbstractState) {
-    let published = std::mem::take(&mut state.published);
+    let published = super::super::forget_published_route::forgettable(state);
+    super::super::forget_published_route::forget(state);
     if published.is_empty() {
         return;
     }
