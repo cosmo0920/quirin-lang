@@ -267,9 +267,16 @@ const EXIT_WITHHELD: &str =
 
 const RELEASE_AFTER_ESCAPE: &str = "ReleaseAfterEscape { acquisition_line: 21 }";
 
+/// Card FORGET-MARK-BORROWED-USE: rule 43's refusal of `q_use(x)` after the
+/// drain, at the drain's line.
+const USE_23: &str = "borrowed actual `x` of `q_use` may denote an object the ElementsReleased \
+                      clause of `drain` at line 23 released (forget-marked-use)";
+const USE_24: &str = "borrowed actual `x` of `q_use` may denote an object the ElementsReleased \
+                      clause of `drain` at line 24 released (forget-marked-use)";
+
 /// The pinned rows, by shape, in the order of [`SHAPES`]' two programs.
 fn expected(shape: &str) -> [(AnalysisStatus, usize, &'static [&'static str]); 2] {
-    use AnalysisStatus::{Safe, Unsafe};
+    use AnalysisStatus::{Safe, Unknown, Unsafe};
     match shape {
         "JOINED" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
         "BOTH_ARMS" => [(Safe, 0, &[]), (Safe, 0, &[])],
@@ -282,8 +289,14 @@ fn expected(shape: &str) -> [(AnalysisStatus, usize, &'static [&'static str]); 2
             (Unsafe, 0, &[RELEASE_AFTER_ESCAPE]),
             (Unsafe, 0, &[RELEASE_AFTER_ESCAPE]),
         ],
-        "USE_AFTER" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
-        "BOTH_ARMS_USE_AFTER" => [(Safe, 0, &[]), (Safe, 0, &[])],
+        // Card FORGET-MARK-BORROWED-USE: the borrowed use after the drain
+        // refuses (r91 pinned `USE_AFTER` without the reason and
+        // `BOTH_ARMS_USE_AFTER` `Safe`).
+        "USE_AFTER" => [
+            (Unsafe, 1, &[USE_23, EXIT_WITHHELD]),
+            (Unsafe, 1, &[USE_23, EXIT_WITHHELD]),
+        ],
+        "BOTH_ARMS_USE_AFTER" => [(Unknown, 0, &[USE_24]), (Unknown, 0, &[USE_24])],
         other => panic!("no pin for {other}"),
     }
 }
