@@ -915,6 +915,11 @@ effect marks that the settled exit would otherwise claim is decided from the
 settled states too (a witnessed leak, or the `Unknown` reason
 `mark-without-refusal`).
 
+Rule 6 is amended by [rule 43](#constraint-43) (card
+FORGET-PUBLISHED-STALE-MARK): rule 43's forget marks every may-published
+site, so it is monotone and its marks no longer depend on which arm reaches
+a drain first.
+
 <a id="constraint-7"></a>
 
 7. Leak diagnostics are **34** across the pinned 185-unit corpus
@@ -11829,6 +11834,57 @@ that only when every arriving edge has it.
     `crates/qcore-c-gateway/tests/element_release_summary.rs` (with its
     switched child); [report](../reports/archive/language-and-tooling/list-entry-release-identity/README.md).
 
+Rule 43 (4) is amended by card FORGET-PUBLISHED-STALE-MARK
+(`crates/qcore-c-gateway/src/legacy_forget_published.rs`, new; thin hooks:
+the `published_may` field and its join line in `legacy_transfer.rs`, the
+publication, unlink and fresh-custody steps in
+`legacy_container_publication.rs`, the generation shift in
+`legacy_loop_generations.rs`, `forget_published` itself, one `mod` line in
+`legacy_c.rs`, and rule 84's replay cut in `legacy_joined_leak_witness.rs`).
+**The forget is monotone.** `forget_published` read the published set,
+which joins by intersection, while the marks it adds join by union, so a
+larger incoming state withdrew less; the work list seeds a node's incoming
+state from its first edge and accumulates every output, so when the arm that
+published `x` reached the drain first an iterate's mark outlived the join
+that dropped `x` from the published set. At `431700364` a one-arm
+publication with the drain after the join carried a mark no settled step
+produces, and rule 11c's floor refused its exit, only when the publishing arm
+arrived first; a publication on a `break` path, or of a loop-carried
+generation, was not withdrawn at all once the join had dropped it. **The
+may-published set** (`AbstractState::published_may`) holds every site some
+arriving path published: each step that adds a site to or removes it from
+`published` does the same here (`publish`, `unpublish`; a generation shift
+renames both), and it joins by union, so it is a superset of `published`.
+The forget withdraws every may-published site (`forgettable`) and clears
+both sets: the call may have released any object some path into it
+published. It is then monotone, the work list reaches the same settled states
+and leaves in every arm order, and on a single path nothing changes. **Rule
+84's replay cut** (amended there): the extra mark joins the paths that never
+published `x` too, so in a function that applies a clause (`applies_clause`)
+the restricted replay for `x` also cuts an edge whose state may-publishes it
+(`cuts`); the paths it keeps never published `x` (or unlinked it), so the
+forget marks it on none of them (P-LERI-CALLER-PUBLISHED), and the open arm's
+leak stays witnessed. Moves possible: a leaf `EXIT_WITHHELD` added beside a
+leak, `Safe -> Unknown` where a new mark withholds an exit no witness carries,
+`Unsafe -> Unknown` for a leak whose only live path published and unlinked the
+identity; never `-> Safe`. **Do not** read the must-published set alone at a
+forget, or cut a replay path in a function with no clause. **Switch.** With
+`43` in `QCORE_GATEWAY_RULES_OFF` the forget reads `published` alone and the
+replay cuts nothing extra, as before. Pinned in
+`tests/cross_unit_elements_released/forget_published.rs` (nine shapes in two
+arm orders: `JOINED`, `USE_AFTER` and `LOOP_ONE_PATH` now `Unsafe`, one leak,
+`EXIT_WITHHELD` in both orders; publication on both arms, a drain before the
+join, a loop-carried publication, no drain, an unlink before the join and a
+release after the drain unchanged) and `tests/unit/legacy_forget_published.rs`.
+`QCore.ForgetPublishedJoin` (`forget_is_monotone`,
+`the_base_forget_is_not_monotone`, `settle_is_the_forget_of_the_join`,
+`settle_is_order_independent`, `the_base_read_the_schedule`,
+`every_may_published_identity_is_marked`, `the_base_marks_are_kept`,
+`a_single_path_is_unchanged`, `the_cut_replay_adds_no_mark`,
+`the_cut_only_removes_paths`, `joined_open_arm_is_unmarked_in_both_orders`,
+`vectors_hold`), bound to `VECTORS`;
+[report](../reports/forget-published-stale-mark/README.md).
+
 <a id="constraint-44"></a>
 
 44. **A counted `for` loop carries a checked measure as a fact beside the
@@ -15128,6 +15184,23 @@ mark (`Safe`, no reason). `QCore.SettledLeakLeafless` (`leafless`, `outcome`,
 `both_orders_publish_the_open_arm`, `both_orders_record_the_reason`,
 `outcome_vectors_hold`);
 [report](../reports/settled-leak-mark-leafless/README.md).
+
+Rule 84 is amended by card FORGET-PUBLISHED-STALE-MARK (two lines in
+`legacy_joined_leak_witness.rs`: the restricted fixed point and the witness's
+edge test call `forget_published_route::cuts`). **A path that published the
+identity is cut.** Rule 43's forget now marks every site some path into the
+call published ([rule 43](#constraint-43), amended), so at a drain after a
+join the mark reaches the arm that never published the identity too. In a
+function that applies an `ElementsReleased` clause, the replay for an
+identity also cuts an edge whose state may-publishes it: the paths kept never
+published it, or unlinked it, and the forget marks it on none of them
+(P-LERI-CALLER-PUBLISHED). A cut only removes paths, so it adds no witness;
+the uncut replay (`debug_assertions`) is unchanged. Without it the one-arm
+publication with a drain after the join was `Unknown` with the
+`mark-without-refusal` reason in both orders; with it the open arm's leak is
+published in both (`tests/cross_unit_elements_released/forget_published.rs`).
+`QCore.ForgetPublishedJoin` (`the_cut_replay_adds_no_mark`,
+`the_cut_only_removes_paths`, `joined_open_arm_is_unmarked_in_both_orders`).
 
 <a id="constraint-85"></a>
 

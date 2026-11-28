@@ -1,0 +1,74 @@
+{
+ "opt-in base": {
+  "totals": {
+   "Safe": 1221,
+   "Pending": 2,
+   "Unknown": 3574,
+   "Unsafe": 7,
+   "other": {},
+   "access_rows": 2091,
+   "access_alone": 202,
+   "access_leaves": 8911
+  },
+  "report_sha256": "104d14a6fb9a752f59c6daded2b56bd67568580d97368b8a87911f844e19fe7c",
+  "started": "2026-11-28T11:27:18Z",
+  "finished": "2026-11-28T12:40:48Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "opt-in tip": {
+  "totals": {
+   "Safe": 1221,
+   "Pending": 2,
+   "Unknown": 3574,
+   "Unsafe": 7,
+   "other": {},
+   "access_rows": 2091,
+   "access_alone": 202,
+   "access_leaves": 8911
+  },
+  "report_sha256": "7a9698a68eab5dd7997dfe4507346eab0e2939e5486269714e0bc7380def91e3",
+  "started": "2026-11-28T13:30:48Z",
+  "finished": "2026-11-28T14:10:13Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "system base": {
+  "totals": {
+   "Safe": 124,
+   "Pending": 0,
+   "Unknown": 320,
+   "Unsafe": 4,
+   "other": {},
+   "access_rows": 145,
+   "access_alone": 8,
+   "access_leaves": 626
+  },
+  "report_sha256": "ce49ee35f111ead4cfd233b4dd8f3763af6a936535bb98fc59c42f18f5b042be",
+  "started": "2026-11-28T12:40:48Z",
+  "finished": "2026-11-28T12:47:43Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "system tip": {
+  "totals": {
+   "Safe": 124,
+   "Pending": 0,
+   "Unknown": 320,
+   "Unsafe": 4,
+   "other": {},
+   "access_rows": 145,
+   "access_alone": 8,
+   "access_leaves": 626
+  },
+  "report_sha256": "688969ec82170eaf9f0fa33dbf9c67aec3a95901b5977822d8641b082235e39e",
+  "started": "2026-11-28T14:10:13Z",
+  "finished": "2026-11-28T14:16:22Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "binaries": {
+  "base": "2918b2af4258a8a043305658520c1a0e3b1dc2c3ba5692e0c24b31ce7e40fff9",
+  "tip": "888d6ad51a7ebc2ce672d5fbf0727c90ad5ba1adef23993c622f3bcd63fd2ba7"
+ }
+}

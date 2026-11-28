@@ -354,6 +354,12 @@ mod mark_without_unknown_route;
 #[path = "legacy_mark_leafless.rs"]
 mod mark_leafless_route;
 
+// Card FORGET-PUBLISHED-STALE-MARK (rule 43, amended): the forget at an
+// `ElementsReleased` clause reads the may-published set, and rule 84's replay
+// cuts a path that published the identity. The hooks naming the card are thin.
+#[path = "legacy_forget_published.rs"]
+mod forget_published_route;
+
 // Card NULLABLE-LAZY-CONSTRUCTOR-IN-LOOP (rule 74d): a resolved, possibly-null
 // resource returned under a non-null result mode is refused as that. The hook
 // below naming the card is thin.

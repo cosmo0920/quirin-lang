@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FORGET-PUBLISHED-STALE-MARK",
+ "base": "431700364",
+ "measured_tip": "3be7d6a27",
+ "profiles": [],
+ "increment_paragraph": "**FORGET-PUBLISHED-STALE-MARK** (gateway rule 43 (4) amended in place, with an amendment to rule 84's replay and a line in rule 6; new `QCore.ForgetPublishedJoin`; [report](../../reports/forget-published-stale-mark/README.md)). Rule 43's `forget_published` read the intersection-joined published set while its marks join by union, so it was not monotone: at `431700364` a one-arm publication with the drain after the join carried a stale mark (no settled step produces it) and rule 11c's `EXIT_WITHHELD` only when the publishing arm arrived first, and a publication on a `break` path was not withdrawn at all. `legacy_forget_published.rs` adds `AbstractState::published_may` (union-joined, maintained beside `published` at every publication, unlink, fresh custody and generation shift); the forget withdraws every may-published site, so the settled states and leaves no longer read the arm order (Lean `forget_is_monotone`, `settle_is_order_independent`, `every_may_published_identity_is_marked`). Rule 84's restricted replay, in a function applying an `ElementsReleased` clause, also cuts an edge that may-publishes the identity, so the never-publishing arm keeps its witness (`the_cut_replay_adds_no_mark`). Probe: nine shapes plus one near miss in two orders; `JOINED`, `USE_AFTER` and `LOOP_ONE_PATH` now `Unsafe`, one leak, `EXIT_WITHHELD` in both orders, everything else unchanged. Suite census: changed marked-exit lines only in this card's fixtures and `mark_leafless`'s `JOINED`. Opt-in `current --monkey-linked` over Fluent Bit 046accf6, base `431700364` and tip `3be7d6a27` each on its own tree and binary: both 1,221/2/3,574/7; system route both 124/0/320/4; no row or leaf changed, no census line, as predicted. Pinned routes not runnable on the host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FORGET-PUBLISHED-STALE-MARK",
+   "operation": "retire",
+   "why": "DISCHARGE (FORGET-PUBLISHED-STALE-MARK, 2026-11-28): rule 43 (4) amended; the forget at an ElementsReleased clause withdraws every may-published site (AbstractState::published_may, union-joined, maintained beside published), so it is monotone and the settled states and leaves no longer depend on the arm order (QCore.ForgetPublishedJoin: forget_is_monotone, settle_is_the_forget_of_the_join, settle_is_order_independent, the_base_read_the_schedule, every_may_published_identity_is_marked). Rule 84's restricted replay cuts edges that may-publish the identity in functions applying a clause, keeping the never-publishing arm's witness (the_cut_replay_adds_no_mark). Fixtures in both orders (JOINED, USE_AFTER, LOOP_ONE_PATH one row per shape; siblings and near misses unchanged); suite census changes only in the card's fixtures and mark_leafless JOINED; Fluent Bit opt-in and system routes: no moved or changed row, no census line.",
+   "source": "docs/reports/forget-published-stale-mark/README.md"
+  },
+  {
+   "id": "FORGET-MARK-BORROWED-USE",
+   "operation": "register",
+   "title": "A borrowed use of an object rule 43's forget withdrew is neither refused nor reported",
+   "text": "Rule 43's text says a later unlink, release or use of an object withdrawn at an ElementsReleased clause refuses. FORGET-PUBLISHED-STALE-MARK's BOTH_ARMS_USE_AFTER fixture (x published on both arms, drain(q); q_use(x);) is Safe: the borrowed use of a forget-marked ESCAPED object (which the call may have released) is accepted with no diagnostic. The program's forget reads the must set, so this is the base's behaviour. DISCHARGE: decide whether a borrowed use of a forget-marked identity must refuse (or be reported as a possible use after release), with fixtures and a census.",
+   "source": "docs/reports/forget-published-stale-mark/README.md",
+   "recorded_by": "FORGET-PUBLISHED-STALE-MARK"
+  }
+ ]
+}

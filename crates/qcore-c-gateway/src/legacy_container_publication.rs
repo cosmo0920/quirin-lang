@@ -863,7 +863,8 @@ fn apply_with(
                             state.unmodeled = true;
                         }
                         state.resources.insert(site, ESCAPED);
-                        state.published.insert(site);
+                        // Card FORGET-PUBLISHED-STALE-MARK: and may-published.
+                        super::forget_published_route::publish(state, site);
                     }
                     Container::Other(spelling) => refuse(
                         function,
@@ -896,7 +897,8 @@ fn apply_with(
                             match handed_back(state, site) {
                                 Some(restored) => {
                                     state.resources.insert(site, LIVE);
-                                    state.published.remove(&site);
+                                    // Card FORGET-PUBLISHED-STALE-MARK.
+                                    super::forget_published_route::unpublish(state, site);
                                     state.unlinked.insert(site);
                                     for child in restored {
                                         state.resources.insert(child, LIVE);
@@ -1066,7 +1068,8 @@ fn one_sided(state: &AbstractState, owner: usize, field: &str, child: usize) -> 
 fn take_foreign_custody(name: &str, site: usize, state: &mut AbstractState) {
     state.resources.insert(site, LIVE);
     state.nullable_sites.remove(&site);
-    state.published.remove(&site);
+    // Card FORGET-PUBLISHED-STALE-MARK.
+    super::forget_published_route::unpublish(state, site);
     state.pointers.insert(
         name.to_owned(),
         super::AbstractPointer {

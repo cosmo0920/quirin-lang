@@ -345,7 +345,7 @@ placements = [
 [[rule]]
 id = "43"
 crate = "qcore-c-gateway"
-lean = ["QCore.ElementReleaseSummary"]
+lean = ["QCore.ElementReleaseSummary", "QCore.ForgetPublishedJoin"]
 document = "docs/agents/rules/43.md"
 off = "refuses"
 placements = [

@@ -295,6 +295,11 @@ pub(super) struct AbstractState {
     /// Empty in every function that calls no declared publication, which keeps
     /// the join, and with it the work-list schedule, as it was (constraint 6).
     pub(super) published: BTreeSet<usize>,
+    /// Card **FORGET-PUBLISHED-STALE-MARK** (gateway rule 43): the sites some
+    /// arriving path published ([`forget_published_route`]), a superset of
+    /// `published`. Joined by union; empty in every function that calls no
+    /// declared publication.
+    pub(super) published_may: BTreeSet<usize>,
     /// Card **CG25-RESOURCE-KINDS** (rule 11v): `status name -> (site,
     /// storage)` for an in-place initialiser whose status the name still
     /// holds. Joined by intersection; empty in every function that calls no
@@ -509,6 +514,7 @@ impl AbstractState {
             .extend(incoming.lookup_aliases.iter().cloned());
         self.join_field_links(incoming);
         container_publication::join(&mut self.published, &incoming.published);
+        forget_published_route::join(&mut self.published_may, &incoming.published_may);
         in_place_custody::join_witnesses(&mut self.status_witnesses, &incoming.status_witnesses);
         self.retained.extend(incoming.retained.iter().cloned());
         self.poisoned.extend(incoming.poisoned.iter().cloned());
