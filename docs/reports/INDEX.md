@@ -966,6 +966,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [out-slot-call-write-aliasing](archive/language-and-tooling/out-slot-call-write-aliasing/README.md) | OUT-SLOT-CALL-WRITE-ALIASING |
 
+| [out-slot-call-write-fresh-object](out-slot-call-write-fresh-object/README.md) | OUT-SLOT-CALL-WRITE-FRESH-OBJECT: a released clean fresh local keeps a bound out slot |
+
 | [out-slot-conditional-delivery](archive/language-and-tooling/out-slot-conditional-delivery/README.md) | OUT-SLOT-CONDITIONAL-DELIVERY: the keep-or-deliver summary of an in-out slot |
 
 | [out-slot-member-then-fresh](out-slot-member-then-fresh/README.md) | OUT-SLOT-MEMBER-THEN-FRESH: an owned member, its move-out, and a slot delivered or left unwritten |
