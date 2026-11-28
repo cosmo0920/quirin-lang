@@ -34,6 +34,8 @@
 //!   published set is joined by intersection and the mark by union, so the
 //!   settled states differ between the two programs (published-first leaves a
 //!   stale mark at the exit; unpublished-first has none).
+//!   Card FORGET-PUBLISHED-STALE-MARK makes the forget read the may-published
+//!   set, so both programs now carry the mark at the settled exit.
 //!
 //! Every `Unsafe` is provisional, over the synthetic trusted fixture
 //! contracts.
@@ -153,10 +155,12 @@ fn both_orders_of_a_leafless_mark_decide_the_same() {
             expect(AnalysisStatus::Unknown, 0, &[REASON, RETAINED_EDGE]),
         ],
     );
+    // Card FORGET-PUBLISHED-STALE-MARK: the forget marks every may-published
+    // identity, so both programs carry the mark (no longer a stale iterate's).
     check(
         &JOINED,
         [
-            expect(AnalysisStatus::Unsafe, 1, &[]),
+            expect(AnalysisStatus::Unsafe, 1, &[EXIT_WITHHELD]),
             expect(AnalysisStatus::Unsafe, 1, &[EXIT_WITHHELD]),
         ],
     );

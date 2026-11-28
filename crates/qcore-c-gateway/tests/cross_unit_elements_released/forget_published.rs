@@ -23,6 +23,18 @@
 //! its leaves; the settled marks at each exit are the `QCORE_MARK_CENSUS`
 //! lines of these fixtures (the card's report).
 //!
+//! At base `431700364` (probe `49318de43`) `JOINED` and `USE_AFTER` read the
+//! order: the published arm first left a stale mark at the settled exit (rule
+//! 11c's `EXIT_WITHHELD`), the unpublished arm first none; `LOOP_ONE_PATH`
+//! and `LOOP_CARRIED` marked nothing in either order (the must-published set
+//! had lost the publication at the join). Now the forget marks every
+//! may-published identity, so each shape has one row: `JOINED`, `USE_AFTER`
+//! and `LOOP_ONE_PATH` carry the mark and `EXIT_WITHHELD` in both orders, and
+//! rule 84's replay cut keeps the open arm's leak witnessed (without the cut
+//! they were `Unknown` with the `mark-without-refusal` reason in both
+//! orders). `LOOP_CARRIED`'s marked generation is `ESCAPED` (never live), so
+//! it stays `Safe`. The other shapes read no order and do not move.
+//!
 //! Every `Unsafe` is provisional, over the synthetic trusted fixture
 //! contracts.
 
@@ -203,6 +215,27 @@ const SHAPES: &[Shape] = &[
             ),
         ],
     ),
+    // Near miss: published on both arms (the must set holds it), used after
+    // the drain.
+    (
+        "BOTH_ARMS_USE_AFTER",
+        [
+            (
+                "then arm first",
+                "void subject(struct queue *q, int flag) { struct item *x = q_alloc(); if (!x) return;
+                 if (flag) { mk_list_add(&x->_head, &q->items); }
+                 else { flag = flag + 1; flag = flag + 2; flag = flag + 3; mk_list_add(&x->_head, &q->items); }
+                 drain(q); q_use(x); }",
+            ),
+            (
+                "else arm first",
+                "void subject(struct queue *q, int flag) { struct item *x = q_alloc(); if (!x) return;
+                 if (flag) { flag = flag + 1; flag = flag + 2; flag = flag + 3; mk_list_add(&x->_head, &q->items); }
+                 else { mk_list_add(&x->_head, &q->items); }
+                 drain(q); q_use(x); }",
+            ),
+        ],
+    ),
 ];
 
 /// A caller's row: its status, its leak count and its other leaves (each
@@ -238,18 +271,19 @@ const RELEASE_AFTER_ESCAPE: &str = "ReleaseAfterEscape { acquisition_line: 21 }"
 fn expected(shape: &str) -> [(AnalysisStatus, usize, &'static [&'static str]); 2] {
     use AnalysisStatus::{Safe, Unsafe};
     match shape {
-        "JOINED" => [(Unsafe, 1, &[]), (Unsafe, 1, &[EXIT_WITHHELD])],
+        "JOINED" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
         "BOTH_ARMS" => [(Safe, 0, &[]), (Safe, 0, &[])],
         "DRAIN_BEFORE_JOIN" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
         "LOOP_CARRIED" => [(Safe, 0, &[]), (Safe, 0, &[])],
-        "LOOP_ONE_PATH" => [(Unsafe, 1, &[]), (Unsafe, 1, &[])],
+        "LOOP_ONE_PATH" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
         "NO_DRAIN" => [(Unsafe, 1, &[]), (Unsafe, 1, &[])],
         "UNLINKED" => [(Unsafe, 1, &[]), (Unsafe, 1, &[])],
         "RELEASE_AFTER" => [
             (Unsafe, 0, &[RELEASE_AFTER_ESCAPE]),
             (Unsafe, 0, &[RELEASE_AFTER_ESCAPE]),
         ],
-        "USE_AFTER" => [(Unsafe, 1, &[]), (Unsafe, 1, &[EXIT_WITHHELD])],
+        "USE_AFTER" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
+        "BOTH_ARMS_USE_AFTER" => [(Safe, 0, &[]), (Safe, 0, &[])],
         other => panic!("no pin for {other}"),
     }
 }
