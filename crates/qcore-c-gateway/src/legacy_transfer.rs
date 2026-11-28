@@ -2056,6 +2056,7 @@ fn analyze_cfg_with_entry_collected(
         out_slot_call_write: out_slot_call_write::frame(
             &cfg.function,
             &entry_custody.sanctioned_places(),
+            cfg.nodes.iter().map(|node| &node.instruction),
         ),
         traversal: cfg.traversal.clone(),
         thread_local_reads: cfg.thread_local_reads.clone(),

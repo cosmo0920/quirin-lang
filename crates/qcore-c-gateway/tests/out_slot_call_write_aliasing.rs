@@ -90,7 +90,10 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(o);\n
            ensures normal resource_return_none(); };\n\
 extern fn x_obj_attach(o: ptr<mut, u8>, c: ptr<mut, u8>) -> unit\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(o);\n\
-           ensures normal resource_borrowed(c); ensures normal resource_return_none(); };";
+           ensures normal resource_borrowed(c); ensures normal resource_return_none(); };\n\
+extern fn x_obj_fill(o: ptr<mut, u8>, s: ptr<const, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(o);\n\
+           ensures normal resource_borrowed(s); ensures normal resource_return_none(); };";
 
 const DECLARATIONS: &str = "\
 char *x_alloc(__SIZE_TYPE__ n); void x_free(void *p); \
@@ -105,7 +108,8 @@ struct x_obj { char *p; int n; }; \
 struct x_obj *x_obj_new(void); struct x_obj *x_obj_new_in(char *q); \
 struct x_obj *x_obj_peek(unsigned int q); void x_obj_destroy(struct x_obj *o); \
 void x_obj_destroy_with(struct x_obj *o, char *c); void x_obj_use(struct x_obj *o); \
-void x_obj_kill(struct x_obj *o); void x_obj_attach(struct x_obj *o, char *c);";
+void x_obj_kill(struct x_obj *o); void x_obj_attach(struct x_obj *o, char *c); \
+void x_obj_fill(struct x_obj *o, const char *s);";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -468,10 +472,10 @@ fn the_effective_type_premise_still_spares_a_typed_store_only() {
 
 // -- Card OUT-SLOT-CALL-WRITE-FRESH-OBJECT -----------------------------------------
 //
-// A call releasing a fresh object the frame owns, after the slot is bound.
-// The object comes from a contracted owned heap result whose actuals carry no
-// caller address, and no step of the frame gives it one. Base pins: every
-// shape below refuses at base 431700364.
+// Rule 11r(9): a call releasing a clean fresh local of the frame, after the
+// slot is bound, keeps the slot. The object comes from a contracted owned
+// heap result whose actuals carry no address, and no step of the frame gives
+// it one. At base 431700364 every shape below refused (commit 51d63bcb9).
 
 mod fresh_object {
     use super::*;
@@ -515,14 +519,14 @@ mod fresh_object {
         caller_refused("b")
     }
 
-    // -- The positive shapes ----------------------------------------------------
+    // -- The positive shapes (rule 11r(9); each refused at base) ---------------
 
     #[test]
     fn a_fresh_object_released_after_the_slot() {
         expect(
             "`o = x_obj_new(); *buf = data; x_obj_destroy(o);`",
             &fresh("struct x_obj *o = x_obj_new();", "x_obj_destroy(o);"),
-            &[("r", poisoned("o")), ("w", caller())],
+            &[("r", safe()), ("w", safe())],
         );
     }
 
@@ -534,7 +538,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();\n if (o) {\n o->n = 3;\n o->p = 0;\n }",
                 "int k = o ? o->n : 0;\n (void)k;\n x_obj_destroy(o);",
             ),
-            &[("r", poisoned("o")), ("w", caller())],
+            &[("r", safe()), ("w", safe())],
         );
     }
 
@@ -546,7 +550,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();",
                 "if (o)\n x_obj_destroy(o);",
             ),
-            &[("r", poisoned("o")), ("w", caller())],
+            &[("r", safe()), ("w", safe())],
         );
     }
 
@@ -558,7 +562,7 @@ mod fresh_object {
                 "struct x_obj *o = 0;\n o = x_obj_new();",
                 "x_obj_destroy(o);",
             ),
-            &[("r", poisoned("o")), ("w", caller())],
+            &[("r", safe()), ("w", safe())],
         );
     }
 
@@ -570,7 +574,7 @@ mod fresh_object {
                 "struct x_obj *o = x_obj_new();\n x_obj_use(o);",
                 "x_obj_destroy(o);",
             ),
-            &[("r", poisoned("o")), ("w", caller())],
+            &[("r", safe()), ("w", safe())],
         );
     }
 
@@ -669,6 +673,20 @@ mod fresh_object {
             &fresh(
                 "struct x_obj *o = x_obj_new();",
                 "x_obj_destroy_with(o, name);",
+            ),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+    }
+
+    #[test]
+    fn a_const_source_copied_into_the_object_still_poisons() {
+        // A pointer to `const` is no write frame for 11r(8), but the callee
+        // may read a caller pointer through it and store it into the object.
+        expect(
+            "`x_obj_fill(o, name)` before the slot store",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n x_obj_fill(o, name);",
+                "x_obj_destroy(o);",
             ),
             &[("r", poisoned("o")), ("w", caller())],
         );

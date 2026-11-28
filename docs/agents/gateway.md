@@ -4436,6 +4436,51 @@ own anchor here.
     (`transfer_sound`, `a_reaching_call_poisons_a_bound_slot`,
     `bound_kept_only_when_excluded`, `the_old_reading_is_unsound`).
 
+    **Amendment (OUT-SLOT-CALL-WRITE-FRESH-OBJECT, user decision 2026-11-28
+    "launch OUT-SLOT-CALL-WRITE-FRESH-OBJECT"): (9) a call that releases a
+    clean fresh local does not reach caller memory through it.** At a call of
+    (8)'s frame, a position whose actual is the value of a **clean** local
+    does not reach when the call's own contract releases that position
+    (`Released`, `Consumed`; every matching applied call), and every other
+    position keeps (8)'s reading byte for byte
+    (`legacy_out_slot_fresh_object.rs`). A local is clean when the frame's own
+    flow proves that its object, and everything its members may designate,
+    hold no caller address: an automatic pointer local (not `static`,
+    `extern` or a formal) that is initialised, and assigned only in statement
+    position, from a null pointer constant or a direct call of a **fresh
+    constructor** (a callee every lowered call of which in the analysis
+    states `resource_return_owned` of heap kind; a reference-kind, `Removed`,
+    `Reallocated`, derived or non-owning result is not one) whose every actual
+    **carries no address**; and whose every other mention is a null test
+    (`!`, `==`, `!=`, `&&`, `||`, an `if`/`while`/`do`/`?:` condition), a
+    `->` member read (`.` chains allowed) of integer, floating or enumeration
+    type, a member store of a value carrying no address, or an actual of a
+    directly named call with a `void` or such a scalar result whose other
+    actuals carry no address. An actual carries no address when it is
+    positively read as an integer, floating or enumeration value, a function
+    pointer, a null pointer constant, a string literal, or the address (or
+    decay) of (8)'s pointer-free frame object; a pointer to `const` is **not**
+    exempt (the callee may read a caller pointer through it and store it into
+    the object). The address taken, a copy, arithmetic, `sizeof`, a pointer,
+    record or array member read (the move-out shape), a member store of
+    another value, a call handing it an address or returning a pointer, and a
+    non-releasing position all leave (8)'s reading. Premise stated, not
+    proved: (8)'s frame extended to a constructor's result (a callee reaches
+    caller memory only through what its actuals designate and what is
+    reachable from there, so a constructor handed no address stores none into
+    its fresh result, which is distinct from every object live at entry);
+    file-scope reach stays OUT-SLOT-CALL-GLOBAL-REACH's. `rd_kafka_assignment`
+    and `rd_kafka_subscription` stay refused: `rko` comes from
+    `rd_kafka_op_req2(rkcg->rkcg_ops, …)` and its pointer member is read into
+    the slot. **Do not** spare a local the frame cannot prove clean, spare a
+    clean local at a non-releasing position, read a `const` pointer as
+    carrying no address, or read a destroyer's member release as a premise
+    without a contract statement of it.
+    [Report](../reports/out-slot-call-write-fresh-object/README.md);
+    `QCore.OutSlotCallWriteFresh` (`a_clean_object_reaches_nothing`,
+    `an_unlisted_mention_can_reach`, `transfer_sound`,
+    `agrees_with_eleven_r_eight`, `fresh_vectors_hold`).
+
 <a id="constraint-11s"></a>
 
 11s. **Bounds is a separately selected property: every access is

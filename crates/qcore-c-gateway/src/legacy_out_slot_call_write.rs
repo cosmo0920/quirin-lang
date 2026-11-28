@@ -82,6 +82,13 @@
 //! the node's calls but an `Out` one reaches: no reading is no exclusion.
 //!
 //! The Lean model is `QCore.OutSlotCallWrite`.
+//!
+//! Card **OUT-SLOT-CALL-WRITE-FRESH-OBJECT** (rule 11r(9)) spares one more
+//! actual: the value of a clean fresh local at a position the call's own
+//! contract releases ([`fresh_object`]).
+
+#[path = "legacy_out_slot_fresh_object.rs"]
+mod fresh_object;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -99,6 +106,10 @@ pub(crate) struct Call {
     callee: Option<String>,
     /// The argument positions whose actual may designate caller memory.
     reaching: BTreeSet<usize>,
+    /// Card OUT-SLOT-CALL-WRITE-FRESH-OBJECT (rule 11r(9)): the reaching
+    /// positions whose actual is a clean fresh local; one does not reach
+    /// where the applied contract releases it.
+    fresh: BTreeSet<usize>,
 }
 
 /// What a call may write, over one analysis.
@@ -134,12 +145,28 @@ impl Frame {
             });
         }
         on_line.iter().any(|call| {
-            let out = applied
+            let matching = applied
                 .iter()
                 .filter(|applied| Some(applied.callee) == call.callee.as_deref())
+                .collect::<Vec<_>>();
+            let out = matching
+                .iter()
                 .flat_map(|applied| applied.out_positions.iter().copied())
                 .collect::<BTreeSet<_>>();
-            call.reaching.iter().any(|position| !out.contains(position))
+            // Rule 11r(9): a clean fresh local at a position every matching
+            // applied call releases.
+            let released = |position: &usize| {
+                fresh_object::spares(
+                    call.fresh.contains(position),
+                    !matching.is_empty()
+                        && matching
+                            .iter()
+                            .all(|applied| applied.released_positions.contains(position)),
+                )
+            };
+            call.reaching
+                .iter()
+                .any(|position| !out.contains(position) && !released(position))
         })
     }
 }
@@ -153,6 +180,8 @@ pub(crate) struct Applied<'a> {
     out_positions: Vec<usize>,
     /// The places the `Out` positions write (`*X` for a forwarded slot).
     pub(crate) out_places: Vec<&'a str>,
+    /// The positions the call's own contract releases (rule 11r(9)).
+    released_positions: Vec<usize>,
 }
 
 impl<'a> Applied<'a> {
@@ -162,6 +191,7 @@ impl<'a> Applied<'a> {
             positions,
             out_positions: Vec::new(),
             out_places: Vec::new(),
+            released_positions: Vec::new(),
         }
     }
 }
@@ -198,6 +228,9 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
                     .filter_map(|index| arguments.get(*index)?.as_deref())
                     .collect(),
                 out_positions: out,
+                released_positions: (0..contract.parameters.len())
+                    .filter(|position| fresh_object::releases(&contract.parameters, *position))
+                    .collect(),
             });
             for call in nested {
                 found.push(Applied::borrowed(
@@ -226,10 +259,17 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
 
 /// The frame of `function`'s analysis whose sanctioned out slots are
 /// `sanctioned`: `None` when it sanctions none (nothing to poison).
-pub(crate) fn frame(function: &str, sanctioned: &BTreeSet<&str>) -> Option<Frame> {
+/// `instructions` are the analysis's own, read for rule 11r(9)'s fresh
+/// constructors.
+pub(crate) fn frame<'a>(
+    function: &str,
+    sanctioned: &BTreeSet<&str>,
+    instructions: impl Iterator<Item = &'a LegacyInstruction>,
+) -> Option<Frame> {
     if sanctioned.is_empty() {
         return None;
     }
+    let constructors = fresh_object::fresh_constructors(instructions);
     Some(
         crate::typed_access_path::with_indirect_call_unit(|unit| {
             let ast = unit.function(function)?;
@@ -243,6 +283,7 @@ pub(crate) fn frame(function: &str, sanctioned: &BTreeSet<&str>) -> Option<Frame
                     automatic.insert(id.to_owned(), local && pointer_free(node));
                 }
             });
+            let clean = fresh_object::clean_locals(ast, &automatic, &constructors);
             let mut calls = Vec::new();
             let line = |node: &Value| unit.node_line(node);
             statements(ast, None, &line, &mut |node, statement| {
@@ -258,6 +299,11 @@ pub(crate) fn frame(function: &str, sanctioned: &BTreeSet<&str>) -> Option<Frame
                     .filter(|(_, argument)| may_reach(argument, &automatic))
                     .map(|(index, _)| index)
                     .collect::<BTreeSet<_>>();
+                let fresh = reaching
+                    .iter()
+                    .copied()
+                    .filter(|index| fresh_object::clean_actual(&arguments[*index], &clean))
+                    .collect::<BTreeSet<_>>();
                 let Some(first) = statement.or_else(|| line(node)) else {
                     calls.push(None);
                     return;
@@ -272,6 +318,7 @@ pub(crate) fn frame(function: &str, sanctioned: &BTreeSet<&str>) -> Option<Frame
                     lines: (first.min(last), last),
                     callee: callee(node).map(str::to_owned),
                     reaching,
+                    fresh,
                 }));
             });
             // A call whose lines the AST does not give is no exclusion.

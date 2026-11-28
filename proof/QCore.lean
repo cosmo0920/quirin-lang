@@ -376,6 +376,7 @@ import QCore.OtelProtoObligations
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
 import QCore.OutSlotCallWrite
+import QCore.OutSlotCallWriteFresh
 import QCore.OutSlotKeepOrDeliver
 import QCore.OuterContract
 import QCore.OuterListCandidates
