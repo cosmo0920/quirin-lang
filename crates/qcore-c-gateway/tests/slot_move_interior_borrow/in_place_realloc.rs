@@ -100,7 +100,10 @@ fn an_alias_a_structure_holds_is_never_moved() {
         "char *g; void f(void) { char *b = sm_alloc(8); g = b; sm_cat(&b, \"x\"); sm_free(b); }",
     ] {
         let row = one(source, "f");
-        assert!(row.refused() && row.mentions(UNDECIDED), "{source}: {row:?}");
+        assert!(
+            row.refused() && row.mentions(UNDECIDED),
+            "{source}: {row:?}"
+        );
     }
 }
 
@@ -146,7 +149,10 @@ fn a_slot_whose_object_the_caller_does_not_own_alone_is_refused() {
         ),
     ] {
         let row = one(source, entry);
-        assert!(row.refused() && row.mentions(UNDECIDED), "{source}: {row:?}");
+        assert!(
+            row.refused() && row.mentions(UNDECIDED),
+            "{source}: {row:?}"
+        );
     }
     // A member slot, through a formal or of a local aggregate, is no `&NAME`:
     // the gate refuses it before the slot is read.
@@ -170,7 +176,8 @@ fn a_slot_whose_object_the_caller_does_not_own_alone_is_refused() {
 // The production declaration
 // ---------------------------------------------------------------------------
 
-const CFL: &str = include_str!("../../../../providers/quirin-provider-cfl/contracts/cfl/sds_lifetime.qv");
+const CFL: &str =
+    include_str!("../../../../providers/quirin-provider-cfl/contracts/cfl/sds_lifetime.qv");
 
 const CFL_PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
@@ -249,6 +256,47 @@ fn the_production_declaration_reads_the_owned_slot_shape() {
         "void caller(void) { cfl_sds_t str = cfl_sds_create_size(64); cfl_sds_t old; \
          if (!str) return; old = str; cfl_sds_cat_safe(&str, \"x\", 1); cfl_sds_len(old); \
          cfl_sds_destroy(str); }",
+    );
+    assert!(
+        status == AnalysisStatus::Unknown && kinds.iter().any(|k| k.contains(ALIAS)),
+        "{status:?} {kinds:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Rule 12x amended: the old object handed to the moving call again
+// ---------------------------------------------------------------------------
+
+#[test]
+fn an_actual_of_the_moving_call_naming_the_old_object_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    // The slot's own object, an alias of it, and a cast of an alias, read
+    // by the callee at the call that may free it: refused, never accused.
+    for source in [
+        "void f(void) { char *b = sm_alloc(8); sm_cat(&b, b); sm_free(b); }",
+        "void f(void) { char *b = sm_alloc(8); char *o = b; sm_cat(&b, o); sm_free(b); }",
+        "void f(void) { char *b = sm_alloc(8); char *o = b; \
+         sm_cat(&b, (const char *) o); sm_free(b); }",
+    ] {
+        let row = one(source, "f");
+        assert!(row.refused() && row.mentions(ALIAS), "{source}: {row:?}");
+        assert!(row.mentions("of the same call"), "{source}: {row:?}");
+    }
+    // Another object, or an alias rebound away before the call, is no alias.
+    for source in [
+        "void f(void) { char *b = sm_alloc(8); char *t = sm_alloc(4); sm_cat(&b, t); \
+         sm_free(t); sm_free(b); }",
+        "void f(void) { char *b = sm_alloc(8); char *o = b; o = \"y\"; sm_cat(&b, o); sm_free(b); }",
+    ] {
+        let row = one(source, "f");
+        assert!(row.safe(), "{source}: {row:?}");
+    }
+    // The production declaration: a self-append through the slot.
+    let (status, kinds) = cfl_caller(
+        "void caller(void) { cfl_sds_t str = cfl_sds_create_size(64); \
+         if (!str) return; cfl_sds_cat_safe(&str, str, 1); cfl_sds_destroy(str); }",
     );
     assert!(
         status == AnalysisStatus::Unknown && kinds.iter().any(|k| k.contains(ALIAS)),

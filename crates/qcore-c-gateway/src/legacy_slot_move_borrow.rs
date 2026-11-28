@@ -66,6 +66,11 @@ pub enum SlotOperand {
         text: String,
         actual: SlotActual,
         nullable: bool,
+        /// Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC (rule 12x amended): the
+        /// names the call's other actuals mention
+        /// ([`crate::slot_move_co_actual::mentioned_names`]).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        co_actuals: Vec<String>,
     },
     Out {
         text: String,
@@ -280,11 +285,21 @@ impl Parser<'_> {
             }
         };
         for moved in &declaration.slot_moves {
-            let (actual, text) = slot(moved.slot, &moves_at)?;
+            // Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: the other actuals' names.
+            let co_actuals = (0..declaration.contract.parameters.len())
+                .filter(|&index| index != moved.slot)
+                .filter_map(actual)
+                .flat_map(|words| {
+                    let words = words.iter().map(String::as_str).collect::<Vec<_>>();
+                    crate::slot_move_co_actual::mentioned_names(&words)
+                })
+                .collect();
+            let (slot_actual, text) = slot(moved.slot, &moves_at)?;
             operands.push(SlotOperand::Move {
                 text,
-                actual,
+                actual: slot_actual,
                 nullable: moved.nullable,
+                co_actuals,
             });
         }
         for out in &declaration.derived_outs {
@@ -391,6 +406,7 @@ pub(super) fn apply(
                 text,
                 actual,
                 nullable,
+                co_actuals,
             } => {
                 let (binding, slot, site) = match actual {
                     SlotActual::CallerSlot(_) => (SlotBinding::CallerSlot, None, None),
@@ -431,7 +447,42 @@ pub(super) fn apply(
                         Some(_) => (SlotBinding::Other, Some(name), None),
                     },
                 };
-                match decide_slot(binding, *nullable) {
+                // Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: another actual
+                // naming the slot's identity refuses the move.
+                let co_alias = site.and_then(|site| {
+                    crate::slot_move_co_actual::first_alias(co_actuals, |name| {
+                        state
+                            .pointers
+                            .get(name)
+                            .is_some_and(|pointer| pointer.targets.contains(&site))
+                    })
+                });
+                let table = decide_slot(binding, *nullable);
+                let outcome =
+                    crate::slot_move_co_actual::decide_co_actuals(table, co_alias.is_some());
+                if let (SlotOutcome::Move, SlotOutcome::Refuse, Some(name)) =
+                    (table, outcome, co_alias)
+                {
+                    let pointer = slot.and_then(|slot| state.pointers.get(slot)).cloned();
+                    refuse(
+                        function,
+                        line,
+                        undecided_description(
+                            called,
+                            text,
+                            &format!(
+                                "{}: the actual `{name}` of the same call names the object \
+                                 the call may move",
+                                crate::slot_move_co_actual::CO_ACTUAL
+                            ),
+                        ),
+                        pointer.as_ref(),
+                        state,
+                        diagnostics,
+                    );
+                    continue;
+                }
+                match outcome {
                     SlotOutcome::Nothing => {}
                     SlotOutcome::Move => {
                         let (Some(slot), Some(site)) = (slot, site) else {
