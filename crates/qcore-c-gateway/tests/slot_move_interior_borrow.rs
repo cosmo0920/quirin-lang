@@ -31,6 +31,11 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 #[path = "slot_move_interior_borrow/chunk_lifecycle_contracts.rs"]
 mod chunk_lifecycle_contracts;
 
+// Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: the slot shapes of an in-place
+// reallocation (rule 12x), synthetic and production.
+#[path = "slot_move_interior_borrow/in_place_realloc.rs"]
+mod in_place_realloc;
+
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 void *sm_alloc(size_t n); void sm_free(void *p); size_t sm_len(const char *s);

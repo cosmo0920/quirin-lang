@@ -1,0 +1,6 @@
+106 15 {"category": "unsupported", "description": "call to `cfl_sds_cat_safe` with slot `S`: the slot is neither `&NAME`, a caller's slot passed through, nor
+42 4 {"category": "unsupported", "description": "call to `sds_cat_safe` with slot `S`: the slot is neither `&NAME`, a caller's slot passed through, nor NUL
+8 4 {"category": "unsupported", "description": "call to `cfl_sds_printf` with slot `S`: the slot is neither `&NAME`, a caller's slot passed through, nor N
+6 2 {"category": "unsupported", "description": "call to `cfl_sds_cat_safe` with slot `S`: slot-move-undecided: the slot does not hold exactly one live ide
+2 1 {"category": "unsupported", "description": "call to `cfl_sds_printf` with slot `S`: slot-move-undecided: the slot does not hold exactly one live ident
+1 1 {"category": "unsupported", "description": "call to `sds_cat_safe` with slot `S`: slot-move-undecided: the slot does not hold exactly one live identit

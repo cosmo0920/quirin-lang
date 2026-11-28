@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "W46-SDS-CAT-SAFE-IN-PLACE-REALLOC",
+ "base": "1e7b9a0f1",
+ "measured_tip": "24e48ad4c",
+ "profiles": [],
+ "increment_paragraph": "**W46-SDS-CAT-SAFE-IN-PLACE-REALLOC** (gateway rule 12x amended in place, contract specification C04.15 amended, Lean `QCore.SlotMoveCoActual`; [report](../../reports/w46-sds-cat-safe-in-place-realloc/README.md)). The follow-up's premise was stale: the resource v1 vocabulary item it asked for, `resource_slot_moved(s, n)` (C04.15, rules 12x and 13a, `QCore.SlotMove`), landed with SLOT-MOVE-AND-INTERIOR-BORROW after the re-measure the matrix quoted, `cfl_sds_cat_safe`, `cfl_sds_printf` and ctraces' `sds_cat_safe` are declared with it and pinned at both revisions, and the base opt-in current run (`1e7b9a0f1`) has `format_metric_type`, `append_bytes_value`, `sds_cat_safe` and the four `ctr_encode_text.c` formatters Safe and no uncontracted `cfl_sds_cat_safe` call; no other cfl function has a `cfl_sds_t *` slot. The probe pins the brief's slot shapes (an owned slot reallocated keeps one obligation, the failure arm keeps the original owed, an old alias is refused after the call on every path, every slot whose object the caller does not own alone is refused, never accused) on the synthetic surface and the production declaration. One shape was admitted unsoundly: an actual of the moving call naming the slot's own object (`sm_cat(&b, b)`, `sm_cat(&b, old)`) was Safe though the callee may read it after freeing it; rule 12x now refuses it (`slot-move-alias`, `Unknown`), composing after its table and only ever turning a move into a refusal (`slot_move_co_actual.rs`). Measured base `1e7b9a0f1` against tip `24e48ad4c` on the opt-in current route (`--monkey-linked`, 046accf6): 1,221 / 2 Pending / 3,574 / 7 Unsafe on both sides, no status move and no row whose leaves changed, exactly the prediction (report digests `ee7b6630…` and `f6c1dc9c…` differ only in the revision, path and environment digests the reports embed). W46-SDS-CAT-SAFE-IN-PLACE-REALLOC and CTRACES-FORMATTER-CHAIN retired.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W46-SDS-CAT-SAFE-IN-PLACE-REALLOC",
+   "operation": "retire",
+   "why": "DISCHARGED by SLOT-MOVE-AND-INTERIOR-BORROW (main ada8151c4..eb0a085ba, 2026-10-08), confirmed and closed by W46-SDS-CAT-SAFE-IN-PLACE-REALLOC (base 1e7b9a0f1): the vocabulary item is resource_slot_moved(s, n) (contract specification C04.15, gateway rules 12x and 13a, Lean QCore.SlotMove): the slot keeps one obligation, the possibly new object stays under it on success, the original stays owned on failure, every other name of the old object is invalidated (a later read refused, slot-move-alias, never accused), and a slot whose object the caller does not own alone is refused (slot-move-undecided). cfl_sds_cat_safe is declared with it in quirin-provider-cfl cfl/sds_lifetime.qv, pinned at 66910c10 and 046accf6 (contracts.lock); cfl_sds_printf likewise; no other cfl function has a cfl_sds_t * slot. Base opt-in current run (1e7b9a0f1, 046accf6): format_metric_type, append_bytes_value and sds_cat_safe Safe, no uncontracted cfl_sds_cat_safe call. This card pins the brief's slot shapes (tests/slot_move_interior_borrow/in_place_realloc.rs) and amends rule 12x in place: an actual of the moving call naming the slot's object is refused (QCore.SlotMoveCoActual). The residual slot leaves (formal slots also handed to undeclared helpers, member slots) are SLOT-MOVE-SUMMARY-INFERENCE's.",
+   "source": "docs/reports/w46-sds-cat-safe-in-place-realloc/README.md"
+  },
+  {
+   "id": "CTRACES-FORMATTER-CHAIN",
+   "operation": "retire",
+   "why": "DISCHARGED by SLOT-MOVE-AND-INTERIOR-BORROW (sds_cat_safe declared resource_slot_moved(buf, nullable) in qcore-provider-ctraces, validated by rule 13a in ctr_encode_text.c; corpus 846/9/3,979 -> 872/9/3,953 moved sds_cat_safe and format_bool, format_double, format_int64, format_string Unknown -> Safe) with W43-LIBC-PRINTF-FAMILY's snprintf half. Confirmed by W46-SDS-CAT-SAFE-IN-PLACE-REALLOC on the base opt-in current run (1e7b9a0f1, 046accf6): all five ctr_encode_text.c rows Safe.",
+   "source": "docs/reports/w46-sds-cat-safe-in-place-realloc/README.md"
+  }
+ ]
+}

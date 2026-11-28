@@ -525,6 +525,7 @@ import QCore.SingleEmissionRoute
 import QCore.SizeofOperand
 import QCore.SlicePermissions
 import QCore.SlotMove
+import QCore.SlotMoveCoActual
 import QCore.SocketCellRoute
 import QCore.SocketEventCompose
 import QCore.SocketFootprint

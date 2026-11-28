@@ -7359,6 +7359,33 @@ own anchor here.
     `a_safe_path_never_uses_an_invalid_name`, `slot_vectors_hold`,
     `slot_trace_vectors_hold`); tests `tests/slot_move_interior_borrow.rs`,
     `crates/qcore-contract/tests/slot_move_clause.rs`; [report](../reports/archive/language-and-tooling/slot-move-and-interior-borrow/README.md).
+    Amended in place by card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: **an actual
+    of the moving call that names the slot's object refuses the move.** The
+    aliases of the old object die at the call on every outcome, so one read
+    at the call is refused as one read after it is: where the table moves
+    (`&L` holding one identity no structure holds), every identifier the
+    call's other actuals mention (any depth: a cast, a parenthesis, an
+    arithmetic or a nested call) is read, and one whose binding targets the
+    slot's identity refuses the call (`slot-move-alias`, the description
+    naming the actual, `Unknown`, never accused: the callee may read it
+    first, or tolerate a source inside the old object as `cfl_sds_cat` does
+    at `046accf6`, and no declaration states either). The decision
+    (`crates/qcore-c-gateway/src/slot_move_co_actual.rs`,
+    `decide_co_actuals`, `co_actual_call`, `CO_ACTUAL_VECTORS`,
+    `CO_ACTUAL_TRACE_VECTORS`) composes after the table and only ever turns
+    a move into a refusal; hooks: `SlotOperand::Move::co_actuals` (read in
+    `Parser::slot_operands`) and the move arm of `apply` in
+    `legacy_slot_move_borrow.rs`. A caller's slot passed through is
+    unchanged: nothing moves in that body. Measured: no status move on the
+    opt-in current route. `QCore.SlotMoveCoActual`
+    (`a_call_handing_the_callee_an_alias_is_refused`,
+    `the_slot_read_at_its_own_call_is_refused`,
+    `a_safe_call_hands_the_callee_no_alias`,
+    `a_safe_call_keeps_the_slot_and_its_obligation`,
+    `the_amendment_never_admits_more`, `co_actual_vectors_hold`,
+    `co_actual_trace_vectors_hold`); tests
+    `tests/slot_move_interior_borrow/in_place_realloc.rs`;
+    [report](../reports/w46-sds-cat-safe-in-place-realloc/README.md).
 
 <a id="constraint-12y"></a>
 

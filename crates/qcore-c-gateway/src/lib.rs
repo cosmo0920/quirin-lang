@@ -140,6 +140,9 @@ pub mod list_lookup;
 // decisions moved to `crates/gateway-rules/rule-33-removed-selection` (card
 // RULE33-PILOT); the G hooks are in `legacy_selection.rs`.
 pub mod slot_move_borrow;
+// Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC (rule 12x amended): a slot move whose
+// other actual names the slot's object is refused.
+pub mod slot_move_co_actual;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;

@@ -1770,6 +1770,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w46-metric-trace-contract-gaps](archive/waves-40-47/w46-metric-trace-contract-gaps/README.md) | W46-METRIC-TRACE-CONTRACT-GAPS |
 
+| [w46-sds-cat-safe-in-place-realloc](w46-sds-cat-safe-in-place-realloc/README.md) | W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: in-place reallocation through a slot |
+
 | [w47-access-path-position-residuals](archive/waves-40-47/w47-access-path-position-residuals/README.md) | W47-ACCESS-PATH-POSITION-RESIDUALS |
 
 | [w47-access-path-positions](archive/waves-40-47/w47-access-path-positions/README.md) | W47-ACCESS-PATH-POSITIONS |
