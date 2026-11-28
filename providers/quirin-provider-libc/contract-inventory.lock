@@ -1587,8 +1587,8 @@
       "sha256": "32e26f8ea85eb34337760ba2b0f5350ce7fdc683c9551425faffd4e3cd81940f"
     },
     "libc/threads.qv": {
-      "clause_count": 114,
-      "declaration_count": 24,
+      "clause_count": 120,
+      "declaration_count": 25,
       "declarations": [
         {
           "clauses": 4,
@@ -1781,6 +1781,12 @@
           "resource_table": "retaining"
         },
         {
+          "clauses": 6,
+          "name": "call_once",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
           "clauses": 3,
           "name": "thrd_current",
           "resource_mode": {
@@ -1874,7 +1880,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ee99b55de1cf92e8ff397122c179d8d703899ee0cf71eac2eaaa51aeb2d9664d"
+      "sha256": "016d3492d09c3406423541f0d0f9c3c2d198ebb7720c89e37d6e6b529a1ee1b0"
     },
     "libc/time.qv": {
       "clause_count": 35,

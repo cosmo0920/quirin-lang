@@ -26,6 +26,10 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+/// Card LIBC-CALLBACK-DECLARATIONS: the libc callback-invoking callees.
+#[path = "cg22_callback_registry/libc_callbacks.rs"]
+mod libc_callbacks;
+
 const PRELUDE: &str = "\
 #include <stddef.h>
 struct list { void **elems; int cnt; void (*free_cb)(void *); };

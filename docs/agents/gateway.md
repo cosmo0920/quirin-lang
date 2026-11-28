@@ -1487,6 +1487,36 @@ decided with no identity refusal; every other unknown binding keeps it.
     call-site observation that names libc functions as a body's calls
     (`path_calls`) stays with the observing crate (`cx_observation_accepted`)
     ([report](../reports/connect-libc-effect-claims/README.md)).
+    LIBC-CALLBACK-DECLARATIONS decides the callback case for a borrowed
+    `fnptr` parameter: a callee that invokes it during the call only, zero or
+    more times, and keeps it nowhere is declared with
+    `resource_callback_invoked` (rule 13u), and that clause is a premise on
+    the call's actual, never a benign reading. It is discharged at a call site
+    only by a directly named function whose contract in force (validated W4
+    summary or declaration) is the identity at every position, so it holds
+    for whatever the callee passes (the interior pointers into `base`, the
+    key); an indirect pointer (`callback-undecided`), a function with no
+    contract in force, including one that keeps, publishes or releases
+    through a static (`callback-uncontracted`), and one with any custody
+    effect (`callback-effectful`) refuse, each naming the premise's failed
+    part. `bsearch` (also `resource_return_interior(base, nullable)`),
+    `qsort` and `pthread_once` (CG22-CALLBACK-REGISTRY-CONTRACT) and
+    `call_once` (this card) are declared so in `quirin-provider-libc`;
+    `call_once`'s at-most-once semantics reads as zero or more invocations
+    during the call, the routine's identity making it immaterial which call,
+    or thread, runs it. W37's `rd_kafka_topic_partition_list_sort` was the
+    opposite: `cmp` borrowed with no invocation clause, the comparator read
+    benign, and rule 13z corrected its callers. **Do not** declare a callback
+    the callee keeps past the call: `sigaction` installs a handler, a member
+    of `*act` and not a parameter, that the kernel keeps and runs
+    asynchronously at any later point of any thread, which no clause states;
+    it stays undeclared (`LIBC-SIGACTION-ASYNC-HANDLER`). `QCore.LibcCallbackPremise`
+    (`discharged_only_by_a_proved_actual`, `an_undischarged_call_is_refused`,
+    `refusal_names_the_actual_class`, `sigaction_is_never_discharged`,
+    `an_interior_use_is_safe_iff_checked_and_live`, `site_vectors_hold`,
+    `interior_vectors_hold`, bound to `SITE_VECTORS` and `INTERIOR_VECTORS`);
+    `tests/cg22_callback_registry/libc_callbacks.rs`
+    ([report](../reports/libc-callback-declarations/README.md)).
 
 <a id="constraint-10k"></a>
 
