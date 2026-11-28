@@ -15737,6 +15737,59 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     **Do not** prove a getter from its name or a contract, admit a getter
     without its body, extend the reading to an operator's operands, or read
     it as a claim about the enclosing call's effect.
+    **Amended by card FB-LEDGER-LOOP-SITES** (`ledger_loop.rs`,
+    `typed_source_list_iteration.rs`; hooks: one `pub mod` line in the crate
+    root, the `list_iteration` module declaration and the shared
+    `selected_fields` helper in `typed_source.rs`): rule 92 reads a ledger
+    update inside **one safe list iteration** through route T's **region
+    import**, which only this consumer asks for; every other T entry keeps
+    rule 11l's `loop for` back-edge refusal byte for byte, and no back-edge
+    form is admitted. The function must return `void` and be only
+    declarations without initialisers, then one `for` as its last
+    statement, the Monkey/CFL safe iteration as Clang reads it, `for (C =
+    (H)->next, N = C->next; C != (H); C = N, N = C->next)` (`C`, `N`
+    distinct locals of the `next` link's type; both `H` one head built from
+    a parameter, member accesses and `&`), whose body opens with rule 5l(2)'s
+    element binding `E = container_of(C)` (the `({ … __mptr = (C); (T *)((char
+    *)__mptr - __builtin_offsetof(T, F)); })` expansion, `E` a local of type
+    `T *`). The rest of the body is the **region**: T's ordinary importer
+    reads it under `LEDGER_ADMISSION` and a control admission listing only
+    `break`, with the parameters and `E` as one more parameter (untracked
+    list memory, as 5l binds it). A region path whose `break` is pending at
+    its end (or that ends in a nonreturning call) **leaves** the loop; one
+    that falls off the end **continues**. Each region path passes rule 92's
+    per-path reading, so the pairing is **per iteration**; in addition a
+    region path carries at most one transition and at most one unlink, an
+    unlink only of the current element (`&E->F`), and a transition or
+    unlink only on a path that leaves. A run is any number of continuing
+    iterations, which change neither the ledger nor the list, then at most
+    one leaving iteration, so the loop's effect is the join of no change and
+    each leaving path's one transition (`outcomes`): zero or one discharge.
+    Nothing is unrolled and no list length is bounded or assumed;
+    termination is not claimed. **Refused by name**: any other function
+    shape or header (the plain iteration, the `prev` forms, a head through a
+    call or a local, a statement before the loop with an initialiser or
+    effect, a statement after it), and in the region any use of `C` or `N`,
+    an assignment, increment or address of `E` or of the head's parameter, a
+    store to a member of a list node, the head handed to a call, a
+    `return`, a `continue`, a nested loop (a back-edge) and everything T
+    refuses; and, in rule 92's composition, a transition or unlink on a
+    continuing path (a missing `break`, a discharge outside the match, a
+    `break` taken by an inner `do … while (0)`), two in one iteration, and
+    an unlink of another node. With `flb_output_name`'s body, rule 92 reads
+    `sb_remove_chunk_from_segregated_backlog` (`sb.c:217-246`) **whole and
+    verbatim** from the pinned build's preprocessed text: six leaving region
+    paths (four `UnderflowClamp`, two `Discharge`, each with one
+    `mk_list_del` of the element) and one continuing path with neither;
+    outcomes `[[], [UnderflowClamp], [Discharge]]`. Premises are rule 92's
+    and rule 5l's P-ILI-BODY (here checked: the region may not name the
+    cursors). **Do not** read a loop other than this one top-level shape,
+    admit a transition on a continuing path, or treat the reading as a
+    custody fact or a termination claim. `QCore.LedgerLoop`
+    (`admit_vectors`, `continuing_is_inert`, `at_most_once`,
+    `pairing_composes`, `no_break_breaks`, `loop_effect`,
+    `loop_does_not_wrap`);
+    [loop amendment report](../reports/fb-ledger-loop-sites/README.md).
     `QCore.LogArgumentOrder` (`kind_vectors`, `readOnly_any_order`,
     `writer_breaks_order`, `readOnlyBody_preserves`,
     `call_operand_readOnly`). `QCore.BacklogLedger` (`decide_vectors`,

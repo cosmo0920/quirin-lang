@@ -143,6 +143,8 @@ fn iteration(header: Option<&str>, body: &str) -> String {
 {{
     struct mk_list *tmp;
     struct mk_list *it;
+    struct mk_list *tmp2;
+    struct mk_list *it2;
     struct sb_out_chunk *chunk;
     {header} {{
         chunk = ({{ const typeof( ((struct sb_out_chunk *)0)->_head ) *__mptr = (it); (struct sb_out_chunk *)( (char *)__mptr - __builtin_offsetof(struct sb_out_chunk, _head) );}});
@@ -263,11 +265,53 @@ fn near_misses() -> Vec<(&'static str, String)> {
             ),
         ),
         (
+            "two unlinks, two discharges in the matching iteration",
+            iteration(
+                None,
+                &format!(
+                    "if (chunk->chunk == target_chunk) {{
+            mk_list_del(&chunk->_head);
+            {DISCHARGE}
+            mk_list_del(&chunk->_head);
+            {DISCHARGE}
+            break;
+        }}"
+                ),
+            ),
+        ),
+        (
+            "the discharge paired with an unlink of another node",
+            iteration(
+                None,
+                &format!(
+                    "if (chunk->chunk == target_chunk) {{
+            mk_list_del(&backlog->_head);
+            {DISCHARGE}
+            break;
+        }}"
+                ),
+            ),
+        ),
+        (
+            "a doubled discharge in the matching iteration",
+            iteration(
+                None,
+                &format!(
+                    "if (chunk->chunk == target_chunk) {{
+            mk_list_del(&chunk->_head);
+            {DISCHARGE}
+            {DISCHARGE}
+            break;
+        }}"
+                ),
+            ),
+        ),
+        (
             "a list iteration nested in the body",
             iteration(
                 None,
                 &format!(
-                    "for (it = (&backlog->chunks)->next, tmp = it->next; it != (&backlog->chunks); it = tmp, tmp = it->next) {{
+                    "for (it2 = (&backlog->chunks)->next, tmp2 = it2->next; it2 != (&backlog->chunks); it2 = tmp2, tmp2 = it2->next) {{
             if (chunk->chunk == target_chunk) {{
                 mk_list_del(&chunk->_head);
                 {DISCHARGE}
@@ -353,4 +397,262 @@ fn probe_route_t_refuses_the_list_iteration_at_base() {
     // The fixture is the pinned text: the report's `pinned_text.py`
     // re-derives it; its digest is pinned here so an edit shows.
     assert_eq!(PINNED.len(), 1470);
+}
+
+// ---------------------------------------------------------------------------
+// The reading: rule 92 over one list iteration (`ledger_loop`).
+// ---------------------------------------------------------------------------
+
+use crate::ledger_loop::{LedgerLoopReading, check_ledger_iteration, import_ledger_iteration};
+use crate::typed_source::SourceOperation as Op;
+use crate::typed_source::list_iteration::ListIteration;
+
+/// The region import of `function`'s list iteration, through rule 92's
+/// entry, with `flb_output_name`'s body.
+fn region(source: &str, function: &str) -> Result<ListIteration, String> {
+    let bodies = [unit(OUTPUT_NAME)];
+    let body_refs = bodies.iter().collect::<Vec<_>>();
+    import_ledger_iteration(
+        &unit(source),
+        "046accf6",
+        function,
+        &SourceImportProfile {
+            records: SB_RECORDS,
+            sizeof_types: T_SIZEOF,
+            signature_constraints: &[(function, "void", LOOP_TYPES)],
+            restricted_calls: LOOP_CALLS,
+        },
+        &body_refs,
+    )
+}
+
+fn read_loop(source: &str, function: &str) -> Result<LedgerLoopReading, String> {
+    check_ledger_iteration(&region(source, function)?, &backlog_spec())
+}
+
+/// The functions each region path calls, in order.
+fn region_calls(region: &ListIteration) -> Vec<Vec<String>> {
+    region
+        .iteration()
+        .paths()
+        .iter()
+        .map(|path| {
+            path.operations
+                .iter()
+                .filter_map(|operation| match operation {
+                    Op::Call { function, .. } => Some(function.clone()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// What rule 92 reads for the pinned iteration and its fixture: per region
+/// path (the match's clamp arm forked by `flb_log_check`, its discharge arm,
+/// each with `destroy` taken or not, then no match), the transitions, the
+/// exits and the calls.
+fn assert_pinned_reading(source: &str, function: &str) {
+    let region = region(source, function).unwrap_or_else(|reason| panic!("{function}: {reason}"));
+    let reading = check_ledger_iteration(&region, &backlog_spec())
+        .unwrap_or_else(|reason| panic!("{function}: {reason}"));
+    assert_eq!(
+        reading
+            .sites
+            .iter()
+            .map(|site| (site.path, site.transition))
+            .collect::<Vec<_>>(),
+        vec![
+            (0, UnderflowClamp),
+            (1, UnderflowClamp),
+            (2, UnderflowClamp),
+            (3, UnderflowClamp),
+            (4, Discharge),
+            (5, Discharge),
+        ],
+        "{function}"
+    );
+    assert_eq!(
+        reading.exits,
+        vec![true, true, true, true, true, true, false],
+        "{function}"
+    );
+    assert_eq!(
+        reading.outcomes,
+        vec![vec![], vec![UnderflowClamp], vec![Discharge]],
+        "{function}"
+    );
+    let log = [
+        "mk_list_del",
+        "flb_log_check",
+        "flb_output_name",
+        "flb_log_print",
+    ];
+    assert_eq!(
+        region_calls(&region),
+        vec![
+            [&log[..], &["sb_destroy_chunk"]].concat(),
+            log.to_vec(),
+            vec!["mk_list_del", "flb_log_check", "sb_destroy_chunk"],
+            vec!["mk_list_del", "flb_log_check"],
+            vec!["mk_list_del", "sb_destroy_chunk"],
+            vec!["mk_list_del"],
+            vec![],
+        ],
+        "{function}"
+    );
+}
+
+#[test]
+fn rule_92_reads_the_pinned_list_iteration_whole() {
+    if !clang_available() {
+        return;
+    }
+    // The real function, verbatim: per iteration, one unlink paired with one
+    // discharge or clamp, on paths that leave by `break`; the no-match path
+    // continues with neither. The loop changes the ledger at most once.
+    assert_pinned_reading(&pinned_unit(), PINNED_FUNCTION);
+    // The fixture of the same shape reads the same.
+    assert_pinned_reading(&match_then_break(), "sb_remove_loop");
+    // The base entry still refuses the loop (rule 11l): only rule 92's
+    // region import reads it.
+    assert_eq!(
+        import_whole(&pinned_unit(), PINNED_FUNCTION).err(),
+        Some(LOOP_REFUSAL.into())
+    );
+}
+
+#[test]
+fn every_near_miss_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    const CONTINUES: &str = "rule 92: ledger `fs_backlog_chunks_size` changes on a list-loop iteration path that does not leave the loop";
+    const TWICE: &str = "rule 92: ledger `fs_backlog_chunks_size` changes more than once in one iteration of a list loop";
+    const OTHER_NODE: &str = "rule 92: ledger `fs_backlog_chunks_size` is paired with an unlink of something other than the current element";
+    const HEADER: &str = "list iteration region: the loop header is not the safe list iteration `for (C = (H)->next, N = C->next; C != (H); C = N, N = C->next)`";
+    let nested = "typed-source control `loop for` has a back-edge, and the rule 92 list iteration region supplies no invariant or summary for it (CG27); not a canonical scan: scan loop requires a local increment";
+    let expected = [
+        CONTINUES,
+        NOT_PAIRED,
+        NOT_PAIRED,
+        "list iteration region: the body hands the iterated list to a call",
+        "list iteration region: the body stores to a list node's links",
+        "list iteration region: the body uses the cursor or the saved successor",
+        TWICE,
+        OTHER_NODE,
+        // r96's mutation control, inside the loop: the pairing refuses first.
+        NOT_PAIRED,
+        nested,
+        HEADER,
+    ];
+    let misses = near_misses();
+    assert_eq!(misses.len(), expected.len());
+    for ((name, source), expected) in misses.iter().zip(expected) {
+        assert_eq!(
+            read_loop(source, "sb_remove_loop").err().as_deref(),
+            Some(expected),
+            "{name}"
+        );
+    }
+    assert_eq!(
+        read_loop(&nested_in_outer_loop(), "sb_remove_loop").err(),
+        Some(HEADER.into())
+    );
+}
+
+/// The shapes the region import refuses before rule 92 reads anything,
+/// beyond the near misses: a statement before the loop with an effect, a
+/// statement after it, a `return` or `continue` in the body, a write to the
+/// element, a non-`void` function.
+#[test]
+fn the_region_import_refuses_other_shapes() {
+    if !clang_available() {
+        return;
+    }
+    let matched = format!(
+        "if (chunk->chunk == target_chunk) {{
+            mk_list_del(&chunk->_head);
+            {DISCHARGE}
+            break;
+        }}"
+    );
+    let base = iteration(None, &matched);
+    let cases = [
+        (
+            base.replace(
+                "    struct sb_out_chunk *chunk;\n",
+                "    struct sb_out_chunk *chunk;\n    sb_destroy_chunk(0);\n",
+            ),
+            "list iteration region: the function is not declarations then one loop as its last statement",
+        ),
+        (
+            base.replace(
+                "    struct mk_list *tmp;\n",
+                "    struct mk_list *tmp = 0;\n",
+            ),
+            "list iteration region: a declaration before the loop has an initialiser or declares more than one local",
+        ),
+        (
+            format!("{}\n", base.trim_end().trim_end_matches('}'))
+                + "    sb_destroy_chunk(0);\n}\n",
+            "list iteration region: the function is not declarations then one loop as its last statement",
+        ),
+        (
+            base.replace("            break;", "            return;"),
+            "list iteration region: a `return` inside the iteration",
+        ),
+        (
+            base.replace("            break;", "            continue;"),
+            "typed-source control `continue` is not admitted by the rule 92 list iteration region",
+        ),
+        (
+            base.replace(
+                "            break;",
+                "            chunk = 0;\n            break;",
+            ),
+            "list iteration region: the body assigns, increments or takes the address of the element or the head's parameter",
+        ),
+        (
+            base.replace(
+                "            break;",
+                "            backlog = 0;\n            break;",
+            ),
+            "list iteration region: the body assigns, increments or takes the address of the element or the head's parameter",
+        ),
+    ];
+    for (source, expected) in cases {
+        assert_eq!(
+            read_loop(&source, "sb_remove_loop").err().as_deref(),
+            Some(expected),
+            "{source}"
+        );
+    }
+}
+
+/// A `break` taken by a `do … while (0)` inside the body does not leave the
+/// loop: that path continues, so a discharge on it refuses.
+#[test]
+fn a_break_out_of_an_inner_do_once_does_not_leave_the_loop() {
+    if !clang_available() {
+        return;
+    }
+    let source = iteration(
+        None,
+        &format!(
+            "if (chunk->chunk == target_chunk) {{
+            do {{
+                mk_list_del(&chunk->_head);
+                {DISCHARGE}
+                break;
+            }} while (0);
+        }}"
+        ),
+    );
+    assert_eq!(
+        read_loop(&source, "sb_remove_loop").err().as_deref(),
+        Some(
+            "rule 92: ledger `fs_backlog_chunks_size` changes on a list-loop iteration path that does not leave the loop"
+        )
+    );
 }

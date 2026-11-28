@@ -40,6 +40,11 @@ pub mod control;
 // reading of a call's argument list.
 #[path = "typed_source_ordering.rs"]
 pub mod ordering;
+
+// Card FB-LEDGER-LOOP-SITES (rule 92): the region import of one safe list
+// iteration's body.
+#[path = "typed_source_list_iteration.rs"]
+pub mod list_iteration;
 pub use control::{CONTROL_TABLE, ControlAdmission, ControlFacts};
 
 /// Default declarative acceptance rules used by the legacy typed-path importer.
@@ -470,35 +475,7 @@ fn import_with_getters(
             }),
     )?;
     let source = validate_unrestricted_c11(unit).map_err(|error| error.to_string())?;
-    // Field IDs from independent Clang invocations are not stable. Validate the
-    // selected complete records by name/type, then bind each MemberExpr to its
-    // typed base and direct field (anonymous/union/bitfield access is rejected).
-    let mut fields = BTreeMap::new();
-    for &record in profile.records {
-        let declarations = ast_declarations(&source, unit, record)?;
-        let definitions: Vec<_> = declarations
-            .iter()
-            .filter(|node| {
-                kind(node) == "RecordDecl"
-                    && node["name"] == record
-                    && node["completeDefinition"] == true
-                    && node["tagUsed"] == "struct"
-            })
-            .collect();
-        if let [definition] = definitions.as_slice() {
-            for field in children(definition)
-                .iter()
-                .filter(|node| kind(node) == "FieldDecl")
-            {
-                if field["isBitfield"] != true
-                    && children(field).is_empty()
-                    && let (Some(name), Ok(ty)) = (field["name"].as_str(), c_type(field))
-                {
-                    fields.insert((format!("struct {record} *"), name.to_owned()), ty);
-                }
-            }
-        }
-    }
+    let fields = selected_fields(&source, unit, profile.records)?;
     Ok(functions
         .iter()
         .map(|function| {
@@ -535,6 +512,44 @@ fn import_with_getters(
             }
         })
         .collect())
+}
+
+// Field IDs from independent Clang invocations are not stable. Validate the
+// selected complete records by name/type, then bind each MemberExpr to its
+// typed base and direct field (anonymous/union/bitfield access is rejected).
+// Shared with rule 92's list-iteration region import (`list_iteration`).
+fn selected_fields(
+    source: &str,
+    unit: &C11TranslationUnit<'_>,
+    records: &[&str],
+) -> Result<BTreeMap<(String, String), String>, String> {
+    let mut fields = BTreeMap::new();
+    for &record in records {
+        let declarations = ast_declarations(source, unit, record)?;
+        let definitions: Vec<_> = declarations
+            .iter()
+            .filter(|node| {
+                kind(node) == "RecordDecl"
+                    && node["name"] == record
+                    && node["completeDefinition"] == true
+                    && node["tagUsed"] == "struct"
+            })
+            .collect();
+        if let [definition] = definitions.as_slice() {
+            for field in children(definition)
+                .iter()
+                .filter(|node| kind(node) == "FieldDecl")
+            {
+                if field["isBitfield"] != true
+                    && children(field).is_empty()
+                    && let (Some(name), Ok(ty)) = (field["name"].as_str(), c_type(field))
+                {
+                    fields.insert((format!("struct {record} *"), name.to_owned()), ty);
+                }
+            }
+        }
+    }
+    Ok(fields)
 }
 
 // Resolve a scalar return typedef through this same Clang input. The ABI
