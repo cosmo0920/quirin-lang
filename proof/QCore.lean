@@ -30,6 +30,7 @@ import QCore.AtomicSourceRoute
 import QCore.AuditComposition
 import QCore.BacklogLedger
 import QCore.BitCountBuiltins
+import QCore.BitCountEntryPremise
 import QCore.BitfieldSourceConcurrency
 import QCore.Bitwise
 import QCore.BodyClauseStanding

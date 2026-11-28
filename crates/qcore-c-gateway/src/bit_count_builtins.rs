@@ -82,6 +82,38 @@
 //! base. `QCore.BitCountBuiltins` models the builtins with their undefined
 //! case, [`proves`], [`decide`] and the vectors [`PROOF_VECTORS`] and
 //! [`DECISION_VECTORS`].
+//!
+//! # The entry premise (card K2-CALLER-NONZERO-PRECONDITION)
+//!
+//! On the user's decision of 2026-11-28 ("Carry it to callers"), a site that
+//! rule 94 refuses only for want of a guard ([`Reason::Unguarded`]) whose
+//! operand is the function's own stable formal at parameter index `K` (never
+//! written, never address-taken, read through widening conversions only) is
+//! admitted under the **entry premise** `bit-count-entry-nonzero:F:K`
+//! ([`decide_entry`], [`premise_name`]) when every invocation of `F` is a
+//! direct call of this unit ([`closed`]: internal linkage, and every other
+//! use of the name a direct call or a file-scope prototype). The premise is
+//! carried (`arm_obligations::carry_declaration_premise`, as rule 90's) into
+//! every row whose derivation reaches `F`, its own included: such a row is
+//! `Safe` only conditioned on the premise, listed among its assumptions,
+//! never unconditionally.
+//!
+//! Every call of `F` (in any function's CFG build, [`caller_tokens`]) must
+//! discharge the premise: its actual at `K` must be a site rule 94 admits
+//! ([`discharges`]: a stable named object through widening conversions, a
+//! guard on the call's path proving it nonzero). A call that does not is
+//! refused: its callee spelling becomes `literal_premise::UNMET_PREFIX` +
+//! `bit_count_nonzero_<K>__F`, which every reader treats as an undeclared
+//! callee, and whose refusal names the premise ([`unmet_description`]).
+//! Which functions are premised is read from the callee's AST alone at the
+//! call site ([`premised_formals`]: closure-blind, a superset of what
+//! [`environment`] admits under), so no build applies a premised callee's
+//! contract without the check. A narrowing conversion of the operand (lz4's
+//! `(U32)val`) stays refused: it does not keep a nonzero value nonzero. The
+//! premise is not carried through another formal (a callee that passes its
+//! own formal on unguarded is refused at that call).
+//! `QCore.BitCountEntryPremise` models the entry decision, the call reading
+//! and their composition ([`ENTRY_VECTORS`], [`CALL_VECTORS`]).
 
 use std::collections::BTreeMap;
 
@@ -235,11 +267,155 @@ pub(crate) fn decide(facts: &SiteFacts) -> Result<(), Reason> {
 }
 
 /// The decision's code, shared with Lean.
+#[cfg(test)]
 pub(crate) fn code(decision: Result<(), Reason>) -> &'static str {
     match decision {
         Ok(()) => "admit",
         Err(reason) => reason.key(),
     }
+}
+
+// ---- Card K2-CALLER-NONZERO-PRECONDITION: the entry premise ----
+
+/// How a site of a function's own body is admitted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Admission {
+    /// A guard on the path proves the operand nonzero (rule 94 as before).
+    Admit,
+    /// No guard does, and the operand is the function's unwritten formal at
+    /// this parameter index: the function is admitted under the entry
+    /// premise that the formal is nonzero, discharged at every call site.
+    Premise(usize),
+}
+
+/// The decision for a site of a function's own body: rule 94's [`decide`],
+/// except that a site refused only for want of a guard, whose operand is the
+/// stable formal `formal` of a function whose invocations are all direct
+/// calls of this unit (`closed`), is admitted under that formal's premise.
+/// Shared with `QCore.BitCountEntryPremise.decideEntry`.
+pub(crate) fn decide_entry(
+    facts: &SiteFacts,
+    formal: Option<usize>,
+    closed: bool,
+) -> Result<Admission, Reason> {
+    match decide(facts) {
+        Ok(()) => Ok(Admission::Admit),
+        Err(Reason::Unguarded) if closed => formal.map(Admission::Premise).ok_or(Reason::Unguarded),
+        Err(reason) => Err(reason),
+    }
+}
+
+/// The entry decision's code, shared with Lean.
+pub(crate) fn entry_code(decision: Result<Admission, Reason>) -> &'static str {
+    match decision {
+        Ok(Admission::Admit) => "admit",
+        Ok(Admission::Premise(_)) => "premise",
+        Err(reason) => reason.key(),
+    }
+}
+
+/// The named premise a function admitted under its formal at `index` carries
+/// into every row whose derivation reaches it.
+pub(crate) fn premise_name(function: &str, index: usize) -> String {
+    format!("bit-count-entry-nonzero:{function}:{index}")
+}
+
+/// The callee spelling's mark under `literal_premise::UNMET_PREFIX` for a
+/// call that does not discharge a callee's entry premise:
+/// `bit_count_nonzero_<index>__<callee>`.
+const UNMET_MARK: &str = "bit_count_nonzero_";
+
+/// For a rewritten callee spelling (the part after
+/// `literal_premise::UNMET_PREFIX`): the callee and the parameter index of
+/// the undischarged premise.
+fn unmet_parts(rest: &str) -> Option<(&str, usize)> {
+    let rest = rest.strip_prefix(UNMET_MARK)?;
+    let (index, callee) = rest.split_once("__")?;
+    if index.is_empty() || !index.bytes().all(|b| b.is_ascii_digit()) || callee.is_empty() {
+        return None;
+    }
+    Some((callee, index.parse().ok()?))
+}
+
+/// The callee a rewritten spelling stands for (hook of
+/// `literal_premise::unmet_callee`).
+pub(crate) fn unmet_callee(rest: &str) -> Option<&str> {
+    unmet_parts(rest).map(|(callee, _)| callee)
+}
+
+/// The refusal wording of a rewritten spelling (hook of
+/// `literal_premise::unmet_description`): it names the premise.
+pub(crate) fn unmet_description(rest: &str) -> Option<String> {
+    let (callee, index) = unmet_parts(rest)?;
+    Some(format!(
+        "call to `{callee}` outside its entry premise `{}` (the actual is not proved nonzero)",
+        premise_name(callee, index)
+    ))
+}
+
+/// Shared with `QCore.BitCountEntryPremise.entryVectors`: a site shape of a
+/// callee's own body and its entry decision.
+#[cfg(test)]
+pub(crate) const ENTRY_VECTORS: [(&str, &str); 7] = [
+    ("guarded_formal", "admit"),
+    ("unguarded_formal", "premise"),
+    (
+        "unguarded_formal_open",
+        "bit-count-operand-not-proved-nonzero",
+    ),
+    ("unguarded_local", "bit-count-operand-not-proved-nonzero"),
+    ("written_formal", "bit-count-operand-object-not-stable"),
+    ("narrowed_formal", "bit-count-operand-not-a-named-object"),
+    ("guarded_local_open", "admit"),
+];
+
+/// The facts, formal and closure each [`ENTRY_VECTORS`] shape stands for.
+#[cfg(test)]
+pub(crate) fn entry_vector(shape: &str) -> (SiteFacts, Option<usize>, bool) {
+    let guarded = vector_facts("branch_guard");
+    let unguarded = vector_facts("no_guard");
+    match shape {
+        "guarded_formal" => (guarded, Some(0), true),
+        "unguarded_formal" => (unguarded, Some(0), true),
+        "unguarded_formal_open" => (unguarded, Some(0), false),
+        "unguarded_local" => (unguarded, None, true),
+        "written_formal" => (
+            SiteFacts {
+                stable: false,
+                ..unguarded
+            },
+            Some(0),
+            true,
+        ),
+        "narrowed_formal" => (
+            SiteFacts {
+                named_operand: false,
+                ..unguarded
+            },
+            Some(0),
+            true,
+        ),
+        "guarded_local_open" => (guarded, None, false),
+        _ => (unguarded, None, false),
+    }
+}
+
+/// Shared with `QCore.BitCountEntryPremise.callVectors`: a call site's
+/// actual (its rule 94 facts) and whether it discharges the premise.
+#[cfg(test)]
+pub(crate) const CALL_VECTORS: [(&str, &str); 6] = [
+    ("ternary_guard", "discharged"),
+    ("branch_guard", "discharged"),
+    ("early_exit", "discharged"),
+    ("no_guard", "undischarged"),
+    ("written_object", "undischarged"),
+    ("narrowed_operand", "undischarged"),
+];
+
+/// Whether an actual with these facts discharges a callee's premise: exactly
+/// rule 94's admission of a site with that operand.
+pub(crate) fn discharges(facts: &SiteFacts) -> bool {
+    decide(facts).is_ok()
 }
 
 /// Shared with `QCore.BitCountBuiltins.proofVectors`: a condition shape, an
@@ -694,12 +870,26 @@ fn written(node: &Value, id: &str) -> bool {
     writes || parts.iter().any(|child| written(child, id))
 }
 
-/// One bit-count call of a function body, with its callee and decision.
+/// One bit-count call of a function body, with its callee, its facts and
+/// the parameter index of its operand when that is a formal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Site {
     pub(crate) callee: String,
     pub(crate) line: usize,
-    pub(crate) decision: Result<(), Reason>,
+    pub(crate) formal: Option<usize>,
+    pub(crate) facts: SiteFacts,
+}
+
+impl Site {
+    /// Rule 94's decision.
+    pub(crate) fn decision(&self) -> Result<(), Reason> {
+        decide(&self.facts)
+    }
+
+    /// The entry decision, for a function whose invocations are `closed`.
+    pub(crate) fn entry(&self, closed: bool) -> Result<Admission, Reason> {
+        decide_entry(&self.facts, self.formal, closed)
+    }
 }
 
 /// The callee of a bit-count call: its builtin decay names a table row.
@@ -717,37 +907,56 @@ fn bit_count_callee(call: &Value) -> Option<&str> {
     is_bit_count(name).then_some(name)
 }
 
-/// The facts of one call, its ancestors given (outermost first).
-pub(crate) fn site_facts(
-    function: &Value,
+/// The facts of one call's `operand` (a bit count's one argument, or the
+/// actual a caller passes at a premised formal), its ancestors given
+/// (outermost first), with the operand object's id.
+pub(crate) fn operand_facts<'a>(
+    function: &'a Value,
     call: &Value,
+    operand: Option<&'a Value>,
     ancestors: &[(&Value, usize)],
     structured: bool,
-) -> SiteFacts {
-    let operand = match children(call) {
-        [_, operand] => operand_object(operand),
-        _ => None,
-    };
-    let Some(id) = operand else {
-        return SiteFacts {
-            named_operand: false,
-            stable: false,
-            structured,
-            guards: Vec::new(),
-        };
+) -> (SiteFacts, Option<&'a str>) {
+    let Some(id) = operand.and_then(operand_object) else {
+        return (
+            SiteFacts {
+                named_operand: false,
+                stable: false,
+                structured,
+                guards: Vec::new(),
+            },
+            None,
+        );
     };
     let (guards, labelled) = guards(ancestors, id);
-    SiteFacts {
-        named_operand: true,
-        stable: stable(function, id, call),
-        structured: structured && !labelled,
-        guards,
-    }
+    (
+        SiteFacts {
+            named_operand: true,
+            stable: stable(function, id, call),
+            structured: structured && !labelled,
+            guards,
+        },
+        Some(id),
+    )
+}
+
+/// The parameter index of the formal `id` of `function`, if it is one.
+fn formal_index(function: &Value, id: &str) -> Option<usize> {
+    children(function)
+        .iter()
+        .filter(|node| kind(node) == "ParmVarDecl")
+        .position(|node| node["id"].as_str() == Some(id))
+}
+
+/// Whether a function body has no label or `goto` (the statement guards'
+/// structured flow).
+fn structured_flow(function: &Value) -> bool {
+    !holds(function, &["LabelStmt", "GotoStmt", "IndirectGotoStmt"])
 }
 
 /// Every bit-count call of `function` (its `FunctionDecl`), with its line.
 pub(crate) fn sites(function: &Value, line: &dyn Fn(&Value) -> Option<usize>) -> Vec<Site> {
-    let structured = !holds(function, &["LabelStmt", "GotoStmt", "IndirectGotoStmt"]);
+    let structured = structured_flow(function);
     let mut out = Vec::new();
     let mut path = Vec::new();
     walk(function, function, &mut path, structured, line, &mut out);
@@ -765,11 +974,16 @@ fn walk<'a>(
     if kind(node) == "CallExpr"
         && let Some(callee) = bit_count_callee(node)
     {
-        let facts = site_facts(function, node, path, structured);
+        let operand = match children(node) {
+            [_, operand] => Some(operand),
+            _ => None,
+        };
+        let (facts, id) = operand_facts(function, node, operand, path, structured);
         out.push(Site {
             callee: callee.to_owned(),
             line: line(node).unwrap_or(0),
-            decision: decide(&facts),
+            formal: id.and_then(|id| formal_index(function, id)),
+            facts,
         });
     }
     for (index, child) in children(node).iter().enumerate() {
@@ -777,6 +991,84 @@ fn walk<'a>(
         walk(function, child, path, structured, line, out);
         path.pop();
     }
+}
+
+/// Whether every invocation of `function` in the unit is a direct call of
+/// this token stream: the definition has internal linkage, and every other
+/// occurrence of its identifier is a direct call (`function (` in a call
+/// position, never after `.`, `->` or `&`) or a file-scope prototype
+/// (`function ( … ) ;` at brace depth zero). Any other use (its address
+/// taken, a designator, a parenthesised name, a block-scope declarator)
+/// refuses, so no indirect call can reach the body.
+pub(crate) fn closed(tokens: &[crate::legacy_c::Token], function: &str) -> bool {
+    closed_inner(tokens, function).unwrap_or(false)
+}
+
+fn closed_inner(tokens: &[crate::legacy_c::Token], function: &str) -> Option<bool> {
+    if !crate::legacy_c::callee_scope::has_internal_linkage(tokens, function) {
+        return Some(false);
+    }
+    let (body_start, _) = crate::legacy_c::find_function_body(tokens, function)?;
+    let close = body_start.checked_sub(1)?;
+    if tokens[close].text != ")" {
+        return Some(false);
+    }
+    // The definition's own name: the identifier before its parameter list.
+    let mut depth = 0usize;
+    let mut open = None;
+    for index in (0..=close).rev() {
+        match tokens[index].text.as_str() {
+            ")" => depth += 1,
+            "(" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    open = Some(index);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let definition = open?.checked_sub(1)?;
+    if tokens[definition].text != function {
+        return Some(false);
+    }
+    let mut braces = 0usize;
+    for (index, token) in tokens.iter().enumerate() {
+        match token.text.as_str() {
+            "{" => braces += 1,
+            "}" => braces = braces.checked_sub(1)?,
+            _ => {}
+        }
+        if token.text != function || index == definition {
+            continue;
+        }
+        if tokens.get(index + 1).map(|next| next.text.as_str()) != Some("(") {
+            return Some(false);
+        }
+        let previous = index.checked_sub(1).map(|i| tokens[i].text.as_str());
+        let declarator = match previous {
+            None => true,
+            Some("." | "->" | "&") => return Some(false),
+            Some("return" | "else" | "do" | "case") => false,
+            Some(word) => word == "*" || is_identifier(word),
+        };
+        if declarator {
+            let end = crate::legacy_c::matching(tokens, index + 1, "(", ")")?;
+            if braces != 0 || tokens.get(end + 1).map(|t| t.text.as_str()) != Some(";") {
+                return Some(false);
+            }
+        }
+    }
+    Some(true)
+}
+
+fn is_identifier(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
+        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
 
 /// Whether the token sites and the AST sites agree: the same multiset of
@@ -792,10 +1084,38 @@ pub(crate) fn matched(token_sites: &[(usize, String)], sites: &[Site]) -> bool {
     count.values().all(|value| *value == 0)
 }
 
+/// What rule 94 changes in one CFG build of `function`: the token stream
+/// (its calls that do not discharge a callee's entry premise rewritten to an
+/// unmet-premise callee) and the environment (the neutral contract under each
+/// bit count its own body calls). `None` in either is the build's input.
+#[derive(Default)]
+pub(crate) struct Reading {
+    pub(crate) tokens: Option<Vec<crate::legacy_c::Token>>,
+    pub(crate) contracts: Option<ResourceContracts>,
+}
+
+/// Rule 94's reading of one CFG build of `function`: [`environment`] for its
+/// own bit-count sites, and [`caller_tokens`] for its calls of functions
+/// admitted under an entry premise.
+pub(crate) fn reading(
+    tokens: &[crate::legacy_c::Token],
+    function: &str,
+    contracts: &ResourceContracts,
+) -> Reading {
+    Reading {
+        tokens: caller_tokens(tokens, function, contracts),
+        contracts: environment(tokens, function, contracts),
+    }
+}
+
 /// Rule 94's environment for building `function`'s CFG: the analysed
 /// environment with [`neutral_contract`] under each bit count the body calls,
-/// when every site is discharged and the sites match; `None` (the base
-/// environment) otherwise, and for every body that calls none.
+/// when every site is admitted ([`Admission::Admit`], or
+/// [`Admission::Premise`] for a function whose invocations are all direct
+/// calls of this unit, [`closed`]) and the sites match; `None` (the base
+/// environment) otherwise, and for every body that calls none. A function
+/// admitted under a premise carries each premise ([`premise_name`]) into
+/// every row whose derivation reaches it, its own included.
 pub(crate) fn environment(
     tokens: &[crate::legacy_c::Token],
     function: &str,
@@ -821,15 +1141,51 @@ pub(crate) fn environment(
             .map(|ast| sites(ast, &|node| unit.node_line(node)))
     })
     .flatten();
-    let admitted = match &sites {
-        Some(sites) if matched(&token_sites, sites) => {
-            sites.iter().all(|site| site.decision.is_ok())
+    // The closure is read only when a site would need a premise.
+    let needs_premise = sites.as_ref().is_some_and(|sites| {
+        sites
+            .iter()
+            .any(|site| site.formal.is_some() && site.decision() == Err(Reason::Unguarded))
+    });
+    let closed = needs_premise && closed(tokens, function);
+    let decisions = sites.as_ref().map(|sites| {
+        sites
+            .iter()
+            .map(|site| site.entry(closed))
+            .collect::<Vec<_>>()
+    });
+    let admitted = match (&sites, &decisions) {
+        (Some(sites), Some(decisions)) if matched(&token_sites, sites) => {
+            decisions.iter().all(Result::is_ok)
         }
         _ => false,
     };
-    record(function, &token_sites, sites.as_deref(), admitted);
+    record(
+        function,
+        &token_sites,
+        sites.as_deref(),
+        decisions.as_deref(),
+        admitted,
+    );
     if !admitted {
         return None;
+    }
+    let premises = decisions
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|decision| match decision {
+            Ok(Admission::Premise(index)) => Some(index),
+            _ => None,
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    for index in premises {
+        // Carried into the open unit frame (as rule 90's premise is); a
+        // build with no frame open publishes no row.
+        let _ = crate::arm_obligations::carry_declaration_premise(
+            function,
+            RULE,
+            &premise_name(function, index),
+        );
     }
     let mut environment = contracts.clone();
     for (_, name) in &token_sites {
@@ -838,8 +1194,219 @@ pub(crate) fn environment(
     Some(environment)
 }
 
+/// The premised parameter indices of a function body, read from its AST
+/// alone: every bit-count site refused only for want of a guard whose
+/// operand is a stable formal. Closure-blind and blind to the body's other
+/// sites, so it is a superset of what [`environment`] admits under.
+fn premised_formals(function: &Value) -> std::collections::BTreeSet<usize> {
+    if !holds_bit_count(function) {
+        return std::collections::BTreeSet::new();
+    }
+    sites(function, &|_| None)
+        .into_iter()
+        .filter(|site| site.decision() == Err(Reason::Unguarded))
+        .filter_map(|site| site.formal)
+        .collect()
+}
+
+fn holds_bit_count(node: &Value) -> bool {
+    (kind(node) == "CallExpr" && bit_count_callee(node).is_some())
+        || children(node).iter().any(holds_bit_count)
+}
+
+/// The callee of a direct call: a function designator decayed to a pointer.
+fn direct_callee(call: &Value) -> Option<&str> {
+    let callee = strip_parens(children(call).first()?);
+    if kind(callee) != "ImplicitCastExpr"
+        || callee["castKind"].as_str() != Some("FunctionToPointerDecay")
+    {
+        return None;
+    }
+    let reference = strip_parens(children(callee).first()?);
+    (kind(reference) == "DeclRefExpr"
+        && reference["referencedDecl"]["kind"].as_str() == Some("FunctionDecl"))
+    .then(|| reference["referencedDecl"]["name"].as_str())
+    .flatten()
+}
+
+/// One direct call of `function`'s body to a premised callee.
+struct PremisedCall {
+    callee: String,
+    line: usize,
+    /// The first premised index the actual does not discharge.
+    undischarged: Option<usize>,
+}
+
+fn premised_calls<'a>(
+    function: &'a Value,
+    node: &'a Value,
+    path: &mut Vec<(&'a Value, usize)>,
+    structured: bool,
+    premised: &dyn Fn(&str) -> Option<std::collections::BTreeSet<usize>>,
+    line: &dyn Fn(&Value) -> Option<usize>,
+    out: &mut Vec<PremisedCall>,
+) {
+    if kind(node) == "CallExpr"
+        && let Some(callee) = direct_callee(node)
+        && let Some(indices) = premised(callee)
+    {
+        let undischarged = indices.into_iter().find(|index| {
+            let actual = children(node).get(index + 1);
+            !discharges(&operand_facts(function, node, actual, path, structured).0)
+        });
+        out.push(PremisedCall {
+            callee: callee.to_owned(),
+            line: line(node).unwrap_or(0),
+            undischarged,
+        });
+    }
+    for (index, child) in children(node).iter().enumerate() {
+        path.push((node, index));
+        premised_calls(function, child, path, structured, premised, line, out);
+        path.pop();
+    }
+}
+
+/// The token stream for building `function`'s CFG with every call that does
+/// not discharge a callee's entry premise refused: the callee spelling at
+/// such a call becomes `literal_premise::UNMET_PREFIX` +
+/// `bit_count_nonzero_<index>__<callee>`, which every reader treats as a call
+/// to an undeclared callee and whose refusal names the premise. A call
+/// discharges the premise at a formal when its actual there is a site rule 94
+/// admits ([`discharges`]: a stable named object through widening
+/// conversions, with a guard on the path proving it nonzero). Only callees
+/// with a contract in force are read (a callee without one is refused at
+/// every call already). The AST and the tokens are matched by line: a line
+/// whose token calls of a callee and AST calls of it differ in number is
+/// refused whole, as is every call when the body's AST is not read. `None`
+/// when nothing is rewritten.
+pub(crate) fn caller_tokens(
+    tokens: &[crate::legacy_c::Token],
+    function: &str,
+    contracts: &ResourceContracts,
+) -> Option<Vec<crate::legacy_c::Token>> {
+    let (open, _) = crate::legacy_c::find_function_body(tokens, function)?;
+    let close = crate::legacy_c::matching(tokens, open, "{", "}")?;
+    // Candidate callees: names the body calls (token level).
+    let called = tokens[open..close]
+        .windows(2)
+        .filter(|pair| pair[1].text == "(" && is_identifier(&pair[0].text))
+        .map(|pair| pair[0].text.as_str())
+        .filter(|name| !is_bit_count(name))
+        .collect::<std::collections::BTreeSet<_>>();
+    if called.is_empty() {
+        return None;
+    }
+    let (premised, calls) = crate::typed_access_path::with_indirect_call_unit(|unit| {
+        let premised = called
+            .iter()
+            .filter_map(|name| {
+                let formals = premised_formals(unit.function(name)?);
+                (!formals.is_empty()).then(|| ((*name).to_owned(), formals))
+            })
+            .collect::<BTreeMap<_, _>>();
+        if premised.is_empty() {
+            return (premised, Some(Vec::new()));
+        }
+        let calls = unit.function(function).map(|ast| {
+            let mut out = Vec::new();
+            premised_calls(
+                ast,
+                ast,
+                &mut Vec::new(),
+                structured_flow(ast),
+                &|callee| premised.get(callee).cloned(),
+                &|node| unit.node_line(node),
+                &mut out,
+            );
+            out
+        });
+        (premised, calls)
+    })?;
+    // Only callees with a contract in force can be applied at a call.
+    let premised = premised
+        .into_iter()
+        .filter(|(name, _)| {
+            contracts.functions().contains_key(name) || contracts.relational().contains_key(name)
+        })
+        .collect::<BTreeMap<_, _>>();
+    if premised.is_empty() {
+        return None;
+    }
+    // Per (line, callee): the AST calls, and the first undischarged index.
+    let mut ast_count = BTreeMap::<(usize, &str), usize>::new();
+    let mut refused = BTreeMap::<(usize, &str), usize>::new();
+    for call in calls.iter().flatten() {
+        if !premised.contains_key(&call.callee) {
+            continue;
+        }
+        *ast_count
+            .entry((call.line, call.callee.as_str()))
+            .or_default() += 1;
+        if let Some(index) = call.undischarged {
+            refused
+                .entry((call.line, call.callee.as_str()))
+                .or_insert(index);
+        }
+    }
+    let mut token_count = BTreeMap::<(usize, &str), usize>::new();
+    for pair in tokens[open..close].windows(2) {
+        if pair[1].text == "(" && premised.contains_key(&pair[0].text) {
+            *token_count
+                .entry((pair[0].line, pair[0].text.as_str()))
+                .or_default() += 1;
+        }
+    }
+    let mut rewritten: Option<Vec<crate::legacy_c::Token>> = None;
+    for index in open..close {
+        let (text, line) = (&tokens[index].text, tokens[index].line);
+        let Some(formals) = premised.get(text) else {
+            continue;
+        };
+        if tokens.get(index + 1).map(|next| next.text.as_str()) != Some("(") {
+            continue;
+        }
+        let key = (line, text.as_str());
+        let unmatched = calls.is_none() || ast_count.get(&key) != token_count.get(&key);
+        let premise = match refused.get(&key) {
+            Some(premise) => *premise,
+            None if unmatched => formals.iter().next().copied().unwrap_or(0),
+            None => continue,
+        };
+        record_call(function, line, text, premise);
+        let target = rewritten.get_or_insert_with(|| tokens.to_vec());
+        target[index].text = format!(
+            "{}{UNMET_MARK}{premise}__{text}",
+            crate::legacy_c::literal_premise::UNMET_PREFIX
+        );
+    }
+    rewritten
+}
+
+/// The typed-path parity stream's row for a refused call (evidence only).
+fn record_call(function: &str, line: usize, callee: &str, index: usize) {
+    if !crate::typed_access_path::parity_enabled() {
+        return;
+    }
+    crate::typed_access_path::record_row(serde_json::json!({
+        "function": function,
+        "line": line,
+        "position": "bit-count-entry-premise",
+        "rule": RULE,
+        "callee": callee,
+        "premise": premise_name(callee, index),
+        "site": "bit-count-entry-premise-undischarged",
+    }));
+}
+
 /// The typed-path parity stream's row for each site (evidence only).
-fn record(function: &str, token_sites: &[(usize, String)], sites: Option<&[Site]>, admitted: bool) {
+fn record(
+    function: &str,
+    token_sites: &[(usize, String)],
+    sites: Option<&[Site]>,
+    decisions: Option<&[Result<Admission, Reason>]>,
+    admitted: bool,
+) {
     if !crate::typed_access_path::parity_enabled() {
         return;
     }
@@ -851,11 +1418,23 @@ fn record(function: &str, token_sites: &[(usize, String)], sites: Option<&[Site]
         let decision = if unmatched {
             Err(Reason::Unmatched)
         } else {
-            sites
+            let found = sites
                 .unwrap_or_default()
                 .iter()
-                .find(|site| site.line == *line && site.callee == *callee && site.decision.is_err())
-                .map_or(Ok(()), |site| site.decision)
+                .zip(decisions.unwrap_or_default())
+                .filter(|(site, _)| site.line == *line && site.callee == *callee)
+                .map(|(_, decision)| *decision)
+                .collect::<Vec<_>>();
+            found
+                .iter()
+                .find(|decision| decision.is_err())
+                .or_else(|| {
+                    found
+                        .iter()
+                        .find(|decision| decision.is_ok_and(|a| a != Admission::Admit))
+                })
+                .copied()
+                .unwrap_or(Ok(Admission::Admit))
         };
         crate::typed_access_path::record_row(serde_json::json!({
             "function": function,
@@ -863,7 +1442,7 @@ fn record(function: &str, token_sites: &[(usize, String)], sites: Option<&[Site]
             "position": "bit-count-builtin",
             "rule": RULE,
             "callee": callee,
-            "site": code(decision),
+            "site": entry_code(decision),
             "function_admitted": admitted,
         }));
     }

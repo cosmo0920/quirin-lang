@@ -16,12 +16,15 @@
 //! reading, the decision, and their binding to `QCore.BitCountBuiltins`.
 
 use crate::bit_count_builtins::{
-    BUILTINS, Cond, DECISION_VECTORS, Guard, PROOF_VECTORS, RULE, Reason, Site, SiteFacts, code,
-    decide, is_bit_count, matched, neutral_contract, proves, vector_cond, vector_facts,
+    Admission, BUILTINS, CALL_VECTORS, Cond, DECISION_VECTORS, ENTRY_VECTORS, Guard, PROOF_VECTORS,
+    RULE, Reason, Site, SiteFacts, code, decide, decide_entry, discharges, entry_code,
+    entry_vector, is_bit_count, matched, neutral_contract, premise_name, proves, unmet_callee,
+    unmet_description, vector_cond, vector_facts,
 };
 use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
 
 const LEAN: &str = include_str!("../../../../proof/QCore/BitCountBuiltins.lean");
+const ENTRY_LEAN: &str = include_str!("../../../../proof/QCore/BitCountEntryPremise.lean");
 
 #[test]
 fn the_table_is_the_six_bit_counts_and_lean_s() {
@@ -126,7 +129,8 @@ fn sites_match_by_line_and_callee_multiset() {
     let site = |line, callee: &str| Site {
         callee: callee.to_owned(),
         line,
-        decision: Ok(()),
+        formal: None,
+        facts: vector_facts("branch_guard"),
     };
     let tokens = vec![
         (3, "__builtin_clz".to_owned()),
@@ -142,4 +146,92 @@ fn sites_match_by_line_and_callee_multiset() {
         &[site(3, "__builtin_clz"), site(4, "__builtin_clz")]
     ));
     assert!(!matched(&tokens[..1], &[site(3, "__builtin_ctz")]));
+}
+
+// ---- Card K2-CALLER-NONZERO-PRECONDITION: the entry premise ----
+
+#[test]
+fn the_entry_vectors_hold_and_are_lean_s() {
+    for (shape, answer) in ENTRY_VECTORS {
+        let (facts, formal, closed) = entry_vector(shape);
+        assert_eq!(
+            entry_code(decide_entry(&facts, formal, closed)),
+            answer,
+            "{shape}"
+        );
+    }
+    let rows = ENTRY_VECTORS
+        .iter()
+        .map(|(s, a)| format!("(\"{s}\", \"{a}\")"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let line = format!("def entryVectors : List (String × String) := [{rows}]");
+    assert!(ENTRY_LEAN.lines().any(|l| l == line), "no `{line}`");
+}
+
+#[test]
+fn the_call_vectors_hold_and_are_lean_s() {
+    for (shape, answer) in CALL_VECTORS {
+        let measured = if discharges(&vector_facts(shape)) {
+            "discharged"
+        } else {
+            "undischarged"
+        };
+        assert_eq!(measured, answer, "{shape}");
+    }
+    let rows = CALL_VECTORS
+        .iter()
+        .map(|(s, a)| format!("(\"{s}\", \"{a}\")"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let line = format!("def callVectors : List (String × String) := [{rows}]");
+    assert!(ENTRY_LEAN.lines().any(|l| l == line), "no `{line}`");
+}
+
+#[test]
+fn a_premise_is_never_taken_where_rule_94_admits_or_refuses_otherwise() {
+    // Every rule 94 decision vector reads the same under any formal and
+    // closure, except an unguarded stable formal of a closed function.
+    for (shape, _) in DECISION_VECTORS {
+        let facts = vector_facts(shape);
+        for formal in [None, Some(0), Some(3)] {
+            for closed in [false, true] {
+                let entry = decide_entry(&facts, formal, closed);
+                match decide(&facts) {
+                    Ok(()) => assert_eq!(entry, Ok(Admission::Admit), "{shape}"),
+                    Err(Reason::Unguarded) if closed && formal.is_some() => {
+                        assert_eq!(entry, Ok(Admission::Premise(formal.unwrap())), "{shape}");
+                    }
+                    Err(reason) => assert_eq!(entry, Err(reason), "{shape}"),
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_unmet_premise_spelling_names_the_callee_and_the_premise() {
+    assert_eq!(premise_name("f", 1), "bit-count-entry-nonzero:f:1");
+    assert_eq!(
+        unmet_callee("bit_count_nonzero_0__find_lsb"),
+        Some("find_lsb")
+    );
+    assert_eq!(unmet_callee("bit_count_nonzero_12__a__b"), Some("a__b"));
+    assert_eq!(
+        unmet_description("bit_count_nonzero_0__f").as_deref(),
+        Some(
+            "call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is \
+             not proved nonzero)"
+        )
+    );
+    for other in [
+        "bit_count_nonzero___f",
+        "bit_count_nonzero_x__f",
+        "bit_count_nonzero_0__",
+        "loop_owner__f",
+        "f",
+    ] {
+        assert_eq!(unmet_callee(other), None, "{other}");
+        assert_eq!(unmet_description(other), None, "{other}");
+    }
 }
