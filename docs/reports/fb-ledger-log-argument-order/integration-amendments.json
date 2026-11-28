@@ -1,0 +1,29 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FB-LEDGER-LOG-ARGUMENT-ORDER",
+ "base": "431700364",
+ "measured_tip": "654ffa735",
+ "profiles": [],
+ "increment_paragraph": "**FB-LEDGER-LOG-ARGUMENT-ORDER** (USER DECISION 2026-11-28: option A for FB-MBL-PINNED-BODIES, this card first; gateway rule 92 amended, route T; Lean `QCore.LogArgumentOrder`; [report](../../reports/fb-ledger-log-argument-order/README.md)). Route T gains an operand-ordering reading that only rule 92's import (`import_ledger_functions`) asks for: in one call's argument list, side-effect-free reads may sit beside calls to a getter proved read-only from its one body (found in the caller's unit or a unit the consumer supplies; same signature, non-variadic, built only from `return`, `if`, parameter references, literals, member and subscript reads, value casts, `?:` and non-assigning, non-dividing operators, no `volatile`; call-free arguments), so each operand's value is the same in every order and T sequences them in AST order. The enclosing call and the getter call stay opaque calls on the path; nothing is elided or inlined, and every other T entry keeps the base refusal byte for byte. With `flb_output_name`'s and `flb_input_name`'s bodies, rule 92 reads the pinned `flb_warn` sites whole (`flb_input_chunk.c:66-92`, `sb.c:262-290`, and `sb.c:228-238` as its loop iteration) with the literal-argument fixtures' transitions; `flb_input_chunk_protect` reads whole and verbatim (8 paths, `protect_vectors` row for row) and `flb_input_chunk_set_limits` passes its log arguments to the 64-path bound. Kept refused: a callee with no body, two bodies or another signature, a body that writes, increments, assigns, calls, declares or reads `volatile`, a getter with a call argument, an operator's operands. Lean: `kind_vectors` (bound to the Rust kind table), `readOnly_any_order`, `writer_breaks_order`, `readOnlyBody_preserves`, `call_operand_readOnly`. Rule 92 has no product consumer, so nothing moved: opt-in current and system identical at base `431700364` and tip `654ffa735`.",
+ "status_edits": [
+  {
+   "section": "## Coverage by area",
+   "old": "which no route reports yet and whose pinned Fluent Bit bodies route T still refuses;",
+   "new": "which no route reports yet, and which reads the pinned Fluent Bit log sites whole through route T's opt-in reading of a call's arguments beside getters proved read-only from their bodies;"
+  }
+ ],
+ "ledger": [
+  {
+   "id": "FB-LEDGER-LOG-ARGUMENT-ORDER",
+   "operation": "retire",
+   "why": "RETIRED by FB-LEDGER-LOG-ARGUMENT-ORDER (base 431700364, tip 654ffa735; gateway rule 92 amended, Lean QCore.LogArgumentOrder): rule 92 imports through route T's opt-in operand-ordering reading (typed_source_ordering.rs), which admits a call's unsequenced arguments when each is a side-effect-free read or a call, with call-free arguments, to a getter proved read-only from its one body (no name list, no contract); the enclosing call and the getter stay opaque calls under rule 92's premises. With flb_output_name's and flb_input_name's bodies (flb_output.c:1321-1328, flb_input.c:1143-1150), rule 92 reads flb_input_chunk.c:66-92 and sb.c:262-290 whole and sb.c:228-238 as its loop iteration, certifying the same transitions as the literal-argument fixtures (ledger_log_order.rs, rule_92_reads_the_fs_chunks_size_helpers_whole, rule_92_reads_the_storage_backlog_sites_whole). The loop around sb.c:228-238 stays FB-LEDGER-LOOP-SITES'.",
+   "source": "docs/reports/fb-ledger-log-argument-order/README.md"
+  },
+  {
+   "id": "FB-MBL-PINNED-BODIES",
+   "operation": "amend",
+   "text": "AMENDED by FB-LEDGER-LOG-ARGUMENT-ORDER (base 431700364, tip 654ffa735): the log calls' flb_input_name arguments no longer stop route T under rule 92's import (import_ledger_functions, with flb_input_name's body from flb_input.c:1143-1150); the log calls stay ordinary opaque calls on their paths, under P-MBL-NO-REENTRY, nothing elided. Over the verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c (SHA-256 75c9e2c2...), flb_input_chunk_protect reads whole (8 paths, protect_vectors row for row) and flb_input_chunk_set_limits now refuses only on the 64-path bound (callback path limit exceeded), pinned by ledger_log_order.rs. REMAINING for this entry: set_limits' path bound and input_chunk_append_raw.",
+   "source": "docs/reports/fb-ledger-log-argument-order/README.md"
+  }
+ ]
+}
