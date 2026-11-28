@@ -140,6 +140,32 @@ pub(super) fn is_pointer(ty: &str) -> bool {
     ty.ends_with('*') || ty.contains("(*)")
 }
 
+/// Card OTEL-PROTO-NULL-CONDITIONAL-READING: a standard integer type (no
+/// enumeration, no pointer), from its desugared spelling, and whether it is
+/// unsigned.
+pub(super) fn integer_type(ty: &str) -> Option<bool> {
+    let ty = strip_qualifiers(ty);
+    let ty = ty.trim();
+    if ty.contains(['*', '[', '(']) || ty.is_empty() {
+        return None;
+    }
+    let words = ty.split_whitespace().collect::<Vec<_>>();
+    if !words.iter().all(|w| {
+        matches!(
+            *w,
+            "unsigned" | "signed" | "int" | "long" | "short" | "char"
+        )
+    }) {
+        return None;
+    }
+    Some(words.contains(&"unsigned"))
+}
+
+/// Card OTEL-PROTO-NULL-CONDITIONAL-READING: a standard integer type.
+pub(super) fn is_integer_type(ty: &str) -> bool {
+    integer_type(ty).is_some()
+}
+
 /// A non-character arithmetic (or enumeration) type: a store of one cannot
 /// modify a pointer object under C11 6.5p7's effective-type rule.
 pub(super) fn is_wide_scalar(ty: &str) -> bool {
@@ -200,6 +226,9 @@ pub(super) struct Unit {
     pub(super) enum_ranges: BTreeMap<String, (i128, i128)>,
     /// The same, by `EnumDecl` id (for a typedef of an anonymous enum).
     pub(super) enum_ranges_by_id: BTreeMap<String, (i128, i128)>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the protobuf-c message
+    /// layouts the unit declares.
+    pub(super) protocol: super::protocol::Layouts,
 }
 
 const NO_RETURN_BUILTINS: [&str; 12] = [
@@ -294,6 +323,9 @@ fn read_enum(unit: &mut Unit, decl: &Value) {
         };
         if let (Some(id), Some(value)) = (constant["id"].as_str(), value) {
             unit.enum_values.insert(id.to_owned(), value);
+        }
+        if let (Some(name), Some(value)) = (constant["name"].as_str(), value) {
+            unit.protocol.constant(name, value);
         }
         match value {
             Some(value) => values.push(value),
@@ -419,6 +451,7 @@ pub(super) fn constant_value(node: &Value, enums: &BTreeMap<String, i128>) -> Op
 
 /// Card NULL-CANDIDATE-TRIAGE: a complete struct's member names in order.
 fn read_record(unit: &mut Unit, decl: &Value) {
+    unit.protocol.read_record(decl);
     if decl["tagUsed"] != "struct" || decl["completeDefinition"] != true {
         return;
     }

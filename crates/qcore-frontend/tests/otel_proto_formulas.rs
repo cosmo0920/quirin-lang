@@ -119,11 +119,14 @@ fn every_otp_term_is_used_typed_and_bound_to_lean() {
         .filter(|(s, _)| s.starts_with("otp_"))
         .count();
     assert_eq!(sorts, 5);
-    // The OTP block is the last block, contiguous, after the G1 block (card
-    // G1-CLOSURE-FORMULAS), which follows the CX block.
+    // The OTP block is contiguous, after the G1 block (card
+    // G1-CLOSURE-FORMULAS), which follows the CX block, and followed only by
+    // the NCR block (card OTEL-PROTO-NULL-CONDITIONAL-READING).
     let blocks: Vec<_> = RENDERED_TERMS.iter().map(|t| t.block).collect();
     let first = blocks.iter().position(|b| *b == "OTP").unwrap();
-    assert!(blocks[first..].iter().all(|b| *b == "OTP"));
+    let count = blocks.iter().filter(|b| **b == "OTP").count();
+    assert!(blocks[first..first + count].iter().all(|b| *b == "OTP"));
+    assert!(blocks[first + count..].iter().all(|b| *b == "NCR"));
     assert_eq!(blocks[first - 1], "G1");
     // Every formula has its Lean theorem and is stated there as written;
     // every term has its Lean model entry.

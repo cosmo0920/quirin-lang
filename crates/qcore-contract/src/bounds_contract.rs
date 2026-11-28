@@ -384,6 +384,23 @@ pub enum BoundsClause {
         name: String,
         statement: String,
     },
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (C09.3, grammar G05n, rule
+    /// 93): `quant wellformed #B;` -- the pointer formal `B` is NULL or a
+    /// message protobuf-c unpacked; `quant wellformed #B[#N];` -- `B` is the
+    /// element array of a repeated message field of an unpacked message and
+    /// the integer formal `N` its count. A reliance of the body (the mark at
+    /// entry) and an obligation of every caller (the actual carries the mark;
+    /// with `[#N]`, the count actual is the mark's count). Null property
+    /// only.
+    Wellformed {
+        parameter: String,
+        count: Option<String>,
+    },
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): `ensures normal
+    /// wellformed_result();` -- the function's result is NULL or a message
+    /// protobuf-c unpacked (the protobuf-c unpack postcondition), the source
+    /// of every mark. Null property only.
+    WellformedResult,
 }
 
 impl BoundsClause {
@@ -392,7 +409,9 @@ impl BoundsClause {
     pub fn is_null_clause(&self) -> bool {
         matches!(
             self,
-            Self::NullDeref { .. }
+            Self::Wellformed { .. }
+                | Self::WellformedResult
+                | Self::NullDeref { .. }
                 | Self::NonnullMember { .. }
                 | Self::NonnullResult
                 | Self::NonnullMemberStable { .. }
@@ -730,6 +749,57 @@ fn word(token: &TokenKind) -> Option<&str> {
         TokenKind::Word(word) => Some(word),
         _ => None,
     }
+}
+
+/// Card OTEL-PROTO-NULL-CONDITIONAL-READING (G05n): `quant wellformed #B;`
+/// (`B` a pointer formal) or `quant wellformed #B[#N];` (`B` a pointer
+/// formal, `N` an integer formal, distinct). Any other shape is refused.
+fn read_wellformed(tokens: &[TokenKind], reader: &Reader<'_>) -> Result<BoundsClauseEntry, String> {
+    let shape = || {
+        "quant-wellformed-shape: write `quant wellformed #B;` or `quant wellformed #B[#N];`"
+            .to_owned()
+    };
+    let (name, count) = match tokens {
+        [TokenKind::Symbol(Symbol::Hash), TokenKind::Word(name)] => (name, None),
+        [
+            TokenKind::Symbol(Symbol::Hash),
+            TokenKind::Word(name),
+            TokenKind::Symbol(Symbol::LeftBracket),
+            TokenKind::Symbol(Symbol::Hash),
+            TokenKind::Word(count),
+            TokenKind::Symbol(Symbol::RightBracket),
+        ] => (name, Some(count)),
+        _ => return Err(shape()),
+    };
+    let parameter = reader
+        .parameter(&[TokenKind::Word(name.clone())], ParameterKind::Pointer)
+        .map_err(|_| {
+            format!(
+                "quant-wellformed-parameter: `{name}` is not a pointer formal of the declaration"
+            )
+        })?;
+    let count = match count {
+        Some(count) => {
+            let count = reader
+                .parameter(&[TokenKind::Word(count.clone())], ParameterKind::Scalar)
+                .map_err(|_| {
+                    format!(
+                        "quant-wellformed-count: `{count}` is not an integer formal of the declaration"
+                    )
+                })?;
+            Some(count)
+        }
+        None => None,
+    };
+    let text = match &count {
+        Some(count) => format!("quant wellformed #{parameter}[#{count}]"),
+        None => format!("quant wellformed #{parameter}"),
+    };
+    Ok(BoundsClauseEntry {
+        clause: BoundsClause::Wellformed { parameter, count },
+        text,
+        review: None,
+    })
 }
 
 fn tokens_of(source: &str) -> Result<Vec<TokenKind>, String> {
@@ -1170,6 +1240,17 @@ impl Reader<'_> {
                 }
                 Ok(BoundsClause::NonnullResult)
             }
+            // Card OTEL-PROTO-NULL-CONDITIONAL-READING (G05n): the protobuf-c
+            // unpack postcondition, the source of every well-formed mark.
+            (false, "wellformed_result", []) => {
+                if self.result != Some(ParameterKind::Pointer) {
+                    return Err(
+                        "wellformed-result-pointer: a well-formed result needs a pointer result"
+                            .into(),
+                    );
+                }
+                Ok(BoundsClause::WellformedResult)
+            }
             // Card NULL-TRIAGE-UNRESOLVED-PATHS (G05e): an integer result's
             // range, two canonical (optionally negative) decimal literals.
             (false, "nonnull_result_range", [lo, hi]) => {
@@ -1525,6 +1606,15 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
             )?;
             continue;
         }
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (G05n): the well-formed
+        // precondition, `#B` or `#B[#N]`.
+        if clause.kind == SourceContractClauseKind::QuantWellformed {
+            let tokens = tokens_of(&clause.expression_source)?;
+            let entry = read_wellformed(&tokens, &reader)?;
+            normalised.push(entry.text.clone());
+            clauses.push(entry);
+            continue;
+        }
         if clause.kind == SourceContractClauseKind::QuantProposition {
             // Whole-graph validation below checks the typed formula. Retain
             // it in source identity; it adds no interpreted bounds fact.
@@ -1743,6 +1833,8 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
                 parameter, index, ..
             } => format!("written-set {parameter}[{index}]"),
             BoundsClause::Premise { name, .. } => format!("premise {name}"),
+            BoundsClause::Wellformed { parameter, .. } => format!("wellformed {parameter}"),
+            BoundsClause::WellformedResult => "wellformed-result".into(),
         };
         if !seen.insert(key.clone()) {
             return Err(format!("duplicate bounds clause for {key}"));

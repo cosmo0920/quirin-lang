@@ -131,6 +131,7 @@ impl ViewDeclaration {
                     SourceContractClauseKind::QuantNullDeref => "quant null-deref".into(),
                     SourceContractClauseKind::QuantDeref => "quant deref".into(),
                     SourceContractClauseKind::QuantLive => "quant live".into(),
+                    SourceContractClauseKind::QuantWellformed => "quant wellformed".into(),
                     SourceContractClauseKind::QuantOuter => "quant".into(),
                     SourceContractClauseKind::QuantConditionBinding => "quant".into(),
                     SourceContractClauseKind::QuantConditionBlock { negated, .. } => {
@@ -1058,6 +1059,12 @@ fn check_null_deref_only(
                 // amended): a slot's written set, a value set that states no
                 // custody (a pinned creator's, derived at pin time).
                 || (clause.kind == "normal" && clause.expression.starts_with("written_set("))
+                // Card OTEL-PROTO-NULL-CONDITIONAL-READING (G05n): the
+                // protobuf-c unpack postcondition and the well-formed
+                // precondition, which custody never reads.
+                || (clause.kind == "normal"
+                    && clause.expression.replace(' ', "") == "wellformed_result()")
+                || clause.kind == "quant wellformed"
         });
     if only {
         Ok(())
@@ -1570,6 +1577,41 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         function: "cfl_list_size",
         detailed: "cfl/null_deref.qv",
         view: "cfl/sds_lifetime.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the four
+    // OpenTelemetry unpacks' `wellformed_result` beside their custody
+    // declarations, which it leaves exactly as they are.
+    RegisteredRelation {
+        function: "opentelemetry__proto__collector__logs__v1__export_logs_service_request__unpack",
+        detailed: "fluent_otel_proto/wellformed.qv",
+        view: "fluent_otel_proto/generated.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "opentelemetry__proto__collector__metrics__v1__export_metrics_service_request__unpack",
+        detailed: "fluent_otel_proto/wellformed.qv",
+        view: "fluent_otel_proto/generated.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "opentelemetry__proto__collector__profiles__v1development__export_profiles_service_request__unpack",
+        detailed: "fluent_otel_proto/wellformed.qv",
+        view: "fluent_otel_proto/generated.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "opentelemetry__proto__collector__trace__v1__export_trace_service_request__unpack",
+        detailed: "fluent_otel_proto/wellformed.qv",
+        view: "fluent_otel_proto/generated.qv",
         check: RelationCheck::NullDerefBeside,
         assumed_premises: &[],
         finding: None,

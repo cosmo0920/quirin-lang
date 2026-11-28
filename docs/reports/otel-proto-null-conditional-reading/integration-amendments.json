@@ -1,0 +1,53 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+ "base": "c0380068a",
+ "measured_tip": "3533c8028",
+ "increment_paragraph": "**OTEL-PROTO-NULL-CONDITIONAL-READING** (round 43, USER DECISIONS 2026-11-27 \"New provider crate\", \"Phase it, accept 7\" and 2026-11-28 \"Land with record\", \"launch B2+B3\"; [report](../../reports/otel-proto-null-conditional-reading/README.md); gateway rule 93). The null property reads protobuf-c's unpack facts through a well-formed mark: `ensures normal wellformed_result();` (a new null-only bounds clause, grammar G05n, contract specification C09.3 §4) on the four OpenTelemetry export-request `__unpack` functions (`quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/wellformed.qv`, pinned at 046accf6 and 66910c10 in `bounds-contracts.lock`) marks the result; a marked message's singular member is marked (non-NULL under a tested presence), its repeated member an array marked with its count (non-NULL under a positive count), an element below a tested count and a oneof member under a tested case (`if` or `switch`) non-NULL and marked. Path facts (`index < count`, `0 < count`, `case == N`, presence; new modules `null_deref/{conditional,protocol,wellformed}.rs`, decisions `qcore_core::null_conditional`) are forgotten at writes to their variables, at loop heads unless entry and back edges agree, and at calls and stores unless inside a marked message (premise: no write reaches an unpacked message; a store into a protocol record forgets every mark). `quant wellformed #B;` / `#B[#N];` (frontend `QuantWellformed`, `BoundsClause::Wellformed`) is declared or inferred for OpenTelemetry-message formals whose mark the walk used, kept only when every in-unit call site discharges it (the unit re-walked until stable) and made a candidate at cross-unit callers by the fold. Lean `QCore.NullConditional` (facts, invalidation and join sound; readings sound under `WellFormed`; discharge; shared vectors) and 13 NCR-block formulas (`formula_ncr_*`). Prediction (committed first): 13 null rows (cmetrics decoder 9, batch `split_payload` and `request_data_point_count`, ctraces `ctr_span_set_links` and `span_set_events`) and the combined `request_data_point_count` row Unknown -> Safe on corpus and twelve-home, custody none on every route; a private five-unit probe moved exactly those. `clone_array`, `clone_kvlist`, `metric_view_create` and `metrics_batch_view_destroy` stay Unknown (registered residuals).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+   "operation": "retire",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "why": "DISCHARGED by OTEL-PROTO-NULL-CONDITIONAL-READING (round 43, gateway rule 93): the null walk records index < count, 0 < count, case == N and presence facts (invalidated at variable writes, loop heads unless entry and back edges agree, and calls and stores outside a marked message); a well-formed mark from the new null-only clause ensures normal wellformed_result() on the four OpenTelemetry unpacks (quirin-provider-fluent-otel-proto wellformed.qv, pinned) is carried through singular, repeated, element and selected-member reads; quant wellformed #B / #B[#N] is declared or inferred for OpenTelemetry-message formals and kept only where every in-unit call site discharges it (cross-unit callers are candidates). Lean QCore.NullConditional with the NCR formulas. Prediction (docs/reports/otel-proto-null-conditional-reading/PREDICTION.md, committed before implementation): 13 null rows and 1 combined row Unknown -> Safe on corpus and twelve-home, custody none; measured at landing."
+  },
+  {
+   "id": "OTEL-PROTO-PHASE-B",
+   "operation": "amend",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "text": "AMENDED by OTEL-PROTO-NULL-CONDITIONAL-READING (round 43): B2+B3 are done. The null property reads the protocol's conditional facts through a well-formed mark from ensures normal wellformed_result() on the four OpenTelemetry unpacks (quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/wellformed.qv, pinned) and through quant wellformed preconditions (gateway rule 93; Lean QCore.NullConditional). Predicted: 13 of the 17 bounded null rows and the combined request_data_point_count row Unknown -> Safe on corpus and twelve-home; clone_array, clone_kvlist (OTEL-NULL-SHORT-CIRCUIT-FORMAL), metric_view_create (a whole-struct store into a protocol record) and metrics_batch_view_destroy (encoder-built views carry no mark) stay Unknown. Nothing of this entry remains open beyond the landing measurement. DISCHARGE: the landing measurement of OTEL-PROTO-NULL-CONDITIONAL-READING."
+  },
+  {
+   "id": "OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
+   "operation": "amend",
+   "source": "docs/reports/otel-proto-null-conditional-reading/PREDICTION.md",
+   "text": "AMENDED by OTEL-PROTO-NULL-CONDITIONAL-READING: the caller part is discharged. Its PREDICTION.md names, for every row it predicts to move, the callers whose rows can move with it and the fate of each (a move, or the candidate that keeps it Unknown), and the Safe rows a new precondition rescopes; a private five-unit probe moved exactly the predicted rows. The witness part (a native or witness check of the two provisional Unsafe custody rows ctraces set_spans and set_scope_spans) stays open; that card changes no custody row. DISCHARGE: that witness check."
+  },
+  {
+   "id": "OTEL-NULL-SHORT-CIRCUIT-FORMAL",
+   "operation": "register",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+   "title": "cmetrics clone_array and clone_kvlist dereference their formal inside a short-circuit the null walk cannot decide",
+   "text": "Card OTEL-PROTO-NULL-CONDITIONAL-READING: cmt_decode_opentelemetry.c clone_array and clone_kvlist read source->n_values inside the loop condition result == CMT_DECODE_OPENTELEMETRY_SUCCESS && index < source->n_values. result is assigned the constant just before the loop, but the walk reads no integer constant, so a path that skips the dereference stays and quant null-deref #source is not inferred: the formal stays a candidate although the element reads below the count now resolve (two of the audit's seventeen rows). Options: a first-iteration (peeled) reading of a loop whose condition's prefix a constant assignment decides, or an integer-constant fact for locals, either gated so no other row moves without attribution. DISCHARGE: the two rows decided, with their callers predicted, or the reading refused with a reason."
+  },
+  {
+   "id": "OTEL-NULL-UNPACKED-NO-WRITE-PREMISE",
+   "operation": "register",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+   "title": "The premise that no write reaches an unpacked OpenTelemetry message is listed, not checked across callees",
+   "text": "Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93): a fact on a place inside a marked message survives calls and stores, and a mark survives calls, under the listed premise that no write reaches an unpacked message before its release. The analysed body's own stores into a protocol message record (or through a marked value) forget every mark and fact; a callee's stores, a store through an unmarked alias and a write in another unit are not checked. A per-function summary of writes into protocol records (in-unit, transitively) would check the premise for in-unit callees. DISCHARGE: the premise checked for in-unit callees (a callee that may write a protocol record forgets the marks at its call), with the rows it moves predicted, or recorded as a standing premise by a user decision."
+  },
+  {
+   "id": "OTEL-NULL-STRING-BYTES-FACTS",
+   "operation": "register",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+   "title": "The null walk does not read the OTP block's string and bytes facts",
+   "text": "Card OTEL-PROTO-NULL-CONDITIONAL-READING reads only message-typed members (singular, repeated, oneof) of a marked message. The OTEL-PROTO-AUDIT facts otp_string_nonnull (an unpacked string member is never NULL) and otp_bytes_data_iff_length (data is non-NULL exactly when len is positive) are not read, nor proto3 optional has_ flags, so a dereference of a decoded string or bytes data stays a candidate. DISCHARGE: the two facts read through the mark with Lean parity and the rows they move predicted, or refused with a reason."
+  }
+ ],
+ "profiles": []
+}
