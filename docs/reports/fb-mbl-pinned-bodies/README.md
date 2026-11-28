@@ -143,8 +143,19 @@ I suggest a separate card for that (FB-MBL-APPEND-REGION-IMPORT, below).
 
 ## 6. Gate
 
-See the card's hand-back for the gate commands and their exits. The scoped
-gate's logs are in this worktree's `private/gate/`.
+`python3 scripts/gate_scope.py --base 431700364 --out private/gate`, run
+through `private/toolchain/env.sh` on the probe commit `777274184`: **exit 0,
+9 steps passed** (logs in this worktree's `private/gate/`). The steps were
+submodules 0 and fmt 0, then five Clippy runs, each 0
+(`qcore-c-gateway --lib --profile test` among them). The Rust suite over
+12 selected targets gave 1,614 passed, 0 failed and 2 ignored, and the
+Python suite ran 834 tests with exit 0. Lean was not selected, because no
+proof changed, and the provider gate was not run, because no provider path
+changed. The LLP64 fixture scan over the card's test paths exits 0
+(0 counted). `check_report_hygiene.py` passes, and
+`apply_amendments.py --check --profiles-base 431700364` reports the file
+valid. No base failure was seen. A later commit changes only this
+section.
 
 ## 7. Increment paragraph
 
