@@ -90,11 +90,11 @@ fn the_k2_block_is_new_prefixed_and_lean_s() {
     let first = blocks.iter().position(|b| *b == "K2").unwrap();
     let count = blocks.iter().filter(|b| **b == "K2").count();
     assert!(blocks[first..first + count].iter().all(|b| *b == "K2"));
-    assert!(
-        blocks[first + count..]
-            .iter()
-            .all(|b| *b == "K6" || *b == "CX" || *b == "G1" || *b == "OTP")
-    );
+    assert!(blocks[first + count..].iter().all(|b| *b == "K6"
+        || *b == "CX"
+        || *b == "G1"
+        || *b == "OTP"
+        || *b == "NCR"));
 }
 
 #[test]

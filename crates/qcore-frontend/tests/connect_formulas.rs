@@ -105,7 +105,7 @@ fn every_cx_term_is_used_typed_and_bound_to_lean() {
     assert!(
         blocks[first + count..]
             .iter()
-            .all(|b| *b == "G1" || *b == "OTP")
+            .all(|b| *b == "G1" || *b == "OTP" || *b == "NCR")
     );
     assert_eq!(blocks[first - 1], "K6");
     // Every formula has its Lean theorem, every term its Lean definition.

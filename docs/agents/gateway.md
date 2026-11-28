@@ -15504,7 +15504,7 @@ mark (`Safe`, no reason). `QCore.SettledLeakLeafless` (`leafless`, `outcome`,
     (`null_deref/conditional.rs`, `null_deref/protocol.rs`,
     `null_deref/wellformed.rs`; decisions in `qcore_core::null_conditional`).
     A value is **marked** only as the result of a call whose callee states
-    `ensures normal wellformed_result();` in force (C09.3, G05k; held or
+    `ensures normal wellformed_result();` in force (C09.3, G05n; held or
     unpinned: no mark), as a formal under `quant wellformed #B;` /
     `quant wellformed #B[#N];`, or as a reading of a marked value: a
     protoc-c 1.5 singular message member (marked; non-NULL under a presence
