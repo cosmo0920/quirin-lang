@@ -95,6 +95,21 @@ target/release/quirin-audit --plugin-path target/release --output <dir> --timeou
 
 with the null rows compared from each route's `*-null.jsonl`.
 
+## Scoped card gate
+
+`python3 scripts/gate_scope.py --base c0380068a` on code tip `3533c8028`
+([gate.json](gate/gate.json); log `private/gate-scope/20261128T150513Z-2940586/`):
+submodules, fmt, Clippy, both reevaluation examples, Lean (540 audits, all:
+a proof root changed), the Python suite (834 tests), the provider gate
+(package build and verify, 188 provider tests, provider fmt and Clippy) exit
+0. The Rust suite (whole: core crates reached) ran 731 units, 10,462 passed,
+1 failed, 24 ignored: the one failure is the known host test
+`qcore-audit::test::libcurl_user_crate_versions::the_libcurl_ranges_follow_the_audited_curlver_header`,
+the brief's one tolerated failure, so the runner and the gate exit 101/1.
+Two earlier runs on `ed8be987f` and `dd8164890` found the deliberate pin
+updates repaired in `dd8164890` and `3533c8028` (the view-relation census,
+the tracked bounds-module list, the block-order tests, the rule page).
+
 ## 6. Boundaries
 
 * **The four of the audit's seventeen that stay Unknown.** `clone_array`,
