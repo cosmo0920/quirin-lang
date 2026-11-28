@@ -1,0 +1,6 @@
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_global_init Unknown -> Unknown
+   - 21107 call to uncontracted function `call_once`
+   + 21107 call to `call_once`: callback `rd_kafka_global_init0` (from `rd_kafka_global_init0`) has no contract in force (callback-uncontracted)
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_thread_srand Unknown -> Unknown
+   - 21097 call to uncontracted function `call_once`
+   + 21097 call to `call_once`: callback `rd_kafka_srand` (from `rd_kafka_srand`) has no contract in force (callback-uncontracted)

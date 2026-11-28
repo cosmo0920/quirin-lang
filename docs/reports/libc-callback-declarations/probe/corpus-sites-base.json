@@ -1,0 +1,168 @@
+{
+ "rows": [
+  {
+   "file": "lib/chunkio/src/chunkio.c",
+   "function": "qsort_stream",
+   "leaf_count": 9,
+   "leaves": [
+    {
+     "description": "call to `qsort`: the callback `compar` is not a closed set of functions (formal) (callback-undecided)",
+     "origin": "lib/chunkio/src/chunkio.c:250"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_global_init",
+   "leaf_count": 1,
+   "leaves": [
+    {
+     "description": "call to uncontracted function `call_once`",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka.c:209"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_new",
+   "leaf_count": 170,
+   "leaves": [
+    {
+     "description": "call to uncontracted function `sigaction`",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka.c:2925"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_thread_srand",
+   "leaf_count": 1,
+   "leaves": [
+    {
+     "description": "call to uncontracted function `call_once`",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka.c:179"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_assignor.c",
+   "function": "ut_populate_internal_topic_metadata",
+   "leaf_count": 17,
+   "leaves": [
+    {
+     "description": "call to `bsearch`: callback `rd_kafka_metadata_broker_internal_cmp` (from `rd_kafka_metadata_broker_internal_cmp`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_assignor.c:867"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_aux.c",
+   "function": "rd_kafka_Node_new_from_brokers",
+   "leaf_count": 10,
+   "leaves": [
+    {
+     "description": "call to `bsearch`: callback `rd_kafka_metadata_broker_cmp` (from `rd_kafka_metadata_broker_cmp`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_aux.c:269"
+    },
+    {
+     "description": "call to `bsearch`: callback `rd_kafka_metadata_broker_internal_cmp` (from `rd_kafka_metadata_broker_internal_cmp`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_aux.c:274"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_background.c",
+   "function": "rd_kafka_background_thread_create",
+   "leaf_count": 13,
+   "leaves": [
+    {
+     "description": "call to uncontracted function `sigaction`",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_background.c:190"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c",
+   "function": "rd_kafka_topic_assignment_state_rack_search",
+   "leaf_count": 4,
+   "leaves": [
+    {
+     "description": "call to `bsearch`: callback `rd_strcmp3` (from `rd_strcmp3`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c:285"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_roundrobin_assignor.c",
+   "function": "rd_kafka_roundrobin_assignor_assign_cb",
+   "leaf_count": 9,
+   "leaves": [
+    {
+     "description": "call to `qsort`: callback `rd_kafka_assignor_topic_cmp` (from `rd_kafka_assignor_topic_cmp`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_roundrobin_assignor.c:68"
+    },
+    {
+     "description": "call to `qsort`: callback `rd_kafka_group_member_cmp` (from `rd_kafka_group_member_cmp`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_roundrobin_assignor.c:72"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c",
+   "function": "rd_kafka_partition_internal_find_rack",
+   "leaf_count": 2,
+   "leaves": [
+    {
+     "description": "call to `bsearch`: callback `rd_strcmp3` (from `rd_strcmp3`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c:287"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdports.c",
+   "function": "rd_qsort_r",
+   "leaf_count": 3,
+   "leaves": [
+    {
+     "description": "call to `qsort`: callback `rd_qsort_r_trampoline` (from `rd_qsort_r_trampoline`) has no contract in force (callback-uncontracted)",
+     "origin": "lib/librdkafka-2.15.0/src/rdports.c:58"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/monkey/mk_server/mk_http_thread.c",
+   "function": "mk_http_thread_initialize_tls",
+   "leaf_count": 1,
+   "leaves": [
+    {
+     "description": "call to `pthread_once`: the callback `mk_http_thread_initialize_tls_once` is not a closed set of functions (unread form implicit BitCast) (callback-undecided)",
+     "origin": "lib/monkey/mk_server/mk_http_thread.c:80"
+    }
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/monkey/mk_server/monkey.c",
+   "function": "mk_server_create",
+   "leaf_count": 32,
+   "leaves": [
+    {
+     "description": "call to `pthread_once`: the callback `mk_set_up_tls_keys` is not a closed set of functions (unread form implicit BitCast) (callback-undecided)",
+     "origin": "lib/monkey/mk_server/monkey.c:161"
+    }
+   ],
+   "status": "Unknown"
+  }
+ ]
+}
