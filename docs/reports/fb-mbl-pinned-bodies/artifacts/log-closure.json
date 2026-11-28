@@ -1,0 +1,851 @@
+{
+ "schema": "fb-mbl-log-closure/1",
+ "revision": "046accf6",
+ "roots": [
+  "flb_log_check",
+  "flb_log_print",
+  "flb_input_name",
+  "flb_log_check_level",
+  "flb_log_suppress_check"
+ ],
+ "ledger_fields": [
+  "mem_buf_limit",
+  "mem_buf_status",
+  "mem_chunks_size",
+  "rate_gate_status",
+  "storage_buf_status"
+ ],
+ "forbidden_prefixes": [
+  "cio_",
+  "flb_input_",
+  "input_chunk_",
+  "flb_task_",
+  "flb_storage_",
+  "flb_engine_",
+  "flb_filter_",
+  "flb_sp_",
+  "flb_output_",
+  "flb_router_"
+ ],
+ "closure": {
+  "XXH3_64bits_internal": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_len_0to16_64b",
+    "XXH3_len_129to240_64b",
+    "XXH3_len_17to128_64b",
+    "__builtin_assume"
+   ]
+  },
+  "XXH3_accumulate_512_sse2": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__builtin_assume",
+    "__builtin_ia32_pshufd",
+    "_mm_add_epi64",
+    "_mm_loadu_si128",
+    "_mm_mul_epu32",
+    "_mm_xor_si128"
+   ]
+  },
+  "XXH3_avalanche": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH_xorshift64"
+   ]
+  },
+  "XXH3_consumeStripes": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH3_digest_long": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_accumulate_512_sse2",
+    "XXH3_consumeStripes",
+    "__builtin_assume",
+    "memcpy"
+   ]
+  },
+  "XXH3_finalizeLong_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_mergeAccs"
+   ]
+  },
+  "XXH3_len_0to16_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_len_1to3_64b",
+    "XXH3_len_4to8_64b",
+    "XXH3_len_9to16_64b",
+    "XXH64_avalanche",
+    "XXH_readLE64",
+    "__builtin_assume",
+    "__builtin_expect"
+   ]
+  },
+  "XXH3_len_129to240_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_avalanche",
+    "XXH3_mix16B",
+    "__builtin_assume"
+   ]
+  },
+  "XXH3_len_17to128_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_avalanche",
+    "XXH3_mix16B",
+    "__builtin_assume"
+   ]
+  },
+  "XXH3_len_1to3_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH64_avalanche",
+    "XXH_readLE32",
+    "__builtin_assume"
+   ]
+  },
+  "XXH3_len_4to8_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_rrmxmx",
+    "XXH_readLE32",
+    "XXH_readLE64",
+    "XXH_swap32",
+    "__builtin_assume"
+   ]
+  },
+  "XXH3_len_9to16_64b": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_avalanche",
+    "XXH3_mul128_fold64",
+    "XXH_readLE64",
+    "XXH_swap64",
+    "__builtin_assume"
+   ]
+  },
+  "XXH3_mergeAccs": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_avalanche",
+    "XXH3_mix2Accs"
+   ]
+  },
+  "XXH3_mix16B": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_mul128_fold64",
+    "XXH_readLE64"
+   ]
+  },
+  "XXH3_mix2Accs": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_mul128_fold64",
+    "XXH_readLE64"
+   ]
+  },
+  "XXH3_mul128_fold64": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH_mult64to128"
+   ]
+  },
+  "XXH3_reset_internal": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__builtin_assume",
+    "memset"
+   ]
+  },
+  "XXH3_rrmxmx": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH_xorshift64",
+    "__builtin_rotateleft64"
+   ]
+  },
+  "XXH3_update": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_consumeStripes",
+    "__builtin_assume",
+    "memcpy"
+   ]
+  },
+  "XXH3_update_regular": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_update"
+   ]
+  },
+  "XXH64_avalanche": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH_INLINE_XXH3_64bits_digest": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_digest_long",
+    "XXH3_finalizeLong_64b",
+    "XXH_INLINE_XXH3_64bits_withSecret",
+    "XXH_INLINE_XXH3_64bits_withSeed"
+   ]
+  },
+  "XXH_INLINE_XXH3_64bits_reset": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_reset_internal"
+   ]
+  },
+  "XXH_INLINE_XXH3_64bits_update": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_update_regular"
+   ]
+  },
+  "XXH_INLINE_XXH3_64bits_withSecret": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_64bits_internal"
+   ]
+  },
+  "XXH_INLINE_XXH3_64bits_withSeed": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH3_64bits_internal"
+   ]
+  },
+  "XXH_mult64to128": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH_read32": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH_read64": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH_readLE32": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH_read32",
+    "XXH_swap32"
+   ]
+  },
+  "XXH_readLE64": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH_read64",
+    "XXH_swap64"
+   ]
+  },
+  "XXH_swap32": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH_swap64": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "XXH_xorshift64": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__builtin_assume"
+   ]
+  },
+  "__cfl_list_add": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "__cfl_list_del": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "_flb_time_get": {
+   "unit": "src/flb_time.c",
+   "callees": [
+    "timespec_get"
+   ]
+  },
+  "_mm_add_epi64": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "_mm_loadu_si128": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "_mm_mul_epu32": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__builtin_ia32_pmuludq128"
+   ]
+  },
+  "_mm_xor_si128": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "add": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": [
+    "cmt_atomic_store",
+    "cmt_metric_get_value",
+    "metric_exchange"
+   ]
+  },
+  "arena_reusable_alloc": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": [
+    "cfl_arena_calloc",
+    "memset"
+   ]
+  },
+  "arena_reusable_free": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": []
+  },
+  "cfl_arena_alloc_external": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": []
+  },
+  "cfl_arena_alloc_sds": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": [
+    "arena_reusable_alloc"
+   ]
+  },
+  "cfl_arena_calloc": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": [
+    "cfl_arena_malloc",
+    "memset"
+   ]
+  },
+  "cfl_arena_free_external": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": []
+  },
+  "cfl_arena_free_sds": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": [
+    "arena_reusable_free"
+   ]
+  },
+  "cfl_arena_large_object_threshold": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": []
+  },
+  "cfl_arena_malloc": {
+   "unit": "lib/cfl/src/cfl_arena.c",
+   "callees": []
+  },
+  "cfl_list_add": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__cfl_list_add"
+   ]
+  },
+  "cfl_list_del": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__cfl_list_del"
+   ]
+  },
+  "cfl_list_init": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": []
+  },
+  "cfl_sds_alloc": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": []
+  },
+  "cfl_sds_create": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": [
+    "cfl_sds_create_len",
+    "strlen"
+   ]
+  },
+  "cfl_sds_create_len": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": [
+    "cfl_sds_create_len_in"
+   ]
+  },
+  "cfl_sds_create_len_in": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": [
+    "memcpy",
+    "sds_alloc"
+   ]
+  },
+  "cfl_sds_destroy": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": [
+    "cfl_arena_free_external",
+    "cfl_arena_free_sds",
+    "cfl_sds_alloc",
+    "free",
+    "sds_arena_header"
+   ]
+  },
+  "cfl_sds_len": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": []
+  },
+  "cfl_time_now": {
+   "unit": "lib/cfl/src/cfl_time.c",
+   "callees": [
+    "timespec_get"
+   ]
+  },
+  "cmt_atomic_compare_exchange": {
+   "unit": "lib/cmetrics/src/cmt_atomic_clang.c",
+   "callees": []
+  },
+  "cmt_atomic_load": {
+   "unit": "lib/cmetrics/src/cmt_atomic_clang.c",
+   "callees": []
+  },
+  "cmt_atomic_store": {
+   "unit": "lib/cmetrics/src/cmt_atomic_clang.c",
+   "callees": []
+  },
+  "cmt_counter_add": {
+   "unit": "lib/cmetrics/src/cmt_counter.c",
+   "callees": [
+    "cmt_log_print",
+    "cmt_map_metric_get",
+    "cmt_metric_add"
+   ]
+  },
+  "cmt_counter_inc": {
+   "unit": "lib/cmetrics/src/cmt_counter.c",
+   "callees": [
+    "cmt_log_print",
+    "cmt_map_metric_get",
+    "cmt_metric_inc"
+   ]
+  },
+  "cmt_errno_print": {
+   "unit": "lib/cmetrics/src/cmt_log.c",
+   "callees": [
+    "fprintf",
+    "strerror_r"
+   ]
+  },
+  "cmt_log_print": {
+   "unit": "lib/cmetrics/src/cmt_log.c",
+   "callees": [
+    "__builtin_va_end",
+    "__builtin_va_start",
+    "vsnprintf"
+   ]
+  },
+  "cmt_map_metric_get": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "map_lock",
+    "map_metric_get_unlocked",
+    "map_unlock"
+   ]
+  },
+  "cmt_math_d64_to_uint64": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": []
+  },
+  "cmt_math_uint64_to_d64": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": []
+  },
+  "cmt_metric_add": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": [
+    "add"
+   ]
+  },
+  "cmt_metric_get_value": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": [
+    "cmt_atomic_load",
+    "cmt_math_uint64_to_d64"
+   ]
+  },
+  "cmt_metric_inc": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": [
+    "add"
+   ]
+  },
+  "cmt_metric_set_double": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": [
+    "cmt_atomic_store",
+    "cmt_math_d64_to_uint64"
+   ]
+  },
+  "destroy_label_list": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "cfl_list_del",
+    "cfl_sds_destroy",
+    "free"
+   ]
+  },
+  "flb_errno_print": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "flb_log_check",
+    "flb_log_print",
+    "strerror_r"
+   ]
+  },
+  "flb_free": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "free"
+   ]
+  },
+  "flb_input_name": {
+   "unit": "src/flb_input.c",
+   "callees": []
+  },
+  "flb_log_cache_check_suppress_interval": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "flb_log_cache_exists",
+    "flb_log_cache_get_target",
+    "flb_sds_copy",
+    "time"
+   ]
+  },
+  "flb_log_cache_exists": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "flb_sds_len",
+    "strncmp"
+   ]
+  },
+  "flb_log_cache_get_target": {
+   "unit": "src/flb_log.c",
+   "callees": []
+  },
+  "flb_log_check": {
+   "unit": "src/flb_input_chunk.c",
+   "callees": [
+    "flb_worker_log_level"
+   ]
+  },
+  "flb_log_check_level": {
+   "unit": "src/flb_input_chunk.c",
+   "callees": []
+  },
+  "flb_log_construct": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "flb_time_get",
+    "log_prepare_header",
+    "vsnprintf"
+   ]
+  },
+  "flb_log_enqueue_signal": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "__errno_location",
+    "flb_errno_print",
+    "write"
+   ]
+  },
+  "flb_log_message_type_str": {
+   "unit": "src/flb_log.c",
+   "callees": []
+  },
+  "flb_log_print": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "__builtin_va_end",
+    "__builtin_va_start",
+    "cfl_time_now",
+    "cmt_counter_inc",
+    "flb_log_construct",
+    "flb_log_message_type_str",
+    "flb_worker_get",
+    "fprintf",
+    "log_queue_enqueue",
+    "log_render_message",
+    "strlen"
+   ]
+  },
+  "flb_log_suppress_check": {
+   "unit": "src/flb_input_chunk.c",
+   "callees": [
+    "__builtin_va_end",
+    "__builtin_va_start",
+    "flb_log_cache_check_suppress_interval",
+    "flb_worker_get",
+    "vsnprintf"
+   ]
+  },
+  "flb_malloc": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "malloc"
+   ]
+  },
+  "flb_realloc": {
+   "unit": "src/flb_sds.c",
+   "callees": [
+    "realloc"
+   ]
+  },
+  "flb_sds_alloc": {
+   "unit": "src/flb_sds.c",
+   "callees": []
+  },
+  "flb_sds_copy": {
+   "unit": "src/flb_sds.c",
+   "callees": [
+    "flb_sds_alloc",
+    "flb_sds_increase",
+    "memcpy"
+   ]
+  },
+  "flb_sds_increase": {
+   "unit": "src/flb_sds.c",
+   "callees": [
+    "__errno_location",
+    "flb_errno_print",
+    "flb_realloc",
+    "flb_sds_alloc"
+   ]
+  },
+  "flb_sds_len": {
+   "unit": "src/flb_log.c",
+   "callees": []
+  },
+  "flb_time_get": {
+   "unit": "src/flb_time.c",
+   "callees": [
+    "_flb_time_get"
+   ]
+  },
+  "flb_worker_get": {
+   "unit": "src/flb_worker.c",
+   "callees": []
+  },
+  "flb_worker_log_level": {
+   "unit": "src/flb_worker.c",
+   "callees": []
+  },
+  "log_prepare_header": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "flb_log_message_type_str",
+    "isatty",
+    "localtime_r",
+    "snprintf"
+   ]
+  },
+  "log_queue_enqueue": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "flb_free",
+    "flb_log_enqueue_signal",
+    "log_queue_increment_counter",
+    "log_record_clone",
+    "pthread_mutex_lock",
+    "pthread_mutex_unlock"
+   ]
+  },
+  "log_queue_increment_counter": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "cfl_time_now",
+    "cmt_counter_add",
+    "fprintf"
+   ]
+  },
+  "log_record_clone": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "__errno_location",
+    "flb_errno_print",
+    "flb_malloc",
+    "memcpy"
+   ]
+  },
+  "log_render_message": {
+   "unit": "src/flb_log.c",
+   "callees": [
+    "log_prepare_header",
+    "memcpy"
+   ]
+  },
+  "map_lock": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "cmt_atomic_compare_exchange"
+   ]
+  },
+  "map_metric_create": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__errno_location",
+    "calloc",
+    "cfl_list_add",
+    "cfl_list_init",
+    "cfl_sds_create",
+    "cmt_errno_print",
+    "cmt_metric_set_double",
+    "destroy_label_list",
+    "free",
+    "malloc"
+   ]
+  },
+  "map_metric_get_unlocked": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "XXH_INLINE_XXH3_64bits_digest",
+    "XXH_INLINE_XXH3_64bits_reset",
+    "XXH_INLINE_XXH3_64bits_update",
+    "cfl_list_add",
+    "cfl_sds_len",
+    "map_metric_create",
+    "metric_hash_lookup",
+    "metric_index_add",
+    "metric_prepare_storage",
+    "strlen"
+   ]
+  },
+  "map_unlock": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "cmt_atomic_store"
+   ]
+  },
+  "metric_exchange": {
+   "unit": "lib/cmetrics/src/cmt_metric.c",
+   "callees": [
+    "cmt_atomic_compare_exchange",
+    "cmt_math_d64_to_uint64"
+   ]
+  },
+  "metric_hash_lookup": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "metric_index_add",
+    "metric_labels_match"
+   ]
+  },
+  "metric_index_add": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "cfl_list_add",
+    "metric_index_resize"
+   ]
+  },
+  "metric_index_resize": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "calloc",
+    "cfl_list_add",
+    "cfl_list_del",
+    "cfl_list_init",
+    "free"
+   ]
+  },
+  "metric_labels_match": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "strcmp"
+   ]
+  },
+  "metric_prepare_storage": {
+   "unit": "lib/cmetrics/src/cmt_map.c",
+   "callees": [
+    "__errno_location",
+    "calloc",
+    "cmt_errno_print"
+   ]
+  },
+  "sds_alloc": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": [
+    "cfl_arena_alloc_external",
+    "cfl_arena_alloc_sds",
+    "cfl_arena_large_object_threshold",
+    "cfl_arena_malloc",
+    "malloc"
+   ]
+  },
+  "sds_arena_header": {
+   "unit": "lib/cfl/src/cfl_sds.c",
+   "callees": []
+  }
+ },
+ "leaves": [
+  "__builtin_assume",
+  "__builtin_expect",
+  "__builtin_ia32_pmuludq128",
+  "__builtin_ia32_pshufd",
+  "__builtin_rotateleft64",
+  "__builtin_va_end",
+  "__builtin_va_start",
+  "__errno_location",
+  "calloc",
+  "fprintf",
+  "free",
+  "isatty",
+  "localtime_r",
+  "malloc",
+  "memcpy",
+  "memset",
+  "pthread_mutex_lock",
+  "pthread_mutex_unlock",
+  "realloc",
+  "snprintf",
+  "strcmp",
+  "strerror_r",
+  "strlen",
+  "strncmp",
+  "time",
+  "timespec_get",
+  "vsnprintf",
+  "write"
+ ],
+ "inputs_sha256": {
+  "lib/cfl/src/cfl_arena.c": "3cc7c5265e40046554d450c401a751ef33478b52882d816e25bc88217453774d",
+  "lib/cfl/src/cfl_sds.c": "da8e297179e7ad0c991975be3664aea2f671f08382af747aea163b580f080052",
+  "lib/cfl/src/cfl_time.c": "eda17256bb8ce9620eb75f94bec2c6efb1db232b5841ff809671af7033c471c2",
+  "lib/cmetrics/src/cmt_atomic_clang.c": "966653e62d69561e4b3fa127708a5796a30c8bf1114f393dd3d986bd54153c54",
+  "lib/cmetrics/src/cmt_counter.c": "e507481702ceea626ea71e1043b7534ae98b7c2f5d71366ee916c47e25ce88f0",
+  "lib/cmetrics/src/cmt_log.c": "24b5598382a05902561d47fd52ad6875858933ebff16734398bb622a754ead7b",
+  "lib/cmetrics/src/cmt_map.c": "a02cdda1b17d6b7fbe70a8dfa5cd329261ce575960e58af369cf058e1fa12517",
+  "lib/cmetrics/src/cmt_metric.c": "43f5cffac5256bc2d9dfd83eec1dd301cc3f90e35337a34345e7cf78cbab1cb8",
+  "lib/monkey/mk_server/mk_clock.c": "7197f65657d4bbd9fe1b9a47e67b6254d67a9403e171508ea086a90ba3a54ea7",
+  "src/flb_input.c": "92a0917b89dd61ff92d098dffcf56ddae1060d7588874a3fc0e8e27f45544122",
+  "src/flb_input_chunk.c": "0fdf7af3f6b976c7790fb6ded755e5f4cd20ea813cb7d868907a3c16eb10db8d",
+  "src/flb_log.c": "d96a8f6ecbeab328dbd0b434dabd7b875a8bd526fb03bc4b7303b6400f466e6d",
+  "src/flb_sds.c": "83bc0ffc6c686c3ae96d5a512b018a6e156f63435c4261cb9d755c9729088971",
+  "src/flb_time.c": "f5949af3096a5fac00d985e8c52d48b6bc0aa67d99f3b0d6aebea3740e10d8be",
+  "src/flb_worker.c": "dd6efd3e3e4648bd443019ff897c400d8a27e8a5b4ace6dba97521b5f11c9f21"
+ },
+ "failures": [
+  "cmt_log_print: indirect call",
+  "XXH3_consumeStripes: indirect call",
+  "XXH3_consumeStripes: indirect call",
+  "XXH3_consumeStripes: indirect call",
+  "XXH3_64bits_internal: indirect call",
+  "cfl_arena_free_external: indirect call",
+  "cfl_arena_alloc_external: indirect call",
+  "cfl_arena_malloc: indirect call"
+ ]
+}
