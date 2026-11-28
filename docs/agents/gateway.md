@@ -15660,6 +15660,56 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `decision_vectors_hold`, `the_tables_are_counted`), bound to the builtin
     table, `PROOF_VECTORS` and `DECISION_VECTORS` by shared-vector unit
     tests; [report](../reports/k2-builtin-bit-counts/README.md).
+    **Entry premise.** Card K2-CALLER-NONZERO-PRECONDITION (the same
+    module; hooks: the delimited block above, which now also hands the
+    build a token stream, and two lines in
+    `literal_premise::unmet_callee` / `unmet_description`), on the user's
+    decision of 2026-11-28 ("Carry it to callers"). A site refused only for
+    want of a guard (`bit-count-operand-not-proved-nonzero`) whose object is
+    the function's parameter at index `K` (stable as above: never written,
+    never address-taken, read through widening conversions only) is
+    admitted under the entry premise `bit-count-entry-nonzero:F:K` when
+    every invocation of `F` is a direct call of the unit: `F` has internal
+    linkage and every other occurrence of its name in the token stream is a
+    direct call (never after `.`, `->` or `&`) or a file-scope prototype
+    (an address taken, a parenthesised name or a block-scope declarator
+    refuses). The function is then admitted as above when every site is
+    admitted or premised, and each premise is carried (ARM obligations, as
+    rule [90](#constraint-90)'s) into every row whose derivation reaches
+    `F`, its own included: that row's `Safe` is conditioned on the premise,
+    listed among its assumptions (`rule_obligations`), never unconditional;
+    a caller whose calls discharge it lists it too (attribution is by
+    declaration). **Discharge.** Every CFG build reads, from each called
+    function's AST alone, the formals a premise would name (closure-blind,
+    a superset of what is admitted), and, for each such callee with a
+    contract in force, each call's actual at `K`: it discharges the premise
+    exactly when it is a site this rule admits (a stable named object
+    through widening conversions to the parameter's type, with a guard on
+    the call's path proving it nonzero, the forms above). A call that does
+    not (or whose line's token and AST calls of the callee disagree in
+    number, or in a body whose AST is not read) is refused: its callee
+    spelling becomes `qcore_premise_unmet__bit_count_nonzero_K__F`, read
+    everywhere as an undeclared callee, with the refusal ``call to `F`
+    outside its entry premise `bit-count-entry-nonzero:F:K` (the actual is
+    not proved nonzero)`` (or the position's own text), recorded on the
+    parity stream as position `bit-count-entry-premise`. **Do not** take a
+    premise for a local, a written or narrowed formal, an external or
+    address-taken function, carry a premise through another formal (a
+    callee passing its own formal on unguarded is refused at that call), or
+    read a narrowing conversion as keeping a value nonzero (lz4's
+    `(U32)val` keeps `LZ4_NbCommonBytes` refused whole). Premises stated,
+    not proved: the token stream is the whole preprocessed unit, and Clang's
+    AST of the callee and the caller (trust boundary 28).
+    `QCore.BitCountEntryPremise` (`entry_agrees_with_rule_94`,
+    `a_premise_needs_a_closed_stable_formal`,
+    `an_open_function_takes_no_premise`, `a_local_takes_no_premise`,
+    `a_refused_site_refuses_the_function`, `a_premised_row_is_conditioned`,
+    `an_undischarged_call_is_refused_naming_the_premise`,
+    `an_applied_call_discharges_every_premise`,
+    `every_invocation_meets_the_premise`, `the_formal_is_nonzero`,
+    `the_premised_builtin_is_defined`, `entry_vectors_hold`,
+    `call_vectors_hold`), bound to `ENTRY_VECTORS` and `CALL_VECTORS`;
+    [report](../reports/k2-caller-nonzero-precondition/README.md).
 
 <a id="constraint-96"></a>
 

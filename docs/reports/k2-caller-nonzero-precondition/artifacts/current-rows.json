@@ -1,0 +1,290 @@
+{
+ "lib/librdkafka-2.15.0/src/lz4.c::LZ4_NbCommonBytes": {
+  "base": {
+   "status": "Unknown",
+   "leaves": [
+    "451: unmodeled call, aggregate or indirect access in return expression",
+    "453: unmodeled call, aggregate or indirect access in return expression",
+    "457: unmodeled call, aggregate or indirect access in return expression",
+    "459: unmodeled call, aggregate or indirect access in return expression"
+   ],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "LZ4_isLittleEndian"
+    ]
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Unknown",
+   "leaves": [
+    "451: unmodeled call, aggregate or indirect access in return expression",
+    "453: unmodeled call, aggregate or indirect access in return expression",
+    "457: unmodeled call, aggregate or indirect access in return expression",
+    "459: unmodeled call, aggregate or indirect access in return expression"
+   ],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "LZ4_isLittleEndian"
+    ]
+   },
+   "rule_obligations": null
+  }
+ },
+ "lib/librdkafka-2.15.0/src/lz4.c::LZ4_count": {
+  "base": {
+   "status": "Unknown",
+   "leaves": [
+    "466: unresolved resource identity `pIn`",
+    "467: unmodeled call, aggregate or indirect access in branch condition",
+    "468: nested call `LZ4_read_ARCH` inside a modeled call is outside the resource projection",
+    "470: C operator `sizeof` requires type/operand analysis",
+    "472: call to uncontracted function `LZ4_NbCommonBytes`",
+    "474: unmodeled call, aggregate or indirect access in loop condition",
+    "475: nested call `LZ4_read_ARCH` inside a modeled call is outside the resource projection",
+    "476: C operator `sizeof` requires type/operand analysis",
+    "477: call to uncontracted function `LZ4_NbCommonBytes`",
+    "482: unmodeled expression may mutate a formal resource identity"
+   ],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "LZ4_read16",
+     "LZ4_read32",
+     "LZ4_read_ARCH"
+    ]
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Unknown",
+   "leaves": [
+    "466: unresolved resource identity `pIn`",
+    "467: unmodeled call, aggregate or indirect access in branch condition",
+    "468: nested call `LZ4_read_ARCH` inside a modeled call is outside the resource projection",
+    "470: C operator `sizeof` requires type/operand analysis",
+    "472: call to uncontracted function `LZ4_NbCommonBytes`",
+    "474: unmodeled call, aggregate or indirect access in loop condition",
+    "475: nested call `LZ4_read_ARCH` inside a modeled call is outside the resource projection",
+    "476: C operator `sizeof` requires type/operand analysis",
+    "477: call to uncontracted function `LZ4_NbCommonBytes`",
+    "482: unmodeled expression may mutate a formal resource identity"
+   ],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "LZ4_read16",
+     "LZ4_read32",
+     "LZ4_read_ARCH"
+    ]
+   },
+   "rule_obligations": null
+  }
+ },
+ "lib/librdkafka-2.15.0/src/snappy.c::compress_fragment": {
+  "base": {
+   "status": "Unknown",
+   "leaves": [
+    "20051: unresolved resource identity `input`",
+    "20056: unsupported assignment expression",
+    "20061: unsupported assignment expression",
+    "20064: unmodeled increment or decrement expression",
+    "20079: indirect memory access is outside the resource projection",
+    "20082: unrecognized assignment destination",
+    "20085: call to uncontracted function `emit_literal`",
+    "20090: call to uncontracted function `find_match_length`",
+    "20094: unsupported assignment expression",
+    "20096: call to uncontracted function `emit_copy`",
+    "20106: unrecognized assignment destination",
+    "20110: indirect memory access is outside the resource projection",
+    "20112: unrecognized assignment destination",
+    "20123: call to uncontracted function `emit_literal`"
+   ],
+   "contract_dependencies": {
+    "declarations": [
+     "__assert_fail",
+     "memcmp",
+     "memcpy"
+    ],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "get_eight_bytes_at",
+     "get_u32_at_offset",
+     "get_unaligned32",
+     "get_unaligned64",
+     "hash",
+     "hash_bytes",
+     "is_little_endian",
+     "log2_floor"
+    ]
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Unknown",
+   "leaves": [
+    "20051: unresolved resource identity `input`",
+    "20056: unsupported assignment expression",
+    "20061: unsupported assignment expression",
+    "20064: unmodeled increment or decrement expression",
+    "20079: indirect memory access is outside the resource projection",
+    "20082: unrecognized assignment destination",
+    "20085: call to uncontracted function `emit_literal`",
+    "20090: call to uncontracted function `find_match_length`",
+    "20094: unsupported assignment expression",
+    "20096: call to uncontracted function `emit_copy`",
+    "20106: unrecognized assignment destination",
+    "20110: indirect memory access is outside the resource projection",
+    "20112: unrecognized assignment destination",
+    "20123: call to uncontracted function `emit_literal`"
+   ],
+   "contract_dependencies": {
+    "declarations": [
+     "__assert_fail",
+     "memcmp",
+     "memcpy"
+    ],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "get_eight_bytes_at",
+     "get_u32_at_offset",
+     "get_unaligned32",
+     "get_unaligned64",
+     "hash",
+     "hash_bytes",
+     "is_little_endian",
+     "log2_floor"
+    ]
+   },
+   "rule_obligations": null
+  }
+ },
+ "lib/librdkafka-2.15.0/src/snappy.c::find_lsb_set_non_zero": {
+  "base": {
+   "status": "Unknown",
+   "leaves": [
+    "19673: call to uncontracted function `__builtin_ctz`"
+   ],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {}
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Safe",
+   "leaves": [],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {}
+   },
+   "rule_obligations": {
+    "open": [],
+    "premises": [
+     {
+      "name": "bit-count-entry-nonzero:find_lsb_set_non_zero:0",
+      "rule": "94"
+     }
+    ]
+   }
+  }
+ },
+ "lib/librdkafka-2.15.0/src/snappy.c::find_lsb_set_non_zero64": {
+  "base": {
+   "status": "Unknown",
+   "leaves": [
+    "19677: call to uncontracted function `__builtin_ctzll`"
+   ],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {}
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Safe",
+   "leaves": [],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {}
+   },
+   "rule_obligations": {
+    "open": [],
+    "premises": [
+     {
+      "name": "bit-count-entry-nonzero:find_lsb_set_non_zero64:0",
+      "rule": "94"
+     }
+    ]
+   }
+  }
+ },
+ "lib/librdkafka-2.15.0/src/snappy.c::find_match_length": {
+  "base": {
+   "status": "Unknown",
+   "leaves": [
+    "20015: unmodeled call, aggregate or indirect access in branch condition",
+    "20019: nested call `get_unaligned64` inside a modeled call is outside the resource projection",
+    "20021: call to uncontracted function `find_lsb_set_non_zero64`",
+    "20028: unmodeled expression may mutate a formal resource identity"
+   ],
+   "contract_dependencies": {
+    "declarations": [
+     "__assert_fail",
+     "memcpy"
+    ],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "get_unaligned64"
+    ]
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Unknown",
+   "leaves": [
+    "20015: unmodeled call, aggregate or indirect access in branch condition",
+    "20019: nested call `get_unaligned64` inside a modeled call is outside the resource projection",
+    "20021: call to `find_lsb_set_non_zero64` outside its entry premise `bit-count-entry-nonzero:find_lsb_set_non_zero64:0` (the actual is not proved nonzero)",
+    "20028: unmodeled expression may mutate a formal resource identity"
+   ],
+   "contract_dependencies": {
+    "declarations": [
+     "__assert_fail",
+     "memcpy"
+    ],
+    "hypothesis_dependencies": {},
+    "summaries": [
+     "get_unaligned64"
+    ]
+   },
+   "rule_obligations": null
+  }
+ },
+ "lib/librdkafka-2.15.0/src/snappy.c::log2_floor": {
+  "base": {
+   "status": "Safe",
+   "leaves": [],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {}
+   },
+   "rule_obligations": null
+  },
+  "tip": {
+   "status": "Safe",
+   "leaves": [],
+   "contract_dependencies": {
+    "declarations": [],
+    "hypothesis_dependencies": {}
+   },
+   "rule_obligations": null
+  }
+ }
+}

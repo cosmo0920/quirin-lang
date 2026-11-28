@@ -18,13 +18,15 @@
 //! the adversarial near-misses that keep their refusal. Each body's base
 //! answer (5087f9295) is recorded in docs/reports/k2-no-typed-access/probes/.
 //! Section (3) is card K2-BUILTIN-BIT-COUNTS (gateway rule 94): a bit-count
-//! builtin under a guard that proves its operand nonzero.
+//! builtin under a guard that proves its operand nonzero. Section (4) is card
+//! K2-CALLER-NONZERO-PRECONDITION (rule 94 amended): a formal operand's
+//! nonzero premise carried to the callers.
 
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -412,4 +414,223 @@ fn unstructured_flow_or_a_mixed_body_keeps_the_refusal() {
     let mut expected = vec![uncontracted("__builtin_ctz"), RETURN.to_owned()];
     expected.sort();
     assert_eq!(outcome(mixed), ("Unknown", expected), "{mixed}");
+}
+
+// ---- (4) Card K2-CALLER-NONZERO-PRECONDITION (rule 94 amended): a callee
+// whose bit-count operand is its own unwritten formal is admitted under the
+// entry premise `bit-count-entry-nonzero:F:K`, carried by every row whose
+// derivation reaches it; each call discharges it by rule 94's guard forms at
+// the actual or is refused naming it. Each unit's base answer (431700364) is
+// recorded in docs/reports/k2-caller-nonzero-precondition/probes/
+// (`probe1.base.out`): every row there was Unknown except `w` of the
+// never-called callee. Fixture integer types are `unsigned` and
+// `unsigned long long` only, at no contract position.
+
+type Row = (String, Vec<String>, Vec<String>);
+
+/// Every function's status, sorted keys and carried rule premises; a `Safe`
+/// result's certificate must recheck.
+fn rows(body: &str) -> BTreeMap<String, Row> {
+    let source = format!("{DECLARATIONS} {body}");
+    let result = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "w",
+        &contracts(),
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    if let UnrestrictedLegacyResult::Safe(certificate) = &result {
+        check_legacy_safety_certificate(certificate)
+            .unwrap_or_else(|error| panic!("certificate does not recheck: {error:?}\n{body}"));
+    }
+    program(&result)
+        .functions
+        .iter()
+        .map(|(name, function)| {
+            let mut keys = function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| key(&diagnostic.kind))
+                .collect::<Vec<_>>();
+            keys.sort();
+            keys.dedup();
+            let premises = function
+                .rule_obligations
+                .premises
+                .iter()
+                .map(|carriage| format!("{}:{}", carriage.rule, carriage.name))
+                .collect::<Vec<_>>();
+            (
+                name.clone(),
+                (format!("{:?}", function.status), keys, premises),
+            )
+        })
+        .collect()
+}
+
+const F_PREMISE: &str = "94:bit-count-entry-nonzero:f:0";
+
+fn row(status: &str, keys: &[&str], premises: &[&str]) -> Row {
+    (
+        status.to_owned(),
+        keys.iter().map(|k| (*k).to_owned()).collect(),
+        premises.iter().map(|p| (*p).to_owned()).collect(),
+    )
+}
+
+fn premised_safe() -> Row {
+    row("Safe", &[], &[F_PREMISE])
+}
+
+fn unmet(callee: &str) -> String {
+    format!(
+        "unsupported:call to `{callee}` outside its entry premise \
+         `bit-count-entry-nonzero:{callee}:0` (the actual is not proved nonzero)"
+    )
+}
+
+fn expect_rows(body: &str, expected: &[(&str, Row)]) {
+    let mut expected = expected
+        .iter()
+        .map(|(name, row)| ((*name).to_owned(), row.clone()))
+        .collect::<BTreeMap<_, _>>();
+    for row in expected.values_mut() {
+        row.1.sort();
+    }
+    assert_eq!(rows(body), expected, "{body}");
+}
+
+const F: &str = "static int f(unsigned n) { return __builtin_ctz(n); }";
+
+#[test]
+fn a_guarded_call_discharges_the_callee_s_entry_premise() {
+    for caller in [
+        "int w(unsigned x) { return x ? f(x) : -1; }",
+        "int w(unsigned x) { if (x != 0) return f(x); return -1; }",
+        "int w(unsigned x) { if (x == 0) return -1; return f(x); }",
+        "int w(unsigned x) { int r = -1; if (x) { r = f(x); } return r; }",
+    ] {
+        // The callee is Safe only under its premise; the caller, whose call
+        // discharged it, lists it too (attribution is by declaration).
+        expect_rows(
+            &format!("{F} {caller}"),
+            &[("f", premised_safe()), ("w", premised_safe())],
+        );
+    }
+    // A widening actual into an `unsigned long long` formal; a statement call.
+    expect_rows(
+        "static int f(unsigned long long n) { return __builtin_ctzll(n); } int w(unsigned x) { return x ? f(x) : -1; }",
+        &[("f", premised_safe()), ("w", premised_safe())],
+    );
+    expect_rows(
+        "static int f(unsigned n) { int r; r = __builtin_clz(n); return r; } int w(unsigned x) { int r = -1; if (x) { r = f(x); } return r; }",
+        &[("f", premised_safe()), ("w", premised_safe())],
+    );
+    // lz4.c's `LZ4_count` first arm: the `else` of `if (!diff)`.
+    expect_rows(
+        "static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, unsigned long long b) { unsigned long long const d = a ^ b; if (!d) { return 0; } else { return f(d); } }",
+        &[("f", premised_safe()), ("w", premised_safe())],
+    );
+    // No call at all: the static callee is never invoked; its row is still
+    // conditioned on the premise.
+    expect_rows(
+        &format!("{F} int w(unsigned x) {{ return 0; }}"),
+        &[("f", premised_safe()), ("w", row("Safe", &[], &[]))],
+    );
+}
+
+#[test]
+fn an_undischarged_call_is_refused_naming_the_premise() {
+    for caller in [
+        "int w(unsigned x) { return f(x); }",
+        "int w(unsigned x) { return f(x + 1); }",
+        "int w(void) { return f(8); }",
+        "int w(unsigned x) { if (x) { x = 0; return f(x); } return 0; }",
+    ] {
+        expect_rows(
+            &format!("{F} {caller}"),
+            &[
+                ("f", premised_safe()),
+                ("w", row("Unknown", &[&unmet("f")], &[])),
+            ],
+        );
+    }
+    // A return position keeps its own refusal text: the wrong arm, a
+    // narrowed actual, and snappy.c's `find_match_length` (its `x = a ^ b`
+    // follows a false `a == b` and is itself tested nowhere).
+    let ull = "static int f(unsigned long long n) { return __builtin_ctzll(n); }";
+    for (callee, caller) in [
+        (F, "int w(unsigned x) { return x == 0 ? f(x) : -1; }"),
+        (
+            ull,
+            "int w(unsigned long long x) { return x ? f((unsigned)x) : -1; }",
+        ),
+        (
+            ull,
+            "int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return f(x) >> 3; }",
+        ),
+    ] {
+        expect_rows(
+            &format!("{callee} {caller}"),
+            &[
+                ("f", premised_safe()),
+                ("w", row("Unknown", &[RETURN], &[])),
+            ],
+        );
+    }
+    // Per call: the guarded call applies the summary, the other is refused.
+    expect_rows(
+        &format!("{F} int w(unsigned x) {{ int a = x ? f(x) : 0; return a + f(x); }}"),
+        &[
+            ("f", premised_safe()),
+            ("w", row("Unknown", &[RETURN, &unmet("f")], &[])),
+        ],
+    );
+    // lz4.c's `LZ4_count` loop arm: `if (!diff) { …; continue; }` is not an
+    // early exit rule 94 reads.
+    expect_rows(
+        "static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, int k) { while (k > 0) { unsigned long long const d = a ^ (unsigned long long)k; if (!d) { k = k - 1; continue; } return f(d); } return 0; }",
+        &[
+            ("f", premised_safe()),
+            ("w", row("Unknown", &[&unmet("f")], &[])),
+        ],
+    );
+    // A premise is not carried through another formal: `g` passes `m`
+    // unguarded, so its call is refused.
+    expect_rows(
+        &format!(
+            "{F} static int g(unsigned m) {{ return f(m); }} int w(unsigned x) {{ return x ? g(x) : 0; }}"
+        ),
+        &[
+            ("f", premised_safe()),
+            ("g", row("Unknown", &[&unmet("f")], &[])),
+            ("w", row("Unknown", &[RETURN], &[])),
+        ],
+    );
+}
+
+#[test]
+fn an_open_written_or_narrowed_callee_takes_no_premise() {
+    let base = |builtin: &str| row("Unknown", &[&uncontracted(builtin)], &[]);
+    let refused_w = || row("Unknown", &[RETURN], &[]);
+    // External linkage; an address taken; a written formal; a local.
+    for body in [
+        "int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return x ? f(x) : -1; }"
+            .to_owned(),
+        format!("{F} int (*fp)(unsigned) = f; int w(unsigned x) {{ return x ? f(x) : -1; }}"),
+        "static int f(unsigned n) { n = n | 1; return __builtin_ctz(n); } int w(unsigned x) { return x ? f(x) : -1; }"
+            .to_owned(),
+        "static int f(unsigned n) { unsigned m = n; return __builtin_ctz(m); } int w(unsigned x) { return x ? f(x) : -1; }"
+            .to_owned(),
+    ] {
+        expect_rows(&body, &[("f", base("__builtin_ctz")), ("w", refused_w())]);
+    }
+    // lz4.c's `LZ4_NbCommonBytes`: the 32-bit arm narrows `(U32)val`, which
+    // does not keep a 64-bit value nonzero; the body stays at base.
+    expect_rows(
+        "static unsigned f(unsigned long long val) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } } unsigned w(unsigned long long d) { return d ? f(d) : 0; }",
+        &[("f", row("Unknown", &[RETURN], &[])), ("w", refused_w())],
+    );
 }

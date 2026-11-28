@@ -99,6 +99,10 @@ const LIFECYCLE_MARK: &str = "lifecycle__";
 /// The callee a rewritten name stands for, for diagnostics.
 pub(super) fn unmet_callee(function: &str) -> Option<&str> {
     let callee = function.strip_prefix(UNMET_PREFIX)?;
+    // K2-CALLER-NONZERO-PRECONDITION hook (rule 94).
+    if let Some(callee) = crate::bit_count_builtins::unmet_callee(callee) {
+        return Some(callee);
+    }
     Some(
         callee
             .strip_prefix(LOOP_OWNER_MARK)
@@ -113,6 +117,10 @@ pub(super) fn unmet_callee(function: &str) -> Option<&str> {
 /// wording byte for byte.
 pub(super) fn unmet_description(function: &str) -> Option<String> {
     let rest = function.strip_prefix(UNMET_PREFIX)?;
+    // K2-CALLER-NONZERO-PRECONDITION hook (rule 94).
+    if let Some(description) = crate::bit_count_builtins::unmet_description(rest) {
+        return Some(description);
+    }
     if let Some(callee) = rest.strip_prefix(LIFECYCLE_MARK) {
         return Some(format!(
             "call to `{callee}` outside its declared lifecycle obligation (no derived context \

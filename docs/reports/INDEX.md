@@ -720,6 +720,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [k2-builtin-bit-counts](k2-builtin-bit-counts/README.md) | K2-BUILTIN-BIT-COUNTS: a bit-count builtin under a nonzero guard |
 
+| [k2-caller-nonzero-precondition](k2-caller-nonzero-precondition/README.md) | K2-CALLER-NONZERO-PRECONDITION: a bit-count operand's nonzero premise carried to callers |
+
 | [k2-no-typed-access](archive/wave-48/k2-no-typed-access/README.md) | K2-NO-TYPED-ACCESS: leaves with no typed access, re-censused |
 
 | [k3-pointer-valued-stores](archive/wave-48/k3-pointer-valued-stores/README.md) | K3-POINTER-VALUED-STORES |
