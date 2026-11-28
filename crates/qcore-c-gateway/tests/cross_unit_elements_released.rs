@@ -452,3 +452,7 @@ mod mark_leafless;
 // of paths that published differently, in both arm orders.
 #[path = "cross_unit_elements_released/forget_published.rs"]
 mod forget_published;
+// Card FORGET-MARK-BORROWED-USE (rule 43, amended): a use of an object the
+// forget withdrew.
+#[path = "cross_unit_elements_released/forget_marked_use.rs"]
+mod forget_marked_use;

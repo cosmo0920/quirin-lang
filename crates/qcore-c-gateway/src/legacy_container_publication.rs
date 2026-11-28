@@ -766,7 +766,13 @@ fn apply_with(
         match operand {
             // Card LIST-ENTRY-RELEASE-IDENTITY (gateway rule 43): the call may
             // have released anything this path had published.
-            Operand::ElementsReleased { .. } => element_release::forget_published(state),
+            // Card FORGET-MARK-BORROWED-USE: the withdrawn identities carry
+            // the clause, so a later borrowed use of one refuses.
+            Operand::ElementsReleased { .. } => {
+                let withdrawn = super::forget_marked_use_route::withdrawn(state);
+                element_release::forget_published(state);
+                super::forget_marked_use_route::mark(state, &withdrawn, line, called);
+            }
             Operand::Published {
                 entry,
                 container,

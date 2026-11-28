@@ -360,6 +360,12 @@ mod mark_leafless_route;
 #[path = "legacy_forget_published.rs"]
 mod forget_published_route;
 
+// Card FORGET-MARK-BORROWED-USE (rule 43, amended): a borrowed use of an
+// identity a clause's forget withdrew refuses. The hooks naming the card are
+// thin.
+#[path = "legacy_forget_marked_use.rs"]
+mod forget_marked_use_route;
+
 // Card NULLABLE-LAZY-CONSTRUCTOR-IN-LOOP (rule 74d): a resolved, possibly-null
 // resource returned under a non-null result mode is refused as that. The hook
 // below naming the card is thin.
