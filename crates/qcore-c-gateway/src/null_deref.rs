@@ -86,10 +86,14 @@ use crate::typed_c_ast::kind;
 
 mod ast;
 mod count_guard;
+// Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93).
+mod conditional;
+mod protocol;
 mod range;
 pub use range::Derived as ResultDerivation;
 mod scope;
 mod walk;
+mod wellformed;
 mod witness;
 mod written;
 pub use written::WrittenDerived;
@@ -150,6 +154,12 @@ pub struct DefinitionSummary {
     /// `refuted`), when one is declared.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub result_range: Option<&'static str>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the inferred
+    /// `quant wellformed` clauses kept by the unit's fixpoint: position and
+    /// clause text. A caller in another unit cannot discharge one (marks do
+    /// not travel), so the run's fold makes its actual a candidate.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wellformed: Vec<(usize, String)>,
 }
 
 /// One judged check.
@@ -457,11 +467,36 @@ struct Analysed {
     stable_stores: Vec<StableStore>,
     external_calls: Vec<ExternalCall>,
     export: DefinitionSummary,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the inferred `quant
+    /// wellformed` clauses (the allowed ones the walk used) and the inferred
+    /// callee clauses a call did not discharge.
+    wellformed: wellformed::Clauses,
+    undischarged: BTreeSet<(String, usize)>,
 }
 
-/// Analyse one definition: its row and its in-unit summary.
-fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
+/// Analyse one definition: its row and its in-unit summary. `allowed` are
+/// the `quant wellformed` clauses the unit's fixpoint still admits at its
+/// formals (rule 93).
+fn analyze_function(
+    env: &Env<'_>,
+    name: &str,
+    definition: &Value,
+    allowed: &wellformed::Clauses,
+) -> Analysed {
     let names = formal_names(definition);
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the formals marked
+    // at entry: a declared clause in force, and every allowed one.
+    let declared_wellformed = env
+        .wellformed
+        .declared
+        .get(name)
+        .filter(|d| d.parameters == names.len());
+    let mut marks = allowed.clone();
+    if let Some(declared) = declared_wellformed
+        && declared.held.is_none()
+    {
+        marks.extend(declared.clauses.clone());
+    }
     let pointers = kids(definition)
         .filter(|c| kind(c) == "ParmVarDecl")
         .map(|c| ast::is_pointer(ast::ty(c)))
@@ -500,7 +535,7 @@ fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
     }
     // The inference pass (rule 14p): the body under its declared clauses
     // only; what every terminating path did first with each formal.
-    let first = Walker::walk(env, name, definition, &entries);
+    let first = Walker::walk(env, name, definition, &entries, &marks);
     let mut inferred = Vec::new();
     for (index, exits) in first.exits.iter().enumerate() {
         if pointers.get(index) == Some(&true)
@@ -531,8 +566,16 @@ fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
         for (index, text) in &inferred {
             entries.insert(*index, Entry::Inferred(text.clone()));
         }
-        Walker::walk(env, name, definition, &entries)
+        Walker::walk(env, name, definition, &entries, &marks)
     };
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): an allowed clause
+    // is inferred when the walk used its formal's mark.
+    let inferred_wellformed = allowed
+        .iter()
+        .filter(|(position, _)| walked.wellformed_consulted.contains(position))
+        .map(|(position, clause)| (*position, clause.clone()))
+        .collect::<wellformed::Clauses>();
+    let undischarged = walked.wellformed_undischarged.clone();
     // Card NULL-CANDIDATE-TRIAGE (rule 14r): each strong-source candidate's
     // path search; a validated path is a finding (provisional `Unsafe`).
     let mut walked = walked;
@@ -596,6 +639,19 @@ fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
         .map(|text| format!("declared {text}"))
         .collect::<Vec<_>>();
     conditions.extend(inferred.iter().map(|(_, text)| format!("inferred {text}")));
+    if let Some(declared) = declared_wellformed {
+        conditions.extend(
+            declared
+                .clauses
+                .values()
+                .map(|(_, text)| format!("declared {text}")),
+        );
+    }
+    conditions.extend(
+        inferred_wellformed
+            .values()
+            .map(|(_, text)| format!("inferred {text}")),
+    );
     if !conditions.is_empty() {
         scope = format!(
             "conditional on `{name}`'s null-deref preconditions: {}",
@@ -605,7 +661,7 @@ fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
     let returns_non_null = walked.returns.as_ref().is_some_and(Nullness::is_non_null);
     let returns_null_on_a_path = walked.returns_null_on_a_path;
     let mut dependencies = walked.consulted.iter().cloned().collect::<Vec<_>>();
-    if declared.is_some() || member_scope.is_some() {
+    if declared.is_some() || member_scope.is_some() || declared_wellformed.is_some() {
         dependencies.push(name.to_owned());
     }
     dependencies.sort();
@@ -638,6 +694,10 @@ fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
         returns_null_on_a_path,
         dependencies: walked.consulted.iter().cloned().collect(),
         result_range: None,
+        wellformed: inferred_wellformed
+            .iter()
+            .map(|(index, (_, text))| (*index, text.clone()))
+            .collect(),
     };
     let finding_ids = triage
         .iter()
@@ -681,6 +741,8 @@ fn analyze_function(env: &Env<'_>, name: &str, definition: &Value) -> Analysed {
         stable_stores: walked.stable_stores,
         external_calls: walked.external_calls,
         export,
+        wellformed: inferred_wellformed,
+        undischarged,
     }
 }
 
@@ -740,6 +802,22 @@ impl<'de> serde::de::Visitor<'de> for InnerSeed<'_> {
 }
 
 const ANALYSIS_STACK: usize = 256 << 20;
+
+/// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the walks of a unit
+/// the `quant wellformed` fixpoint may take before it keeps no clause.
+const WELLFORMED_PASSES: usize = 64;
+
+/// One bottom-up walk of a unit's definitions.
+#[derive(Default)]
+struct Pass {
+    rows: BTreeMap<String, NullFunctionRow>,
+    summaries: BTreeMap<String, Summary>,
+    member_stores: Vec<MemberStore>,
+    stable_stores: Vec<StableStore>,
+    external_calls: Vec<ExternalCall>,
+    definitions: Vec<DefinitionSummary>,
+    undischarged: BTreeSet<(String, usize)>,
+}
 
 fn resource_digest(resource: &ResourceContracts, checked_results: &BTreeSet<String>) -> String {
     let bytes = if checked_results.is_empty() {
@@ -821,42 +899,106 @@ fn analyze_on_stack(
         .keys()
         .filter_map(|name| range::summary(name, &read, &ranges).map(|range| (name.clone(), range)))
         .collect::<BTreeMap<_, _>>();
-    let mut summaries = BTreeMap::new();
-    let mut rows = BTreeMap::new();
-    let mut member_stores = Vec::new();
-    let mut stable_stores = Vec::new();
-    let mut external_calls = Vec::new();
-    let mut definitions = Vec::new();
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the declared
+    // `quant wellformed` clauses, the well-formed results in force and the
+    // eligible formals; a unit with none is walked once, as before.
+    let (wellformed_declared, wellformed_results) = wellformed::declared(bounds);
+    let taken = wellformed::address_taken(&read);
+    let mut allowed = read
+        .definitions
+        .iter()
+        .filter(|(name, _)| !taken.contains(*name) && !wellformed_declared.contains_key(*name))
+        .map(|(name, definition)| (name.clone(), wellformed::eligible(&read, definition)))
+        .filter(|(_, clauses)| !clauses.is_empty())
+        .collect::<BTreeMap<_, _>>();
+    let mut fallback = allowed.clone();
+    let order = bottom_up(&read);
     let selected = functions.iter().collect::<BTreeSet<_>>();
-    for name in bottom_up(&read) {
-        let Some(definition) = read.definitions.get(&name) else {
-            continue;
-        };
-        let env = Env {
-            unit: &read,
-            resource,
-            checked_results: &checked_results,
-            declared: &declared,
-            summaries: &summaries,
-            newlines: &newlines,
-            members: &members,
-            results: &results,
-            stable: &stable,
-            scopes: &scopes,
-            ranges: &ranges,
-            range_summaries: &range_summaries,
-        };
-        let mut analysed = analyze_function(&env, &name, definition);
-        analysed.export.result_range = range_evidence.get(&name).copied();
-        member_stores.extend(analysed.member_stores);
-        stable_stores.extend(analysed.stable_stores);
-        if selected.contains(&name) {
-            external_calls.extend(analysed.external_calls);
-            rows.insert(name.clone(), analysed.row);
+    let no_clauses = wellformed::Clauses::new();
+    let mut passes = 0usize;
+    let pass = loop {
+        passes += 1;
+        let mut pass = Pass::default();
+        let mut wellformed_summaries = BTreeMap::new();
+        for name in &order {
+            let Some(definition) = read.definitions.get(name) else {
+                continue;
+            };
+            let env = Env {
+                unit: &read,
+                resource,
+                checked_results: &checked_results,
+                declared: &declared,
+                summaries: &pass.summaries,
+                newlines: &newlines,
+                members: &members,
+                results: &results,
+                stable: &stable,
+                scopes: &scopes,
+                ranges: &ranges,
+                range_summaries: &range_summaries,
+                wellformed: wellformed::View {
+                    results: &wellformed_results,
+                    declared: &wellformed_declared,
+                    summaries: &wellformed_summaries,
+                    fallback: &fallback,
+                },
+            };
+            let clauses = allowed.get(name).unwrap_or(&no_clauses);
+            let mut analysed = analyze_function(&env, name, definition, clauses);
+            analysed.export.result_range = range_evidence.get(name).copied();
+            pass.member_stores.extend(analysed.member_stores);
+            pass.stable_stores.extend(analysed.stable_stores);
+            if selected.contains(name) {
+                pass.external_calls.extend(analysed.external_calls);
+                pass.rows.insert(name.clone(), analysed.row);
+            }
+            pass.definitions.push(analysed.export);
+            pass.summaries.insert(name.clone(), analysed.summary);
+            pass.undischarged.extend(analysed.undischarged);
+            if !analysed.wellformed.is_empty() {
+                wellformed_summaries.insert(name.clone(), analysed.wellformed);
+            }
         }
-        definitions.push(analysed.export);
-        summaries.insert(name, analysed.summary);
-    }
+        // Keep only the clauses the walk used and every call site
+        // discharged; stop when nothing is removed.
+        let next = wellformed_summaries
+            .iter()
+            .map(|(name, clauses)| {
+                let kept = clauses
+                    .iter()
+                    .filter(|(position, _)| {
+                        !pass.undischarged.contains(&(name.clone(), **position))
+                    })
+                    .map(|(position, clause)| (*position, clause.clone()))
+                    .collect::<wellformed::Clauses>();
+                (name.clone(), kept)
+            })
+            .filter(|(_, clauses)| !clauses.is_empty())
+            .collect::<BTreeMap<_, _>>();
+        if next == allowed && wellformed_summaries == fallback {
+            break pass;
+        }
+        if passes >= WELLFORMED_PASSES {
+            // Fail-closed: no clause is kept; one last walk as before.
+            allowed.clear();
+            fallback.clear();
+            if passes > WELLFORMED_PASSES {
+                break pass;
+            }
+            continue;
+        }
+        fallback = next.clone();
+        allowed = next;
+    };
+    let Pass {
+        mut rows,
+        member_stores,
+        stable_stores,
+        external_calls,
+        definitions,
+        ..
+    } = pass;
     let rows = functions
         .iter()
         .map(|name| {

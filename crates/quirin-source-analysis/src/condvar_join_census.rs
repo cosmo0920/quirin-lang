@@ -51,7 +51,22 @@ use qcore_core::condvar_join::{
 };
 use qcore_core::loop_owner::{Derived, ThreadProgram, derive};
 
-pub use qcore_c_gateway::condvar_census::FLUENT_BIT_SYNC;
+pub use qcore_c_gateway::condvar_census::{FLUENT_BIT_PROGRAM_SYNC, RoleRefusal, ThreadSyncRoles};
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION (rule 10q as amended): Fluent Bit's
+/// census tables with the C library thread-synchronization roles bound from
+/// the `resource_thread_sync` declarations of `module` (named `path`;
+/// quirin-provider-libc's `libc/pthread_sync.qv`). A module that does not
+/// load, or does not declare every role exactly once at the positions the
+/// census reads, gives no tables: the census reads nothing.
+pub fn fluent_bit_sync(path: &str, module: &str) -> Result<SyncTables, String> {
+    let declared = qcore_contract::contract_loader::thread_sync_obligations(&BTreeMap::from([(
+        path.to_owned(),
+        module.to_owned(),
+    )]))?;
+    let roles = ThreadSyncRoles::from_declared(&declared).map_err(|refusal| refusal.to_string())?;
+    Ok(SyncTables::new(roles, &FLUENT_BIT_PROGRAM_SYNC))
+}
 
 /// The answer at one C4 site.
 #[derive(Clone, Debug, PartialEq, Eq)]

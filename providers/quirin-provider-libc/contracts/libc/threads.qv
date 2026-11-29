@@ -63,11 +63,16 @@ module contract;
 //   owns in place; v1 cannot state it, and a neutral declaration would erase
 //   it. (Card CURRENT-CONTEXT-NEW-TRIAGE declares `pthread_key_create` and
 //   `pthread_key_delete` at the end of this module with the in-place kind
-//   `thread_key`.) `call_once` invokes a caller-supplied function (`pthread_once` is
-//   declared at the end of this module with a synchronous invocation, card
-//   CG22-CALLBACK-REGISTRY-CONTRACT; `call_once`, which librdkafka's
-//   `rdkafka.c` calls and `tinycthread.c` may define, is not declared here;
-//   recorded in the card report).
+//   `thread_key`.) (`call_once` and `pthread_once` invoke a caller-supplied
+//   function; both are declared after the one-time initialisation heading
+//   below with a synchronous invocation: `pthread_once` by card
+//   CG22-CALLBACK-REGISTRY-CONTRACT, `call_once` by card
+//   LIBC-CALLBACK-DECLARATIONS.) `sigaction` installs a handler the kernel
+//   keeps past the call and runs asynchronously, at any later point of any
+//   thread; the handler is a member of `*act`, not a parameter, so no
+//   synchronous invocation names it, and no clause states an asynchronous,
+//   unbounded-lifetime registration: it stays undeclared (card
+//   LIBC-CALLBACK-DECLARATIONS, follow-up LIBC-SIGACTION-ASYNC-HANDLER).
 //   `pthread_setspecific` RETAINS its
 //   pointer argument past the call, and `pthread_getspecific` returns that
 //   retained pointer -- an alias this vocabulary cannot state. (Card
@@ -275,6 +280,36 @@ contract {
     ensures normal resource_borrowed(once_control);
     ensures normal resource_borrowed(init_routine);
     ensures normal resource_callback_invoked(init_routine);
+    ensures normal resource_return_none();
+};
+
+// Card LIBC-CALLBACK-DECLARATIONS (gateway rule 10j amended; rule 13u). C11
+// N1570 7.26.2.1, read from `/usr/include/threads.h:173` on the audited host
+// (`once_flag` is glibc's `__once_flag`, a struct holding one `int`):
+//
+//   extern void call_once (once_flag *__flag, void (*__func)(void));
+//
+// The audited librdkafka configurations set WITH_C11THREADS=1
+// (`generated/config.h`), so `rdkafka.c` calls this system function; the
+// bundled `tinycthread.c` defines `call_once` only under `_TTHREAD_WIN32_`
+// and otherwise maps it to `pthread_once`, so no analysed unit defines it.
+// `func` is called at most once across every call with the same `flag`, by
+// one of them, and every other call returns only after it completed (C11
+// 7.26.2.1p2). From one caller's custody view that is pthread_once's reading:
+// called during this call zero or more times, with no actual, and kept
+// nowhere. The once-semantics premise is the routine's own contract: it must
+// be the identity (rule 13u), so which call runs it, and on which thread, does
+// not change the caller's custody; an initialiser that allocates into or
+// releases a global refuses the call. `flag` is read and updated in place (a
+// scalar state); the result is `void`.
+
+extern fn call_once(flag: ptr<mut, u8>, func: fnptr) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_borrowed(func);
+    ensures normal resource_callback_invoked(func);
     ensures normal resource_return_none();
 };
 

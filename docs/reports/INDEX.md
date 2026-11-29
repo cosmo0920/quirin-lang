@@ -620,6 +620,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-loop-chain-blockers](archive/contracts-and-premises/fb-loop-chain-blockers/README.md) | FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS: the access and identity blockers on the event-loop chains |
 
+| [fb-mbl-pinned-bodies](fb-mbl-pinned-bodies/README.md) | FB-MBL-PINNED-BODIES: route T over the pinned mem_buf_limit bodies (probe; stopped for a decision) |
+
 | [fb-plugin-descriptor-nonnull](archive/contracts-and-premises/fb-plugin-descriptor-nonnull/README.md) | FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE |
 
 | [fb-processor-instance-allocation-size](archive/contracts-and-premises/fb-processor-instance-allocation-size/README.md) | FB-PROCESSOR-INSTANCE-ALLOCATION-SIZE: a processor instance allocated by the filter instance's size |
@@ -778,6 +780,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [lexical-routes-typed-fallbacks](lexical-routes-typed-fallbacks/README.md) | LEXICAL-ROUTES-PREEMPT-TYPED-FALLBACKS |
 
 | [lexical-scalar-noop-alias-read](archive/gateway-and-clang/lexical-scalar-noop-alias-read/README.md) | LEXICAL-SCALAR-NOOP-ALIAS-READ |
+
+| [libc-callback-declarations](libc-callback-declarations/README.md) | LIBC-CALLBACK-DECLARATIONS: the callback-actual premise at the libc callees |
 
 | [libc-gap-declarations](archive/contracts-and-premises/libc-gap-declarations/README.md) | LIBC-GAP-DECLARATIONS |
 
@@ -1415,6 +1419,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [runtime-source-imports](archive/language-and-tooling/runtime-source-imports/README.md) | Runtime source imports |
 
+| [rust-side-contract-migration](rust-side-contract-migration/README.md) | RUST-SIDE-CONTRACT-MIGRATION (phase 1: census and first batch) |
+
 ## S
 
 | Card directory | Original report title |
@@ -1445,6 +1451,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [slice-permissions-write-lend](archive/language-and-tooling/slice-permissions-write-lend/README.md) | SLICE-PERMISSIONS-WRITE-LEND — the write half of CT07, and the fraction that finally exists (wave 29) |
 
 | [slot-move-and-interior-borrow](archive/language-and-tooling/slot-move-and-interior-borrow/README.md) | SLOT-MOVE-AND-INTERIOR-BORROW: slot moves, borrowed results, derived out slots |
+
+| [slot-move-summary-inference](slot-move-summary-inference/README.md) | SLOT-MOVE-SUMMARY-INFERENCE: the slot-move summary of a forwarding helper |
 
 | [socket-event-compose](archive/language-and-tooling/socket-event-compose/README.md) | SOCKET-EVENT-COMPOSE — a checked socket as a reactor-registered event source |
 

@@ -260,6 +260,7 @@ import QCore.LaterDeclarator
 import QCore.LayoutExtents
 import QCore.LegacyCAnalyzer
 import QCore.LexicalClosureNestedAssignment
+import QCore.LibcCallbackPremise
 import QCore.LibcReadingPremises
 import QCore.LibcReadingSiteEvidence
 import QCore.LibcurlContractPlugin
@@ -341,6 +342,7 @@ import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion
 import QCore.NeutralPrefixPreservation
 import QCore.NoBuildScope
+import QCore.NullConditional
 import QCore.NullCountGuard
 import QCore.NullDeref
 import QCore.NullDerefGrade
@@ -528,6 +530,7 @@ import QCore.SizeofOperand
 import QCore.SlicePermissions
 import QCore.SlotMove
 import QCore.SlotMoveCoActual
+import QCore.SlotMoveSummary
 import QCore.SocketCellRoute
 import QCore.SocketEventCompose
 import QCore.SocketFootprint
@@ -569,6 +572,7 @@ import QCore.TeardownAdmission
 import QCore.TeardownTraversal
 import QCore.ThreadKeyStatic
 import QCore.ThreadLocalRead
+import QCore.ThreadSyncRoleBinding
 import QCore.TimeoutTeardown
 import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame

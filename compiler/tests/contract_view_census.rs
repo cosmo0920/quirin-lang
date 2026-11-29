@@ -131,6 +131,37 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
     // Card CELL-GUARD-RESULT-RANGE-CHECKED: `open`'s C library result set
     // (no custody) beside its resource-v1 declaration.
     ("open", &["libc/result_sets.qv", "libc/unistd.qv"]),
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING: the four OpenTelemetry
+    // unpacks' `wellformed_result` (no custody) beside their custody
+    // declarations.
+    (
+        "opentelemetry__proto__collector__logs__v1__export_logs_service_request__unpack",
+        &[
+            "fluent_otel_proto/generated.qv",
+            "fluent_otel_proto/wellformed.qv",
+        ],
+    ),
+    (
+        "opentelemetry__proto__collector__metrics__v1__export_metrics_service_request__unpack",
+        &[
+            "fluent_otel_proto/generated.qv",
+            "fluent_otel_proto/wellformed.qv",
+        ],
+    ),
+    (
+        "opentelemetry__proto__collector__profiles__v1development__export_profiles_service_request__unpack",
+        &[
+            "fluent_otel_proto/generated.qv",
+            "fluent_otel_proto/wellformed.qv",
+        ],
+    ),
+    (
+        "opentelemetry__proto__collector__trace__v1__export_trace_service_request__unpack",
+        &[
+            "fluent_otel_proto/generated.qv",
+            "fluent_otel_proto/wellformed.qv",
+        ],
+    ),
     // Card CG22-OP-CALLBACKS-AND-SERVED-QUEUES: the op destroyer's
     // resource-v1 declaration beside its `quant null-deref #rko`.
     (
@@ -223,10 +254,12 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
     // C library result set and `mk_event_channel_create`'s derived range:
     // twenty-five functions, twenty-seven pairs; FB-RETRY-LIFECYCLE-CONTRACTS
     // `flb_output_name`'s resource-v1 declaration: twenty-six functions,
-    // twenty-eight pairs).
-    assert_eq!(census_pairs(&report.census).len(), 28);
-    assert_eq!(REGISTERED_RELATIONS.len(), 28);
-    assert_eq!(report.relations.len(), 28);
+    // twenty-eight pairs; OTEL-PROTO-NULL-CONDITIONAL-READING the four
+    // OpenTelemetry unpacks' `wellformed_result`: thirty functions,
+    // thirty-two pairs).
+    assert_eq!(census_pairs(&report.census).len(), 32);
+    assert_eq!(REGISTERED_RELATIONS.len(), 32);
+    assert_eq!(report.relations.len(), 32);
 }
 
 /// The library's own corpus reader and this test's discovery agree module for

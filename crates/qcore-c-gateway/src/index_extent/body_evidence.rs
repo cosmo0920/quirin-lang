@@ -104,6 +104,9 @@ pub fn clause_kind(clause: &BoundsClause) -> ClauseKind {
         // Card LIBRDKAFKA-PLUGIN-PREMISE-REMAINDER: likewise a member fact's
         // named premise.
         BoundsClause::Premise { .. } => ClauseKind::Preserves,
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING: likewise the well-formed
+        // precondition and result.
+        BoundsClause::Wellformed { .. } | BoundsClause::WellformedResult => ClauseKind::Preserves,
     }
 }
 

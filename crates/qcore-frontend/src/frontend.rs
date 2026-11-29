@@ -180,6 +180,16 @@ pub enum SourceContractClauseKind {
     /// checked restatement of the function's own resource v1 declaration;
     /// every other consumer rejects it. Before this card a parse error.
     QuantLive,
+    /// Card `OTEL-PROTO-NULL-CONDITIONAL-READING` (gateway rule 93): `quant
+    /// wellformed #B;` or `quant wellformed #B[#N];`, a collocated **check**
+    /// that the pointer formal `B` is NULL or a message protobuf-c unpacked
+    /// (or, with `[#N]`, the element array of a repeated message field of one,
+    /// with `N` its count). Like [`Self::QuantNullDeref`] it carries no exit
+    /// selector: a reliance of the body and an obligation of its callers. Only
+    /// the bounds contract v1 consumer reads it, for the null property; every
+    /// other consumer rejects or skips it as it does a `quant` clause. Before
+    /// this card the spelling was the unknown-shorthand rejection.
+    QuantWellformed,
     /// Card `OUTER-CONTRACT` (USER DECISIONS 2026-10-17, D1 "B: loader
     /// envelope", D2 "Yes, as proposed"): `quant #outer …;`, a clause of an
     /// outer contract v1 declaration (`requires outer_contract_v1;`): the
@@ -1599,6 +1609,8 @@ impl<'a> SourceParser<'a> {
                 (SourceContractClauseKind::QuantConditionBinding, cursor + 1)
             } else if self.word(cursor, "quant") && self.word(cursor + 1, "live") {
                 (SourceContractClauseKind::QuantLive, cursor + 2)
+            } else if self.word(cursor, "quant") && self.word(cursor + 1, "wellformed") {
+                (SourceContractClauseKind::QuantWellformed, cursor + 2)
             } else if self.word(cursor, "quant")
                 && self.symbol(cursor + 1, Symbol::Hash)
                 && self.word(cursor + 2, "outer")
@@ -1618,7 +1630,7 @@ impl<'a> SourceParser<'a> {
                 return Err(self.error(
                     cursor + 1,
                     "quant-shorthand-unknown: the collocated `quant` forms are `quant checks`, \
-                     `quant null-deref`, `quant deref` and `quant live`",
+                     `quant null-deref`, `quant deref`, `quant live` and `quant wellformed`",
                 ));
             } else if self.word(cursor, "ensures") || self.word(cursor, "quant") {
                 let is_quant = self.word(cursor, "quant");

@@ -343,7 +343,8 @@ fn the_sp9_block_is_new_prefixed_and_bound_to_lean() {
         || *b == "K6"
         || *b == "CX"
         || *b == "G1"
-        || *b == "OTP"));
+        || *b == "OTP"
+        || *b == "NCR"));
     assert_eq!(blocks[first - 1], "SP7");
     for t in &sp9 {
         assert!(t.name.starts_with(PREFIX), "#{}", t.name);

@@ -348,6 +348,9 @@ pub(crate) fn derive_custody_summaries(
         // component became available, which keeps this linear for the singleton
         // components that make up the acyclic part of the graph.
         let mut pending = component.clone();
+        // Card SLOT-MOVE-SUMMARY-INFERENCE (rule 12x amended): members that
+        // pass a slot formal through and published no slot-move summary.
+        let mut slot_held = BTreeSet::new();
         loop {
             let mut installed = false;
             let mut still_pending = Vec::new();
@@ -359,6 +362,35 @@ pub(crate) fn derive_custody_summaries(
                     || contracts.has_guarded_interface(&name)
                 {
                     continue;
+                }
+                // Card SLOT-MOVE-SUMMARY-INFERENCE (rule 12x amended): a body
+                // passing a slot formal through publishes its slot-move
+                // summary or nothing, before every route that would hide
+                // the move behind a borrowed formal.
+                if contracts.contract(&name).is_none()
+                    && contracts.relational_contract(&name).is_none()
+                {
+                    match crate::legacy_c::slot_move_summary::infer(
+                        tokens,
+                        &name,
+                        &derivation.environment,
+                        planned.is_recursive(),
+                        infer_validated_summary,
+                    ) {
+                        crate::legacy_c::slot_move_summary::SlotSummary::Ordinary => {}
+                        crate::legacy_c::slot_move_summary::SlotSummary::Nothing => {
+                            slot_held.insert(name.clone());
+                            still_pending.push(name);
+                            continue;
+                        }
+                        crate::legacy_c::slot_move_summary::SlotSummary::Published(retaining) => {
+                            slot_held.remove(&name);
+                            crate::contract_dependencies::inferred(&name);
+                            derivation.environment.insert_retaining(name, *retaining);
+                            installed = true;
+                            continue;
+                        }
+                    }
                 }
                 // Card DETACH-RESULT-WRAPPER-COMPOSITION (rule 33): an
                 // undeclared checked selection frame whose own row validates
@@ -596,7 +628,24 @@ pub(crate) fn derive_custody_summaries(
         // Census only (C03-REACH): how this recursive component was disposed
         // of. Assigned on every arm below, read by no analysis.
         let mut outcome = None;
-        if recursive && !pending.is_empty() && component.iter().all(|n| !declared(n)) {
+        // Card SLOT-MOVE-SUMMARY-INFERENCE: a recursive component with a
+        // member passing a slot formal through takes no recursive route,
+        // which would publish that member's move behind a borrowed formal.
+        let slot_refused = recursive && component.iter().any(|n| slot_held.contains(n));
+        if slot_refused {
+            outcome = Some(NeutralComponentOutcome::PartiallyPublished {
+                published: component
+                    .iter()
+                    .filter(|name| !pending.contains(name))
+                    .cloned()
+                    .collect(),
+            });
+        }
+        if !slot_refused
+            && recursive
+            && !pending.is_empty()
+            && component.iter().all(|n| !declared(n))
+        {
             if let Some(contexts) = infer_contextual_component(
                 tokens,
                 &component,

@@ -7,7 +7,7 @@
 # codec units (otel-selection.json), `optin` the whole opt-in current route,
 # `system` the fluent-bit-system route; each with the null property on.
 W=/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a3d5778c6a0121fb9
-S=$W/docs/reports/otel-proto-null-conditional-reading/scripts
+S=$W/docs/reports/null-count-guard/scripts
 P=/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6
 N=$1
 T=$W/private/onc/side-$N

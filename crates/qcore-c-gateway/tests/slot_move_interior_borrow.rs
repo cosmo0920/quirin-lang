@@ -36,11 +36,17 @@ mod chunk_lifecycle_contracts;
 #[path = "slot_move_interior_borrow/in_place_realloc.rs"]
 mod in_place_realloc;
 
+// Card SLOT-MOVE-SUMMARY-INFERENCE: a helper forwarding its slot formal to
+// slot movers (rule 12x amended).
+#[path = "slot_move_interior_borrow/slot_move_summary.rs"]
+mod slot_move_summary;
+
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 void *sm_alloc(size_t n); void sm_free(void *p); size_t sm_len(const char *s);
 void sm_touch(void *p);
 void sm_cat(char **slot, const char *text);
+void sm_grow(char **slot, size_t n);
 void *sm_child(void *parent, const char *key);
 void *sm_private(void *parent);
 size_t sm_reader(void *slice, char **out);

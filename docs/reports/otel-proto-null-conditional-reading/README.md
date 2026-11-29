@@ -1,278 +1,140 @@
 # OTEL-PROTO-NULL-CONDITIONAL-READING
 
-USER DECISIONS: 2026-11-27 "Phase it, accept 7" (phases B2+B3 of
-OTEL-PROTO-PHASE-B as one analyzer card); 2026-11-29, launch this card.
-Base `1c948fa14` (integrate/r91). Commits: probe `9faac49ff`,
-[prediction](PREDICTION.md) `67bb54238`, semantic `45fc08036` (the measured
-tip), `2f2d83c58` (a test-only LLP64 prelude fix).
+USER DECISIONS 2026-11-27 (verbatim): "New provider crate", "Phase it, accept
+7"; 2026-11-28: "Land with record", "launch B2+B3". Phases B2+B3 of
+[OTEL-PROTO-AUDIT](../otel-proto-audit/README.md) §6 as one analyzer card
+(round 43). Base origin/main `c0380068a`. Prediction:
+[PREDICTION.md](PREDICTION.md), committed first (`5ab5fd4aa`). Gateway rule
+[93](../../agents/gateway.md#constraint-93).
 
-## Headline
+## 1. What the null property now reads
 
-* **Gateway rule 105 (new): count guards.** The null walk keeps count facts
-  on unsigned locals and formals whose address is never taken, and the guard
-  `n == 0 || p != NULL` a join keeps when every joined state entails it
-  (`if (n > 0 && p == NULL) return;`). A positive count (`n > 0`, `n != 0`,
-  `n`, or `e < n` compared unsigned, as at a loop head) makes a guarded,
-  possibly-null tracked pointer non-null. A write forgets the variable's
-  facts. This is the "index below its count" part of the card's path state;
-  it needs no protocol fact. `QCore.NullCountGuard`.
-* **Moved** (base vs tip, every route that runs here): null `Unknown -> Safe`
-  for `ctr_span_set_links` and `span_set_events` (predicted) and
-  `convert_otel_attrs` (unpredicted, the same shape), all in
-  `ctr_decode_opentelemetry.c`; custody and combined unchanged on every
-  route; no `Safe -> non-Safe`, no new `Unsafe`. The system route does not
-  move.
-* **Not implemented, handed back: the well-formed mark, the unpack-result
-  clause and `quant wellformed`.** Of the other 15 predicted rows, two
-  (`decode_numerical_data_point_list`, `decode_exponential_histogram_data_point_list`)
-  now need only an element identity the walk lacks (registered,
-  NULL-TESTED-ELEMENT-IDENTITY). The other 13 read an array or sub-message
-  of a message from memory, and in every one read here except
-  `clone_variant` a call lies between the point the fact could be stated
-  (the unpack, the formal's entry) and the read, if only across a loop's
-  back edge. Whether a protobuf-c message
-  fact survives a call is a semantic decision fail-closed does not settle
-  usefully: forgetting it at every call (the walk's rule for memory facts)
-  is sound but moves at most `clone_variant`; keeping it needs either a
-  checked non-modification analysis with a named premise or an unchecked
-  immutability premise. Options in section 4.
+The null walk refined only NULL tests. Three additions, each in a new
+role-named module behind one-line hooks of `null_deref/walk.rs` (a member or
+element read, an element access's pointer, a condition, a NULL test's
+non-null arm, a store, a memory write, a call, a switch label):
 
-## 1. Probe
-
-**Fixtures** (`conditional_reading_probe` in
-`crates/qcore-c-gateway/tests/fluent_otel_proto_contracts.rs`, base pins at
-`9faac49ff`): protobuf-c shaped messages (a repeated field `n_spans`/`spans`
-and a second count `n_links`, a singular sub-message, a oneof `value_case`
-with member `kvlist_value`) unpacked by the shipped
-`..._export_trace_service_request__unpack`. At base, every protocol-shaped
-read is a candidate: an element below its tested count (`m->spans`,
-`m->spans[i]`), a member under its tested case (`v->.kvlist_value`; Clang's
-anonymous union renders as `->.`), and the near misses (an encoder-built
-`calloc` message, a write to the count between the test and the read, a loop
-body calling before the read, an index bounded by another count, a case
-tested against the wrong number). The guarded array formal shape
-(`GUARDED`) was a candidate at base and is proved at the tip; the other
-probe pins are unchanged at the tip (none of them is a count guard).
-
-**Rows** ([evidence/base-pins.json](evidence/base-pins.json)): opt-in
-`current --monkey-linked` with the null property on, over the five OTLP
-codec units only (`--selection` [scripts/otel-selection.json](scripts/otel-selection.json);
-the 29 linked Monkey units ride along), Fluent Bit 046accf6. All 17
-predicted rows (OTEL-PROTO-AUDIT's 17 null rows; its combined row,
-`request_data_point_count`, is one of them, custody `Safe`) are null
-`Unknown` at base. Their open checks:
-
-| Rows | Open checks at base | What reads them |
+| Item | Where | What |
 |---|---|---|
-| `ctr_span_set_links`, `span_set_events` | the array formal (`links`, `events`) below `i < n` after `if (n > 0 && p == NULL) return -1;` | rule 105 (no protocol fact) |
-| `clone_variant` | `source->.array_value` under `value_case == ARRAY_VALUE` (no call between) | the well-formed mark and a case fact |
-| `clone_array`, `clone_kvlist` | `source` (the inference fails: the loop tests `result == SUCCESS` first) and `source->values` | the mark, a bound, a fact across the loop body's call |
-| `decode_service_request`, `decode_scope_metrics_entry`, `decode_resource_metadata_and_attributes`, `decode_scope_metadata_and_attributes` | the member array (`service_request->resource_metrics`, ...) below `index < x->n_y` | the mark across the loop body's call |
-| `decode_numerical_data_point_list`, `decode_exponential_histogram_data_point_list` | the array formal under its guard (`data_point_count > 0 && data_point_list == NULL` returns) below `index < data_point_count`, and the element `data_point_list[index]`, tested `== NULL` and then handed to the callee's inferred clause | rule 105 (the formal, discharged at the tip) and an element identity (NULL-TESTED-ELEMENT-IDENTITY) |
-| `clone_exemplars_to_kvlist` | the elements `exemplars[index]` read through `->` after `cfl_kvlist_create()` and other calls | element marks across calls (an array formal's elements are memory) |
-| `decode_metrics_entry`, `metric_view_create` | oneof members (`metric->.sum`, `source->.gauge`, ...) and sub-messages, after calls | case facts on memory across calls |
-| `cmt_encode_opentelemetry_split_payload`, `metrics_batch_view_destroy`, `request_data_point_count` | nested member arrays and their elements (`request->resource_metrics`, `resource->scope_metrics`, `scope->metrics`) | the mark through elements, across calls; `metrics_batch_view_destroy` reads a batch built by the encoder (no unpack reaches it) |
+| Path facts | `qcore_core::null_conditional` (decisions), `null_deref/conditional.rs` (keys, hooks) | `index < count` (an unsigned index, or a signed one the comparison converts to the count's unsigned type), `0 < count`, `case == N` (`if` and `switch` labels), presence (a tested non-NULL sub-message). Must-facts: a loop head keeps one only when the entry and the back edges carry it (the existing fixed point, the facts in the state's equality). A write to a variable forgets every fact and array mark naming it; a call or memory store forgets every memory fact outside a marked message; a store into a protocol message record (or through a marked value) forgets every memory fact and every mark. Nothing decides a branch. Recorded only in a walk that can hold a mark, so every other walk is unchanged. |
+| Well-formed mark | `null_deref/protocol.rs` (protoc-c 1.5 layouts from the unit's headers), `bounds_contract.rs` (`ensures normal wellformed_result();`) | A result of a callee whose `wellformed_result` is in force (pinned, not held) is marked. A marked message's singular message member is marked (non-NULL under presence), its repeated message member an array marked with its count place `n_F` (non-NULL under a positive count), an element below the count non-NULL and marked, a oneof message member under its tested case non-NULL and marked (its number read from the `PREFIX__O__NOT_SET` constant's family, refused unless exactly one prefix spells the record's tag). An unmarked value reads nothing. |
+| `quant wellformed` | `null_deref/wellformed.rs`, `frontend.rs` (`QuantWellformed`), `bounds_contract.rs` (`BoundsClause::Wellformed`) | `quant wellformed #B;` / `quant wellformed #B[#N];`, declared (an entry mark and a caller obligation: candidate when undischarged, held when held) or inferred: an OpenTelemetry-message formal (`T *`, or `T **` paired with the one integer formal bounding or accompanying it) whose mark the walk used, kept only when every in-unit call site discharges it and the function's address is not taken. The unit is re-walked until no clause is removed (at most 64 walks, then none is kept); a recursive edge's callee is checked against the previous walk's clauses. The scope names every kept clause; `DefinitionSummary.wellformed` exports it and the run's fold makes every caller in another unit a candidate (`null_fold.rs`; marks do not travel). |
 
-**Corpus route**: not runnable here (no `build/cycle19` inputs); the opt-in
-current route holds both codecs' units, so it stands in.
+The premise every mark-resting proof lists: protobuf-c's unpack postcondition
+holds of the marked values, and no write reaches an unpacked message before
+its release (`conditional::PREMISE`; the analysed body's own stores into a
+protocol record are checked, a callee's are not).
 
-## 2. Rule 105
+## 2. Contracts
 
-[Rule text](../../agents/rules/105.md). Module
-`crates/qcore-c-gateway/src/null_deref/count_guard.rs`; hook points in
-`null_deref/walk.rs`: `State` gains `counts` (joined in `State::join`,
-cleared in `widen_all`), `Walker` gains the count set (computed in `walk`
-from the formals and declared locals), `condition` states a count
-comparison's arm facts, `store` and the declaration statement forget the
-written variable's facts. `null_deref.rs` declares the module.
+`quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/wellformed.qv`
+(the crate's first bounds view): `ensures normal wellformed_result();` on the
+four export-request `__unpack` functions, pinned with `quirin-audit pin
+--bounds` at `046accf6` (a private shared clone of the Fluent Bit checkout)
+and `66910c10` (the cycle19 tree) in `bounds-contracts.lock`;
+`providers/contracts.py sync` wrote the load-path record (`bounds_view`) and
+the inventory lock (4 declarations, 8 clauses). A crate test pins the module to
+exactly `generated.qv`'s unpack prototypes. Grammar
+[G05n](../../QCORE_IMPLEMENTED_GRAMMARS_r0_3.md#g05n-well-formed-protocol-messages),
+contract specification C09.3 §4. Both clauses are null-only: the bounds
+consumer's view and digest drop them, so custody and bounds read nothing new.
 
-Soundness: a count and a guarded pointer are never address-taken, so no
-call or store through memory writes them; a guard is kept by a join only
-when each side entails it; its proofs are the pointer's own non-null proofs
-(a moved question stays moved), plus the positive test's line. An unsigned
-`e < n` gives `n > 0`; a signed one, `e <= n`, a count read from memory and
-any other comparison state nothing. The derived non-null is a fact of the
-pointer itself, so a later write to the count does not undo it (the fixture
-`in_loop`); a write to the pointer forgets the guard.
+## 3. Lean and formulas
 
-**Lean** `QCore.NullCountGuard` ([proof/QCore/NullCountGuard.lean](../../../proof/QCore/NullCountGuard.lean),
-[audit](../../../proof/AuditNullCountGuard.lean)): `entails_sound`,
-`join_sound_left`, `join_sound_right`, `derive_sound`, `forget_sound`,
-`unsigned_bound_positive`, `signed_bound_not_positive`,
-`at_most_not_positive`, and `vectors_hold` binding the seven `rule_105_*`
-fixture shapes. Axioms: `propext`, `Quot.sound` only. A new module rather
-than additions to `QCore.NullDeref` (the brief's name): it states only this
-rule's facts and keeps the shared module free of a merge hook.
+`QCore.NullConditional` (`proof/AuditNullConditional.lean`, standard axioms
+only): facts in a world, `join_sound`, `writeVariable_sound`,
+`writeMemory_sound` (under the no-write premise), `forgetProtocol_sound`;
+marks over a `Heap` with the unpack postcondition `WellFormed` closed under
+children; `element_reading_sound`, `array_base_sound`,
+`singular_reading_sound`, `repeated_reading_sound`, `selected_reading_sound`,
+`unmarked_reads_nothing`, `discharged_sound`, `converted_index_nonnegative`;
+shared vectors for the member, element and discharge decisions
+(`crates/qcore-core/tests/null_conditional.rs` reads them). The 13 conditions
+and refusals are formulas of a new NCR block (29 terms, 4 sorts) in
+[formulas.json](formulas.json), checked by `guarded_proposition`
+(`crates/qcore-frontend/tests/otel_null_conditional_formulas.rs`), one Lean
+theorem each (`formula_ncr_*`).
 
-**Fixtures** (`rule_105_*`): proved — the `&&` guard below a loop bound with
-a call in the body, the nested `if (n) { if (!p) return; }`, a direct
-`if (n)`, a count written after the bound; candidates — the count written
-before the bound, the pointer written, a signed count, an address-taken
-count, `i <= n`, a guard on another count, no guard.
+## 4. Fixtures
 
-## 3. Measurement
+`crates/qcore-c-gateway/tests/otel_null_conditional_reading.rs`, on the
+reproduced protoc-c shapes (sizes `__SIZE_TYPE__`, the case enumeration an
+`unsigned int` typedef): an element below the tested count of an unpacked
+message is proved, and the same body without `wellformed_result` keeps both
+candidates; a write to the index or into the message forgets the fact; a
+signed index compared without conversion states nothing, a converted one
+does; a oneof member under an `if` or `switch` case and a tested-present
+sub-message after a call are proved, the member without its case is not; an
+inferred array clause is kept across a call chain (including a body that only
+hands the array on) and removed by a caller passing an array it built or a
+count that is not the mark's; a declared clause is a candidate at an
+unmarked actual; the clause shapes parse and refuse. `null_fold.rs`: a kept
+clause is a candidate at a caller in another unit.
 
-Each side ran from its own archive tree (`private/onc/side-{base,tip}`) and
-its own release `quirin-audit` (base `95f0d1fcd6ec09c2…`, tip
-`626aed531c37bd31…`), through `scripts/gate_slot.py audit`
-([scripts/run.sh](scripts/run.sh), [opt-in-current.sh](scripts/opt-in-current.sh)
-with the null property on, [system.sh](scripts/system.sh)), over
-`private/fb-046accf6`. Moved rows and totals: [evidence/moved-rows.json](evidence/moved-rows.json)
-([scripts/moves.py](scripts/moves.py), [scripts/null_rows.py](scripts/null_rows.py));
-predicted rows at the tip: [evidence/tip-pins.json](evidence/tip-pins.json).
+## 5. The prediction and what was checked here
 
-| route | side | started / finished (UTC) | exit | custody S/P/U/Unsafe | null S/U/Unsafe | combined S/U/Unsafe |
-|---|---|---|---:|---|---|---|
-| otel (5 OTLP units + linked Monkey) | base | 23:53:55 / 00:01:18 | 0 | 163 / 1 / 450 / 2 | 299 / 321 / 9 | 126 / 492 / 11 |
-| otel | tip | 01:39:53 / 01:45:37 | 0 | 163 / 1 / 450 / 2 | **302 / 318** / 9 | 126 / 492 / 11 |
-| opt-in current (whole) | base | 01:46:30 / 02:56:40 | 0 | 1,223 / 2 / 3,572 / 7 | 2,543 / 2,343 / 12 | 1,025 / 3,854 / 19 |
-| opt-in current | tip | 01:55:36 / 03:06:03 | 0 | 1,223 / 2 / 3,572 / 7 | **2,546 / 2,340** / 12 | 1,025 / 3,854 / 19 |
-| fluent-bit-system | base | 01:33:48 / 01:43:55 | 0 | 124 / 0 / 320 / 4 | 211 / 243 / 0 | 80 / 370 / 4 |
-| fluent-bit-system | tip | 01:45:37 / 01:53:41 | 0 | 124 / 0 / 320 / 4 | 211 / 243 / 0 | 80 / 370 / 4 |
+[PREDICTION.md](PREDICTION.md): 13 null rows and the combined
+`request_data_point_count` row `Unknown -> Safe` on corpus and twelve-home;
+custody none on every route (the measure's block); `clone_array_entry`,
+`clone_kvlist_entry` and ctraces `convert_any_value` rescoped to conditional.
+The live routes cannot be run from this worktree. A **private probe, not a
+measurement**: `quirin-audit current --selection` over the five OpenTelemetry
+units at `66910c10`, the base snapshot and binary of the round 41-42 merged
+tip against this tip's binary
+(`private/r43/probe-base/null.jsonl` sha256 `8c17227a…98aa`,
+`private/r43/probe-tip2/null.jsonl` `0f818753…e505`). It moved exactly the 13
+predicted rows and the combined row, and rescoped exactly the three rows. It
+also moved ctraces `convert_otel_attrs`, which on corpus keeps the fold's
+cross-unit candidate `ctr_decoded_attributes->.ctr_attr` at
+`ctr_attributes_destroy` (`ctr_attributes.c` is not in the probe), so the
+prediction leaves it Unknown. The integrator's measurement decides:
 
-(The null file's own custody column counts rows without a custody pair as
-`null`; the custody figures above are the custody report's.) Custody rows
-and leaves: `changed_rows.py` finds no difference on any route.
+```sh
+target/release/quirin-audit --plugin-path target/release --output <dir> --timeout-ms 36000000 measure --inputs crates/quirin-audit-plugin-measure/inputs/live.json --inputs-base /media/Data/GitHub/quirin-lang --side base=rev:c0380068a --side tip=rev:<code tip> --declared docs/reports/otel-proto-null-conditional-reading/PREDICTION.md
+```
 
-**Moved rows (null property; the same three on the otel and opt-in routes):**
+with the null rows compared from each route's `*-null.jsonl`.
 
-| row | base open check | tip proof | justification |
-|---|---|---|---|
-| `ctr_decode_opentelemetry.c#ctr_span_set_links` | `links` (formal) at `links[index_link]`, :578 | `tested:9530` (the guard `n_links > 0 && links == NULL` returns), `tested:9533` (`index_link < n_links`, compared as `unsigned long`) | predicted; `n_links` is a `size_t` formal and `links` a tracked formal, neither address-taken nor written in the body |
-| `ctr_decode_opentelemetry.c#span_set_events` | `events` at `events[index_event]`, :498 | the guard at :493 and `index_event < n_events` | predicted; the same shape |
-| `ctr_decode_opentelemetry.c#convert_otel_attrs` | `otel_attr` at `otel_attr[index_kv]`, :436 | `tested:9418` (`n_attributes > 0 && otel_attr == NULL` returns, :429), `tested:9423` (`index_kv < n_attributes && result == 0`, :435) | **unpredicted**: the same shape in a function OTEL-PROTO-AUDIT did not list (its row's only open check); the prediction enumerated only the audit's 17 rows |
+## Scoped card gate
 
-Each of the three rows' custody stays `Unknown`, so the combined verdict
-does not move.
+`python3 scripts/gate_scope.py --base c0380068a` on code tip `3533c8028`
+([gate.json](gate/gate.json); log `private/gate-scope/20261128T150513Z-2940586/`):
+submodules, fmt, Clippy, both reevaluation examples, Lean (540 audits, all:
+a proof root changed), the Python suite (834 tests), the provider gate
+(package build and verify, 188 provider tests, provider fmt and Clippy) exit
+0. The Rust suite (whole: core crates reached) ran 731 units, 10,462 passed,
+1 failed, 24 ignored: the one failure is the known host test
+`qcore-audit::test::libcurl_user_crate_versions::the_libcurl_ranges_follow_the_audited_curlver_header`,
+the brief's one tolerated failure, so the runner and the gate exit 101/1.
+Two earlier runs on `ed8be987f` and `dd8164890` found the deliberate pin
+updates repaired in `dd8164890` and `3533c8028` (the view-relation census,
+the tracked bounds-module list, the block-order tests, the rule page).
 
-**Open checks discharged without a verdict move** (rows stay `Unknown`):
-the array formal under its guard in `decode_numerical_data_point_list`,
-`decode_exponential_histogram_data_point_list`, `decode_histogram_data_point_list`,
-`decode_summary_data_point_list` (cmetrics, `data_point_list` below
-`index < data_point_count`); `cmt_decode_prometheus_remote_write.c#decode_histogram_time_series`
-(`ts`, now moved to its dominating dereference); librdkafka's
-`rd_kafka_assignment_serve_pending` (`partitions_to_query` under its
-`rd_bool_t` flag `can_query_offsets`, the result of a declared non-null
-constructor kept in the proof) and `rd_kafka_q_serve0` (`rk` under the
-`rd_bool_t` flag `can_q_contain_fetched_msgs`, moved to the dereference at
-check 15). `rd_bool_t` is `uint8_t`, so a flag tested non-zero is a positive
-count. What still holds the four cmetrics list rows: the element
-`data_point_list[index]`, tested `== NULL` at :842 and then handed to the
-inferred clause of its callee, has no place in the walk (an element read is
-memory with no path key), so the test does not reach the call; registered as
-NULL-TESTED-ELEMENT-IDENTITY.
+## 6. Boundaries
 
-**Against the prediction.** As predicted on every route but one row:
-`convert_otel_attrs` moved too, by the same rule on the same shape. No
-other row moved. The other 15 predicted rows did not move, as predicted.
+* **The four of the audit's seventeen that stay Unknown.** `clone_array`,
+  `clone_kvlist`: the formal is dereferenced inside `result == SUCCESS &&
+  index < source->n_values`, so a path the walk cannot decide skips it and no
+  `quant null-deref` is inferred. `metric_view_create`: formal `source`, and
+  `*metric = *source` stores into a protocol record (every mark forgotten).
+  `metrics_batch_view_destroy`: the encoder's own views carry no mark.
+* **The no-write premise** is listed, not checked across callees or aliases.
+* **An external definition's kept clause** is checked at direct callers in
+  other analysed units (a candidate each); an indirect caller in another unit
+  is not seen, as for rule 14p's inferred `quant null-deref`. The row is
+  `Safe` conditional on the clause, which its scope names. The two external
+  definitions that keep one (`ctr_span_set_links`,
+  `ctr_scope_span_set_scope`) have no caller outside their unit.
+* **Not read**: the OTP block's string and bytes facts, `has_` flags of
+  proto3 optional scalars, an index that is a memory path. Each is a
+  candidate as before.
+* **The oneof number** comes from protoc-c's constant names in the unit's
+  headers, not from the descriptors (`generate.py` pins the headers' digests).
 
-**Pinned routes** (`quirin-audit measure --declared`): not runnable on this
-host (no `build/cycle19` inputs or baselines); nothing is reported for them.
-On corpus and twelve-home the integrator should expect
-`ctraces::ctr_decode_opentelemetry.c::convert_otel_attrs` null
-`Unknown -> Safe` beside the two declared moves, reported as unpredicted.
+## 7. Follow-ups ([integration-amendments.json](integration-amendments.json))
 
-## 4. The decision handed back
-
-The rest of the card (a well-formed mark from a new unpack-result clause,
-carried through sub-message, element and selected-member reads, and an
-inferred `quant wellformed` precondition) needs two decisions fail-closed
-does not settle.
-
-**(a) Does a message fact survive a call?** In the 13 rows that need a
-protocol fact, every one read here except `clone_variant` has a call
-between the point the fact can be stated and the read (not read in detail:
-`cmt_encode_opentelemetry_split_payload` and
-`decode_scope_metadata_and_attributes`, whose loops have the same shape;
-`metrics_batch_view_destroy` reads an encoder-built batch no unpack
-reaches, so it moves under no option): the
-loop body's callee (`decode_resource_metrics_entry(ctx, r->resource_metrics[i])`)
-runs before the next iteration's read, and `clone_exemplars_to_kvlist`
-calls `cfl_kvlist_create()` before its first element read. The walk today
-forgets every memory fact at a call (rule 14k), and a callee could, in C,
-write any message it can reach.
-
-1. **Forget at every call** (the walk's memory rule). Sound, needs no
-   premise, and still needs the whole clause, grammar, frontend and Lean
-   work; it moves at most `clone_variant`.
-2. **Checked non-modification.** A mark survives a call only when the call
-   provably cannot write the message tree: every pointer into it that the
-   callee receives goes to an in-unit callee whose summary shows it writes
-   nothing through that formal and lets it escape nowhere (a new write and
-   escape summary, transitively), and no marked pointer is stored to
-   memory; `__free_unpacked` kills the mark. External callees receive string
-   and bytes pointers of the message (`cfl_variant_create_from_string(source->string_value)`):
-   either they kill the mark (fail-closed; then `clone_array_entry` and
-   its callers do not move), or a named premise admits them (a char write
-   into a string's own allocation cannot change a message's pointer or
-   count fields).
-3. **An immutability premise.** "A message protobuf-c unpacked is not
-   written between its unpack and its free except by protobuf-c", named in
-   every row's assumptions, checked only against the analysed unit's direct
-   stores to marked paths (as rule 14y premises whole-object writes). The
-   largest yield (up to 12 of the 13 rows), the weakest evidence.
-
-**(b) Where the field facts come from.** Which members are a repeated
-field's `n_F`/`F` pair, which are a oneof's members and their case numbers.
-
-* **S1, the consumer's own AST:** protoc-c's header shapes (`size_t n_F`
-  immediately before `F`; `F_case` before an anonymous union, each member's
-  case constant spelled `<NOT_SET prefix><UPPER(member)>`), refusing every
-  mismatch. No new contract data, but it reads naming conventions.
-* **S2, the provider:** `generate.py` emits a per-message schema table from
-  the pinned descriptors (already read for `--check`), shipped with the
-  crate and pinned in `contracts.lock`; the unpack-result clause names only
-  "well-formed".
-
-**Recommendation: (a) option 2 with the string/bytes premise refused at
-first (external callees given any message pointer kill the mark), and (b)
-S2.** It keeps every admitted fact checked by the analysis or pinned by the
-provider, and the premise can be admitted later as a separate decision.
-
-## 5. Gate
-
-`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 1c948fa14
---out <worktree>/private/gate`, started at head `2f2d83c58` (the code of the
-final tip; the later commits change only this report, its evidence and the
-report index), logs and `gate.json` in the worktree's `private/gate/`:
-
-| step | exit | counts |
-|---|---:|---|
-| submodules | 0 | 1 submodule |
-| fmt | 0 | |
-| clippy (`--all-targets -D warnings`) | 0 | |
-| rust suite (24 packages) | 0 | 728 units, 10,532 passed, 0 failed, 24 ignored |
-| reevaluation probe / follow-up | 0 / 0 | |
-| Lean audits | 0 | 548 audits, `AuditNullCountGuard` among them |
-| Python suite | **1** | 834 tests, 1 failure |
-
-The one Python failure is the base's:
-`test_build_matrix_sections.CommittedMatrixIsSelfConsistent.test_each_derived_dimension_matches_the_section_it_counts`
-(`dimensions.named_followups` is 1155 against 1154 entries). This card
-does not touch `docs/reviews/r0_3/acceptance_matrix.json`, last written by
-the base commit `1c948fa14` itself, so the base fails it too; not fixed
-here (the matrix generator `docs/reports/remaining-d02/build_matrix.py`
-owns the count).
-
-Also run: the LLP64 fixture scan over the changed test file (exit 0, 0
-counted; the B1 prelude's plain `size_t` typedef, counted once the file was
-touched, now takes `host_abi::size_t_declaration!()`, commit `2f2d83c58`),
-`scripts/check_report_hygiene.py` (passed), `scripts/build_docs_index.py`
-(the index rewritten), `scripts/apply_amendments.py
-integration-amendments.json --check --profiles-base 1c948fa14` (exit 0).
-No provider file changed, so the provider gate did not run.
-
-## 6. Ledger, hook points and follow-ups
-
-[integration-amendments.json](integration-amendments.json) amends
-OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105 implemented; the well-formed
-mark, clause and inferred precondition wait on section 4) and registers
-NULL-TESTED-ELEMENT-IDENTITY (section 3).
-No staleness found: at the base `walk.rs` had no index or case fact and no
-contract stated an OTP term.
-
-Files likely to conflict: `crates/qcore-c-gateway/src/null_deref/walk.rs`
-(the hook points in section 2), `crates/qcore-c-gateway/src/null_deref.rs`
-(one `mod` line), generated `docs/agents/gateway.md`,
-`docs/agents/README.md`, `proof/QCore.lean` (rerun the generators).
-No provider file changed (provider gate not run, no lock diff).
+Retired: `OTEL-PROTO-NULL-CONDITIONAL-READING`. Amended: `OTEL-PROTO-PHASE-B`
+(B2+B3 done), `OTEL-PROTO-PHASE-B1-CALLER-PREDICTION` (the caller part
+discharged by PREDICTION.md; the Unsafe-row witness part stays open).
+Registered: `OTEL-NULL-SHORT-CIRCUIT-FORMAL`, `OTEL-NULL-UNPACKED-NO-WRITE-PREMISE`,
+`OTEL-NULL-STRING-BYTES-FACTS`.

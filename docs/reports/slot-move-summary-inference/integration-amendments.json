@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SLOT-MOVE-SUMMARY-INFERENCE",
+ "base": "1c948fa14",
+ "measured_tip": "e4db9711e",
+ "profiles": [],
+ "increment_paragraph": "**SLOT-MOVE-SUMMARY-INFERENCE** (gateway rule 12x amended in place, contract specification C04.15 items 2 and 3 amended, Lean `QCore.SlotMoveSummary`; [report](../../reports/slot-move-summary-inference/README.md)). An undeclared helper whose formal is mentioned at least once and only as whole actuals at slot-moving positions (of a declaration or of a summary published earlier in the unit) now publishes its W4-validated summary as a retaining declaration carrying `resource_slot_moved(s, n)` on that formal, `n` nullable only when every forwarded position is, so callers decide its calls by rule 12x's table, the alias invalidation and the r95 co-actual refusal; a passing-through body that does not validate or lies in a recursive component publishes no summary by any route. The probe found the shape admitted unsoundly at base: the helper's ordinary summary read the moved slot as a borrow, so a caller handing it a literal, a borrowed child, a by-value formal's address or a NULL slot under a nonnull mover read Safe; those callers are now refused (`slot-move-undecided`, `Unknown`). `QCore.SlotMoveSummary` proves a non-empty run of forwarded moves is the one declared move (`the_summary_agrees_with_the_declared_clause`), with the Rust vectors. Measured base `1c948fa14` against tip `e4db9711e` on the opt-in current route (`--monkey-linked`, 046accf6): 1,223 / 2 Pending / 3,572 / 7 Unsafe on both sides, no status move, seven Unknown rows changing leaves only, the rows the prediction named (one in the opposite direction); the 31 slot-refused rows' helpers are themselves Unknown for other reasons or recursive, so no caller became clean. SLOT-MOVE-SUMMARY-INFERENCE retired.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SLOT-MOVE-SUMMARY-INFERENCE",
+   "operation": "retire",
+   "why": "DISCHARGED by SLOT-MOVE-SUMMARY-INFERENCE (base 1c948fa14, semantic e4db9711e): gateway rule 12x amended in place (crates/qcore-c-gateway/src/slot_move_summary.rs, legacy_slot_move_summary.rs, hooks in legacy_summary::derive_custody_summaries): an undeclared body whose formal is mentioned only as whole actuals at slot-moving positions publishes its W4-validated summary with resource_slot_moved on that formal (nullable only when every forwarded position is), withheld from the function map like a declaration; a passing-through body that does not validate or is recursive publishes no summary by any route. Lean QCore.SlotMoveSummary (the_summary_agrees_with_the_declared_clause, summary_vectors_hold, agreement_vectors_hold). Also closes an unsound admission the probe pinned (b5f18cd87): the ordinary summary hid the move, so callers handing the helper a literal, a borrowed child, a by-value formal's address or a NULL slot under nonnull read Safe. Measured on the opt-in current route (046accf6): 1,223/2/3,572/7 on both sides, no status move, seven Unknown rows changing leaves only; the remaining slot leaves (155 + 9 on 30 rows, plus 7 naming summarised helpers) sit in rows whose helpers are Unknown for other reasons or recursive, not a missing summary.",
+   "source": "docs/reports/slot-move-summary-inference/README.md"
+  }
+ ]
+}

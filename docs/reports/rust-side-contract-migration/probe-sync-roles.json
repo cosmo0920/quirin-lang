@@ -1,0 +1,85 @@
+{
+ "agree": true,
+ "roles": [
+  {
+   "role": "join",
+   "rust": "pthread_join",
+   "declared": [
+    {
+     "function": "pthread_join",
+     "positions": [
+      0
+     ]
+    }
+   ],
+   "agree": true
+  },
+  {
+   "role": "wait",
+   "rust": "pthread_cond_wait",
+   "declared": [
+    {
+     "function": "pthread_cond_wait",
+     "positions": [
+      0,
+      1
+     ]
+    }
+   ],
+   "agree": true
+  },
+  {
+   "role": "timed_wait",
+   "rust": "pthread_cond_timedwait",
+   "declared": [
+    {
+     "function": "pthread_cond_timedwait",
+     "positions": [
+      0,
+      1
+     ]
+    }
+   ],
+   "agree": true
+  },
+  {
+   "role": "signal",
+   "rust": "pthread_cond_signal",
+   "declared": [
+    {
+     "function": "pthread_cond_signal",
+     "positions": [
+      0
+     ]
+    }
+   ],
+   "agree": true
+  },
+  {
+   "role": "cond_init",
+   "rust": "pthread_cond_init",
+   "declared": [
+    {
+     "function": "pthread_cond_init",
+     "positions": [
+      0
+     ]
+    }
+   ],
+   "agree": true
+  },
+  {
+   "role": "cond_destroy",
+   "rust": "pthread_cond_destroy",
+   "declared": [
+    {
+     "function": "pthread_cond_destroy",
+     "positions": [
+      0
+     ]
+    }
+   ],
+   "agree": true
+  }
+ ]
+}

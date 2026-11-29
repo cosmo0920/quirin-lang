@@ -22,7 +22,10 @@ use qcore_core::null_deref::{self as core, First, Nullness, Outcome, Proof, Sour
 use qcore_schemas::contract::{ResourceContracts, ResourceReturnMode};
 use serde_json::Value;
 
+use qcore_core::null_conditional::{self, Facts, Mark};
+
 use super::ast::{self, callee_name, is_pointer, kids, render, ty};
+use super::conditional::{Cond, Root};
 use super::count_guard::{self, Counts};
 use super::scope::{self, ScopeDecl, StableDecl, StableStore};
 use crate::typed_c_ast::kind;
@@ -58,6 +61,12 @@ pub(super) struct Val {
     /// or a dereference of one decides them all. A new one at each other
     /// assignment.
     pub(super) ident: Option<usize>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the value's
+    /// well-formed mark, what it rests on, and (a singular sub-message) the
+    /// place a NULL test of it makes present.
+    pub(super) mark: Option<Mark>,
+    pub(super) roots: BTreeSet<Root>,
+    pub(super) present: Option<String>,
 }
 
 impl Val {
@@ -69,6 +78,9 @@ impl Val {
             null_constant: false,
             effective_type: false,
             ident: None,
+            mark: None,
+            roots: BTreeSet::new(),
+            present: None,
         }
     }
 
@@ -89,11 +101,26 @@ impl Val {
             null_constant: false,
             effective_type: self.effective_type,
             ident: self.ident,
+            mark: None,
+            roots: BTreeSet::new(),
+            present: None,
         }
     }
 
     fn join(&self, other: &Self) -> Self {
+        let mark = null_conditional::join_marks(self.mark.as_ref(), other.mark.as_ref());
         Self {
+            roots: if mark.is_some() {
+                self.roots.union(&other.roots).cloned().collect()
+            } else {
+                BTreeSet::new()
+            },
+            present: if mark.is_some() && self.present == other.present {
+                self.present.clone()
+            } else {
+                None
+            },
+            mark,
             null: self.null.join(&other.null),
             origin: if self.origin == other.origin {
                 self.origin
@@ -125,15 +152,18 @@ struct PathFact {
 /// The facts on one set of reaching paths.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct State {
-    live: bool,
+    pub(super) live: bool,
     /// Every reaching path is the straight-line prefix from entry.
     definite: bool,
-    vars: BTreeMap<String, Val>,
+    pub(super) vars: BTreeMap<String, Val>,
     paths: BTreeMap<String, PathFact>,
     /// Per formal, what the reaching paths did first with its entry value.
     firsts: Vec<BTreeSet<First>>,
-    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): count facts.
+    /// Card NULL-COUNT-GUARD (rule 105): count facts.
     counts: Counts,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the conditional
+    /// facts on every reaching path (empty unless the walk can hold a mark).
+    pub(super) facts: Facts,
 }
 
 impl State {
@@ -145,6 +175,7 @@ impl State {
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::new(); formals],
             counts: Counts::default(),
+            facts: Facts::new(),
         }
     }
 
@@ -189,6 +220,7 @@ impl State {
             paths,
             firsts,
             counts,
+            facts: self.facts.join(&other.facts),
         }
     }
 
@@ -339,6 +371,9 @@ pub(super) struct Env<'a> {
     /// Card NULL-TRIAGE-UNRESOLVED-PATHS (rule 15q): this unit's validated
     /// summaries of integer result ranges, by function.
     pub(super) range_summaries: &'a BTreeMap<String, (i128, i128)>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the well-formed
+    /// results in force and the `quant wellformed` clauses.
+    pub(super) wellformed: super::wellformed::View<'a>,
 }
 
 /// The entry fact of a formal under a clause.
@@ -376,19 +411,26 @@ pub(super) struct Walked {
     pub(super) stable_stores: Vec<StableStore>,
     /// The function's returns, joined (for a declared result's check).
     pub(super) returns_null_on_a_path: bool,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the formal positions whose
+    /// mark a proof or a discharge used, and the inferred callee clauses a
+    /// call did not discharge.
+    pub(super) wellformed_consulted: BTreeSet<usize>,
+    pub(super) wellformed_undischarged: BTreeSet<(String, usize)>,
 }
 
 pub(super) struct Walker<'a> {
-    env: &'a Env<'a>,
-    function: String,
+    pub(super) env: &'a Env<'a>,
+    pub(super) function: String,
     formals: Vec<(String, String, bool)>,
-    tracked: BTreeSet<String>,
+    pub(super) tracked: BTreeSet<String>,
     locals: BTreeSet<String>,
-    recording: bool,
+    pub(super) recording: bool,
     sites: BTreeMap<String, usize>,
     checks: BTreeMap<usize, CheckRecord>,
     reasons: Vec<String>,
-    assumptions: BTreeSet<String>,
+    pub(super) assumptions: BTreeSet<String>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING: the conditional reading.
+    pub(super) cond: Cond,
     loops: Vec<LoopFrame>,
     /// Each enclosing switch's entry state and the loop depth it was entered at.
     switches: Vec<(State, usize)>,
@@ -396,7 +438,7 @@ pub(super) struct Walker<'a> {
     backward: BTreeSet<String>,
     exits: Vec<BTreeSet<First>>,
     returns: Option<Nullness>,
-    consulted: BTreeSet<String>,
+    pub(super) consulted: BTreeSet<String>,
     indirect_calls: BTreeSet<usize>,
     member_stores: BTreeMap<usize, MemberStore>,
     external_calls: BTreeMap<(usize, usize), ExternalCall>,
@@ -404,7 +446,7 @@ pub(super) struct Walker<'a> {
     /// pointee struct tag, and the stores to stable members.
     pointee: BTreeMap<String, String>,
     stable_stores: BTreeMap<(usize, String), StableStore>,
-    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): the unsigned
+    /// Card NULL-COUNT-GUARD (rule 105): the unsigned
     /// integer locals and formals whose address is never taken.
     counts: BTreeSet<String>,
 }
@@ -443,6 +485,7 @@ impl<'a> Walker<'a> {
         name: &str,
         function: &Value,
         entries: &BTreeMap<usize, Entry>,
+        marks: &super::wellformed::Clauses,
     ) -> Walked {
         let formals = kids(function)
             .filter(|c| kind(c) == "ParmVarDecl")
@@ -473,7 +516,7 @@ impl<'a> Walker<'a> {
         if let Some(body) = body {
             declared_locals(body, &mut declared);
         }
-        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): the counts.
+        // Card NULL-COUNT-GUARD (rule 105): the counts.
         let counts = kids(function)
             .filter(|c| kind(c) == "ParmVarDecl")
             .chain(
@@ -538,6 +581,20 @@ impl<'a> Walker<'a> {
             }
         }
         let count = formals.len();
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING: facts and marks only in
+        // a walk that can hold a mark.
+        let mut cond = Cond::default();
+        if env.unit.protocol.any()
+            && (!marks.is_empty()
+                || body.is_some_and(|b| {
+                    let mut callees = BTreeSet::new();
+                    ast::callees(b, &mut callees);
+                    callees.iter().any(|c| env.wellformed.results.contains(c))
+                }))
+        {
+            cond.enabled = true;
+            cond.scalars = Cond::scalars_of(function, &taken);
+        }
         let mut walker = Walker {
             env,
             function: name.to_owned(),
@@ -549,6 +606,7 @@ impl<'a> Walker<'a> {
             checks: BTreeMap::new(),
             reasons: Vec::new(),
             assumptions: BTreeSet::new(),
+            cond,
             loops: Vec::new(),
             switches: Vec::new(),
             gotos: BTreeMap::new(),
@@ -570,6 +628,7 @@ impl<'a> Walker<'a> {
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::from([First::Pending]); count],
             counts: Counts::default(),
+            facts: Facts::new(),
         };
         let parameter_sites = kids(function)
             .filter(|c| kind(c) == "ParmVarDecl")
@@ -607,6 +666,9 @@ impl<'a> Walker<'a> {
                         null_constant: false,
                         effective_type: false,
                         ident: parameter_sites.get(index).copied(),
+                        mark: None,
+                        roots: BTreeSet::new(),
+                        present: None,
                     },
                 );
             } else {
@@ -646,6 +708,34 @@ impl<'a> Walker<'a> {
                 );
             }
         }
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a formal under
+        // a `quant wellformed` clause is marked at entry.
+        if walker.cond.enabled {
+            for (index, (form, _)) in marks {
+                let Some((id, _, true)) = walker.formals.get(*index).cloned() else {
+                    continue;
+                };
+                let mark = match form {
+                    null_conditional::Form::Message => Some(Mark::Message),
+                    null_conditional::Form::Array { count } => walker
+                        .formals
+                        .get(*count)
+                        .map(|(count_id, _, _)| count_id.clone())
+                        .filter(|count_id| walker.cond.scalars.contains_key(count_id))
+                        .map(|count_id| Mark::Array {
+                            count: format!("s:{count_id}"),
+                        }),
+                };
+                if let Some(value) = state.vars.get_mut(&id) {
+                    value.roots = if mark.is_some() {
+                        BTreeSet::from([Root::Formal(*index)])
+                    } else {
+                        BTreeSet::new()
+                    };
+                    value.mark = mark;
+                }
+            }
+        }
         match body {
             Some(body) => {
                 let end = walker.stmt(body, state);
@@ -672,6 +762,8 @@ impl<'a> Walker<'a> {
             external_calls: walker.external_calls.into_values().collect(),
             stable_stores: walker.stable_stores.into_values().collect(),
             returns_null_on_a_path,
+            wellformed_consulted: walker.cond.consulted,
+            wellformed_undischarged: walker.cond.undischarged,
         }
     }
 
@@ -681,7 +773,7 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn line(&self, node: &Value) -> usize {
+    pub(super) fn line(&self, node: &Value) -> usize {
         node["o"]
             .as_u64()
             .map(|offset| {
@@ -691,7 +783,7 @@ impl<'a> Walker<'a> {
             .unwrap_or(0)
     }
 
-    fn site(&mut self, node: &Value) -> usize {
+    pub(super) fn site(&mut self, node: &Value) -> usize {
         let key = node["id"]
             .as_str()
             .map(str::to_owned)
@@ -763,6 +855,9 @@ impl<'a> Walker<'a> {
     /// `FIELD` is a stable member in force, is kept (every store that could
     /// make it NULL is checked), with the member's proof added.
     fn memory_written(&self, state: &mut State, wide_scalar: bool) {
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a fact with a
+        // memory place outside a marked message is forgotten.
+        state.facts.write_memory();
         if wide_scalar {
             for fact in state.paths.values_mut() {
                 fact.effective_type = true;
@@ -838,6 +933,9 @@ impl<'a> Walker<'a> {
                     null_constant: false,
                     effective_type,
                     ident: None,
+                    mark: None,
+                    roots: BTreeSet::new(),
+                    present: None,
                 }
             }
         }
@@ -888,15 +986,7 @@ impl<'a> Walker<'a> {
                 subject: render(subject),
                 outcome: outcome.clone(),
             };
-            match self.checks.get_mut(&id) {
-                Some(existing) if existing.outcome != outcome => {
-                    existing.outcome = worse(&existing.outcome, &outcome);
-                }
-                Some(_) => {}
-                None => {
-                    self.checks.insert(id, record);
-                }
-            }
+            self.record_check(record);
         }
         if state.live {
             if let Some(formal) = value.origin {
@@ -913,10 +1003,30 @@ impl<'a> Walker<'a> {
         id
     }
 
+    /// Record a check reached once more: a check reached twice keeps its
+    /// worse outcome.
+    pub(super) fn record_check(&mut self, record: CheckRecord) {
+        match self.checks.get_mut(&record.id) {
+            Some(existing) if existing.outcome != record.outcome => {
+                existing.outcome = worse(&existing.outcome, &record.outcome);
+            }
+            Some(_) => {}
+            None => {
+                self.checks.insert(record.id, record);
+            }
+        }
+    }
+
     fn note_assumptions(&mut self, null: &Nullness, effective_type: bool) {
         if let Nullness::NonNull(proofs) = null {
             for proof in proofs {
                 match proof {
+                    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a
+                    // check resting on a well-formed mark.
+                    Proof::NonNullResult(name) if name.starts_with("wellformed:") => {
+                        self.assumptions
+                            .insert(super::conditional::PREMISE.to_owned());
+                    }
                     Proof::Asserted(line) => {
                         self.assumptions.insert(format!(
                             "asserted: the assertion at line {line} holds (NDEBUG absent, as in the analysed text)"
@@ -976,6 +1086,7 @@ impl<'a> Walker<'a> {
             Some(null) => Self::set_value(&mut on_true, value, null),
             None => on_true.live = false,
         }
+        self.cond_present(value, &mut on_true);
         match core::refine(&value.null, false, proof) {
             Some(null) => Self::set_value(&mut on_false, value, null),
             None => on_false.live = false,
@@ -1078,6 +1189,9 @@ impl<'a> Walker<'a> {
         }
         let value = self.eval(base, state);
         self.eval(index, state);
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a marked array
+        // under a positive count.
+        let value = self.cond_array_base(value, state);
         self.check(node, "element-access", base, &value, state);
     }
 
@@ -1155,17 +1269,21 @@ impl<'a> Walker<'a> {
             && unfacted
         {
             self.consulted.insert(format!("member:{member}"));
-            return Val {
+            let value = Val {
                 place,
                 ..Val::of(Nullness::proved(Proof::NonNullResult(format!(
                     "member:{member}"
                 ))))
             };
+            return self.cond_read(node, value, state);
         }
-        match place {
+        let value = match place {
             Some(place) => self.read_place(&place, &render(node), state),
             None => Val::of(Nullness::maybe(Source::MemoryField(render(node)))),
-        }
+        };
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a member or
+        // element of a marked message.
+        self.cond_read(node, value, state)
     }
 
     /// Card NULL-CANDIDATE-TRIAGE: the declared member (`TAG.FIELD`, in
@@ -1333,11 +1451,14 @@ impl<'a> Walker<'a> {
 
     /// Store `value` to the place `lhs` designates.
     fn store(&mut self, lhs: &Value, place: Option<Place>, value: &Val, state: &mut State) {
-        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): a write kills
-        // the written variable's count facts.
+        // Card NULL-COUNT-GUARD (rule 105): a write kills the written
+        // variable's count facts.
         if let Some(id) = count_guard::written_variable(lhs) {
             state.counts.forget(id);
         }
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the facts and
+        // marks the store invalidates.
+        self.cond_store(lhs, place.as_ref(), state);
         if let Some(member) = self.declared_member(lhs) {
             let at = strip(lhs);
             self.member_store(at, member, &value.null, state);
@@ -1998,6 +2119,11 @@ impl<'a> Walker<'a> {
                 record.subject = format!("{} at {text}", record.subject);
             }
         }
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the callee's
+        // `quant wellformed` obligations.
+        if let Some(callee_name) = &name {
+            self.cond_call(callee_name, arguments, &values, state);
+        }
         // Card NULL-MEMBER-INVARIANT-SCOPE (rule 14z): a declared scope
         // entry is a caller obligation on the actual's member.
         if let Some(callee_name) = &name
@@ -2179,27 +2305,21 @@ impl<'a> Walker<'a> {
                 Nullness::maybe(Source::UncontractedResult(callee_name.clone()))
             }
         };
-        Val::of(null)
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a well-formed
+        // result is marked.
+        self.cond_result(Some(&callee_name), Val::of(null))
     }
 
     /// A condition on both arms.
     fn condition(&mut self, node: &Value, state: State, proof: Proof) -> (State, State) {
         let node = strip(node);
-        // A pointer in a boolean context (`!p`'s operand, a `p` Clang left
-        // without a `PointerToBoolean` cast) is a NULL test.
-        if is_pointer(ty(node)) {
-            let mut state = state;
-            let value = self.eval(node, &mut state);
-            return self.refine(&value, state, proof);
-        }
-        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): a count
-        // comparison states its arms' count facts.
-        if let Some(found) = count_guard::comparison(node, &self.counts) {
-            let mut state = state;
-            self.eval(node, &mut state);
+        // Card NULL-COUNT-GUARD (rule 105): after the condition's own reading
+        // (rule 93's included), a count comparison states its arms' count
+        // facts, deferring to rule 93 on every marked pointer.
+        let found = count_guard::comparison(node, &self.counts);
+        let (mut on_true, mut on_false) = self.condition_arms(node, state, proof);
+        if let Some(found) = found {
             let line = self.line(node);
-            let mut on_true = state.clone().not_definite();
-            let mut on_false = state.not_definite();
             for (arm, fact) in [
                 (&mut on_true, found.on_true),
                 (&mut on_false, found.on_false),
@@ -2210,7 +2330,18 @@ impl<'a> Walker<'a> {
                     arm.counts.state(&mut arm.vars, &found.count, fact, line);
                 }
             }
-            return (on_true, on_false);
+        }
+        (on_true, on_false)
+    }
+
+    /// A condition on both arms, before rule 105's count facts.
+    fn condition_arms(&mut self, node: &Value, state: State, proof: Proof) -> (State, State) {
+        // A pointer in a boolean context (`!p`'s operand, a `p` Clang left
+        // without a `PointerToBoolean` cast) is a NULL test.
+        if is_pointer(ty(node)) {
+            let mut state = state;
+            let value = self.eval(node, &mut state);
+            return self.refine(&value, state, proof);
         }
         match kind(node) {
             "UnaryOperator" if node["opcode"] == "!" => {
@@ -2253,7 +2384,12 @@ impl<'a> Walker<'a> {
                             None
                         };
                         let Some(tested) = tested else {
-                            return (state.clone().not_definite(), state.not_definite());
+                            let mut on_true = state.clone().not_definite();
+                            let mut on_false = state.not_definite();
+                            // Card OTEL-PROTO-NULL-CONDITIONAL-READING: a
+                            // oneof case or a nonzero count.
+                            self.cond_compare(op, lhs, rhs, &mut on_true, &mut on_false);
+                            return (on_true, on_false);
                         };
                         let (non_null, null) = self.refine(&tested, state, proof);
                         if op == "!=" {
@@ -2262,10 +2398,15 @@ impl<'a> Walker<'a> {
                             (null, non_null)
                         }
                     }
-                    _ => {
+                    op => {
                         let mut state = state;
                         self.eval(node, &mut state);
-                        (state.clone().not_definite(), state.not_definite())
+                        let mut on_true = state.clone().not_definite();
+                        let mut on_false = state.not_definite();
+                        // Card OTEL-PROTO-NULL-CONDITIONAL-READING: an index
+                        // below a count, a positive count.
+                        self.cond_compare(op, lhs, rhs, &mut on_true, &mut on_false);
+                        (on_true, on_false)
                     }
                 }
             }
@@ -2321,7 +2462,11 @@ impl<'a> Walker<'a> {
             _ => {
                 let mut state = state;
                 self.eval(node, &mut state);
-                (state.clone().not_definite(), state.not_definite())
+                let mut on_true = state.clone().not_definite();
+                // Card OTEL-PROTO-NULL-CONDITIONAL-READING: an unsigned count
+                // in a truth context is positive on the true arm.
+                self.cond_truth(node, &mut on_true);
+                (on_true, state.not_definite())
             }
         }
     }
@@ -2347,6 +2492,12 @@ impl<'a> Walker<'a> {
                     }
                     let id = decl["id"].as_str().unwrap_or("").to_owned();
                     state.counts.forget(&id);
+                    // Card OTEL-PROTO-NULL-CONDITIONAL-READING: a declaration
+                    // is a fresh variable: no fact names it.
+                    if self.cond.enabled {
+                        state.facts.write_variable(&format!("s:{id}"));
+                        state.facts.write_variable(&format!("t:{id}"));
+                    }
                     let init = kids(decl).find(|c| !kind(c).ends_with("Attr") && present(c));
                     let static_storage =
                         matches!(decl["storageClass"].as_str(), Some("static" | "extern"));
@@ -2426,7 +2577,12 @@ impl<'a> Walker<'a> {
             "CaseStmt" | "DefaultStmt" => {
                 let entry = self.switches.last().cloned();
                 let mut state = match entry {
-                    Some((entry, depth)) if depth == self.loops.len() => state.join(&entry),
+                    Some((mut entry, depth)) if depth == self.loops.len() => {
+                        // Card OTEL-PROTO-NULL-CONDITIONAL-READING: the
+                        // label's discriminant fact.
+                        self.cond_case_label(node, &mut entry);
+                        state.join(&entry)
+                    }
                     _ => {
                         // A label inside a loop nested in its switch, or no
                         // switch: the jump into it is not read.
@@ -2542,6 +2698,7 @@ impl<'a> Walker<'a> {
         }
         state.paths.clear();
         state.counts.clear();
+        state.facts.clear();
         for firsts in &mut state.firsts {
             firsts.insert(First::Other);
         }
@@ -2586,6 +2743,7 @@ impl<'a> Walker<'a> {
         let mut state = state;
         self.eval(cond, &mut state);
         state.definite = false;
+        self.cond_switch_enter(cond, &state);
         let has_default = contains_default(body);
         let formals = state.firsts.len();
         self.loops.push(LoopFrame {
@@ -2597,6 +2755,7 @@ impl<'a> Walker<'a> {
         // The body is entered only through its labels.
         let end = self.stmt(body, State::dead(formals));
         self.switches.pop();
+        self.cond_switch_leave();
         let frame = self.loops.pop().expect("the switch frame");
         let mut out = end.join(&frame.breaks);
         if !has_default {

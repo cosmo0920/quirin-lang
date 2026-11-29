@@ -311,12 +311,17 @@ fn every_g1_term_is_used_and_typed() {
         .collect::<Vec<_>>();
     assert_eq!(sorts.len(), 2);
     // The G1 block is contiguous, after the CX block, followed only by the
-    // OTP block (card OTEL-PROTO-AUDIT).
+    // OTP block (card OTEL-PROTO-AUDIT) and the NCR block (card
+    // OTEL-PROTO-NULL-CONDITIONAL-READING).
     let blocks: Vec<_> = RENDERED_TERMS.iter().map(|t| t.block).collect();
     let first = blocks.iter().position(|b| *b == "G1").unwrap();
     let count = blocks.iter().filter(|b| **b == "G1").count();
     assert!(blocks[first..first + count].iter().all(|b| *b == "G1"));
-    assert!(blocks[first + count..].iter().all(|b| *b == "OTP"));
+    assert!(
+        blocks[first + count..]
+            .iter()
+            .all(|b| matches!(*b, "OTP" | "NCR"))
+    );
     assert_eq!(blocks[first - 1], "CX");
 }
 

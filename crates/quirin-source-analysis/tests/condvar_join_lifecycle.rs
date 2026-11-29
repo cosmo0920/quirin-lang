@@ -39,7 +39,7 @@ use qcore_contract::contract_loader::{
 use qcore_core::condvar_join::SyncVerdict;
 use qcore_core::paired_lifecycle::{BodyJoin, Clause, ClauseStatus};
 use quirin_source_analysis::condvar_join_census::{
-    Census, FLUENT_BIT_SYNC, ReleaseVerdict, census, census_with_lifecycle,
+    Census, ReleaseVerdict, census, census_with_lifecycle, fluent_bit_sync,
 };
 use quirin_source_analysis::lifecycle_census::{CallCheck, LifecycleCensus};
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
@@ -242,7 +242,7 @@ fn run(test: &str, stop: &str) -> Census {
     census_with_lifecycle(
         &files(test),
         &FLUENT_BIT_HOPS,
-        &FLUENT_BIT_SYNC,
+        &sync(),
         &declared,
         &["create"],
     )
@@ -361,7 +361,7 @@ fn nc_a_double_stop_is_a_violation() {
 #[test]
 fn nc_start_stop_destroy_conforms() {
     let body = format!("{GUARDED}\n    flb_destroy(e);");
-    let plain = census(&files(&shape(&body)), &FLUENT_BIT_HOPS, &FLUENT_BIT_SYNC);
+    let plain = census(&files(&shape(&body)), &FLUENT_BIT_HOPS, &sync());
     let census = run(&shape(&body), "stop");
     for callee in ["start", "stop", "flb_destroy"] {
         for check in call(&census, callee) {
@@ -422,7 +422,7 @@ fn nc_a_double_start_is_refused() {
     // Without the lifecycle the reader keys the engine thread by its entry, so
     // the second start's thread collapses into the first and one checked
     // join looks like it ends both: the release discharges.
-    let plain = census(&files(&shape(body)), &FLUENT_BIT_HOPS, &FLUENT_BIT_SYNC);
+    let plain = census(&files(&shape(body)), &FLUENT_BIT_HOPS, &sync());
     assert_eq!(release(&plain, "`unlink`").verdict, SyncVerdict::Discharged);
     // Under the declared lifecycle the second start violates L1.
     let census = run(&shape(body), "stop");
@@ -648,4 +648,17 @@ fn every_resource_route_refuses_a_declared_lifecycle_call() {
         result,
         qcore_c_gateway::legacy_c::UnrestrictedLegacyResult::Safe(_)
     ));
+}
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION: the census tables with the thread-sync
+/// roles read from quirin-provider-libc's `libc/pthread_sync.qv`.
+fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
+    fluent_bit_sync(
+        "libc/pthread_sync.qv",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
+        )),
+    )
+    .expect("the six thread-sync roles are declared")
 }

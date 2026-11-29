@@ -159,7 +159,7 @@ fn is_null_constant(words: &[&str]) -> bool {
 
 /// The callee and argument index of the whole actual at `at` in `body`, when
 /// `body[at]` alone is that actual.
-fn whole_actual<'a>(body: &[&'a str], at: usize) -> Option<(&'a str, usize)> {
+pub(super) fn whole_actual<'a>(body: &[&'a str], at: usize) -> Option<(&'a str, usize)> {
     let previous = at.checked_sub(1).map(|p| body[p])?;
     let next = body.get(at + 1).copied()?;
     if !matches!(previous, "(" | ",") || !matches!(next, "," | ")") {
@@ -185,7 +185,7 @@ fn whole_actual<'a>(body: &[&'a str], at: usize) -> Option<(&'a str, usize)> {
 
 /// `words` with every `-` `>` pair (the lexer emits each punctuator byte as
 /// its own token) read as the one token `->`.
-fn arrows<'a>(words: &[&'a str]) -> Vec<&'a str> {
+pub(super) fn arrows<'a>(words: &[&'a str]) -> Vec<&'a str> {
     let mut merged = Vec::with_capacity(words.len());
     let mut at = 0;
     while at < words.len() {
@@ -225,6 +225,16 @@ fn moves_at(declaration: &RetainingContract, index: usize) -> bool {
         .slot_moves
         .iter()
         .any(|moved| moved.slot == index)
+}
+
+/// Card SLOT-MOVE-SUMMARY-INFERENCE: the nullability of the slot move
+/// `declaration` states at `index`, if any.
+pub(super) fn moved_at(declaration: &RetainingContract, index: usize) -> Option<bool> {
+    declaration
+        .slot_moves
+        .iter()
+        .find(|moved| moved.slot == index)
+        .map(|moved| moved.nullable)
 }
 
 fn outs_at(declaration: &RetainingContract, index: usize) -> bool {

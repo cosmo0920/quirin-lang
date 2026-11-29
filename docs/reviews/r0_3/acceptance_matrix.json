@@ -195,7 +195,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1155
+  "named_followups": 1166
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6626,7 +6626,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 158,
+  "contract_modules": 159,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6922,11 +6922,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r95 (base main a6b20427d; USER DECISION 2026-11-28 \"launch the top prioritized two cards to write down more contracts\" (W46-SDS-CAT-SAFE-IN-PLACE-REALLOC chosen) and \"land FORGET-MARK as r94, SDS as r95, LOG-ARGUMENT as r96\"). Contents: W46-SDS-CAT-SAFE-IN-PLACE-REALLOC 3221caabe. The probe found the follow-up already discharged: resource_slot_moved (C04.15, rules 12x/13a, QCore.SlotMove, SLOT-MOVE-AND-INTERIOR-BORROW, 2026-10-08) states the in-place reallocation through a slot, and cfl_sds_cat_safe, cfl_sds_printf and ctraces' sds_cat_safe are declared with it and pinned at 66910c10 and 046accf6; at base format_metric_type, append_bytes_value, sds_cat_safe and the four ctr_encode_text.c formatters are Safe and no uncontracted cfl_sds_cat_safe leaf remains. The card closed one unsound admission the probe found instead (gateway rule 12x amended in place, no new id; C04.15 item 2 amended): sm_cat(&b, b) and sm_cat(&b, old) were Safe although the callee may read that actual after freeing the slot's object; now every identifier in the moving call's other actuals is read at any depth and one bound to the slot's identity refuses the call as slot-move-alias (Unknown, never accused); the amendment only turns a move into a refusal and a caller's slot passed through is unchanged; new slot_move_co_actual.rs; QCore.SlotMoveCoActual new, 11 theorems including a_call_handing_the_callee_an_alias_is_refused and the_amendment_never_admits_more, vectors bound to CO_ACTUAL_VECTORS and CO_ACTUAL_TRACE_VECTORS; fixtures in slot_move_interior_borrow/in_place_realloc.rs; no provider contract changed. Merge regenerated the report index (the only conflict), rule docs, Lean roots and the gateway rule registry. Amendments applied with --profiles-base origin/main: retires W46-SDS-CAT-SAFE-IN-PLACE-REALLOC and CTRACES-FORMATTER-CHAIN; SLOT-MOVE-SUMMARY-INFERENCE (156 leaves on 31 Unknown rows), SLOT-MOVE-FIELD-SLOT and CFL-SDS-PRINTF-SLOT-MOVE-FORMS stay open. llp64_fixture_scan over the card's test changes: 0 counted. Full landing gate on 97b1f2721 (raw record private/integrate-r95/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 728 units / 773 summaries, 10518 passed, 0 failed, 24 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 546 audits (private/integrate-r95/lean.log). The gate scope did not select the provider gate; provider_tests 187 (1 ignored) is carried from the integrate/r89 landing gate. Python (834 tests) exit 1 only on the stale matrix Lean-audit count (545 against 546 from the new QCore.SlotMoveCoActual audit) and follow-up count (1157 against 1155), cleared by regenerating from this record; the rerun after the records commit exits 0. Measurement is the card's own (opt-in current --monkey-linked over Fluent Bit 046accf6, base 1e7b9a0f1 vs tip 24e48ad4c, each from its own git archive tree and release binary: both 1221/2/3574/7, no row moved and no row changed, as predicted; census: 35 MOVER(&L, ...) calls in the 046accf6 tree, none passing L again). The card measured on a base without r92 to r94; the combination is covered by this gate, not by a joint measurement. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
-  "workspace_tests": 10518,
-  "provider_tests": 187,
+  "note": "Landing integrate/r100 (base main 4b69e54b4; USER DECISION 2026-11-29 \"we must migrate Rust side only contracts or mechanism to contracts side if possible\" and \"land SLOT-MOVE as r99 and Rust migration as r100\"). Contents: RUST-SIDE-CONTRACT-MIGRATION phase 1 c89f718f9. Census (docs/reports/rust-side-contract-migration/scripts/census.py over 987 non-test Rust files, each input's SHA-256 recorded; whole string literals naming a C symbol only, names built at run time not counted): 1,161 hits at base, 6 class A migrated, 1 class A not moved (__errno_location's non-null result: libc has no null-property module), 195 class B in ten groups, 745 class C (not contracts), 214 class D (mechanism that could be data); r90's bit_count_builtins::BUILTINS is class B (no clause can condition a declaration on a nonzero argument, and builtins have no owning provider). Migrated with parity: the condvar census's six libc thread-sync roles (pthread_join, pthread_cond_wait, timedwait, signal, init, destroy) are now bound from their existing declarations in quirin-provider-libc libc/pthread_sync.qv (resource_thread_sync) by condvar_census/declared_roles.rs, all or nothing (an undeclared, twice-declared or differently positioned role refuses the binding and the census gets no tables), the Rust name table no longer naming them; the census example now requires --thread-sync-module; gateway rule 10q amended in place, no new id; no provider contract, lock, profile or route changed; QCore.ThreadSyncRoleBinding new (bind theorems, bound_roles_are_declared, an_undeclared_role_refuses, binding_vectors_hold, vectors tied to Rust line for line). Parity, archived in parity.json and binaries.sha256, release binaries each from its own git archive tree over Fluent Bit 046accf6: condvar census byte-identical (plain, and with the lifecycle module after normalising the recorded tree path); opt-in current 4,740 rows and system 234 rows, no moved row. Merge regenerated the report index (the only conflict), rule docs, Lean roots and the gateway rule registry. Amendments applied with --profiles-base origin/main: registers RSCM-NONZERO-ARGUMENT-PREMISE, RSCM-VALUE-IDENTITY-BUILTINS, RSCM-BYTE-WRITER-CLAUSE, RSCM-READS-ONLY-CLAUSE, RSCM-ZERO-FILLED-ALLOCATION, RSCM-NO-RETURN-OUTSIDE-CUSTODY, RSCM-MUTEX-THREAD-IDENTITY-SYNC, RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS, RSCM-COMPILER-BUILTINS-PROVIDER (needs a user decision on the owning provider), RSCM-DESCRIPTOR-CLOSE-CLAUSE and RSCM-REMAINING-A-AND-D. llp64_fixture_scan over the card's test changes: 0 counted. Full landing gate on 7f0a2e454 (raw record private/integrate-r100/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 776 summaries, 10562 passed, 0 failed, 24 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 551 audits (private/integrate-r100/lean.log). The gate scope did not select the provider gate; provider_tests 188 (1 ignored) is carried from the integrate/r97 landing gate. Python (834 tests) exit 1 only on the stale matrix Lean-audit count (550 against 551 from the new QCore.ThreadSyncRoleBinding audit) and follow-up count (1155 against 1166), cleared by regenerating from this record; the rerun after the records commit exits 0. The card measured parity on a base without r97 to r99 and the integrate/r43 batch; the combination is covered by this gate, not by a joint measurement. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
+  "workspace_tests": 10562,
+  "provider_tests": 188,
   "python_evidence_validator_tests": 834,
-  "lean_audits": 546,
+  "lean_audits": 551,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7149,6 +7149,7 @@
    "AuditLaterDeclarator.lean",
    "AuditLayoutExtents.lean",
    "AuditLexicalClosureNestedAssignment.lean",
+   "AuditLibcCallbackPremise.lean",
    "AuditLibcReadingPremises.lean",
    "AuditLibcReadingSiteEvidence.lean",
    "AuditLibcurlContractPlugin.lean",
@@ -7163,6 +7164,7 @@
    "AuditLocalCondition.lean",
    "AuditLocalSourceBindings.lean",
    "AuditLocalTypedAtoms.lean",
+   "AuditLogArgumentOrder.lean",
    "AuditLoggerEffects.lean",
    "AuditLogicalAndOperand.lean",
    "AuditLookupRestrictedReuse.lean",
@@ -7219,6 +7221,7 @@
    "AuditNeutralFrameRecursion.lean",
    "AuditNeutralPrefixPreservation.lean",
    "AuditNoBuildScope.lean",
+   "AuditNullConditional.lean",
    "AuditNullDeref.lean",
    "AuditNullDerefGrade.lean",
    "AuditNullJoinDischarge.lean",
@@ -7396,6 +7399,7 @@
    "AuditSlicePermissions.lean",
    "AuditSlotMove.lean",
    "AuditSlotMoveCoActual.lean",
+   "AuditSlotMoveSummary.lean",
    "AuditSocketCellRoute.lean",
    "AuditSocketEventCompose.lean",
    "AuditSocketFootprint.lean",
@@ -7434,6 +7438,7 @@
    "AuditTeardownAdmission.lean",
    "AuditThreadKeyStatic.lean",
    "AuditThreadLocalRead.lean",
+   "AuditThreadSyncRoleBinding.lean",
    "AuditTimeoutTeardown.lean",
    "AuditTrackedSelfInit.lean",
    "AuditTrackedSelfInitDisjointFrame.lean",
@@ -7479,9 +7484,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate not selected (no providers/ change), provider count (187 passed / 1 ignored) carried from the integrate/r89 landing gate",
+  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r97 landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/w46-sds-cat-safe-in-place-realloc/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/rust-side-contract-migration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -9241,13 +9246,6 @@
    "recorded_by": "W43-LIBC-CONTRACTS"
   },
   {
-   "id": "W43-LIBC-CALLBACK-RETAIN",
-   "title": "Callback-invoking (qsort, call_once, pthread_once) and pointer-retaining (pthread_setspecific) libc callees stay undeclared",
-   "why": "Card W43-LIBC-CONTRACTS declined them: a declaration cannot state the effects of the caller-supplied function the call invokes, and pthread_setspecific retains its pointer argument past the call with no owner v1 can name (`resource_stored` needs an owned owner parameter). call_once and pthread_once are each the sole blocker of one function. W37 did declare a sort with a comparator (rd_kafka_topic_partition_list_sort); this card took the stricter reading for libc, recorded rather than resolved. Discharge condition: a decision, with its reasons, on whether a borrowed fnptr parameter may be declared when the callee invokes it, and a retained-pointer mode for pthread_setspecific. AMENDED (LIBC-GAP-DECLARATIONS): pthread_setspecific's retention is declared with C04.14's global holder (libc/threads.qv; rule 12t: a heap or caller pointer is retention-undecided, never Safe), which discharges its half. sigaction (2 pairs on the 046accf6 current run: rd_kafka_new, rd_kafka_background_thread_create) joins this entry: it installs a handler the kernel keeps and invokes asynchronously.",
-   "source": "docs/reports/w43-libc-contracts/README.md, docs/reports/archive/contracts-and-premises/libc-gap-declarations/README.md",
-   "recorded_by": "W43-LIBC-CONTRACTS"
-  },
-  {
    "id": "W43-LIBC-NAME-LIST-HOST-BOUND",
    "title": "The libc placement test's name list is generated from the audited host's glibc and the 185 pinned units, not from a libc specification",
    "why": "Card W43-LIBC-CONTRACTS added `providers/quirin-provider-libc/libc-names.txt` (2,762 names: every identifier followed by `(` at file scope in a libc6-dev or linux-libc-dev header across the pinned units, `scripts/libc_names.py`) and a test in scripts/tests/test_contract_corpus.py that fails when any corpus module or any `.qcore` under providers/ outside the libc crate declares a listed name or a name the libc crate declares. A libc function no pinned unit's headers declare (another libc, a header no unit includes) is not in the list, and QCore test fixtures outside providers/ and the corpus are out of the test's scope by design. Discharge condition: regenerate the list whenever the pinned corpus or audited host changes, or derive it from a specification-level name set (C23 Annex B plus POSIX), and record which.",
@@ -9841,13 +9839,6 @@
    "why": "Measured by card W44-AUDIT-PARALLEL-UNITS (docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md): the pinned arbiter now analyses its 185 units concurrently and falls from 424-590 s at one job to 77-87 s at 16, but librdkafka/rdkafka_admin.c alone takes 46.4 s sequentially (9 % of all unit time; 45.7 s of it in-process analysis, 0.65 s Clang) and 83.9 s at 16 jobs, where it is dispatched first and still finishes last; 16 jobs gain only 10-20 % over 8. Unit-level parallelism cannot shorten one unit. DISCHARGE: analyse the functions of one translation unit concurrently, or reduce that unit's analysis cost, with outputs byte-identical to the sequential run, and remeasure the 16-job wall time with the card's profile_run.py and critical-path instrumentation patch; or record a decision that the arbiter's wall time at this bound is acceptable.",
    "source": "docs/reports/archive/waves-40-47/w44-audit-parallel-units/README.md",
    "recorded_by": "W44-AUDIT-PARALLEL-UNITS"
-  },
-  {
-   "id": "W44-BSEARCH-UNDECLARED",
-   "title": "bsearch is not declared: 13 of the 85 glibc generic selections lower to it, 6 surface as `call to uncontracted function bsearch` leaves in 5 functions (none blocked by it alone)",
-   "why": "Card W44-C11-GENERIC-SELECTION lowers glibc 2.43's __glibc_const_generic selections to their call. Of the 85 in the corpus, 13 are bsearch (librdkafka's rack and ApiVersion lookups). At the card's AFTER baseline the 6 that were `call to uncontracted function _Generic` leaves (ut_populate_internal_topic_metadata, rd_kafka_Node_new_from_brokers x2, rd_kafka_populate_metadata_topic_racks, rd_kafka_topic_assignment_state_rack_search, rd_kafka_partition_internal_find_rack) are exchanged one for one for `call to uncontracted function bsearch`; the other 7 sit in statements refused for other reasons (indirect access, braced initializers). No function is blocked by bsearch alone. bsearch returns a pointer into its `base` argument (parameter 1) or NULL, which resource_return_interior(base, nullable) could state, but it also calls the caller's comparator, a function pointer whose effects a v1 declaration cannot state. Discharge condition: a declaration of bsearch with a stated premise for the comparator (custody-neutral callback, or a callback-effect clause) and matching gateway handling of the function-pointer actual, measured by an arbiter; or acceptance as a measured boundary. RE-MEASURED by CG07-GENERIC-AND-STATEMENT-EXPRESSIONS (base c374de96): 7 `call to uncontracted function `bsearch`` leaves on 6 functions, before and after the card: every corpus bsearch and memchr selection is selection-invariant and read by route 1 as its call, so Clang's selection (route 2) changes none.",
-   "source": "docs/reports/archive/waves-40-47/w44-c11-generic-selection/README.md",
-   "recorded_by": "W44-C11-GENERIC-SELECTION"
   },
   {
    "id": "W44-CLANG-IDENTITY-RECAPTURE",
@@ -12307,13 +12298,6 @@
    "why": "Registered by W43-ABI-ENUM-AND-CONST-PP. `qcore_core::native_library_header` (source.native-library.v1's exported-header level) reads raw headers without Clang, so it cannot take an enumeration's integer type from Clang as rule 12u requires, and its own `pointer_projection` was not widened for `ptr<mut, ptr<const, u8>>` (rule 12v); both refuse there, the fail-closed direction, and no manifest in the repository binds such a symbol. DISCHARGE: the header reader widened for the pointer shape and an enumeration answer from Clang (or a recorded decision that the header level stays narrower), with Lean parity.",
    "source": "docs/reports/archive/waves-40-47/w43-abi-enum-and-const-pp/README.md",
    "recorded_by": "W43-ABI-ENUM-AND-CONST-PP"
-  },
-  {
-   "id": "SLOT-MOVE-SUMMARY-INFERENCE",
-   "title": "No inferred slot-move summary for a body that forwards its slot",
-   "why": "Registered by SLOT-MOVE-AND-INTERIOR-BORROW (gateway rule 12x; corpus 66910c10 686fca16 846/9/3,979 -> 52d14db1 872/9/3,953, base 6cbcc4e9c; system 87/4/357 no row moves; slice 45/1/354/4 Pending, leaves only). A caller's formal slot is passed through only where the body names it solely as whole actuals of declared slot-moving positions; a body that also hands it to an undeclared static helper (format_metric and its append_*/format_* siblings in the cmetrics and ctraces encoders) is refused at every slot-moving call, and the helper gets no slot-move summary. Sizes (artifacts/size-after-corpus.json): format_metric 3 functions alone (14 leaves / 6 functions); slot refusals naming cfl_sds_cat_safe 113 leaves / 23 functions and sds_cat_safe 41 / 5, none alone. DISCHARGE: a W4-validated slot-move summary (a body whose slot formal is mentioned only at slot-moving positions, otherwise defect-free) with Lean parity, measured.",
-   "source": "docs/reports/archive/language-and-tooling/slot-move-and-interior-borrow/README.md",
-   "recorded_by": "SLOT-MOVE-AND-INTERIOR-BORROW"
   },
   {
    "id": "SLOT-MOVE-FIELD-SLOT",
@@ -15358,8 +15342,8 @@
   {
    "id": "OTEL-PROTO-PHASE-B",
    "title": "The OpenTelemetry protocol facts are stated and checked, but no contract carries them and no verdict rests on them",
-   "why": "Card OTEL-PROTO-AUDIT (round 42) stated protobuf-c's unpack facts and the six decoder/encoder obligations O0-O5 as formulas of the new OTP block (22 formulas, guarded_proposition, Lean QCore.OtelProtoObligations) and censused 758 sites in the OTel units (526 guarded, 0 candidates, 232 not determinable), but nothing reads them when deciding a verdict. Phase B options (report section 6): (1, recommended) a new provider crate quirin-provider-fluent-otel-proto on the shipped load path owning the generated *__unpack/__free_unpacked/__init/__pack functions with the WellFormed postcondition as result facts, a plugin-SDK checker as in quirin-provider-libcurl, its pin the protocol identity plus every compiled .pb-c.c/.pb-c.h and protobuf-c.c digest, consumers linking by linkage_contract_v1; (2) a plugin-SDK user crate (no shipped route can rest on it); (3) restating the facts in the cmetrics, ctraces and fluent-bit crates (four authorities). Either way the null model needs a conditional member reading (an element below a tested count, a sub-message under a tested presence, a member under a tested case), an analyzer change with Lean parity. Expected effect, an upper bound: system and slice none; corpus and twelve-home at most 17 null rows and 1 combined row (cmt_encode_opentelemetry_batch.c request_data_point_count) Unknown -> Safe. DISCHARGE: the user's choice, implemented and measured. AMENDED by OTEL-PROTO-PHASE-B1 (USER DECISIONS 2026-11-27 \"New provider crate\", \"Phase it, accept 7\"; option 1, phased): phase B1 is done. The shipped crate quirin-provider-fluent-otel-proto (providers/contract-load-path.json, the corpus index, cycle19-resource-contracts.json and the cmetrics, ctraces and fluent_bit library-provider lists) declares custody contracts for the 78 generated functions the OTel consumer units call (52 __init, 9 __get_packed_size, 9 __pack, 4 __unpack, 4 __free_unpacked) and the 4 protobuf-c runtime entry points (82 declarations, 2 modules written by its scripts/generate.py, which refuses a prototype or body that is not the protoc-c 1.5 shape of its family): __unpack an owned nullable result, __free_unpacked a nullable release, the rest borrowed. Every declaration is pinned (contracts.lock, 82 pinned at 046accf6 and 66910c10) to its generated definition and prototype, so a regenerated file holds it (contract-pin-mismatch, Unknown); protocol-identity.json pins the opentelemetry-proto identity and the 22 compiled generated and runtime files on the vendored v1.10.0 basis. No checker: the shipped load path carries no checker bindings (user decision 2026-11-16). No existing cmetrics, ctraces or fluent-bit declaration rests on the new declarations, so no linkage_contract_v1 link is required and none was added (a link to an unrecorded reliance is refused); a fixture shows an unlinked reliance on a generated release refused. Prediction (docs/reports/otel-proto-phase-b1/PREDICTION.md): the 7 accepted custody rows Unknown -> Safe on corpus and twelve-home, none on system or slice. What remains of this entry is B2+B3, now OTEL-PROTO-NULL-CONDITIONAL-READING. DISCHARGE: that entry's discharge.",
-   "source": "docs/reports/otel-proto-audit/README.md, docs/reports/otel-proto-phase-b1/README.md",
+   "why": "Card OTEL-PROTO-AUDIT (round 42) stated protobuf-c's unpack facts and the six decoder/encoder obligations O0-O5 as formulas of the new OTP block (22 formulas, guarded_proposition, Lean QCore.OtelProtoObligations) and censused 758 sites in the OTel units (526 guarded, 0 candidates, 232 not determinable), but nothing reads them when deciding a verdict. Phase B options (report section 6): (1, recommended) a new provider crate quirin-provider-fluent-otel-proto on the shipped load path owning the generated *__unpack/__free_unpacked/__init/__pack functions with the WellFormed postcondition as result facts, a plugin-SDK checker as in quirin-provider-libcurl, its pin the protocol identity plus every compiled .pb-c.c/.pb-c.h and protobuf-c.c digest, consumers linking by linkage_contract_v1; (2) a plugin-SDK user crate (no shipped route can rest on it); (3) restating the facts in the cmetrics, ctraces and fluent-bit crates (four authorities). Either way the null model needs a conditional member reading (an element below a tested count, a sub-message under a tested presence, a member under a tested case), an analyzer change with Lean parity. Expected effect, an upper bound: system and slice none; corpus and twelve-home at most 17 null rows and 1 combined row (cmt_encode_opentelemetry_batch.c request_data_point_count) Unknown -> Safe. DISCHARGE: the user's choice, implemented and measured. AMENDED by OTEL-PROTO-PHASE-B1 (USER DECISIONS 2026-11-27 \"New provider crate\", \"Phase it, accept 7\"; option 1, phased): phase B1 is done. The shipped crate quirin-provider-fluent-otel-proto (providers/contract-load-path.json, the corpus index, cycle19-resource-contracts.json and the cmetrics, ctraces and fluent_bit library-provider lists) declares custody contracts for the 78 generated functions the OTel consumer units call (52 __init, 9 __get_packed_size, 9 __pack, 4 __unpack, 4 __free_unpacked) and the 4 protobuf-c runtime entry points (82 declarations, 2 modules written by its scripts/generate.py, which refuses a prototype or body that is not the protoc-c 1.5 shape of its family): __unpack an owned nullable result, __free_unpacked a nullable release, the rest borrowed. Every declaration is pinned (contracts.lock, 82 pinned at 046accf6 and 66910c10) to its generated definition and prototype, so a regenerated file holds it (contract-pin-mismatch, Unknown); protocol-identity.json pins the opentelemetry-proto identity and the 22 compiled generated and runtime files on the vendored v1.10.0 basis. No checker: the shipped load path carries no checker bindings (user decision 2026-11-16). No existing cmetrics, ctraces or fluent-bit declaration rests on the new declarations, so no linkage_contract_v1 link is required and none was added (a link to an unrecorded reliance is refused); a fixture shows an unlinked reliance on a generated release refused. Prediction (docs/reports/otel-proto-phase-b1/PREDICTION.md): the 7 accepted custody rows Unknown -> Safe on corpus and twelve-home, none on system or slice. What remains of this entry is B2+B3, now OTEL-PROTO-NULL-CONDITIONAL-READING. DISCHARGE: that entry's discharge. AMENDED by OTEL-PROTO-NULL-CONDITIONAL-READING (round 43): B2+B3 are done. The null property reads the protocol's conditional facts through a well-formed mark from ensures normal wellformed_result() on the four OpenTelemetry unpacks (quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/wellformed.qv, pinned) and through quant wellformed preconditions (gateway rule 93; Lean QCore.NullConditional). Predicted: 13 of the 17 bounded null rows and the combined request_data_point_count row Unknown -> Safe on corpus and twelve-home; clone_array, clone_kvlist (OTEL-NULL-SHORT-CIRCUIT-FORMAL), metric_view_create (a whole-struct store into a protocol record) and metrics_batch_view_destroy (encoder-built views carry no mark) stay Unknown. Nothing of this entry remains open beyond the landing measurement. DISCHARGE: the landing measurement of OTEL-PROTO-NULL-CONDITIONAL-READING.",
+   "source": "docs/reports/otel-proto-audit/README.md, docs/reports/otel-proto-phase-b1/README.md, docs/reports/otel-proto-null-conditional-reading/README.md",
    "recorded_by": "OTEL-PROTO-AUDIT"
   },
   {
@@ -15433,13 +15417,6 @@
    "recorded_by": "OTEL-PROTO-AUDIT"
   },
   {
-   "id": "OTEL-PROTO-NULL-CONDITIONAL-READING",
-   "title": "The null model cannot read the protocol's conditional facts (element below a tested count, sub-message under a tested presence, member under a tested case)",
-   "why": "Phases B2+B3 of OTEL-PROTO-PHASE-B as one analyzer card (USER DECISION 2026-11-27, \"Phase it, accept 7\"). The null walk refines only NULL tests (qcore-c-gateway src/null_deref/walk.rs condition): an integer or case comparison leaves the state not definite, and the protocol facts hold only for messages protobuf-c unpacked (encoders build the same types with NULL slots). The card adds: path state for index < count and case = number facts, with invalidation on writes and loop fixed points; a well-formed mark carried from a new unpack result clause (contract spec, grammar, frontend, Lean) through sub-message, element and selected-member reads; and a quant wellformed precondition inferred for OpenTelemetry-message formals and discharged at each call site, mirroring quant null-deref; each in new role-named modules with small hook points, Lean in QCore.OtelProtoObligations and QCore.NullDeref, placeholder-free. Prediction: the 17 null rows and 1 combined row bounded by OTEL-PROTO-AUDIT (corpus and twelve-home; cmt_decode_opentelemetry.c 11, cmt_encode_opentelemetry_batch.c 4, ctr_decode_opentelemetry.c ctr_span_set_links and span_set_events; combined cmt_encode_opentelemetry_batch.c request_data_point_count), none on system or slice. DISCHARGE: implemented and measured.",
-   "source": "docs/reports/otel-proto-phase-b1/README.md",
-   "recorded_by": "OTEL-PROTO-PHASE-B1"
-  },
-  {
    "id": "FB-CHUNK-LIFECYCLE-OUT-OF-FILE-CALLEES",
    "title": "Chunk-lifecycle rows call 32 callees whose contracts belong to modules outside the lifecycle contract files",
    "why": "Census class (d) of FB-CHUNK-LIFECYCLE-CONTRACTS (base 56584db0b, Fluent Bit 046accf6; docs/reports/fb-chunk-lifecycle-contracts/CENSUS.md section 3): the sb.c and flb_input_chunk.c rows reach, uncontracted, eleven ChunkIO entry points (qcore-provider-chunkio; cio_chunk_get_real_size, cio_chunk_lock and cio_error_get are W45-FB-BACKLOG-CIO-RETURN-CODES', the rest also reach the cio_log callback), flb_time_get (fluent_bit/time.qv, FB-RETRY-LIFECYCLE-CONTRACTS' file), flb_hash_table_get/del_ptr (hash_table_publication.qv), flb_routes_mask_clear_bit (routes_mask.qv), and core subsystems with no contract module yet: flb_metrics_sum, flb_mp_count(_log_records), flb_mp_validate_{log,metric}_chunk, flb_chunk_trace_{destroy,do_input,pre_output}, flb_ring_buffer_{read,write,mark_flushed}, flb_filter_do, flb_input_log_append_processed, flb_input_rate_update, flb_input_set_context, flb_utils_size_to_bytes and flb_utils_bytes_to_human_readable_size. Each needs its own body reading in its own module (several log or dispatch callbacks, which W46/W47's refusals then govern). DISCHARGE: per callee, a contract in its owning module read from its body, or a recorded reason it cannot be stated; then rerun scripts/census.py.",
@@ -15469,15 +15446,15 @@
   {
    "id": "OTEL-PROTO-PHASE-B1-CALLER-PREDICTION",
    "title": "OTEL-PROTO-PHASE-B1's prediction named only the directly contracted rows, not the rows its contracts made analysable",
-   "why": "Integrator, round 41-42 landing (USER DECISION 2026-11-28 \"Land with record\"): the merged-tree measurement (base 1f672bfca, tip 351ad67c2) matched B1's seven declared Unknown -> Safe rows and moved five more on corpus and twelve-home, every one depending on a B1 opentelemetry__* contract or a new initialize_* summary: cmetrics and ctraces otlp_kvpair_value_initialize and cmetrics render_opentelemetry_context_to_sds Unknown -> Safe; ctraces set_spans and set_scope_spans Unknown -> provisional Unsafe (a leak of the calloc'd array at ctr_encode_opentelemetry.c:876 / :984 when the first initialize_span / initialize_scope_span fails, the cleanup being guarded by index > 0; source reading of the pinned copy, allocation-failure path only; not an upstream report). DISCHARGE: the B2+B3 card's prediction states the callers of every row it moves, and the two provisional Unsafe rows get a native or witness check before any claim beyond this record.",
-   "source": "docs/reports/otel-proto-phase-b1/integration/README.md",
+   "why": "Integrator, round 41-42 landing (USER DECISION 2026-11-28 \"Land with record\"): the merged-tree measurement (base 1f672bfca, tip 351ad67c2) matched B1's seven declared Unknown -> Safe rows and moved five more on corpus and twelve-home, every one depending on a B1 opentelemetry__* contract or a new initialize_* summary: cmetrics and ctraces otlp_kvpair_value_initialize and cmetrics render_opentelemetry_context_to_sds Unknown -> Safe; ctraces set_spans and set_scope_spans Unknown -> provisional Unsafe (a leak of the calloc'd array at ctr_encode_opentelemetry.c:876 / :984 when the first initialize_span / initialize_scope_span fails, the cleanup being guarded by index > 0; source reading of the pinned copy, allocation-failure path only; not an upstream report). DISCHARGE: the B2+B3 card's prediction states the callers of every row it moves, and the two provisional Unsafe rows get a native or witness check before any claim beyond this record. AMENDED by OTEL-PROTO-NULL-CONDITIONAL-READING: the caller part is discharged. Its PREDICTION.md names, for every row it predicts to move, the callers whose rows can move with it and the fate of each (a move, or the candidate that keeps it Unknown), and the Safe rows a new precondition rescopes; a private five-unit probe moved exactly the predicted rows. The witness part (a native or witness check of the two provisional Unsafe custody rows ctraces set_spans and set_scope_spans) stays open; that card changes no custody row. DISCHARGE: that witness check.",
+   "source": "docs/reports/otel-proto-phase-b1/integration/README.md, docs/reports/otel-proto-null-conditional-reading/PREDICTION.md",
    "recorded_by": "OTEL-PROTO-PHASE-B1"
   },
   {
    "id": "FB-MBL-PINNED-BODIES",
    "title": "The mem_buf_limit bound's checked reading runs on segmented reproductions, not the pinned bodies",
-   "why": "Card FB-LEDGER-MEM-BUF-LIMIT-BOUND: route T reads at most 64 paths per function and refuses the flb_warn/flb_info argument lists (FB-LEDGER-LOG-ARGUMENT-ORDER), so the fixtures in crates/qcore-c-gateway/tests/unit/ledger_transition.rs (module mem_buf_limit) read flb_input_chunk_set_limits' memory half, flb_input_chunk_protect and input_chunk_append_raw as three consecutive segments, with the log calls, metrics, tag clean-up and filesystem-only branches dropped and the filter's out-parameters read through declared functions; census.py checks the pinned text's order separately. DISCHARGE: route T (or a region import) reads the pinned functions whole and the path tests run on them unchanged. AMENDED by FB-LEDGER-LOG-ARGUMENT-ORDER (base 431700364, tip 654ffa735): the log calls' flb_input_name arguments no longer stop route T under rule 92's import (import_ledger_functions, with flb_input_name's body from flb_input.c:1143-1150); the log calls stay ordinary opaque calls on their paths, under P-MBL-NO-REENTRY, nothing elided. Over the verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c (SHA-256 75c9e2c2...), flb_input_chunk_protect reads whole (8 paths, protect_vectors row for row) and flb_input_chunk_set_limits now refuses only on the 64-path bound (callback path limit exceeded), pinned by ledger_log_order.rs. REMAINING for this entry: set_limits' path bound and input_chunk_append_raw.",
-   "source": "docs/reports/fb-ledger-mem-buf-limit-bound/README.md, docs/reports/fb-ledger-log-argument-order/README.md",
+   "why": "Card FB-LEDGER-MEM-BUF-LIMIT-BOUND: route T reads at most 64 paths per function and refuses the flb_warn/flb_info argument lists (FB-LEDGER-LOG-ARGUMENT-ORDER), so the fixtures in crates/qcore-c-gateway/tests/unit/ledger_transition.rs (module mem_buf_limit) read flb_input_chunk_set_limits' memory half, flb_input_chunk_protect and input_chunk_append_raw as three consecutive segments, with the log calls, metrics, tag clean-up and filesystem-only branches dropped and the filter's out-parameters read through declared functions; census.py checks the pinned text's order separately. DISCHARGE: route T (or a region import) reads the pinned functions whole and the path tests run on them unchanged. AMENDED by FB-LEDGER-LOG-ARGUMENT-ORDER (base 431700364, tip 654ffa735): the log calls' flb_input_name arguments no longer stop route T under rule 92's import (import_ledger_functions, with flb_input_name's body from flb_input.c:1143-1150); the log calls stay ordinary opaque calls on their paths, under P-MBL-NO-REENTRY, nothing elided. Over the verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c (SHA-256 75c9e2c2...), flb_input_chunk_protect reads whole (8 paths, protect_vectors row for row) and flb_input_chunk_set_limits now refuses only on the 64-path bound (callback path limit exceeded), pinned by ledger_log_order.rs. REMAINING for this entry: set_limits' path bound and input_chunk_append_raw. AMENDED by FB-MBL-PINNED-BODIES' probe (base 431700364; stopped for a user decision): the three pinned bodies are now a verbatim fixture (crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c, checked byte for byte by docs/reports/fb-mbl-pinned-bodies/scripts/pinned_text.py), and the unit tests mem_buf_limit::pinned pin route T's refusals on them: set_limits and protect refuse first on the log calls' unsequenced flb_input_name argument (FB-LEDGER-LOG-ARGUMENT-ORDER); behind it protect reads whole (8 paths, protect_vectors row for row) and set_limits has 525 paths (425 without the log statements) against the 64-path bound. The log calls' ledger effect is not proved nil: no contract states a field frame, and the checked call closure of flb_log_check/flb_log_print/flb_input_name (log_closure.py: 115 functions, no ledger-field write, no chunk/storage/input function) has 8 indirect calls (cmetrics' log_cb, cfl_arena's malloc_fn/free_fn, XXH3's function parameters). REMAINING: the user's choice among sequencing FB-LEDGER-LOG-ARGUMENT-ORDER first (recommended; then a consumer path budget shown exact for set_limits), a function-pointer target census, or a contract frame clause; input_chunk_append_raw is tracked by FB-MBL-APPEND-REGION-IMPORT.",
+   "source": "docs/reports/fb-ledger-mem-buf-limit-bound/README.md, docs/reports/fb-ledger-log-argument-order/README.md, docs/reports/fb-mbl-pinned-bodies/README.md",
    "recorded_by": "FB-LEDGER-MEM-BUF-LIMIT-BOUND"
   },
   {
@@ -15486,6 +15463,118 @@
    "why": "rdkafka_subscription.c rd_kafka_assignment and rd_kafka_subscription store the moved member into *partitions/*topics, then `if (!*partitions && !err) *partitions = rd_kafka_topic_partition_list_new(0);`. Rule 74l refuses the second store (owned result of resource API rd_kafka_topic_partition_list_new stored through *partitions without an out-parameter contract): no summary reads a slot the body itself first wrote, then tested together with a scalar, then re-stored. Measured at base 431700364 on the opt-in current route (docs/reports/out-slot-call-write-fresh-object/evidence/named-rows-base.txt). DISCHARGE: decide whether a slot the body writes on every path and re-stores only where it reads null may publish a W4 Out summary (the re-store owning the fresh list, the first store the moved member), with fixtures and Lean parity, or keep the refusal.",
    "source": "docs/reports/out-slot-call-write-fresh-object/README.md",
    "recorded_by": "OUT-SLOT-CALL-WRITE-FRESH-OBJECT"
+  },
+  {
+   "id": "OTEL-NULL-SHORT-CIRCUIT-FORMAL",
+   "title": "cmetrics clone_array and clone_kvlist dereference their formal inside a short-circuit the null walk cannot decide",
+   "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING: cmt_decode_opentelemetry.c clone_array and clone_kvlist read source->n_values inside the loop condition result == CMT_DECODE_OPENTELEMETRY_SUCCESS && index < source->n_values. result is assigned the constant just before the loop, but the walk reads no integer constant, so a path that skips the dereference stays and quant null-deref #source is not inferred: the formal stays a candidate although the element reads below the count now resolve (two of the audit's seventeen rows). Options: a first-iteration (peeled) reading of a loop whose condition's prefix a constant assignment decides, or an integer-constant fact for locals, either gated so no other row moves without attribution. DISCHARGE: the two rows decided, with their callers predicted, or the reading refused with a reason.",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
+  },
+  {
+   "id": "OTEL-NULL-UNPACKED-NO-WRITE-PREMISE",
+   "title": "The premise that no write reaches an unpacked OpenTelemetry message is listed, not checked across callees",
+   "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93): a fact on a place inside a marked message survives calls and stores, and a mark survives calls, under the listed premise that no write reaches an unpacked message before its release. The analysed body's own stores into a protocol message record (or through a marked value) forget every mark and fact; a callee's stores, a store through an unmarked alias and a write in another unit are not checked. A per-function summary of writes into protocol records (in-unit, transitively) would check the premise for in-unit callees. DISCHARGE: the premise checked for in-unit callees (a callee that may write a protocol record forgets the marks at its call), with the rows it moves predicted, or recorded as a standing premise by a user decision.",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
+  },
+  {
+   "id": "OTEL-NULL-STRING-BYTES-FACTS",
+   "title": "The null walk does not read the OTP block's string and bytes facts",
+   "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING reads only message-typed members (singular, repeated, oneof) of a marked message. The OTEL-PROTO-AUDIT facts otp_string_nonnull (an unpacked string member is never NULL) and otp_bytes_data_iff_length (data is non-NULL exactly when len is positive) are not read, nor proto3 optional has_ flags, so a dereference of a decoded string or bytes data stays a candidate. DISCHARGE: the two facts read through the mark with Lean parity and the rows they move predicted, or refused with a reason.",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
+  },
+  {
+   "id": "LIBC-SIGACTION-ASYNC-HANDLER",
+   "title": "sigaction stays undeclared: its handler is an asynchronous, kernel-held registration no clause states",
+   "why": "Registered by LIBC-CALLBACK-DECLARATIONS (base 1e7b9a0f1; moved from W43-LIBC-CALLBACK-RETAIN). sigaction(sig, act, oldact) installs act->sa_handler (or sa_sigaction), which the kernel keeps past the call and runs asynchronously at any later point of any thread. The handler is a member of *act, not a fnptr parameter, so no resource_callback_invoked or resource_callback_registered clause can name it, and its lifetime and interleaving are unbounded; declaring act borrowed would read the handler benign (rule 10j). Measured on Fluent Bit 046accf6 (opt-in current --monkey-linked): 2 `call to uncontracted function sigaction` leaves, in rd_kafka_new (170 leaves) and rd_kafka_background_thread_create (13), neither blocked by it alone; Fluent Bit's own flb_supervisor.c, Monkey's mk_signals.c and libco's sjlj.c also call it. DISCHARGE: an asynchronous-handler effect class (a handler read through a member store before the call, held by a global holder, its own contract required to be async-signal-safe custody-neutral at every interleaving) with Lean parity and a measurement, or acceptance as a measured boundary.",
+   "source": "docs/reports/libc-callback-declarations/README.md",
+   "recorded_by": "LIBC-CALLBACK-DECLARATIONS"
+  },
+  {
+   "id": "FB-MBL-APPEND-REGION-IMPORT",
+   "title": "input_chunk_append_raw cannot be read whole by route T: expression forms, out-parameter reads and more than 2^20 paths",
+   "why": "Card FB-MBL-PINNED-BODIES' probe of Fluent Bit 046accf6's input_chunk_append_raw (verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c): route T refuses cmt_counter_add's double argument (IntegralToFloating) first, then the character literal passed to memchr, flb_plg_debug's expansion, the filesystem branch's 2048000 * 0.01, binary >= (real_size >= 0), every out-parameter read after its call (dropped_chunks/dropped_bytes, set_down, filtered_data_buffer/filtered_data_size, c_data/c_size), the log arguments, and the path count: with those edited away the body still exceeds 2^20 explicit paths. DISCHARGE: a factored path representation (a region import) for route T, the expression forms and an out-parameter read as a memory read of the local's storage under an admitting consumer, each with its rule text and Lean; then r88's gate, write and finish tests run on the whole body.",
+   "source": "docs/reports/fb-mbl-pinned-bodies/README.md",
+   "recorded_by": "FB-MBL-PINNED-BODIES"
+  },
+  {
+   "id": "RSCM-NONZERO-ARGUMENT-PREMISE",
+   "title": "The bit-count builtins' rule-94 table cannot move to a declaration: no clause states a nonzero-argument site premise",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 6 hits (bit_count_builtins::BUILTINS). MISSING: (1) a site premise `argument P is proved nonzero on the call's path`, narrowing the call sites a declaration applies to as resource_literal_argument does for a literal (C04.5), bound to rule 94's guard reader (decide/decide_entry); (2) a provider owning compiler builtins (they are not libc, rule 10j); (3) a declared operand type for the `l` widths that reads the same on LLP64 (`unsigned long` is 32 bits there). DISCHARGE: the clause and loader table, rule 94 reading the premise from the declaration, QCore.BitCountBuiltins' vectors read from the .qv, parity base vs tip on opt-in current and system. SIZE: medium (one clause, one loader table, one provider module, rule 94's reader switched).",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-VALUE-IDENTITY-BUILTINS",
+   "title": "__builtin_expect's transparency is restated in 11 gateway modules; no clause says a result is an argument's value",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 18 hits in 11 modules (legacy_condition_desugar, legacy_condition_leaf_reads, handoff_branch, member_path_reading, typed_position_shapes, legacy_member_release, list_length_bound, condvar_census, thread_entry_census, null_deref walk/witness). MISSING: a clause `the result is the value of argument P` (custody clauses say nothing of values) read by the condition readers, and a builtins provider. DISCHARGE: the clause, one shared reader replacing the 11 name checks, parity on every route. SIZE: large (11 call sites, several rules: 5b, 5h, 63, the null walk).",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-BYTE-WRITER-CLAUSE",
+   "title": "Five gateway modules keep their own, differing lists of byte-writing callees (memcpy, memset, bzero, ...)",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 56 hits in 7 places (constructed_state::WHOLE_WRITERS, null_deref/scope, callback_member_closure, loop_owner_premises_instance byte_functions, condvar_census and stop_paths memcpy, thread_entry_census memcpy); the lists differ (memccpy, strcpy, read, recv in one only; __builtin___memmove_chk missing from two). MISSING: a clause `the call writes (copies or fills) the bytes argument P points to` (resource_borrowed is custody only; written_set is a bounds slot set) and a provider for the __builtin_*/_chk forms. DISCHARGE: the clause on libc's string.qv/unistd.qv/socket.qv declarations, one reader, each list deleted with parity (a list that was narrower than the declarations must keep its narrowing until its rule is reviewed: moving is not widening). SIZE: large.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-READS-ONLY-CLAUSE",
+   "title": "list_length_bound's READ_ONLY_LIBRARY (strlen, strcmp, memcmp, ...) has no clause to move into",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 7 hits (list_length_bound::READ_ONLY_LIBRARY, a stated premise on the C library). MISSING: a clause `the call reads only its arguments and writes no object`. DISCHARGE: the clause on libc's string.qv declarations, the reader switched, parity on the list-length route and its Lean model (QCore.ListLengthBound). SIZE: small once the clause exists.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-ZERO-FILLED-ALLOCATION",
+   "title": "constructed_state's ZEROING_ALLOCATORS (calloc, rd_calloc) has no result mode to move into",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 2 hits (constructed_state::ZEROING_ALLOCATORS, rule 14e). MISSING: a result mode `a fresh, zero-filled object` (resource_return_owned states custody only). rd_calloc belongs in qcore-provider-librdkafka, calloc in quirin-provider-libc. DISCHARGE: the mode, rule 14e reading it, parity. SIZE: small.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-NO-RETURN-OUTSIDE-CUSTODY",
+   "title": "The null pass and the condvar census keep their own no-return name tables beside resource_no_return()",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 14 hits (null_deref/ast::NO_RETURN_BUILTINS, condvar_census exits). abort, exit and __assert_fail are already declared with resource_no_return() in libc/stdlib.qv. MISSING: (1) the null pass and the census reading resource_no_return() from the environment (the null walk holds env.resource; the census holds no contracts); (2) _exit, _Exit, quick_exit are undeclared, and declaring them widens the custody route (a separate, measured change); (3) longjmp, siglongjmp, pthread_exit are UNDECLARABLE_C_NAMES (a non-local exit is not resource_no_return), and __builtin_trap/__builtin_unreachable need a builtins provider; __assert_rtn is macOS-only. DISCHARGE: the declared part read from the environment with parity; the rest needs its own exit vocabulary. SIZE: medium.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-MUTEX-THREAD-IDENTITY-SYNC",
+   "title": "The condvar census's mutex roles and thread-identity calls have no resource_thread_sync operation",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 12 hits (condvar_census lock/unlock/mutex_destroy/broadcast/mutex_init, stop_paths pthread_self/pthread_equal/pthread_kill/pthread_detach/pthread_attr_setdetachstate). RUST-SIDE-CONTRACT-MIGRATION moved the six roles resource_thread_sync states; these stay in ProgramSyncTables. MISSING: operations for mutex lock/unlock/destroy and broadcast (constraint 27 keeps broadcast refused) and thread-identity facts. DISCHARGE: the operations in pthread_mutex.qv/pthread_sync.qv with providers/contracts.py sync and the lock diff, ThreadSyncRoles extended, census outputs byte-identical. SIZE: medium.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS",
+   "title": "pthread_create's entry argument is named in four census modules; rule 10j's libc callback declarations would state it",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 6 hits (condvar_census, stop_paths, thread_entry_census, quirin-source-analysis condvar_join_census). MISSING: a declaration of pthread_create's callback (queued r97 LIBC-CALLBACK-DECLARATIONS, libc threads.qv, rule 10j). DISCHARGE: after r97, the census reads the spawn primitive's entry from the declaration with parity. SIZE: small after r97.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-COMPILER-BUILTINS-PROVIDER",
+   "title": "No provider owns compiler builtins: atomic forms, the va_list protocol, alloca and object_size are Rust tables",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 73 hits (atomic_source_route::ATOMIC_FORM_TABLE, va_list_protocol, null_deref walk/witness alloca/object_size/constant_p/classify_type). MISSING: a provider crate for compiler builtins (they are neither libc nor a project) and vocabulary for their semantics (atomic form classes and orders, va_start/va_end pairing, a never-null frame allocation). Related: BUILTIN-FRAME-STORAGE, CG26-VA-PROTOCOL-PRECISION, CG28-LEGACY-SYNC-BUILTINS. DISCHARGE: a user decision on the provider, then per-family vocabulary with Lean ties (QCore.AtomicSourceRoute's formTable). SIZE: large.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-DESCRIPTOR-CLOSE-CLAUSE",
+   "title": "Rule 38c reads close(r->CELL) by the callee's name",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 1 hit (legacy_descriptor_cells::statement_step). MISSING: a clause stating that a callee closes the descriptor cell its argument names (G05i states cell protocols, not which callee closes a cell). DISCHARGE: the clause on libc's close declaration, rule 38c reading it, parity. SIZE: small.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-REMAINING-A-AND-D",
+   "title": "Rust-side callee facts that could move now or become data: one class A item and six class D tables",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class A, 1 hit: null_deref::is_errno_location (`__errno_location`, also `__error`, `_errno`, `__errno` unscanned) is nonnull_result() (G05e), but needs a libc null-property module, every null-pass route selection to load it, and changes the proof label (c11-7.5p2-errno -> declared-result) and the consulted set, so it is not a pure move. Class D, 214 hits: Fluent Bit census bindings (38: condvar_census ProgramSyncTables wrappers/allocators/releases, thread_entry_census FLUENT_BIT_HOPS, loop_owner_*, lifecycle_census; a quirin-provider-fluent-bit data file); chunkio LIFECYCLE_API (5; qcore-provider-chunkio); contract_views::REGISTERED_RELATIONS (27; a relation manifest); caller_frame::FRAMES (2; qcore-provider-librdkafka); descriptor_observation call kinds (108; beside library/descriptor_native_observation.qv); the libcurl checker's bindings (34; generated from quirin-provider-libcurl). Each needs a data-file format the loader reads and a design choice of owner. SIZE: A small; D medium per table, about six cards.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

@@ -1,0 +1,56 @@
+lib/cprofiles/src/cprof_encode_text.c	append_escaped_string	buf	1	mixed: cfl_sds_cat ( * buf , "\\\"" ,
+lib/cmetrics/src/cmt_encode_prometheus.c	metric_escape	buf	4	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	metric_banner	buf	13	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	append_metric_value	buf	1	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	add_label	buf	4	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	add_static_labels	buf	2	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	format_metric	buf	9	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	format_histogram_bucket	buf	13	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	format_summary_quantiles	buf	11	passed-through
+lib/cmetrics/src/cmt_encode_prometheus.c	format_metrics	buf	10	passed-through
+lib/cmetrics/src/cmt_encode_text.c	append_kvlist_value	buf	5	mixed: ; append_variant_value ( buf , kvpair ->
+lib/cmetrics/src/cmt_encode_text.c	append_array_value	buf	3	mixed: } append_variant_value ( buf , entry )
+lib/cmetrics/src/cmt_encode_text.c	append_bytes_value	buf	1	passed-through
+lib/cmetrics/src/cmt_encode_text.c	append_variant_value	buf	10	mixed: { append_array_value ( buf , value ->
+lib/cmetrics/src/cmt_encode_text.c	append_metric_exemplars	buf	3	mixed: } append_kvlist_value ( buf , entry ->
+lib/cmetrics/src/cmt_encode_text.c	append_histogram_metric_value	buf	6	passed-through
+lib/cmetrics/src/cmt_encode_text.c	append_summary_metric_value	buf	6	passed-through
+lib/cmetrics/src/cmt_encode_text.c	append_exp_histogram_metric_value	buf	11	passed-through
+lib/cmetrics/src/cmt_encode_text.c	append_metric_value	buf	4	passed-through
+lib/cmetrics/src/cmt_encode_text.c	format_metric	buf	20	mixed: ( cmt , buf , map ,
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_metric_name	buf	1	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_metric_type	buf	1	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	append_metric_value	buf	2	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_context_common	buf	7	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_metric_labels	buf	13	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	append_bucket_metric	buf	2	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_histogram_bucket	buf	28	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	append_quantiles_metric	buf	2	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_summary_metric	buf	26	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_metric_data_points	buf	6	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_metric	buf	4	passed-through
+lib/cmetrics/src/cmt_encode_splunk_hec.c	format_metrics	buf	2	passed-through
+lib/cmetrics/src/cmt_encode_influx.c	append_histogram_metric_value	buf	4	passed-through
+lib/cmetrics/src/cmt_encode_influx.c	append_summary_metric_value	buf	4	passed-through
+lib/cmetrics/src/cmt_encode_influx.c	append_metric_value	buf	5	passed-through
+lib/cmetrics/src/cmt_encode_influx.c	append_string	buf	1	passed-through
+lib/cmetrics/src/cmt_encode_influx.c	format_metric	buf	14	passed-through
+lib/cmetrics/src/cmt_encode_influx.c	format_metrics	buf	2	passed-through
+lib/ctraces/src/ctr_encode_text.c	sds_cat_safe	buf	1	passed-through
+lib/ctraces/src/ctr_encode_text.c	format_string	buf	3	passed-through
+lib/ctraces/src/ctr_encode_text.c	format_int64	buf	1	passed-through
+lib/ctraces/src/ctr_encode_text.c	format_uint64	buf	1	passed-through
+lib/ctraces/src/ctr_encode_text.c	format_double	buf	1	passed-through
+lib/ctraces/src/ctr_encode_text.c	format_bool	buf	2	passed-through
+lib/ctraces/src/ctr_encode_text.c	format_array	buf	10	mixed: { format_array ( buf , v ->
+lib/ctraces/src/ctr_encode_text.c	format_attributes	buf	9	mixed: { format_array ( buf , v ->
+lib/ctraces/src/ctr_encode_text.c	format_event	buf	6	mixed: ; format_attributes ( buf , event ->
+lib/ctraces/src/ctr_encode_text.c	format_span	buf	27	mixed: ; format_attributes ( buf , span ->
+lib/ctraces/src/ctr_encode_text.c	format_spans	buf	1	mixed: ; format_span ( buf , ctx ,
+lib/ctraces/src/ctr_encode_text.c	format_instrumentation_scope	buf	6	mixed: ; format_attributes ( buf , scope ->
+lib/ctraces/src/ctr_encode_text.c	format_resource	buf	3	mixed: ; format_attributes ( buf , resource ->
+lib/ctraces/src/ctr_encode_text.c	format_scope_spans	buf	3	mixed: { format_instrumentation_scope ( buf , scope_span ->
+src/flb_http_client.c	flb_http_encode_basic_auth_value	output_buffer	1	mixed: result ; * output_buffer = NULL ;
+src/flb_http_client.c	flb_http_encode_bearer_auth_value	output_buffer	1	mixed: sds_result ; * output_buffer = NULL ;
+src/flb_http_client_http1.c	compose_request_line	output_buffer	3	mixed: ; } * output_buffer = sds_result ;
+src/flb_http_client_http1.c	compose_header_line	output_buffer	1	passed-through

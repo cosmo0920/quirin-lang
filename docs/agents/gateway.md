@@ -1487,6 +1487,36 @@ decided with no identity refusal; every other unknown binding keeps it.
     call-site observation that names libc functions as a body's calls
     (`path_calls`) stays with the observing crate (`cx_observation_accepted`)
     ([report](../reports/connect-libc-effect-claims/README.md)).
+    LIBC-CALLBACK-DECLARATIONS decides the callback case for a borrowed
+    `fnptr` parameter: a callee that invokes it during the call only, zero or
+    more times, and keeps it nowhere is declared with
+    `resource_callback_invoked` (rule 13u), and that clause is a premise on
+    the call's actual, never a benign reading. It is discharged at a call site
+    only by a directly named function whose contract in force (validated W4
+    summary or declaration) is the identity at every position, so it holds
+    for whatever the callee passes (the interior pointers into `base`, the
+    key); an indirect pointer (`callback-undecided`), a function with no
+    contract in force, including one that keeps, publishes or releases
+    through a static (`callback-uncontracted`), and one with any custody
+    effect (`callback-effectful`) refuse, each naming the premise's failed
+    part. `bsearch` (also `resource_return_interior(base, nullable)`),
+    `qsort` and `pthread_once` (CG22-CALLBACK-REGISTRY-CONTRACT) and
+    `call_once` (this card) are declared so in `quirin-provider-libc`;
+    `call_once`'s at-most-once semantics reads as zero or more invocations
+    during the call, the routine's identity making it immaterial which call,
+    or thread, runs it. W37's `rd_kafka_topic_partition_list_sort` was the
+    opposite: `cmp` borrowed with no invocation clause, the comparator read
+    benign, and rule 13z corrected its callers. **Do not** declare a callback
+    the callee keeps past the call: `sigaction` installs a handler, a member
+    of `*act` and not a parameter, that the kernel keeps and runs
+    asynchronously at any later point of any thread, which no clause states;
+    it stays undeclared (`LIBC-SIGACTION-ASYNC-HANDLER`). `QCore.LibcCallbackPremise`
+    (`discharged_only_by_a_proved_actual`, `an_undischarged_call_is_refused`,
+    `refusal_names_the_actual_class`, `sigaction_is_never_discharged`,
+    `an_interior_use_is_safe_iff_checked_and_live`, `site_vectors_hold`,
+    `interior_vectors_hold`, bound to `SITE_VECTORS` and `INTERIOR_VECTORS`);
+    `tests/cg22_callback_registry/libc_callbacks.rs`
+    ([report](../reports/libc-callback-declarations/README.md)).
 
 <a id="constraint-10k"></a>
 
@@ -2360,6 +2390,28 @@ decided with no identity refusal; every other unknown binding keeps it.
     descendants); the old test stays not discharged. `QCore.CondvarJoin`
     (section `Lifecycle`, rewritten);
     [report](../reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md).
+    Card RUST-SIDE-CONTRACT-MIGRATION (user decision of 2026-11-29: facts
+    about C callees live in reviewed provider declarations, not in Rust)
+    moves the census's six C library roles out of its Rust table: the join,
+    wait, timed wait, signal, condvar initialisation and destruction it reads
+    are bound from the `resource_thread_sync` declarations of
+    `libc/pthread_sync.qv` (`condvar_census::declared_roles`,
+    `ThreadSyncRoles::from_declared`; the census example's required
+    `--thread-sync-module`). Each role binds to the one function whose
+    declaration names its operation, with the condvar or thread at the first
+    argument and a wait's mutex at the second (the positions the census
+    reads). A role that no declaration names, that two functions declare, or
+    whose clause binds other positions refuses the whole binding, and a
+    refused binding gives the census no tables, so it reads nothing. The
+    lock, unlock, broadcast and mutex destruction, the spawn wrappers, the
+    allocators, releases, exits and refusals stay in the program table: no
+    `resource_thread_sync` operation states them. **Do not** fall back to a
+    name table when the declarations are missing, bind a role from a
+    declaration at other argument positions, or widen or narrow a role while
+    moving it. The bound names are those the table held; the census's
+    outputs over `046accf6` are byte-identical before and after.
+    `QCore.ThreadSyncRoleBinding`;
+    [report](../reports/rust-side-contract-migration/README.md).
 
 <a id="constraint-10r"></a>
 
@@ -7386,6 +7438,49 @@ own anchor here.
     `co_actual_trace_vectors_hold`); tests
     `tests/slot_move_interior_borrow/in_place_realloc.rs`;
     [report](../reports/w46-sds-cat-safe-in-place-realloc/README.md).
+    Amended in place by card SLOT-MOVE-SUMMARY-INFERENCE: **a helper that
+    passes a formal slot through publishes its slot move, or nothing.** An
+    undeclared body whose formal is mentioned at least once and only as
+    whole actuals at slot-moving positions (of a declaration, or of a
+    summary published earlier in the unit; a member name after `.` or `->`
+    is not a mention) publishes, before every other inference route, its
+    W4-validated summary (the ordinary route, that formal reading
+    `Borrowed`) as a retaining declaration carrying `resource_slot_moved(s,
+    n)` on the formal, `n` nullable only when every forwarded position is;
+    it is withheld from the function map like a declaration, so callers
+    decide its calls by this rule's table, the alias invalidation and the
+    co-actual refusal above. A body that passes a formal through but does
+    not validate, or lies in a recursive call-graph component (whose members
+    would assume one another unguarded), publishes **no** summary by any
+    route, the recursive routes included: the ordinary summary it published
+    before read the moved slot as a benign borrow, so a caller handing it a
+    literal, a borrowed child, a by-value formal's address or a NULL slot
+    under `nonnull` read `Safe` (pinned by the probe commit). Any other
+    mention of the formal (a read or store of `*s`, a test, an alias, a
+    non-moving call, the slot's object in another actual) means no formal is
+    passed through, and the older routes are unchanged. Rule 13a's
+    structural check is unchanged: it governs declarations, and a summary
+    meets it by construction. The decision is
+    `crates/qcore-c-gateway/src/slot_move_summary.rs` (`forwarded`,
+    `decide`, `SUMMARY_VECTORS`, `AGREEMENT_VECTORS`), the route-G reading
+    `legacy_slot_move_summary.rs` (`infer`); hooks: the derivation loop and
+    the recursive-component gate of `legacy_summary::derive_custody_summaries`,
+    `whole_actual`, `moved_at` and `arrows` in `legacy_slot_move_borrow.rs`.
+    Measured on the opt-in current route (base `1c948fa14`, tip
+    `e4db9711e`): 1,223 / 2 / 3,572 / 7 on both sides, no status move, seven
+    `Unknown` rows changing leaves only (every slot-refused row's helpers are
+    themselves `Unknown` or recursive).
+    `QCore.SlotMoveSummary`
+    (`the_summary_agrees_with_the_declared_clause`: a non-empty run of
+    forwarded moves is the one declared move, failed only when every call
+    failed; `the_helper_keeps_the_slot_and_its_obligation`,
+    `a_summary_needs_every_mention_forwarded`,
+    `a_nullable_summary_needs_every_forward_nullable`,
+    `a_published_move_needs_a_validated_nonrecursive_body`,
+    `no_passed_through_formal_is_ordinary`, `summary_vectors_hold`,
+    `agreement_vectors_hold`); tests
+    `tests/slot_move_interior_borrow/slot_move_summary.rs`;
+    [report](../reports/slot-move-summary-inference/README.md).
 
 <a id="constraint-12y"></a>
 
@@ -15748,6 +15843,49 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `wouldExceed_iff`, `batch_overshoot_bound`, `negative_magnitude`);
     [report](../reports/fb-backlog-accounting/README.md);
     [amendment report](../reports/fb-ledger-log-argument-order/README.md).
+
+<a id="constraint-93"></a>
+
+93. **A protocol message's conditional facts are read only through a
+    well-formed mark.** Card OTEL-PROTO-NULL-CONDITIONAL-READING
+    (`null_deref/conditional.rs`, `null_deref/protocol.rs`,
+    `null_deref/wellformed.rs`; decisions in `qcore_core::null_conditional`).
+    A value is **marked** only as the result of a call whose callee states
+    `ensures normal wellformed_result();` in force (C09.3, G05n; held or
+    unpinned: no mark), as a formal under `quant wellformed #B;` /
+    `quant wellformed #B[#N];`, or as a reading of a marked value: a
+    protoc-c 1.5 singular message member (marked; non-NULL under a presence
+    fact), a repeated message member `F` (an array marked with its count
+    place `n_F`; non-NULL under a positive count or an index below it), an
+    element below a marked array's count (non-NULL and marked; the index an
+    unsigned variable or a signed one the comparison converts to the count's
+    unsigned type) and a oneof message member under a tested case (`if` or
+    `switch` on `O_case`, the number read from the `PREFIX__O__NOT_SET`
+    constant's family; non-NULL and marked). The **facts** (`index < count`,
+    `0 < count`, `case == N`, presence) are recorded only in a walk that can
+    hold a mark; a write to a variable forgets every fact and array mark
+    naming it, a call or memory store forgets every memory fact outside a
+    marked message, a store into a protocol message record (or through a
+    marked value) forgets every memory fact and every mark, a loop head keeps
+    a fact only when its entry and every back edge carry it. A proof resting
+    on a mark lists the premise that the unpack postcondition holds and no
+    write reaches an unpacked message before its release. **Inference:** an
+    OpenTelemetry-message formal (`B` a message pointer, or `T **` paired with
+    the one integer formal bounding or accompanying it) whose mark the walk
+    used is inferred, and kept only when every in-unit call site discharges
+    it (the actual marked; for `[#N]` the count actual reads the mark's count)
+    and the function's address is not taken: the unit is re-walked until no
+    clause is removed (64 walks at most, then none is kept). An undischarged
+    site removes the callee's reliance, so its checks stay as before; a
+    declared clause in force is a caller obligation (a candidate when
+    undischarged, held when the declaration is). An external definition's
+    kept clause is a candidate at every caller in another unit (rule 14v's
+    fold; marks do not travel). **Do not** give a value without a mark any
+    protocol fact, decide a branch from a fact, or keep a fact across a write
+    the premise does not cover. `QCore.NullConditional` (`join_sound`,
+    `writeVariable_sound`, `writeMemory_sound`, `element_reading_sound`,
+    `selected_reading_sound`, `discharged_sound`, `formula_ncr_*`; shared
+    vectors).
 
 <a id="constraint-94"></a>
 

@@ -2728,6 +2728,24 @@ pub const RENDERED_VALUE_SORTS: &[(&str, &str)] = &[
         "otp_identity",
         "a protocol identity: an opentelemetry-proto commit and every `.proto` file's sha256",
     ),
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (the NCR block): the sorts of
+    // the null walk's conditional reading, prefixed `ncr_`.
+    (
+        "ncr_value",
+        "a pointer value the null walk reads (a variable's value, a member or an element read)",
+    ),
+    (
+        "ncr_place",
+        "a place the null walk keys: a tracked variable, or a member or element path rooted at one",
+    ),
+    (
+        "ncr_fact",
+        "a conditional fact the null walk records on a set of reaching paths",
+    ),
+    (
+        "ncr_call",
+        "a call site and an actual position whose callee states or infers `quant wellformed` there",
+    ),
 ];
 
 /// The G01p sort of a rendered term: a value of a rendered value sort, a
@@ -4685,6 +4703,182 @@ pub const RENDERED_TERMS: &[RenderedTerm] = &[
         sort: RenderedSort::Predicate(&["otp_identity"]),
         meaning: "`#otp_refused(#d)`: a use of the protocol at identity `#d` is refused",
         block: "OTP",
+    },
+    // Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93, the NCR
+    // block): the terms of the null walk's conditional reading.
+    RenderedTerm {
+        name: "ncr_marked",
+        sort: RenderedSort::Predicate(&["ncr_value"]),
+        meaning: "`#ncr_marked(#v)`: `#v` carries the message mark (NULL, or a message protobuf-c unpacked)",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_array_marked",
+        sort: RenderedSort::Predicate(&["ncr_value", "ncr_place"]),
+        meaning: "`#ncr_array_marked(#v,#c)`: `#v` carries the array mark: the element array of a repeated message field of an unpacked message whose count is the place `#c`",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_nonnull",
+        sort: RenderedSort::Predicate(&["ncr_value"]),
+        meaning: "`#ncr_nonnull(#v)`: `#v` is not NULL",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_val",
+        sort: RenderedSort::Function(&["ncr_place"], "integer"),
+        meaning: "`#ncr_val(#k)`: the integer value of the place `#k` (an index, a count, a discriminant)",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_element",
+        sort: RenderedSort::Function(&["ncr_value", "ncr_place"], "ncr_value"),
+        meaning: "`#ncr_element(#v,#i)`: the element of the array `#v` at the index the place `#i` holds",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_at",
+        sort: RenderedSort::Function(&["ncr_place"], "ncr_value"),
+        meaning: "`#ncr_at(#k)`: the pointer value the member place `#k` holds",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_in_marked",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_in_marked(#k)`: `#k` is a member of a value carrying the message mark, read where the value is not NULL",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_singular",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_singular(#k)`: `#k` is a singular message-typed member (protoc-c 1.5 layout)",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_repeated",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_repeated(#k)`: `#k` is a repeated message-typed member with its count member `n_F`",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_member",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_member(#k)`: `#k` is a message-typed member of a oneof whose number the layout reads",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_count_of",
+        sort: RenderedSort::Function(&["ncr_place"], "ncr_place"),
+        meaning: "`#ncr_count_of(#k)`: the count member place `n_F` of the repeated member place `#k`",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_case_of",
+        sort: RenderedSort::Function(&["ncr_place"], "ncr_place"),
+        meaning: "`#ncr_case_of(#k)`: the discriminant place `O_case` of the oneof member place `#k`",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_number",
+        sort: RenderedSort::Function(&["ncr_place"], "integer"),
+        meaning: "`#ncr_number(#k)`: the field number of the oneof member place `#k`",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_present",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_present(#k)`: a presence fact holds of `#k` (a NULL test's non-null arm, kept since)",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_reads",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_reads(#k)`: a conditional reading gives the value read at the member place `#k` a non-null proof or a mark",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_names",
+        sort: RenderedSort::Predicate(&["ncr_fact", "ncr_place"]),
+        meaning: "`#ncr_names(#f,#x)`: the fact `#f` names the variable place `#x` (as a place, a path root or an element index)",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_written",
+        sort: RenderedSort::Predicate(&["ncr_place"]),
+        meaning: "`#ncr_written(#x)`: the variable place `#x` is written on the path",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_kept",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_kept(#f)`: the fact `#f` is still recorded after the step",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_persistent",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_persistent(#f)`: every memory place of `#f` lies inside a value carrying the message mark",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_on_variables",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_on_variables(#f)`: every place of `#f` is a whole variable whose address is not taken",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_memory_write",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_memory_write(#f)`: the step after `#f` is a call or a store naming no protocol message record",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_protocol_write",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_protocol_write(#f)`: the step after `#f` is a store into a protocol message record or through a marked value",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_at_head",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_at_head(#f)`: `#f` is recorded at a loop head's fixed point",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_on_entry",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_on_entry(#f)`: `#f` holds on the loop's entry edge",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_on_back_edge",
+        sort: RenderedSort::Predicate(&["ncr_fact"]),
+        meaning: "`#ncr_on_back_edge(#f)`: `#f` holds on every back edge of the loop",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_requires",
+        sort: RenderedSort::Predicate(&["ncr_call"]),
+        meaning: "`#ncr_requires(#s)`: the callee states or infers `quant wellformed` at the site's position",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_discharges",
+        sort: RenderedSort::Predicate(&["ncr_call"]),
+        meaning: "`#ncr_discharges(#s)`: the actual carries the mark the clause needs (and, for an array, the count actual is the mark's count)",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_relied_on",
+        sort: RenderedSort::Predicate(&["ncr_call"]),
+        meaning: "`#ncr_relied_on(#s)`: the callee's walk may rely on the clause for this site's actual",
+        block: "NCR",
+    },
+    RenderedTerm {
+        name: "ncr_entry_marked",
+        sort: RenderedSort::Predicate(&["ncr_call"]),
+        meaning: "`#ncr_entry_marked(#s)`: the callee's formal carries the clause's mark at entry for this site's actual",
+        block: "NCR",
     },
 ];
 
