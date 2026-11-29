@@ -134,7 +134,55 @@ quirin-source-analysis's three census suites read the provider module, plus
 
 ## Parity (hard invariant 3)
 
-PARITY_PLACEHOLDER
+Base `1c948fa14` against tip `dedab0f43`, each built in release mode from
+its own `git archive` tree ([`scripts/run.sh`](scripts/run.sh); binary
+digests in [`binaries.sha256`](binaries.sha256)), over the prepared Fluent
+Bit `046accf6` inputs. The summary is [`parity.json`](parity.json), written
+by [`scripts/parity.py`](scripts/parity.py).
+
+| route | base | tip | moved rows |
+|---|---|---|---:|
+| condvar census, plain ([`scripts/condvar.sh`](scripts/condvar.sh)) | 1,370,334 B, `710be040…` | identical | n/a |
+| condvar census, with `lib_engine_thread.qv` | 2,492,540 B, `35c15d27…` | identical (after replacing each side tree's path, which the output records as `module`) | n/a |
+| opt-in `current --monkey-linked` | 4,740 rows: Safe 1,205, Unknown 3,526, Pending 2, Unsafe 7 | the same | 0 |
+| fluent-bit-system | 234 rows: Safe 65, Unknown 167, Unsafe 2 | the same | 0 |
+
+This matches the prediction: no route row moves and no Unknown→Safe. The
+base's first opt-in attempt (`run-base/opt-in`) is kept but not used as
+evidence. It named the pre-archive path of `opt_in_providers.py`, selected
+no provider, and the audit refused it (exit 1). The evidence is
+[`scripts/rerun-opt-in.sh`](scripts/rerun-opt-in.sh)'s rerun from the same
+side tree and binary (`opt-in-2`, exit 0). The tip's run took the corrected
+path the first time. Tip `e5b3051bd` adds only a type alias
+(`clippy::type_complexity`) on top of the measured tip. The pinned
+`quirin-audit measure --declared` routes cannot run on this host, so none
+was attempted and nothing is recorded for them.
+
+## Gate
+
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 1c948fa14
+--out private/gate` (full mode, because the diff reaches qcore-c-gateway)
+exited 1 (`private/gate/gate.json`):
+
+- submodules, fmt: 0.
+- rust suite: 0. 728 units, 10,531 passed, 0 failed, 24 ignored.
+- both reevaluation probes: 0.
+- Lean: 0, 548 audits.
+- clippy: 101. The run started before `e5b3051bd` and flagged
+  `type_complexity` in `declared_roles.rs`. Rerun on the committed tip
+  (`private/clippy2.log`), `cargo clippy --all-targets -- -D warnings`
+  exits 0.
+- Python suite: 1, with 834 tests and 2 failures:
+  - `test_report_hygiene` failed because `docs/reports/INDEX.md` was stale
+    after this card's new report directory. I regenerated it with
+    `build_docs_index.py`, and `check_report_hygiene.py` now passes.
+  - `test_build_matrix_sections` reports
+    `dimensions.named_followups 1155 != 1154`. This is a **base failure**:
+    the matrix is unchanged since `1c948fa14`, which already has it. I
+    did not fix it.
+
+The provider gate did not run (no `providers/` change). The LLP64 fixture
+scan over the changed test files exits 0.
 
 ## Hook points (files likely to conflict)
 
