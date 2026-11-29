@@ -37,3 +37,14 @@ system totals stay 124 / 0 / 320 / 4. OB-9 stays Unknown:
 route system
 none
 ```
+
+**Opt-in current (added after the base opt-in run finished, before the tip's
+had).** Base 1,223 / 2 / 3,572 / 7. `sb.c` is not in that selection. The
+reached rows are `flb_input_chunk.c::flb_input_chunk_get_real_size` (static
+and shared, 2 leaves each): its `cio_chunk_get_real_size` leaf (:772)
+clears, and `cio_meta_size` stays. In the ChunkIO home units, `cio_error_get`'s
+own row is Safe at base (`return ch->error_n;`), so its summary agrees with
+the declaration and nothing is withdrawn. `cio_chunk_get_real_size`'s own
+row is Unknown at base (uncontracted `cio_error_reset`, unresolved `ch`), so
+it publishes no summary and the declaration stands as a declared assumption.
+No status move predicted; totals unchanged.
