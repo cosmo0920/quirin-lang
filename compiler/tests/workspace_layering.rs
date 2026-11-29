@@ -109,8 +109,14 @@ const ALLOWED: &[(&str, &[&str])] = &[
             // Card MK-EVENT-DESCRIPTOR-QUANT: the gateway hosts rule 38's
             // cell table.
             "rule-38-descriptor-cells",
+            // Card RUST-SIDE-CONTRACT-MIGRATION phase 2: a dev-dependency
+            // only (`e2e_contracts_are_a_dev_dependency_only`).
+            "qcore-e2e-contracts",
         ],
     ),
+    // Card RUST-SIDE-CONTRACT-MIGRATION phase 2: testing-only data, no
+    // workspace dependency.
+    ("crates/qcore-e2e-contracts", &[]),
     (
         "crates/qcore-verifier-host",
         &["qcore-frontend", "qcore-schemas"],
@@ -330,6 +336,39 @@ fn core_workspace_does_not_depend_on_provider_implementations() {
                 !line.contains("providers/"),
                 "{member} must not reach into the provider workspace: {line}"
             );
+        }
+    }
+}
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: the testing-only contract
+/// crate is never published and is named only in a `[dev-dependencies]`
+/// table, so its facts never reach a production build.
+#[test]
+fn e2e_contracts_are_a_dev_dependency_only() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let own = std::fs::read_to_string(root.join("crates/qcore-e2e-contracts/Cargo.toml")).unwrap();
+    assert!(own.lines().any(|line| line.trim() == "publish = false"));
+    let workspace = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let members: Vec<String> = workspace
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with('"') && line.ends_with("\","))
+        .map(|line| line.trim_matches(['"', ',']).to_owned())
+        .collect();
+    for member in &members {
+        let manifest = std::fs::read_to_string(root.join(member).join("Cargo.toml")).unwrap();
+        let mut table = String::new();
+        for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                table = line.trim_matches(['[', ']']).to_owned();
+                continue;
+            }
+            if line.starts_with("qcore-e2e-contracts") {
+                assert!(
+                    table.split('.').next_back() == Some("dev-dependencies"),
+                    "{member} names qcore-e2e-contracts in [{table}], not [dev-dependencies]"
+                );
+            }
         }
     }
 }

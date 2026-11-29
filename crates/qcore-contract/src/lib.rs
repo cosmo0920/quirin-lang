@@ -47,6 +47,8 @@ pub mod descriptor_contract_binding;
 pub mod descriptor_observation;
 mod extension_compatibility;
 pub mod extern_bridge;
+// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: declared frame effects (rule 48).
+pub mod frame_effects;
 pub mod library_version;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod contract_dependency;

@@ -12293,9 +12293,18 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     loop; `TAG.M` declared; no returns-twice call, inline assembly or block
     literal in the function, no label or outside `case` in the loop. (3)
     **The frame**, composed after the whole unit is read: the loop body and,
-    transitively, every direct callee must be a body the unit defines or a
-    read-only library function of a fixed table (`strlen`, `strcmp`, …);
-    no indirect call; no inline assembly, block literal or atomic expression;
+    transitively, every direct callee must be a body the unit defines, the
+    builtin `__builtin_expect`, or a C library function quirin-provider-libc's
+    literal-fact module `libc/frame_effects.qv` declares with `callee ==
+    "C"; object_writes == 0;` (card RUST-SIDE-CONTRACT-MIGRATION phase 2:
+    the seven names `memcmp`, `strcasecmp`, `strcmp`, `strlen`,
+    `strncasecmp`, `strncmp`, `strnlen` of the former Rust table, moved
+    unchanged; `qcore_contract::frame_effects`, `ReadOnlyLibrary`). The
+    reading is total or refused: a declaration of another name, shape or
+    clause count, a nonzero value, a callee declared twice or an empty
+    module admits no library function (the detail names the refusal), and
+    production binds that module alone (its digest is checked against the
+    crate's `contract-inventory.lock`); no indirect call; no inline assembly, block literal or atomic expression;
     and no assignment, compound assignment, `++` or `--` whose target may
     hold a list link — a record or union object, a `struct mk_list *`/`struct
     cfl_list *` lvalue or a character object, other than a whole non-record
@@ -12308,8 +12317,10 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `head-root-not-stable`, `premise-not-declared`, `opaque-control`,
     `label-in-loop`, `frame-writes-links`, `frame-indirect-call`,
     `frame-callee-undefined`. **Do not** record a bound without a declared
-    premise, read a declared callee frame or a contract as establishing a
-    frame (an uncontracted or external callee refuses), admit an unlink of
+    premise, read a declared callee frame or a contract other than
+    quirin-provider-libc's frame-effect module as establishing a frame (an
+    uncontracted or external callee refuses), read a frame-effect module of
+    any other crate in production, admit an unlink of
     the current node, read the fact into any verdict, or present it as a
     progress, termination of the body, latency or throughput claim. Premises
     stated, not proved (trust boundary 28): each declared premise (the list
@@ -12317,7 +12328,11 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     writes its links during it); Clang's JSON AST is read faithfully; a call
     to a function the unit defines runs that definition (no symbol
     interposition); the program obeys C's effective-type rule (C11 6.5p7);
-    the table's library functions write no object. `QCore.ListLengthBound`
+    each declared frame effect (the library function writes no object but
+    `errno`, C11 7.5p3, an `int`). `QCore.FrameEffectBinding` (`bind_ok`,
+    `a_writing_declaration_refuses`, `admitted_is_declared`,
+    `binding_vectors_hold`, bound to `frame_effects::BINDING_VECTORS`) models
+    the reading. `QCore.ListLengthBound`
     (`a_link_preserving_frame_fixes_the_links`, `cursor_is_the_walk`,
     `safe_cursor_is_the_plain_cursor`, `run_length_bounded`,
     `safe_run_length_bounded`, `the_loop_exits_after_the_length`,

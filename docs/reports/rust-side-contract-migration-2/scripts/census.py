@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""census.py TREE [--out JSON] -- card RUST-SIDE-CONTRACT-MIGRATION's census.
+"""census.py TREE [--out JSON] -- card RUST-SIDE-CONTRACT-MIGRATION's census (phase 1's script; phase 2 changes only the reads-only group text).
 
 Every place a non-test Rust source under crates/*/src states something about
 a named C callee or symbol, found mechanically and classified by hand:
@@ -39,7 +39,7 @@ GROUPS = {
     "B:nonzero-argument-premise": "a site premise `the argument at P is proved nonzero on the call's path` (resource_literal_argument states equality to a literal only) bound to rule 94's guard reader, a provider owning compiler builtins, and an LLP64-stable operand type for the `l` widths",
     "B:value-identity-builtin": "a clause `the result is the value of argument P` (custody clauses say nothing of values) read by the condition readers, and a compiler-builtins provider (__builtin_expect, __builtin_expect_with_probability)",
     "B:byte-writer": "a clause `the call writes (copies or fills) the bytes its argument P points to` (resource_borrowed says custody only; written_set is an integer slot set) and a provider for the __builtin_*/_chk forms",
-    "B:reads-only": "a clause `the call reads only its arguments and writes no object`",
+    "B:reads-only": "a clause `the call reads only its arguments and writes no object` (phase 2 moved the table to quirin-provider-libc libc/frame_effects.qv: 0 hits after it)",
     "B:zero-filled-allocation": "a result mode `a fresh, zero-filled object` (resource_return_owned says custody only)",
     "B:no-return-outside-custody": "the null pass and the condvar census reading resource_no_return() from the environment; non-local exits (longjmp, siglongjmp, pthread_exit) that UNDECLARABLE_C_NAMES forbids and builtins (__builtin_trap, __builtin_unreachable) need their own exit vocabulary; _exit, _Exit, quick_exit are undeclared (declaring them would widen the custody route)",
     "B:mutex-and-thread-identity": "resource_thread_sync operations for mutex lock/unlock/destroy and broadcast, and thread-identity facts (pthread_self, pthread_equal, pthread_kill, pthread_detach, detach-state attributes)",

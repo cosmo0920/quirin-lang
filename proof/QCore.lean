@@ -216,6 +216,7 @@ import QCore.Flow
 import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
 import QCore.FormalBindingEnvironments
+import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
 import QCore.Frontend

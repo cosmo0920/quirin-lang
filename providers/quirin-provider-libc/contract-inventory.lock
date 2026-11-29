@@ -190,6 +190,59 @@
       },
       "sha256": "6801ac67d5a179bcd5fd9cfbddea30110b5d62dcd3d24be8b4cdb28c4f11f1ff"
     },
+    "libc/frame_effects.qv": {
+      "clause_count": 14,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "frame_effect_memcmp",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "frame_effect_strcasecmp",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "frame_effect_strcmp",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "frame_effect_strlen",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "frame_effect_strncasecmp",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "frame_effect_strncmp",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "frame_effect_strnlen",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "2abc6ec313b764da2848b3beec674519e097b6f786e343a96a0bb6ef303d0787"
+    },
     "libc/math.qv": {
       "clause_count": 21,
       "declaration_count": 5,

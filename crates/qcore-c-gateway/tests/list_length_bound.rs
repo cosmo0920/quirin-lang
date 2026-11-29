@@ -461,3 +461,64 @@ fn shape_refusals_are_named() {
     );
     assert_eq!(code, "opaque-control");
 }
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: the end-to-end mechanism. A
+/// frame-effect fact kept in the testing-only crate `qcore-e2e-contracts`
+/// reaches a real rule-48 run (Clang, the loop reader, the frame) when the
+/// test binds it beside quirin-provider-libc's module; production's own
+/// binding (`analyze_loop_measures_c11_with`) never sees it and refuses the
+/// same loop.
+#[test]
+fn a_testing_only_fact_reaches_the_frame_end_to_end() {
+    use qcore_c_gateway::list_length_bound::{LIBC_FRAME_EFFECTS, ReadOnlyLibrary};
+    use qcore_c_gateway::loop_measure::analyze_loop_measures_c11_with_library;
+    if !clang_available() {
+        return;
+    }
+    let source = format!(
+        "{PRELUDE}int {probe}(const char *, __SIZE_TYPE__);\n\
+         int subject(struct config *config) {{\n\
+           int n = 0; struct mk_list *head; struct instance *ins;\n\
+           mk_list_foreach(head, &config->outputs) {{\n\
+             ins = mk_list_entry(head, struct instance, _head);\n\
+             n += {probe}(ins->name, 4);\n\
+           }}\n\
+           return n; }}\n",
+        probe = qcore_e2e_contracts::PROBE_CALLEE
+    );
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let functions = ["subject".to_owned()];
+    let run = |library: Option<&ReadOnlyLibrary>| {
+        let report = match library {
+            Some(library) => analyze_loop_measures_c11_with_library(
+                &unit,
+                &functions,
+                Some(&declared()),
+                library,
+            ),
+            None => analyze_loop_measures_c11_with(&unit, &functions, Some(&declared())),
+        }
+        .unwrap();
+        let mut loops = report.function("subject").unwrap().loops.clone();
+        assert_eq!(loops.len(), 1);
+        loops.remove(0).list_bound.expect("a list outcome")
+    };
+    let e2e =
+        ReadOnlyLibrary::from_modules(&[LIBC_FRAME_EFFECTS, qcore_e2e_contracts::FRAME_EFFECTS]);
+    assert_eq!(e2e.refusal(), None);
+    let bounded = run(Some(&e2e));
+    let bound = bounded.bound.expect("bounded under the testing-only fact");
+    assert_eq!(bound.frame_library, [qcore_e2e_contracts::PROBE_CALLEE]);
+    let production = run(None);
+    assert_eq!(production.refusal, Some("frame-callee-undefined"));
+    assert!(
+        production
+            .detail
+            .as_deref()
+            .is_some_and(|detail| detail.contains(qcore_e2e_contracts::PROBE_CALLEE)),
+        "{production:?}"
+    );
+}

@@ -125,6 +125,7 @@ version = "0.1.0"
 dependencies = [
  "qcore-contract",
  "qcore-core",
+ "qcore-e2e-contracts",
  "qcore-gateway-rule-api",
  "qcore-schemas",
  "rule-32a-caller-frame-hold",
@@ -173,6 +174,10 @@ version = "0.1.0"
 dependencies = [
  "cc",
 ]
+
+[[package]]
+name = "qcore-e2e-contracts"
+version = "0.1.0"
 
 [[package]]
 name = "qcore-frontend"
