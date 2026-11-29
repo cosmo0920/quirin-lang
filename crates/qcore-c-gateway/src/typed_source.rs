@@ -40,6 +40,11 @@ pub mod control;
 // reading of a call's argument list.
 #[path = "typed_source_ordering.rs"]
 pub mod ordering;
+
+// Card FB-MBL-PINNED-BODIES (rule 11l(7)): the path budget as a per-import
+// value, 64 unless a budgeted import asks for more.
+#[path = "typed_source_budget.rs"]
+pub mod budget;
 pub use control::{CONTROL_TABLE, ControlAdmission, ControlFacts};
 
 /// Default declarative acceptance rules used by the legacy typed-path importer.
@@ -1792,7 +1797,7 @@ fn branch_condition(condition: &Expr, path: Path, taken: bool) -> Result<Vec<Pat
                     } else {
                         output.push(left_path);
                     }
-                    if output.len() > MAX_PATHS {
+                    if output.len() > budget::max_paths() {
                         return Err("short-circuit path limit exceeded".into());
                     }
                 }
@@ -1902,7 +1907,7 @@ fn execute(statement: &Stmt, paths: Vec<Path>) -> Result<Vec<Path>, String> {
                     increment,
                 })?;
                 output.push(path);
-                if output.len() > MAX_PATHS {
+                if output.len() > budget::max_paths() {
                     return Err("callback path limit exceeded".into());
                 }
                 continue;
@@ -2000,7 +2005,7 @@ fn execute(statement: &Stmt, paths: Vec<Path>) -> Result<Vec<Path>, String> {
                     }
                 }
                 output.extend(once);
-                if output.len() > MAX_PATHS {
+                if output.len() > budget::max_paths() {
                     return Err("callback path limit exceeded".into());
                 }
                 continue;
@@ -2014,7 +2019,7 @@ fn execute(statement: &Stmt, paths: Vec<Path>) -> Result<Vec<Path>, String> {
                 } else {
                     no_paths
                 });
-                if output.len() > MAX_PATHS {
+                if output.len() > budget::max_paths() {
                     return Err("callback path limit exceeded".into());
                 }
                 continue;
@@ -2028,14 +2033,14 @@ fn execute(statement: &Stmt, paths: Vec<Path>) -> Result<Vec<Path>, String> {
             }
             Stmt::Switch(controlling, items) => {
                 output.extend(control::switch(path, controlling, items)?);
-                if output.len() > MAX_PATHS {
+                if output.len() > budget::max_paths() {
                     return Err("callback path limit exceeded".into());
                 }
                 continue;
             }
             Stmt::Label(_, inner) => {
                 output.extend(execute(inner, vec![path])?);
-                if output.len() > MAX_PATHS {
+                if output.len() > budget::max_paths() {
                     return Err("callback path limit exceeded".into());
                 }
                 continue;
@@ -2044,7 +2049,7 @@ fn execute(statement: &Stmt, paths: Vec<Path>) -> Result<Vec<Path>, String> {
             Stmt::Block(_) => unreachable!(),
         }
         output.push(path);
-        if output.len() > MAX_PATHS {
+        if output.len() > budget::max_paths() {
             return Err("callback path limit exceeded".into());
         }
     }

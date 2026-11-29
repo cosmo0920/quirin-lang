@@ -3825,8 +3825,23 @@ own anchor here.
     its `LocalEnd` is refused on every path, jump or not. The legacy
     admission keeps T's pre-CG09 projection of ended storage, which the
     Monkey callback tests pin; the legacy consumer decides it.
-    (7) **Budgets.** The budgets are unchanged: 64 paths, 512 operations,
-    depth 64 and 2,048 nodes. Exceeding one is Unknown.
+    (7) **Budgets.** The budgets are 64 paths, 512 operations, depth 64 and
+    2,048 nodes. Exceeding one is Unknown. Card FB-MBL-PINNED-BODIES makes
+    the path budget a per-import value (`typed_source_budget.rs`). It is 64
+    for every importer unless a budgeted entry point
+    (`import_source_functions_ordering_getters_budgeted`; rule 92's
+    `import_ledger_functions_budgeted`) asks for more, up to 1,024, for its
+    own import on its own thread. The enumeration stays exact. Route T never
+    truncates or merges a path, and every statement continues every path at
+    least once, so an import that succeeds holds every path, the same list
+    under any larger budget. Past its budget it is still Unknown. The other
+    three budgets are unchanged, and no production import site calls a
+    budgeted entry. Only the rule 92 `mem_buf_limit` tests do, reading
+    `flb_input_chunk_set_limits` whole (525 paths).
+    `QCore.TypedSourcePathBudget` proves `run_exact`, `run_complete`,
+    `run_mono`, `run_exceeded` and `exceeded_never_safe`, and
+    `the_budgets_are_the_lean_ones` binds 64 and 1,024 to it. **Do not**
+    let a budgeted import merge, deduplicate or truncate paths.
     **Consumers.** The Monkey wrapper projection lists the four acyclic forms
     (`MONKEY_WRAPPER_CONTROL`); it certifies nothing. The other 19 production
     import sites keep `ControlAdmission::LEGACY`. **Do not** list a form for a
@@ -15733,7 +15748,10 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     its loop iteration) with the same transitions as the literal-argument
     fixtures; `flb_input_chunk_protect` reads whole and verbatim (8 paths,
     `protect_vectors` row for row), and `flb_input_chunk_set_limits` passes
-    its log arguments and stops at the 64-path bound (FB-MBL-PINNED-BODIES).
+    its log arguments and stops at the default 64-path bound. Under a
+    budgeted import (rule 11l(7)) it reads whole, 525 paths, and the memory
+    half of every path gives `resume_vectors` row for row, with no snapshot
+    or `mem_buf_status` write after it (FB-MBL-PINNED-BODIES).
     **Do not** prove a getter from its name or a contract, admit a getter
     without its body, extend the reading to an operator's operands, or read
     it as a claim about the enclosing call's effect.
