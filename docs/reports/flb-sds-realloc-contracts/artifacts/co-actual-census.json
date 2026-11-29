@@ -1,0 +1,59 @@
+{
+ "calls": 9,
+ "rows": [
+  {
+   "file": "lib/cfl/tests/sds.c",
+   "line": 133,
+   "callee": "cfl_sds_cat",
+   "call": "cfl_sds_cat(s, s, cfl_sds_len(s))"
+  },
+  {
+   "file": "lib/cfl/tests/sds.c",
+   "line": 151,
+   "callee": "cfl_sds_cat",
+   "call": "cfl_sds_cat(s, s + 4, 4)"
+  },
+  {
+   "file": "lib/cfl/tests/sds.c",
+   "line": 170,
+   "callee": "cfl_sds_cat",
+   "call": "cfl_sds_cat(s, s + 4, 2)"
+  },
+  {
+   "file": "lib/cfl/tests/sds.c",
+   "line": 188,
+   "callee": "cfl_sds_cat",
+   "call": "cfl_sds_cat(s, s + 5, 2)"
+  },
+  {
+   "file": "lib/cfl/tests/sds.c",
+   "line": 200,
+   "callee": "cfl_sds_cat",
+   "call": "cfl_sds_cat(s, s + cfl_sds_alloc(s), 1)"
+  },
+  {
+   "file": "plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c",
+   "line": 770,
+   "callee": "flb_sds_increase",
+   "call": "flb_sds_increase(bulk_response, len + 27 - flb_sds_alloc(bulk_response))"
+  },
+  {
+   "file": "plugins/out_datadog/datadog.c",
+   "line": 188,
+   "callee": "flb_sds_increase",
+   "call": "flb_sds_increase(remapped_tags, byte_cnt - flb_sds_len(remapped_tags))"
+  },
+  {
+   "file": "src/flb_sds.c",
+   "line": 341,
+   "callee": "flb_sds_increase",
+   "call": "flb_sds_increase(s, len - flb_sds_avail(s))"
+  },
+  {
+   "file": "src/flb_sds.c",
+   "line": 358,
+   "callee": "flb_sds_increase",
+   "call": "flb_sds_increase(s, size - flb_sds_avail(s) + 1)"
+  }
+ ]
+}

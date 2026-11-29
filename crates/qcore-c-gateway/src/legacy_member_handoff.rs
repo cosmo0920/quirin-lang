@@ -637,6 +637,7 @@ fn consumption(name: &str) -> LegacyInstruction {
         container: None,
         retention: None,
         scalar_actuals: Vec::new(),
+        reallocation_reads: Vec::new(),
     }
 }
 

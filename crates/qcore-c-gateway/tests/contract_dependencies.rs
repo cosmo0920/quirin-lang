@@ -124,6 +124,7 @@ fn call(callee: &str) -> LegacyCfgNode {
             container: None,
             retention: None,
             scalar_actuals: Vec::new(),
+            reallocation_reads: Vec::new(),
         },
         successors: Vec::new(),
         line: 1,

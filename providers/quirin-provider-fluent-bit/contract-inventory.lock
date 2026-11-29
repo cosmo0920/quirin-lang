@@ -1202,6 +1202,217 @@
       "premises": {},
       "sha256": "34dd56381d51f5a43eb87d0a2a5053f2f26181e3cccfe5756afedbfcc7294823"
     },
+    "fluent_bit/sds_lifetime.qv": {
+      "clause_count": 61,
+      "declaration_count": 15,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_sds_len",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sds_is_empty",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_sds_len_set",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sds_alloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sds_avail",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_sds_cmp",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_sds_casecmp",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sds_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sds_create_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sds_trim",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_sds_increase",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": false
+                }
+              },
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_sds_cat",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": false
+                }
+              },
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_sds_copy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": false
+                }
+              },
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_sds_cat_safe",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_sds_snprintf",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "b24a080d754bc82b612a2d8555fb075f230c99774e704db40381d220d89b6dc2"
+    },
     "fluent_bit/storage_backlog.qv": {
       "clause_count": 86,
       "declaration_count": 12,
@@ -1717,6 +1928,7 @@
     "fluent_bit/resource_string.qv",
     "fluent_bit/retry_lifecycle.qv",
     "fluent_bit/routes_mask.qv",
+    "fluent_bit/sds_lifetime.qv",
     "fluent_bit/storage_backlog.qv",
     "fluent_bit/task_route_queries.qv",
     "fluent_bit/task_users.qv",

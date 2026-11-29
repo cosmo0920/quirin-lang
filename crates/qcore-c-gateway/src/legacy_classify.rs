@@ -1906,7 +1906,21 @@ impl Parser<'_> {
                     &arguments,
                     &nested,
                 );
+                // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating
+                // call's other actuals, read at transfer; unread, refused.
+                let Some(reallocation_reads) =
+                    crate::realloc_co_actual::reads(raw_arguments.as_deref(), &contract)
+                else {
+                    return LegacyInstruction::Unknown {
+                        description: format!(
+                            "call to `{function}`: {}: the actuals are not read",
+                            crate::realloc_co_actual::CO_ACTUAL
+                        ),
+                        writes: self.refused_writes(&texts),
+                    };
+                };
                 return LegacyInstruction::ContractCall {
+                    reallocation_reads,
                     scalar_actuals,
                     container,
                     retention: None,

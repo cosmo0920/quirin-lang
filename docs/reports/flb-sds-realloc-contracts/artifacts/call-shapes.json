@@ -1,0 +1,61 @@
+{
+ "flb_sds_cat": {
+  "actuals=3 used": 270
+ },
+ "flb_sds_cat_esc": {
+  "actuals=5 used": 1
+ },
+ "flb_sds_cat_safe": {
+  "actuals=3 discarded": 145,
+  "actuals=3 used": 66
+ },
+ "flb_sds_cat_utf8": {
+  "actuals=3 used": 2
+ },
+ "flb_sds_copy": {
+  "actuals=3 used": 24
+ },
+ "flb_sds_create": {
+  "actuals=1 discarded": 3,
+  "actuals=1 used": 404
+ },
+ "flb_sds_create_size": {
+  "actuals=1 used": 312
+ },
+ "flb_sds_increase": {
+  "actuals=2 used": 9
+ },
+ "flb_sds_printf": {
+  "actuals=11 used": 1,
+  "actuals=2 discarded": 23,
+  "actuals=2 used": 11,
+  "actuals=3 discarded": 67,
+  "actuals=3 used": 89,
+  "actuals=4 discarded": 6,
+  "actuals=4 used": 52,
+  "actuals=5 discarded": 1,
+  "actuals=5 used": 23,
+  "actuals=6 discarded": 2,
+  "actuals=6 used": 2,
+  "actuals=7 discarded": 4,
+  "actuals=7 used": 1,
+  "actuals=8 discarded": 1,
+  "actuals=8 used": 8
+ },
+ "flb_sds_snprintf": {
+  "actuals=13 discarded": 1,
+  "actuals=4 discarded": 6,
+  "actuals=4 used": 4,
+  "actuals=5 discarded": 6,
+  "actuals=5 used": 12,
+  "actuals=6 discarded": 2,
+  "actuals=6 used": 11,
+  "actuals=7 used": 4,
+  "actuals=8 discarded": 1,
+  "actuals=9 discarded": 1
+ },
+ "flb_sds_trim": {
+  "actuals=1 discarded": 20,
+  "actuals=1 used": 10
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "status": {
+  "Safe": 124,
+  "Unknown": 320,
+  "Unsafe": 4
+ },
+ "callees": {
+  "flb_sds_create": {
+   "leaves": 2,
+   "rows": 2,
+   "alone": 0
+  },
+  "flb_sds_create_size": {
+   "leaves": 2,
+   "rows": 2,
+   "alone": 0
+  },
+  "flb_sds_len_set": {
+   "leaves": 2,
+   "rows": 2,
+   "alone": 0
+  }
+ },
+ "rows_blocked_only_by_flb_sds": 0,
+ "rule109_rows": []
+}

@@ -40,6 +40,10 @@ mod in_place_realloc;
 // slot movers (rule 12x amended).
 #[path = "slot_move_interior_borrow/slot_move_summary.rs"]
 mod slot_move_summary;
+// Card FLB-SDS-REALLOC-CONTRACTS: the production `flb_sds` declarations
+// against Fluent Bit's call shapes (rule 12x and the reallocated result).
+#[path = "slot_move_interior_borrow/flb_sds_contracts.rs"]
+mod flb_sds_contracts;
 
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;

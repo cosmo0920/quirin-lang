@@ -1,0 +1,39 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FLB-SDS-REALLOC-CONTRACTS",
+ "base": "1c948fa14",
+ "measured_tip": "fb5e7267f",
+ "profiles": [],
+ "increment_paragraph": "**FLB-SDS-REALLOC-CONTRACTS** (USER DECISION 2026-11-29 \"we must write down sds realloc contracts for SDS\"; gateway rule 109, contract specification C04.3 amended, Lean `QCore.ReallocCoActual`; [report](../../reports/flb-sds-realloc-contracts/README.md)). quirin-provider-fluent-bit `fluent_bit/sds_lifetime.qv` declares fifteen of Fluent Bit's own `flb_sds` functions, each read off its 046accf6 body (byte-identical at 66910c10): `flb_sds_increase`, `flb_sds_cat` and `flb_sds_copy` as reallocations through the result (`resource_owned(s, nonnull)` + `resource_return_reallocated(s, nullable)`), `flb_sds_cat_safe` and `flb_sds_snprintf` as slot moves (`nonnull`, `int` result none, snprintf without its tail), the two constructors owned, `flb_sds_trim` and the seven header helpers borrowed; `nonnull` because, unlike cfl's, none of these bodies tests its string. `flb_sds_cat_esc` (a later growth may fail after an earlier one consumed `s`), `flb_sds_printf` and `flb_sds_cat_utf8` (a pointer result equal to the slot's pointee, bound by covered calls, which the none reading would admit after the slot's release) stay undeclared. The fixtures found `flb_sds_cat(s, s, n)` and `old = s; flb_sds_cat(s, old, n)` Safe though the callee reads its source after growing; rule 109 refuses a reallocating call whose other actual names the reallocated object (`reallocation-co-actual`, `Unknown`), outside a `sizeof` operand and member names, only ever adding a refusal. Pinned at 046accf6 (66910c10 not on this host). Measured base `1c948fa14` against tip `fb5e7267f` (the module selected in `cycle19-resource-contracts.json`): opt-in current 1,223 / 2 / 3,572 / 7 on both sides, no changed row; fluent-bit-system 124 / 0 / 320 / 4 → 126 / 0 / 318 / 4, `flb_output_net_default` Unknown → Safe in both `flb_output.c` units (the `flb_sds_create` result handed to a NULL member of the caller's `ins`; unpredicted), four rows losing their `flb_sds` leaves and staying Unknown; no rule 109 refusal on either route. Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FLB-SDS-CAT-ESC-CONSUMED-FAILURE",
+   "operation": "register",
+   "title": "flb_sds_cat_esc may fail after consuming its string, which no v1 form states",
+   "text": "Registered by FLB-SDS-REALLOC-CONTRACTS. flb_sds_cat_esc(s, str, len, esc, esc_size) (src/flb_sds.c:216-257 at 046accf6, identical at 66910c10) grows s once before its loop (:226-232) and again inside it (:236-243); a failure of a later growth returns NULL after an earlier one may already have moved s, so the caller's s is gone and the current buffer is leaked. resource_return_reallocated requires every NULL return to leave s, and no v1 form states consumed-on-some-NULL-returns, so the function is undeclared (1 audited call, plugins/out_syslog/syslog.c:653, not on a measured route). DISCHARGE: an upstream body that keeps s on every failure (then the reallocated reading), or a vocabulary item for a failure that may consume, with loader, gateway and Lean parity.",
+   "source": "docs/reports/flb-sds-realloc-contracts/README.md",
+   "recorded_by": "FLB-SDS-REALLOC-CONTRACTS"
+  },
+  {
+   "id": "REALLOC-CO-ACTUAL-TOLERANT-CALLEES",
+   "operation": "register",
+   "title": "Rule 109 refuses a reallocating call naming the old object even where the callee tolerates it",
+   "text": "Registered by FLB-SDS-REALLOC-CONTRACTS. Gateway rule 109 refuses every call to a resource_return_reallocated declaration whose other actual names the reallocated object, because the declaration does not say whether the callee reads it before or after freeing. Some callees tolerate it (cfl_sds_cat checks for a source inside the old object at 046accf6), and scalar positions read before the call (flb_sds_increase(s, n - flb_sds_alloc(s))) cannot alias. Size: 0 measured rows on the opt-in current and system routes; the lexical census finds 9 such calls in the prepared tree, none in an analysed unit. DISCHARGE: a declared clause stating the order (or that scalar positions are values), read by the loader and rule 109, with Lean parity, then re-measured.",
+   "source": "docs/reports/flb-sds-realloc-contracts/README.md",
+   "recorded_by": "FLB-SDS-REALLOC-CONTRACTS"
+  },
+  {
+   "id": "CFL-SDS-PRINTF-SLOT-MOVE-FORMS",
+   "operation": "amend",
+   "text": "Amended by FLB-SDS-REALLOC-CONTRACTS: Fluent Bit's flb_sds_printf (src/flb_sds.c:328-379) and flb_sds_cat_utf8 (:283-326) are the same shape (a slot move whose result is *sds or NULL) and are left undeclared, because covered calls bind the result (five two-actual flb_sds_printf calls on locals, both flb_sds_cat_utf8 calls); flb_sds_snprintf (int result) is declared as a slot move without its tail, so the arity gate refuses all of its audited calls. The card's fixture a_slot_result_read_as_none_is_not_exact_for_a_bound_result measures the hazard of the none reading: a bound result read after the slot's release is Safe, and one handed back is accused of the slot's leak. So cfl_sds_printf's declaration is sound only while no covered call binds its result, a property of today's calls rather than a mechanism; the discharge should also make the gateway refuse a bound pointer result of a slot mover read as none.",
+   "source": "docs/reports/flb-sds-realloc-contracts/README.md"
+  },
+  {
+   "id": "SLOT-MOVE-RETURN-CODE-SPLIT",
+   "operation": "amend",
+   "text": "Amended by FLB-SDS-REALLOC-CONTRACTS: flb_sds_cat_safe and flb_sds_snprintf are declared slot movers that return a code (int), but each keeps one owned object in the slot on both classes, so neither needs the split; the measured size of members needing it stays 0.",
+   "source": "docs/reports/flb-sds-realloc-contracts/README.md"
+  }
+ ]
+}

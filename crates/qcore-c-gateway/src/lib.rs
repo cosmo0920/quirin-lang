@@ -147,6 +147,9 @@ pub mod slot_move_co_actual;
 // of a helper forwarding its slot formal; the G reading is
 // `legacy_slot_move_summary.rs`.
 pub mod slot_move_summary;
+// Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
+// actual names the reallocated object is refused.
+pub mod realloc_co_actual;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;
