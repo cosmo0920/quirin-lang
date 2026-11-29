@@ -40,10 +40,9 @@ module contract;
 // pin cannot be recorded without taking another one out of force.
 // `src/flb_config.c`'s conditional groups do not balance, so `quirin-audit
 // pin` digests a definition there to the end of the file and finds no later
-// site; a site at line 777 hides `flb_config_set_property`'s (line 855,
-// pinned in `input_instance.qv`) exactly as that one already hides
-// `flb_config_set_program_name`'s. Follow-up
-// C-IDENTITY-UNBALANCED-FILE-LATER-SITES (the card report, §3).
+// site; a site at line 777 hid `flb_config_set_property`'s (line 855,
+// pinned in `input_instance.qv`) and took that pin out of force. Follow-up
+// C-IDENTITY-SITES-AFTER-UNBALANCED-BODY (the card report, §3).
 //
 // NOT stated anywhere here: parse results, ranges, overflow, locale, the
 // clock, the random bytes, or whether a string argument is terminated. These

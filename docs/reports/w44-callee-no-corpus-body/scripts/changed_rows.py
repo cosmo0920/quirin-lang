@@ -11,11 +11,15 @@ import sys
 def rows(path):
     data = json.load(open(path))
     out = {}
+    units = collections.Counter()
     for unit in data["units"]:
+        # W44-CALLEE-NO-CORPUS-BODY: a second unit of the same file is FILE#2.
+        units[unit["file"]] += 1
+        file = unit["file"] if units[unit["file"]] == 1 else f'{unit["file"]}#{units[unit["file"]]}'
         seen = collections.Counter()
         for function in unit.get("functions", []):
             seen[function["function"]] += 1
-            key = (unit["file"], function["function"], seen[function["function"]])
+            key = (file, function["function"], seen[function["function"]])
             out[key] = (
                 function["status"],
                 collections.Counter(

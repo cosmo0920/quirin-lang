@@ -1,0 +1,47 @@
+lib/cmetrics/src/cmt_decode_statsd.c statsd_process_line Unknown -> Unknown
+   - 5944 call to uncontracted function `atof` in branch condition
+   - 5948 indirect memory access is outside the resource projection
+lib/librdkafka-2.15.0/src/rdkafka_broker.c rd_kafka_brokers_broadcast_state_change Unknown -> Unknown
+   - 21618 call to uncontracted function `cnd_broadcast`
+lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c rd_kafka_metadata_cache_propagate_changes Unknown -> Unknown
+   - 20621 call to uncontracted function `cnd_broadcast`
+lib/librdkafka-2.15.0/src/rdkafka_ssl.c rd_kafka_transport_ssl_set_endpoint_id Unknown -> Unknown
+   - 20460 call to uncontracted function `strspn` in branch condition
+   + 20460 unmodeled call, aggregate or indirect access in branch condition
+lib/librdkafka-2.15.0/src/rdkafka_telemetry.c rd_kafka_telemetry_set_terminated Unknown -> Unknown
+   - 20746 call to uncontracted function `cnd_signal`
+lib/librdkafka-2.15.0/src/rdkafka_timer.c rd_kafka_timer_schedule_next Unknown -> Unknown
+   - 19587 call to uncontracted function `cnd_signal`
+lib/librdkafka-2.15.0/src/rdkafka_timer.c rd_kafka_timers_interrupt Unknown -> Safe
+   - 19699 call to uncontracted function `cnd_signal`
+lib/monkey/mk_core/mk_rconf.c mk_rconf_read Unknown -> Unknown
+   - 1960 call to uncontracted function `fgets` in loop condition
+   - 1969 call to uncontracted function `feof` in branch condition
+   - 1983 call to uncontracted function `strncasecmp` in branch condition
+lib/monkey/mk_core/mk_utils.c mk_print Unknown -> Unknown
+   - 2569 call to uncontracted function `isatty` in branch condition
+lib/monkey/mk_core/mk_utils.c mk_utils_set_daemon Unknown -> Unknown
+   - 2656 call to uncontracted function `chdir` in branch condition
+lib/monkey/mk_server/mk_http.c mk_http_range_parse Unknown -> Unknown
+   - 5874 unmodeled call, aggregate or indirect access in branch condition
+   - 5884 unresolved resource identity `sh`
+lib/monkey/mk_server/mk_user.c mk_user_set_uidgid Unknown -> Unknown
+   - 5567 unmodeled call, aggregate or indirect access in branch condition
+   - 5570 unmodeled call, aggregate or indirect access in branch condition
+lib/monkey/mk_server/mk_user.c mk_user_undo_uidgid Unknown -> Safe
+   - 5581 call to uncontracted function `setegid` in branch condition
+   - 5584 call to uncontracted function `seteuid` in branch condition
+lib/monkey/mk_server/mk_utils.c mk_utils_gmt2utime Unknown -> Safe
+   - 5479 call to uncontracted function `strptime` in branch condition
+lib/monkey/tls/tls_openssl.c mk_tls_send_file Unknown -> Unknown
+   - 12823 call to uncontracted function `tls_pread`
+lib/monkey/tls/tls_openssl.c tls_pread Unknown -> Safe
+   - 12427 call to uncontracted function `pread`
+src/flb_input_chunk.c generate_chunk_name Unknown -> Unknown
+   - 18204 call to uncontracted function `flb_time_get`
+src/flb_input_chunk.c get_input_chunk_record_count Unknown -> Unknown
+   - 18034 call to uncontracted function `flb_mp_count`
+src/flb_input_chunk.c#2 generate_chunk_name Unknown -> Unknown
+   - 18204 call to uncontracted function `flb_time_get`
+src/flb_input_chunk.c#2 get_input_chunk_record_count Unknown -> Unknown
+   - 18034 call to uncontracted function `flb_mp_count`

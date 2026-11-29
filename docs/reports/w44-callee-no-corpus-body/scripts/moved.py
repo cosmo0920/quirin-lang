@@ -12,11 +12,17 @@ import sys
 def rows(path):
     data = json.load(open(path))
     out = {}
+    units = collections.Counter()
     for unit in data["units"]:
+        # W44-CALLEE-NO-CORPUS-BODY: a file analysed in two units (the system
+        # route's static and shared builds) keys its second unit as FILE#2,
+        # so one unit's rows never overwrite the other's.
+        units[unit["file"]] += 1
+        file = unit["file"] if units[unit["file"]] == 1 else f'{unit["file"]}#{units[unit["file"]]}'
         seen = collections.Counter()
         for function in unit["functions"]:
             seen[function["function"]] += 1
-            out[(unit["file"], function["function"], seen[function["function"]])] = function
+            out[(file, function["function"], seen[function["function"]])] = function
     return out
 
 

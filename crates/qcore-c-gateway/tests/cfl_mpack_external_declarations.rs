@@ -59,6 +59,8 @@ const SECTION: &str = "// # Card CFL-MPACK-EXTERNAL-DECLARATIONS";
 
 /// The upstream prototypes, as `cfl_*.h` and `mpack.h` spell them at the
 /// audited revisions (the gateway compares each declaration against them).
+// The three `mpack_*_t` enumeration positions are expected withdrawn on
+// Windows (`ENUM_CONTRACTED` branches on cfg!(windows)): llp64-scan: allow
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 typedef unsigned int uint32_t;
