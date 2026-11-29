@@ -20,8 +20,15 @@
 //!
 //! ```text
 //! cargo run -p quirin-source-analysis --example condvar_join_census -- \
+//!     --thread-sync-module=providers/quirin-provider-libc/contracts/libc/pthread_sync.qv \
 //!     SOURCE_ROOT OVERRIDE_TEST|- PATH...
 //! ```
+//!
+//! Card RUST-SIDE-CONTRACT-MIGRATION: `--thread-sync-module=PATH` is
+//! required. The C library's join, wait, timed wait, signal, condvar
+//! initialisation and destruction are read from that module's
+//! `resource_thread_sync` declarations; without it, or when it does not bind
+//! every role, the census reads nothing and exits 2.
 //!
 //! Each `PATH` is a file or directory under `SOURCE_ROOT`; directories are read
 //! recursively for `.c` and `.h` files, in sorted order, and `!PATH` excludes
@@ -38,7 +45,7 @@ use qcore_c_gateway::thread_entry_census::CensusFile;
 use qcore_contract::contract_loader::lifecycle_obligations;
 use qcore_core::condvar_join::{DescendantEvidence, JoinEvidence, SyncVerdict, join_succeeds};
 use qcore_core::paired_lifecycle::ClauseStatus;
-use quirin_source_analysis::condvar_join_census::{FLUENT_BIT_SYNC, census, census_with_lifecycle};
+use quirin_source_analysis::condvar_join_census::{census, census_with_lifecycle, fluent_bit_sync};
 use quirin_source_analysis::lifecycle_census::{
     FLUENT_BIT_LIFECYCLE_CREATORS, LifecycleCensus, governing_at,
 };
@@ -94,12 +101,32 @@ fn main() {
             None => true,
         },
     );
-    let [root, test, paths @ ..] = arguments.as_slice() else {
+    let mut thread_sync_module: Option<String> = None;
+    arguments.retain(
+        |argument| match argument.strip_prefix("--thread-sync-module=") {
+            Some(path) => {
+                thread_sync_module = Some(path.to_owned());
+                false
+            }
+            None => true,
+        },
+    );
+    let ([root, test, paths @ ..], Some(thread_sync_module)) =
+        (arguments.as_slice(), thread_sync_module)
+    else {
         eprintln!(
-            "usage: condvar_join_census [--lifecycle-module=MODULE] SOURCE_ROOT OVERRIDE_TEST|- \
-             PATH..."
+            "usage: condvar_join_census --thread-sync-module=MODULE [--lifecycle-module=MODULE] \
+             SOURCE_ROOT OVERRIDE_TEST|- PATH..."
         );
         std::process::exit(2);
+    };
+    let sync_text = fs::read_to_string(&thread_sync_module).expect("thread-sync contract module");
+    let sync = match fluent_bit_sync(&thread_sync_module, &sync_text) {
+        Ok(sync) => sync,
+        Err(refusal) => {
+            eprintln!("condvar_join_census: the thread-sync roles are not bound: {refusal}");
+            std::process::exit(2);
+        }
     };
     let root = PathBuf::from(root);
     let mut relative = Vec::new();
@@ -133,12 +160,12 @@ fn main() {
             census_with_lifecycle(
                 &files,
                 &FLUENT_BIT_HOPS,
-                &FLUENT_BIT_SYNC,
+                &sync,
                 &declared,
                 FLUENT_BIT_LIFECYCLE_CREATORS,
             )
         }
-        None => census(&files, &FLUENT_BIT_HOPS, &FLUENT_BIT_SYNC),
+        None => census(&files, &FLUENT_BIT_HOPS, &sync),
     };
     let sites = result
         .sites

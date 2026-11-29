@@ -571,6 +571,7 @@ import QCore.TeardownAdmission
 import QCore.TeardownTraversal
 import QCore.ThreadKeyStatic
 import QCore.ThreadLocalRead
+import QCore.ThreadSyncRoleBinding
 import QCore.TimeoutTeardown
 import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame

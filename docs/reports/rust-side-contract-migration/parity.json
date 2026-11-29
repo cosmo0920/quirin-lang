@@ -1,0 +1,48 @@
+{
+ "condvar": {
+  "plain.json": {
+   "identical_after_tree_path": true,
+   "sha256_base": "710be04024d4ff4bcb03a24993dcd8def3d7f47b1e07dd91b5cde0369db2b9ac",
+   "sha256_tip": "710be04024d4ff4bcb03a24993dcd8def3d7f47b1e07dd91b5cde0369db2b9ac",
+   "bytes": 1370334
+  },
+  "lifecycle.json": {
+   "identical_after_tree_path": true,
+   "sha256_base": "35c15d27716ce8a168291eea8e45a413ea4d244c92295abf5c81a3de09608347",
+   "sha256_tip": "35c15d27716ce8a168291eea8e45a413ea4d244c92295abf5c81a3de09608347",
+   "bytes": 2492540
+  }
+ },
+ "opt_in_current": {
+  "rows_base": 4740,
+  "rows_tip": 4740,
+  "totals_base": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "totals_tip": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "moved": []
+ },
+ "system": {
+  "rows_base": 234,
+  "rows_tip": 234,
+  "totals_base": {
+   "Safe": 65,
+   "Unknown": 167,
+   "Unsafe": 2
+  },
+  "totals_tip": {
+   "Safe": 65,
+   "Unknown": 167,
+   "Unsafe": 2
+  },
+  "moved": []
+ }
+}

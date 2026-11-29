@@ -83,8 +83,11 @@ use crate::legacy_c::{
 };
 use crate::thread_entry_census::{CensusFile, CensusReading, HopTables};
 
+mod declared_roles;
 mod lifecycle;
 mod stop_paths;
+
+pub use declared_roles::{BINDING_VECTORS, RoleRefusal, ThreadSyncRoles};
 
 pub use lifecycle::{
     BodyPathReading, LifeHistory, LifecycleBodyReading, LifecycleCallReading, LifecycleRoles,
@@ -94,20 +97,43 @@ pub use stop_paths::{
     DEFAULT_ATTRIBUTE_CREATE, NullTestReading, SelfSite, ThreadIdSite, WrapperReading,
 };
 
-/// The closed binding tables of one program family.
-#[derive(Clone, Copy, Debug)]
+/// The census's tables: the C library thread-synchronization roles, bound
+/// from their declarations (card RUST-SIDE-CONTRACT-MIGRATION,
+/// [`ThreadSyncRoles::from_declared`]), and one program family's closed
+/// binding tables, which it dereferences to.
+#[derive(Clone, Debug)]
 pub struct SyncTables {
+    /// The declared roles.
+    pub roles: ThreadSyncRoles,
+    program: &'static ProgramSyncTables,
+}
+
+impl SyncTables {
+    /// The census tables of `program` with the declared `roles`.
+    #[must_use]
+    pub fn new(roles: ThreadSyncRoles, program: &'static ProgramSyncTables) -> Self {
+        Self { roles, program }
+    }
+}
+
+impl std::ops::Deref for SyncTables {
+    type Target = ProgramSyncTables;
+
+    fn deref(&self) -> &ProgramSyncTables {
+        self.program
+    }
+}
+
+/// The closed binding tables of one program family. The C library's join,
+/// wait, timed wait, signal, condvar initialisation and destruction are not
+/// here: they are [`ThreadSyncRoles`], read from the declarations.
+#[derive(Clone, Copy, Debug)]
+pub struct ProgramSyncTables {
     /// `(wrapper, entry argument, thread-identifier out argument)`.
     pub spawns: &'static [(&'static str, usize, Option<usize>)],
-    pub join: &'static str,
     pub lock: &'static str,
     pub unlock: &'static str,
-    pub wait: &'static str,
-    pub timed_wait: &'static str,
-    pub signal: &'static str,
     pub broadcast: &'static str,
-    pub cond_init: &'static str,
-    pub cond_destroy: &'static str,
     pub mutex_destroy: &'static str,
     /// Macros whose value is their argument's truth.
     pub truth_macros: &'static [&'static str],
@@ -124,7 +150,7 @@ pub struct SyncTables {
 }
 
 /// Fluent Bit's tables at `90978ac6` (W47-TAIL-PAUSE-BINDINGS B01–B02, B41–B58).
-pub const FLUENT_BIT_SYNC: SyncTables = SyncTables {
+pub const FLUENT_BIT_PROGRAM_SYNC: ProgramSyncTables = ProgramSyncTables {
     spawns: &[
         // lib/monkey/mk_core/mk_utils.c:297: the thread identifier is `*tid`.
         ("mk_utils_worker_spawn", 0, Some(2)),
@@ -134,15 +160,9 @@ pub const FLUENT_BIT_SYNC: SyncTables = SyncTables {
         // src/flb_thread_pool.c: the identifier is kept in the pool thread.
         ("flb_tp_thread_create", 1, None),
     ],
-    join: "pthread_join",
     lock: "pthread_mutex_lock",
     unlock: "pthread_mutex_unlock",
-    wait: "pthread_cond_wait",
-    timed_wait: "pthread_cond_timedwait",
-    signal: "pthread_cond_signal",
     broadcast: "pthread_cond_broadcast",
-    cond_init: "pthread_cond_init",
-    cond_destroy: "pthread_cond_destroy",
     mutex_destroy: "pthread_mutex_destroy",
     truth_macros: &["TEST_CHECK"],
     allocators: &["malloc", "calloc", "flb_malloc", "flb_calloc"],
@@ -1222,7 +1242,7 @@ impl C4<'_> {
                     }
                     None => state.unknown_lock = true,
                 }
-            } else if name == t.wait || name == t.timed_wait {
+            } else if name == t.roles.wait || name == t.roles.timed_wait {
                 let condvar = key(0);
                 let mutex = key(1);
                 let held = self.held(state, &mutex);
@@ -1232,7 +1252,7 @@ impl C4<'_> {
                     ReadSite::Wait(ReadWait {
                         condvar,
                         mutex: mutex.clone(),
-                        timed: name == t.timed_wait,
+                        timed: name == t.roles.timed_wait,
                         held,
                         predicate_loop: None,
                     }),
@@ -1241,7 +1261,7 @@ impl C4<'_> {
                 if let Some(mutex) = mutex {
                     state.observed.insert(mutex, BTreeSet::new());
                 }
-            } else if name == t.signal || name == t.broadcast {
+            } else if name == t.roles.signal || name == t.broadcast {
                 let condvar = key(0);
                 self.record(
                     name_index,
@@ -1254,7 +1274,7 @@ impl C4<'_> {
                         sections: BTreeMap::new(),
                     }),
                 );
-            } else if name == t.cond_init || name == t.cond_destroy {
+            } else if name == t.roles.cond_init || name == t.roles.cond_destroy {
                 let condvar = key(0);
                 let fresh = args
                     .first()
@@ -1265,7 +1285,7 @@ impl C4<'_> {
                     &name,
                     ReadSite::Lifecycle(ReadLifecycle {
                         condvar,
-                        init: name == t.cond_init,
+                        init: name == t.roles.cond_init,
                         fresh,
                         observed_ever: state.observed_ever.clone(),
                     }),
@@ -1472,7 +1492,7 @@ impl C4<'_> {
                 .into_iter()
                 .find(|(n, _, _)| {
                     let name = tokens[*n].text.as_str();
-                    name == self.tables.wait || name == self.tables.timed_wait
+                    name == self.tables.roles.wait || name == self.tables.roles.timed_wait
                 })
         };
         // Any wait inside the body at all?
@@ -1689,7 +1709,7 @@ fn sections(
         let mut events = Vec::new();
         for index in lock_index..unlock_index {
             let text = tokens[index].text.as_str();
-            if text == tables.signal && tokens.get(index + 1).is_some_and(|t| t.text == "(") {
+            if text == tables.roles.signal && tokens.get(index + 1).is_some_and(|t| t.text == "(") {
                 events.push(ReadSectionEvent::Signal);
                 continue;
             }
@@ -2156,7 +2176,7 @@ impl C5<'_> {
                         let tokens = &self.scans[self.definitions[definition].file].tokens;
                         if calls_in(tokens, s, e).iter().any(|(n, _, _)| {
                             let name = tokens[*n].text.as_str();
-                            name == self.tables.wait || name == self.tables.timed_wait
+                            name == self.tables.roles.wait || name == self.tables.roles.timed_wait
                         }) {
                             found = true;
                         }
@@ -2191,7 +2211,7 @@ impl C5<'_> {
                         let tokens = &self.scans[self.definitions[definition].file].tokens;
                         if calls_in(tokens, s, e).iter().any(|(n, _, _)| {
                             let name = tokens[*n].text.as_str();
-                            name == self.tables.wait || name == self.tables.timed_wait
+                            name == self.tables.roles.wait || name == self.tables.roles.timed_wait
                         }) {
                             found = true;
                         }
@@ -2419,7 +2439,7 @@ impl C5<'_> {
                     next.push(((global, env), None));
                     continue;
                 }
-                if name == self.tables.join {
+                if name == self.tables.roles.join {
                     let thread = args.first().and_then(|r| {
                         let words = texts(tokens, *r);
                         match words.as_slice() {
@@ -2500,12 +2520,13 @@ impl C5<'_> {
                     }
                     continue;
                 }
-                if name == self.tables.timed_wait {
+                if name == self.tables.roles.timed_wait {
                     next.push(((global, env), Some(Val::TimedWait)));
                     continue;
                 }
                 if self.tables.releases.contains(&name.as_str())
-                    || ((name == self.tables.cond_destroy || name == self.tables.mutex_destroy)
+                    || ((name == self.tables.roles.cond_destroy
+                        || name == self.tables.mutex_destroy)
                         && args
                             .first()
                             .and_then(|r| root_name(tokens, *r))
@@ -2680,14 +2701,14 @@ pub fn read_program_lifecycle(
         by_census.entry(definition.census.clone()).or_insert(id);
     }
     let names: BTreeSet<&str> = [
-        tables.join,
+        tables.roles.join.as_str(),
         tables.lock,
-        tables.wait,
-        tables.timed_wait,
-        tables.signal,
+        tables.roles.wait.as_str(),
+        tables.roles.timed_wait.as_str(),
+        tables.roles.signal.as_str(),
         tables.broadcast,
-        tables.cond_init,
-        tables.cond_destroy,
+        tables.roles.cond_init.as_str(),
+        tables.roles.cond_destroy.as_str(),
     ]
     .into_iter()
     .chain(tables.refused.iter().map(|(n, _)| *n))
@@ -2695,7 +2716,7 @@ pub fn read_program_lifecycle(
     .chain(tables.spawns.iter().map(|(n, _, _)| *n))
     .chain(tables.releases.iter().copied())
     .collect();
-    let path_names: BTreeSet<&str> = [tables.join]
+    let path_names: BTreeSet<&str> = [tables.roles.join.as_str()]
         .into_iter()
         .chain(tables.spawns.iter().map(|(n, _, _)| *n))
         .chain(tables.releases.iter().copied())
@@ -2732,7 +2753,7 @@ pub fn read_program_lifecycle(
         .filter(|id| {
             let tokens = &scans[definitions[*id].file].tokens;
             (definitions[*id].body.0..definitions[*id].body.1)
-                .any(|i| tokens[i].text == tables.join)
+                .any(|i| tokens[i].text == tables.roles.join)
         })
         .collect();
     // Functions whose direct calls reach a spawn, a join or a release.
@@ -2906,7 +2927,7 @@ pub fn read_program_lifecycle(
                     let index = (definition.body.0..definition.body.1)
                         .find(|i| {
                             scan.tokens[*i].line == site.line
-                                && (scan.tokens[*i].text == tables.signal
+                                && (scan.tokens[*i].text == tables.roles.signal
                                     || scan.tokens[*i].text == tables.broadcast)
                         })
                         .unwrap_or(definition.body.0);

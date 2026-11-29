@@ -32,7 +32,7 @@ use qcore_contract::contract_loader::{
 };
 use qcore_core::condvar_join::{KeptRefusal, SyncVerdict};
 use quirin_source_analysis::condvar_join_census::{
-    Census, FLUENT_BIT_SYNC, ReleaseVerdict, SiteVerdict, census,
+    Census, ReleaseVerdict, SiteVerdict, census, fluent_bit_sync,
 };
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
@@ -153,7 +153,7 @@ fn program(tests: &[&str], table: &str, extra: &[(&str, &str)]) -> Census {
             text: (*text).into(),
         });
     }
-    census(&files, &FLUENT_BIT_HOPS, &FLUENT_BIT_SYNC)
+    census(&files, &FLUENT_BIT_HOPS, &sync())
 }
 
 fn sites<'a>(census: &'a Census, function: &str, kind: &str) -> Vec<&'a SiteVerdict> {
@@ -414,7 +414,7 @@ fn a_result_written_after_the_predicate_is_not_a_publication() {
     let census = census(
         &std::mem::take(&mut census_files),
         &FLUENT_BIT_HOPS,
-        &FLUENT_BIT_SYNC,
+        &sync(),
     );
     // `done` is written first, so `result` is not a published result at all:
     // the section writes it after the predicate.
@@ -718,4 +718,36 @@ fn every_resource_route_refuses_a_declared_call() {
         result,
         qcore_c_gateway::legacy_c::UnrestrictedLegacyResult::Safe(_)
     ));
+}
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION: the census tables with the thread-sync
+/// roles read from quirin-provider-libc's `libc/pthread_sync.qv`.
+fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
+    fluent_bit_sync(
+        "libc/pthread_sync.qv",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
+        )),
+    )
+    .expect("the six thread-sync roles are declared")
+}
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION: a module declaring only some of the
+/// roles binds none, and one that does not load binds none: the census gets
+/// no tables (fail-closed).
+#[test]
+fn a_module_without_every_role_gives_no_tables() {
+    let join_only = CONTRACTS
+        .split("extern fn ")
+        .filter(|part| part.starts_with("pthread_join"))
+        .map(|part| format!("module contract;\nextern fn {part}"))
+        .next()
+        .expect("the module declares pthread_join");
+    let refusal = fluent_bit_sync("join-only.qv", &join_only).unwrap_err();
+    assert!(
+        refusal.starts_with("thread-sync-role-undeclared"),
+        "{refusal}"
+    );
+    assert!(fluent_bit_sync("broken.qv", "module contract; extern fn").is_err());
 }
