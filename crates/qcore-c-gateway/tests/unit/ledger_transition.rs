@@ -749,10 +749,13 @@ mod mem_buf_limit {
     /// * every `flb_warn`/`flb_info`/`flb_debug`/`flb_error`/`flb_trace` call
     ///   is dropped: route T refuses their unsequenced `flb_input_name(...)`
     ///   argument lists (FB-LEDGER-LOG-ARGUMENT-ORDER);
-    /// * route T reads at most 64 paths per function, so `set_limits` keeps
-    ///   only its memory half (the storage half `:3036-3042` and the
-    ///   collector resume `:3049-3074` write neither the counter nor
-    ///   `mem_buf_status`), and the append is read as three consecutive
+    /// * route T reads at most 64 paths per function by default, so
+    ///   `set_limits` keeps only its memory half here (FB-MBL-PINNED-BODIES
+    ///   reads it whole under a budgeted import, rule 11l(7), and checks there
+    ///   that the storage half `:3036-3042` and the collector resume
+    ///   `:3049-3074` write neither the counter nor `mem_buf_status`:
+    ///   `log_order::set_limits_reads_whole_under_a_budget_and_matches_resume_vectors_row_for_row`),
+    ///   and the append is read as three consecutive
     ///   segments, `append_entry` (`:3280-3325`), `append_write`
     ///   (`:3359-3488`) and `append_finish` (`:3490-3600`), each entered only
     ///   where the one before falls through; `ic` and `set_down` are the
@@ -1289,14 +1292,14 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     }
 
     /// `QCore.MemBufLimitBound.resumes`.
-    fn resumes(over: bool, running: bool, active: bool, paused: bool) -> bool {
+    pub(super) fn resumes(over: bool, running: bool, active: bool, paused: bool) -> bool {
         !over && running && active && paused
     }
 
-    type ResumeRow = (bool, bool, bool, bool, bool);
+    pub(super) type ResumeRow = (bool, bool, bool, bool, bool);
 
     /// `QCore.MemBufLimitBound.resume_vectors`.
-    const RESUME_VECTORS: [ResumeRow; 5] = [
+    pub(super) const RESUME_VECTORS: [ResumeRow; 5] = [
         (false, true, true, true, true),
         (true, true, true, true, false),
         (false, false, true, true, false),
@@ -1307,9 +1310,24 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     /// Rows `(memory overlimit, is_running, is_ingestion_active, paused,
     /// resumes)` of `flb_input_chunk_set_limits`; an unreached test reads as
     /// `true`, as in `resume_vectors`.
-    fn resume_rows(summary: &SourceSummary) -> Result<Vec<ResumeRow>, String> {
+    ///
+    /// `QCore.MemBufLimitBound.setLimits` is the memory half, so a row reads
+    /// the events before the storage test (`flb_input_chunk_is_storage_overlimit`,
+    /// present only in the whole pinned body, FB-MBL-PINNED-BODIES). The rest
+    /// of the path must write neither the snapshot nor `mem_buf_status`.
+    pub(super) fn resume_rows(summary: &SourceSummary) -> Result<Vec<ResumeRow>, String> {
         let mut rows = Vec::new();
-        for events in paths(summary) {
+        for whole in paths(summary) {
+            let half = calls(&whole, "flb_input_chunk_is_storage_overlimit")
+                .first()
+                .copied()
+                .unwrap_or(whole.len());
+            if whole[half..].iter().any(|e| {
+                matches!(e, Event::Write(f, _) if f == "mem_buf_status" || f == "mem_chunks_size")
+            }) {
+                return Err("written after the memory half".into());
+            }
+            let events = &whole[..half];
             // The snapshot is assigned only from the stream's total, first.
             let snapshot: Vec<_> = events
                 .iter()
@@ -1322,11 +1340,11 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
                 return Err(format!("mem_chunks_size written as {snapshot:?}"));
             }
             let row = (
-                guard(&events, "flb_input_chunk_is_mem_overlimit", "0") == Some(false),
-                guard(&events, "is_running", "1") != Some(false),
-                guard(&events, "is_ingestion_active", "1") != Some(false),
-                guard(&events, "mem_buf_status", "0") != Some(false),
-                writes(&events, "mem_buf_status", "1"),
+                guard(events, "flb_input_chunk_is_mem_overlimit", "0") == Some(false),
+                guard(events, "is_running", "1") != Some(false),
+                guard(events, "is_ingestion_active", "1") != Some(false),
+                guard(events, "mem_buf_status", "0") != Some(false),
+                writes(events, "mem_buf_status", "1"),
             );
             if !rows.contains(&row) {
                 rows.push(row);

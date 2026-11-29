@@ -1,25 +1,23 @@
 {
  "schema": "quirin-amendments/2",
  "card": "FB-MBL-PINNED-BODIES",
- "base": "431700364",
- "measured_tip": "431700364",
+ "base": "56ef503c0",
+ "measured_tip": "d70d60a01",
  "profiles": [],
- "increment_paragraph": "**FB-MBL-PINNED-BODIES** (probe; stopped for a user decision at the log calls; no rule, no Lean change; [report](../../reports/fb-mbl-pinned-bodies/README.md)). Route T over Fluent Bit 046accf6's pinned flb_input_chunk_set_limits, flb_input_chunk_protect and input_chunk_append_raw, read whole and verbatim (a fixture checked byte for byte against the pinned build's preprocessed unit by pinned_text.py), refuses each first on the log calls' unsequenced flb_input_name argument (set_limits, protect) or on cmt_counter_add's double argument (input_chunk_append_raw), pinned by two qcore-c-gateway unit tests. Behind the log arguments, protect reads whole (8 paths, protect_vectors row for row) and set_limits has 525 paths against route T's 64. input_chunk_append_raw also needs four more expression forms, out-parameter reads after their calls and a factored path representation (its explicit path set exceeds 2^20). The log calls' ledger effect is not proved nil. The custody contracts state no field frame, and the checked call closure of the log functions (log_closure.py: 115 functions, no ledger-field write, no chunk/storage/input function) has 8 indirect calls (cmetrics' log_cb, cfl_arena's allocator hooks, XXH3's function parameters). So the card stopped with options, recommending that FB-LEDGER-LOG-ARGUMENT-ORDER land first. No crate source changed, so no measurement was run. Follow-up: FB-MBL-APPEND-REGION-IMPORT.",
- "status_edits": [],
+ "increment_paragraph": "**FB-MBL-PINNED-BODIES** (path-bound rerun; rule 11l(7) and rule 92 amended in place; Lean QCore.TypedSourcePathBudget; [report](../../reports/fb-mbl-pinned-bodies/README.md)). After FB-LEDGER-LOG-ARGUMENT-ORDER (r96), route T stopped on Fluent Bit 046accf6's pinned flb_input_chunk_set_limits only at its 64-path bound (525 paths). Route T's path budget is now a per-import value: 64 for every importer unless a budgeted entry point asks for more, up to 1,024, for its own import on its own thread. The enumeration stays exact: route T never truncates or merges a path and every statement continues every path, so a successful import holds every path, the same list under any larger budget, and past its budget the import is still Unknown (run_exact, run_complete, run_mono, run_exceeded, exceeded_never_safe). Rule 92's import_ledger_functions_budgeted reads set_limits whole and verbatim: 525 paths, 524 refuses, and the memory half of every path gives r88's resume_vectors row for row, with no snapshot or mem_buf_status write after it, under three mutation controls. protect already read whole (8 paths, protect_vectors row for row, r96). No production import site calls a budgeted entry, so no row moves: opt-in current --monkey-linked and fluent-bit-system, base 56ef503c0 against the tip, moved no row. input_chunk_append_raw, and with it r88's gate, write and finish rows, stays on the segmented reproductions under FB-MBL-APPEND-REGION-IMPORT.",
+ "status_edits": [
+  {
+   "section": "## Coverage by area",
+   "old": "(QCore.MemBufLimitBound)",
+   "new": "(QCore.MemBufLimitBound), its protect and resume rows read from the pinned bodies whole, set_limits' 525 paths under an exact per-import path budget (rule 11l(7))"
+  }
+ ],
  "ledger": [
   {
    "id": "FB-MBL-PINNED-BODIES",
-   "operation": "amend",
-   "text": "AMENDED by FB-MBL-PINNED-BODIES' probe (base 431700364; stopped for a user decision): the three pinned bodies are now a verbatim fixture (crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c, checked byte for byte by docs/reports/fb-mbl-pinned-bodies/scripts/pinned_text.py), and the unit tests mem_buf_limit::pinned pin route T's refusals on them: set_limits and protect refuse first on the log calls' unsequenced flb_input_name argument (FB-LEDGER-LOG-ARGUMENT-ORDER); behind it protect reads whole (8 paths, protect_vectors row for row) and set_limits has 525 paths (425 without the log statements) against the 64-path bound. The log calls' ledger effect is not proved nil: no contract states a field frame, and the checked call closure of flb_log_check/flb_log_print/flb_input_name (log_closure.py: 115 functions, no ledger-field write, no chunk/storage/input function) has 8 indirect calls (cmetrics' log_cb, cfl_arena's malloc_fn/free_fn, XXH3's function parameters). REMAINING: the user's choice among sequencing FB-LEDGER-LOG-ARGUMENT-ORDER first (recommended; then a consumer path budget shown exact for set_limits), a function-pointer target census, or a contract frame clause; input_chunk_append_raw is tracked by FB-MBL-APPEND-REGION-IMPORT.",
+   "operation": "retire",
+   "why": "DISCHARGED for flb_input_chunk_set_limits and flb_input_chunk_protect by FB-MBL-PINNED-BODIES' path-bound rerun (base 56ef503c0, after FB-LEDGER-LOG-ARGUMENT-ORDER): route T's path budget is a per-import value proved exact (rule 11l(7), QCore.TypedSourcePathBudget), and rule 92's import_ledger_functions_budgeted reads set_limits whole and verbatim (525 paths; 524 refuses), whose memory half gives resume_vectors row for row with no later snapshot or mem_buf_status write (ledger_log_order.rs); protect reads whole (8 paths, protect_vectors row for row, r96). input_chunk_append_raw, and with it the gate, write and finish rows, is FB-MBL-APPEND-REGION-IMPORT, registered by the probe's amendments (r98).",
    "source": "docs/reports/fb-mbl-pinned-bodies/README.md"
-  },
-  {
-   "id": "FB-MBL-APPEND-REGION-IMPORT",
-   "operation": "register",
-   "title": "input_chunk_append_raw cannot be read whole by route T: expression forms, out-parameter reads and more than 2^20 paths",
-   "text": "Card FB-MBL-PINNED-BODIES' probe of Fluent Bit 046accf6's input_chunk_append_raw (verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c): route T refuses cmt_counter_add's double argument (IntegralToFloating) first, then the character literal passed to memchr, flb_plg_debug's expansion, the filesystem branch's 2048000 * 0.01, binary >= (real_size >= 0), every out-parameter read after its call (dropped_chunks/dropped_bytes, set_down, filtered_data_buffer/filtered_data_size, c_data/c_size), the log arguments, and the path count: with those edited away the body still exceeds 2^20 explicit paths. DISCHARGE: a factored path representation (a region import) for route T, the expression forms and an out-parameter read as a memory read of the local's storage under an admitting consumer, each with its rule text and Lean; then r88's gate, write and finish tests run on the whole body.",
-   "source": "docs/reports/fb-mbl-pinned-bodies/README.md",
-   "recorded_by": "FB-MBL-PINNED-BODIES"
   }
  ]
 }

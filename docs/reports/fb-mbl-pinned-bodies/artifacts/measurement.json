@@ -1,0 +1,86 @@
+{
+ "card": "FB-MBL-PINNED-BODIES (path-bound rerun)",
+ "base": "56ef503c0",
+ "tip": "d70d60a01",
+ "inputs": "private/fb-046accf6 (Fluent Bit 046accf6), each revision from its own git archive tree and release quirin-audit",
+ "binaries": {
+  "base": "7677147083938953eeaa896af7eabd796a59401f5503720495176aee3ed18623",
+  "tip": "d3c896cc3720693891ad43dac129fc8167247b995a7438163df19bd2c19325a6"
+ },
+ "routes": {
+  "fluent-bit-system": {
+   "base": {
+    "exit": 0,
+    "started": "2026-11-29T03:24:43Z",
+    "finished": "2026-11-29T03:32:06Z",
+    "report_sha256": "3c26ce2ef71ede8a92b88745703abf6bf7d735e223491b7dd97dbd66026b850f",
+    "totals": {
+     "Safe": 124,
+     "Pending": 0,
+     "Unknown": 320,
+     "Unsafe": 4,
+     "other": {},
+     "access_rows": 145,
+     "access_alone": 8,
+     "access_leaves": 626
+    }
+   },
+   "tip": {
+    "exit": 0,
+    "started": "2026-11-29T03:24:42Z",
+    "finished": "2026-11-29T03:32:01Z",
+    "report_sha256": "4c4cdfc33c624bba87fc5599b13efe2b83b3d5e4cf4121c171eb239f47947b92",
+    "totals": {
+     "Safe": 124,
+     "Pending": 0,
+     "Unknown": 320,
+     "Unsafe": 4,
+     "other": {},
+     "access_rows": 145,
+     "access_alone": 8,
+     "access_leaves": 626
+    }
+   },
+   "moved_rows": 0,
+   "rows_with_changed_leaves": 0
+  },
+  "opt-in current --monkey-linked": {
+   "base": {
+    "exit": 0,
+    "started": "2026-11-29T06:18:24Z",
+    "finished": "2026-11-29T07:08:07Z",
+    "report_sha256": "c5b06622541466ade2dabf05884494315079a0af13a670ef50f2afda8db80bdf",
+    "totals": {
+     "Safe": 1223,
+     "Pending": 2,
+     "Unknown": 3572,
+     "Unsafe": 7,
+     "other": {},
+     "access_rows": 2091,
+     "access_alone": 202,
+     "access_leaves": 8911
+    }
+   },
+   "tip": {
+    "exit": 0,
+    "started": "2026-11-29T06:18:24Z",
+    "finished": "2026-11-29T07:07:41Z",
+    "report_sha256": "36af5fb9a577e7f1973650b5023583288c41ec6c8f3bc5685955015f28af8100",
+    "totals": {
+     "Safe": 1223,
+     "Pending": 2,
+     "Unknown": 3572,
+     "Unsafe": 7,
+     "other": {},
+     "access_rows": 2091,
+     "access_alone": 202,
+     "access_leaves": 8911
+    }
+   },
+   "moved_rows": 0,
+   "rows_with_changed_leaves": 0
+  }
+ },
+ "other_differences": "identity fields only: hypothesis_context.build_identity and .assumptions digests, compile_configuration resource_contract_sources and inventory_sha256 digests, plugin_links package digests, review_holds module digests, and reading_site_evidence ids, environment_sha256 and byte offsets (the side tree's path, side-base vs side-tip, is in the preprocessed environment)",
+ "first_optin_attempt": "exit 1 before any unit, both revisions: FB-RETRY-OR6-ELEMENT-IDENTITY's opt-in-current.sh names opt_in_providers.py at its pre-archive path, so no provider was selected ('a contract load path is given but no provider is selected'); rerun with this card's copy (scripts/opt-in-current.sh) on the same binaries"
+}

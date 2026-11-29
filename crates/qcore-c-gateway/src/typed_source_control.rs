@@ -46,8 +46,8 @@
 use serde_json::Value;
 
 use super::{
-    Expr, Importer, MAX_PATHS, Path, SourceExpression, SourceOperation, SourcePath, SourceValue,
-    Stmt, c_type, check_value_size, effects, execute, value, visit_value,
+    Expr, Importer, Path, SourceExpression, SourceOperation, SourcePath, SourceValue, Stmt, c_type,
+    check_value_size, effects, execute, value, visit_value,
 };
 use crate::typed_c_ast::{children, kind};
 use crate::typed_source_nodes::OPERAND_TYPES;
@@ -443,7 +443,7 @@ pub(super) fn switch(
             SwitchItem::Statement(_) => continue,
         }
         output.extend(run_from(entry, &items[start..])?);
-        if output.len() > MAX_PATHS {
+        if output.len() > super::budget::max_paths() {
             return Err("callback path limit exceeded".into());
         }
     }
@@ -454,7 +454,7 @@ pub(super) fn switch(
         }
         output.push(path);
     }
-    if output.len() > MAX_PATHS {
+    if output.len() > super::budget::max_paths() {
         return Err("callback path limit exceeded".into());
     }
     Ok(output)
