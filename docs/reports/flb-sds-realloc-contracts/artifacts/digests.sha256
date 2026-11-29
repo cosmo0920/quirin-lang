@@ -1,0 +1,11 @@
+f9b602a0c96eaa2b4d5cf4d925fd91874cbc1137c45cd731bc73ba07623b1c20  run-base/resource-diagnostics.json
+7c56283d3fd21d5f996794dada76807abd888e489c0ad3658206a6e75d41ead0  run-tip/resource-diagnostics.json
+6a3687bcdf7bf368724a7f4e9ba9533022c7cad818bc2ed497a428f1af26c96e  run-tip2/resource-diagnostics.json
+bc162ed085c2d3bfe42611a24dbb85f2a3f5ae711c11a2dcb4ae8e9bddb2a959  sys-base/resource-diagnostics.json
+866daaa88a4a9c757b0d7ffb88bf440736e3c76b71180df61ad622428c28561c  sys-tip/resource-diagnostics.json
+c2ff9503f2151c1c8c82d78623cc46a7550cb1c77cc770bd917c7c999d99091d  sys-tip2/resource-diagnostics.json
+14f94e44282e759ff42c6150904c99b86c24565f44168d12caec3b4e68d32057  run-base/binary.sha256
+3bb1b4cf388861805eb6a71f5c725f06edbaf44c310c6fa2c3e71949e282c691  run-tip2/binary.sha256
+2f64793fbfdb40c7572197f8f7471cb46c2d3e72b2cb123fd27229d613ce7885  /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a9beab144278d4857/private/m/side-base/target/release/quirin-audit
+384cc2972bc0975681ca60d1f7832620039bc44cf968598e440fcb0832196883  /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a9beab144278d4857/private/m/side-tip/target/release/quirin-audit
+846801a345774b3a463bc7d22b0b9531285e84d4793df415edbb47ed91f984ed  /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a9beab144278d4857/private/m/side-tip2/target/release/quirin-audit

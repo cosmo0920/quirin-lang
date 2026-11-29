@@ -1,0 +1,8 @@
+src/flb_output.c flb_output_net_default Unknown -> Safe
+   - 18536 indirect memory access is outside the resource projection
+src/flb_output.c flb_output_set_property Unknown -> Unknown
+   - 18516 call to uncontracted function `flb_sds_create`
+   - 18517 unresolved resource identity `tmp`
+src/flb_task.c flb_task_running_print Unknown -> Unknown
+   - 17624 call to uncontracted function `flb_sds_create_size`
+   - 17648 call to uncontracted function `flb_sds_len_set`
