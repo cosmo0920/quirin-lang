@@ -7522,7 +7522,9 @@ own anchor here.
     `legacy_variadics.rs`; the loader's `contract_slot_move.rs` and
     `contract_loader.rs`. Declared: `cfl_sds_printf` (result and tail),
     `flb_sds_printf` (result and tail), `flb_sds_cat_utf8` (result),
-    `flb_sds_snprintf` (tail). Measured: see the report. `QCore.SlotMoveForms`
+    `flb_sds_snprintf` (tail). Measured on the opt-in current and
+    fluent-bit-system routes (base `0da0e95c9`, tip `c24a7621b`): no row
+    moves, one leaf-only change. `QCore.SlotMoveForms`
     (`the_result_never_admits_what_the_table_refused`,
     `a_borrow_needs_a_move`,
     `a_borrow_needs_one_unshared_identity_and_no_aliased_actual`,
