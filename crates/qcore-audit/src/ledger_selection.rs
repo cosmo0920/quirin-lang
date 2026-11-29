@@ -394,8 +394,8 @@ mod tests {
     #[test]
     fn the_fluent_bit_declarations_parse_and_budget_only_set_limits() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../contract/profiles/fluent-bit")
-            .join(DECLARATIONS_FILE);
+            .join("../../contract/profiles/fluent-bit/ledgers.json");
+        assert!(path.ends_with(DECLARATIONS_FILE));
         let declarations = parse_declarations(&fs::read_to_string(path).unwrap()).unwrap();
         let budgeted = declarations
             .sites
