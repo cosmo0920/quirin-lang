@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit configuration, parsing and counting helpers — resource-projection
+// vocabulary version 1 (card W44-CALLEE-NO-CORPUS-BODY).
+//
+// Trusted assumptions about upstream functions. This module verifies
+// nothing: each clause is read off the body cited beside it, and a verdict
+// resting on it is relative to it. Each callee was ranked by the card's
+// re-count of `call to uncontracted function` leaves whose callee has no
+// body in any analysed unit (fluent-bit-system route and opt-in `current`,
+// Fluent Bit 046accf6). Every citation is at 046accf6; each function's
+// definition is byte-identical at 66910c10 (fetched from the public upstream
+// repository; the card report lists both line ranges and SHA-256 digests).
+// Bound by function name and by the declared signature; the revision binding
+// is in the pin lock.
+//
+// What admits each one. Its body, and every body it reaches, allocates,
+// frees, stores and publishes nothing a caller holds, logs nothing (so no
+// `flb_log_print` path, whose counters and metrics callback W46's refusals
+// keep out of neutral declarations, is reachable) and invokes no configured
+// callback. Fluent Bit functions read here and refused for exactly those
+// reasons are in the card report (§3), not declared.
+//
+// `flb_config_prop_get` (`src/flb_config.c:777-780`) reads as
+// `resource_return_borrowed_from(list, nullable)` and is NOT declared: its
+// pin cannot be recorded without taking another one out of force.
+// `src/flb_config.c`'s conditional groups do not balance, so `quirin-audit
+// pin` digests a definition there to the end of the file and finds no later
+// site; a site at line 777 hides `flb_config_set_property`'s (line 855,
+// pinned in `input_instance.qv`) exactly as that one already hides
+// `flb_config_set_program_name`'s. Follow-up
+// C-IDENTITY-UNBALANCED-FILE-LATER-SITES (the card report, §3).
+//
+// NOT stated anywhere here: parse results, ranges, overflow, locale, the
+// clock, the random bytes, or whether a string argument is terminated. These
+// are per-call custody statements about the caller's obligations.
+
+// ## `flb_kv_init` (`src/flb_kv.c:25-28`)
+//
+//     void flb_kv_init(struct mk_list *list) { mk_list_init(list); }
+//
+// `mk_list_init` (`lib/monkey/include/monkey/mk_core/mk_list.h`, a header
+// `static inline`) points the head's `next` and `prev` at the head itself.
+// An in-place initialisation of a list head the caller owns (typically a
+// member, `flb_kv_init(&ins->properties)`): nothing is allocated or handed
+// over, so `list` is `resource_borrowed` and the result is unit. Measured
+// site: `flb_output_new` (`src/flb_output.c:981-984`).
+extern fn flb_kv_init(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+// ## Three string parsers in `src/flb_utils.c`
+//
+// * `flb_utils_bool` (`:757-771`) compares `val` with six literals by
+//   `strcasecmp` and returns `FLB_TRUE`, `FLB_FALSE` or -1.
+// * `flb_utils_size_to_bytes` (`:527-608`) returns -1 for NULL, 0 for
+//   "false", otherwise reads the string with `strlen`, `atof`, `isdigit`
+//   and `toupper` into a local three-byte buffer and returns an `int64_t`.
+// * `flb_utils_time_to_seconds` (`:732-755`) reads the string with
+//   `strlen` and `atoi` and returns an `int`.
+//
+// Each only reads its string: `resource_borrowed`, `resource_return_none()`.
+// Measured sites: `flb_output_set_property` (`src/flb_output.c:1056`,
+// `:1237`, `:1245`), `flb_storage_quarantine_chunk` and `cb_sb_init`.
+extern fn flb_utils_bool(val: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_size_to_bytes(size: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_time_to_seconds(time: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_return_none();
+};
+
+// ## `flb_utils_bytes_to_human_readable_size` (`src/flb_utils.c:812-835`)
+//
+// Picks a unit from a function-local static table by dividing `bytes`, then
+// formats into the caller's buffer with one `snprintf(out_buf, size, ...)`
+// whose tail is a scalar and a pointer to a string literal of that table.
+// `out_buf` is written, not retained: `resource_borrowed` on all three
+// parameters, unit result. Measured sites: `flb_engine_start`,
+// `metrics_append_input` (`src/flb_storage.c`) and `cb_sb_init`.
+extern fn flb_utils_bytes_to_human_readable_size(bytes: usize, out_buf: ptr<mut, u8>, size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+// ## `flb_log_get_level_str` (`src/flb_log.c:782-804`)
+//
+// Compares `str` with seven level names by `strcasecmp` and returns a level
+// number or -1. It reads the name only and touches no logging state:
+// `resource_borrowed`, `resource_return_none()`. Measured site:
+// `flb_output_set_property` (`src/flb_output.c:1048`).
+extern fn flb_log_get_level_str(str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// ## `flb_mp_count` (`src/flb_mp.c:43-46`) and `flb_mp_count_remaining`
+// ## (`:314-340`)
+//
+// `flb_mp_count(data, bytes)` is `flb_mp_count_remaining(data, bytes, NULL)`,
+// which initialises a function-LOCAL `mpack_reader_t` over the caller's
+// bytes (`mpack_reader_init_data`,
+// `lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:2823-2836`, zeroes the
+// reader and sets its data bounds: no buffer is allocated, no error or
+// teardown callback is installed, and read tracking is off without
+// `MPACK_DEBUG`), counts objects with
+// `mpack_reader_remaining(&reader, NULL)`, `mpack_discard` and
+// `mpack_reader_error`, then `mpack_reader_destroy`s the local reader. The
+// third argument is NULL, so nothing is written through it. `data` is only
+// read; the `int` count is `resource_return_none()`. Measured site:
+// `get_input_chunk_record_count` (`src/flb_input_chunk.c:511`).
+extern fn flb_mp_count(data: ptr<const, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+// ## `flb_random_bytes` (`src/flb_random.c:43-97`)
+//
+// With `FLB_HAVE_GETENTROPY` (defined for `src/flb_random.c` in the prepared
+// compile database) it fills `buf` by `getentropy` in chunks; on `ENOSYS` it
+// opens `/dev/urandom`, `read`s into `buf` and `close`s the descriptor on
+// every return path. The descriptor is opened and closed inside the call, so
+// nothing is owed afterwards; `buf` is written, not retained. Measured site:
+// `random_uniform` (`src/flb_scheduler.c:96`).
+extern fn flb_random_bytes(buf: ptr<mut, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

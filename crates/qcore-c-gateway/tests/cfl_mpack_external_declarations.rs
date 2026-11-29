@@ -44,6 +44,11 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 mod text;
 use text::normalize_newlines;
 
+/// Card W44-CALLEE-NO-CORPUS-BODY's controls (a module of this target, not a
+/// new test binary).
+#[path = "cfl_mpack_external_declarations/w44_callee_no_corpus_body.rs"]
+mod w44_callee_no_corpus_body;
+
 const LIBC_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
 const MPACK_WRITER: &str =

@@ -801,8 +801,8 @@
       "sha256": "7aebfb289e74172d5ccc3670e9b280b9b9690ba4ff8d5e8e541d77003a12b226"
     },
     "libc/stdio.qv": {
-      "clause_count": 70,
-      "declaration_count": 13,
+      "clause_count": 80,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 4,
@@ -970,17 +970,48 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "fgets",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "exact",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "feof",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "b0078f9e405a8b9332a1806b2bfc22cd14cecaa2faef9e3b0526f7d2a78d05a6"
+      "sha256": "f056e4d56c0eed1906402a7862072dc20ff3c0832c39c8d3e1434660c7d5b12b"
     },
     "libc/stdlib.qv": {
-      "clause_count": 101,
-      "declaration_count": 18,
+      "clause_count": 119,
+      "declaration_count": 22,
       "declarations": [
         {
           "clauses": 4,
@@ -1153,13 +1184,58 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "strncasecmp",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "strspn",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "atof",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rand",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "95545ebe6e0692c019c467bfad94983612546d1b612b482a2699b928129293d9"
+      "sha256": "068aba6c4829bba2eae34302bfc19d9cdf97ee110370631aeb4503fc618f398a"
     },
     "libc/string.qv": {
       "clause_count": 107,
@@ -1587,8 +1663,8 @@
       "sha256": "32e26f8ea85eb34337760ba2b0f5350ce7fdc683c9551425faffd4e3cd81940f"
     },
     "libc/threads.qv": {
-      "clause_count": 120,
-      "declaration_count": 25,
+      "clause_count": 128,
+      "declaration_count": 27,
       "declarations": [
         {
           "clauses": 4,
@@ -1874,17 +1950,39 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cnd_signal",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cnd_broadcast",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "016d3492d09c3406423541f0d0f9c3c2d198ebb7720c89e37d6e6b529a1ee1b0"
+      "sha256": "557955c2ef598f319955391335bb463df6641b33e3c28db2ad2c167ae907a6f7"
     },
     "libc/time.qv": {
-      "clause_count": 35,
-      "declaration_count": 7,
+      "clause_count": 41,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 4,
@@ -1983,17 +2081,37 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "strptime",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": true,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f604ece4f45bf35f7046c28376d47365c0725106e5320a6893db78e055261d95"
+      "sha256": "fc823b86b3ef37d80ce709156c4c69c5265b945cff7241a870e8cb832953efce"
     },
     "libc/unistd.qv": {
-      "clause_count": 111,
-      "declaration_count": 22,
+      "clause_count": 134,
+      "declaration_count": 27,
       "declarations": [
         {
           "clauses": 4,
@@ -2262,13 +2380,71 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "pread",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "isatty",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "chdir",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "setegid",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "seteuid",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "41d0392a9e8f1e08f7dd5171f10c92b1db277add6e76fd1947c44c87019dd7c1"
+      "sha256": "dce7f6cbf19ed558541cb560606867a8e7f2c0da00889a5cdbe7f5ad6ba53610"
     }
   },
   "outer_view": [],

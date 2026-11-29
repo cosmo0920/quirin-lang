@@ -132,6 +132,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/routes_mask.qv"),
     ),
     (
+        "fluent_bit/scalar_helpers.qv",
+        include_str!("../contracts/fluent_bit/scalar_helpers.qv"),
+    ),
+    (
         "fluent_bit/sds_lifetime.qv",
         include_str!("../contracts/fluent_bit/sds_lifetime.qv"),
     ),

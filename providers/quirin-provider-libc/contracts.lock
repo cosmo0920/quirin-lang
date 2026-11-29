@@ -38,6 +38,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "atof",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "52f21817705b2effe0c2af5d85444e5b80f2cc398c7e5193c4cf338b1fcbe4ac",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
       "function": "atoi",
       "module": "libc/stdlib.qv",
       "contract_sha256": "d2842cfc0c7cc4bfb763cb34df2f95582aee84c8608df0c5aa4346b984c40398",
@@ -68,6 +74,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "chdir",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "055eccb91879a990639dfa86cf2786adc7f9f2ffab254c65649f5459f21ebf5d",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
       "function": "chmod",
       "module": "libc/sys_stat.qv",
       "contract_sha256": "4db44926e0699104540570f16fefcf10caeca7d54263df9377150e9dbf8522c3",
@@ -96,6 +108,18 @@
       "module": "libc/dirent.qv",
       "contract_sha256": "77c49ac67224f2e85cc8b856d3e9fccd44d0eaff109294cbc95707573e46f40c",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "cnd_broadcast",
+      "module": "libc/threads.qv",
+      "contract_sha256": "9b5244c5a2d5b83c8072bde01b6361d963f25ee5d79a278bff00afc8776d8edd",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
+      "function": "cnd_signal",
+      "module": "libc/threads.qv",
+      "contract_sha256": "66b73bc1c36d5abf010c6b939f253c7ceacde3ae752cdd29cc162d5a295fd43b",
+      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "cnd_timedwait",
@@ -158,10 +182,22 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "feof",
+      "module": "libc/stdio.qv",
+      "contract_sha256": "8588e0947835a808155b0f16f9655acc8b1996737ddc24840092d0622583fa3c",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
       "function": "fflush",
       "module": "libc/stdio.qv",
       "contract_sha256": "3bbe7b6aa1ebb59aef2125a06342cc125a181d01619d23ef3a392d75bdc4fe53",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "fgets",
+      "module": "libc/stdio.qv",
+      "contract_sha256": "35e97d53fe0b982dbfc0f75d39b6fec99fb0b3faa5c6c176244cc25973740434",
+      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "fileno",
@@ -288,6 +324,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "80bc93ecf53771b1b24915ceab314499a45aaaefa94872ce44bd14a2fd3ed7d5",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "isatty",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "33a2395d7f06a89738bbde85e1036d4d6788e8c8019b9d72915f2b6020ccf811",
+      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "listen",
@@ -426,6 +468,12 @@
       "module": "libc/process.qv",
       "contract_sha256": "575ec8bad42d0dcfaf48d3187fe91286a71ebae7175a6b6922ecc98e87421df8",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "pread",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "2464362efb0a5de63e930ddd8dc711866f7e33645c450257e8900c830244e70a",
+      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "printf",
@@ -578,6 +626,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "rand",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "a9030a12041b6bcc36fdd52e4d3e0c34ad72a946704ab057b9d1bb1101891350",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
       "function": "rand_r",
       "module": "libc/stdlib.qv",
       "contract_sha256": "2d7f3cd9fae74b39260b30f749989a7be674dbd9c5da62366b62edbbc15b8f73",
@@ -648,6 +702,18 @@
       "module": "libc/socket.qv",
       "contract_sha256": "4813ed9c87bb65620b0de1cf1e83a002bcb5dc881692846d6c17f72664c1a168",
       "pinned_at": "2026-11-04T16:14:29Z"
+    },
+    {
+      "function": "setegid",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "11b63c392516acddea0ee79f58b8c6a8a26d3cc07d3e098bdb50fb745b519b56",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
+      "function": "seteuid",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "706940318251be665091f5ecd0664b7fb6fa5932c0625d6b3ab12ea361a2dc50",
+      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "setrlimit",
@@ -806,6 +872,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "strncasecmp",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "24f45eb93350043ad055c278fa5fec06776a28a1b52bb6ec3b17dfc67561d063",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
       "function": "strncmp",
       "module": "libc/string.qv",
       "contract_sha256": "502ba704d738d3b0debce91b5a754edcf37b4e0348fbbfe8df8cb09040196ebc",
@@ -830,10 +902,22 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "strptime",
+      "module": "libc/time.qv",
+      "contract_sha256": "2888d89a84d3a99ad482a53d063bbcce988197c20cc3f66f90936d70b0e54229",
+      "pinned_at": "2026-11-29T17:00:42Z"
+    },
+    {
       "function": "strrchr",
       "module": "libc/string.qv",
       "contract_sha256": "4a81fc626ff6c0cce286e8d9ab1a3cd3deba557c98d12bdf7011c08d407866bd",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "strspn",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "8964cacdf80e111160d6404c26dd14c25fb75e54f7c2cf6fa87f6cc055f52e5a",
+      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "strstr",

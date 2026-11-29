@@ -68,6 +68,7 @@
     "quirin-provider-fluent-bit:fluent_bit/resource_string.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/retry_lifecycle.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/routes_mask.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/scalar_helpers.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/sds_lifetime.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/storage_backlog.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/task_route_queries.qv",
