@@ -7386,6 +7386,45 @@ own anchor here.
     `co_actual_trace_vectors_hold`); tests
     `tests/slot_move_interior_borrow/in_place_realloc.rs`;
     [report](../reports/w46-sds-cat-safe-in-place-realloc/README.md).
+    Amended in place by card SLOT-MOVE-SUMMARY-INFERENCE: **a helper that
+    passes a formal slot through publishes its slot move, or nothing.** An
+    undeclared body whose formal is mentioned at least once and only as
+    whole actuals at slot-moving positions (of a declaration, or of a
+    summary published earlier in the unit; a member name after `.` or `->`
+    is not a mention) publishes, before every other inference route, its
+    W4-validated summary (the ordinary route, that formal reading
+    `Borrowed`) as a retaining declaration carrying `resource_slot_moved(s,
+    n)` on the formal, `n` nullable only when every forwarded position is;
+    it is withheld from the function map like a declaration, so callers
+    decide its calls by this rule's table, the alias invalidation and the
+    co-actual refusal above. A body that passes a formal through but does
+    not validate, or lies in a recursive call-graph component (whose members
+    would assume one another unguarded), publishes **no** summary by any
+    route, the recursive routes included: the ordinary summary it published
+    before read the moved slot as a benign borrow, so a caller handing it a
+    literal, a borrowed child, a by-value formal's address or a NULL slot
+    under `nonnull` read `Safe` (pinned by the probe commit). Any other
+    mention of the formal (a read or store of `*s`, a test, an alias, a
+    non-moving call, the slot's object in another actual) means no formal is
+    passed through, and the older routes are unchanged. Rule 13a's
+    structural check is unchanged: it governs declarations, and a summary
+    meets it by construction. The decision is
+    `crates/qcore-c-gateway/src/slot_move_summary.rs` (`forwarded`,
+    `decide`, `SUMMARY_VECTORS`, `AGREEMENT_VECTORS`), the route-G reading
+    `legacy_slot_move_summary.rs` (`infer`); hooks: the derivation loop and
+    the recursive-component gate of `legacy_summary::derive_custody_summaries`,
+    `whole_actual` and `moved_at` in `legacy_slot_move_borrow.rs`.
+    `QCore.SlotMoveSummary`
+    (`the_summary_agrees_with_the_declared_clause`: a non-empty run of
+    forwarded moves is the one declared move, failed only when every call
+    failed; `the_helper_keeps_the_slot_and_its_obligation`,
+    `a_summary_needs_every_mention_forwarded`,
+    `a_nullable_summary_needs_every_forward_nullable`,
+    `a_published_move_needs_a_validated_nonrecursive_body`,
+    `no_passed_through_formal_is_ordinary`, `summary_vectors_hold`,
+    `agreement_vectors_hold`); tests
+    `tests/slot_move_interior_borrow/slot_move_summary.rs`;
+    [report](../reports/slot-move-summary-inference/README.md).
 
 <a id="constraint-12y"></a>
 

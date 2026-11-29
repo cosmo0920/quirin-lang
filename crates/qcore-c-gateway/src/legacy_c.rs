@@ -514,6 +514,10 @@ mod lookup_route;
 pub(crate) mod selection_route;
 #[path = "legacy_slot_move_borrow.rs"]
 pub(crate) mod slot_move_route;
+// Card SLOT-MOVE-SUMMARY-INFERENCE (rule 12x amended): the slot-move summary
+// of a helper forwarding its slot formal.
+#[path = "legacy_slot_move_summary.rs"]
+pub(crate) mod slot_move_summary;
 // Card REFCOUNT-RESOURCE-KIND (rules 13b, 13c): reference counts (the
 // operands, the keep and drop transfer, the exit balance, the body checks).
 #[path = "legacy_reference_count.rs"]
