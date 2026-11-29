@@ -108,10 +108,13 @@ pub fn read_only_callees(source: &str) -> Result<BTreeSet<String>, String> {
     bind(&declarations).map_err(str::to_owned)
 }
 
+/// One shared vector: `(name, declarations, expected code)`.
+pub type BindingVector = (&'static str, &'static [(&'static str, i128)], &'static str);
+
 /// The binding's shared vectors: `(name, declarations, expected code)`,
 /// where the code is the bound callees joined by a space, or the refusal.
 /// `QCore.FrameEffectBinding.bindingVectors`, line for line.
-pub const BINDING_VECTORS: &[(&str, &[(&str, i128)], &str)] = &[
+pub const BINDING_VECTORS: &[BindingVector] = &[
     ("two read-only callees", &[("a", 0), ("b", 0)], "a b"),
     ("no declaration", &[], "frame-effect-empty"),
     (
