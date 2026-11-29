@@ -1686,6 +1686,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w44-c11-generic-selection](archive/waves-40-47/w44-c11-generic-selection/README.md) | W44-C11-GENERIC-SELECTION: C11 generic selections, read by selection invariance |
 
+| [w44-callee-no-corpus-body](w44-callee-no-corpus-body/README.md) | W44-CALLEE-NO-CORPUS-BODY |
+
 | [w44-collection-allocation](archive/waves-40-47/w44-collection-allocation/README.md) | W44-COLLECTION-ALLOCATION: unevaluated `sizeof` dereference operands |
 
 | [w44-contracts-only-no-build](archive/waves-40-47/w44-contracts-only-no-build/README.md) | W44-CONTRACTS-ONLY-NO-BUILD: a contracts-only audit that needs no build settings |
