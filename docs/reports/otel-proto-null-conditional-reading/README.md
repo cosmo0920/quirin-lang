@@ -231,7 +231,36 @@ provider, and the premise can be admitted later as a separate decision.
 
 ## 5. Gate
 
-GATE
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 1c948fa14
+--out <worktree>/private/gate`, started at head `2f2d83c58` (the code of the
+final tip; the later commits change only this report, its evidence and the
+report index), logs and `gate.json` in the worktree's `private/gate/`:
+
+| step | exit | counts |
+|---|---:|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (`--all-targets -D warnings`) | 0 | |
+| rust suite (24 packages) | 0 | 728 units, 10,532 passed, 0 failed, 24 ignored |
+| reevaluation probe / follow-up | 0 / 0 | |
+| Lean audits | 0 | 548 audits, `AuditNullCountGuard` among them |
+| Python suite | **1** | 834 tests, 1 failure |
+
+The one Python failure is the base's:
+`test_build_matrix_sections.CommittedMatrixIsSelfConsistent.test_each_derived_dimension_matches_the_section_it_counts`
+(`dimensions.named_followups` is 1155 against 1154 entries). This card
+does not touch `docs/reviews/r0_3/acceptance_matrix.json`, last written by
+the base commit `1c948fa14` itself, so the base fails it too; not fixed
+here (the matrix generator `docs/reports/remaining-d02/build_matrix.py`
+owns the count).
+
+Also run: the LLP64 fixture scan over the changed test file (exit 0, 0
+counted; the B1 prelude's plain `size_t` typedef, counted once the file was
+touched, now takes `host_abi::size_t_declaration!()`, commit `2f2d83c58`),
+`scripts/check_report_hygiene.py` (passed), `scripts/build_docs_index.py`
+(the index rewritten), `scripts/apply_amendments.py
+integration-amendments.json --check --profiles-base 1c948fa14` (exit 0).
+No provider file changed, so the provider gate did not run.
 
 ## 6. Ledger, hook points and follow-ups
 
