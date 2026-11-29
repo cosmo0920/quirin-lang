@@ -74,6 +74,8 @@ pub mod ffi_layout;
 pub mod ledger_transition;
 // Card FB-LEDGER-LOOP-SITES (rule 92): a ledger update inside a list iteration.
 pub mod ledger_loop;
+// Card FB-LEDGER-ROUTE-WIRING (rule 92): the declared ledger route.
+pub mod ledger_route;
 // Card W48-QRLIB-LINKAGE: the exported symbol table of a C-ABI artifact on
 // every platform, and the generated `.qrlib` manifest.
 pub mod linkage;
