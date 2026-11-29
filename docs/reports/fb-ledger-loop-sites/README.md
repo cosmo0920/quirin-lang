@@ -156,11 +156,64 @@ There is no `sorry` and no project axiom. The audit prints only `propext`,
 
 ## 7. Measurement
 
-MEASUREMENT
+The run was taken from `git archive` trees of base `1c948fa14` and tip
+`b7f08c6c2`, each with its own release `quirin-audit`, over this host's
+`046accf6` preparation (`private/fb-046accf6`, read only). The scripts are in
+[scripts/](scripts/), r96's with this worktree's paths: `run.sh`,
+`opt-in-current.sh`, `system.sh`, `totals.py`, `moved.py` and
+`changed_rows.py`. Each run went through `gate_slot.py audit`. Raw reports
+are in this worktree's `private/m/`.
+
+| Route | Base S/P/U/Unsafe | Tip S/P/U/Unsafe | Status moves | Rows with changed leaves |
+|---|---|---|---|---|
+| opt-in current (`--monkey-linked`) | 1,223 / 2 / 3,572 / 7 | 1,223 / 2 / 3,572 / 7 | 0 | 0 |
+| fluent-bit-system | 124 / 0 / 320 / 4 | 124 / 0 / 320 / 4 | 0 | 0 |
+
+The prediction (no move on any route) matched, so there is no Unknown->Safe
+move to justify. Rule 92 has no product consumer, and every route T entry
+other than rule 92's region import keeps the base refusal.
+
+* Binaries (SHA-256): base `b669b5d2…116b`, tip `e7e69f58…25a6`.
+* Reports (SHA-256):
+  * opt-in: base `ec596099…56e3`, tip `97cc5cf9…7929`;
+  * system: base `ec92d12e…dbd`, tip `c96140ad…609f42`.
+* The byte digests differ only by run-specific fields. Row by row the
+  reports are equal.
+* Every build, checker install and run exited 0.
+
+The pinned routes (`quirin-audit measure --declared`) cannot run on this
+host. The tip binary answers *no subcommand `measure`* (exit 2): the measure
+plugin is not on the plugin path, and the pinned inputs are absent. No
+pinned figure is claimed.
 
 ## 8. Gate
 
-GATE
+`python3 scripts/gate_scope.py --base 1c948fa14 --out private/gate` was run
+through `private/toolchain/env.sh` on `6b735c32c` (the records commit, with
+the semantic tip's code). It **exited 1** on one step, which was already
+failing at base:
+
+* submodules 0, fmt 0, clippy 0 (`--all-targets -D warnings`);
+* rust-suite 0: 728 units, 10,532 passed, 0 failed, 24 ignored;
+* both reevaluation probes 0;
+* Lean 0 (`check_lean_audits.py`, 548 audits);
+* Python suite 1: 834 tests, 1 failure.
+
+The failure is `test_build_matrix_sections`'
+`test_each_derived_dimension_matches_the_section_it_counts`:
+`dimensions.named_followups` is 1155 against 1154 entries. The committed
+matrix at base `1c948fa14` already has exactly these counts, and this card
+does not touch the matrix. So it is a base failure, left for the
+integrator. Regenerating the matrix is the integrator's job.
+
+Other checks:
+* `check_report_hygiene.py` passes.
+* The LLP64 fixture scan over the card's test paths exits 0 (0 counted, 2
+  found: the pre-existing `cfg`-branched hits in `ledger_transition.rs`).
+* `apply_amendments.py --check --profiles-base 1c948fa14` reports valid.
+
+The provider gate was not run: no provider path changed. Logs are in this
+worktree's `private/gate/`.
 
 ## 9. Hook points (likely conflicts)
 
