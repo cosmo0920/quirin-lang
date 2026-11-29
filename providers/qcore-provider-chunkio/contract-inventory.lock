@@ -32,8 +32,8 @@
       "sha256": "9f005b2a51c1f149825116b5efe4989394a7555fb174753ced2b36f4e7a8965e"
     },
     "chunkio/chunk_residency.qv": {
-      "clause_count": 18,
-      "declaration_count": 5,
+      "clause_count": 21,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 3,
@@ -92,17 +92,28 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_error_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "db40b3d75b42a7dadef116f2431019f01eeefe8a437ea347a7a02490bb9294e4"
+      "sha256": "ae190503f882265ae5a060ac2e4fac4b675b873f1c15c82c356f2a4477724773"
     },
     "chunkio/chunk_sizes.qv": {
-      "clause_count": 10,
-      "declaration_count": 3,
+      "clause_count": 13,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 3,
@@ -137,13 +148,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_chunk_get_real_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5f6470ae2a5a32ad01692db6857d7bfa6a24dcfffe89d8d2249887c20c84dd3d"
+      "sha256": "90bc50c332cf53b7a138e88c9dfc2c4aa30f6cf9a20640c91b0f12ba8f522dc9"
     },
     "chunkio/constructor_failure_observation.qv": {
       "clause_count": 11,

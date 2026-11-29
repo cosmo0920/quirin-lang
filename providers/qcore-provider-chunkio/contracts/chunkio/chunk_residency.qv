@@ -202,3 +202,61 @@ contract {
     ensures normal resource_borrowed(line);
     ensures normal resource_return_none();
 };
+
+// ## Card W45-FB-BACKLOG-CIO-RETURN-CODES: `cio_error_get`
+//
+// ONE TRUSTED ASSUMPTION, pinned (contract spec C06.2) after reading the body
+// at both audited revisions (`lib/chunkio/src` and `lib/chunkio/include` are
+// byte-identical at `66910c10` and `046accf6`; one definition of the name in
+// either tree): `int cio_error_get(struct cio_chunk *ch)`
+// (`cio_error.c:40-43`), whose whole body is `return ch->error_n;`, one
+// field read. Nothing is allocated, freed, stored, published or logged, and
+// the result is an error number. `resource_borrowed(ch)`,
+// `resource_return_none()`. Caller in the system slice: `sb_segregate_chunks`
+// (`plugins/in_storage_backlog/sb.c:415`), on its `CIO_CORRUPTED` arm.
+//
+// ABI: `int (struct cio_chunk *)`; `ptr<mut, u8>`, `-> i32`.
+//
+// NOT CLAIMED: the error number's value or meaning.
+//
+// ## `cio_chunk_lock` stays undeclared
+//
+// Read at the same revisions (`cio_chunk.c:384-399`): `cio_error_reset(ch)`;
+// `CIO_ERROR` when `ch->lock` is already `CIO_TRUE`; otherwise
+// `ch->lock = CIO_TRUE;` and, when `cio_chunk_is_up(ch)`, `return
+// cio_chunk_sync(ch);`, else `CIO_OK`. Its custody effect on `ch` is nil (no
+// path frees or stores `ch` or `ch->backend`), but `cio_chunk_sync`
+// (`cio_chunk.c:229-242`) returns `cio_file_sync(ch)` (`cio_file.c:1147-1250`)
+// for a file chunk, which logs through `cio_log_error` (the resize failure
+// arm) and `cio_log_debug` (the success exit), i.e. `cio_log_print` and its
+// configurable `ctx->options.log_cb` (`chunkio/logging.qv`, open member set).
+// A borrowed-only declaration is applied as user-neutral in every unit that
+// does not define the body, so it would be the unconditional neutral contract
+// W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT and
+// W46-FLUENT-METADATA-CALLBACK-EFFECT refuse for a log-callback reach. It is
+// not declared; its callers keep `call to uncontracted function`.
+//
+// ## Why `cio_chunk_up_force` gets no return-code disposition
+//
+// Its return codes are `CIO_OK` (0), `CIO_ERROR` (-1), `CIO_RETRY` (-2) and
+// `CIO_CORRUPTED` (-3) (`chunkio.h:50-53`; `_cio_file_up`'s `mmap_file` arm,
+// `cio_file.c:862-880`, closes the descriptor it opened on the last two).
+// On EVERY one of them the chunk is still the caller's: no code frees,
+// stores or hands it on. A `resource_on_return` disposition (C04.13) whose
+// classes all say `resource_borrowed(ch)` is rejected by its invariant 5
+// ("if all exit classes produce the exact same contract, the module is
+// rejected"), so no admissible return-code clause adds a custody fact here.
+// What DOES vary with the code is the chunk's residency (mapped or not) and
+// its `error_n`: state, not custody, which no resource-v1 clause states.
+// That is recorded as `W45-FB-BACKLOG-CIO-RESIDENCY-STATE`. The existing
+// declaration above predates the W46 log-callback refusal although
+// `_cio_file_up` logs through `cio_log_error` on its refusal arms; that is
+// recorded as `W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH`, not changed here.
+
+// --- the chunk's last error number ------------------------------------------
+extern fn cio_error_get(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
