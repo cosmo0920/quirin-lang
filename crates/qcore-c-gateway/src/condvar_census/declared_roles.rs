@@ -171,14 +171,17 @@ impl ThreadSyncRoles {
     }
 }
 
+/// One binding vector: `(case, declarations, expected)`.
+pub type BindingVector = (
+    &'static str,
+    &'static [(&'static str, ThreadSyncOperation, usize, Option<usize>)],
+    &'static str,
+);
+
 /// `(case, declarations, expected)`: `expected` is the bound join and wait
 /// names, or the refusal key. Shared with `QCore.ThreadSyncRoleBinding`
 /// (`bindingVectors`).
-pub const BINDING_VECTORS: &[(
-    &str,
-    &[(&str, ThreadSyncOperation, usize, Option<usize>)],
-    &str,
-)] = &[
+pub const BINDING_VECTORS: &[BindingVector] = &[
     (
         "the six declarations",
         &[
