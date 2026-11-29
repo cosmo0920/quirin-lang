@@ -45,6 +45,8 @@ publishes as before.
   (the slot keeps its identity and obligation, every old alias is invalid, a
   use of one is refused) hold for the helper's call.
 * `the_helper_keeps_the_slot_and_its_obligation`: the corollary.
+* `a_path_without_a_forward_is_the_failure_arm`: a path of the helper that
+  forwards nothing (a branch not taken) is the declared clause's failure arm.
 * `a_null_slot_moves_nothing_through_a_nullable_summary`: under a nullable
   summary each forwarded clause takes a NULL slot as nothing.
 * `summary_vectors_hold`: the table shared with Rust.
@@ -206,6 +208,16 @@ theorem the_summary_agrees_with_the_declared_clause (st : State) (slot : Nat)
           show run (step st (.move slot b)) ((c :: rest').map fun failed => .move slot failed) = _
           rw [ih', two_moves_are_one]
           simp [List.all_cons]
+
+/-- **A path of the helper that forwards nothing is the declared clause's
+failure arm**: on a bound slot, no forwarded call leaves the state as the
+failed move does, so the summary also covers a helper's path that moves
+nothing (a forward under a branch not taken). -/
+theorem a_path_without_a_forward_is_the_failure_arm (st : State) (slot s : Nat)
+    (h : lookup st.bound slot = some s) :
+    run st (([] : List Bool).map fun failed => .move slot failed) = step st (.move slot true) := by
+  rw [the_failure_arm_keeps_the_original st slot s h]
+  rfl
 
 /-- **The helper's call keeps the slot's identity and its obligation.** -/
 theorem the_helper_keeps_the_slot_and_its_obligation (st : State) (slot s : Nat)

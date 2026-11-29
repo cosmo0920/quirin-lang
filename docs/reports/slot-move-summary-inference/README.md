@@ -84,6 +84,9 @@ summarised helper, a NULL slot under `nullable` and a caller's slot passed on
   declared move (`QCore.SlotMove.step` of `.move slot failed`), failed
   exactly when every call failed; so `QCore.SlotMove`'s theorems hold for the
   helper's call (`the_helper_keeps_the_slot_and_its_obligation`);
+* `a_path_without_a_forward_is_the_failure_arm`: a path of the helper that
+  forwards nothing (a branch not taken) is the declared clause's failure arm,
+  so the summary covers every path of the body;
 * `two_moves_are_one`, `a_summary_needs_every_mention_forwarded`,
   `a_nullable_summary_needs_every_forward_nullable`,
   `a_published_move_needs_a_validated_nonrecursive_body`,

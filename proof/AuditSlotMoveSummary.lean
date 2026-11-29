@@ -23,6 +23,7 @@ import QCore.SlotMoveSummary
 #print axioms QCore.SlotMoveSummary.two_moves_are_one
 #print axioms QCore.SlotMoveSummary.the_summary_agrees_with_the_declared_clause
 #print axioms QCore.SlotMoveSummary.the_helper_keeps_the_slot_and_its_obligation
+#print axioms QCore.SlotMoveSummary.a_path_without_a_forward_is_the_failure_arm
 #print axioms QCore.SlotMoveSummary.a_null_slot_moves_nothing_through_a_nullable_summary
 #print axioms QCore.SlotMoveSummary.a_null_slot_under_a_nonnull_summary_is_refused
 #print axioms QCore.SlotMoveSummary.summary_vectors_hold
