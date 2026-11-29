@@ -530,6 +530,7 @@ import QCore.SizeofOperand
 import QCore.SlicePermissions
 import QCore.SlotMove
 import QCore.SlotMoveCoActual
+import QCore.SlotMoveForms
 import QCore.SlotMoveSummary
 import QCore.SocketCellRoute
 import QCore.SocketEventCompose

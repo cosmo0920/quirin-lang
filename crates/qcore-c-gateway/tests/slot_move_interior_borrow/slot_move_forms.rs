@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (PROBE: the base readings): the four slot movers whose result or
+//! Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the four slot movers whose result or
 //! variadic tail v1 could not state (`cfl_sds_printf`, `flb_sds_printf`,
 //! `flb_sds_cat_utf8`, `flb_sds_snprintf`), over the production modules
 //! (`quirin-provider-cfl` `cfl/sds_lifetime.qv`, `quirin-provider-fluent-bit`
@@ -129,19 +129,13 @@ fn caller(source: &str) -> (AnalysisStatus, Vec<String>) {
 enum Expect {
     Safe,
     Refused(&'static str),
-    /// `Unsafe` with a leaf naming the key: a provisional finding over the
-    /// declarations, never an upstream claim.
-    Unsafe(&'static str),
 }
 
 /// The leaf of a use after the slot changed (rule 12y's ending, rule 12x).
-#[allow(dead_code)] // the semantic commit reads it
 const ENDED: &str = "interior-borrow-ended";
 /// The leaf of an actual naming the slot's object or a borrow of it.
-#[allow(dead_code)] // the semantic commit reads it
 const ALIAS: &str = "slot-move-alias";
 /// The leaf of a result used where no borrow can be bound.
-#[allow(dead_code)] // the semantic commit reads it
 const RESULT: &str = "slot-pointee-result-undecided";
 /// The leaf of a borrow handed back or released (rule 12y: a derived binding
 /// owns nothing).
@@ -162,13 +156,13 @@ const SHAPES: &[(&str, &str, Expect)] = &[
         "cfl discarded, tail",
         "int caller(int n) { cfl_sds_t s = cfl_sds_create(\"a\"); if (!s) return -1; \
          cfl_sds_printf(&s, \"%d\", n); cfl_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Safe,
     ),
     (
         "cfl caller slot, tail",
         "int caller(cfl_sds_t *buf, const char *name) { \
          cfl_sds_printf(buf, \"%s\", name); cfl_sds_printf(buf, \"x\"); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Safe,
     ),
     (
         "cfl bound, read before the slot changes, no tail",
@@ -182,40 +176,40 @@ const SHAPES: &[(&str, &str, Expect)] = &[
         "int caller(int n) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; if (!s) return -1; \
          r = cfl_sds_printf(&s, \"%d\", n); if (r == 0) { cfl_sds_destroy(s); return -1; } \
          use_str(r); cfl_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Safe,
     ),
     (
         "cfl bound, read after the slot is freed",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; if (!s) return -1; \
          r = cfl_sds_printf(&s, \"x\"); cfl_sds_destroy(s); use_str(r); return 0; }",
-        Expect::Safe,
+        Expect::Refused(ENDED),
     ),
     (
         "cfl bound, read after the slot moved again",
         "int caller(int n) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; if (!s) return -1; \
          r = cfl_sds_printf(&s, \"x\"); cfl_sds_printf(&s, \"%d\", n); use_str(r); \
          cfl_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Refused(ENDED),
     ),
     (
         "cfl bound, read after the slot is overwritten",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; cfl_sds_t t; \
          if (!s) return -1; r = cfl_sds_printf(&s, \"x\"); t = s; s = 0; use_str(r); \
          cfl_sds_destroy(t); return 0; }",
-        Expect::Safe,
+        Expect::Refused(ENDED),
     ),
     (
         "cfl bound, handed back",
         "cfl_sds_t caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; \
          if (!s) return 0; r = cfl_sds_printf(&s, \"x\"); \
          if (!r) { cfl_sds_destroy(s); return 0; } return r; }",
-        Expect::Unsafe("Leak"),
+        Expect::Refused(HANDED),
     ),
     (
         "cfl returned directly",
         "cfl_sds_t caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); if (!s) return 0; \
          return cfl_sds_printf(&s, \"x\"); }",
-        Expect::Unsafe("Leak"),
+        Expect::Refused("return expression"),
     ),
     (
         "cfl bound, released through the result",
@@ -228,14 +222,14 @@ const SHAPES: &[(&str, &str, Expect)] = &[
         "cfl stored through a place",
         "int caller(struct holder *h) { cfl_sds_t s = cfl_sds_create(\"a\"); if (!s) return -1; \
          h->text = cfl_sds_printf(&s, \"x\"); cfl_sds_destroy(s); return 0; }",
-        Expect::Safe,
+        Expect::Refused("indirect memory access"),
     ),
     (
         "cfl bound, copied, read after the slot is freed",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; cfl_sds_t q; \
          if (!s) return -1; r = cfl_sds_printf(&s, \"x\"); q = r; cfl_sds_destroy(s); \
          use_str(q); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Refused(ENDED),
     ),
     (
         "cfl tested in place",
@@ -264,119 +258,119 @@ const SHAPES: &[(&str, &str, Expect)] = &[
         "cfl bound to the slot itself",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); if (!s) return -1; \
          s = cfl_sds_printf(&s, \"x\"); cfl_sds_destroy(s); return 0; }",
-        Expect::Refused(UNDECIDED),
+        Expect::Refused(RESULT),
     ),
     (
         "cfl bound over a caller's slot",
         "int caller(cfl_sds_t *buf) { cfl_sds_t r; r = cfl_sds_printf(buf, \"x\"); \
          use_str(r); return 0; }",
-        Expect::Safe,
+        Expect::Refused(RESULT),
     ),
     (
         "cfl the slot's object in the tail",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); if (!s) return -1; \
          cfl_sds_printf(&s, \"%s\", s); cfl_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Refused(ALIAS),
     ),
     (
         "cfl an alias of the slot's object in the tail",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t old; if (!s) return -1; \
          old = s; cfl_sds_printf(&s, \"%s\", old); cfl_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Refused(ALIAS),
     ),
     (
         "cfl the result in the next call's tail",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; if (!s) return -1; \
          r = cfl_sds_printf(&s, \"x\"); if (!r) { cfl_sds_destroy(s); return -1; } \
          cfl_sds_printf(&s, \"%s\", r); cfl_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Refused(ALIAS),
     ),
     (
         "cfl the result as the next call's format",
         "int caller(void) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t r; if (!s) return -1; \
          r = cfl_sds_printf(&s, \"x\"); if (!r) { cfl_sds_destroy(s); return -1; } \
          cfl_sds_printf(&s, r); cfl_sds_destroy(s); return 0; }",
-        Expect::Safe,
+        Expect::Refused(ALIAS),
     ),
     // ---- flb_sds_printf (`nonnull` slot) ----
     (
         "flb printf discarded, no tail",
         "int caller(void) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
          flb_sds_printf(&s, \"x\"); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Safe,
     ),
     (
         "flb printf discarded, tail",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
          flb_sds_printf(&s, \"%s=%d\", v, 3); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Safe,
     ),
     (
         "flb printf bound, tested and read",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"%s\", v); \
          if (!tmp) { flb_sds_destroy(s); return -1; } use_str(tmp); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Safe,
     ),
     (
         "flb printf bound, tested, then the slot used",
         "int caller(void) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"x\"); \
          if (!tmp) { flb_sds_destroy(s); return -1; } use_str(s); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Safe,
     ),
     (
         "flb printf bound, read after the slot is freed",
         "int caller(void) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"x\"); \
          if (!tmp) { flb_sds_destroy(s); return -1; } flb_sds_destroy(s); use_str(tmp); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Refused(ENDED),
     ),
     (
         "flb printf bound, handed back",
         "flb_sds_t caller(void) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return 0; tmp = flb_sds_printf(&s, \"x\"); \
          if (!tmp) { flb_sds_destroy(s); return 0; } return tmp; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Refused(HANDED),
     ),
     (
         "flb printf possibly NULL slot",
         "int caller(void) { flb_sds_t s = flb_sds_create_size(64); \
          flb_sds_printf(&s, \"x\"); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Refused(UNDECIDED),
     ),
     (
         "flb printf the slot's object in the tail",
         "int caller(void) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
          flb_sds_printf(&s, \"%s\", s); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Refused(ALIAS),
     ),
     // ---- flb_sds_cat_utf8 (`nonnull` slot, no tail) ----
     (
         "flb cat_utf8 discarded",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
          flb_sds_cat_utf8(&s, v, 3); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Safe,
     ),
     (
         "flb cat_utf8 bound, tested",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create(\"a\"); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_cat_utf8(&s, v, 3); \
          if (!tmp) { flb_sds_destroy(s); return -1; } flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Safe,
     ),
     (
         "flb cat_utf8 bound, read after the slot is freed",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create(\"a\"); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_cat_utf8(&s, v, 3); flb_sds_destroy(s); \
          use_str(tmp); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Refused(ENDED),
     ),
     (
         "flb cat_utf8 the slot's object as the source",
         "int caller(void) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
          flb_sds_cat_utf8(&s, s, 1); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("call to uncontracted function"),
+        Expect::Refused(ALIAS),
     ),
     // ---- flb_sds_snprintf (`nonnull` slot, scalar result) ----
     (
@@ -389,13 +383,13 @@ const SHAPES: &[(&str, &str, Expect)] = &[
         "flb snprintf tail, result bound",
         "int caller(int n) { flb_sds_t s = flb_sds_create(\"a\"); int ret; if (!s) return -1; \
          ret = flb_sds_snprintf(&s, 4, \"%d\", n); flb_sds_destroy(s); return ret; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Safe,
     ),
     (
         "flb snprintf the slot's object in the tail",
         "int caller(void) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
          flb_sds_snprintf(&s, 4, \"%s\", s); flb_sds_destroy(s); return 0; }",
-        Expect::Refused("arguments beyond the declared parameters"),
+        Expect::Refused(ALIAS),
     ),
 ];
 
@@ -411,9 +405,6 @@ fn every_shape_of_the_four_slot_movers_reads_as_pinned() {
             Expect::Safe => status == AnalysisStatus::Safe,
             Expect::Refused(key) => {
                 status == AnalysisStatus::Unknown && leaves.iter().any(|leaf| leaf.contains(key))
-            }
-            Expect::Unsafe(key) => {
-                status == AnalysisStatus::Unsafe && leaves.iter().any(|leaf| leaf.contains(key))
             }
         };
         if !holds {

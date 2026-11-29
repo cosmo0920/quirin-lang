@@ -146,7 +146,7 @@
       "sha256": "6b4156c7b048fae8159a8b1485c9a3767db9ba4d99e61b2ea5eb45cba99ca249"
     },
     "cfl/sds_lifetime.qv": {
-      "clause_count": 178,
+      "clause_count": 179,
       "declaration_count": 42,
       "declarations": [
         {
@@ -380,7 +380,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "cfl_sds_printf",
           "resource_mode": null,
           "resource_table": "retaining"
@@ -688,7 +688,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ea5184e98f452fae8d89f80ffdc68ebbb85b860af605817988789cb42516a201"
+      "sha256": "2e2c1b6cc57e9a85bf5fffb64e6c645b57ed6b9ab1980f151ab3aeb432d50ba0"
     },
     "cfl/time.qv": {
       "clause_count": 2,

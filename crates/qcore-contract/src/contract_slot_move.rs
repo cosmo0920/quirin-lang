@@ -19,7 +19,13 @@
 //! ```text
 //! ensures normal resource_slot_moved(s, n);       // class 2 (rule 12x)
 //! ensures normal resource_out_derived(s, p, n);   // a derived out slot (rule 12z)
+//! ensures normal resource_return_slot_pointee(s); // the result is `*s` after the call, or NULL
 //! ```
+//!
+//! Card **CFL-SDS-PRINTF-SLOT-MOVE-FORMS**: a slot pointee result names a slot
+//! the same declaration moves, over a `ptr<mut, u8>` result; and a
+//! `resource_variadic_borrowed_tail()` stands beside slot moves that are the
+//! declaration's only retaining clauses (the loader).
 //!
 //! `s` names a pointer-to-pointer parameter whose mode is `resource_borrowed`
 //! and which carries no kind: `ptr<mut, ptr<mut, u8>>` for a slot move, that
@@ -45,6 +51,14 @@ pub(super) const OUT_DERIVED: &str = "resource_out_derived";
 
 /// `resource_return_borrowed_from(p, n)`.
 pub(super) const RETURN_BORROWED_FROM: &str = "resource_return_borrowed_from";
+
+/// Card **CFL-SDS-PRINTF-SLOT-MOVE-FORMS** (§C04.3.6, rule 12x):
+/// `resource_return_slot_pointee(s)`, the result is `*s` after the call, or
+/// NULL; `s` is a slot the same declaration moves.
+pub(super) const RETURN_SLOT_POINTEE: &str = "resource_return_slot_pointee";
+
+/// The result type a slot pointee result has: the moved slot's pointee.
+const SLOT_POINTEE_RESULT: &str = "ptr<mut, u8>";
 
 /// The slot type a slot move names.
 const MOVED_SLOT: &str = "ptr<mut, ptr<mut, u8>>";
@@ -110,6 +124,8 @@ fn nullability(word: &str) -> Result<bool, String> {
 /// `contract` is already loaded.
 pub(super) fn declaration(
     written: &[WrittenSlot],
+    slot_result: Option<&str>,
+    return_type: &str,
     contract: &ResourceFunctionContract,
     parameter_types: &[String],
     parameter_kinds: &[Option<ResourceKind>],
@@ -157,7 +173,17 @@ pub(super) fn declaration(
                     ));
                 }
                 borrowed(slot, slot_name, "moved slot")?;
-                moves.push(SlotMove { slot, nullable });
+                let result = slot_result == Some(slot_name);
+                if result && return_type != SLOT_POINTEE_RESULT {
+                    return Err(format!(
+                        "a slot pointee result is a `{SLOT_POINTEE_RESULT}`, not `{return_type}`"
+                    ));
+                }
+                moves.push(SlotMove {
+                    slot,
+                    nullable,
+                    result,
+                });
             }
             WrittenSlot::OutDerived { base, .. } => {
                 if !OUT_SLOTS.contains(&parameter_types[slot].as_str()) {

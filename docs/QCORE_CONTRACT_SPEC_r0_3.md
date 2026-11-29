@@ -45,7 +45,7 @@ To read or author Quirin contracts accurately, four orthogonal dimensions must a
   - **[Cluster C04-A — Signatures, Custody Modes, Return Dispositions, and Retention](#cluster-c04-a--signatures-custody-modes-return-dispositions-and-retention)**
     - [C04.1. Admitted C ABI projection](#c041-abi-projection)
     - [C04.2. Parameter custody modes](#c042-parameter-modes)
-    - [C04.3. Result custody modes](#c043-result-modes) (`C04.3.1` Derived results · `C04.3.2` Inferred derived results · [`C04.3.3` The no-return exit](#c0433-the-no-return-exit) · `C04.3.4` Borrowed results · `C04.3.5` Checked same-item detach results)
+    - [C04.3. Result custody modes](#c043-result-modes) (`C04.3.1` Derived results · `C04.3.2` Inferred derived results · [`C04.3.3` The no-return exit](#c0433-the-no-return-exit) · `C04.3.4` Borrowed results · `C04.3.5` Checked same-item detach results · `C04.3.6` Slot pointee results)
     - [C04.4. Unsupported semantics and false declarations](#c044-unsupported-semantics-and-false-declarations)
     - [C04.5. The literal-argument premise](#c045-the-literal-argument-premise) (`C04.5.1` Call-site constant spellings)
     - [C04.12. FFI function definitions: `[| quant #c_ffi |]`](#c0412-ffi-function-definitions-quant-c_ffi)
@@ -506,6 +506,7 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_interior(p, n)` | Interior derived result (`C04.3.1`): returns a pointer inside the object `p` designates (or `NULL` under `nullable`), owning nothing (`strchr`, `memchr`). |
 | `resource_return_borrowed_from(p, n)` | Parent-borrowed derived result (`C04.3.4`): returns an interior pointer or owned/lazily-created child of parent `p` (or `NULL` under `nullable`), owning nothing and invalidated by parent release or mutation. |
 | `resource_return_removed(p, n)` | Checked same-item detach result (`C04.3.5`): detaches `p` from its checked parent and returns that **exact same** identity (or transfers nothing on `NULL`), creating no fresh site. |
+| `resource_return_slot_pointee(s)` | Slot pointee result (`C04.3.6`): returns `*s` after the call, or `NULL`, owning nothing; `s` is a slot the same declaration moves (`C04.15`). |
 
 For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
@@ -684,6 +685,29 @@ contract {
 - **Epistemic boundary:** This is one of the narrowly specified semantic readers of a named premise: checking the C unlink template and requiring the premise **does not** prove `detach_list_representation` or make the C body unconditionally `Safe`; the premise remains an uncovered `DeclaredAssumption` on every dependent verdict and certificate (and is re-verified from retained evidence during independent legacy certificate replay). Consumers restricted to fresh or resource-free results (including initial whole-return/passed-result routes and the `.qr` FFI bridge) refuse `resource_return_removed` rather than coercing it.
 
 > **Implementation & Provenance.** Gateway `legacy_detach`; Lean models: `QCore.CjsonRepresentationPremises`, `QCore.CjsonTypedAtoms`. Card: `CJSON-DETACH-SAME-ITEM` (decision 2026-10-18).
+
+<a id="c0436-slot-pointee-results"></a>
+##### C04.3.6. Slot pointee results (`resource_return_slot_pointee`)
+
+Formatting builders such as `cfl_sds_printf(cfl_sds_t *sds, const char *fmt, ...)` and Fluent Bit's `flb_sds_printf` move their slot (`C04.15`) and return the slot's object after the call, or `NULL` on failure. No other result mode states the pointee of a slot: the derived modes need a depth-one base (`C04.3.1`), and `resource_return_none()` leaves a bound result untracked, so a result read after the slot's release would be admitted and one handed back would be read as the slot's leak.
+
+```qv
+extern fn printf_into(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_slot_moved(sds, nullable);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
+};
+```
+
+- **Placement (`G05`):** `s` names a slot the same declaration moves (`resource_slot_moved(s, n)`), and the result is `ptr<mut, u8>`. It is the declaration's one result predicate. The custody contract's result owns nothing (`None`); the relation rides on the slot clause, so the declaration stays withheld from the function map with the slot move.
+- **Route-G reading (gateway rule 12x, card `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`):** where rule 12x's table moves `&L`, a result bound to a plain name `r` other than `L` is a borrow of `L`'s object with rule 12y's (`C04.3.4`) ending rules: reads are admitted while `L` is unchanged; any later move, release, store or rebinding of `L`, or any call that may reach it, ends the borrow, and a later read of `r` is refused (`interior-borrow-ended`, `Unknown`, never `Unsafe`); a release or an escape of `r` is refused, as for every borrow, because it owns nothing. A discarded result (or one tested in place) binds nothing. Every other use (a result stored through a place, returned, bound to `L` itself, or bound where nothing moved: a caller's slot passed through, a `NULL` slot) is refused (`slot-pointee-result-undecided`). A borrow of the slot read by a later call moving that slot is refused (`slot-move-alias`).
+- **Body check:** the declaration is a slot move for rule 13a; a body that stores through the slot withdraws it in its own unit.
+
+> **Implementation & Provenance.** Gateway `slot_move_forms`, `legacy_slot_move_forms`; Lean model: `QCore.SlotMoveForms`. Card: `CFL-SDS-PRINTF-SLOT-MOVE-FORMS` (decision 2026-11-29).
 
 ---
 
@@ -1048,18 +1072,18 @@ contract {
 
 ##### Grammar, alias invalidation, and body checks
 
-1. **Placement and withholding (`G05`):** `s` `MUST` be a `ptr<mut, ptr<mut, u8>>` parameter with `resource_borrowed(s)` and no kind, named by at most one slot clause, standing where a retention may (`C04.14`). `n` specifies whether `*s` may be `NULL` on entry (`nullable` means a `NULL` `*s` moves nothing). The declaration is **withheld from the function map** so unaware consumers never misread a moved slot as a benign borrow.
+1. **Placement and withholding (`G05`):** `s` `MUST` be a `ptr<mut, ptr<mut, u8>>` parameter with `resource_borrowed(s)` and no kind, named by at most one slot clause, standing where a retention may (`C04.14`). `n` specifies whether `*s` may be `NULL` on entry (`nullable` means a `NULL` `*s` moves nothing). The declaration is **withheld from the function map** so unaware consumers never misread a moved slot as a benign borrow. A `resource_variadic_borrowed_tail()` (the trailing actuals read during the call only) stands beside slot moves that are the declaration's only retaining clauses; the plain data tail, and a tail beside any other retaining clause, still reject (card `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`). The result may be the slot's pointee (`C04.3.6`).
 2. **Route-G slot-move decision (gateway rule 12x):**
    - *Local slot `&L` holding one simple live identity:* When `L` is bound to a single live tracked identity with no structural attachments (no field links, container membership, holder retentions, collections, pending replacements, or nullable markers), `L` **retains that identity and its single release obligation** (covering both moved success and unchanged failure in one obligation), while **every other variable aliased to that identity has its binding invalidated** — any subsequent read of an old alias refuses as **`slot-move-alias`** (`Unknown`, never `Unsafe`, since reallocation might not have moved the block).
    - *Definitely-`NULL` `L` under `nullable`, or pass-through formal slots:* A proved-`NULL` `L` under `nullable` is a no-op; forwarding a caller's formal slot used solely as whole slot-moving actuals succeeds with no local move.
    - *All other actuals or bindings:* Refuse (`slot-move-undecided`).
-   - *The old object handed to the moving call again (`W46-SDS-CAT-SAFE-IN-PLACE-REALLOC`):* The aliases of the old object die at the call on every outcome, and the declaration does not say whether the callee reads its other parameters before or after it moves the slot. So where the local-slot case would move, an analyzer `MUST` refuse the call as **`slot-move-alias`** (`Unknown`, never `Unsafe`) when any other actual of the same call mentions a name bound to the slot's identity (`cat(&s, s)`, `cat(&s, old)` with `old = s`, at any depth of the actual's expression).
+   - *The old object handed to the moving call again (`W46-SDS-CAT-SAFE-IN-PLACE-REALLOC`):* The aliases of the old object die at the call on every outcome, and the declaration does not say whether the callee reads its other parameters before or after it moves the slot. So where the local-slot case would move, an analyzer `MUST` refuse the call as **`slot-move-alias`** (`Unknown`, never `Unsafe`) when any other actual of the same call mentions a name bound to the slot's identity (`cat(&s, s)`, `cat(&s, old)` with `old = s`, at any depth of the actual's expression). A trailing actual of a borrowed tail is such an actual, and so is a borrow of the slot (`C04.3.6`'s result, or any rule 12y borrow reaching the slot's identity) read by the call that moves it (card `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`).
    - *The slot-move summary of a forwarding helper (`SLOT-MOVE-SUMMARY-INFERENCE`):* An undeclared body that names a formal only as whole actuals at slot-moving positions (declared, or summarised earlier in the unit), at least once, publishes its W4-validated summary, with that formal `resource_borrowed`, carrying `resource_slot_moved(s, n)` on the formal, `n` being `nullable` only when every forwarded position is; it is withheld from the function map like a declaration, and callers decide its calls by the rules above, the old-object refusal included. A body that passes a formal through but does not validate, or lies in a recursive call-graph component, publishes **no** summary by any route, since an ordinary summary would read the moved slot as a benign borrow. Any other mention of the formal (a read or store of `*s`, a test, an alias, another call) means no formal is passed through.
 3. **Current scope boundaries and body validation (gateway rule 13a):**
    - Combining `resource_slot_moved` with `resource_on_return` is not yet admitted (`SLOT-MOVE-RETURN-CODE-SPLIT`; all currently measured slot movers return `void`). Struct-field reallocations through a depth-1 pointer (`flb_config_task_map_grow` reallocating `config->task_map`, `SLOT-MOVE-FIELD-SLOT`) are excluded because caller aliases of struct fields cannot be enumerated locally; a slot-move summary is inferred only for a formal slot passed through whole (item 2).
    - In a unit defining the function's C body, the declaration stands only if every mention of `s` forwards `s` whole to a slot-moving parameter of a declared callee; bodies that write `*s` directly (such as `cfl_sds_cat_safe`) withdraw the declaration inside their defining unit while standing as pinned assumptions in caller units.
 
-> **Implementation & Provenance.** Gateway rules 12x, 13a; Lean models: `QCore.SlotMove`, `QCore.SlotMoveCoActual`, `QCore.SlotMoveSummary`. Cards: `SLOT-MOVE-AND-INTERIOR-BORROW`, `W46-SDS-CAT-SAFE-IN-PLACE-REALLOC`, `SLOT-MOVE-SUMMARY-INFERENCE`.
+> **Implementation & Provenance.** Gateway rules 12x, 13a; Lean models: `QCore.SlotMove`, `QCore.SlotMoveCoActual`, `QCore.SlotMoveSummary`, `QCore.SlotMoveForms`. Cards: `SLOT-MOVE-AND-INTERIOR-BORROW`, `W46-SDS-CAT-SAFE-IN-PLACE-REALLOC`, `SLOT-MOVE-SUMMARY-INFERENCE`, `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`.
 
 ---
 

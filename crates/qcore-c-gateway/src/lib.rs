@@ -147,6 +147,10 @@ pub mod slot_move_co_actual;
 // of a helper forwarding its slot formal; the G reading is
 // `legacy_slot_move_summary.rs`.
 pub mod slot_move_summary;
+// Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (rule 12x amended): a slot mover's
+// pointee result and borrowed variadic tail; the G hooks are in
+// `legacy_slot_move_forms.rs`.
+pub mod slot_move_forms;
 // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
 // actual names the reallocated object is refused.
 pub mod realloc_co_actual;

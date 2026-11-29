@@ -2042,6 +2042,9 @@ fn load_function_in(
     // Card SLOT-MOVE-AND-INTERIOR-BORROW: every `resource_slot_moved(s, n)` and
     // `resource_out_derived(s, p, n)`, as written, in clause order.
     let mut slot_clauses: Vec<slot_move::WrittenSlot> = Vec::new();
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the slot a
+    // `resource_return_slot_pointee(s)` result names, as written.
+    let mut slot_result: Option<String> = None;
     // Card REFCOUNT-RESOURCE-KIND: every `resource_reference_kept(p)` and
     // `resource_reference_dropped(p)`, as written, in clause order.
     let mut reference_clauses: Vec<reference_count::WrittenReference> = Vec::new();
@@ -2519,6 +2522,14 @@ fn load_function_in(
         }
         let return_mode = match words.as_slice() {
             ["resource_return_none"] => Some((ResourceReturnMode::None, None)),
+            // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (§C04.3.6): the slot's
+            // pointee after the call, or NULL. The custody contract's result
+            // owns nothing (`None`); the slot clause carries the relation and
+            // is validated with it below.
+            [slot_move::RETURN_SLOT_POINTEE, slot] => {
+                slot_result = Some((*slot).to_owned());
+                Some((ResourceReturnMode::None, None))
+            }
             ["resource_return_owned", null] => {
                 let (nullable, word) = validity(null)?;
                 Some((ResourceReturnMode::Owned { nullable }, Some(word)))
@@ -2979,6 +2990,17 @@ fn load_function_in(
             member_helper_clauses[0].text
         ));
     }
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (§C04.3.6): a slot pointee result
+    // names a moved slot of the same declaration.
+    if let Some(slot) = &slot_result
+        && !slot_clauses
+            .iter()
+            .any(|clause| matches!(clause, slot_move::WrittenSlot::Moved { slot: moved, .. } if moved == slot))
+    {
+        return Err(format!(
+            "a slot pointee result names a slot the same declaration moves, not `{slot}`"
+        ));
+    }
     // Card CALLEE-RETENTION-CLASS1 (§C04.14).
     let retaining = if retentions.is_empty()
         && resets.is_empty()
@@ -3048,10 +3070,34 @@ fn load_function_in(
             && removal_guards.is_empty()
             && collected.container_effects.is_empty()
             && collected.link_preconditions.is_empty();
+        // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (§C04.15): a borrowed variadic
+        // tail stands beside slot moves that are the declaration's only
+        // retaining clauses; the plain data tail, and a tail beside any other
+        // retaining clause, still reject.
+        let slot_moves_only = !slot_clauses.is_empty()
+            && slot_clauses
+                .iter()
+                .all(|clause| matches!(clause, slot_move::WrittenSlot::Moved { .. }))
+            && retentions.is_empty()
+            && resets.is_empty()
+            && path_retentions.is_empty()
+            && removals.is_empty()
+            && reference_clauses.is_empty()
+            && callback_clauses.is_empty()
+            && discriminants.is_empty()
+            && arm_clauses.is_empty()
+            && constructed_clauses.is_empty()
+            && handoff_clauses.is_empty()
+            && member_path_clauses.is_empty()
+            && cell_clauses.is_empty()
+            && cell_releases.is_empty()
+            && removal_guards.is_empty()
+            && collected.container_effects.is_empty()
+            && collected.link_preconditions.is_empty();
         if is_relational
             || !review.is_empty()
             || body_checked
-            || variadic_data_tail
+            || (variadic_data_tail && !(variadic_borrowed_tail && slot_moves_only))
             || no_return
             || (!literal_arguments.is_empty() && !callbacks_only)
             || loop_owner.is_some()
@@ -3098,6 +3144,8 @@ fn load_function_in(
         // Card SLOT-MOVE-AND-INTERIOR-BORROW (§C04.15, §C04.16).
         let (slot_moves, derived_outs) = slot_move::declaration(
             &slot_clauses,
+            slot_result.as_deref(),
+            return_type,
             &contract,
             &parameter_types,
             &parameter_kinds,
