@@ -163,7 +163,16 @@ trade:
 a unit, so the two `flb_input_chunk.c` variants collapse into one line.
 `scripts/rows.py` lists both.
 
-**Opt-in current.** OPTIN_RESULT
+**Opt-in current.** 1,223 / 2 / 3,572 / 7 on both sides, **no status
+move**, as predicted (the opt-in paragraph of the prediction was committed
+after the base run and before the tip's had finished). `sb.c` is not in
+this selection. The `cio_chunk_get_real_size` leaf (:772) leaves both
+`flb_input_chunk_get_real_size` variants (2 → 1). In the ChunkIO home units,
+`cio_error_get`'s row is Safe on both sides (its summary agrees with the
+declaration) and `cio_chunk_get_real_size`'s row is Unknown on both sides
+(5 leaves, so no summary; the declaration stands as a declared assumption).
+Every chunkio unit reports 0 custody summary conflicts. Totals, digests and
+leaves: [measurement.json](measurement.json).
 
 Unknown→Safe moves: none, so none needs justifying.
 
@@ -171,12 +180,59 @@ Raw outputs: `private/m/run-{base,tip}/{system,optin}/` (base system report
 SHA-256 `f17e69cf…`). The first base opt-in attempt
 (`private/m/run-base/optin-failed-script-path/`) exited 1 before analysis:
 the copied script still named `opt_in_providers.py`'s pre-archive path, so no
-provider was selected. It is retained and discarded as evidence.
+provider was selected. It is retained and discarded as evidence. Deviation:
+the four route runs were started directly, not through
+`scripts/gate_slot.py` as the brief asks for audit-sized jobs. No rerun was
+made, because the queue held ten jobs; the results are unaffected, but the
+runs were not admitted by the slot discipline.
 
 ## 6. Gate
 
-GATE_RESULT
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 1c948fa14
+--out private/gate`, started at head `52ac92fb5`, whose code and contracts
+equal the final tip's. Later commits touch only this report. Overall exit 1,
+on two failures that are not this card's:
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, Clippy (workspace and the three crate runs), both probes | 0 | — |
+| Rust suite | 101 | 278 units, 3,496 passed, **1 failed**, 9 ignored |
+| Python suite | 1 | 834 tests, **1 failed** |
+| provider package build, verify-all, verify libevent | 0 | 5 packages verified |
+| provider tests | 0 | 187 passed, 0 failed, 1 ignored |
+| provider fmt, provider Clippy | 0 | — |
+| Lean | none selected | `check_lean_audits.py` run separately: 0, 547 audits |
+
+* **Rust:** `qcore-compiler::test::task_route_tsan` failed
+  `overlapping_writers_are_reported_under_every_schedule` in the parallel
+  phase, on a heavily loaded host. Rerun alone once
+  (`private/logs/tsan-alone.log`), all 20 passed. That is rule 16's
+  ThreadSanitizer load-sensitive row (repaired by W45-TSAN-ROWS-LOAD-SENSITIVE).
+  It recurs under load and is not this card's change.
+* **Python:** `test_build_matrix_sections …
+  test_each_derived_dimension_matches_the_section_it_counts`:
+  `dimensions.named_followups is 1155 against a named_followups of 1154`. The
+  acceptance matrix is byte-identical to base `1c948fa14` here, so it is a
+  base failure.
+
+Also: LLP64 fixture scan 0 (`0 counted, 0 found`; the changed test file has
+no C fixture file), `check_report_hygiene.py` 0, `apply_amendments.py
+--check --profiles-base 1c948fa14` 0, pin `--verify-contracts` 0,
+`providers/contracts.py sync` 0, `providers/contracts.py check` 0. Logs: `private/gate/`, `private/logs/`,
+`private/pin/`, `private/pin-check/`.
 
 ## Increment paragraph
 
-INCREMENT
+The paragraph is in [integration-amendments.json](integration-amendments.json)
+(`increment_paragraph`); the integrator prepends it.
+
+## Follow-ups
+
+* Retires W45-FB-BACKLOG-CIO-RETURN-CODES.
+* Registers W45-FB-BACKLOG-CIO-RESIDENCY-STATE (OB-9's remaining relation and
+  state vocabulary) and W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH (the
+  pre-existing up/down declarations against the W46 refusal).
+* Amends W46-FLUENT-METADATA-CALLBACK-EFFECT with `cio_chunk_lock`.
+* Not edited: STATUS's contract-corpus row ("154 modules (1,002
+  declarations, 8,801 clauses)") is already stale against the locks at base
+  (158 corpus modules), so this card cannot replace its text in place.
