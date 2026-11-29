@@ -29,7 +29,7 @@
 use qcore_c_gateway::thread_entry_census::CensusFile;
 use qcore_core::condvar_join::{SyncVerdict, join_succeeds};
 use quirin_source_analysis::condvar_join_census::{
-    Census, FLUENT_BIT_SYNC, ReleaseVerdict, census,
+    Census, ReleaseVerdict, census, fluent_bit_sync,
 };
 use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
@@ -210,7 +210,7 @@ fn program(library: &str, detach_state: &str, test: &str, extra: &[(&str, &str)]
             text: (*text).into(),
         });
     }
-    census(&files, &FLUENT_BIT_HOPS, &FLUENT_BIT_SYNC)
+    census(&files, &FLUENT_BIT_HOPS, &sync())
 }
 
 fn release<'a>(census: &'a Census, what: &str) -> &'a ReleaseVerdict {
@@ -388,4 +388,17 @@ fn a_joined_descendant_lets_the_release_discharge() {
     let census = program(&library, JOINABLE, &test, &[]);
     let destroy = release(&census, "`flb_destroy`");
     assert_eq!(destroy.verdict, SyncVerdict::Discharged, "{destroy:#?}");
+}
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION: the census tables with the thread-sync
+/// roles read from quirin-provider-libc's `libc/pthread_sync.qv`.
+fn sync() -> qcore_c_gateway::condvar_census::SyncTables {
+    fluent_bit_sync(
+        "libc/pthread_sync.qv",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../providers/quirin-provider-libc/contracts/libc/pthread_sync.qv"
+        )),
+    )
+    .expect("the six thread-sync roles are declared")
 }

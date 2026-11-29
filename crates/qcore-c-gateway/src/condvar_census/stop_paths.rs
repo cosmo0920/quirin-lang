@@ -957,7 +957,7 @@ pub(super) fn thread_sites(
         let calls = calls_in(tokens, open, close);
         for (name_index, call_open, call_close) in &calls {
             let name = tokens[*name_index].text.as_str();
-            let call = if name == tables.join {
+            let call = if name == tables.roles.join {
                 "join"
             } else if name == "pthread_detach" {
                 "detach"
