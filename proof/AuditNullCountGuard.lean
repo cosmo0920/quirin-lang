@@ -14,7 +14,7 @@
 
 import QCore.NullCountGuard
 
-/-! Audited companion to OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 105). -/
+/-! Audited companion to NULL-COUNT-GUARD (gateway rule 105). -/
 
 #print axioms QCore.NullCountGuard.entails_sound
 #print axioms QCore.NullCountGuard.join_sound_left
@@ -25,3 +25,6 @@ import QCore.NullCountGuard
 #print axioms QCore.NullCountGuard.signed_bound_not_positive
 #print axioms QCore.NullCountGuard.at_most_not_positive
 #print axioms QCore.NullCountGuard.vectors_hold
+#print axioms QCore.NullCountGuard.rules_disjoint
+#print axioms QCore.NullCountGuard.rule_93_first
+#print axioms QCore.NullCountGuard.overlap_vectors_hold

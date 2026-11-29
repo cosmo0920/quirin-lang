@@ -133,16 +133,16 @@ fn an_init_of_held_memory_moves_no_custody() {
 }
 
 // ---------------------------------------------------------------------------
-// Card OTEL-PROTO-NULL-CONDITIONAL-READING, probe: the null property's base
-// reading of the protocol's conditional facts, on protobuf-c shaped messages
-// unpacked by the shipped `__unpack` declaration. Each fact (an element below
-// a tested count, a member under a tested case) and each near miss (an
-// encoder-built message, a write between the test and the read, a loop whose
-// body calls before the read, an index bounded by another field's count, a
-// case tested against the wrong number) is pinned as the base reads it: every
-// protocol-shaped read is a candidate, because the walk refines only NULL
-// tests. A card that reads the facts moves only the positive shapes; the near
-// misses stay candidates.
+// Card NULL-COUNT-GUARD, round 1 probe: the null property's reading of the
+// protocol's conditional facts at base `1c948fa14`, on protobuf-c-like
+// messages unpacked by the shipped `__unpack` declaration. Each fact (an
+// element below a tested count, a member under a tested case) and each near
+// miss (an encoder-built message, a write between the test and the read, a
+// loop whose body calls before the read, an index bounded by another field's
+// count, a case tested against the wrong number) is a candidate. These
+// shapes have no protoc-c message record (no `ProtobufCMessage base`), so
+// rule 93 gives them no mark and they stay candidates; rule 93's own
+// fixtures are `otel_null_conditional_reading.rs`.
 
 mod conditional_reading_probe {
     use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -455,7 +455,10 @@ int build(__SIZE_TYPE__ n) {
     }
 
     /// The `items` element-access checks of `keys`: (outcome, proofs).
-    fn keys_base(body: &str) -> Option<(NullFunctionRow, Vec<(String, Vec<String>)>)> {
+    /// One check's outcome and proofs.
+    type Judged = (String, Vec<String>);
+
+    fn keys_base(body: &str) -> Option<(NullFunctionRow, Vec<Judged>)> {
         let caller = if body.contains("int decode") {
             "decode"
         } else {
@@ -473,10 +476,10 @@ int build(__SIZE_TYPE__ n) {
         Some((row, found))
     }
 
-    /// At the merge of rule 93: both rules read the marked base, and rule
-    /// 105's refinement at the test wins (its proofs alone, no premise).
+    /// Rule 105 defers to rule 93 on a marked base: the check is rule 93's
+    /// (its well-formed premise listed), not the count guard's alone.
     #[test]
-    fn merge_a_marked_base_is_proved_by_rule_105_first() {
+    fn a_marked_base_is_rule_93s() {
         let Some((row, found)) = keys_base(UNPACKED) else {
             return;
         };
@@ -485,12 +488,17 @@ int build(__SIZE_TYPE__ n) {
                 .contains("inferred quant wellformed #items[#count]"),
             "{row:#?}"
         );
-        assert_eq!(
-            found,
-            vec![(
-                "proved".to_owned(),
-                vec!["tested:10".to_owned(), "tested:11".to_owned()]
-            )]
+        assert_eq!(row.verdict, "Safe", "{row:#?}");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "proved");
+        assert_ne!(
+            found[0].1,
+            vec!["tested:10".to_owned(), "tested:11".to_owned()],
+            "{found:?}"
+        );
+        assert!(
+            row.assumptions.iter().any(|a| a.starts_with("wellformed:")),
+            "{row:#?}"
         );
     }
 

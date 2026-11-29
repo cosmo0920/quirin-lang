@@ -15,7 +15,8 @@
 /-!
 # The null walk's count facts (gateway rule 105)
 
-Card OTEL-PROTO-NULL-CONDITIONAL-READING. The Rust model is
+Card NULL-COUNT-GUARD (round 1 as OTEL-PROTO-NULL-CONDITIONAL-READING),
+reworked beside rule 93 (`QCore.NullConditional`). The Rust model is
 `crates/qcore-c-gateway/src/null_deref/count_guard.rs`: on a set of reaching
 paths, `positive n` (`n > 0`), `zero n` (`n = 0`) and `guard n p`
 (`n = 0 ∨ p ≠ NULL`), over counts (unsigned locals whose address is never
@@ -29,9 +30,12 @@ kept by the join (`join_sound`), the derivation is sound (`derive_sound`), a
 write that forgets the variable's facts keeps the rest true
 (`forget_sound`), an unsigned `e < n` gives `0 < n` (`unsigned_bound_positive`)
 while a signed one and `e ≤ n` do not (`signed_bound_not_positive`,
-`at_most_not_positive`). The vectors bind the fixtures of
+`at_most_not_positive`). Rule 105 derives nothing for a pointer carrying a
+rule 93 well-formed mark and rule 93 proves only marked values, so the two
+rules never prove the same pointer (`rules_disjoint`, `rule_93_first`). The
+vectors bind the fixtures of
 `crates/qcore-c-gateway/tests/fluent_otel_proto_contracts.rs`
-(`rule_105_*`).
+(`rule_105_*`, `rule_93_overlap`).
 -/
 
 namespace QCore.NullCountGuard
@@ -189,6 +193,41 @@ def vectors : List (String × Shape × Bool) := [
 ]
 
 theorem vectors_hold : vectors.all (fun (_, s, expected) => proves s == expected) = true := by
+  decide
+
+/-! ## Beside rule 93 -/
+
+/-- Rule 105's decision on one pointer: never on a marked pointer
+(`Counts::state` skips a value carrying a mark). -/
+def proves105 (marked : Bool) (s : Shape) : Bool :=
+  !marked && proves s
+
+/-- Rule 93 proves a non-null only through a mark (rule 93: "an unmarked
+value gains nothing"); `fact` is whatever its path facts decide. -/
+def proves93 (marked fact : Bool) : Bool :=
+  marked && fact
+
+/-- No pointer is proved by both rules. -/
+theorem rules_disjoint (marked fact : Bool) (s : Shape) :
+    ¬ (proves105 marked s = true ∧ proves93 marked fact = true) := by
+  intro ⟨h105, h93⟩
+  cases marked <;> simp_all [proves105, proves93]
+
+/-- Where rule 93 holds the fact (a marked pointer), rule 105 is silent. -/
+theorem rule_93_first (fact : Bool) (s : Shape) (_held : proves93 true fact = true) :
+    proves105 true s = false := by
+  simp [proves105]
+
+/-- The `rule_93_overlap` fixtures: the guarded shape with the array marked
+(the caller hands an unpacked message's array) and unmarked (built). -/
+def overlapVectors : List (String × Bool × Bool) := [
+  ("unpacked", true, false),
+  ("built", false, true)
+]
+
+theorem overlap_vectors_hold :
+    overlapVectors.all (fun (_, marked, expected) =>
+      proves105 marked ⟨"n", "n", "<", true, false, false, false⟩ == expected) = true := by
   decide
 
 end QCore.NullCountGuard

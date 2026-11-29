@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 105): the null
-//! walk's count facts. A count is a local or formal of unsigned integer type
+//! Card NULL-COUNT-GUARD (gateway rule 105, a narrow count guard beside
+//! rule 93): the null walk's count facts. A count is a local or formal of unsigned integer type
 //! whose address is never taken; a guarded pointer is a tracked pointer
 //! variable (rule 14k's tracked set, so also never address-taken). Neither
 //! can be written by a call or a store through memory, so their facts survive
@@ -37,6 +37,13 @@
 //! non-null by the guard's proofs and the positive test's line. Nothing else
 //! is derived: an unmatched comparison (signed, a count read from memory, a
 //! count whose address is taken) states no fact.
+//!
+//! **Rule 93 first.** A pointer carrying a well-formed mark (rule 93: an
+//! entry mark of a `quant wellformed` formal, a `wellformed_result` value or
+//! a reading of one) is rule 93's: rule 105 never derives its non-null, so
+//! no check is proved by both rules and none by rule 105 where rule 93 holds
+//! the fact. Rule 105's count comparison runs after the condition's own
+//! reading, rule 93's included.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -318,7 +325,8 @@ impl Counts {
                     let Some(value) = vars.get(&pointer) else {
                         continue;
                     };
-                    if !matches!(value.null, Nullness::Maybe(_)) {
+                    // Rule 93 holds every fact of a marked pointer.
+                    if !matches!(value.null, Nullness::Maybe(_)) || value.mark.is_some() {
                         continue;
                     }
                     let mut proofs = proofs;
@@ -326,7 +334,7 @@ impl Counts {
                     let ident = value.ident;
                     for (id, held) in vars.iter_mut() {
                         let same = *id == pointer || (ident.is_some() && held.ident == ident);
-                        if same && matches!(held.null, Nullness::Maybe(_)) {
+                        if same && matches!(held.null, Nullness::Maybe(_)) && held.mark.is_none() {
                             held.null = Nullness::NonNull(proofs.clone());
                         }
                     }
