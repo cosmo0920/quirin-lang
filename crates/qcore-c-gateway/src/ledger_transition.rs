@@ -365,6 +365,50 @@ pub fn import_ledger_functions_budgeted(
     )
 }
 
+/// Card FB-MBL-APPEND-REGION-IMPORT: [`LEDGER_ADMISSION`] plus the three
+/// nodes the pinned append needs, for the region import only. `binary >=` is
+/// obligation-bearing (the checker reads a ledger guard only as `>`, so a
+/// `>=` guard on a ledger leaves its write unadmitted); the two literals are
+/// custody-neutral (no fault, no store, and a ledger write of one is an
+/// unadmitted form).
+pub const LEDGER_REGION_ADMISSION: NodeAdmission = NodeAdmission::new(
+    "rule 92 ledger region consumer",
+    &[
+        ("binary -", Classification::ObligationBearing),
+        ("binary >=", Classification::ObligationBearing),
+        ("compound +=", Classification::ObligationBearing),
+        ("compound -=", Classification::ObligationBearing),
+        ("literal floating", Classification::CustodyNeutral),
+        ("literal character", Classification::CustodyNeutral),
+    ],
+);
+
+/// Card FB-MBL-APPEND-REGION-IMPORT (rules 11l(7), 92): rule 92's ordered
+/// import through route T's region reading
+/// ([`crate::typed_source::region`]): every path, factored at the top-level
+/// statements and expanded exactly, under [`LEDGER_REGION_ADMISSION`], with
+/// at most `budget` nodes per cut. The rows read from it are the explicit
+/// enumeration's.
+pub fn import_ledger_regions(
+    unit: &crate::legacy_c::C11TranslationUnit<'_>,
+    source_revision: &str,
+    functions: &[&str],
+    profile: &crate::typed_source::SourceImportProfile<'_>,
+    bodies: &[&crate::legacy_c::C11TranslationUnit<'_>],
+    budget: crate::typed_source::budget::PathBudget,
+) -> Result<Vec<crate::typed_source::region::RegionResult>, String> {
+    crate::typed_source::region::import_source_functions_regions(
+        unit,
+        source_revision,
+        functions,
+        profile,
+        &LEDGER_REGION_ADMISSION,
+        &crate::typed_source::control::ControlAdmission::LEGACY,
+        bodies,
+        budget,
+    )
+}
+
 /// Check every path of `summary` against `spec`. `Err` is a refusal: the
 /// ledger property stays `Unknown` for this function.
 pub fn check_ledger_transitions(

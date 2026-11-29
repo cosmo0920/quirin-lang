@@ -89,7 +89,7 @@ impl Drop for Scope {
     }
 }
 
-fn with_budget<T>(budget: PathBudget, run: impl FnOnce() -> T) -> T {
+pub(super) fn with_budget<T>(budget: PathBudget, run: impl FnOnce() -> T) -> T {
     let _scope = Scope(PATHS.with(|paths| paths.replace(budget.0)));
     run()
 }

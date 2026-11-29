@@ -764,7 +764,10 @@ mod mem_buf_limit {
     ///   (`:3359-3488`) and `append_finish` (`:3490-3600`), each entered only
     ///   where the one before falls through; `ic` and `set_down` are the
     ///   later segments' parameters (`input_chunk_get`'s result and
-    ///   out-parameter, `:3358`);
+    ///   out-parameter, `:3358`). FB-MBL-APPEND-REGION-IMPORT reads the
+    ///   gate, write and finish rows from the whole pinned append through
+    ///   rule 92's region import (`append_region`), so these segments stay as
+    ///   mutation controls;
     /// * the filter's out-parameters are read through two declared functions
     ///   (`flb_filter_do_size`, `flb_filter_do_buffer`) because route T does
     ///   not read a local after its address escapes;
@@ -1122,7 +1125,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
         }
     }
 
-    fn events(path: &SourcePath) -> Vec<Event> {
+    pub(super) fn events(path: &SourcePath) -> Vec<Event> {
         let operations = path.operations.as_slice();
         operations
             .iter()
@@ -1165,7 +1168,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
             .collect()
     }
 
-    fn guard(events: &[Event], subject: &str, literal: &str) -> Option<bool> {
+    pub(super) fn guard(events: &[Event], subject: &str, literal: &str) -> Option<bool> {
         events.iter().find_map(|event| match event {
             Event::Guard(s, l, taken) if s == subject && l == literal => Some(*taken),
             _ => None,
@@ -1178,7 +1181,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
             .any(|event| matches!(event, Event::Write(f, v) if f == field && v == value))
     }
 
-    fn calls(events: &[Event], function: &str) -> Vec<usize> {
+    pub(super) fn calls(events: &[Event], function: &str) -> Vec<usize> {
         events
             .iter()
             .enumerate()
@@ -1393,7 +1396,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     /// How the gate let a path through: `(paused, is_shutting_down,
     /// SHUTDOWN_FLUSH)` as far as the path tested them.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    enum Gate {
+    pub(super) enum Gate {
         /// `flb_input_paused(in)` false.
         Running,
         /// Paused, but shutting down with `FLB_INPUT_SHUTDOWN_FLUSH`: the
@@ -1403,14 +1406,14 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
 
     /// The `memrb` checker's arm on a path.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    enum Memrb {
+    pub(super) enum Memrb {
         OtherStore,
         BelowLimit,
         Released,
     }
 
     /// `QCore.MemBufLimitBound.gateC`.
-    fn gate_c(paused: bool, shutting_down: bool, flush: bool) -> bool {
+    pub(super) fn gate_c(paused: bool, shutting_down: bool, flush: bool) -> bool {
         !(paused && (!shutting_down || !flush))
     }
 
@@ -1494,7 +1497,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
 
     /// The exits of `append_write`.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    enum WriteExit {
+    pub(super) enum WriteExit {
         /// No write on the path: no chunk, `cio_chunk_up_force` failed, or
         /// `final_data_size == 0` (`QCore.MemBufLimitBound.Exit.refused`;
         /// route T keeps the `ret == -1` arm after `ret = 0` unfolded).
@@ -1567,7 +1570,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     /// The exits of `append_finish`, as `QCore.MemBufLimitBound.Exit` names
     /// them.
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    enum Finish {
+    pub(super) enum Finish {
         Emptied,
         Unroutable,
         Stored,
@@ -1576,7 +1579,7 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     /// Calls a finish path may make besides its exit's own: the stream
     /// processor (P-MBL-NO-REENTRY), `cio_chunk_down` (a no-op on a memory
     /// chunk) and the output size update (it releases, never writes).
-    const PREMISE_CALLS: &[&str] = &[
+    pub(super) const PREMISE_CALLS: &[&str] = &[
         "cio_chunk_get_content_size",
         "flb_sp_do",
         "cio_chunk_down",

@@ -3894,6 +3894,36 @@ own anchor here.
     `run_mono`, `run_exceeded` and `exceeded_never_safe`, and
     `the_budgets_are_the_lean_ones` binds 64 and 1,024 to it. **Do not**
     let a budgeted import merge, deduplicate or truncate paths.
+    **Region reading** (card FB-MBL-APPEND-REGION-IMPORT,
+    `typed_source_region.rs`, one entry point,
+    `import_source_functions_regions`; rule 92's `import_ledger_regions` is
+    its only caller). It keeps every path but stores them factored at the
+    function's top-level statements. At each cut the continuing paths are
+    grouped by a canonical key: each local's slot, type and, when a later
+    statement names it, its value with every symbol replaced by its
+    first-occurrence number and its producer's content, plus the
+    address-taken set, the next slot, the pending jump and which
+    address-taken locals are defined. The key's first path runs the next
+    statement once with route T's own executor, and a whole path is a chain
+    of those segment paths, expanded by renaming: new symbols shift by the
+    prefix difference, prefix symbols map through the canonical numbering.
+    The executor never reads a symbol's index or a prefix operation, so the
+    expansion of every chain is the explicit enumeration in its order. A
+    node shares a computation, never a path: nothing is merged, deduplicated
+    or truncated. The 512-operation budget holds over the longest chain,
+    and each cut holds at most the import's path budget of nodes (up to
+    1,024). Past either, the import is Unknown. `QCore.TypedSourceRegion`
+    proves `expand_exact`, `region_exact` (under `Param`, the executor's
+    parametricity), `count_exact`, `region_ok_exact`, `region_exceeded`,
+    `region_mono` and `exceeded_never_safe`. The unit test
+    `region_expansion_is_the_explicit_enumeration` checks the expansion
+    byte for byte against the explicit list for `set_limits` (525),
+    `protect` (8) and the append's entry prefix (463). The pinned
+    `input_chunk_append_raw` has 1,590,868,483 paths, at most 256 nodes at a
+    cut and 223 operations on its longest path. **Do not** let a region
+    import merge two paths with different keys, drop a local a later
+    statement names from the key, or hand its summary to a reader that
+    expects `SourceSummary::paths`.
     **Consumers.** The Monkey wrapper projection lists the four acyclic forms
     (`MONKEY_WRAPPER_CONTROL`); it certifies nothing. The other 19 production
     import sites keep `ControlAdmission::LEGACY`. **Do not** list a form for a
@@ -15847,6 +15877,43 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     budgeted import (rule 11l(7)) it reads whole, 525 paths, and the memory
     half of every path gives `resume_vectors` row for row, with no snapshot
     or `mem_buf_status` write after it (FB-MBL-PINNED-BODIES).
+    **Region import** (card FB-MBL-APPEND-REGION-IMPORT,
+    `import_ledger_regions`, through rule 11l(7)'s region reading). Under
+    `LEDGER_REGION_ADMISSION` (the ledger admission plus `binary >=`,
+    obligation-bearing, and the floating and character literals,
+    custody-neutral) and only in a region import, route T also reads:
+    `IntegralToFloating` from a promoted integer type, as a value-neutral
+    cast (no fault: every 64-bit value is in `double`'s range);
+    `FloatingToIntegral`, as an obligation-bearing cast (its out-of-range
+    fault is kept); a block-scope compound literal of a complete array type
+    with exactly as many elements, as an ordered aggregate; and the read of
+    an address-taken local whose value a call invalidated, as a memory
+    `Read` of its storage (a fresh symbol each time), only where the local
+    is **defined** on the path. Defined means the body wrote it first (an
+    initializer or an assignment), or it was passed to a callee whose one
+    definition, across the caller's unit and the supplied bodies, writes
+    that out-parameter (`*p = e`) before any statement that can call or
+    return (`written_out_parameters`). With `flb_filter_do`'s pinned body,
+    the append's `dropped_*`, `set_down`, `filtered_data_buffer` and
+    `filtered_data_size` reads are lifted. `c_data` and `c_size` are not.
+    `cio_chunk_get_content` writes them only on its success returns
+    (`cio_chunk.c:244-272`), and the append ignores its result, so the
+    verbatim append still refuses ("uninitialized, escaped, or out-of-scope
+    local read"). With those two initialised (the one edit, which stands for
+    a user decision), the whole append reads 1,590,868,483 paths, and r88's
+    readers give `gate_vectors`' admitted rows with the three `memrb` arms,
+    the write exits (unwritten, failed and rolled back, one write of
+    `buf_size` or of the filter's output) and the finish exits (emptied,
+    unroutable, stored with `set_limits` then `protect` last), under four
+    mutation controls. The finish reader admits besides r88's premise calls
+    only the calls r88's segmented fixture dropped as stated deviations.
+    **Do not** read an out-parameter as defined from a name, a contract
+    that does not state the write, or a write that a call or a return can
+    precede, and do not admit these forms in any other import.
+    `QCore.TypedSourceRegion` (`cast_vectors`, `integer_fits_double`,
+    `defined_stays`, `admitted_defined`, `undefined_may_stay`,
+    `writer_defines`);
+    [region report](../reports/fb-mbl-append-region-import/README.md).
     **Do not** prove a getter from its name or a contract, admit a getter
     without its body, extend the reading to an operator's operands, or read
     it as a claim about the enclosing call's effect.
