@@ -23,9 +23,14 @@ tip), `2f2d83c58` (a test-only LLP64 prelude fix).
   route; no `Safe -> non-Safe`, no new `Unsafe`. The system route does not
   move.
 * **Not implemented, handed back: the well-formed mark, the unpack-result
-  clause and `quant wellformed`.** The other 15 predicted rows read an array
-  or sub-message from memory, and in 14 of them a call lies between the last
-  point the fact could be stated and the read. Whether a protobuf-c message
+  clause and `quant wellformed`.** Of the other 15 predicted rows, two
+  (`decode_numerical_data_point_list`, `decode_exponential_histogram_data_point_list`)
+  now need only an element identity the walk lacks (registered,
+  NULL-TESTED-ELEMENT-IDENTITY). The other 13 read an array or sub-message
+  of a message from memory, and in every one read here except
+  `clone_variant` a call lies between the point the fact could be stated
+  (the unpack, the formal's entry) and the read, if only across a loop's
+  back edge. Whether a protobuf-c message
   fact survives a call is a semantic decision fail-closed does not settle
   usefully: forgetting it at every call (the walk's rule for memory facts)
   is sound but moves at most `clone_variant`; keeping it needs either a
@@ -63,7 +68,8 @@ predicted rows (OTEL-PROTO-AUDIT's 17 null rows; its combined row,
 | `clone_variant` | `source->.array_value` under `value_case == ARRAY_VALUE` (no call between) | the well-formed mark and a case fact |
 | `clone_array`, `clone_kvlist` | `source` (the inference fails: the loop tests `result == SUCCESS` first) and `source->values` | the mark, a bound, a fact across the loop body's call |
 | `decode_service_request`, `decode_scope_metrics_entry`, `decode_resource_metadata_and_attributes`, `decode_scope_metadata_and_attributes` | the member array (`service_request->resource_metrics`, ...) below `index < x->n_y` | the mark across the loop body's call |
-| `decode_numerical_data_point_list`, `decode_exponential_histogram_data_point_list`, `clone_exemplars_to_kvlist` | an array formal paired with a count formal; its elements read through `->` after calls | element marks across calls (an array formal's elements are memory) |
+| `decode_numerical_data_point_list`, `decode_exponential_histogram_data_point_list` | the array formal under its guard (`data_point_count > 0 && data_point_list == NULL` returns) below `index < data_point_count`, and the element `data_point_list[index]`, tested `== NULL` and then handed to the callee's inferred clause | rule 105 (the formal, discharged at the tip) and an element identity (NULL-TESTED-ELEMENT-IDENTITY) |
+| `clone_exemplars_to_kvlist` | the elements `exemplars[index]` read through `->` after `cfl_kvlist_create()` and other calls | element marks across calls (an array formal's elements are memory) |
 | `decode_metrics_entry`, `metric_view_create` | oneof members (`metric->.sum`, `source->.gauge`, ...) and sub-messages, after calls | case facts on memory across calls |
 | `cmt_encode_opentelemetry_split_payload`, `metrics_batch_view_destroy`, `request_data_point_count` | nested member arrays and their elements (`request->resource_metrics`, `resource->scope_metrics`, `scope->metrics`) | the mark through elements, across calls; `metrics_batch_view_destroy` reads a batch built by the encoder (no unpack reaches it) |
 
@@ -173,8 +179,13 @@ carried through sub-message, element and selected-member reads, and an
 inferred `quant wellformed` precondition) needs two decisions fail-closed
 does not settle.
 
-**(a) Does a message fact survive a call?** In 14 of the 15 remaining rows a
-call lies between the last point the fact can be stated and the read: the
+**(a) Does a message fact survive a call?** In the 13 rows that need a
+protocol fact, every one read here except `clone_variant` has a call
+between the point the fact can be stated and the read (not read in detail:
+`cmt_encode_opentelemetry_split_payload` and
+`decode_scope_metadata_and_attributes`, whose loops have the same shape;
+`metrics_batch_view_destroy` reads an encoder-built batch no unpack
+reaches, so it moves under no option): the
 loop body's callee (`decode_resource_metrics_entry(ctx, r->resource_metrics[i])`)
 runs before the next iteration's read, and `clone_exemplars_to_kvlist`
 calls `cfl_kvlist_create()` before its first element read. The walk today
@@ -199,7 +210,7 @@ write any message it can reach.
    written between its unpack and its free except by protobuf-c", named in
    every row's assumptions, checked only against the analysed unit's direct
    stores to marked paths (as rule 14y premises whole-object writes). The
-   largest yield (up to the 15 rows), the weakest evidence.
+   largest yield (up to 12 of the 13 rows), the weakest evidence.
 
 **(b) Where the field facts come from.** Which members are a repeated
 field's `n_F`/`F` pair, which are a oneof's members and their case numbers.
