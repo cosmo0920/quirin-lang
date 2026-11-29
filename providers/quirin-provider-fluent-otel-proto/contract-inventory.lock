@@ -1,5 +1,7 @@
 {
-  "bounds_view": [],
+  "bounds_view": [
+    "fluent_otel_proto/wellformed.qv"
+  ],
   "contracts": "quirin-provider-fluent-otel-proto/contracts",
   "crate": "quirin-provider-fluent-otel-proto",
   "files": {
@@ -992,6 +994,41 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "5b64a892ecc168aed43f354e61b2c24fc3311246ceabcde910022bce49bdb368"
+    },
+    "fluent_otel_proto/wellformed.qv": {
+      "clause_count": 8,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "opentelemetry__proto__collector__logs__v1__export_logs_service_request__unpack",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "opentelemetry__proto__collector__metrics__v1__export_metrics_service_request__unpack",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "opentelemetry__proto__collector__profiles__v1development__export_profiles_service_request__unpack",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 2,
+          "name": "opentelemetry__proto__collector__trace__v1__export_trace_service_request__unpack",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "c266bb390642387f87ed5e019847c5c444139713ea0abe79eef105c97e3bb1a5"
     }
   },
   "outer_view": [],

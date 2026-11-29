@@ -63,6 +63,8 @@ pub mod mutex_invariant;
 pub mod native_concurrency;
 pub mod native_library;
 pub mod native_library_header;
+// Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93).
+pub mod null_conditional;
 pub mod null_deref;
 // Card NULL-WITNESS-GUARD-CORRELATION (gateway rule 39).
 pub mod null_lookup;

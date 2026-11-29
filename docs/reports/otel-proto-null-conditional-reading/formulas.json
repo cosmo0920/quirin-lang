@@ -1,0 +1,22 @@
+{
+ "schema": "otel-null-conditional-formulas/1",
+ "card": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+ "block": "NCR",
+ "validator": "qcore_frontend::premise_formula::guarded_proposition (crates/qcore-frontend/tests/otel_null_conditional_formulas.rs)",
+ "lean": "QCore.NullConditional (formula_<id>)",
+ "formulas": [
+  ["ncr_element_nonnull", "forall (#v: ncr_value) { forall (#i: ncr_place) { forall (#c: ncr_place) { ((#ncr_array_marked(#v,#c) && (0 <= #ncr_val(#i) && #ncr_val(#i) < #ncr_val(#c))) => (#ncr_nonnull(#ncr_element(#v,#i)) && #ncr_marked(#ncr_element(#v,#i)))) } } }"],
+  ["ncr_array_nonnull", "forall (#v: ncr_value) { forall (#c: ncr_place) { ((#ncr_array_marked(#v,#c) && 0 < #ncr_val(#c)) => #ncr_nonnull(#v)) } }"],
+  ["ncr_singular_marked", "forall (#k: ncr_place) { ((#ncr_in_marked(#k) && #ncr_singular(#k)) => #ncr_marked(#ncr_at(#k))) }"],
+  ["ncr_present_nonnull", "forall (#k: ncr_place) { (((#ncr_in_marked(#k) && #ncr_singular(#k)) && #ncr_present(#k)) => #ncr_nonnull(#ncr_at(#k))) }"],
+  ["ncr_repeated_array_marked", "forall (#k: ncr_place) { ((#ncr_in_marked(#k) && #ncr_repeated(#k)) => #ncr_array_marked(#ncr_at(#k),#ncr_count_of(#k))) }"],
+  ["ncr_selected_nonnull", "forall (#k: ncr_place) { ((#ncr_in_marked(#k) && #ncr_member(#k)) => (#ncr_val(#ncr_case_of(#k)) == #ncr_number(#k) => (#ncr_nonnull(#ncr_at(#k)) && #ncr_marked(#ncr_at(#k))))) }"],
+  ["ncr_unmarked_reads_nothing", "forall (#k: ncr_place) { (!#ncr_in_marked(#k) => !#ncr_reads(#k)) }"],
+  ["ncr_write_forgets", "forall (#f: ncr_fact) { forall (#x: ncr_place) { ((#ncr_names(#f,#x) && #ncr_written(#x)) => !#ncr_kept(#f)) } }"],
+  ["ncr_memory_write_keeps", "forall (#f: ncr_fact) { ((#ncr_memory_write(#f) && #ncr_kept(#f)) => (#ncr_persistent(#f) || #ncr_on_variables(#f))) }"],
+  ["ncr_protocol_write_keeps", "forall (#f: ncr_fact) { ((#ncr_protocol_write(#f) && #ncr_kept(#f)) => #ncr_on_variables(#f)) }"],
+  ["ncr_head_needs_both", "forall (#f: ncr_fact) { (#ncr_at_head(#f) => (#ncr_on_entry(#f) && #ncr_on_back_edge(#f))) }"],
+  ["ncr_undischarged_not_relied_on", "forall (#s: ncr_call) { ((#ncr_requires(#s) && !#ncr_discharges(#s)) => !#ncr_relied_on(#s)) }"],
+  ["ncr_discharge_marks_entry", "forall (#s: ncr_call) { ((#ncr_requires(#s) && #ncr_discharges(#s)) => #ncr_entry_marked(#s)) }"]
+ ]
+}

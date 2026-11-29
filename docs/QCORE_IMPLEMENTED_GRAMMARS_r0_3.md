@@ -160,6 +160,7 @@ Bundled semantic capabilities require an explicit, file-local `#import <module>;
 - [G05j. C library result sets and written sets (`result_set`, `written_set`)](#g05j-c-library-result-sets)
 - [G05l. List-finiteness premises (`quant list ... |-> #finite`)](#g05l-list-finiteness-premises)
 - [G05m. Contract linkage v1 (`linkage_contract_v1`, `quant #link`, `premises { link { ... }; };`)](#g05m-contract-linkage-v1) (`QL001`–`QL009`)
+- [G05n. Well-formed protocol messages (`wellformed_result`, `quant wellformed`)](#g05n-well-formed-protocol-messages)
 
 ### Part VI — Observation Policies, Service Configuration, Existing-C Subsets, and Extended BNF
 
@@ -4998,6 +4999,53 @@ contract {
 # Part VI — Observation Policies, Service Configuration, Existing-C Subsets, and Extended BNF
 
 <a id="g06-observation-predicate-grammar"></a>
+
+<a id="g05n-well-formed-protocol-messages"></a>
+
+## G05n. Well-formed protocol messages (`wellformed_result`, `quant wellformed`)
+
+### Consumer
+
+`G05n` extends `bounds_contract_v1` (`G05b`) with the protobuf-c unpack
+postcondition and its precondition form, consumed **exclusively** by the
+`c.null.deref.v1` analyzer (gateway rule [93](agents/gateway.md#constraint-93)):
+`BoundsContracts::for_bounds()` strips both from the bounds identity, the
+resource loaders reject them, and a module holding only them leaves the bounds
+digest (card OTEL-PROTO-NULL-CONDITIONAL-READING).
+
+### Grammar
+
+```ebnf
+bounds_post     = … | "wellformed_result", "(", ")" ;
+wellformed_quant = "quant", "wellformed", "#", IDENT, [ "[", "#", IDENT, "]" ], ";" ;
+```
+
+### Semantic Side Conditions
+
+- **`ensures normal wellformed_result();` (`wellformed-result-pointer`):** on a
+  pointer-returning declaration; the result is NULL or a message protobuf-c
+  unpacked. In force only when pinned and not held (a held or unpinned
+  declaration marks nothing). `quirin-provider-fluent-otel-proto` states it on
+  the four OpenTelemetry export-request `__unpack` functions
+  (`fluent_otel_proto/wellformed.qv`).
+- **`quant wellformed #B;` / `quant wellformed #B[#N];`
+  (`quant-wellformed-shape`, `-parameter`, `-count`):** `B` names a pointer
+  formal (`B` is NULL or an unpacked message); with `[#N]`, `B` is the element
+  array of a repeated message field of an unpacked message and `N` names an
+  integer formal holding its count. Like `quant null-deref` it carries no exit
+  selector: a reliance of the body (the formal is marked at entry) and an
+  obligation of every caller (the actual carries the mark; for `[#N]` the
+  count actual reads the mark's count place). Any other shape rejects;
+  before this section `quant wellformed` was the unknown-shorthand rejection
+  (`quant-shorthand-unknown`).
+
+**Implementation & Provenance:** `crates/qcore-frontend/src/frontend.rs`
+(`QuantWellformed`), `crates/qcore-contract/src/bounds_contract.rs`
+(`BoundsClause::Wellformed`, `BoundsClause::WellformedResult`); contract spec
+[§C09.3](QCORE_CONTRACT_SPEC_r0_3.md#c093-null-dereference-the-property-cnullderefv1-and-quant-null-deref);
+Lean `QCore.NullConditional`.
+
+---
 
 ## G06. Observation predicate grammar (`contract.observation`)
 
