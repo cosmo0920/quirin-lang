@@ -15497,6 +15497,83 @@
    "why": "Card FB-MBL-PINNED-BODIES' probe of Fluent Bit 046accf6's input_chunk_append_raw (verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c): route T refuses cmt_counter_add's double argument (IntegralToFloating) first, then the character literal passed to memchr, flb_plg_debug's expansion, the filesystem branch's 2048000 * 0.01, binary >= (real_size >= 0), every out-parameter read after its call (dropped_chunks/dropped_bytes, set_down, filtered_data_buffer/filtered_data_size, c_data/c_size), the log arguments, and the path count: with those edited away the body still exceeds 2^20 explicit paths. DISCHARGE: a factored path representation (a region import) for route T, the expression forms and an out-parameter read as a memory read of the local's storage under an admitting consumer, each with its rule text and Lean; then r88's gate, write and finish tests run on the whole body.",
    "source": "docs/reports/fb-mbl-pinned-bodies/README.md",
    "recorded_by": "FB-MBL-PINNED-BODIES"
+  },
+  {
+   "id": "RSCM-NONZERO-ARGUMENT-PREMISE",
+   "title": "The bit-count builtins' rule-94 table cannot move to a declaration: no clause states a nonzero-argument site premise",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 6 hits (bit_count_builtins::BUILTINS). MISSING: (1) a site premise `argument P is proved nonzero on the call's path`, narrowing the call sites a declaration applies to as resource_literal_argument does for a literal (C04.5), bound to rule 94's guard reader (decide/decide_entry); (2) a provider owning compiler builtins (they are not libc, rule 10j); (3) a declared operand type for the `l` widths that reads the same on LLP64 (`unsigned long` is 32 bits there). DISCHARGE: the clause and loader table, rule 94 reading the premise from the declaration, QCore.BitCountBuiltins' vectors read from the .qv, parity base vs tip on opt-in current and system. SIZE: medium (one clause, one loader table, one provider module, rule 94's reader switched).",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-VALUE-IDENTITY-BUILTINS",
+   "title": "__builtin_expect's transparency is restated in 11 gateway modules; no clause says a result is an argument's value",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 18 hits in 11 modules (legacy_condition_desugar, legacy_condition_leaf_reads, handoff_branch, member_path_reading, typed_position_shapes, legacy_member_release, list_length_bound, condvar_census, thread_entry_census, null_deref walk/witness). MISSING: a clause `the result is the value of argument P` (custody clauses say nothing of values) read by the condition readers, and a builtins provider. DISCHARGE: the clause, one shared reader replacing the 11 name checks, parity on every route. SIZE: large (11 call sites, several rules: 5b, 5h, 63, the null walk).",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-BYTE-WRITER-CLAUSE",
+   "title": "Five gateway modules keep their own, differing lists of byte-writing callees (memcpy, memset, bzero, ...)",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 56 hits in 7 places (constructed_state::WHOLE_WRITERS, null_deref/scope, callback_member_closure, loop_owner_premises_instance byte_functions, condvar_census and stop_paths memcpy, thread_entry_census memcpy); the lists differ (memccpy, strcpy, read, recv in one only; __builtin___memmove_chk missing from two). MISSING: a clause `the call writes (copies or fills) the bytes argument P points to` (resource_borrowed is custody only; written_set is a bounds slot set) and a provider for the __builtin_*/_chk forms. DISCHARGE: the clause on libc's string.qv/unistd.qv/socket.qv declarations, one reader, each list deleted with parity (a list that was narrower than the declarations must keep its narrowing until its rule is reviewed: moving is not widening). SIZE: large.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-READS-ONLY-CLAUSE",
+   "title": "list_length_bound's READ_ONLY_LIBRARY (strlen, strcmp, memcmp, ...) has no clause to move into",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 7 hits (list_length_bound::READ_ONLY_LIBRARY, a stated premise on the C library). MISSING: a clause `the call reads only its arguments and writes no object`. DISCHARGE: the clause on libc's string.qv declarations, the reader switched, parity on the list-length route and its Lean model (QCore.ListLengthBound). SIZE: small once the clause exists.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-ZERO-FILLED-ALLOCATION",
+   "title": "constructed_state's ZEROING_ALLOCATORS (calloc, rd_calloc) has no result mode to move into",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 2 hits (constructed_state::ZEROING_ALLOCATORS, rule 14e). MISSING: a result mode `a fresh, zero-filled object` (resource_return_owned states custody only). rd_calloc belongs in qcore-provider-librdkafka, calloc in quirin-provider-libc. DISCHARGE: the mode, rule 14e reading it, parity. SIZE: small.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-NO-RETURN-OUTSIDE-CUSTODY",
+   "title": "The null pass and the condvar census keep their own no-return name tables beside resource_no_return()",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 14 hits (null_deref/ast::NO_RETURN_BUILTINS, condvar_census exits). abort, exit and __assert_fail are already declared with resource_no_return() in libc/stdlib.qv. MISSING: (1) the null pass and the census reading resource_no_return() from the environment (the null walk holds env.resource; the census holds no contracts); (2) _exit, _Exit, quick_exit are undeclared, and declaring them widens the custody route (a separate, measured change); (3) longjmp, siglongjmp, pthread_exit are UNDECLARABLE_C_NAMES (a non-local exit is not resource_no_return), and __builtin_trap/__builtin_unreachable need a builtins provider; __assert_rtn is macOS-only. DISCHARGE: the declared part read from the environment with parity; the rest needs its own exit vocabulary. SIZE: medium.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-MUTEX-THREAD-IDENTITY-SYNC",
+   "title": "The condvar census's mutex roles and thread-identity calls have no resource_thread_sync operation",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 12 hits (condvar_census lock/unlock/mutex_destroy/broadcast/mutex_init, stop_paths pthread_self/pthread_equal/pthread_kill/pthread_detach/pthread_attr_setdetachstate). RUST-SIDE-CONTRACT-MIGRATION moved the six roles resource_thread_sync states; these stay in ProgramSyncTables. MISSING: operations for mutex lock/unlock/destroy and broadcast (constraint 27 keeps broadcast refused) and thread-identity facts. DISCHARGE: the operations in pthread_mutex.qv/pthread_sync.qv with providers/contracts.py sync and the lock diff, ThreadSyncRoles extended, census outputs byte-identical. SIZE: medium.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS",
+   "title": "pthread_create's entry argument is named in four census modules; rule 10j's libc callback declarations would state it",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 6 hits (condvar_census, stop_paths, thread_entry_census, quirin-source-analysis condvar_join_census). MISSING: a declaration of pthread_create's callback (queued r97 LIBC-CALLBACK-DECLARATIONS, libc threads.qv, rule 10j). DISCHARGE: after r97, the census reads the spawn primitive's entry from the declaration with parity. SIZE: small after r97.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-COMPILER-BUILTINS-PROVIDER",
+   "title": "No provider owns compiler builtins: atomic forms, the va_list protocol, alloca and object_size are Rust tables",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 73 hits (atomic_source_route::ATOMIC_FORM_TABLE, va_list_protocol, null_deref walk/witness alloca/object_size/constant_p/classify_type). MISSING: a provider crate for compiler builtins (they are neither libc nor a project) and vocabulary for their semantics (atomic form classes and orders, va_start/va_end pairing, a never-null frame allocation). Related: BUILTIN-FRAME-STORAGE, CG26-VA-PROTOCOL-PRECISION, CG28-LEGACY-SYNC-BUILTINS. DISCHARGE: a user decision on the provider, then per-family vocabulary with Lean ties (QCore.AtomicSourceRoute's formTable). SIZE: large.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-DESCRIPTOR-CLOSE-CLAUSE",
+   "title": "Rule 38c reads close(r->CELL) by the callee's name",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 1 hit (legacy_descriptor_cells::statement_step). MISSING: a clause stating that a callee closes the descriptor cell its argument names (G05i states cell protocols, not which callee closes a cell). DISCHARGE: the clause on libc's close declaration, rule 38c reading it, parity. SIZE: small.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+  },
+  {
+   "id": "RSCM-REMAINING-A-AND-D",
+   "title": "Rust-side callee facts that could move now or become data: one class A item and six class D tables",
+   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class A, 1 hit: null_deref::is_errno_location (`__errno_location`, also `__error`, `_errno`, `__errno` unscanned) is nonnull_result() (G05e), but needs a libc null-property module, every null-pass route selection to load it, and changes the proof label (c11-7.5p2-errno -> declared-result) and the consulted set, so it is not a pure move. Class D, 214 hits: Fluent Bit census bindings (38: condvar_census ProgramSyncTables wrappers/allocators/releases, thread_entry_census FLUENT_BIT_HOPS, loop_owner_*, lifecycle_census; a quirin-provider-fluent-bit data file); chunkio LIFECYCLE_API (5; qcore-provider-chunkio); contract_views::REGISTERED_RELATIONS (27; a relation manifest); caller_frame::FRAMES (2; qcore-provider-librdkafka); descriptor_observation call kinds (108; beside library/descriptor_native_observation.qv); the libcurl checker's bindings (34; generated from quirin-provider-libcurl). Each needs a data-file format the loader reads and a design choice of owner. SIZE: A small; D medium per table, about six cards.",
+   "source": "docs/reports/rust-side-contract-migration/README.md",
+   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
