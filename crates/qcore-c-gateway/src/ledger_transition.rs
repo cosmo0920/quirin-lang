@@ -340,6 +340,31 @@ pub fn import_ledger_functions(
     )
 }
 
+/// Card FB-MBL-PINNED-BODIES (rule 11l(7)): [`import_ledger_functions`]
+/// under a path budget larger than route T's 64, up to
+/// [`crate::typed_source::budget::MAX_CONSUMER_PATHS`]. The enumeration is
+/// exact (every path, none merged), and an import past the budget is still
+/// refused.
+pub fn import_ledger_functions_budgeted(
+    unit: &crate::legacy_c::C11TranslationUnit<'_>,
+    source_revision: &str,
+    functions: &[&str],
+    profile: &crate::typed_source::SourceImportProfile<'_>,
+    bodies: &[&crate::legacy_c::C11TranslationUnit<'_>],
+    budget: crate::typed_source::budget::PathBudget,
+) -> Result<Vec<crate::typed_source::SourceResult>, String> {
+    crate::typed_source::budget::import_source_functions_ordering_getters_budgeted(
+        unit,
+        source_revision,
+        functions,
+        profile,
+        &LEDGER_ADMISSION,
+        &crate::typed_source::control::ControlAdmission::LEGACY,
+        bodies,
+        budget,
+    )
+}
+
 /// Check every path of `summary` against `spec`. `Err` is a refusal: the
 /// ledger property stays `Unknown` for this function.
 pub fn check_ledger_transitions(

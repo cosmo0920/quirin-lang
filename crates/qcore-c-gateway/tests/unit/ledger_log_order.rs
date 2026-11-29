@@ -229,8 +229,11 @@ fn probe_route_t_refuses_every_real_log_site_at_base() {
 // The ordering reading: rule 92 over the real argument lists.
 // ---------------------------------------------------------------------------
 
-use super::mem_buf_limit::{Event, PROTECT_VECTORS, paths, protect_rows};
+use super::mem_buf_limit::{
+    Event, PROTECT_VECTORS, RESUME_VECTORS, paths, protect_rows, resume_rows, resumes,
+};
 use crate::typed_source::SourceOperation as Op;
+use crate::typed_source::budget::{MAX_CONSUMER_PATHS, PathBudget};
 use crate::typed_source::ordering::{OperandKind, base_admits, ordered_admits, prove_read_only};
 
 /// `src/flb_output.c:1321-1328` at `046accf6`, in its own unit, over the
@@ -511,7 +514,9 @@ fn set_limits_gets_past_the_log_arguments_to_the_path_bound() {
     if !clang_available() {
         return;
     }
-    // FB-MBL-PINNED-BODIES owns the bound (525 paths against 64).
+    // Under route T's default budget the bound still refuses (525 paths
+    // against 64): FB-MBL-PINNED-BODIES reads it whole only through a
+    // budgeted import (below).
     assert_eq!(
         import_pinned_ordered("flb_input_chunk_set_limits", &[INPUT_NAME]).err(),
         Some("callback path limit exceeded".into())
@@ -520,6 +525,123 @@ fn set_limits_gets_past_the_log_arguments_to_the_path_bound() {
     assert_eq!(
         import_pinned_ordered("flb_input_chunk_set_limits", &[]).err(),
         Some(UNSEQUENCED.into())
+    );
+}
+
+/// Card FB-MBL-PINNED-BODIES (rule 11l(7)): `set_limits` whole through rule
+/// 92's ordered import under a path budget, from `source` (the pinned
+/// bodies, or a mutant of them).
+fn import_set_limits_budgeted(source: &str, paths: usize) -> Result<SourceSummary, String> {
+    let function = "flb_input_chunk_set_limits";
+    let (result, types) = pinned_signature(function);
+    let source = format!("{PRELUDE}{source}");
+    let input_name = unit(INPUT_NAME);
+    first(
+        import_ledger_functions_budgeted(
+            &unit(&source),
+            "046accf6",
+            &[function],
+            &SourceImportProfile {
+                records: PINNED_RECORDS,
+                sizeof_types: T_SIZEOF,
+                signature_constraints: &[(function, result, types)],
+                restricted_calls: PINNED_CALLS,
+            },
+            &[&input_name],
+            PathBudget::new(paths).unwrap(),
+        )
+        .expect("unit admitted"),
+    )
+}
+
+#[test]
+fn set_limits_reads_whole_under_a_budget_and_matches_resume_vectors_row_for_row() {
+    if !clang_available() {
+        return;
+    }
+    // Exact: 525 paths (`QCore.TypedSourcePathBudget.set_limits_paths`). One
+    // fewer refuses, as the default 64 does; the frontier never shrinks, so
+    // the budget decides only whether the list is returned (`run_complete`).
+    assert_eq!(
+        import_set_limits_budgeted(BODIES, 524).err(),
+        Some("callback path limit exceeded".into())
+    );
+    let whole = import_set_limits_budgeted(BODIES, 525).unwrap();
+    assert_eq!(whole.paths().len(), 525);
+    // A larger budget returns the same summary (`run_mono`).
+    assert_eq!(
+        import_set_limits_budgeted(BODIES, MAX_CONSUMER_PATHS).unwrap(),
+        whole
+    );
+    // r88's resume rows, read from the memory half of every whole path,
+    // are `resume_vectors` row for row; the storage half, the rate gate and
+    // the collector resume write neither the snapshot nor `mem_buf_status`.
+    let rows = resume_rows(&whole).unwrap();
+    let mut expected = RESUME_VECTORS.to_vec();
+    expected.sort();
+    assert_eq!(rows, expected);
+    for (over, running, active, paused, resumed) in rows {
+        assert_eq!(resumed, resumes(over, running, active, paused));
+    }
+    // The collector resume and its two log arms stay opaque calls on the
+    // path, each print after its getter and after `flb_input_resume`.
+    let all = paths(&whole);
+    let position = |events: &[Event], wanted: &str| {
+        events
+            .iter()
+            .position(|event| matches!(event, Event::Call(name, _) if name == wanted))
+    };
+    let resumed = all
+        .iter()
+        .filter(|events| position(events, "flb_input_resume").is_some())
+        .count();
+    assert_eq!(resumed, 5 * 5 * 2 * 4);
+    for events in &all {
+        if let Some(print) = position(events, "flb_log_print") {
+            assert!(position(events, "flb_input_name").is_some_and(|getter| getter < print));
+            assert!(position(events, "flb_input_resume").is_some_and(|resume| resume < print));
+        }
+    }
+}
+
+#[test]
+fn a_mutated_whole_set_limits_reads_other_rows() {
+    if !clang_available() {
+        return;
+    }
+    let expected = {
+        let mut rows = RESUME_VECTORS.to_vec();
+        rows.sort();
+        rows
+    };
+    // A resume without the limit test: the `(over, .., no resume)` row is
+    // gone.
+    let unguarded = mutant(
+        BODIES,
+        "    if (flb_input_chunk_is_mem_overlimit(in) == 0 &&\n        in->config->is_running == 1 &&",
+        "    if (in->config->is_running == 1 &&",
+    );
+    let rows =
+        resume_rows(&import_set_limits_budgeted(&unguarded, MAX_CONSUMER_PATHS).unwrap()).unwrap();
+    assert!(!rows.contains(&(true, true, true, true, false)));
+    assert_ne!(rows, expected);
+    // A snapshot written from another value.
+    let stale = mutant(
+        BODIES,
+        "    in->mem_chunks_size = total;\n    mem_limit_cleared",
+        "    in->mem_chunks_size = 0;\n    mem_limit_cleared",
+    );
+    assert!(resume_rows(&import_set_limits_budgeted(&stale, MAX_CONSUMER_PATHS).unwrap()).is_err());
+    // `mem_buf_status` written again in the collector resume, past the
+    // memory half the model reads.
+    let late = mutant(
+        BODIES,
+        "        flb_input_resume(in);\n",
+        "        flb_input_resume(in);\n        in->mem_buf_status = 1;\n",
+    );
+    assert_eq!(
+        resume_rows(&import_set_limits_budgeted(&late, MAX_CONSUMER_PATHS).unwrap()).err(),
+        Some("written after the memory half".into())
     );
 }
 
