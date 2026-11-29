@@ -4,7 +4,8 @@
 # libevent submodule, build its release quirin-audit, then run the
 # fluent-bit-system route into run-NAME/system and the opt-in current
 # --monkey-linked route into run-NAME/optin, with FB-RETRY-OR6-ELEMENT-IDENTITY's
-# system.sh and opt-in-current.sh unchanged.
+# system.sh unchanged and this directory's opt-in-current.sh (its copy, the
+# provider selector at its archive path).
 W=/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-acd79352d9317d868
 R=$W/docs/reports/fb-retry-or6-element-identity/scripts
 N=$1
@@ -22,4 +23,4 @@ sh /home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh cargo build
 echo $? > "$O/build.exit"
 sha256sum "$T/target/release/quirin-audit" > "$O/binary.sha256"
 sh "$R/system.sh" "$T" "$O/system"
-sh "$R/opt-in-current.sh" "$T" "$O/optin" "$T/target/release/quirin-audit" /home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6
+sh "$W/docs/reports/fb-mbl-pinned-bodies/scripts/opt-in-current.sh" "$T" "$O/optin" "$T/target/release/quirin-audit" /home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6
