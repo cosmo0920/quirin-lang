@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "NULL-COUNT-GUARD",
+ "base": "6940d59db",
+ "measured_tip": "51100529c",
+ "profiles": [],
+ "increment_paragraph": "**NULL-COUNT-GUARD** (gateway rule 105, new; new `QCore.NullCountGuard`; [report](../../reports/null-count-guard/README.md)). USER DECISION 2026-11-29: \"rework rule 105 as a narrow general count guard on top of rule 93. Don't drop.\" The null walk keeps count facts on unsigned locals and formals whose address is never taken (`n > 0`, `n == 0`) and the guard `n == 0 || p != NULL` a join keeps when every joined state entails it, in every walk; a positive count (`n > 0`, `n != 0`, `n`, or `e < n` compared unsigned) proves a guarded, possibly-null tracked pointer, except a pointer carrying a rule 93 well-formed mark, which is rule 93's alone (`null_deref/count_guard.rs`; `condition` became a wrapper over `condition_arms` so rule 93's own comparison reading always runs first; Lean `join_sound_left`/`_right`, `derive_sound`, `forget_sound`, `unsigned_bound_positive`, `rules_disjoint`, `rule_93_first`, fixture and overlap vectors). Round 1 (base `1c948fa14`, before rule 93) moved ctraces' `ctr_span_set_links`, `span_set_events` and `convert_otel_attrs`; at base `6940d59db` rule 93 already proves them, and the merge probe showed rule 105 proving a marked array first, which the rework removes (`result:wellformed:array` stays the proof). Opt-in current (null on), the OTLP-unit selection and fluent-bit-system, base `6940d59db` vs tip `51100529c`, each on its own tree and binary: no verdict moves, custody rows and leaves unchanged, as predicted; rule 105 still discharges five checks in three rows that stay Unknown (`decode_histogram_time_series`, `rd_kafka_assignment_serve_pending` and `rd_kafka_q_serve0`, under unsigned counts and `rd_bool_t` flags). Pinned routes not runnable on the host.",
+ "status_edits": [],
+ "ledger": []
+}
