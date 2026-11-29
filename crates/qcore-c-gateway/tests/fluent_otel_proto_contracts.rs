@@ -126,3 +126,164 @@ fn an_init_of_held_memory_moves_no_custody() {
     let lost = "void g(void) { S *s; s = calloc(1, 64); if (!s) { return; } INIT(s); }";
     assert_eq!(status("g", lost), AnalysisStatus::Unsafe);
 }
+
+// ---------------------------------------------------------------------------
+// Card OTEL-PROTO-NULL-CONDITIONAL-READING, probe: the null property's base
+// reading of the protocol's conditional facts, on protobuf-c shaped messages
+// unpacked by the shipped `__unpack` declaration. Each fact (an element below
+// a tested count, a member under a tested case) and each near miss (an
+// encoder-built message, a write between the test and the read, a loop whose
+// body calls before the read, an index bounded by another field's count, a
+// case tested against the wrong number) is pinned as the base reads it: every
+// protocol-shaped read is a candidate, because the walk refines only NULL
+// tests. A card that reads the facts moves only the positive shapes; the near
+// misses stay candidates.
+
+mod conditional_reading_probe {
+    use qcore_c_gateway::legacy_c::C11TranslationUnit;
+    use qcore_c_gateway::null_deref::{NullFunctionRow, analyze_null_c11};
+    use qcore_contract::bounds_contract::BoundsContracts;
+
+    use super::{FREE, UNPACK, contracts};
+
+    /// protobuf-c 1.5's generated shapes: a request with a repeated message
+    /// field (`n_spans`, `spans`) and a second count (`n_links`), an element
+    /// with a singular sub-message (`attrs`), and a value with a oneof
+    /// (`value_case`, member `kvlist_value` of field number 6).
+    const SHAPES: &str = "\
+typedef __SIZE_TYPE__ size_t;
+typedef unsigned int ValueCase;
+typedef struct KvList { void *base; size_t n_values; void **values; } KvList;
+typedef struct AnyValue { void *base; ValueCase value_case;
+  union { char *string_value; KvList *kvlist_value; }; } AnyValue;
+typedef struct Span { void *base; KvList *attrs; AnyValue *value; } Span;
+typedef struct R { void *base; size_t n_spans; Span **spans; size_t n_links; } R;
+void FREE_NAME(R *message, void *allocator);
+R *UNPACK_NAME(void *allocator, size_t len, const unsigned char *data);
+void *calloc(size_t count, size_t size);
+int sink(void *p);
+";
+
+    fn rows(body: &str) -> Vec<NullFunctionRow> {
+        if qcore_c_gateway::clang_command().is_err() {
+            assert!(
+                std::env::var_os("QCORE_CLANG").is_none(),
+                "explicit QCORE_CLANG configuration is invalid"
+            );
+            return Vec::new();
+        }
+        let text = format!(
+            "{}\n{}\n",
+            SHAPES
+                .replace("FREE_NAME", FREE)
+                .replace("UNPACK_NAME", UNPACK),
+            body.replace("UNPACK", UNPACK).replace("FREE", FREE)
+        );
+        let unit = C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        };
+        analyze_null_c11(
+            &unit,
+            &["subject".to_owned()],
+            &contracts(),
+            &BoundsContracts::default(),
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{text}"))
+        .functions
+    }
+
+    /// The row's verdict and the outcome of each check whose subject is
+    /// `subject` (None when Clang is unavailable).
+    fn outcome_of(body: &str, subject: &str) -> Option<(String, Vec<&'static str>)> {
+        let rows = rows(body);
+        let row = rows.first()?;
+        let found = row
+            .checks
+            .iter()
+            .filter(|c| c.subject == subject)
+            .map(|c| c.outcome)
+            .collect::<Vec<_>>();
+        assert!(!found.is_empty(), "{subject} is checked: {row:?}");
+        Some((row.verdict.to_owned(), found))
+    }
+
+    fn pinned_candidate(body: &str, subject: &str) {
+        let Some((verdict, found)) = outcome_of(body, subject) else {
+            return;
+        };
+        assert_eq!(found, vec!["candidate"], "{subject} in {body}");
+        assert_eq!(verdict, "Unknown");
+    }
+
+    const ELEMENT: &str = "int subject(const unsigned char *d, size_t n) { size_t i; int r = 0; \
+        R *m = UNPACK(0, n, d); if (m == 0) { return -1; } \
+        for (i = 0; i < m->n_spans; i++) { r += m->spans[i]->attrs != 0; } \
+        FREE(m, 0); return r; }";
+
+    #[test]
+    fn base_an_element_below_its_tested_count_is_a_candidate() {
+        pinned_candidate(ELEMENT, "m->spans");
+        pinned_candidate(ELEMENT, "m->spans[i]");
+    }
+
+    #[test]
+    fn base_the_unpack_result_under_its_null_test_is_proved() {
+        let Some((_, found)) = outcome_of(ELEMENT, "m") else {
+            return;
+        };
+        assert!(found.iter().all(|o| *o == "proved"), "{found:?}");
+    }
+
+    #[test]
+    fn base_a_member_under_its_tested_case_is_a_candidate() {
+        let body = "int subject(const unsigned char *d, size_t n) { int r = 0; AnyValue *v; \
+            R *m = UNPACK(0, n, d); if (m == 0 || m->n_spans == 0 || m->spans == 0) { return -1; } \
+            if (m->spans[0] != 0 && m->spans[0]->value != 0) { v = m->spans[0]->value; \
+            if (v->value_case == 6) { r = (int) v->kvlist_value->n_values; } } \
+            FREE(m, 0); return r; }";
+        pinned_candidate(body, "v->.kvlist_value");
+    }
+
+    #[test]
+    fn base_near_misses_are_candidates() {
+        // An encoder-built message: never unpacked.
+        let encoder = "int subject(void) { size_t i; int r = 0; R *m = calloc(1, sizeof(R)); \
+            if (m == 0) { return -1; } \
+            for (i = 0; i < m->n_spans; i++) { r += m->spans[i] != 0; } return r; }";
+        pinned_candidate(encoder, "m->spans");
+        // A write to the count between the test and the read.
+        let write = "int subject(const unsigned char *d, size_t n) { int r = 0; \
+            R *m = UNPACK(0, n, d); if (m == 0) { return -1; } \
+            if (0 < m->n_spans) { m->n_spans = 9; r = m->spans[0] != 0; } FREE(m, 0); return r; }";
+        pinned_candidate(write, "m->spans");
+        // A loop whose body calls between the bound and the read.
+        let call = "int subject(const unsigned char *d, size_t n) { size_t i; int r = 0; \
+            R *m = UNPACK(0, n, d); if (m == 0) { return -1; } \
+            for (i = 0; i < m->n_spans; i++) { sink(m); r += m->spans[i] != 0; } \
+            FREE(m, 0); return r; }";
+        pinned_candidate(call, "m->spans");
+        // An index bounded by another field's count.
+        let other = "int subject(const unsigned char *d, size_t n) { size_t i; int r = 0; \
+            R *m = UNPACK(0, n, d); if (m == 0) { return -1; } \
+            for (i = 0; i < m->n_links; i++) { r += m->spans[i] != 0; } FREE(m, 0); return r; }";
+        pinned_candidate(other, "m->spans");
+        // A case tested against the wrong number (a formal, not unpacked).
+        let wrong = "int subject(AnyValue *v) { if (v->value_case == 5) { \
+            return (int) v->kvlist_value->n_values; } return 0; }";
+        pinned_candidate(wrong, "v->.kvlist_value");
+    }
+
+    // The shape of ctraces' `ctr_span_set_links` and `span_set_events`: an
+    // array formal and its count formal, `if (n > 0 && p == NULL) return;`,
+    // then `p[i]` below `i < n`. The base joins the guard's arms and loses
+    // the correlation.
+    const GUARDED: &str = "int subject(size_t n, Span **links) { int i; int r = 0; \
+        if (n > 0 && links == 0) { return -1; } \
+        for (i = 0; i < n; i++) { sink(0); r += links[i] != 0; } return r; }";
+
+    #[test]
+    fn base_a_guarded_array_below_a_positive_count_is_a_candidate() {
+        pinned_candidate(GUARDED, "links");
+    }
+}
