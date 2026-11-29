@@ -1,0 +1,9005 @@
+{
+ "schema": "rust-side-contract-migration-census/1",
+ "inputs": {
+  "files": 987,
+  "sha256_of_listing": "6fc94c5bd32a1272a79a68cdbc1957bcefd5785432514d4b06b3a947d91b452b"
+ },
+ "hits": 1161,
+ "unclassified": [],
+ "by_class": {
+  "A": 1,
+  "A-migrated": 6,
+  "B": 195,
+  "C": 745,
+  "D": 214
+ },
+ "by_crate": {
+  "qcore-audit": {
+   "C": 88
+  },
+  "qcore-c-gateway": {
+   "A": 1,
+   "A-migrated": 6,
+   "B": 194,
+   "C": 141,
+   "D": 37
+  },
+  "qcore-contract": {
+   "C": 32,
+   "D": 137
+  },
+  "qcore-core": {
+   "C": 40
+  },
+  "qcore-frontend": {
+   "C": 127
+  },
+  "qcore-schemas": {
+   "C": 1
+  },
+  "qcore-verification": {
+   "C": 202,
+   "D": 5
+  },
+  "qcorec": {
+   "C": 1
+  },
+  "quirin-audit-plugin-libcurl": {
+   "D": 34
+  },
+  "quirin-audit-plugin-libevent": {
+   "C": 2
+  },
+  "quirin-audit-plugin-measure": {
+   "C": 20
+  },
+  "quirin-audit-plugin-openssl": {
+   "C": 3
+  },
+  "quirin-source-analysis": {
+   "B": 1,
+   "C": 88,
+   "D": 1
+  }
+ },
+ "by_group": {
+  "A-migrated:thread-sync-roles": {
+   "count": 6,
+   "files": [
+    "crates/qcore-c-gateway/src/condvar_census.rs"
+   ],
+   "names": [
+    "pthread_cond_destroy",
+    "pthread_cond_init",
+    "pthread_cond_signal",
+    "pthread_cond_timedwait",
+    "pthread_cond_wait",
+    "pthread_join"
+   ],
+   "what": "moved by this card: the condvar census's six libc thread-sync roles, read from libc/pthread_sync.qv's resource_thread_sync declarations (rule 10q as amended)"
+  },
+  "A:errno-location-nonnull": {
+   "count": 1,
+   "files": [
+    "crates/qcore-c-gateway/src/null_deref/ast.rs"
+   ],
+   "names": [
+    "__errno_location"
+   ],
+   "what": "`nonnull_result()` (G05e) states it and the null pass reads declared results, but quirin-provider-libc has no null-property module, the route selections would have to load one, and the evidence label changes (c11-7.5p2-errno -> declared-result); the non-glibc spellings (__error, _errno, __errno) have no provider"
+  },
+  "B:nonzero-argument-premise": {
+   "count": 6,
+   "files": [
+    "crates/qcore-c-gateway/src/bit_count_builtins.rs"
+   ],
+   "names": [
+    "__builtin_clz",
+    "__builtin_clzl",
+    "__builtin_clzll",
+    "__builtin_ctz",
+    "__builtin_ctzl",
+    "__builtin_ctzll"
+   ],
+   "what": "a site premise `the argument at P is proved nonzero on the call's path` (resource_literal_argument states equality to a literal only) bound to rule 94's guard reader, a provider owning compiler builtins, and an LLP64-stable operand type for the `l` widths"
+  },
+  "B:value-identity-builtin": {
+   "count": 18,
+   "files": [
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/handoff_branch.rs",
+    "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
+    "crates/qcore-c-gateway/src/legacy_condition_leaf_reads.rs",
+    "crates/qcore-c-gateway/src/legacy_member_release.rs",
+    "crates/qcore-c-gateway/src/list_length_bound.rs",
+    "crates/qcore-c-gateway/src/member_path_reading.rs",
+    "crates/qcore-c-gateway/src/null_deref/walk.rs",
+    "crates/qcore-c-gateway/src/null_deref/witness.rs",
+    "crates/qcore-c-gateway/src/thread_entry_census.rs",
+    "crates/qcore-c-gateway/src/typed_position_shapes.rs"
+   ],
+   "names": [
+    "__builtin_expect",
+    "__builtin_expect_with_probability"
+   ],
+   "what": "a clause `the result is the value of argument P` (custody clauses say nothing of values) read by the condition readers, and a compiler-builtins provider (__builtin_expect, __builtin_expect_with_probability)"
+  },
+  "B:byte-writer": {
+   "count": 56,
+   "files": [
+    "crates/qcore-c-gateway/src/callback_member_closure.rs",
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+    "crates/qcore-c-gateway/src/constructed_state.rs",
+    "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+    "crates/qcore-c-gateway/src/null_deref/scope.rs",
+    "crates/qcore-c-gateway/src/thread_entry_census.rs"
+   ],
+   "names": [
+    "__builtin___memcpy_chk",
+    "__builtin___memmove_chk",
+    "__builtin___memset_chk",
+    "__builtin_memcpy",
+    "__builtin_memmove",
+    "__builtin_memset",
+    "bcopy",
+    "bzero",
+    "explicit_bzero",
+    "fread",
+    "memccpy",
+    "memcpy",
+    "memmove",
+    "memset",
+    "read",
+    "recv",
+    "strcpy",
+    "strncpy"
+   ],
+   "what": "a clause `the call writes (copies or fills) the bytes its argument P points to` (resource_borrowed says custody only; written_set is an integer slot set) and a provider for the __builtin_*/_chk forms"
+  },
+  "B:reads-only": {
+   "count": 7,
+   "files": [
+    "crates/qcore-c-gateway/src/list_length_bound.rs"
+   ],
+   "names": [
+    "memcmp",
+    "strcasecmp",
+    "strcmp",
+    "strlen",
+    "strncasecmp",
+    "strncmp",
+    "strnlen"
+   ],
+   "what": "a clause `the call reads only its arguments and writes no object`"
+  },
+  "B:zero-filled-allocation": {
+   "count": 2,
+   "files": [
+    "crates/qcore-c-gateway/src/constructed_state.rs"
+   ],
+   "names": [
+    "calloc",
+    "rd_calloc"
+   ],
+   "what": "a result mode `a fresh, zero-filled object` (resource_return_owned says custody only)"
+  },
+  "B:no-return-outside-custody": {
+   "count": 14,
+   "files": [
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/null_deref/ast.rs"
+   ],
+   "names": [
+    "_Exit",
+    "__assert",
+    "__assert_fail",
+    "__builtin_trap",
+    "__builtin_unreachable",
+    "_exit",
+    "abort",
+    "exit",
+    "pthread_exit",
+    "quick_exit"
+   ],
+   "what": "the null pass and the condvar census reading resource_no_return() from the environment; non-local exits (longjmp, siglongjmp, pthread_exit) that UNDECLARABLE_C_NAMES forbids and builtins (__builtin_trap, __builtin_unreachable) need their own exit vocabulary; _exit, _Exit, quick_exit are undeclared (declaring them would widen the custody route)"
+  },
+  "B:mutex-and-thread-identity": {
+   "count": 12,
+   "files": [
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs"
+   ],
+   "names": [
+    "pthread_attr_setdetachstate",
+    "pthread_cond_broadcast",
+    "pthread_detach",
+    "pthread_equal",
+    "pthread_kill",
+    "pthread_mutex_destroy",
+    "pthread_mutex_init",
+    "pthread_mutex_lock",
+    "pthread_mutex_unlock",
+    "pthread_self"
+   ],
+   "what": "resource_thread_sync operations for mutex lock/unlock/destroy and broadcast, and thread-identity facts (pthread_self, pthread_equal, pthread_kill, pthread_detach, detach-state attributes)"
+  },
+  "B:thread-spawn": {
+   "count": 6,
+   "files": [
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+    "crates/qcore-c-gateway/src/thread_entry_census.rs",
+    "crates/quirin-source-analysis/src/condvar_join_census.rs"
+   ],
+   "names": [
+    "pthread_create"
+   ],
+   "what": "pthread_create's entry and argument: rule 10j's libc callback declarations (queued r97 LIBC-CALLBACK-DECLARATIONS) would state them"
+  },
+  "B:compiler-builtins": {
+   "count": 73,
+   "files": [
+    "crates/qcore-c-gateway/src/atomic_source_route.rs",
+    "crates/qcore-c-gateway/src/null_deref/walk.rs",
+    "crates/qcore-c-gateway/src/null_deref/witness.rs",
+    "crates/qcore-c-gateway/src/va_list_protocol.rs"
+   ],
+   "names": [
+    "__atomic_add_fetch",
+    "__atomic_and_fetch",
+    "__atomic_compare_exchange",
+    "__atomic_compare_exchange_n",
+    "__atomic_exchange",
+    "__atomic_exchange_n",
+    "__atomic_fetch_add",
+    "__atomic_fetch_and",
+    "__atomic_fetch_max",
+    "__atomic_fetch_min",
+    "__atomic_fetch_nand",
+    "__atomic_fetch_or",
+    "__atomic_fetch_sub",
+    "__atomic_fetch_xor",
+    "__atomic_load",
+    "__atomic_load_n",
+    "__atomic_max_fetch",
+    "__atomic_min_fetch",
+    "__atomic_nand_fetch",
+    "__atomic_or_fetch",
+    "__atomic_signal_fence",
+    "__atomic_store",
+    "__atomic_store_n",
+    "__atomic_sub_fetch",
+    "__atomic_test_and_set",
+    "__atomic_thread_fence",
+    "__atomic_xor_fetch",
+    "__builtin_alloca",
+    "__builtin_alloca_with_align",
+    "__builtin_classify_type",
+    "__builtin_constant_p",
+    "__builtin_dynamic_object_size",
+    "__builtin_object_size",
+    "__builtin_va_",
+    "__builtin_va_arg",
+    "__builtin_va_copy",
+    "__builtin_va_end",
+    "__builtin_va_list",
+    "__builtin_va_start",
+    "__c11_atomic_compare_exchange_strong",
+    "__c11_atomic_compare_exchange_weak",
+    "__c11_atomic_exchange",
+    "__c11_atomic_fetch_add",
+    "__c11_atomic_fetch_and",
+    "__c11_atomic_fetch_max",
+    "__c11_atomic_fetch_min",
+    "__c11_atomic_fetch_nand",
+    "__c11_atomic_fetch_or",
+    "__c11_atomic_fetch_sub",
+    "__c11_atomic_fetch_xor",
+    "__c11_atomic_init",
+    "__c11_atomic_load",
+    "__c11_atomic_signal_fence",
+    "__c11_atomic_store",
+    "__c11_atomic_thread_fence",
+    "__sync_add_and_fetch",
+    "__sync_bool_compare_and_swap",
+    "__sync_fetch_and_add",
+    "__sync_fetch_and_sub",
+    "__sync_lock_test_and_set",
+    "__sync_sub_and_fetch",
+    "__sync_synchronize",
+    "__sync_val_compare_and_swap"
+   ],
+   "what": "a provider owning compiler builtins and vocabulary for their semantics (atomic forms and orders, va_list protocol, alloca, object_size, constant_p, classify_type)"
+  },
+  "B:descriptor-close": {
+   "count": 1,
+   "files": [
+    "crates/qcore-c-gateway/src/legacy_descriptor_cells.rs"
+   ],
+   "names": [
+    "close"
+   ],
+   "what": "a clause stating that a callee closes the descriptor cell its argument names (G05i states cell protocols, not which callee closes a cell)"
+  },
+  "D:program-binding-tables": {
+   "count": 38,
+   "files": [
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+    "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+    "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+    "crates/qcore-c-gateway/src/loop_owner_property_keys.rs",
+    "crates/qcore-c-gateway/src/thread_entry_census.rs",
+    "crates/quirin-source-analysis/src/lifecycle_census.rs"
+   ],
+   "names": [
+    "calloc",
+    "flb_calloc",
+    "flb_config_set_property",
+    "flb_coro_destroy",
+    "flb_create",
+    "flb_destroy",
+    "flb_free",
+    "flb_input",
+    "flb_input_collector_delete",
+    "flb_input_collector_pause",
+    "flb_input_collector_resume",
+    "flb_input_collector_running",
+    "flb_input_coro_destroy",
+    "flb_input_new",
+    "flb_input_set_collector_event",
+    "flb_input_set_collector_socket",
+    "flb_input_set_collector_time",
+    "flb_malloc",
+    "flb_service_set",
+    "free",
+    "malloc",
+    "memcpy",
+    "mk_list_add",
+    "strncasecmp",
+    "strnlen",
+    "unlink"
+   ],
+   "what": "a project's census bindings (Fluent Bit wrappers, hops, allocators, releases, collector operations, lifecycle creators): a provider data file in the project's provider crate (quirin-provider-fluent-bit) could own them"
+  },
+  "D:chunkio-lifecycle-api": {
+   "count": 5,
+   "files": [
+    "crates/qcore-verification/src/obligation_derivation.rs"
+   ],
+   "names": [
+    "cio_chunk_close",
+    "cio_chunk_down",
+    "cio_chunk_open",
+    "cio_chunk_unlock",
+    "cio_stream_destroy"
+   ],
+   "what": "obligation_derivation's LIFECYCLE_API (cio_* shapes; 'a provider never extends it'): a qcore-provider-chunkio lifecycle clause or data file could own it"
+  },
+  "D:contract-relation-registry": {
+   "count": 27,
+   "files": [
+    "crates/qcore-contract/src/contract_views.rs"
+   ],
+   "names": [
+    "_mk_event_loop_create",
+    "_mk_event_loop_destroy",
+    "_mk_event_wait_2",
+    "_mk_event_wait_with_flags",
+    "cb_wait_2_timeout",
+    "cfl_list_size",
+    "cio_chunk_close",
+    "cio_error_reset",
+    "cmt_destroy",
+    "flb_calloc",
+    "flb_free",
+    "flb_input_chunk_get_name",
+    "flb_input_new",
+    "flb_input_thread_instance_exit",
+    "flb_malloc",
+    "flb_output_name",
+    "mk_event_channel_create",
+    "mk_list_del",
+    "rd_kafka_op_destroy",
+    "rd_kafka_topic_keep",
+    "rd_kafka_topic_partition_list_destroy",
+    "rd_kafka_toppar_fetch_backoff",
+    "rd_kafka_toppar_new0",
+    "rd_list_add",
+    "rd_list_destroy"
+   ],
+   "what": "contract_views' REGISTERED_RELATIONS between modules declaring the same function: a provider-side relation manifest could own it"
+  },
+  "D:caller-frame-table": {
+   "count": 2,
+   "files": [
+    "crates/qcore-contract/src/caller_frame.rs"
+   ],
+   "names": [
+    "rd_kafka_log0",
+    "rd_kafka_log_buf"
+   ],
+   "what": "caller_frame::FRAMES (librdkafka logger frames): a qcore-provider-librdkafka clause could own it"
+  },
+  "D:descriptor-observation-calls": {
+   "count": 108,
+   "files": [
+    "crates/qcore-contract/src/descriptor_observation.rs"
+   ],
+   "names": [
+    "accept",
+    "accept4",
+    "bind",
+    "close",
+    "closedir",
+    "connect",
+    "dirfd",
+    "dlclose",
+    "dlopen",
+    "dlsym",
+    "dup",
+    "dup2",
+    "dup3",
+    "epoll_create",
+    "epoll_create1",
+    "epoll_ctl",
+    "epoll_pwait",
+    "epoll_wait",
+    "exit",
+    "fallocate",
+    "fchmod",
+    "fclose",
+    "fcntl",
+    "fdatasync",
+    "fdopen",
+    "fdopendir",
+    "feof",
+    "ferror",
+    "fflush",
+    "fgetc",
+    "fgets",
+    "fileno",
+    "fopen",
+    "fork",
+    "fprintf",
+    "fputc",
+    "fputs",
+    "fread",
+    "freeaddrinfo",
+    "fseek",
+    "fstat",
+    "fstat64",
+    "fsync",
+    "ftell",
+    "ftruncate",
+    "ftruncate64",
+    "fwrite",
+    "getaddrinfo",
+    "getline",
+    "getpeername",
+    "getsockname",
+    "getsockopt",
+    "ioctl",
+    "isatty",
+    "listen",
+    "lseek",
+    "lseek64",
+    "madvise",
+    "memfd_create",
+    "mkstemp",
+    "mmap",
+    "mremap",
+    "msync",
+    "munmap",
+    "open",
+    "openat",
+    "opendir",
+    "pclose",
+    "pipe",
+    "pipe2",
+    "popen",
+    "posix_fallocate",
+    "pread",
+    "pread64",
+    "pwrite",
+    "pwrite64",
+    "read",
+    "readdir",
+    "readv",
+    "recv",
+    "recvfrom",
+    "recvmsg",
+    "rewinddir",
+    "send",
+    "sendmsg",
+    "sendto",
+    "setsockopt",
+    "setvbuf",
+    "shutdown",
+    "socket",
+    "socketpair",
+    "tmpfile",
+    "vfprintf",
+    "write",
+    "writev"
+   ],
+   "what": "descriptor_observation's interposed-call kinds (constructors, uses): a data file beside library/descriptor_native_observation.qv could own it"
+  },
+  "D:checker-bindings": {
+   "count": 34,
+   "files": [
+    "crates/quirin-audit-plugin-libcurl/src/checker.rs"
+   ],
+   "names": [
+    "curl_easy_escape",
+    "curl_global_init",
+    "curl_slist_append",
+    "curl_slist_free_all",
+    "curl_url",
+    "curl_url_cleanup"
+   ],
+   "what": "the libcurl checker's binding table restates the clauses it checks: generated from quirin-provider-libcurl's declarations"
+  },
+  "C:not-a-contract": {
+   "count": 745,
+   "files": [
+    "crates/qcore-audit/src/callback_member_fold.rs",
+    "crates/qcore-audit/src/callback_task_handoff.rs",
+    "crates/qcore-audit/src/contract_dependencies.rs",
+    "crates/qcore-audit/src/cross_unit_links.rs",
+    "crates/qcore-audit/src/current_route.rs",
+    "crates/qcore-audit/src/cycle18_composition.rs",
+    "crates/qcore-audit/src/declared_dependencies.rs",
+    "crates/qcore-audit/src/event_payload.rs",
+    "crates/qcore-audit/src/input_paths.rs",
+    "crates/qcore-audit/src/link_resolution.rs",
+    "crates/qcore-audit/src/member_prepass.rs",
+    "crates/qcore-audit/src/observed_wait_inputs.rs",
+    "crates/qcore-audit/src/pinned_route.rs",
+    "crates/qcore-audit/src/pinned_route/checkpoints/lookup_tests.rs",
+    "crates/qcore-audit/src/pinned_route/checkpoints/tests.rs",
+    "crates/qcore-audit/src/prepare.rs",
+    "crates/qcore-audit/src/projection.rs",
+    "crates/qcore-audit/src/report.rs",
+    "crates/qcore-audit/src/subcommand_plugins.rs",
+    "crates/qcore-audit/src/timeout_teardown.rs",
+    "crates/qcore-c-gateway/src/boolean_source.rs",
+    "crates/qcore-c-gateway/src/borrowed_path_local.rs",
+    "crates/qcore-c-gateway/src/c_frontend_identity.rs",
+    "crates/qcore-c-gateway/src/call_instantiation.rs",
+    "crates/qcore-c-gateway/src/callback_member_closure.rs",
+    "crates/qcore-c-gateway/src/composition_source.rs",
+    "crates/qcore-c-gateway/src/condition_acquisition.rs",
+    "crates/qcore-c-gateway/src/condvar_census.rs",
+    "crates/qcore-c-gateway/src/custody_free_copy.rs",
+    "crates/qcore-c-gateway/src/layout_extents.rs",
+    "crates/qcore-c-gateway/src/ledger_transition.rs",
+    "crates/qcore-c-gateway/src/legacy_c.rs",
+    "crates/qcore-c-gateway/src/legacy_call_argument_access.rs",
+    "crates/qcore-c-gateway/src/legacy_classify.rs",
+    "crates/qcore-c-gateway/src/legacy_condition_acquisition.rs",
+    "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
+    "crates/qcore-c-gateway/src/legacy_condition_leaf_reads.rs",
+    "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+    "crates/qcore-c-gateway/src/legacy_counted_users.rs",
+    "crates/qcore-c-gateway/src/legacy_declared_abi.rs",
+    "crates/qcore-c-gateway/src/legacy_detach.rs",
+    "crates/qcore-c-gateway/src/legacy_indirect_calls.rs",
+    "crates/qcore-c-gateway/src/legacy_list_iteration.rs",
+    "crates/qcore-c-gateway/src/legacy_return_call.rs",
+    "crates/qcore-c-gateway/src/legacy_statement_expression.rs",
+    "crates/qcore-c-gateway/src/legacy_storage_duration.rs",
+    "crates/qcore-c-gateway/src/linkage/generate.rs",
+    "crates/qcore-c-gateway/src/loop_measure.rs",
+    "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+    "crates/qcore-c-gateway/src/loop_owner_holder_opaque.rs",
+    "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+    "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+    "crates/qcore-c-gateway/src/member_handoff.rs",
+    "crates/qcore-c-gateway/src/reading_site_domain.rs",
+    "crates/qcore-c-gateway/src/reading_site_evidence.rs",
+    "crates/qcore-c-gateway/src/record_object_place.rs",
+    "crates/qcore-c-gateway/src/teardown_source.rs",
+    "crates/qcore-c-gateway/src/thread_local_read.rs",
+    "crates/qcore-c-gateway/src/typed_dispatch_census.rs",
+    "crates/qcore-c-gateway/src/typed_source.rs",
+    "crates/qcore-c-gateway/src/union_bitfield.rs",
+    "crates/qcore-c-gateway/src/va_list_protocol.rs",
+    "crates/qcore-contract/src/contract_dependency.rs",
+    "crates/qcore-contract/src/contract_loader.rs",
+    "crates/qcore-contract/src/contract_views.rs",
+    "crates/qcore-contract/src/descriptor_contract_binding.rs",
+    "crates/qcore-contract/src/descriptor_observation.rs",
+    "crates/qcore-contract/src/hypothesis_bindings.rs",
+    "crates/qcore-contract/src/list_finiteness.rs",
+    "crates/qcore-core/src/capacity_boundary.rs",
+    "crates/qcore-core/src/chunk_integrity.rs",
+    "crates/qcore-core/src/io_emit.rs",
+    "crates/qcore-core/src/native_library.rs",
+    "crates/qcore-core/src/native_library_header.rs",
+    "crates/qcore-core/src/region_task_credit.rs",
+    "crates/qcore-core/src/scalar_floats.rs",
+    "crates/qcore-core/src/scalar_types.rs",
+    "crates/qcore-core/src/std_event.rs",
+    "crates/qcore-core/src/std_http.rs",
+    "crates/qcore-core/src/std_io.rs",
+    "crates/qcore-core/src/std_string_c_emit.rs",
+    "crates/qcore-core/src/task_execution/reference.rs",
+    "crates/qcore-core/src/task_trace_relation.rs",
+    "crates/qcore-frontend/src/contract_inclusion.rs",
+    "crates/qcore-frontend/src/frontend.rs",
+    "crates/qcore-frontend/src/frontend_tasks.rs",
+    "crates/qcore-frontend/src/pipe.rs",
+    "crates/qcore-frontend/src/premise_formula.rs",
+    "crates/qcore-frontend/src/quant_index.rs",
+    "crates/qcore-frontend/src/quant_variant.rs",
+    "crates/qcore-frontend/src/source_bitfield_concurrency.rs",
+    "crates/qcore-frontend/src/source_composed.rs",
+    "crates/qcore-frontend/src/source_epoch.rs",
+    "crates/qcore-frontend/src/source_epoch_tasks.rs",
+    "crates/qcore-frontend/src/source_event.rs",
+    "crates/qcore-frontend/src/source_extern.rs",
+    "crates/qcore-frontend/src/source_http.rs",
+    "crates/qcore-frontend/src/source_mutex.rs",
+    "crates/qcore-frontend/src/source_region.rs",
+    "crates/qcore-frontend/src/source_scalar_calls.rs",
+    "crates/qcore-frontend/src/source_socket.rs",
+    "crates/qcore-frontend/src/source_std_io.rs",
+    "crates/qcore-frontend/src/source_tasks.rs",
+    "crates/qcore-frontend/src/source_tasks/records.rs",
+    "crates/qcore-schemas/src/connect.rs",
+    "crates/qcore-verification/src/call_use_contract.rs",
+    "crates/qcore-verification/src/call_use_source.rs",
+    "crates/qcore-verification/src/callback_task_handoff.rs",
+    "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+    "crates/qcore-verification/src/cycle18_composition.rs",
+    "crates/qcore-verification/src/event_payload.rs",
+    "crates/qcore-verification/src/field_destructor.rs",
+    "crates/qcore-verification/src/file_close_composition.rs",
+    "crates/qcore-verification/src/filesystem_chunk_close_composition.rs",
+    "crates/qcore-verification/src/memory_close_composition.rs",
+    "crates/qcore-verification/src/monkey_wait_projection.rs",
+    "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+    "crates/qcore-verification/src/native_platform_matrix.rs",
+    "crates/qcore-verification/src/observed_wait_composition.rs",
+    "crates/qcore-verification/src/timed_wait_observation_wire.rs",
+    "crates/qcore-verification/src/timeout_teardown.rs",
+    "crates/qcore-verification/src/unmap_composition.rs",
+    "crates/qcore-verification/src/unsupported_close_composition.rs",
+    "crates/qcorec/src/qrlib.rs",
+    "crates/quirin-audit-plugin-libevent/src/lib.rs",
+    "crates/quirin-audit-plugin-measure/src/baseline.rs",
+    "crates/quirin-audit-plugin-measure/src/chain.rs",
+    "crates/quirin-audit-plugin-measure/src/compose.rs",
+    "crates/quirin-audit-plugin-measure/src/inputs.rs",
+    "crates/quirin-audit-plugin-measure/src/lib.rs",
+    "crates/quirin-audit-plugin-measure/src/reuse.rs",
+    "crates/quirin-audit-plugin-measure/src/sides.rs",
+    "crates/quirin-audit-plugin-openssl/src/lib.rs",
+    "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+    "crates/quirin-source-analysis/src/chunkio/file_delete.rs",
+    "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+    "crates/quirin-source-analysis/src/chunkio/nested_cleanup.rs",
+    "crates/quirin-source-analysis/src/chunkio/nested_memory.rs",
+    "crates/quirin-source-analysis/src/chunkio/parent_teardown.rs",
+    "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+    "crates/quirin-source-analysis/src/chunkio/traversal.rs",
+    "crates/quirin-source-analysis/src/cjson_local_binding.rs",
+    "crates/quirin-source-analysis/src/condvar_join_census.rs",
+    "crates/quirin-source-analysis/src/libevent/event_driven.rs",
+    "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+    "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+    "crates/quirin-source-analysis/src/plugin_source_witnesses.rs"
+   ],
+   "names": [
+    "__assert_fail",
+    "__builtin_COLUMN",
+    "__builtin_FILE",
+    "__builtin_FILE_NAME",
+    "__builtin_FUNCTION",
+    "__builtin_LINE",
+    "__builtin_bit_cast",
+    "__builtin_choose_expr",
+    "__builtin_complex",
+    "__builtin_convertvector",
+    "__builtin_longjmp",
+    "__builtin_offsetof",
+    "__builtin_setjmp",
+    "__builtin_shufflevector",
+    "__builtin_types_compatible_p",
+    "__builtin_va_arg",
+    "__builtin_va_list",
+    "__errno_location",
+    "__mk_list_del",
+    "__sigsetjmp",
+    "_mk_event_add",
+    "_mk_event_init",
+    "_mk_event_loop_create",
+    "_mk_event_loop_destroy",
+    "_mk_event_timeout_create",
+    "_mk_event_update",
+    "_mk_event_wait_2",
+    "_mk_event_wait_with_flags",
+    "abort",
+    "abs",
+    "accept",
+    "access",
+    "aggregate_acceptance",
+    "aligned_alloc",
+    "artifact_set",
+    "at_quick_exit",
+    "atexit",
+    "atof",
+    "atoi",
+    "atol",
+    "atoll",
+    "backtrace",
+    "base_creation_failure",
+    "bind",
+    "binding_call_arguments",
+    "binding_call_interval",
+    "binding_errno_location",
+    "binding_execution",
+    "binding_memory",
+    "binding_mk_mem_free",
+    "binding_runtime_effect",
+    "binding_scope",
+    "binding_select_path",
+    "binding_send",
+    "binding_symbol",
+    "bounded_no_task_observation",
+    "bsearch",
+    "cJSON_DetachItemViaPointer",
+    "callback_inventory",
+    "caller_size_bound",
+    "calloc",
+    "cb_event",
+    "cb_event_source_projection",
+    "cb_timeout",
+    "cb_timeout_source",
+    "cb_timeout_teardown_path",
+    "cb_wait_2_timeout",
+    "cfl_sds_len",
+    "chmod",
+    "cio_chunk_close",
+    "cio_chunk_counter_total_add",
+    "cio_chunk_counter_total_sub",
+    "cio_chunk_counter_total_up_add",
+    "cio_chunk_counter_total_up_sub",
+    "cio_destroy",
+    "cio_errno_print",
+    "cio_log_print",
+    "cio_memfs_close",
+    "cio_stream_destroy",
+    "clone",
+    "close",
+    "cmt_map_create",
+    "cmt_map_destroy",
+    "cmt_map_metric_destroy",
+    "cmt_map_metric_get",
+    "cnd_broadcast",
+    "cnd_signal",
+    "cnd_timedwait",
+    "cnd_wait",
+    "connect",
+    "context_allocation_failure",
+    "context_identity_join",
+    "contextual_authority",
+    "contextual_payload_access",
+    "contextual_payload_boundary",
+    "descriptor_counted_reference",
+    "descriptor_generation_fresh",
+    "descriptor_leak_set_well_defined",
+    "descriptor_mapping_extent",
+    "descriptor_no_use_after_release",
+    "descriptor_operand_identity_valid",
+    "descriptor_relation_holds",
+    "descriptor_release_at_most_once",
+    "descriptor_release_matches_kind",
+    "descriptor_sentinel_validity",
+    "div",
+    "effect_errno_location",
+    "effect_event_del",
+    "effect_event_free",
+    "effect_evutil_closesocket",
+    "effect_mk_mem_free",
+    "effect_perror",
+    "effect_send",
+    "err",
+    "evidence_join",
+    "evutil_closesocket",
+    "exit",
+    "fallocate",
+    "file_close_delete",
+    "file_close_no_delete",
+    "file_close_result_use",
+    "file_unmap_result_use",
+    "filesystem_chunk_close",
+    "finite",
+    "fired_allocation_failure",
+    "flb_plugin_load",
+    "flb_plugin_proxy_create",
+    "fprintf",
+    "fputs",
+    "frame_declaration",
+    "frame_dependency",
+    "frame_write",
+    "free",
+    "ftruncate",
+    "fwrite",
+    "gamma",
+    "getenv",
+    "index",
+    "labs",
+    "ldiv",
+    "libevent_self_teardown",
+    "link",
+    "linux_epoll_asan_profile",
+    "linux_epoll_tsan_profile",
+    "linux_poll_asan_profile",
+    "linux_select_asan_profile",
+    "listen",
+    "llabs",
+    "lldiv",
+    "log",
+    "loop_init_failure",
+    "loop_size_bounds",
+    "macos_kqueue_asan_profile",
+    "malloc",
+    "mblen",
+    "mbstowcs",
+    "mbtowc",
+    "memcpy",
+    "memmove",
+    "mk_event_libevent_socketpair",
+    "mk_event_loop_create",
+    "mk_list_add",
+    "mk_list_del",
+    "mk_mem_alloc_z",
+    "mk_mem_free",
+    "mmap",
+    "munmap",
+    "nan",
+    "native_allocation",
+    "native_close_outcomes",
+    "native_close_result_use",
+    "native_delete_outcomes",
+    "native_delete_result_use",
+    "native_platform_source_identity",
+    "native_unmap_outcomes",
+    "native_unmap_result_use",
+    "nested_cleanup",
+    "nested_memory_teardown",
+    "observation_acquire",
+    "observation_close",
+    "observation_complete",
+    "observation_socketpair",
+    "observation_use",
+    "observed_row",
+    "open",
+    "parent_teardown",
+    "perror",
+    "pipe",
+    "poll",
+    "posix_fallocate",
+    "print",
+    "printf",
+    "pthread_cond_broadcast",
+    "pthread_exit",
+    "pthread_mutex_timedlock",
+    "pthread_mutex_trylock",
+    "pthread_mutexattr_settype",
+    "pthread_rwlock_rdlock",
+    "pthread_rwlock_tryrdlock",
+    "pthread_rwlock_trywrlock",
+    "pthread_rwlock_wrlock",
+    "puts",
+    "qsort",
+    "quick_exit",
+    "raise",
+    "rand",
+    "rd_calloc",
+    "rd_kafka_plugin_new",
+    "rd_kafka_toppar_new0",
+    "rd_list_add",
+    "rd_malloc",
+    "read",
+    "realloc",
+    "recv",
+    "recvfrom",
+    "select",
+    "selected_callback_identity",
+    "selected_callbacks",
+    "send",
+    "sendto",
+    "signal",
+    "socketpair",
+    "source_enum_value",
+    "source_identity",
+    "source_loop_index",
+    "source_scan_effects",
+    "source_scan_initial",
+    "source_scan_region",
+    "source_symbol",
+    "source_type_match",
+    "srand",
+    "strcpy",
+    "strdup",
+    "strerror",
+    "strlen",
+    "strtod",
+    "strtof",
+    "strtol",
+    "strtold",
+    "strtoll",
+    "strtoul",
+    "strtoull",
+    "success_observation",
+    "system",
+    "taskful_fixture_primitives",
+    "taskful_fixture_source",
+    "teardown_obligations",
+    "teardown_traversal",
+    "thrd_exit",
+    "timer_creation_failure",
+    "timer_registration_failure",
+    "unknown_row",
+    "unlink",
+    "unmap_file_outcomes",
+    "unshare",
+    "unsupported_chunk_close",
+    "vfork",
+    "vfprintf",
+    "vprintf",
+    "wait_failure_source_join",
+    "wait_identity_context",
+    "wait_identity_entry",
+    "wait_observed_profile",
+    "wait_projection_identity",
+    "warn",
+    "wcstombs",
+    "wctomb",
+    "windows_iocp_asan_profile",
+    "windows_win32_asan_profile",
+    "write"
+   ],
+   "what": "a word, JSON key, census or evidence identity, syntax node, refusal list, emitted C, or Quirin's own std library name"
+  }
+ },
+ "rows": [
+  {
+   "file": "crates/qcore-audit/src/callback_member_fold.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    274,
+    298,
+    680
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/callback_task_handoff.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    161,
+    230
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/callback_task_handoff.rs",
+   "name": "cb_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    161,
+    230
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/callback_task_handoff.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    161,
+    230
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/contract_dependencies.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    812,
+    1044
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cross_unit_links.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    516,
+    518,
+    524,
+    525,
+    644
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/current_route.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    521
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "_mk_event_add",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    272,
+    339
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "_mk_event_init",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    270,
+    337
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    271,
+    338
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "_mk_event_timeout_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    274,
+    341
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "_mk_event_update",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    273,
+    340
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "_mk_event_wait_2",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    275,
+    342
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    74,
+    136,
+    267,
+    333
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "cb_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    75,
+    137,
+    268,
+    334
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/cycle18_composition.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    76,
+    138,
+    269,
+    335
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/declared_dependencies.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    248
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/event_payload.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    185,
+    202
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/event_payload.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    176,
+    185,
+    202,
+    308
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/event_payload.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    152
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/input_paths.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    318
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/link_resolution.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1468
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/member_prepass.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1047,
+    1121
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/observed_wait_inputs.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    126
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/observed_wait_inputs.rs",
+   "name": "_mk_event_loop_destroy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    129
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/observed_wait_inputs.rs",
+   "name": "_mk_event_wait_2",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    128
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/observed_wait_inputs.rs",
+   "name": "_mk_event_wait_with_flags",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    127
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/observed_wait_inputs.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    125
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route.rs",
+   "name": "cio_memfs_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1661
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route.rs",
+   "name": "filesystem_chunk_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1609
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route.rs",
+   "name": "parent_teardown",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1650
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route.rs",
+   "name": "teardown_traversal",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1629
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route.rs",
+   "name": "unsupported_chunk_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1607
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route/checkpoints/lookup_tests.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    229
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route/checkpoints/lookup_tests.rs",
+   "name": "gamma",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    233,
+    388,
+    425
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route/checkpoints/lookup_tests.rs",
+   "name": "malloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    227
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/pinned_route/checkpoints/tests.rs",
+   "name": "gamma",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    370,
+    388,
+    507,
+    529
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/prepare.rs",
+   "name": "backtrace",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    104
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/prepare.rs",
+   "name": "clone",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    460
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/projection.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1404,
+    1482
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/report.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    48
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/subcommand_plugins.rs",
+   "name": "signal",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1324,
+    1369
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/timeout_teardown.rs",
+   "name": "cb_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    238,
+    260,
+    277,
+    528,
+    573
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/timeout_teardown.rs",
+   "name": "evutil_closesocket",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    170
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/timeout_teardown.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    126
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/timeout_teardown.rs",
+   "name": "mk_mem_free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    182
+   ]
+  },
+  {
+   "file": "crates/qcore-audit/src/timeout_teardown.rs",
+   "name": "socketpair",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    318
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_add_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    150
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_and_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    152
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_compare_exchange",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    173,
+    725
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_compare_exchange_n",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    172
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_exchange",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    133
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_exchange_n",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    132
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_add",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    142
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_and",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    144
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_max",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    148
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_min",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    149
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_nand",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    147
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_or",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    145
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_sub",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    143
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_fetch_xor",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    146
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_load",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    129
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_load_n",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    125
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_max_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    156
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_min_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    157
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_nand_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    155
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_or_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    153
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_signal_fence",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    179
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_store",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    130
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_store_n",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    127
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_sub_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    151
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_test_and_set",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    158
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_thread_fence",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    178
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__atomic_xor_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    154
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_compare_exchange_strong",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    165,
+    704
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_compare_exchange_weak",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    169,
+    707
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_exchange",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    131
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_add",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    134
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_and",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    136
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_max",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    140
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_min",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    141
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_nand",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    139
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_or",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    137
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_sub",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    135
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_fetch_xor",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    138
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_init",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    128
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_load",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    124
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_signal_fence",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    177
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_store",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    126
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__c11_atomic_thread_fence",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    176
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_add_and_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    161
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_bool_compare_and_swap",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    174
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_fetch_and_add",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    159
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_fetch_and_sub",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    160
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_lock_test_and_set",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    163
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_sub_and_fetch",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    162
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_synchronize",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    180
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/atomic_source_route.rs",
+   "name": "__sync_val_compare_and_swap",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    175
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/bit_count_builtins.rs",
+   "name": "__builtin_clz",
+   "class": "B",
+   "group": "B:nonzero-argument-premise",
+   "lines": [
+    133
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/bit_count_builtins.rs",
+   "name": "__builtin_clzl",
+   "class": "B",
+   "group": "B:nonzero-argument-premise",
+   "lines": [
+    135
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/bit_count_builtins.rs",
+   "name": "__builtin_clzll",
+   "class": "B",
+   "group": "B:nonzero-argument-premise",
+   "lines": [
+    137
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/bit_count_builtins.rs",
+   "name": "__builtin_ctz",
+   "class": "B",
+   "group": "B:nonzero-argument-premise",
+   "lines": [
+    134
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/bit_count_builtins.rs",
+   "name": "__builtin_ctzl",
+   "class": "B",
+   "group": "B:nonzero-argument-premise",
+   "lines": [
+    136
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/bit_count_builtins.rs",
+   "name": "__builtin_ctzll",
+   "class": "B",
+   "group": "B:nonzero-argument-premise",
+   "lines": [
+    138
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/boolean_source.rs",
+   "name": "frame_declaration",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    713
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/boolean_source.rs",
+   "name": "frame_dependency",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    721
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/boolean_source.rs",
+   "name": "frame_write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    506
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/borrowed_path_local.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    174,
+    184
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/c_frontend_identity.rs",
+   "name": "__builtin_complex",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1160
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/c_frontend_identity.rs",
+   "name": "__builtin_convertvector",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1172
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/c_frontend_identity.rs",
+   "name": "__builtin_shufflevector",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1171
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/call_instantiation.rs",
+   "name": "accept",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    277,
+    287,
+    288,
+    289,
+    299,
+    300,
+    302,
+    311,
+    312,
+    313,
+    315,
+    316,
+    317,
+    318,
+    326
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "__builtin___memcpy_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    530
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "__builtin___memset_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    577
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "__builtin_memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    528
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "__builtin_memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    529
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "__builtin_memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    576
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "bcopy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    527
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    578
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "explicit_bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    579
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    525
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    526
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    575
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/callback_member_closure.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2739
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/composition_source.rs",
+   "name": "cio_chunk_counter_total_up_sub",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    76
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/composition_source.rs",
+   "name": "cio_log_print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    71,
+    91
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/composition_source.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    94
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condition_acquisition.rs",
+   "name": "accept",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    246,
+    247,
+    248,
+    252,
+    253,
+    260,
+    262,
+    263,
+    264,
+    265,
+    266,
+    267
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    568
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "_exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    150
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "abort",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    150
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "calloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    148
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "cnd_broadcast",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    156
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "cnd_signal",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    155
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "cnd_timedwait",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    154
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "cnd_wait",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    153
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    150
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "flb_calloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    148
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "flb_destroy",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    149
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "flb_malloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    148
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "malloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    148
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    2519
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_broadcast",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    143
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_broadcast",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    152
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_destroy",
+   "class": "A-migrated",
+   "group": "A-migrated:thread-sync-roles",
+   "lines": [
+    145
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_init",
+   "class": "A-migrated",
+   "group": "A-migrated:thread-sync-roles",
+   "lines": [
+    144
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_signal",
+   "class": "A-migrated",
+   "group": "A-migrated:thread-sync-roles",
+   "lines": [
+    142
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_timedwait",
+   "class": "A-migrated",
+   "group": "A-migrated:thread-sync-roles",
+   "lines": [
+    141
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_cond_wait",
+   "class": "A-migrated",
+   "group": "A-migrated:thread-sync-roles",
+   "lines": [
+    140
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_create",
+   "class": "B",
+   "group": "B:thread-spawn",
+   "lines": [
+    131,
+    2403
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_join",
+   "class": "A-migrated",
+   "group": "A-migrated:thread-sync-roles",
+   "lines": [
+    137
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutex_destroy",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    146
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutex_init",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    1275
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutex_lock",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    138
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutex_timedlock",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    162
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutex_trylock",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    161
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutex_unlock",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    139
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_mutexattr_settype",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    164
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_rwlock_rdlock",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    157
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_rwlock_tryrdlock",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    159
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_rwlock_trywrlock",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    160
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "pthread_rwlock_wrlock",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    158
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census.rs",
+   "name": "unlink",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    149
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    676,
+    893
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    676
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    676
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "pthread_attr_setdetachstate",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    1071
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "pthread_create",
+   "class": "B",
+   "group": "B:thread-spawn",
+   "lines": [
+    1000,
+    1053
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "pthread_detach",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    962,
+    1047
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "pthread_equal",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    968
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "pthread_kill",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    968
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/condvar_census/stop_paths.rs",
+   "name": "pthread_self",
+   "class": "B",
+   "group": "B:mutex-and-thread-identity",
+   "lines": [
+    862,
+    964
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "__builtin___memcpy_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    83
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "__builtin___memset_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    84
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "__builtin_memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    80
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "__builtin_memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    81
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "__builtin_memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    82
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "bcopy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    76
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    78
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "calloc",
+   "class": "B",
+   "group": "B:zero-filled-allocation",
+   "lines": [
+    70
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "explicit_bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    79
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    74
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    75
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    77
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/constructed_state.rs",
+   "name": "rd_calloc",
+   "class": "B",
+   "group": "B:zero-filled-allocation",
+   "lines": [
+    70
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/custody_free_copy.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    251,
+    261
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/handoff_branch.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    794
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/layout_extents.rs",
+   "name": "__builtin_offsetof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    908
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/ledger_transition.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    173,
+    248
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_c.rs",
+   "name": "__builtin_FILE",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2092
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_c.rs",
+   "name": "__builtin_FILE_NAME",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2092
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_call_argument_access.rs",
+   "name": "access",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1879
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_call_argument_access.rs",
+   "name": "index",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1877
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_call_argument_access.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    259
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_classify.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1850
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_classify.rs",
+   "name": "strerror",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1849
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_acquisition.rs",
+   "name": "__builtin_setjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    229
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_acquisition.rs",
+   "name": "__sigsetjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    229
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    275
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    656
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_leaf_reads.rs",
+   "name": "__builtin_choose_expr",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    68
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_leaf_reads.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    72
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_condition_leaf_reads.rs",
+   "name": "__builtin_expect_with_probability",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    68
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "calloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    267,
+    359
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "cfl_sds_len",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    299
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "cmt_map_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    253
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "cmt_map_destroy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    255
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "cmt_map_metric_destroy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    329
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "cmt_map_metric_get",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    257,
+    362
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    336,
+    339
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_conditional_embedded_storage.rs",
+   "name": "strlen",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    302
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_counted_users.rs",
+   "name": "__builtin_offsetof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    282
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_declared_abi.rs",
+   "name": "__builtin_va_list",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1886
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_descriptor_cells.rs",
+   "name": "close",
+   "class": "B",
+   "group": "B:descriptor-close",
+   "lines": [
+    1973
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_detach.rs",
+   "name": "cJSON_DetachItemViaPointer",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    444
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_indirect_calls.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    160
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_list_iteration.rs",
+   "name": "__builtin_offsetof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    486,
+    555
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_member_release.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    891
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_return_call.rs",
+   "name": "__builtin_offsetof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    295
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_return_call.rs",
+   "name": "__builtin_types_compatible_p",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    296
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_return_call.rs",
+   "name": "__builtin_va_arg",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    297
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_statement_expression.rs",
+   "name": "__assert_fail",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    92
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_storage_duration.rs",
+   "name": "index",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    197
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/legacy_storage_duration.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    247
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/linkage/generate.rs",
+   "name": "abort",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    337
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    80
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "memcmp",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    81
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "strcasecmp",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    82
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "strcmp",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    83
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "strlen",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    84
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "strncasecmp",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    85
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "strncmp",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    86
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "name": "strnlen",
+   "class": "B",
+   "group": "B:reads-only",
+   "lines": [
+    87
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_measure.rs",
+   "name": "__builtin_setjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    913
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_measure.rs",
+   "name": "__sigsetjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    909
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_measure.rs",
+   "name": "vfork",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    911
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "calloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    193
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "flb_calloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    193
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "flb_coro_destroy",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    175
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "flb_free",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    179
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "flb_input_coro_destroy",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    171
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "flb_malloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    193
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "malloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    193
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    943,
+    959,
+    1476,
+    1488,
+    1588,
+    1617
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_coro_plugin.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    944,
+    1477,
+    1478,
+    1589
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_holder_opaque.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    687
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    516
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "flb_create",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    127
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "flb_free",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    138
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "flb_input",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    134
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "flb_input_new",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    132
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "mk_list_add",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    132
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    294
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_instance.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    818,
+    1854,
+    1856,
+    1991,
+    1996
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "__builtin___memcpy_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    201
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "__builtin___memmove_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    202
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "__builtin___memset_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    203
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "__builtin_memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    198
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "__builtin_memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    199
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "__builtin_memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    200
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    191
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "calloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    169
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "explicit_bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    192
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_calloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    168
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_free",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    185
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_input_collector_delete",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    182
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_input_collector_pause",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    180
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_input_collector_resume",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    181
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_input_collector_running",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    179
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "flb_malloc",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    175
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "fread",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    196
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "free",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    185
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "memccpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    190
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    187
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "memcpy",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    176
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    188
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    189
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "mk_list_add",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    171
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "read",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    195
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    231
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "recv",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    197
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "strcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    193
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "strncpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    194
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_premises_instance.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1332,
+    1338
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_property_keys.rs",
+   "name": "flb_config_set_property",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    120
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_property_keys.rs",
+   "name": "flb_service_set",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    115
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_property_keys.rs",
+   "name": "strncasecmp",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    121
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/loop_owner_property_keys.rs",
+   "name": "strnlen",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    122
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/member_handoff.rs",
+   "name": "__builtin_setjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    576
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/member_path_reading.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    1563
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "_Exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    209
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "__assert",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    451
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "__assert_fail",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    213,
+    451
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "__builtin_trap",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    212
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "__builtin_unreachable",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    211
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "__errno_location",
+   "class": "A",
+   "group": "A:errno-location-nonnull",
+   "lines": [
+    444
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "_exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    208
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "abort",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    206
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    207
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "pthread_exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    215
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "name": "quick_exit",
+   "class": "B",
+   "group": "B:no-return-outside-custody",
+   "lines": [
+    210
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "__builtin___memcpy_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    253
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "__builtin___memmove_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    254
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "__builtin___memset_chk",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    252
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "__builtin_memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    250
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "__builtin_memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    251
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "__builtin_memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    249
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    247
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "explicit_bzero",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    248
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    245
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "memmove",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    246
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/scope.rs",
+   "name": "memset",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    244
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_alloca",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    2088
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_alloca_with_align",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    2088
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_classify_type",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1882
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_constant_p",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1879
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_dynamic_object_size",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1881
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    1868,
+    2245
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_expect_with_probability",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    1868,
+    2245
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/walk.rs",
+   "name": "__builtin_object_size",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1880
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_alloca",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1554
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_alloca_with_align",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1554
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_classify_type",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1476
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_constant_p",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1473
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_dynamic_object_size",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1475
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    1462,
+    2124
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_expect_with_probability",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    1462,
+    2124
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/null_deref/witness.rs",
+   "name": "__builtin_object_size",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    1474
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/reading_site_domain.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    191,
+    272
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/reading_site_evidence.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    296
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/reading_site_evidence.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    378
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/reading_site_evidence.rs",
+   "name": "strerror",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    301
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/record_object_place.rs",
+   "name": "access",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    134,
+    165,
+    166,
+    216
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/teardown_source.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    401
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    818
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "flb_input_new",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    345
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "flb_input_set_collector_event",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    304
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "flb_input_set_collector_socket",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    305
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "flb_input_set_collector_time",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    303
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "memcpy",
+   "class": "B",
+   "group": "B:byte-writer",
+   "lines": [
+    2739
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_entry_census.rs",
+   "name": "pthread_create",
+   "class": "B",
+   "group": "B:thread-spawn",
+   "lines": [
+    300
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/thread_local_read.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    165,
+    176
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_dispatch_census.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    161
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_dispatch_census.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    163
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_position_shapes.rs",
+   "name": "__builtin_expect",
+   "class": "B",
+   "group": "B:value-identity-builtin",
+   "lines": [
+    219
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_enum_value",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    671
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_loop_index",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1720
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_scan_effects",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1168
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_scan_initial",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1852
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_scan_region",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1655
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_symbol",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1708
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/typed_source.rs",
+   "name": "source_type_match",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1865,
+    2171
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/union_bitfield.rs",
+   "name": "access",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    658
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_longjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    462
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_va_",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    458
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_va_arg",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    331
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_va_copy",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    329
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_va_end",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    328
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_va_list",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    343,
+    346
+   ]
+  },
+  {
+   "file": "crates/qcore-c-gateway/src/va_list_protocol.rs",
+   "name": "__builtin_va_start",
+   "class": "B",
+   "group": "B:compiler-builtins",
+   "lines": [
+    327
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/caller_frame.rs",
+   "name": "rd_kafka_log0",
+   "class": "D",
+   "group": "D:caller-frame-table",
+   "lines": [
+    557
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/caller_frame.rs",
+   "name": "rd_kafka_log_buf",
+   "class": "D",
+   "group": "D:caller-frame-table",
+   "lines": [
+    557
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_dependency.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    334,
+    420,
+    563
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_COLUMN",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1809
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_FILE",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1803
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_FUNCTION",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1805
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_LINE",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1808
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_bit_cast",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1784
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_choose_expr",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1780
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_convertvector",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1796
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_offsetof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1788
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_shufflevector",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1800
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__builtin_types_compatible_p",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1792
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "__sigsetjmp",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1814
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "pthread_exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1824
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4072
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "thrd_exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1825
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_loader.rs",
+   "name": "vfork",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1816
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "_mk_event_loop_create",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1620
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "_mk_event_loop_destroy",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1631
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "_mk_event_wait_2",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1642
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "_mk_event_wait_with_flags",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1653
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1666
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "cfl_list_size",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1570
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "cio_chunk_close",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1398,
+    1421,
+    1431
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "cio_error_reset",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1601
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "cmt_destroy",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1455
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_calloc",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1367
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_free",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1377
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_input_chunk_get_name",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1463
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_input_new",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1485
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_input_thread_instance_exit",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1495
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_malloc",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1387
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "flb_output_name",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1474
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "mk_event_channel_create",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1580
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "mk_list_del",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1444
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1591
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_kafka_op_destroy",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1552
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_kafka_topic_keep",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1515
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_kafka_topic_partition_list_destroy",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1533
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_kafka_toppar_fetch_backoff",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1525
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_kafka_toppar_new0",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1505
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_list_add",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1541
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/contract_views.rs",
+   "name": "rd_list_destroy",
+   "class": "D",
+   "group": "D:contract-relation-registry",
+   "lines": [
+    1560
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_contract_binding.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    468
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "accept",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    223
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "accept4",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    224
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "bind",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    255
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "close",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    714,
+    953
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "closedir",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    967
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "connect",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    254
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_counted_reference",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    209
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_generation_fresh",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    208
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_leak_set_well_defined",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    207
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_mapping_extent",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    216
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_no_use_after_release",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    205
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_operand_identity_valid",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    214
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_relation_holds",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    211
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_release_at_most_once",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    204
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_release_matches_kind",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    206
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "descriptor_sentinel_validity",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    210
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dirfd",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1001
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dlclose",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1082
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dlopen",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1026
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dlsym",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    296
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dup",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    225,
+    872
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dup2",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    906
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "dup3",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    906
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "epoll_create",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    227
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "epoll_create1",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    228
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "epoll_ctl",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    278
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "epoll_pwait",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    276
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "epoll_wait",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    275
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "exit",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    840
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fallocate",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    272
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fchmod",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    270
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fclose",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    967,
+    969
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fcntl",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    238
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fdatasync",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    269
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fdopen",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    964,
+    1218
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fdopendir",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    964
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "feof",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    288
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "ferror",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    289
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fflush",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    285,
+    564
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fgetc",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    284
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fgets",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    281
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fileno",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1001
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fopen",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    964,
+    1217
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fork",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1161
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fprintf",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    293
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fputc",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    283
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fputs",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    282
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fread",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    279
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "freeaddrinfo",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1082,
+    1084
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fseek",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    286
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fstat",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    262
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fstat64",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    263
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fsync",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    268
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "ftell",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    287
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "ftruncate",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    264
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "ftruncate64",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    265
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "fwrite",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    280
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "getaddrinfo",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1050,
+    1051,
+    1062
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "getline",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    290
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "getpeername",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    261
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "getsockname",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    260
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "getsockopt",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    258
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "ioctl",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "isatty",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    274
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "listen",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    256
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "lseek",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    266
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "lseek64",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    267
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "madvise",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    298
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "memfd_create",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    232
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "mkstemp",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    233
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "mmap",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1094
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "mremap",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1133
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "msync",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    297
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "munmap",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    1126
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "open",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    220
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "openat",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    221
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "opendir",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    964,
+    1220
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pclose",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    967,
+    970
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pipe",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    235
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pipe2",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    235
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "popen",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    964,
+    1219
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "posix_fallocate",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    273
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pread",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    242
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pread64",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    244
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pwrite",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    243
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "pwrite64",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    245
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "read",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    240
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "readdir",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    294
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "readv",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    246
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "recv",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    248
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "recvfrom",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    249
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "recvmsg",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    250
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "rewinddir",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    295
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "send",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    251
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "sendmsg",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    253
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "sendto",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    252
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "setsockopt",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    259
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "setvbuf",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    291
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "shutdown",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    257
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "socket",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    222
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "socketpair",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    235
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "tmpfile",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    964,
+    1217
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "vfprintf",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    292
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "write",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    241
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/descriptor_observation.rs",
+   "name": "writev",
+   "class": "D",
+   "group": "D:descriptor-observation-calls",
+   "lines": [
+    247
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/hypothesis_bindings.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    198
+   ]
+  },
+  {
+   "file": "crates/qcore-contract/src/list_finiteness.rs",
+   "name": "finite",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    90
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/capacity_boundary.rs",
+   "name": "fallocate",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1097
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/capacity_boundary.rs",
+   "name": "ftruncate",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1096
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/capacity_boundary.rs",
+   "name": "posix_fallocate",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1098
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/capacity_boundary.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1099
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/chunk_integrity.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    156
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/chunk_integrity.rs",
+   "name": "mmap",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    155
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "fprintf",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "fputs",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "fwrite",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "printf",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "puts",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "vfprintf",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/io_emit.rs",
+   "name": "vprintf",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    239
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/native_library.rs",
+   "name": "abort",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1532
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/native_library_header.rs",
+   "name": "malloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1531
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/region_task_credit.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1291
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/scalar_floats.rs",
+   "name": "nan",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    491,
+    518,
+    902,
+    936
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/scalar_types.rs",
+   "name": "div",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    350
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_event.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    181,
+    190
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_event.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    182,
+    191
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_http.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    128
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_io.rs",
+   "name": "err",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    202
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_io.rs",
+   "name": "warn",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    158,
+    170
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "calloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "malloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "memcpy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "memmove",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "realloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "strcpy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "strdup",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/std_string_c_emit.rs",
+   "name": "strlen",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    979
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/task_execution/reference.rs",
+   "name": "nan",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1464,
+    1503
+   ]
+  },
+  {
+   "file": "crates/qcore-core/src/task_trace_relation.rs",
+   "name": "nan",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    323
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/contract_inclusion.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    294,
+    359
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "accept",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4259
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "access",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2144
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "bind",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4256
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2772,
+    4076
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "connect",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4258
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1424,
+    1456,
+    1472
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "listen",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4257
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4177
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2509,
+    2771,
+    4060
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4176
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "raise",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2355,
+    2757,
+    4046
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2773,
+    4113
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "recv",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4261
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "recvfrom",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4263
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4260
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "sendto",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4262
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "warn",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4185
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    2774,
+    4114
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend_tasks.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    625,
+    637
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/frontend_tasks.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    625,
+    636
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/pipe.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    310
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/pipe.rs",
+   "name": "print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    309
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/pipe.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1172
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/pipe.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1172
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/premise_formula.rs",
+   "name": "rd_calloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    490
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/premise_formula.rs",
+   "name": "rd_kafka_toppar_new0",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    502
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/premise_formula.rs",
+   "name": "rd_malloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    496
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_index.rs",
+   "name": "access",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    76
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "abort",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    278
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "abs",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    304
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "aligned_alloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    279
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "at_quick_exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    280
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "atexit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    297
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "atof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    281
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "atoi",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    282
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "atol",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    283
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "atoll",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    284
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "bsearch",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    302
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "calloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    294
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "div",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    307
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    298
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    277
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "getenv",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    299
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "labs",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    305
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "ldiv",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    308
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "llabs",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    306
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "lldiv",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    309
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "malloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    295
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "mblen",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    310
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "mbstowcs",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    313
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "mbtowc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    311
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "qsort",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    303
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "quick_exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    300
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "rand",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    292
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "realloc",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    296
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "srand",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    293
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtod",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    285
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtof",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    286
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtol",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    288
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtold",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    287
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtoll",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    289
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtoul",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    290
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "strtoull",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    291
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "system",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    301
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "wcstombs",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    314
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/quant_variant.rs",
+   "name": "wctomb",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    312
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_bitfield_concurrency.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    268
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_composed.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    140,
+    169
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_composed.rs",
+   "name": "print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    140,
+    169
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_epoch.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    334,
+    911
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_epoch.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    852
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_epoch.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    860
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_epoch_tasks.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1908
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_epoch_tasks.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    143,
+    1843
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_epoch_tasks.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1861
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_event.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    302,
+    403
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_event.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    301
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_extern.rs",
+   "name": "raise",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1780
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_http.rs",
+   "name": "recv",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    803,
+    811
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_http.rs",
+   "name": "send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    803
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_mutex.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    841,
+    842
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_mutex.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    823,
+    825
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_mutex.rs",
+   "name": "raise",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1122
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_mutex.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    973
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_mutex.rs",
+   "name": "write",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    975
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_region.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    82
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_scalar_calls.rs",
+   "name": "print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    158,
+    184,
+    484
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_scalar_calls.rs",
+   "name": "raise",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    459
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "accept",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    192
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "bind",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    189
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    198
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "connect",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    191
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "listen",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    190
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1244
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "recv",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    194
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "recvfrom",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    196
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    193
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_socket.rs",
+   "name": "sendto",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    195
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_std_io.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    92
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_std_io.rs",
+   "name": "print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    91
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_tasks.rs",
+   "name": "raise",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    4032,
+    4087
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_tasks/records.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1248
+   ]
+  },
+  {
+   "file": "crates/qcore-frontend/src/source_tasks/records.rs",
+   "name": "print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1246
+   ]
+  },
+  {
+   "file": "crates/qcore-schemas/src/connect.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    718
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/call_use_contract.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    127
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/call_use_source.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    127
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "bounded_no_task_observation",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1038
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    65
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_event_del",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    59
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_event_free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    60
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_evutil_closesocket",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    61
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_mk_mem_free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    62
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_perror",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    65
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "effect_send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    65
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "selected_callback_identity",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    317
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "selected_callbacks",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    375
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "taskful_fixture_primitives",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    571
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/callback_task_handoff.rs",
+   "name": "taskful_fixture_source",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    484,
+    485,
+    486,
+    487,
+    488,
+    489,
+    490,
+    491,
+    492,
+    634
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    936,
+    1389
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "_mk_event_add",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    719,
+    1865
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "_mk_event_init",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    474,
+    507,
+    514
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    481
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "_mk_event_timeout_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1274
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "_mk_event_update",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1866
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "_mk_event_wait_2",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1867
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "base_creation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1474
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    63,
+    1599,
+    1707,
+    1719,
+    1891,
+    1894
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "cb_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    63,
+    1039,
+    1056,
+    1267,
+    1662,
+    1693,
+    1725,
+    1884,
+    1898,
+    1899
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    63,
+    1478,
+    1602,
+    1902,
+    1903
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "context_allocation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1474
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "evutil_closesocket",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    945,
+    1392
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "fired_allocation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1474
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "mk_event_libevent_socketpair",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    720
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "mk_mem_alloc_z",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    721,
+    1070
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "mk_mem_free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    960,
+    1395
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "perror",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    939,
+    1391
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "pipe",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    914
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    933,
+    1388
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "timer_creation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1477
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_callback_obligations.rs",
+   "name": "timer_registration_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1477
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1273
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "_mk_event_loop_destroy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1276
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "_mk_event_wait_2",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1275
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "_mk_event_wait_with_flags",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1274
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "aggregate_acceptance",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1090,
+    1395
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "base_creation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    522
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "callback_inventory",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    616
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "caller_size_bound",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    416
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    56,
+    639,
+    651,
+    664,
+    677,
+    687,
+    819,
+    837,
+    843,
+    852,
+    956,
+    1314,
+    1324,
+    1325
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "cb_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    56,
+    276,
+    643,
+    655,
+    668,
+    681,
+    690,
+    890,
+    1315
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    56,
+    276,
+    287,
+    599,
+    647,
+    659,
+    672,
+    685,
+    694,
+    752,
+    757,
+    785,
+    1272,
+    1316,
+    1326
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "context_allocation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    523
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "context_identity_join",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    467
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "evidence_join",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    918
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "fired_allocation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    524
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "loop_init_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    525
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "loop_size_bounds",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    526
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    382,
+    1196
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "success_observation",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    527
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "timer_creation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    528
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "timer_registration_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    529
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/cycle18_composition.rs",
+   "name": "wait_failure_source_join",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    568
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1185
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    575,
+    696,
+    698,
+    876,
+    1134,
+    1275
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "cb_event_source_projection",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1342
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "contextual_authority",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    770
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "contextual_payload_access",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1050
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "contextual_payload_boundary",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1112
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "index",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1052
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "mk_mem_alloc_z",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1203,
+    1264
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/event_payload.rs",
+   "name": "native_allocation",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    652
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/field_destructor.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    328
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/file_close_composition.rs",
+   "name": "cio_log_print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    497
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/file_close_composition.rs",
+   "name": "file_close_delete",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    724
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/file_close_composition.rs",
+   "name": "file_close_no_delete",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    226
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/file_close_composition.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    524,
+    533
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/filesystem_chunk_close_composition.rs",
+   "name": "filesystem_chunk_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    498
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/memory_close_composition.rs",
+   "name": "cio_chunk_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    348
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/memory_close_composition.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    74
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection.rs",
+   "name": "artifact_set",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    50
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection.rs",
+   "name": "source_identity",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    48
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection.rs",
+   "name": "wait_projection_identity",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    49
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "_mk_event_loop_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    157,
+    159,
+    255
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "_mk_event_wait_2",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    158,
+    160
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "base_creation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    101
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "context_allocation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    100
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "fired_allocation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    102
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "loop_init_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    243
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "loop_size_bounds",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    248
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "success_observation",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    105
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "timer_creation_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    103
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/monkey_wait_projection/wait_failure_paths.rs",
+   "name": "timer_registration_failure",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    104
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "linux_epoll_asan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    28
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "linux_epoll_tsan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    34
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "linux_poll_asan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    29
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "linux_select_asan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    30
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "macos_kqueue_asan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    31
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "native_platform_source_identity",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    41,
+    46,
+    176
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "observed_row",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    306
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "unknown_row",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    322
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "windows_iocp_asan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    33
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/native_platform_matrix.rs",
+   "name": "windows_win32_asan_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    32
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/obligation_derivation.rs",
+   "name": "cio_chunk_close",
+   "class": "D",
+   "group": "D:chunkio-lifecycle-api",
+   "lines": [
+    429
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/obligation_derivation.rs",
+   "name": "cio_chunk_down",
+   "class": "D",
+   "group": "D:chunkio-lifecycle-api",
+   "lines": [
+    423
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/obligation_derivation.rs",
+   "name": "cio_chunk_open",
+   "class": "D",
+   "group": "D:chunkio-lifecycle-api",
+   "lines": [
+    421
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/obligation_derivation.rs",
+   "name": "cio_chunk_unlock",
+   "class": "D",
+   "group": "D:chunkio-lifecycle-api",
+   "lines": [
+    425
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/obligation_derivation.rs",
+   "name": "cio_stream_destroy",
+   "class": "D",
+   "group": "D:chunkio-lifecycle-api",
+   "lines": [
+    430
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/observed_wait_composition.rs",
+   "name": "wait_identity_context",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    100,
+    266
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/observed_wait_composition.rs",
+   "name": "wait_identity_entry",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    197
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/observed_wait_composition.rs",
+   "name": "wait_observed_profile",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    421
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timed_wait_observation_wire.rs",
+   "name": "_mk_event_wait_2",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    287
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timed_wait_observation_wire.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    288
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timeout_teardown.rs",
+   "name": "cb_timeout_source",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    244
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timeout_teardown.rs",
+   "name": "cb_timeout_teardown_path",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    219
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timeout_teardown.rs",
+   "name": "libevent_self_teardown",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    270,
+    275,
+    278,
+    290
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timeout_teardown.rs",
+   "name": "source_identity",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    57
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/timeout_teardown.rs",
+   "name": "teardown_obligations",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    95,
+    448
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/unmap_composition.rs",
+   "name": "cio_chunk_counter_total_up_sub",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    517
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/unmap_composition.rs",
+   "name": "cio_log_print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    494
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/unmap_composition.rs",
+   "name": "unmap_file_outcomes",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    218
+   ]
+  },
+  {
+   "file": "crates/qcore-verification/src/unsupported_close_composition.rs",
+   "name": "unsupported_chunk_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    217
+   ]
+  },
+  {
+   "file": "crates/qcorec/src/qrlib.rs",
+   "name": "abort",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    351
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libcurl/src/checker.rs",
+   "name": "curl_easy_escape",
+   "class": "D",
+   "group": "D:checker-bindings",
+   "lines": [
+    463,
+    475,
+    480,
+    486,
+    493,
+    501,
+    506,
+    511,
+    516
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libcurl/src/checker.rs",
+   "name": "curl_global_init",
+   "class": "D",
+   "group": "D:checker-bindings",
+   "lines": [
+    269,
+    276,
+    281,
+    291,
+    296
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libcurl/src/checker.rs",
+   "name": "curl_slist_append",
+   "class": "D",
+   "group": "D:checker-bindings",
+   "lines": [
+    304,
+    315,
+    320,
+    326,
+    333,
+    340
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libcurl/src/checker.rs",
+   "name": "curl_slist_free_all",
+   "class": "D",
+   "group": "D:checker-bindings",
+   "lines": [
+    384,
+    394,
+    399,
+    406,
+    413
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libcurl/src/checker.rs",
+   "name": "curl_url",
+   "class": "D",
+   "group": "D:checker-bindings",
+   "lines": [
+    600,
+    607,
+    612,
+    617
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libcurl/src/checker.rs",
+   "name": "curl_url_cleanup",
+   "class": "D",
+   "group": "D:checker-bindings",
+   "lines": [
+    629,
+    639,
+    644,
+    649,
+    654
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-libevent/src/lib.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    489,
+    490
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/baseline.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    214,
+    217
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/chain.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    512,
+    516
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/compose.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    467,
+    520
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/inputs.rs",
+   "name": "system",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    330
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/lib.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    961,
+    964,
+    974,
+    1058,
+    1131,
+    1134,
+    1491
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/reuse.rs",
+   "name": "clone",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    187
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/sides.rs",
+   "name": "clone",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    350
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/sides.rs",
+   "name": "exit",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    1023,
+    1038,
+    1055
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-measure/src/sides.rs",
+   "name": "unshare",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    396
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-openssl/src/lib.rs",
+   "name": "link",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    757
+   ]
+  },
+  {
+   "file": "crates/quirin-audit-plugin-openssl/src/lib.rs",
+   "name": "log",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    421,
+    422
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    125
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "file_close_result_use",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    112
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "file_unmap_result_use",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    118
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "munmap",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    131
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "native_close_result_use",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    124
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "native_delete_result_use",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    136
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "native_unmap_result_use",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    130
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_attempts.rs",
+   "name": "unlink",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    137
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_delete.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    75
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_delete.rs",
+   "name": "cio_errno_print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    76
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_delete.rs",
+   "name": "native_delete_outcomes",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    74
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_delete.rs",
+   "name": "unlink",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    53
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    87
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+   "name": "cio_errno_print",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    88
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+   "name": "close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    57
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+   "name": "munmap",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    65
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+   "name": "native_close_outcomes",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    62
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/file_outcomes.rs",
+   "name": "native_unmap_outcomes",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    74
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/nested_cleanup.rs",
+   "name": "nested_cleanup",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    235
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/nested_memory.rs",
+   "name": "nested_memory_teardown",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    185
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/parent_teardown.rs",
+   "name": "chmod",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    78
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/parent_teardown.rs",
+   "name": "cio_destroy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    57
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/parent_teardown.rs",
+   "name": "cio_stream_destroy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    56
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/parent_teardown.rs",
+   "name": "parent_teardown",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    96
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "__mk_list_del",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    108
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "cio_chunk_counter_total_add",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    69
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "cio_chunk_counter_total_sub",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    70
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "cio_chunk_counter_total_up_add",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    71
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "cio_chunk_counter_total_up_sub",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    72
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "cio_memfs_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    36,
+    40
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    41
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/teardown_source.rs",
+   "name": "mk_list_del",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    108
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/chunkio/traversal.rs",
+   "name": "teardown_traversal",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    89
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/cjson_local_binding.rs",
+   "name": "cJSON_DetachItemViaPointer",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    127
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/cjson_local_binding.rs",
+   "name": "open",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    345,
+    821
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/condvar_join_census.rs",
+   "name": "pthread_create",
+   "class": "B",
+   "group": "B:thread-spawn",
+   "lines": [
+    234
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/condvar_join_census.rs",
+   "name": "read",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    729
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/condvar_join_census.rs",
+   "name": "signal",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    651
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/event_driven.rs",
+   "name": "poll",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    72
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/event_driven.rs",
+   "name": "select",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    73
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "__errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    118,
+    539,
+    704
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_call_arguments",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    529
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_call_interval",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    667
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_errno_location",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    544
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_execution",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    634
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_memory",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    435
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_mk_mem_free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    601
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_runtime_effect",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    709
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_scope",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    825
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_select_path",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    918
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    578
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "binding_symbol",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    329
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "evutil_closesocket",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    587,
+    593,
+    690
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "mk_mem_free",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    595,
+    704
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "perror",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    587,
+    704
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_binding.rs",
+   "name": "send",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    563,
+    676,
+    687
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "cb_event",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    283,
+    288
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "cb_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    283
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "cb_wait_2_timeout",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    283
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "observation_acquire",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    232
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "observation_close",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    257
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "observation_complete",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    176
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "observation_socketpair",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    212
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "observation_use",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    135
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "poll",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    164
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/libevent/monkey_observation.rs",
+   "name": "select",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    164
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/lifecycle_census.rs",
+   "name": "flb_create",
+   "class": "D",
+   "group": "D:program-binding-tables",
+   "lines": [
+    57
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/plugin_source_witnesses.rs",
+   "name": "flb_plugin_load",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    288
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/plugin_source_witnesses.rs",
+   "name": "flb_plugin_proxy_create",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    298
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/plugin_source_witnesses.rs",
+   "name": "memcpy",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    293
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/plugin_source_witnesses.rs",
+   "name": "mk_list_add",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    294
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/plugin_source_witnesses.rs",
+   "name": "rd_kafka_plugin_new",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    278,
+    305,
+    323,
+    445,
+    456,
+    463,
+    468
+   ]
+  },
+  {
+   "file": "crates/quirin-source-analysis/src/plugin_source_witnesses.rs",
+   "name": "rd_list_add",
+   "class": "C",
+   "group": "C:not-a-contract",
+   "lines": [
+    284
+   ]
+  }
+ ]
+}

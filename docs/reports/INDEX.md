@@ -1413,6 +1413,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [runtime-source-imports](archive/language-and-tooling/runtime-source-imports/README.md) | Runtime source imports |
 
+| [rust-side-contract-migration](rust-side-contract-migration/README.md) | RUST-SIDE-CONTRACT-MIGRATION (phase 1: census and first batch) |
+
 ## S
 
 | Card directory | Original report title |

@@ -19,7 +19,7 @@ OUT=$(cd "$OUT" && pwd)
 cd "$TREE" || exit 2
 sh "$ENV" python3 providers/package.py checkers > "$OUT/checkers.log" 2>&1
 echo $? > "$OUT/checkers.exit"
-python3 docs/reports/openssl-provider-plugin/evidence/opt_in_providers.py "$TREE" > "$OUT/providers.args"
+python3 docs/reports/archive/contracts-and-premises/openssl-provider-plugin/evidence/opt_in_providers.py "$TREE" > "$OUT/providers.args"
 set --
 while IFS= read -r line; do set -- "$@" "$line"; done < "$OUT/providers.args"
 export SOURCE_DATE_EPOCH=1767225600
