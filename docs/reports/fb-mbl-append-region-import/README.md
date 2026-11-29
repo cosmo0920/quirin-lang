@@ -244,7 +244,33 @@ upstream defect, and nothing is filed upstream.
 
 ## 7. Gate
 
-GATE-PENDING
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 0da0e95c9
+--out private/gate` ran on the semantic commit `1623fbdb5` and **exited 1**
+at its last step (logs in this worktree's `private/gate/`). Steps:
+
+* submodules: exit 0.
+* fmt: exit 0.
+* clippy (`--all-targets -D warnings`): exit 0.
+* Rust suite: exit 0 over 731 units, 10,589 passed, 0 failed, 24 ignored
+  (`private/gate/rust-suite/summary.json`; 4.7 hours, most of it queued
+  behind other worktrees' audits).
+* The two reevaluation probes: exit 0.
+* Lean (`check_lean_audits.py`): exit 0, 554 audits.
+* Python: **exit 1**, 834 tests, 1 failure, a **base failure**:
+  `test_build_matrix_sections...test_each_derived_dimension_matches_the_section_it_counts`
+  (`dimensions.named_followups is 1166 against a named_followups of 1168`).
+  The base's committed matrix (`0da0e95c9`) already holds 1,166 against
+  1,168 entries; this card does not touch the matrix (its ledger edit is in
+  the amendments), so it is named here and not fixed.
+
+Other checks:
+* The provider gate was not selected (no provider path changed).
+* The LLP64 fixture scan over the card's test paths: exit 0 (0 counted,
+  2 found).
+* `check_report_hygiene.py` and `build_docs_index.py --check`: pass.
+* `apply_amendments.py --check --profiles-base 0da0e95c9`: valid.
+* `gen_rule_docs.py --check` (296 rule files) and `gen_lean_roots.py
+  --check` (610 modules): nothing to commit.
 
 ## 8. Hook points (files likely to conflict)
 
