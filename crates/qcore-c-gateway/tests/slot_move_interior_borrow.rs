@@ -44,6 +44,10 @@ mod slot_move_summary;
 // against Fluent Bit's call shapes (rule 12x and the reallocated result).
 #[path = "slot_move_interior_borrow/flb_sds_contracts.rs"]
 mod flb_sds_contracts;
+// Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the slot pointee result and the
+// borrowed tail beside a slot move, over the production modules.
+#[path = "slot_move_interior_borrow/slot_move_forms.rs"]
+mod slot_move_forms;
 
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
