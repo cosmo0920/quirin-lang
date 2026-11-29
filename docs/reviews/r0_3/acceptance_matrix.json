@@ -12298,13 +12298,6 @@
    "recorded_by": "W43-ABI-ENUM-AND-CONST-PP"
   },
   {
-   "id": "SLOT-MOVE-SUMMARY-INFERENCE",
-   "title": "No inferred slot-move summary for a body that forwards its slot",
-   "why": "Registered by SLOT-MOVE-AND-INTERIOR-BORROW (gateway rule 12x; corpus 66910c10 686fca16 846/9/3,979 -> 52d14db1 872/9/3,953, base 6cbcc4e9c; system 87/4/357 no row moves; slice 45/1/354/4 Pending, leaves only). A caller's formal slot is passed through only where the body names it solely as whole actuals of declared slot-moving positions; a body that also hands it to an undeclared static helper (format_metric and its append_*/format_* siblings in the cmetrics and ctraces encoders) is refused at every slot-moving call, and the helper gets no slot-move summary. Sizes (artifacts/size-after-corpus.json): format_metric 3 functions alone (14 leaves / 6 functions); slot refusals naming cfl_sds_cat_safe 113 leaves / 23 functions and sds_cat_safe 41 / 5, none alone. DISCHARGE: a W4-validated slot-move summary (a body whose slot formal is mentioned only at slot-moving positions, otherwise defect-free) with Lean parity, measured.",
-   "source": "docs/reports/archive/language-and-tooling/slot-move-and-interior-borrow/README.md",
-   "recorded_by": "SLOT-MOVE-AND-INTERIOR-BORROW"
-  },
-  {
    "id": "SLOT-MOVE-FIELD-SLOT",
    "title": "A field reallocated through a borrowed parameter has no slot reading",
    "why": "Registered by SLOT-MOVE-AND-INTERIOR-BORROW. flb_config_task_map_grow (src/flb_config.c:1680-1688, identical at both revisions) reallocates `config->task_map` through flb_config_task_map_resize; the slot is a field reached through `config`, not a `T **` parameter, and the caller cannot enumerate the aliases of the old field value, so the slot reading does not cover it honestly and it is not declared. System route: 1 function decided alone. DISCHARGE: a field-slot clause naming the parent and member with the alias rule for values read from that member, or a recorded decision that the shape stays refused. CENSUSED by FB-RETRY-LIFECYCLE-CONTRACTS (fluent-bit-system route at 046accf6): flb_config_task_map_grow (src/flb_config.c:1681-1689, resizing config->task_map through flb_config_task_map_resize) is of this class and blocks map_get_task_id's call (2 rows / 2 leaves).",
