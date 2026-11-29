@@ -26,6 +26,9 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+#[path = "support/host_abi.rs"]
+mod host_abi;
+
 const GENERATED: &str = include_str!(
     "../../../providers/quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/generated.qv"
 );
@@ -56,16 +59,18 @@ fn contracts() -> ResourceContracts {
     .expect("the crate's modules load with libc's")
 }
 
+// The lexical ABI checker reads this prelude and does not expand
+// `__SIZE_TYPE__`: the host's own `size_t` spelling (LLP64 notice).
 fn prelude() -> String {
     format!(
-        "typedef unsigned long size_t;\n\
-         typedef struct R R;\n\
+        "{}typedef struct R R;\n\
          typedef struct S S;\n\
          R *{UNPACK}(void *allocator, size_t len, const unsigned char *data);\n\
          void {FREE}(R *message, void *allocator);\n\
          void {INIT}(S *message);\n\
          void *calloc(size_t count, size_t size);\n\
-         void mystery(R *message);\n"
+         void mystery(R *message);\n",
+        host_abi::size_t_declaration!()
     )
 }
 
