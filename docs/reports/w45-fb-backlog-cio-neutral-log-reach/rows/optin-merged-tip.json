@@ -1,0 +1,284 @@
+{
+ "base_totals": {
+  "Pending": 2,
+  "Safe": 1223,
+  "Unknown": 3572,
+  "Unsafe": 7
+ },
+ "changed_rows": [
+  {
+   "added": [
+    "3167: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3177: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3185: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3194: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_content_copy",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3649: call to uncontracted function `cio_file_up`"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_scan_dump",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3389: call to `_cio_file_up`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_up",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3393: call to `_cio_file_up`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_up_force",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19668: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19776: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20034: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20492: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_flush",
+   "occurrence": 1,
+   "removed": [
+    "20492: call to uncontracted function `cio_chunk_lock`"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20019: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_set_up_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18020: indirect memory access is outside the resource projection",
+    "18041: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "get_input_chunk_record_count",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20169: indirect memory access is outside the resource projection",
+    "20169: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20235: indirect memory access is outside the resource projection",
+    "20235: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20244: indirect memory access is outside the resource projection",
+    "20263: indirect memory access is outside the resource projection",
+    "20263: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20277: indirect memory access is outside the resource projection",
+    "20277: use of `name` after its object moved or its parent changed (interior-borrow-ended)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "occurrence": 1,
+   "removed": [
+    "20244: call to uncontracted function `cio_chunk_lock`"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19855: indirect memory access is outside the resource projection",
+    "19879: indirect memory access is outside the resource projection",
+    "19894: indirect memory access is outside the resource projection",
+    "19905: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_get",
+   "occurrence": 1,
+   "removed": [
+    "19855: unresolved resource identity `ic`",
+    "19894: unresolved resource identity `ic`",
+    "19905: unresolved resource identity `ic`"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19668: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "19776: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20034: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20492: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_flush",
+   "occurrence": 1,
+   "removed": [
+    "20492: call to uncontracted function `cio_chunk_lock`"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20019: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_set_up_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18020: indirect memory access is outside the resource projection",
+    "18041: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "get_input_chunk_record_count",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20169: indirect memory access is outside the resource projection",
+    "20169: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20235: indirect memory access is outside the resource projection",
+    "20235: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20244: indirect memory access is outside the resource projection",
+    "20263: indirect memory access is outside the resource projection",
+    "20263: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20277: indirect memory access is outside the resource projection",
+    "20277: use of `name` after its object moved or its parent changed (interior-borrow-ended)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "occurrence": 1,
+   "removed": [
+    "20244: call to uncontracted function `cio_chunk_lock`"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "19855: indirect memory access is outside the resource projection",
+    "19879: indirect memory access is outside the resource projection",
+    "19894: indirect memory access is outside the resource projection",
+    "19905: indirect memory access is outside the resource projection"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_get",
+   "occurrence": 1,
+   "removed": [
+    "19855: unresolved resource identity `ic`",
+    "19894: unresolved resource identity `ic`",
+    "19905: unresolved resource identity `ic`"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  }
+ ],
+ "moves": {
+  "Safe -> Unknown": 6
+ },
+ "tip_totals": {
+  "Pending": 2,
+  "Safe": 1217,
+  "Unknown": 3578,
+  "Unsafe": 7
+ }
+}

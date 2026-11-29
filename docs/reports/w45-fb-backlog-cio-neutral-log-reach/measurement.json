@@ -1,0 +1,40 @@
+{
+ "card": "W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH",
+ "fluent_bit": "046accf6aded7906f66a1baf0202da349e521736",
+ "inputs": "private/fb-046accf6 (read only)",
+ "sides": {
+  "base": {"revision": "6940d59db", "binary_sha256": "d8acf0223b22044b96abbc981e6be0a3f55b9f17fea7ecf026ce85ba625ea667"},
+  "merged": {"revision": "3aa9315c1", "note": "6940d59db with the W45-FB-BACKLOG-CIO-RETURN-CODES tip 29aae3a63 merged", "binary_sha256": "5a97bbb067eff911d4eb069cffb2942b7dab5cfac275392966bfcdb443506e32"},
+  "withdrawn": {"revision": "26e855256", "note": "scratch commit on 3aa9315c1, never landed: the three borrowed-only declarations, their pins and sb.c's two #link lines removed, providers/contracts.py sync rerun", "binary_sha256": "dca10f06b2fb9de1fcb8ba96aaf049298c3df880838ff7d89a8d88d7453e45f2"},
+  "tip": {"revision": "4d544c291", "note": "archived from git stash create 6936a3f0c; providers/, contract/ and every crate source identical to 4d544c291 (only tests/neighbours.rs differs, by cargo fmt)", "binary_sha256": "71ebd43c1ec25c9c2a68f363b87de14beb833a5e123c61cda2e951f7376680ab"}
+ },
+ "totals": {
+  "system": {
+   "base": {"Safe": 124, "Pending": 0, "Unknown": 320, "Unsafe": 4},
+   "merged": {"Safe": 124, "Pending": 0, "Unknown": 320, "Unsafe": 4},
+   "withdrawn": {"Safe": 118, "Pending": 0, "Unknown": 326, "Unsafe": 4},
+   "tip": {"Safe": 118, "Pending": 0, "Unknown": 326, "Unsafe": 4}
+  },
+  "optin_current": {
+   "base": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7},
+   "merged": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7},
+   "withdrawn": {"Safe": 1217, "Pending": 2, "Unknown": 3578, "Unsafe": 7},
+   "tip": {"Safe": 1217, "Pending": 2, "Unknown": 3578, "Unsafe": 7}
+  }
+ },
+ "report_sha256": {
+  "system": {
+   "base": "59a03968d8bd2346577dae622a79f679d26aa13bc7da68aa20d5864f7f3d6397",
+   "merged": "a8ae9c63ad1411d9e15f85c872b2a5701bf6b783a0030faab180581e5c65f432",
+   "withdrawn": "b2c0a2098f4447c65a6c45b235e7b08e39f89ab2c8573058e572506a4fd4d91f",
+   "tip": "35ef7057ba49215f7392e2e35c10307f07613f781af39aa4cb32f9706fe02637"
+  },
+  "optin_current": {
+   "base": "be6976fa0b4d91860c25c750809cc0f66eab258353dbb696f817103c37363206",
+   "merged": "a030e8534d3ff11225d6b729e2712318acb907e273ae6e04d9c942813a141e05",
+   "withdrawn": "905d1715bf785d2c7088ab26d695ed1ebaf27c7056cb2721d4731f618c823314",
+   "tip": "a18569eb106225b6390d1ea9782ce444d47fd0e66c93a7c35b187498ab12e765"
+  }
+ },
+ "rows": "rows/<route>-<from>-<to>.json, written by scripts/changed.py"
+}
