@@ -85,6 +85,7 @@ use crate::legacy_c::C11TranslationUnit;
 use crate::typed_c_ast::kind;
 
 mod ast;
+mod count_guard;
 mod range;
 pub use range::Derived as ResultDerivation;
 mod scope;

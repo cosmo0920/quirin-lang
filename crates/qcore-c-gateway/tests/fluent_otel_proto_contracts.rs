@@ -274,16 +274,84 @@ int sink(void *p);
         pinned_candidate(wrong, "v->.kvlist_value");
     }
 
-    // The shape of ctraces' `ctr_span_set_links` and `span_set_events`: an
-    // array formal and its count formal, `if (n > 0 && p == NULL) return;`,
-    // then `p[i]` below `i < n`. The base joins the guard's arms and loses
-    // the correlation.
+    // Gateway rule 105: a count guard read under a positive count. The shape
+    // of ctraces' `ctr_span_set_links` and `span_set_events`: an array
+    // formal and its count formal, `if (n > 0 && p == NULL) return;`, then
+    // `p[i]` below `i < n`. The facts live on variables a call cannot write.
+
+    fn proved(body: &str, subject: &str) {
+        let Some((verdict, found)) = outcome_of(body, subject) else {
+            return;
+        };
+        assert!(
+            found.iter().all(|o| *o == "proved"),
+            "{subject}: {found:?} in {body}"
+        );
+        assert_eq!(verdict, "Safe");
+    }
+
     const GUARDED: &str = "int subject(size_t n, Span **links) { int i; int r = 0; \
         if (n > 0 && links == 0) { return -1; } \
         for (i = 0; i < n; i++) { sink(0); r += links[i] != 0; } return r; }";
 
     #[test]
-    fn base_a_guarded_array_below_a_positive_count_is_a_candidate() {
-        pinned_candidate(GUARDED, "links");
+    fn rule_105_a_guarded_array_below_a_positive_count_is_proved() {
+        proved(GUARDED, "links");
+        // The nested form: `if (n > 0) { if (p == NULL) return; }`.
+        let nested = "int subject(size_t n, Span **links) { size_t i; int r = 0; \
+            if (n != 0) { if (links == 0) { return -1; } } \
+            for (i = 0; i < n; i++) { r += links[i] != 0; } return r; }";
+        proved(nested, "links");
+        // A positive count tested directly.
+        let direct = "int subject(size_t n, Span **links) { \
+            if (n > 0 && links == 0) { return -1; } if (n) { return links[0] != 0; } return 0; }";
+        proved(direct, "links");
+        // The derived fact is the pointer's own: a later write to the count
+        // does not undo it (the next iteration's test derives it again).
+        let in_loop = "int subject(size_t n, Span **links) { size_t i; int r = 0; \
+            if (n > 0 && links == 0) { return -1; } \
+            for (i = 0; i < n; i++) { n = 7; r += links[i] != 0; } return r; }";
+        proved(in_loop, "links");
+    }
+
+    #[test]
+    fn rule_105_near_misses_stay_candidates() {
+        // A write to the count between the guard and the bound.
+        let count_written = "int subject(size_t n, Span **links) { size_t i; int r = 0; \
+            if (n > 0 && links == 0) { return -1; } n = n + 1; \
+            for (i = 0; i < n; i++) { r += links[i] != 0; } return r; }";
+        pinned_candidate(count_written, "links");
+        // A write to the pointer.
+        let pointer_written = "int subject(size_t n, Span **links, Span **other) { size_t i; \
+            int r = 0; if (n > 0 && links == 0) { return -1; } links = other; \
+            for (i = 0; i < n; i++) { r += links[i] != 0; } return r; }";
+        pinned_candidate(pointer_written, "links");
+        // A signed count: `i < n` does not give `n > 0`.
+        let signed = "int subject(int n, Span **links) { int i; int r = 0; \
+            if (n > 0 && links == 0) { return -1; } \
+            for (i = -1; i < n; i++) { r += links[0] != 0; } return r; }";
+        pinned_candidate(signed, "links");
+        // A count whose address is taken: a call may write it.
+        let taken = "int subject(size_t n, Span **links) { size_t i; int r = 0; \
+            if (n > 0 && links == 0) { return -1; } sink(&n); \
+            for (i = 0; i < n; i++) { r += links[i] != 0; } return r; }";
+        pinned_candidate(taken, "links");
+        // `i <= n` holds with `n == 0`.
+        let at_most = "int subject(size_t n, Span **links) { size_t i; int r = 0; \
+            if (n > 0 && links == 0) { return -1; } \
+            for (i = 0; i <= n; i++) { r += links[0] != 0; } return r; }";
+        pinned_candidate(at_most, "links");
+        // The guard names another count.
+        let other_count = "int subject(size_t m, size_t n, Span **links) { size_t i; int r = 0; \
+            if (m > 0 && links == 0) { return -1; } \
+            for (i = 0; i < n; i++) { r += links[i] != 0; } return r; }";
+        pinned_candidate(other_count, "links");
+        // No guard at all.
+        let unguarded = "int subject(size_t n, Span **links) { size_t i; int r = 0; \
+            for (i = 0; i < n; i++) { r += links[i] != 0; } return r; }";
+        let Some((_, found)) = outcome_of(unguarded, "links") else {
+            return;
+        };
+        assert!(!found.contains(&"proved"), "{found:?}");
     }
 }

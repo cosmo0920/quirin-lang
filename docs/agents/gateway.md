@@ -15918,4 +15918,41 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `MOVE_OUT_VECTORS`; `crates/qcore-c-gateway/tests/op_constructor_declarations.rs`;
     [report](../reports/out-slot-member-then-fresh/README.md).
 
+<a id="constraint-105"></a>
+
+105. **A count guard read under a positive count proves its pointer.** Card
+    OTEL-PROTO-NULL-CONDITIONAL-READING (the index part of its path state;
+    `null_deref/count_guard.rs`; hook points in `null_deref/walk.rs`:
+    `State`, its join, `condition`, `store`, the declaration statement and
+    `widen_all`). A **count** is a local or formal of unsigned integer type,
+    not static, not volatile, whose address the body never takes; a
+    **guarded pointer** is a tracked pointer variable (rule 14k). Neither can
+    be written by a call or a store through memory, so their facts survive
+    both. The walk keeps three facts per set of reaching paths: `positive(n)`
+    from the true arm of `n > 0`, `0 < n`, `n != 0`, `n` in a boolean
+    context, or `e < n` / `n > e` when both operands are unsigned (an
+    unsigned `e` is at least 0); `zero(n)` from the false arm of those but
+    the last and the true arm of `n == 0`; and `guard(n, p)`, meaning
+    `n == 0 || p != NULL`, which is never stated by a test: a join keeps it
+    exactly when every joined state entails it (`zero(n)`, `p` non-null, or
+    the guard), so `if (n > 0 && p == NULL) return;` and
+    `if (n) { if (!p) return; }` leave it. Its proofs are `p`'s non-null
+    proofs on the states where `p` was non-null (a moved question stays
+    moved). Where `positive(n)` is stated and `guard(n, p)` holds, a
+    possibly-null `p` (and each copy holding its value) is non-null by those
+    proofs and the positive test's line. A write to a count or to a guarded
+    pointer (an assignment, `++`/`--`, a compound assignment, a
+    re-declaration in a loop) forgets every fact naming it; a label a later
+    `goto` reaches or an asm forgets them all; a loop's head is the join of
+    its entry and back edge, so a fact the body does not keep is not at the
+    head. A signed comparison, `e <= n`, a count read from memory, a count
+    whose address is taken and every other condition state no fact. **Do
+    not** derive from a fact about memory (a member count or array is
+    rule 14k's path fact, forgotten at every call and store); the well-formed
+    reading of protobuf-c messages that would carry those across calls is
+    not admitted (OTEL-PROTO-NULL-CONDITIONAL-READING, amended).
+    `QCore.NullCountGuard` (`join_sound_left`, `join_sound_right`,
+    `derive_sound`, `forget_sound`, `unsigned_bound_positive`,
+    `signed_bound_not_positive`, `at_most_not_positive`; `vectors`).
+
 <!-- generated:rules:end -->

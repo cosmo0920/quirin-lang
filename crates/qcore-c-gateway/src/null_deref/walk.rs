@@ -23,6 +23,7 @@ use qcore_schemas::contract::{ResourceContracts, ResourceReturnMode};
 use serde_json::Value;
 
 use super::ast::{self, callee_name, is_pointer, kids, render, ty};
+use super::count_guard::{self, Counts};
 use super::scope::{self, ScopeDecl, StableDecl, StableStore};
 use crate::typed_c_ast::kind;
 
@@ -131,6 +132,8 @@ pub(super) struct State {
     paths: BTreeMap<String, PathFact>,
     /// Per formal, what the reaching paths did first with its entry value.
     firsts: Vec<BTreeSet<First>>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): count facts.
+    counts: Counts,
 }
 
 impl State {
@@ -141,6 +144,7 @@ impl State {
             vars: BTreeMap::new(),
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::new(); formals],
+            counts: Counts::default(),
         }
     }
 
@@ -177,12 +181,14 @@ impl State {
             .zip(&other.firsts)
             .map(|(a, b)| a.union(b).copied().collect())
             .collect();
+        let counts = self.counts.join(&self.vars, &other.counts, &other.vars);
         Self {
             live: true,
             definite: false,
             vars,
             paths,
             firsts,
+            counts,
         }
     }
 
@@ -398,6 +404,9 @@ pub(super) struct Walker<'a> {
     /// pointee struct tag, and the stores to stable members.
     pointee: BTreeMap<String, String>,
     stable_stores: BTreeMap<(usize, String), StableStore>,
+    /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): the unsigned
+    /// integer locals and formals whose address is never taken.
+    counts: BTreeSet<String>,
 }
 
 /// The AST key of a node (its id, else its offset).
@@ -464,6 +473,19 @@ impl<'a> Walker<'a> {
         if let Some(body) = body {
             declared_locals(body, &mut declared);
         }
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): the counts.
+        let counts = kids(function)
+            .filter(|c| kind(c) == "ParmVarDecl")
+            .chain(
+                declared
+                    .iter()
+                    .filter(|d| !matches!(d["storageClass"].as_str(), Some("static" | "extern"))),
+            )
+            .filter(|d| count_guard::is_unsigned(ty(d)))
+            .filter_map(|d| d["id"].as_str())
+            .filter(|id| !taken.contains(*id))
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>();
         for (id, _, pointer) in &formals {
             locals.insert(id.clone());
             if *pointer && !taken.contains(id) {
@@ -539,6 +561,7 @@ impl<'a> Walker<'a> {
             external_calls: BTreeMap::new(),
             pointee,
             stable_stores: BTreeMap::new(),
+            counts,
         };
         let mut state = State {
             live: true,
@@ -546,6 +569,7 @@ impl<'a> Walker<'a> {
             vars: BTreeMap::new(),
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::from([First::Pending]); count],
+            counts: Counts::default(),
         };
         let parameter_sites = kids(function)
             .filter(|c| kind(c) == "ParmVarDecl")
@@ -1309,6 +1333,11 @@ impl<'a> Walker<'a> {
 
     /// Store `value` to the place `lhs` designates.
     fn store(&mut self, lhs: &Value, place: Option<Place>, value: &Val, state: &mut State) {
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): a write kills
+        // the written variable's count facts.
+        if let Some(id) = count_guard::written_variable(lhs) {
+            state.counts.forget(id);
+        }
         if let Some(member) = self.declared_member(lhs) {
             let at = strip(lhs);
             self.member_store(at, member, &value.null, state);
@@ -2163,6 +2192,26 @@ impl<'a> Walker<'a> {
             let value = self.eval(node, &mut state);
             return self.refine(&value, state, proof);
         }
+        // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 105): a count
+        // comparison states its arms' count facts.
+        if let Some(found) = count_guard::comparison(node, &self.counts) {
+            let mut state = state;
+            self.eval(node, &mut state);
+            let line = self.line(node);
+            let mut on_true = state.clone().not_definite();
+            let mut on_false = state.not_definite();
+            for (arm, fact) in [
+                (&mut on_true, found.on_true),
+                (&mut on_false, found.on_false),
+            ] {
+                if let Some(fact) = fact
+                    && arm.live
+                {
+                    arm.counts.state(&mut arm.vars, &found.count, fact, line);
+                }
+            }
+            return (on_true, on_false);
+        }
         match kind(node) {
             "UnaryOperator" if node["opcode"] == "!" => {
                 let Some(operand) = kids(node).next() else {
@@ -2297,6 +2346,7 @@ impl<'a> Walker<'a> {
                         continue;
                     }
                     let id = decl["id"].as_str().unwrap_or("").to_owned();
+                    state.counts.forget(&id);
                     let init = kids(decl).find(|c| !kind(c).ends_with("Attr") && present(c));
                     let static_storage =
                         matches!(decl["storageClass"].as_str(), Some("static" | "extern"));
@@ -2491,6 +2541,7 @@ impl<'a> Walker<'a> {
             };
         }
         state.paths.clear();
+        state.counts.clear();
         for firsts in &mut state.firsts {
             firsts.insert(First::Other);
         }
