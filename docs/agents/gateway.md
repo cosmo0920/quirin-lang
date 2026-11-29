@@ -7413,7 +7413,11 @@ own anchor here.
     `decide`, `SUMMARY_VECTORS`, `AGREEMENT_VECTORS`), the route-G reading
     `legacy_slot_move_summary.rs` (`infer`); hooks: the derivation loop and
     the recursive-component gate of `legacy_summary::derive_custody_summaries`,
-    `whole_actual` and `moved_at` in `legacy_slot_move_borrow.rs`.
+    `whole_actual`, `moved_at` and `arrows` in `legacy_slot_move_borrow.rs`.
+    Measured on the opt-in current route (base `1c948fa14`, tip
+    `e4db9711e`): 1,223 / 2 / 3,572 / 7 on both sides, no status move, seven
+    `Unknown` rows changing leaves only (every slot-refused row's helpers are
+    themselves `Unknown` or recursive).
     `QCore.SlotMoveSummary`
     (`the_summary_agrees_with_the_declared_clause`: a non-empty run of
     forwarded moves is the one declared move, failed only when every call

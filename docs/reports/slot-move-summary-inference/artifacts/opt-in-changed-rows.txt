@@ -1,0 +1,36 @@
+lib/cmetrics/src/cmt_encode_influx.c append_metric_value Unknown -> Unknown
+   - 5769 call to `cfl_sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+lib/cmetrics/src/cmt_encode_splunk_hec.c format_histogram_bucket Unknown -> Unknown
+   + 5877 call to `format_metric_type` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+   + 5891 call to `format_metric_type` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+   + 5905 call to `format_metric_type` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+lib/cmetrics/src/cmt_encode_splunk_hec.c format_summary_metric Unknown -> Unknown
+   + 5946 call to `format_metric_type` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+   + 5961 call to `format_metric_type` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+   + 5975 call to `format_metric_type` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+lib/cmetrics/src/cmt_encode_text.c append_metric_value Unknown -> Unknown
+   + 5939 call to `append_summary_metric_value` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL
+lib/cmetrics/src/cmt_encode_text.c append_variant_value Unknown -> Unknown
+   + 5684 indirect memory access is outside the resource projection
+lib/ctraces/src/ctr_encode_text.c format_array Unknown -> Unknown
+   - 6824 unresolved resource identity `v`
+   - 6827 unresolved resource identity `v`
+   - 6830 unresolved resource identity `v`
+   - 6833 unresolved resource identity `v`
+   - 6839 unresolved resource identity `v`
+   + 6824 indirect memory access is outside the resource projection
+   + 6827 indirect memory access is outside the resource projection
+   + 6830 indirect memory access is outside the resource projection
+   + 6833 indirect memory access is outside the resource projection
+   + 6839 indirect memory access is outside the resource projection
+lib/ctraces/src/ctr_encode_text.c format_attributes Unknown -> Unknown
+   - 6866 unresolved resource identity `v`
+   - 6869 unresolved resource identity `v`
+   - 6872 unresolved resource identity `v`
+   - 6875 unresolved resource identity `v`
+   - 6881 unresolved resource identity `v`
+   + 6866 indirect memory access is outside the resource projection
+   + 6869 indirect memory access is outside the resource projection
+   + 6872 indirect memory access is outside the resource projection
+   + 6875 indirect memory access is outside the resource projection
+   + 6881 indirect memory access is outside the resource projection
