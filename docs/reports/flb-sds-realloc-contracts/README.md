@@ -128,7 +128,9 @@ path (one new module, fifteen declarations). `quirin-audit pin` at 046accf6
 recorded the fifteen (`scripts/pin.sh`; 106 recorded, the 3 pre-existing
 not-in-force entries unchanged; `--check` exits 1 naming those three
 pre-existing entries only, none of this card's); `pin --verify-contracts` and `providers/contracts.py check` exit 0.
-No identity is recorded at 66910c10.
+No identity is recorded at 66910c10. The crate's `src/lib.rs` contract index
+lists the module (`c1beb0d17`, after the provider gate's
+`index_is_exactly_the_contract_tree` caught its absence).
 
 ## 7. Follow-ups
 
