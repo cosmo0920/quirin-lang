@@ -304,6 +304,14 @@
   },
   {
    "source": "compiler/tests/workspace_layering.rs",
+   "literal": "crates/qcore-e2e-contracts",
+   "reads": [
+    "crates/qcore-e2e-contracts/**"
+   ],
+   "why": "card RUST-SIDE-CONTRACT-MIGRATION phase 2: its ALLOWED entry and e2e_contracts_are_a_dev_dependency_only read the crate's manifest; the whole directory, as for every ALLOWED member"
+  },
+  {
+   "source": "compiler/tests/workspace_layering.rs",
    "literal": "crates/qcore-frontend",
    "reads": [
     "crates/qcore-frontend/**"
