@@ -723,6 +723,10 @@ fn decision_vectors() {
 #[path = "ledger_log_order.rs"]
 mod log_order;
 
+/// Card FB-MBL-APPEND-REGION-IMPORT: the pinned append, whole.
+#[path = "ledger_append_region.rs"]
+mod append_region;
+
 // ---------------------------------------------------------------------------
 // FB-LEDGER-MEM-BUF-LIMIT-BOUND: the pause/resume shapes of `mem_buf_limit`.
 // ---------------------------------------------------------------------------
