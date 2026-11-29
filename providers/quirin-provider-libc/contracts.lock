@@ -41,7 +41,7 @@
       "function": "atof",
       "module": "libc/stdlib.qv",
       "contract_sha256": "52f21817705b2effe0c2af5d85444e5b80f2cc398c7e5193c4cf338b1fcbe4ac",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "atoi",
@@ -77,7 +77,7 @@
       "function": "chdir",
       "module": "libc/unistd.qv",
       "contract_sha256": "055eccb91879a990639dfa86cf2786adc7f9f2ffab254c65649f5459f21ebf5d",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "chmod",
@@ -113,13 +113,13 @@
       "function": "cnd_broadcast",
       "module": "libc/threads.qv",
       "contract_sha256": "9b5244c5a2d5b83c8072bde01b6361d963f25ee5d79a278bff00afc8776d8edd",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "cnd_signal",
       "module": "libc/threads.qv",
       "contract_sha256": "66b73bc1c36d5abf010c6b939f253c7ceacde3ae752cdd29cc162d5a295fd43b",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "cnd_timedwait",
@@ -185,19 +185,13 @@
       "function": "feof",
       "module": "libc/stdio.qv",
       "contract_sha256": "8588e0947835a808155b0f16f9655acc8b1996737ddc24840092d0622583fa3c",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "fflush",
       "module": "libc/stdio.qv",
       "contract_sha256": "3bbe7b6aa1ebb59aef2125a06342cc125a181d01619d23ef3a392d75bdc4fe53",
       "pinned_at": "2026-10-25T18:10:00Z"
-    },
-    {
-      "function": "fgets",
-      "module": "libc/stdio.qv",
-      "contract_sha256": "35e97d53fe0b982dbfc0f75d39b6fec99fb0b3faa5c6c176244cc25973740434",
-      "pinned_at": "2026-11-29T17:00:42Z"
     },
     {
       "function": "fileno",
@@ -329,7 +323,7 @@
       "function": "isatty",
       "module": "libc/unistd.qv",
       "contract_sha256": "33a2395d7f06a89738bbde85e1036d4d6788e8c8019b9d72915f2b6020ccf811",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "listen",
@@ -473,7 +467,7 @@
       "function": "pread",
       "module": "libc/unistd.qv",
       "contract_sha256": "2464362efb0a5de63e930ddd8dc711866f7e33645c450257e8900c830244e70a",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "printf",
@@ -629,7 +623,7 @@
       "function": "rand",
       "module": "libc/stdlib.qv",
       "contract_sha256": "a9030a12041b6bcc36fdd52e4d3e0c34ad72a946704ab057b9d1bb1101891350",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "rand_r",
@@ -707,13 +701,13 @@
       "function": "setegid",
       "module": "libc/unistd.qv",
       "contract_sha256": "11b63c392516acddea0ee79f58b8c6a8a26d3cc07d3e098bdb50fb745b519b56",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "seteuid",
       "module": "libc/unistd.qv",
       "contract_sha256": "706940318251be665091f5ecd0664b7fb6fa5932c0625d6b3ab12ea361a2dc50",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "setrlimit",
@@ -875,7 +869,7 @@
       "function": "strncasecmp",
       "module": "libc/stdlib.qv",
       "contract_sha256": "24f45eb93350043ad055c278fa5fec06776a28a1b52bb6ec3b17dfc67561d063",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "strncmp",
@@ -905,7 +899,7 @@
       "function": "strptime",
       "module": "libc/time.qv",
       "contract_sha256": "2888d89a84d3a99ad482a53d063bbcce988197c20cc3f66f90936d70b0e54229",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "strrchr",
@@ -917,7 +911,7 @@
       "function": "strspn",
       "module": "libc/stdlib.qv",
       "contract_sha256": "8964cacdf80e111160d6404c26dd14c25fb75e54f7c2cf6fa87f6cc055f52e5a",
-      "pinned_at": "2026-11-29T17:00:42Z"
+      "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
       "function": "strstr",

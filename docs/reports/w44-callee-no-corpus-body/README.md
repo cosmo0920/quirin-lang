@@ -14,7 +14,7 @@ read from the body state truthfully?
 **Answer.** At base, 150 such callees (395 leaves) on opt-in `current` and
 119 (473 leaves) on fluent-bit-system, blocking 15 and 18 rows alone (§1).
 None of the original entry's CFL or mpack names blocks a row any more;
-`cfl_sds_cat_safe` has no leaf. The card declares 23 callees (§2): 14 libc
+`cfl_sds_cat_safe` has no leaf. The card declares 22 callees (§2): 13 libc
 calls in quirin-provider-libc and 9 Fluent Bit helpers in
 quirin-provider-fluent-bit. Every other ranked callee is refused with its
 reason or owned elsewhere (§3). Measured base against tip `09e970543`: opt-in current 1,223 → 1,227 Safe
@@ -103,7 +103,6 @@ public upstream repository; that revision has no checkout here).
 | `cnd_signal`, `cnd_broadcast` | `libc/threads.qv` (librdkafka builds with `WITH_C11THREADS 1`) | borrowed, none (`cnd_wait`'s statement) |
 | `pread`, `isatty`, `chdir`, `setegid`, `seteuid` | `libc/unistd.qv` | borrowed, none (`read`'s statement for `pread`) |
 | `strptime` | `libc/time.qv` | borrowed; `resource_return_interior(s, nullable)` (`strchr`'s statement) |
-| `fgets` | `libc/stdio.qv` | borrowed (a stream use); `resource_return_alias(s, nullable)` |
 | `feof` | `libc/stdio.qv` | borrowed (a stream use), none |
 | `flb_kv_init` | `fluent_bit/scalar_helpers.qv` (new, selected in `cycle19-resource-contracts.json`) | borrowed, none (`mk_list_init` on a head the caller owns) |
 | `flb_utils_bool`, `flb_utils_size_to_bytes`, `flb_utils_time_to_seconds`, `flb_log_get_level_str` | same | borrowed, none |
@@ -132,6 +131,7 @@ updates counters and can reach the cmetrics log callback) do not apply.
 | `flb_filter_do`, `flb_chunk_trace_do_input`, `flb_chunk_trace_pre_output`, `flb_input_log_append_processed` | invoke filter callbacks, allocate and log, or append records into the instance |
 | `msgpack_pack_str`, `_str_body`, `_uint64`, `_map`, `_true`, `_false` | header bodies (macro-generated) that call the packer's registered write callback; CG22-CALLBACK-REGISTRY-CONTRACT left the invoking side undeclared |
 | `sscanf` | a `%m` conversion allocates into a tail pointer; no declaration constrains the format |
+| `fgets` | reads as `resource_return_alias(s, nullable)`, but two pinned native runs record `fgets` executions and the native descriptor binding (`qcore-contract`'s `descriptor_contract_binding`) refuses a derived result instead of passing it unchecked: declared at tip `09e970543`, the gate's `pinned_real_runs_contradict_no_landed_contract` failed on it, so it was withdrawn (its one opt-in leaf, in `mk_rconf_read`, returns) |
 | `bind`, `accept4`, `getaddrinfo`, `freeaddrinfo` | refused by earlier libc cards (transparent `sockaddr` union; descriptor and list allocation), `libc/socket.qv` |
 | `mremap`, `munmap` | the mapping lifecycle is not declared (`libc/unistd.qv`) |
 | `pthread_rwlock_init`/`_destroy`, `pthread_mutex_init`, `mtx_init`, `thrd_join` | in-place object lifecycles (W43-LIBC-IN-PLACE-LIFECYCLE) |
@@ -156,12 +156,15 @@ initialisers (1 leaf each) belong to qcore-provider-cmetrics.
 a module of the existing `cfl_mpack_external_declarations` target (no new
 binary), over the production modules: each measured call shape Safe (12
 bodies); the same bodies refused at an uncontracted call without the card's
-sections; `free` of a `strptime` or `fgets` result never Safe; `fgets`/`feof`
-on a closed stream never Safe; an owned buffer handed only to `pread`,
+sections; `free` of a `strptime` result never Safe; `feof` on a closed
+stream never Safe; an owned buffer handed only to `pread`,
 `flb_utils_bytes_to_human_readable_size` or `flb_random_bytes` still a leak.
 Size types are `__SIZE_TYPE__`/`__PTRDIFF_TYPE__` and `pread`'s offset is
 `long long`; the LLP64 scan exits 0 (the parent file's three deliberate
-enumeration positions now carry `llp64-scan: allow`).
+enumeration positions, and `libc_gap_declarations.rs`'s glibc headers in a
+Linux-only target, now carry `llp64-scan: allow`). `libc_gap_declarations.rs`'s
+`the_module_index_names_exactly_the_cards_declarations` also stops at this
+card's section marker, as it already stopped at CURRENT-CONTEXT-NEW-TRIAGE's.
 
 ## 5. Measurement
 
@@ -170,7 +173,9 @@ Opt-in `current --monkey-linked` and the fluent-bit-system route, base
 `git archive` tree and release binary ([scripts/run.sh](scripts/run.sh),
 `opt-in-current.sh`, `system.sh`; digests in
 [artifacts/digests.sha256](artifacts/digests.sha256)). Later commits change
-records and one comment of `scalar_helpers.qv` only. Pinned routes
+records, one comment of `scalar_helpers.qv` and the withdrawal of `fgets`
+(a declaration none of the moved rows rests on; `mk_rconf_read`, its only
+measured caller, stays Unknown with or without it) only. Pinned routes
 (`quirin-audit measure --declared`) cannot run on this host (no
 `build/cycle19` inputs): not run, nothing fabricated.
 
@@ -229,9 +234,10 @@ Safe +4` measured +6. No missing move.
 ## 6. Pins and locks
 
 `providers/contracts.py sync` regenerated both inventory locks and the load
-path (one new module; 23 declarations). `quirin-audit pin` at 046accf6
-([scripts/pin.sh](scripts/pin.sh)) recorded the 14 flexible libc entries and
-the 9 Fluent Bit ones; `pin --check` exits 0 for libc and 1 for Fluent Bit,
+path (one new module; 22 declarations). `quirin-audit pin` at 046accf6
+([scripts/pin.sh](scripts/pin.sh)) recorded the 13 flexible libc entries and
+the 9 Fluent Bit ones (the libc lock re-pinned from base after `fgets` was
+withdrawn); `pin --check` exits 0 for libc and 1 for Fluent Bit,
 naming only the three entries already not in force at base
 (`flb_config_set_program_name`, `flb_tail_config_destroy`,
 `flb_tail_file_remove`); `pin --verify-contracts` and `contracts.py check`

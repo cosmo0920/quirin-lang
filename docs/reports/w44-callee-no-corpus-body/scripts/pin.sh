@@ -25,7 +25,7 @@ step() {
 if [ "$MODE" = pin ]; then
   set --
   for f in strncasecmp strspn atof rand cnd_signal cnd_broadcast pread isatty chdir \
-           setegid seteuid strptime fgets feof; do
+           setegid seteuid strptime feof; do
     set -- "$@" --function "$f"
   done
   step pin-libc-046accf6 "$BIN" pin --source-root "$ROOT" --crate quirin-provider-libc "$@"

@@ -801,8 +801,8 @@
       "sha256": "7aebfb289e74172d5ccc3670e9b280b9b9690ba4ff8d5e8e541d77003a12b226"
     },
     "libc/stdio.qv": {
-      "clause_count": 80,
-      "declaration_count": 15,
+      "clause_count": 74,
+      "declaration_count": 14,
       "declarations": [
         {
           "clauses": 4,
@@ -972,26 +972,6 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
-          "name": "fgets",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": {
-              "derived": {
-                "const_dropped": false,
-                "extent": "exact",
-                "nullable": true,
-                "parameter": 0
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
           "clauses": 4,
           "name": "feof",
           "resource_mode": {
@@ -1007,7 +987,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f056e4d56c0eed1906402a7862072dc20ff3c0832c39c8d3e1434660c7d5b12b"
+      "sha256": "3e25c01428421e68353228d4e4b043e0f1fdd23b548048ab2c11dbca0cf8b860"
     },
     "libc/stdlib.qv": {
       "clause_count": 119,

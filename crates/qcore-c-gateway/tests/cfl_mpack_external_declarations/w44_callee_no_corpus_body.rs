@@ -21,8 +21,8 @@
 //!
 //! Each declaration is loaded from its production module and exercised on
 //! the call shape of its measured sites (accepting), on misuse its mode must
-//! refuse or accuse (an interior or borrowed result released, a stream used
-//! after `fclose`), and without the card's sections (refused at the
+//! refuse or accuse (an interior result released, a stream used after
+//! `fclose`, an owned buffer left behind a borrowed position), and without the card's sections (refused at the
 //! uncontracted call again).
 //!
 //! Windows (LLP64): size types are `__SIZE_TYPE__`/`__PTRDIFF_TYPE__`,
@@ -103,7 +103,6 @@ int seteuid(unsigned int uid);
 char *strptime(const char *__restrict s, const char *__restrict fmt, struct tm *tp);
 FILE *fopen(const char *__restrict filename, const char *__restrict modes);
 int fclose(FILE *stream);
-char *fgets(char *__restrict s, int n, FILE *__restrict stream);
 int feof(FILE *stream);
 void flb_kv_init(struct mk_list *list);
 int flb_utils_bool(const char *val);
@@ -205,9 +204,9 @@ const ACCEPTING: [(&str, &str); 12] = [
         "int a(const char *date) { struct tm t; if (!strptime(date, \"%a, %d %b %Y %H:%M:%S GMT\", &t)) { return -1; } return t.tm_sec; }",
     ),
     (
-        "fgets and feof on an opened stream (mk_rconf_read)",
-        "int a(const char *path) { FILE *f; char buf[64]; int n = 0; f = fopen(path, \"r\"); if (!f) { return -1; } \
-         while (fgets(buf, 64, f)) { n++; } if (!feof(f)) { n = -1; } fclose(f); return n; }",
+        "feof on an opened stream (mk_rconf_read)",
+        "int a(const char *path) { FILE *f; int n = 0; f = fopen(path, \"r\"); if (!f) { return -1; } \
+         if (!feof(f)) { n = -1; } fclose(f); return n; }",
     ),
     (
         "flb_kv_init on members (flb_output_new)",
@@ -263,16 +262,15 @@ fn w44_without_the_card_every_call_shape_is_refused_at_an_uncontracted_call() {
 }
 
 #[test]
-fn w44_an_interior_or_alias_result_is_never_released() {
+fn w44_an_interior_result_is_never_released() {
     if !clang_available() {
         return;
     }
-    // `strptime`'s result points into its first argument and `fgets`'s is
-    // its first argument: releasing either is never Safe (an invalid-release
-    // candidate or a refusal, never an upstream claim).
+    // `strptime`'s result points into its first argument: releasing it is
+    // never Safe (an invalid-release candidate or a refusal, never an
+    // upstream claim).
     let bodies = [
         "void u(char *date) { struct tm t; char *end; end = strptime(date, \"%Y\", &t); if (end) { free(end); } }",
-        "void u(FILE *f) { char buf[8]; char *line; line = fgets(buf, 8, f); if (line) { free(line); } }",
     ];
     let production = contracts(true);
     for body in bodies {
@@ -287,13 +285,9 @@ fn w44_a_stream_is_not_read_after_it_is_closed() {
         return;
     }
     let production = contracts(true);
-    for call in ["fgets(buf, 8, f)", "feof(f)"] {
-        let body = format!(
-            "void u(const char *p) {{ FILE *f; char buf[8]; f = fopen(p, \"r\"); if (!f) {{ return; }} fclose(f); {call}; }}"
-        );
-        let row = row_in(&production, &body, "u");
-        assert!(!row.safe(), "{call}: {row:?}");
-    }
+    let body = "void u(const char *p) { FILE *f; f = fopen(p, \"r\"); if (!f) { return; } fclose(f); feof(f); }";
+    let row = row_in(&production, body, "u");
+    assert!(!row.safe(), "feof after fclose: {row:?}");
 }
 
 #[test]
