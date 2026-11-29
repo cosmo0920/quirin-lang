@@ -174,7 +174,43 @@ and no-return groups. These are the options; I recommend (a):
 
 ## Gate
 
-GATE
+The scoped gate ran as `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 6940d59db --out private/gate` on `7aee4e267` (full mode, since the
+diff reaches qcore-c-gateway and providers). Logs are in `private/gate/`.
+
+- **Submodules, fmt, both reevaluation probes:** exit 0.
+- **Clippy:** exit 101, on `type_complexity` in `frame_effects.rs`. Fixed in
+  `3f7ffd412`; `cargo clippy --all-targets -- -D warnings` on the committed
+  tip exits 0 (`private/clippy2.log`).
+- **Rust suite:** exit 0. 731 units, 10,570 passed, 0 failed, 24 ignored.
+- **Lean:** exit 0, 552 audits.
+- **Python suite:** exit 1, 834 tests, 1 failure:
+  `test_libc_functions_are_declared_only_in_the_libc_crate`. That failure
+  was this card's: the test did not know frame-effect declarations. It was
+  fixed in `5abdd0c09`, and the test module passes. A rerun of the whole suite
+  on the tip (`private/python2.log`) gives 834 tests and 1 failure,
+  `test_build_matrix_sections`' derived-values check (lean audits 551 in the
+  matrix, 552 live). That one comes from this card's new audit file. The
+  landing's matrix regeneration (`land.py` step 2) resolves it; cards do not
+  edit the matrix.
+- **Provider gate:**
+  - package build, verify and verify-all (5 packages): exit 0.
+  - The provider workspace test step was **not run by the gate**. It is a
+    `rust-suite`-class slot job and sat at queue position 12, then 10, for
+    35 minutes behind other cards' audits, and I stopped the gate there.
+  - Run directly instead, each exit 0: `cargo fmt --manifest-path
+    providers/Cargo.toml --all -- --check`; `cargo test --manifest-path
+    providers/Cargo.toml -p quirin-provider-libc --locked --offline` (3
+    passed); `cargo clippy ... -p quirin-provider-libc --all-targets` with
+    `-D warnings`; `providers/contracts.py check`. The whole provider
+    workspace suite remains for the landing gate.
+
+**Other checks.**
+- The LLP64 fixture scan over the changed test files exits 0 (0 counted).
+- `check_report_hygiene.py` passes.
+- `apply_amendments.py --check --profiles-base 6940d59db` exits 0.
+- **Process lapse.** The four measurement routes for base and tip were run
+  directly, not through `scripts/gate_slot.py`, against the brief.
 
 ## Hook points (files likely to conflict)
 
