@@ -354,6 +354,18 @@ mod mark_without_unknown_route;
 #[path = "legacy_mark_leafless.rs"]
 mod mark_leafless_route;
 
+// Card FORGET-PUBLISHED-STALE-MARK (rule 43, amended): the forget at an
+// `ElementsReleased` clause reads the may-published set, and rule 84's replay
+// cuts a path that published the identity. The hooks naming the card are thin.
+#[path = "legacy_forget_published.rs"]
+mod forget_published_route;
+
+// Card FORGET-MARK-BORROWED-USE (rule 43, amended): a borrowed use of an
+// identity a clause's forget withdrew refuses. The hooks naming the card are
+// thin.
+#[path = "legacy_forget_marked_use.rs"]
+mod forget_marked_use_route;
+
 // Card NULLABLE-LAZY-CONSTRUCTOR-IN-LOOP (rule 74d): a resolved, possibly-null
 // resource returned under a non-null result mode is refused as that. The hook
 // below naming the card is thin.
@@ -3997,8 +4009,11 @@ fn build_function_cfg_with(
     own: Option<&ResourceFunctionContract>,
 ) -> Result<LegacyCfg, LegacyCError> {
     // K2-BUILTIN-BIT-COUNTS hook (rule 94): begin
-    let bit_count_environment = crate::bit_count_builtins::environment(tokens, function, contracts);
-    let contracts = bit_count_environment.as_ref().unwrap_or(contracts);
+    // K2-CALLER-NONZERO-PRECONDITION: the reading also refuses each call that
+    // does not discharge a callee's entry premise (in the token stream).
+    let bit_count = crate::bit_count_builtins::reading(tokens, function, contracts);
+    let tokens = bit_count.tokens.as_deref().unwrap_or(tokens);
+    let contracts = bit_count.contracts.as_ref().unwrap_or(contracts);
     // K2-BUILTIN-BIT-COUNTS hook (rule 94): end
     // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13f): every lookup this build
     // makes is `function`'s consultation; the identity without a recording.

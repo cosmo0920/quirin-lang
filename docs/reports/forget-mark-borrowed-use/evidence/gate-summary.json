@@ -1,0 +1,77 @@
+{
+ "base": "1e7b9a0f1",
+ "head": "4f814b11a",
+ "mode": "full (the diff reaches qcore-c-gateway)",
+ "steps": [
+  {
+   "name": "submodules",
+   "exit": 0,
+   "seconds": null,
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "exit": 0,
+   "seconds": 5.8,
+   "counts": {}
+  },
+  {
+   "name": "clippy",
+   "exit": 0,
+   "seconds": 68.0,
+   "counts": {}
+  },
+  {
+   "name": "rust-suite",
+   "exit": 0,
+   "seconds": 10211.2,
+   "counts": {
+    "units": 728,
+    "passed": 10482,
+    "failed": 0,
+    "ignored": 24,
+    "measured": 0,
+    "filtered": 152,
+    "summaries": 773,
+    "packages": null,
+    "targets": null,
+    "summary": "private/gate/rust-suite/summary.json",
+    "ok": true
+   }
+  },
+  {
+   "name": "probe-reevaluation_probe",
+   "exit": 0,
+   "seconds": 0.2,
+   "counts": {}
+  },
+  {
+   "name": "probe-reevaluation_followup",
+   "exit": 0,
+   "seconds": 0.5,
+   "counts": {}
+  },
+  {
+   "name": "lean",
+   "exit": 0,
+   "seconds": 105.6,
+   "counts": {
+    "audits": 543
+   }
+  },
+  {
+   "name": "python",
+   "exit": 0,
+   "seconds": 130.3,
+   "counts": {
+    "tests": 834,
+    "skipped": 0,
+    "ok": true
+   }
+  }
+ ],
+ "ok": true
+}

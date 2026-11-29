@@ -1053,11 +1053,12 @@ contract {
    - *Local slot `&L` holding one simple live identity:* When `L` is bound to a single live tracked identity with no structural attachments (no field links, container membership, holder retentions, collections, pending replacements, or nullable markers), `L` **retains that identity and its single release obligation** (covering both moved success and unchanged failure in one obligation), while **every other variable aliased to that identity has its binding invalidated** — any subsequent read of an old alias refuses as **`slot-move-alias`** (`Unknown`, never `Unsafe`, since reallocation might not have moved the block).
    - *Definitely-`NULL` `L` under `nullable`, or pass-through formal slots:* A proved-`NULL` `L` under `nullable` is a no-op; forwarding a caller's formal slot used solely as whole slot-moving actuals succeeds with no local move.
    - *All other actuals or bindings:* Refuse (`slot-move-undecided`).
+   - *The old object handed to the moving call again (`W46-SDS-CAT-SAFE-IN-PLACE-REALLOC`):* The aliases of the old object die at the call on every outcome, and the declaration does not say whether the callee reads its other parameters before or after it moves the slot. So where the local-slot case would move, an analyzer `MUST` refuse the call as **`slot-move-alias`** (`Unknown`, never `Unsafe`) when any other actual of the same call mentions a name bound to the slot's identity (`cat(&s, s)`, `cat(&s, old)` with `old = s`, at any depth of the actual's expression).
 3. **Current scope boundaries and body validation (gateway rule 13a):**
    - Combining `resource_slot_moved` with `resource_on_return` is not yet admitted (`SLOT-MOVE-RETURN-CODE-SPLIT`; all currently measured slot movers return `void`). Struct-field reallocations through a depth-1 pointer (`flb_config_task_map_grow` reallocating `config->task_map`, `SLOT-MOVE-FIELD-SLOT`) and W4 inference of slot-move summaries (`SLOT-MOVE-SUMMARY-INFERENCE`) are excluded because caller aliases of struct fields cannot be enumerated locally.
    - In a unit defining the function's C body, the declaration stands only if every mention of `s` forwards `s` whole to a slot-moving parameter of a declared callee; bodies that write `*s` directly (such as `cfl_sds_cat_safe`) withdraw the declaration inside their defining unit while standing as pinned assumptions in caller units.
 
-> **Implementation & Provenance.** Gateway rules 12x, 13a; Lean model: `QCore.SlotMove`. Card: `SLOT-MOVE-AND-INTERIOR-BORROW`.
+> **Implementation & Provenance.** Gateway rules 12x, 13a; Lean models: `QCore.SlotMove`, `QCore.SlotMoveCoActual`. Cards: `SLOT-MOVE-AND-INTERIOR-BORROW`, `W46-SDS-CAT-SAFE-IN-PLACE-REALLOC`.
 
 ---
 

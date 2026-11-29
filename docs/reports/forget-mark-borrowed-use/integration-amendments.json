@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FORGET-MARK-BORROWED-USE",
+ "base": "1e7b9a0f1",
+ "measured_tip": "4f814b11a",
+ "profiles": [],
+ "increment_paragraph": "**FORGET-MARK-BORROWED-USE** (gateway rule 43 (4) amended in place; new `QCore.ForgetMarkedUse`; [report](../../reports/forget-mark-borrowed-use/README.md)). Rule 43's forget at an `ElementsReleased` clause marks every withdrawn object unresolved, and every position that requires a live, unmarked identity refused a later use, but a `Borrowed` actual did not: the borrow-liveness pass declines an identity under an unresolved effect, so at `1e7b9a0f1` `drain(q); q_use(x);` with `x` published before the drain was `Safe` although `drain` may have released `x`. `legacy_forget_marked_use.rs` records each withdrawn identity (and its contained and field-linked descendants) with its clause in `AbstractState::forget_marked` (union-joined; a loop generation shift moves it, so a fresh acquisition is unmarked), and a read-only settled pass after rule 84's decisions refuses a `Borrowed` actual whose binding may denote a marked identity with the `Unknown` reason `forget-marked-use`, naming the clause's callee and line and the use; never an accusation (Lean `a_forget_marked_use_is_never_safe`, `the_refusal_never_accuses`, `a_fresh_generation_clears_the_mark`). Probe: eighteen shapes; six `Safe -> Unknown` (both arms, straight line, an alias, a use on one arm, a drain on one arm, a loop-carried use), a member actual and a re-publication gain the reason, a rebinding, a fresh loop generation, a use before the drain and an unpublished object stay `Safe`; r91's `BOTH_ARMS_USE_AFTER` becomes `Unknown` and `USE_AFTER` gains the reason. Suite census: borrowed forget-marked uses only in those two fixture modules. Opt-in `current --monkey-linked` over Fluent Bit 046accf6, base `1e7b9a0f1` and tip `4f814b11a` each on its own tree and binary: both 1,221/2/3,574/7; system route both 124/0/320/4; no row or leaf changed, no census line, as predicted. Pinned routes not runnable on the host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FORGET-MARK-BORROWED-USE",
+   "operation": "retire",
+   "why": "DISCHARGE (FORGET-MARK-BORROWED-USE, 2026-11-29): rule 43 (4) amended; a Borrowed actual (an admitted nested call's included) whose binding, or its root's, may denote an identity an ElementsReleased clause's forget withdrew refuses with the Unknown reason forget-marked-use naming the clause and the use, read from the settled states after rule 84's decisions; never an accusation; a loop generation shift moves the mark so a fresh acquisition is unmarked (AbstractState::forget_marked, legacy_forget_marked_use.rs; QCore.ForgetMarkedUse: a_forget_marked_use_is_never_safe, the_refusal_never_accuses, a_fresh_generation_clears_the_mark, vectors_hold). Eighteen fixture shapes (six Safe -> Unknown, BOTH_ARMS_USE_AFTER among them); suite census finds such uses only in the card's and r91's fixtures; Fluent Bit opt-in and system routes: no moved or changed row, no census line.",
+   "source": "docs/reports/forget-mark-borrowed-use/README.md"
+  }
+ ]
+}

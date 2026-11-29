@@ -70,7 +70,30 @@ contract { requires resource_contract_v1; ensures normal resource_out(out, nonnu
            ensures normal resource_return_none(); };\n\
 extern fn x_make_sized(out: ptr<mut, ptr<mut, u8>>, n: ptr<mut, u8>) -> unit\n\
 contract { requires resource_contract_v1; ensures normal resource_out(out, nonnull);\n\
-           ensures normal resource_borrowed(n); ensures normal resource_return_none(); };";
+           ensures normal resource_borrowed(n); ensures normal resource_return_none(); };\n\
+extern fn x_obj_new() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };\n\
+extern fn x_obj_new_in(q: ptr<mut, u8>) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(q);\n\
+           ensures normal resource_return_owned(nullable); };\n\
+extern fn x_obj_peek(q: u32) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(q);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_obj_destroy(o: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(o, nullable);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_obj_destroy_with(o: ptr<mut, u8>, c: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(o, nullable);\n\
+           ensures normal resource_borrowed(c); ensures normal resource_return_none(); };\n\
+extern fn x_obj_use(o: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(o);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_obj_attach(o: ptr<mut, u8>, c: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(o);\n\
+           ensures normal resource_borrowed(c); ensures normal resource_return_none(); };\n\
+extern fn x_obj_fill(o: ptr<mut, u8>, s: ptr<const, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(o);\n\
+           ensures normal resource_borrowed(s); ensures normal resource_return_none(); };";
 
 const DECLARATIONS: &str = "\
 char *x_alloc(__SIZE_TYPE__ n); void x_free(void *p); \
@@ -80,7 +103,13 @@ void *x_memset(void *d, int c, __SIZE_TYPE__ n); \
 typedef unsigned long x_size_t; \
 struct x_chunk { char *data; x_size_t len; }; \
 int x_down(struct x_chunk *ch); \
-void x_make(char **out); void x_make_sized(char **out, x_size_t *n);";
+void x_make(char **out); void x_make_sized(char **out, x_size_t *n); \
+struct x_obj { char *p; int n; }; \
+struct x_obj *x_obj_new(void); struct x_obj *x_obj_new_in(char *q); \
+struct x_obj *x_obj_peek(unsigned int q); void x_obj_destroy(struct x_obj *o); \
+void x_obj_destroy_with(struct x_obj *o, char *c); void x_obj_use(struct x_obj *o); \
+void x_obj_kill(struct x_obj *o); void x_obj_attach(struct x_obj *o, char *c); \
+void x_obj_fill(struct x_obj *o, const char *s);";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -439,4 +468,333 @@ fn the_effective_type_premise_still_spares_a_typed_store_only() {
         &slot_then("*size = 8;\n x_memset(size, 0, 1);"),
         &[("r", refused("buf")), ("w", caller_refused("b"))],
     );
+}
+
+// -- Card OUT-SLOT-CALL-WRITE-FRESH-OBJECT -----------------------------------------
+//
+// Rule 11r(9): a call releasing a clean fresh local of the frame, after the
+// slot is bound, keeps the slot. The object comes from a contracted owned
+// heap result whose actuals carry no address, and no step of the frame gives
+// it one. At base 431700364 every shape below refused (commit 51d63bcb9).
+
+mod fresh_object {
+    use super::*;
+
+    /// `r` allocates `data`, then runs `prelude`, binds `*buf`, then runs
+    /// `call`; `w` passes a local array as `name`.
+    fn fresh(prelude: &str, call: &str) -> String {
+        format!(
+            "static int r(char **buf, char *name) {{\n char *data = x_alloc(8);\n \
+             if (!data) {{\n return -1;\n }}\n {prelude}\n *buf = data;\n {call}\n return 0;\n }} \
+             int w(void) {{\n char *b;\n char t[4];\n if (r(&b, t) != 0) return -1;\n \
+             x_free(b);\n return 0;\n }}"
+        )
+    }
+
+    /// The callee's row when the slot is poisoned: the uncontracted reading.
+    fn poisoned(object: &str) -> Outcome {
+        (
+            "Unknown".to_owned(),
+            vec![
+                format!("unknown_alias:{object}"),
+                "unsupported:store through `*buf` without an out-parameter contract".to_owned(),
+            ],
+            Vec::new(),
+        )
+    }
+
+    fn indirect() -> Outcome {
+        (
+            "Unknown".to_owned(),
+            vec![
+                "unknown_alias:o".to_owned(),
+                "unsupported:indirect memory access is outside the resource projection".to_owned(),
+                "unsupported:store through `*buf` without an out-parameter contract".to_owned(),
+            ],
+            Vec::new(),
+        )
+    }
+
+    fn caller() -> Outcome {
+        caller_refused("b")
+    }
+
+    // -- The positive shapes (rule 11r(9); each refused at base) ---------------
+
+    #[test]
+    fn a_fresh_object_released_after_the_slot() {
+        expect(
+            "`o = x_obj_new(); *buf = data; x_obj_destroy(o);`",
+            &fresh("struct x_obj *o = x_obj_new();", "x_obj_destroy(o);"),
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn a_fresh_object_with_scalar_members_released_after_the_slot() {
+        expect(
+            "scalar and null member stores, a scalar member read",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n if (o) {\n o->n = 3;\n o->p = 0;\n }",
+                "int k = o ? o->n : 0;\n (void)k;\n x_obj_destroy(o);",
+            ),
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn a_possibly_null_fresh_object_released_under_its_test() {
+        expect(
+            "`if (o) x_obj_destroy(o);`",
+            &fresh(
+                "struct x_obj *o = x_obj_new();",
+                "if (o)\n x_obj_destroy(o);",
+            ),
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn a_fresh_object_assigned_after_a_null_initialiser() {
+        expect(
+            "`o = 0; o = x_obj_new();`",
+            &fresh(
+                "struct x_obj *o = 0;\n o = x_obj_new();",
+                "x_obj_destroy(o);",
+            ),
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn a_fresh_object_used_by_a_clean_call_before_the_slot() {
+        expect(
+            "`x_obj_use(o)` before the slot store, the release after",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n x_obj_use(o);",
+                "x_obj_destroy(o);",
+            ),
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    // -- Controls and near misses ---------------------------------------------
+
+    #[test]
+    fn a_release_before_the_slot_store_is_unchanged() {
+        expect(
+            "`x_obj_destroy(o)` before `*buf = data`",
+            &fresh("struct x_obj *o = x_obj_new();\n x_obj_destroy(o);", ""),
+            &[("r", safe()), ("w", safe())],
+        );
+    }
+
+    #[test]
+    fn a_borrowed_or_global_object_still_poisons() {
+        expect(
+            "an object from a non-owning result",
+            &fresh("struct x_obj *o = x_obj_peek(1);", "x_obj_destroy(o);"),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+        expect(
+            "a file-scope object",
+            &format!(
+                "static struct x_obj *g_obj; {}",
+                fresh("", "x_obj_destroy(g_obj);")
+            ),
+            &[("r", poisoned("g_obj")), ("w", caller())],
+        );
+    }
+
+    #[test]
+    fn a_formal_object_still_poisons() {
+        expect(
+            "the object is a formal",
+            "static int r(char **buf, struct x_obj *o) {\n char *data = x_alloc(8);\n \
+             if (!data) {\n return -1;\n }\n *buf = data;\n x_obj_destroy(o);\n return 0;\n } \
+             int w(void) {\n char *b;\n if (r(&b, x_obj_new()) != 0) return -1;\n x_free(b);\n \
+             return 0;\n }",
+            &[
+                ("r", poisoned("o")),
+                (
+                    "w",
+                    (
+                        "Unknown".to_owned(),
+                        vec![
+                            "unknown_alias:b".to_owned(),
+                            "unsupported:unmodeled call, aggregate or indirect access in branch \
+                             condition"
+                                .to_owned(),
+                        ],
+                        Vec::new(),
+                    ),
+                ),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_member_stored_from_caller_memory_still_poisons() {
+        for (label, prelude, extra) in [
+            ("from the formal", "if (o)\n o->p = name;", ""),
+            ("from the slot", "if (o)\n o->p = (char *)buf;", ""),
+            (
+                "from a global",
+                "if (o)\n o->p = g_text;",
+                "static char g_text[4]; ",
+            ),
+        ] {
+            expect(
+                label,
+                &format!(
+                    "{extra}{}",
+                    fresh(
+                        &format!("struct x_obj *o = x_obj_new();\n {prelude}"),
+                        "x_obj_destroy(o);"
+                    )
+                ),
+                &[("r", indirect()), ("w", caller())],
+            );
+        }
+    }
+
+    #[test]
+    fn a_call_handing_the_object_caller_memory_still_poisons() {
+        expect(
+            "`x_obj_attach(o, name)` before the slot store",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n x_obj_attach(o, name);",
+                "x_obj_destroy(o);",
+            ),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+        expect(
+            "a second reaching actual of the release",
+            &fresh(
+                "struct x_obj *o = x_obj_new();",
+                "x_obj_destroy_with(o, name);",
+            ),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+    }
+
+    #[test]
+    fn a_const_source_copied_into_the_object_still_poisons() {
+        // A pointer to `const` is no write frame for 11r(8), but the callee
+        // may read a caller pointer through it and store it into the object.
+        expect(
+            "`x_obj_fill(o, name)` before the slot store",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n x_obj_fill(o, name);",
+                "x_obj_destroy(o);",
+            ),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+    }
+
+    #[test]
+    fn a_call_that_does_not_release_the_object_still_poisons() {
+        expect(
+            "`x_obj_use(o)` after the slot store",
+            &fresh(
+                "struct x_obj *o = x_obj_new();",
+                "x_obj_use(o);\n x_obj_destroy(o);",
+            ),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+    }
+
+    #[test]
+    fn an_uncontracted_callee_still_refuses() {
+        expect(
+            "`x_obj_kill(o)`",
+            &fresh("struct x_obj *o = x_obj_new();", "x_obj_kill(o);"),
+            &[
+                (
+                    "r",
+                    (
+                        "Unknown".to_owned(),
+                        vec![
+                            "unsupported:call to uncontracted function `x_obj_kill`".to_owned(),
+                            "unsupported:store through `*buf` without an out-parameter contract"
+                                .to_owned(),
+                        ],
+                        Vec::new(),
+                    ),
+                ),
+                ("w", caller()),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_constructor_handed_caller_memory_still_poisons() {
+        // The rows' shape: `rd_kafka_op_req2(rkcg->rkcg_ops, …)`.
+        expect(
+            "`o = x_obj_new_in(name)`",
+            &fresh("struct x_obj *o = x_obj_new_in(name);", "x_obj_destroy(o);"),
+            &[("r", poisoned("o")), ("w", caller())],
+        );
+    }
+
+    #[test]
+    fn a_copied_or_address_taken_object_still_poisons() {
+        expect(
+            "the release through a copy",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n struct x_obj *q = o;",
+                "x_obj_destroy(q);",
+            ),
+            &[("r", poisoned("q")), ("w", caller())],
+        );
+        expect(
+            "the object's address taken",
+            &fresh(
+                "struct x_obj *o = x_obj_new();\n struct x_obj **pp = &o;\n (void)pp;",
+                "x_obj_destroy(o);",
+            ),
+            &[
+                (
+                    "r",
+                    (
+                        "Unknown".to_owned(),
+                        vec![
+                            "unknown_alias:o".to_owned(),
+                            "unsupported:store through `*buf` without an out-parameter contract"
+                                .to_owned(),
+                            "unsupported:unsupported assignment expression".to_owned(),
+                        ],
+                        Vec::new(),
+                    ),
+                ),
+                ("w", caller()),
+            ],
+        );
+    }
+
+    #[test]
+    fn the_move_out_shape_still_refuses() {
+        // A pointer member read is never part of the clean reading.
+        expect(
+            "`*buf = o->p; o->p = 0; x_obj_destroy(o);`",
+            "static int r(char **buf, char *name) {\n struct x_obj *o = x_obj_new();\n \
+             if (!o)\n return -1;\n *buf = o->p;\n o->p = 0;\n x_obj_destroy(o);\n return 0;\n } \
+             int w(void) {\n char *b;\n char t[4];\n if (r(&b, t) != 0) return -1;\n x_free(b);\n \
+             return 0;\n }",
+            &[
+                (
+                    "r",
+                    (
+                        "Unknown".to_owned(),
+                        vec![
+                            "unsupported:indirect memory access is outside the resource projection"
+                                .to_owned(),
+                        ],
+                        Vec::new(),
+                    ),
+                ),
+                ("w", caller()),
+            ],
+        );
+    }
 }

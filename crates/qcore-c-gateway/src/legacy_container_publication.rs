@@ -766,7 +766,13 @@ fn apply_with(
         match operand {
             // Card LIST-ENTRY-RELEASE-IDENTITY (gateway rule 43): the call may
             // have released anything this path had published.
-            Operand::ElementsReleased { .. } => element_release::forget_published(state),
+            // Card FORGET-MARK-BORROWED-USE: the withdrawn identities carry
+            // the clause, so a later borrowed use of one refuses.
+            Operand::ElementsReleased { .. } => {
+                let withdrawn = super::forget_marked_use_route::withdrawn(state);
+                element_release::forget_published(state);
+                super::forget_marked_use_route::mark(state, &withdrawn, line, called);
+            }
             Operand::Published {
                 entry,
                 container,
@@ -863,7 +869,8 @@ fn apply_with(
                             state.unmodeled = true;
                         }
                         state.resources.insert(site, ESCAPED);
-                        state.published.insert(site);
+                        // Card FORGET-PUBLISHED-STALE-MARK: and may-published.
+                        super::forget_published_route::publish(state, site);
                     }
                     Container::Other(spelling) => refuse(
                         function,
@@ -896,7 +903,8 @@ fn apply_with(
                             match handed_back(state, site) {
                                 Some(restored) => {
                                     state.resources.insert(site, LIVE);
-                                    state.published.remove(&site);
+                                    // Card FORGET-PUBLISHED-STALE-MARK.
+                                    super::forget_published_route::unpublish(state, site);
                                     state.unlinked.insert(site);
                                     for child in restored {
                                         state.resources.insert(child, LIVE);
@@ -1066,7 +1074,8 @@ fn one_sided(state: &AbstractState, owner: usize, field: &str, child: usize) -> 
 fn take_foreign_custody(name: &str, site: usize, state: &mut AbstractState) {
     state.resources.insert(site, LIVE);
     state.nullable_sites.remove(&site);
-    state.published.remove(&site);
+    // Card FORGET-PUBLISHED-STALE-MARK.
+    super::forget_published_route::unpublish(state, site);
     state.pointers.insert(
         name.to_owned(),
         super::AbstractPointer {

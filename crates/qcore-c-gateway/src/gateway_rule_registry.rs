@@ -302,7 +302,7 @@ pub const REGISTRY: &[RuleEntry] = &[
         placements: &[
             Placement { position: Position::Transfer, order: None, arm: Some("held-destroyer"), route: "element_release::destroyer_takes_held" },
         ],
-        lean: &["QCore.ElementReleaseSummary"],
+        lean: &["QCore.ElementReleaseSummary", "QCore.ForgetPublishedJoin", "QCore.ForgetMarkedUse"],
         document: "docs/agents/rules/43.md",
         reason_keys: &[],
         off: Off::Refuses,

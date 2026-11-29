@@ -315,6 +315,31 @@ fn is_zero(value: &SourceValue, spec: &LedgerSpec<'_>) -> bool {
     inner.expression == (Expr::Integer { value: "0".into() })
 }
 
+/// Card FB-LEDGER-LOG-ARGUMENT-ORDER: import `functions` for this reading,
+/// under [`LEDGER_ADMISSION`] and with route T's operand-ordering reading
+/// (`typed_source::ordering`): a call's argument list may hold calls to
+/// getters proved read-only from their bodies (found in `unit` or in
+/// `bodies`) beside unsequenced reads. The enclosing call and each getter
+/// call stay opaque calls on the path, so the reading's premises
+/// (P-LEDGER-CALLEES among them) cover them as before.
+pub fn import_ledger_functions(
+    unit: &crate::legacy_c::C11TranslationUnit<'_>,
+    source_revision: &str,
+    functions: &[&str],
+    profile: &crate::typed_source::SourceImportProfile<'_>,
+    bodies: &[&crate::legacy_c::C11TranslationUnit<'_>],
+) -> Result<Vec<crate::typed_source::SourceResult>, String> {
+    crate::typed_source::ordering::import_source_functions_ordering_getters(
+        unit,
+        source_revision,
+        functions,
+        profile,
+        &LEDGER_ADMISSION,
+        &crate::typed_source::control::ControlAdmission::LEGACY,
+        bodies,
+    )
+}
+
 /// Check every path of `summary` against `spec`. `Err` is a refusal: the
 /// ledger property stays `Unknown` for this function.
 pub fn check_ledger_transitions(

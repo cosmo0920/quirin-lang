@@ -1,0 +1,74 @@
+{
+ "opt-in base": {
+  "totals": {
+   "Safe": 1221,
+   "Pending": 2,
+   "Unknown": 3574,
+   "Unsafe": 7,
+   "other": {},
+   "access_rows": 2091,
+   "access_alone": 202,
+   "access_leaves": 8911
+  },
+  "report_sha256": "a7dbe5f26ff1fb6b5ffa0a4a634291834a452774909d76c5b62ea9f1c3f74fd9",
+  "started": "2026-11-28T15:03:39Z",
+  "finished": "2026-11-28T16:07:56Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "opt-in tip": {
+  "totals": {
+   "Safe": 1221,
+   "Pending": 2,
+   "Unknown": 3574,
+   "Unsafe": 7,
+   "other": {},
+   "access_rows": 2091,
+   "access_alone": 202,
+   "access_leaves": 8911
+  },
+  "report_sha256": "9d842b1aeeea5694bea0017d37a1eab6ba04d9977d8a7517782f539c7a675234",
+  "started": "2026-11-28T16:41:08Z",
+  "finished": "2026-11-28T17:38:05Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "system base": {
+  "totals": {
+   "Safe": 124,
+   "Pending": 0,
+   "Unknown": 320,
+   "Unsafe": 4,
+   "other": {},
+   "access_rows": 145,
+   "access_alone": 8,
+   "access_leaves": 626
+  },
+  "report_sha256": "df4503b9a6ff1c1e2d4f8179037b7039f5a64b812e584a709a9d60d191cb6613",
+  "started": "2026-11-28T16:07:56Z",
+  "finished": "2026-11-28T16:13:55Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "system tip": {
+  "totals": {
+   "Safe": 124,
+   "Pending": 0,
+   "Unknown": 320,
+   "Unsafe": 4,
+   "other": {},
+   "access_rows": 145,
+   "access_alone": 8,
+   "access_leaves": 626
+  },
+  "report_sha256": "db33448a05fa1948bcf03a7c5d2a91ec8fb198f4e9dd4c1a015cd842252ea05c",
+  "started": "2026-11-28T17:38:05Z",
+  "finished": "2026-11-28T17:44:21Z",
+  "exit": 0,
+  "census_lines": 0
+ },
+ "binaries": {
+  "base": "2f61230181760ca6c3178f156a821e86d625cb5ca73638e01f7828c5b70cf801",
+  "tip": "a0ccdc1758fdc6906e0125eb6758bd2e8b5fb16d12e5020b7674e0283113f5d7"
+ }
+}

@@ -1,0 +1,81 @@
+PROBE Safe
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return x ? f(x) : -1; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+PROBE Safe
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { if (x != 0) return f(x); return -1; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+PROBE Safe
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { if (x == 0) return -1; return f(x); }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+PROBE Safe
+   static int f(unsigned long long n) { return __builtin_ctzll(n); } int w(unsigned x) { return x ? f(x) : -1; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+PROBE Safe
+   static int f(unsigned n) { int r; r = __builtin_clz(n); return r; } int w(unsigned x) { int r = -1; if (x) { r = f(x); } return r; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return f(x); }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return x == 0 ? f(x) : -1; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return f(x + 1); }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(void) { return f(8); }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { if (x) { x = 0; return f(x); } return 0; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { int a = x ? f(x) : 0; return a + f(x); }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)", "unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Unknown
+   static int f(unsigned long long n) { return __builtin_ctzll(n); } int w(unsigned long long x) { return x ? f((unsigned)x) : -1; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Unknown
+   static int f(unsigned long long n) { return __builtin_ctzll(n); } int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return f(x) >> 3; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Safe
+   static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, unsigned long long b) { unsigned long long const d = a ^ b; if (!d) { return 0; } else { return f(d); } }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+PROBE Unknown
+   static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, int k) { while (k > 0) { unsigned long long const d = a ^ (unsigned long long)k; if (!d) { k = k - 1; continue; } return f(d); } return 0; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)"] premises=[]
+PROBE Unknown
+   static unsigned f(unsigned long long val) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } } unsigned w(unsigned long long d) { return d ? f(d) : 0; }
+   ROW f Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Unknown
+   int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return x ? f(x) : -1; }
+   ROW f Unknown ["unsupported:call to uncontracted function `__builtin_ctz`"] premises=[]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } int (*fp)(unsigned) = f; int w(unsigned x) { return x ? f(x) : -1; }
+   ROW f Unknown ["unsupported:call to uncontracted function `__builtin_ctz`"] premises=[]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Unknown
+   static int f(unsigned n) { return __builtin_ctz(n); } static int g(unsigned m) { return f(m); } int w(unsigned x) { return x ? g(x) : 0; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW g Unknown ["unsupported:call to `f` outside its entry premise `bit-count-entry-nonzero:f:0` (the actual is not proved nonzero)"] premises=[]
+   ROW w Unknown ["unsupported:unmodeled call, aggregate or indirect access in return expression"] premises=[]
+PROBE Safe
+   static int f(unsigned n) { return __builtin_ctz(n); } int w(unsigned x) { return 0; }
+   ROW f Safe [] premises=["94:bit-count-entry-nonzero:f:0"]
+   ROW w Safe [] premises=[]
