@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+ "base": "1c948fa14",
+ "measured_tip": "45fc08036",
+ "profiles": [],
+ "increment_paragraph": "**OTEL-PROTO-NULL-CONDITIONAL-READING** (gateway rule 105, new; new `QCore.NullCountGuard`; [report](../../reports/otel-proto-null-conditional-reading/README.md)). The index part of the card's path state: the null walk keeps count facts on unsigned locals and formals whose address is never taken (`n > 0`, `n == 0`) and the guard `n == 0 || p != NULL` a join keeps when every joined state entails it, so `if (n > 0 && p == NULL) return;` followed by `p[i]` below `i < n` (compared unsigned) proves `p`; a write forgets the variable's facts (`null_deref/count_guard.rs`, hook points in `null_deref/walk.rs`; Lean `join_sound_left`/`_right`, `derive_sound`, `forget_sound`, `unsigned_bound_positive`, fixture vectors). Probe: protobuf-c shaped fixtures pin every protocol-shaped read as a candidate at base, with near misses; the 17 rows OTEL-PROTO-AUDIT bounded are pinned on the opt-in current route over the five OTLP codec units. Measured base `1c948fa14` vs tip `45fc08036`, each on its own tree and binary, over Fluent Bit 046accf6 with the null property on: the opt-in current route over the five OTLP codec units and the whole opt-in current route move exactly null `Unknown -> Safe` for `ctr_decode_opentelemetry.c` `ctr_span_set_links`, `span_set_events` (predicted) and `convert_otel_attrs` (unpredicted, the same shape); custody rows and leaves unchanged; the system route unchanged; seven more rows lose an open check without moving. The well-formed mark, the unpack-result clause and the inferred `quant wellformed` precondition are not implemented: in 14 of the other 15 rows a call lies between the fact and the read, and whether a protobuf-c message fact survives a call is handed back as a decision (forget at every call, checked non-modification, or an immutability premise; field facts from the consumer's AST or a provider-generated schema). Pinned routes not runnable on the host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "OTEL-PROTO-NULL-CONDITIONAL-READING",
+   "operation": "amend",
+   "text": "PARTIAL (OTEL-PROTO-NULL-CONDITIONAL-READING, 2026-11-29): gateway rule 105 implemented (count guards: unsigned never-address-taken counts, the guard n == 0 || p != NULL kept by joins, a positive count or an unsigned e < n proving the guarded pointer; QCore.NullCountGuard), which moves the null rows of ctraces' ctr_span_set_links, span_set_events and convert_otel_attrs Unknown -> Safe (array formals below their count formals, no protocol fact; measured on the opt-in current routes). Remaining: the well-formed mark, the unpack-result clause in quirin-provider-fluent-otel-proto's __unpack declarations and the inferred quant wellformed precondition, for the other 15 rows. They wait on a user decision recorded in the report's section 4: (a) whether a message fact survives a call (forget at every call, which moves at most clone_variant; checked non-modification by write and escape summaries, with external callees given string or bytes pointers killing the mark unless a named premise admits them; or an unchecked immutability premise), and (b) where the field facts come from (protoc-c header shapes in the consumer's AST, or a schema table generate.py emits from the pinned descriptors). Recommended: (a) checked non-modification with the string/bytes premise refused at first, (b) the provider schema.",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md"
+  },
+  {
+   "id": "NULL-TESTED-ELEMENT-IDENTITY",
+   "operation": "register",
+   "title": "An element tested non-null (`p[i] == NULL` returns) is read again as memory: the test does not reach the next use",
+   "text": "The null walk gives an array element read no place (rule 14k: ArraySubscriptExpr's lvalue is None), so `if (p[i] == NULL) return ...; f(p[i]);` leaves the second read a memory-field candidate. After rule 105, this is the only open check holding cmetrics' decode_numerical_data_point_list and decode_exponential_histogram_data_point_list (both on OTEL-PROTO-AUDIT's predicted list), and one of two in decode_histogram_data_point_list and decode_summary_data_point_list (opt-in current, 046accf6). A path key `ROOT^[I]` for a tracked pointer p and a never-address-taken integer index i, forgotten at every memory write (as every path fact is) and at a write to i or p, would read it. DISCHARGE: implement the element path key with Lean parity and measure.",
+   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
+   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
+  }
+ ]
+}

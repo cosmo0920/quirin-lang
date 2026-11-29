@@ -962,6 +962,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [otel-proto-audit](otel-proto-audit/README.md) | OTEL-PROTO-AUDIT |
 
+| [otel-proto-null-conditional-reading](otel-proto-null-conditional-reading/README.md) | OTEL-PROTO-NULL-CONDITIONAL-READING |
+
 | [otel-proto-phase-b1](otel-proto-phase-b1/README.md) | OTEL-PROTO-PHASE-B1 |
 
 | [out-parameter-body-summary](archive/language-and-tooling/out-parameter-body-summary/README.md) | OUT-PARAMETER-BODY-SUMMARY |
