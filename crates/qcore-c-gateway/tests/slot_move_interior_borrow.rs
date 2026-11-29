@@ -36,6 +36,11 @@ mod chunk_lifecycle_contracts;
 #[path = "slot_move_interior_borrow/in_place_realloc.rs"]
 mod in_place_realloc;
 
+// Card FLB-SDS-REALLOC-CONTRACTS: the production `flb_sds` declarations
+// against Fluent Bit's call shapes (rule 12x and the reallocated result).
+#[path = "slot_move_interior_borrow/flb_sds_contracts.rs"]
+mod flb_sds_contracts;
+
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 void *sm_alloc(size_t n); void sm_free(void *p); size_t sm_len(const char *s);

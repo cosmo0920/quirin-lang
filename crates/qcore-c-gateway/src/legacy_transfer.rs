@@ -4725,7 +4725,20 @@ pub(super) fn transfer_base(
             container: _,
             retention,
             scalar_actuals: _,
+            reallocation_reads,
         } => {
+            // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call
+            // whose other actual names the reallocated object is refused.
+            super::realloc_co_actual_route::check(
+                function,
+                node.line,
+                called,
+                arguments,
+                contract,
+                reallocation_reads,
+                &mut state,
+                diagnostics,
+            );
             // Card O04-TRACE: the admitted nested call's declared effects, in
             // order, before the enclosing call's. It produces nothing, so its
             // produced-site vector is empty by construction.

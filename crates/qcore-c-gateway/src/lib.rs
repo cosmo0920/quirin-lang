@@ -143,6 +143,9 @@ pub mod slot_move_borrow;
 // Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC (rule 12x amended): a slot move whose
 // other actual names the slot's object is refused.
 pub mod slot_move_co_actual;
+// Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
+// actual names the reallocated object is refused.
+pub mod realloc_co_actual;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;

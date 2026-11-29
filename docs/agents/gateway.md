@@ -15918,4 +15918,53 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `MOVE_OUT_VECTORS`; `crates/qcore-c-gateway/tests/op_constructor_declarations.rs`;
     [report](../reports/out-slot-member-then-fresh/README.md).
 
+<a id="constraint-109"></a>
+
+109. **A reallocating call handed its own object again is refused.** Card
+    FLB-SDS-REALLOC-CONTRACTS, on the user's decision of 2026-11-29 ("we
+    must write down sds realloc contracts for SDS"); contract specification
+    C04.3. `resource_return_reallocated(p, n)` says that a non-null return
+    consumed `p`'s object and a NULL one left it, not in which order the
+    callee reads its other parameters and frees that object. Fluent Bit's
+    `flb_sds_cat(s, str, len)` (`src/flb_sds.c:120-141` at 046accf6) grows
+    `s` first and reads `str` after, so a `str` inside `s` is read after it
+    may have been freed; `cfl_sds_cat` tolerates that case and libc
+    `realloc` has no pointer to read, but no declaration states either.
+    So, as rule 12x's amendment does for a slot move, at a call to such a
+    declaration the classifier records every identifier the call's other
+    actuals mention (any depth: a cast, an arithmetic, a nested call), except
+    inside a parenthesised `sizeof` operand, which C does not evaluate
+    (`realloc(p, n * sizeof (*p))`), and a member name after `->` or `.`,
+    which names no variable (its base is read instead:
+    `flb_sds_cat(uri, endpoint->uri, n)` reads `endpoint`); an actual list
+    it cannot read refuses
+    the call. At transfer, where the reallocated actual is bound to exactly
+    one identity, a recorded name bound to that identity refuses the call:
+    `call to `F` reallocating `S`: reallocation-co-actual: the actual naming
+    `X` of the same call may be read after the object is freed`
+    (`Unknown`, never accused), the old object's effect marked unresolved
+    and the body unmodeled; the call's own reading then applies unchanged.
+    Every other binding is the reallocation's own validation's to decide, so
+    the rule only ever adds a refusal. The pure decision is
+    `crates/qcore-c-gateway/src/realloc_co_actual.rs` (`reads`,
+    `decide_co_actuals`, `co_actual_refused`, `CO_ACTUAL_VECTORS`,
+    `CO_ACTUAL_TRACE_VECTORS`), the route-G hook
+    `legacy_realloc_co_actual.rs`; shared items: the `reallocation_reads`
+    field of `LegacyInstruction::ContractCall` (serialised only when
+    non-empty), set where `legacy_classify.rs` builds the call and read at
+    the head of its arm in `legacy_transfer.rs`. **Do not** read the scalar
+    positions as unable to alias (no declared type reaches the gateway; the
+    refusing direction), or accuse the call. Premises: faithful extraction
+    (trust boundary 28) and the declared reallocations (constraint 4).
+    Measured with the card's `flb_sds` declarations on the opt-in current
+    route (report). `QCore.ReallocCoActual` (`an_aliased_call_never_replaces`,
+    `no_aliased_actual_changes_nothing`, `the_rule_never_admits_more`,
+    `a_call_handing_the_callee_its_object_is_refused`,
+    `the_reallocated_name_read_at_its_own_call_is_refused`,
+    `a_safe_call_hands_the_callee_no_alias`,
+    `an_unbound_reallocated_name_is_left_to_the_validation`,
+    `co_actual_vectors_hold`, `co_actual_trace_vectors_hold`); tests
+    `tests/slot_move_interior_borrow/flb_sds_contracts.rs`;
+    [report](../reports/flb-sds-realloc-contracts/README.md).
+
 <!-- generated:rules:end -->

@@ -514,6 +514,10 @@ mod lookup_route;
 pub(crate) mod selection_route;
 #[path = "legacy_slot_move_borrow.rs"]
 pub(crate) mod slot_move_route;
+// Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
+// actual names the reallocated object.
+#[path = "legacy_realloc_co_actual.rs"]
+mod realloc_co_actual_route;
 // Card REFCOUNT-RESOURCE-KIND (rules 13b, 13c): reference counts (the
 // operands, the keep and drop transfer, the exit balance, the body checks).
 #[path = "legacy_reference_count.rs"]
@@ -730,6 +734,13 @@ pub enum LegacyInstruction {
         /// every call that has none.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         scalar_actuals: Vec<usize>,
+        /// Card **FLB-SDS-REALLOC-CONTRACTS** (gateway rule 109): the names
+        /// the other actuals of a reallocating call mention
+        /// ([`crate::realloc_co_actual::reads`]); [`transfer`] refuses the
+        /// call when one is bound to the reallocated object's identity.
+        /// Empty for every other call.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reallocation_reads: Vec<String>,
     },
     BranchOnNull {
         source: String,

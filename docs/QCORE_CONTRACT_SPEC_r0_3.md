@@ -507,7 +507,7 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_borrowed_from(p, n)` | Parent-borrowed derived result (`C04.3.4`): returns an interior pointer or owned/lazily-created child of parent `p` (or `NULL` under `nullable`), owning nothing and invalidated by parent release or mutation. |
 | `resource_return_removed(p, n)` | Checked same-item detach result (`C04.3.5`): detaches `p` from its checked parent and returns that **exact same** identity (or transfers nothing on `NULL`), creating no fresh site. |
 
-For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden.
+For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
 A minimal pair of trusted heap allocator/destructor declarations illustrates `resource_contract_v1`:
 

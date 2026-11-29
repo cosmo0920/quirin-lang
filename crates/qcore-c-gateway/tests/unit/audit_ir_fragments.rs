@@ -406,6 +406,7 @@ fn full_cfg_round_trip_retains_lifetime_and_refused_escape_metadata() {
         container: None,
         retention: Some(Box::new(retention)),
         scalar_actuals: vec![],
+        reallocation_reads: Vec::new(),
     };
     cfg.publications.line_reads.insert(
         7,

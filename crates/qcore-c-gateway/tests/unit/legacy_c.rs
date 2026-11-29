@@ -1469,6 +1469,7 @@ fn only_a_released_position_of_a_contracted_call_records_a_release() {
             container: None,
             retention: None,
             scalar_actuals: Vec::new(),
+            reallocation_reads: Vec::new(),
         };
         assert_eq!(
             released_names(&instruction) == vec!["a"],
