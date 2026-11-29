@@ -143,6 +143,10 @@ pub mod slot_move_borrow;
 // Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC (rule 12x amended): a slot move whose
 // other actual names the slot's object is refused.
 pub mod slot_move_co_actual;
+// Card SLOT-MOVE-SUMMARY-INFERENCE (rule 12x amended): the slot-move summary
+// of a helper forwarding its slot formal; the G reading is
+// `legacy_slot_move_summary.rs`.
+pub mod slot_move_summary;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;

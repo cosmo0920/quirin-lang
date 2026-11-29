@@ -1450,6 +1450,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [slot-move-and-interior-borrow](archive/language-and-tooling/slot-move-and-interior-borrow/README.md) | SLOT-MOVE-AND-INTERIOR-BORROW: slot moves, borrowed results, derived out slots |
 
+| [slot-move-summary-inference](slot-move-summary-inference/README.md) | SLOT-MOVE-SUMMARY-INFERENCE: the slot-move summary of a forwarding helper |
+
 | [socket-event-compose](archive/language-and-tooling/socket-event-compose/README.md) | SOCKET-EVENT-COMPOSE — a checked socket as a reactor-registered event source |
 
 | [socket-inet-addresses](archive/language-and-tooling/socket-inet-addresses/README.md) | SOCKET-INET-ADDRESSES — declared IPv4 and IPv6 addresses with ports |

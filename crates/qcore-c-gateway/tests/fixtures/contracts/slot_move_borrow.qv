@@ -92,3 +92,14 @@ contract {
     ensures normal resource_out_derived(end, nptr, nullable);
     ensures normal resource_return_none();
 };
+
+// Card SLOT-MOVE-SUMMARY-INFERENCE: a slot mover whose `*slot` must not be
+// NULL at entry, so a helper forwarding to it reads `nonnull`.
+extern fn sm_grow(slot: ptr<mut, ptr<mut, u8>>, n: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slot);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_slot_moved(slot, nonnull);
+    ensures normal resource_return_none();
+};
