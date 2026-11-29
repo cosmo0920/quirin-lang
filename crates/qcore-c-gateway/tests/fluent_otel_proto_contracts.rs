@@ -360,3 +360,154 @@ int sink(void *p);
         assert!(!found.contains(&"proved"), "{found:?}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Card NULL-COUNT-GUARD (rule 105 beside rule 93): the overlap. A
+// `T **` array formal paired with its count formal, guarded by
+// `if (count > 0 && items == NULL) return 0;`, read below `index < count`.
+// Rule 93 marks `items` (`quant wellformed #items[#count]`, inferred when the
+// caller hands it an unpacked message's array) and proves the element base
+// from the mark; rule 105 must defer to it on a marked pointer and prove the
+// same base only where no mark is held (the caller passes an array it built).
+
+mod rule_93_overlap {
+    use std::collections::BTreeMap;
+
+    use qcore_c_gateway::legacy_c::C11TranslationUnit;
+    use qcore_c_gateway::null_deref::{NullFunctionRow, analyze_null_c11};
+    use qcore_contract::bounds_contract::load_bounds_contract_sources;
+
+    use super::contracts;
+
+    const UNPACK: &str =
+        "opentelemetry__proto__collector__trace__v1__export_trace_service_request__unpack";
+
+    // protoc-c 1.5's shapes, `__SIZE_TYPE__` sizes (LLP64 notice).
+    const SHAPES: &str = "\
+typedef struct ProtobufCMessage { const void *descriptor; unsigned n_unknown_fields; void *unknown_fields; } ProtobufCMessage;
+typedef struct Opentelemetry__Proto__Common__V1__KeyValue { ProtobufCMessage base; char *key; void *value; } KeyValue;
+typedef struct Opentelemetry__Proto__Collector__Trace__V1__ExportTraceServiceRequest {
+  ProtobufCMessage base; __SIZE_TYPE__ n_items; KeyValue **items; } Request;
+Request *UNPACK_NAME(void *allocator, __SIZE_TYPE__ len, const unsigned char *data);
+void *calloc(__SIZE_TYPE__ count, __SIZE_TYPE__ size);
+";
+
+    const WELLFORMED: &str = "module contract;
+extern fn UNPACK_NAME(allocator: ptr<mut, u8>, len: usize, data: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires bounds_contract_v1;
+    ensures normal wellformed_result();
+};
+";
+
+    const KEYS: &str = "
+static int keys(KeyValue **items, __SIZE_TYPE__ count) {
+  __SIZE_TYPE__ index;
+  int total = 0;
+  if (count > 0 && items == 0) return 0;
+  for (index = 0; index < count; index++) {
+    total += items[index] != 0;
+  }
+  return total;
+}
+";
+
+    const UNPACKED: &str = "
+int decode(const unsigned char *bytes, __SIZE_TYPE__ size) {
+  Request *request = UNPACK_NAME(0, size, bytes);
+  if (request == 0) return -1;
+  return keys(request->items, request->n_items);
+}
+";
+
+    const BUILT: &str = "
+int build(__SIZE_TYPE__ n) {
+  KeyValue **items = calloc(n, sizeof(KeyValue *));
+  return keys(items, n);
+}
+";
+
+    pub(super) fn rows(body: &str, functions: &[&str]) -> Vec<NullFunctionRow> {
+        if qcore_c_gateway::clang_command().is_err() {
+            assert!(
+                std::env::var_os("QCORE_CLANG").is_none(),
+                "explicit QCORE_CLANG configuration is invalid"
+            );
+            return Vec::new();
+        }
+        let text = format!("{}\n{}\n", SHAPES, body).replace("UNPACK_NAME", UNPACK);
+        let unit = C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        };
+        let bounds = load_bounds_contract_sources(&BTreeMap::from([(
+            "otel_bounds.qv".to_owned(),
+            WELLFORMED.replace("UNPACK_NAME", UNPACK),
+        )]))
+        .expect("the fixture bounds contracts load");
+        let functions = functions
+            .iter()
+            .map(|f| (*f).to_owned())
+            .collect::<Vec<_>>();
+        analyze_null_c11(&unit, &functions, &contracts(), &bounds)
+            .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{text}"))
+            .functions
+    }
+
+    /// The `items` element-access checks of `keys`: (outcome, proofs).
+    fn keys_base(body: &str) -> Option<(NullFunctionRow, Vec<(String, Vec<String>)>)> {
+        let caller = if body.contains("int decode") {
+            "decode"
+        } else {
+            "build"
+        };
+        let rows = rows(&format!("{KEYS}{body}"), &["keys", caller]);
+        let row = rows.into_iter().find(|r| r.function == "keys")?;
+        let found = row
+            .checks
+            .iter()
+            .filter(|c| c.kind == "element-access" && c.subject == "items")
+            .map(|c| (c.outcome.to_owned(), c.proofs.clone()))
+            .collect::<Vec<_>>();
+        assert!(!found.is_empty(), "{row:#?}");
+        Some((row, found))
+    }
+
+    /// At the merge of rule 93: both rules read the marked base, and rule
+    /// 105's refinement at the test wins (its proofs alone, no premise).
+    #[test]
+    fn merge_a_marked_base_is_proved_by_rule_105_first() {
+        let Some((row, found)) = keys_base(UNPACKED) else {
+            return;
+        };
+        assert!(
+            row.scope
+                .contains("inferred quant wellformed #items[#count]"),
+            "{row:#?}"
+        );
+        assert_eq!(
+            found,
+            vec![(
+                "proved".to_owned(),
+                vec!["tested:10".to_owned(), "tested:11".to_owned()]
+            )]
+        );
+    }
+
+    /// An array the caller built carries no mark: rule 105 alone reads it.
+    #[test]
+    fn an_unmarked_base_is_proved_by_rule_105() {
+        let Some((row, found)) = keys_base(BUILT) else {
+            return;
+        };
+        assert_eq!(row.scope, "unconditional", "{row:#?}");
+        assert_eq!(row.verdict, "Safe");
+        assert_eq!(
+            found,
+            vec![(
+                "proved".to_owned(),
+                vec!["tested:10".to_owned(), "tested:11".to_owned()]
+            )]
+        );
+    }
+}
