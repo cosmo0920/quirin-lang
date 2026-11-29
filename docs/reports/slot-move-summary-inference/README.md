@@ -154,6 +154,24 @@ positions, with Lean parity, measured) is what rule 12x now does. The
 remaining slot leaves are blocked by the helpers' own defects; none is a
 missing summary.
 
+## 7. Gate
+
+`python3 scripts/gate_scope.py --base 1c948fa14` (through
+`private/toolchain/env.sh`, raw output in the worktree's `private/gate/`),
+over the tree with every semantic and Lean commit: submodules 0; fmt 0;
+clippy `--all-targets -D warnings` 0; rust suite 0 (728 units, 10,533 passed,
+0 failed, 24 ignored); `reevaluation_probe` 0, `reevaluation_followup` 0;
+Lean audits 0 (548); Python suite **1** (834 tests, 1 failure:
+`test_build_matrix_sections` `test_each_derived_dimension_matches_the_section_it_counts`,
+`dimensions.named_followups` 1,155 against 1,154 entries). That failure is
+present at base `1c948fa14` (the committed matrix there has the same
+mismatch) and this card does not touch the matrix. Provider gate not
+required (no `providers/` change). Report hygiene, the LLP64 fixture scan and
+`apply_amendments.py --check --profiles-base 1c948fa14` exit 0.
+
+The two opt-in measurement runs were started directly, not through
+`scripts/gate_slot.py`; they ran to completion on the shared host.
+
 ## Increment paragraph
 
 See `increment_paragraph` in
