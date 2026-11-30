@@ -798,6 +798,7 @@ pub(super) fn after(
                     BTreeSet::from([super::slot_move_route::Borrow {
                         key: (node.line, destination.clone()),
                         parent: description.parent.clone(),
+                        pointee: false,
                     }]),
                 );
             } else {

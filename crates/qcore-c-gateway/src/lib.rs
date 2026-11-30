@@ -153,6 +153,10 @@ pub mod slot_move_summary;
 // pointee result and borrowed variadic tail; the G hooks are in
 // `legacy_slot_move_forms.rs`.
 pub mod slot_move_forms;
+// Card SLOT-POINTEE-RESULT-STORED-BACK (rule 12x amended): a non-null slot
+// pointee result stored back into its own slot; the G hooks are in
+// `legacy_slot_pointee_stored_back.rs`.
+pub mod slot_pointee_stored_back;
 // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
 // actual names the reallocated object is refused.
 pub mod realloc_co_actual;

@@ -7553,6 +7553,49 @@ own anchor here.
     tests `tests/slot_move_interior_borrow/slot_move_forms.rs`,
     `crates/qcore-contract/tests/slot_move_clause.rs`;
     [report](../reports/cfl-sds-printf-slot-move-forms/README.md).
+    Amended in place by card SLOT-POINTEE-RESULT-STORED-BACK, on the user's
+    decision of 2026-11-30: **a non-null slot pointee result stored back into
+    its own slot is a no-op.** Fluent Bit's idiom `tmp = flb_sds_printf(&s,
+    ...); if (!tmp) { ... } s = tmp;` (90 tree calls at 046accf6) was refused
+    above: `s` was rebound to a binding that owns nothing. At `L = R` (both
+    plain names), where every borrow record `R` holds is a slot pointee
+    result of `L` itself (the record is marked when the moving call binds it,
+    a copy carries the mark, a rule 12y borrowed result never has it) and is
+    still live, `R` is proven non-null on the arm, and `L` holds exactly one
+    live tracked identity, as its identity, that `R`'s binding targets:
+    nothing has changed `L` since the call (any change would have ended the
+    borrow), so `R` is `L`'s own value and the store is transferred as a
+    no-op. `L` keeps its identity and its one obligation, every other borrow
+    of `L` stays live, and `R`'s borrow ends (a later read of `R` is refused,
+    `interior-borrow-ended`). Every other `L = R` keeps the reading above
+    (`L` rebound to a binding that owns nothing; its release or escape
+    refused, never accused): `R` possibly NULL (no test, or the NULL arm), a
+    borrow of another slot, a rule 12y view of `L`, a borrow a change of `L`
+    ended, `L = other`. **Do not** read `L = R` as a no-op for any borrow
+    that is not the slot's value, or on an arm where `R` may be NULL. The
+    pure decision is `crates/qcore-c-gateway/src/slot_pointee_stored_back.rs`
+    (`decide_store_back`, `stored_back_step`, `STORED_BACK_VECTORS`,
+    `STORED_BACK_TRACE_VECTORS`), the route-G hooks
+    `legacy_slot_pointee_stored_back.rs` (`is_pointee`, `rewrite`,
+    `recorded_results`: the slot operand's record of the bound result is the
+    call's destination, not a read, so `tmp = f(&s, ...)` rebinds a name an
+    earlier store back ended, as in a loop); hooks: `Borrow::pointee` and its
+    record in `after`, one loop in `reads` (`legacy_slot_move_borrow.rs`),
+    the lookup borrow's constructor (`legacy_lookup.rs`), one call in
+    `transfer` (`legacy_transfer.rs`). Measured on the opt-in current and
+    fluent-bit-system routes (report). `QCore.SlotPointeeStoredBack`
+    (`a_no_op_needs_a_live_non_null_pointee_of_the_one_identity`,
+    `everything_else_is_ordinary`, `the_forms_events_are_unchanged`,
+    `the_store_back_ends_the_stored_borrow`,
+    `the_store_back_keeps_every_other_borrow`,
+    `the_store_back_keeps_the_ended_names`, `the_store_back_adds_no_refusal`,
+    `a_use_of_the_stored_back_name_is_refused`,
+    `a_possibly_null_store_back_is_undecided`,
+    `a_store_back_of_a_non_borrow_is_undecided`,
+    `a_store_back_after_a_change_is_undecided`, `a_refusal_stands`,
+    `stored_back_vectors_hold`, `stored_back_trace_vectors_hold`); tests
+    `tests/slot_move_interior_borrow/slot_pointee_stored_back.rs`;
+    [report](../reports/slot-pointee-result-stored-back/README.md).
 
 <a id="constraint-12y"></a>
 

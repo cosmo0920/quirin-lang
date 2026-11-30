@@ -522,6 +522,10 @@ pub(crate) mod slot_move_summary;
 // pointee result and borrowed variadic tail.
 #[path = "legacy_slot_move_forms.rs"]
 mod slot_move_forms_route;
+// Card SLOT-POINTEE-RESULT-STORED-BACK (rule 12x amended): `L = R` over a
+// non-null slot pointee borrow of `L` itself.
+#[path = "legacy_slot_pointee_stored_back.rs"]
+mod slot_pointee_stored_back_route;
 // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
 // actual names the reallocated object.
 #[path = "legacy_realloc_co_actual.rs"]

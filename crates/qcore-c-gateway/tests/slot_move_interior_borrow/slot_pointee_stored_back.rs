@@ -149,14 +149,14 @@ const SHAPES: &[(&str, &str, Expect)] = &[
         "int caller(const char *v) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"%s \", v); \
          if (!tmp) { flb_sds_destroy(s); return -1; } s = tmp; flb_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         "flb printf, compared with NULL, stored back",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"%s \", v); \
          if (tmp == 0) { flb_sds_destroy(s); return -1; } s = tmp; flb_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         // `flb_task_running_print`'s loop.
@@ -165,7 +165,7 @@ const SHAPES: &[(&str, &str, Expect)] = &[
          if (!s) return -1; for (i = 0; i < n; i++) { tmp = flb_sds_printf(&s, \"%d \", i); \
          if (!tmp) { flb_sds_destroy(s); return -1; } s = tmp; } \
          flb_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         "flb printf, stored back twice",
@@ -174,7 +174,7 @@ const SHAPES: &[(&str, &str, Expect)] = &[
          if (!tmp) { flb_sds_destroy(s); return -1; } s = tmp; \
          tmp = flb_sds_printf(&s, \"x\"); if (!tmp) { flb_sds_destroy(s); return -1; } s = tmp; \
          use_str(s); flb_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         "flb printf, a copy of the result stored back",
@@ -182,21 +182,21 @@ const SHAPES: &[(&str, &str, Expect)] = &[
          flb_sds_t q; if (!s) return -1; tmp = flb_sds_printf(&s, \"%s\", v); \
          if (!tmp) { flb_sds_destroy(s); return -1; } q = tmp; s = q; flb_sds_destroy(s); \
          return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         "cfl printf, tested, stored back",
         "int caller(int n) { cfl_sds_t s = cfl_sds_create(\"a\"); cfl_sds_t tmp; \
          if (!s) return -1; tmp = cfl_sds_printf(&s, \"%d\", n); \
          if (!tmp) { cfl_sds_destroy(s); return -1; } s = tmp; cfl_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         "flb cat_utf8, tested, stored back",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create(\"a\"); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_cat_utf8(&s, v, 3); \
          if (!tmp) { flb_sds_destroy(s); return -1; } s = tmp; flb_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     // ---- near misses: each keeps r108's reading ----
     (

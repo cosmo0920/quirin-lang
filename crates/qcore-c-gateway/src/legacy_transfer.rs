@@ -2967,6 +2967,12 @@ pub(super) fn transfer(
     // is handed, so no link record of an object it may reach survives into
     // the call (card LINK-RECORD-KILL-POLICY-SCALAR-CALLS: only those).
     let mut state = state;
+    // Card SLOT-POINTEE-RESULT-STORED-BACK (rule 12x amended): `L = R` over a
+    // non-null slot pointee borrow of `L` itself is transferred as a no-op.
+    let stored_back = (lookup_result.is_none() && lookup_store.is_none())
+        .then(|| super::slot_pointee_stored_back_route::rewrite(node, &mut state))
+        .flatten();
+    let node = stored_back.as_ref().unwrap_or(node);
     container_publication::link_member::before_nested(&node.instruction, &mut state);
     // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83).
     let null_on_path = state.null_on_path.clone();
