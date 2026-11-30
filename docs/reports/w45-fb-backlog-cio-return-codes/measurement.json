@@ -1,0 +1,42 @@
+{
+ "card": "W45-FB-BACKLOG-CIO-RETURN-CODES",
+ "base": "1c948fa14",
+ "tip": "09f493dd7",
+ "fluent_bit": "046accf6aded7906f66a1baf0202da349e521736",
+ "binaries_sha256": {
+  "base": "8f4c5f89ec7a962aa21c7339833772f72cc29b4bca5b250baebe9446690119cf",
+  "tip": "6b7914f3f710643e873d430bd6332a14eb373a8d7b147f2a190f3c22e94a0ea6"
+ },
+ "routes": {
+  "fluent-bit-system": {
+   "script": "docs/reports/fb-retry-or6-element-identity/scripts/system.sh",
+   "base": {"Safe": 124, "Pending": 0, "Unknown": 320, "Unsafe": 4, "exit": 0,
+            "report_sha256": "f17e69cfc699bd5a57173fd61bab5097314c74e42d40ac970483f01112a03df5"},
+   "tip": {"Safe": 124, "Pending": 0, "Unknown": 320, "Unsafe": 4, "exit": 0,
+           "report_sha256": "e5fd7b274a632406b72f0d9b284e2a68167b69f8638a5ec4680d81ea4512e749"},
+   "status_moves": [],
+   "leaves_removed": [
+    "plugins/in_storage_backlog/sb.c::sb_segregate_chunks :415 call to uncontracted function `cio_error_get` (20 -> 19 leaves)",
+    "plugins/in_storage_backlog/sb.c::sb_append_chunk_to_segregated_backlogs :317 call to uncontracted function `cio_chunk_get_real_size` (8 -> 7)",
+    "src/flb_input_chunk.c::flb_input_chunk_get_real_size (static) :772 call to uncontracted function `cio_chunk_get_real_size` (2 -> 1)",
+    "src/flb_input_chunk.c::flb_input_chunk_get_real_size (shared) :772 call to uncontracted function `cio_chunk_get_real_size` (2 -> 1)"
+   ],
+   "leaves_added": []
+  },
+  "opt-in-current": {
+   "script": "docs/reports/fb-retry-or6-element-identity/scripts/opt-in-current.sh with opt_in_providers.py at docs/reports/archive/contracts-and-premises/openssl-provider-plugin/evidence/",
+   "base": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7, "exit": 0,
+            "report_sha256": "28373dd946ac408450ea2eccc4d94493dde10b7d318f4e2e0373ee03fd31c853"},
+   "tip": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7, "exit": 0,
+           "report_sha256": "2522b693a951d10db32f6bb4701c399bcf47097bd96d8de5d58501ce693ac79d"},
+   "status_moves": [],
+   "leaves_removed": [
+    "src/flb_input_chunk.c::flb_input_chunk_get_real_size (static) :772 call to uncontracted function `cio_chunk_get_real_size` (2 -> 1)",
+    "src/flb_input_chunk.c::flb_input_chunk_get_real_size (shared) :772 call to uncontracted function `cio_chunk_get_real_size` (2 -> 1)"
+   ],
+   "leaves_added": [],
+   "home_rows": "lib/chunkio/src/cio_error.c::cio_error_get Safe on both sides; lib/chunkio/src/cio_chunk.c::cio_chunk_get_real_size Unknown (5 leaves) on both sides; 0 custody summary conflicts in every chunkio unit"
+  },
+  "pinned": "not run: quirin-audit measure --declared has no pinned inputs on this host"
+ }
+}

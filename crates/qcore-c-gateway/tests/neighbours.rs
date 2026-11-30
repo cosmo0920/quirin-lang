@@ -1006,3 +1006,135 @@ fn the_modules_under_test_are_the_production_ones() {
     .resource_view_modules;
     assert_eq!(contracts.source_assumptions().len(), selected);
 }
+
+// --------------------------------------------------------------------------
+// Card W45-FB-BACKLOG-CIO-RETURN-CODES
+// --------------------------------------------------------------------------
+
+/// The size module the card appends `cio_chunk_get_real_size` to.
+const SIZES: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/chunk_sizes.qv");
+/// Each module's text before the card's section is the module at the card's base.
+const CARD_MARKER: &str = "// ## Card W45-FB-BACKLOG-CIO-RETURN-CODES";
+
+fn card_contracts(with_card: bool) -> ResourceContracts {
+    let cut = |text: &str| {
+        let text = normalize_newlines(text);
+        if with_card {
+            declarations_of(&text)
+        } else {
+            declarations_of(text.split_once(CARD_MARKER).expect("the card marker").0)
+        }
+    };
+    load(
+        "w45_cio_return_codes.qcore",
+        &format!("module contract;\n{}\n{}", cut(RESIDENCY), cut(SIZES)),
+    )
+}
+
+/// The sb.c shapes, reduced: the `CIO_CORRUPTED` arm's error read, the size
+/// read, and the lock the card leaves undeclared. `__PTRDIFF_TYPE__` keeps
+/// `ssize_t` the same under LLP64 (docs/development/windows-types.md).
+const CIO_PRELUDE: &str = "\
+typedef __PTRDIFF_TYPE__ ssize_t; \
+struct cio_chunk { int lock; int error_n; }; \
+int cio_error_get(struct cio_chunk *ch); \
+ssize_t cio_chunk_get_real_size(struct cio_chunk *ch); \
+int cio_chunk_lock(struct cio_chunk *ch); \
+int cio_chunk_up_force(struct cio_chunk *ch); ";
+
+fn cio_caller(body: &str, with_card: bool) -> LegacyFunctionSummary {
+    let source = format!("{CIO_PRELUDE}{body}");
+    let result = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "caller",
+        &card_contracts(with_card),
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    if let UnrestrictedLegacyResult::Safe(certificate) = &result {
+        check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
+    }
+    function(program(&result), "caller").clone()
+}
+
+#[test]
+fn the_card_declares_two_neutral_readers_and_leaves_the_lock_undeclared() {
+    use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
+    let tip = card_contracts(true);
+    for name in ["cio_error_get", "cio_chunk_get_real_size"] {
+        let contract = tip
+            .contract(name)
+            .unwrap_or_else(|| panic!("{name} declared"));
+        assert_eq!(contract.parameters, vec![ResourceParameterMode::Borrowed]);
+        assert_eq!(contract.result, ResourceReturnMode::None);
+        assert!(
+            card_contracts(false).contract(name).is_none(),
+            "{name} at base"
+        );
+    }
+    // The log-callback reach (cio_file_sync's cio_log_error/cio_log_debug)
+    // keeps cio_chunk_lock undeclared (W46's refusal of a neutral contract).
+    assert!(tip.contract("cio_chunk_lock").is_none());
+    assert!(!RESIDENCY.contains("extern fn cio_chunk_lock("));
+    // cio_chunk_up_force keeps its plain borrowed declaration.
+    let up = tip.contract("cio_chunk_up_force").expect("declared");
+    assert_eq!(up.parameters, vec![ResourceParameterMode::Borrowed]);
+}
+
+/// C04.13 invariant 5: a disposition whose every class is
+/// `resource_borrowed(ch)` (every `cio_chunk_up_force` code leaves the chunk
+/// with its caller) is rejected, so no return-code clause can add to the
+/// plain declaration.
+#[test]
+fn a_uniform_return_code_disposition_for_up_force_is_rejected() {
+    let text = "module contract;\n\
+        extern fn cio_chunk_up_force(ch: ptr<mut, u8>) -> i32\n\
+        contract {\n\
+            requires resource_contract_v1;\n\
+            ensures normal resource_on_return(eq, 0, resource_borrowed(ch));\n\
+            ensures normal resource_on_return(ne, 0, resource_borrowed(ch));\n\
+            ensures normal resource_return_none();\n\
+        };\n";
+    let loaded = load_resource_contract_sources(&BTreeMap::from([(
+        "uniform.qcore".to_owned(),
+        text.to_owned(),
+    )]));
+    assert!(
+        loaded.is_err(),
+        "a degenerate disposition must be rejected: {loaded:?}"
+    );
+}
+
+#[test]
+fn the_error_and_size_reads_are_decided_and_the_lock_stays_uncontracted() {
+    if !clang_available() {
+        return;
+    }
+    let read = "int caller(struct cio_chunk *ch) { \
+        int e; int ret; ssize_t s; \
+        ret = cio_chunk_up_force(ch); \
+        if (ret == -3) { e = cio_error_get(ch); return e == -10; } \
+        s = cio_chunk_get_real_size(ch); return s > 0; }";
+    let base = cio_caller(read, false);
+    let reasons = unsupported(&base);
+    assert!(
+        reasons.contains(&"call to uncontracted function `cio_error_get`")
+            && reasons.contains(&"call to uncontracted function `cio_chunk_get_real_size`"),
+        "{base:?}"
+    );
+    let tip = cio_caller(read, true);
+    assert!(
+        unsupported(&tip).is_empty() && leaks(&tip).is_empty(),
+        "{tip:?}"
+    );
+
+    let lock = "int caller(struct cio_chunk *ch) { return cio_chunk_lock(ch); }";
+    let locked = cio_caller(lock, true);
+    assert!(
+        unsupported(&locked).contains(&"call to uncontracted function `cio_chunk_lock`"),
+        "{locked:?}"
+    );
+}

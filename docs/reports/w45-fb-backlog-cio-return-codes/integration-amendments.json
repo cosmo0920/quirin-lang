@@ -1,0 +1,39 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "W45-FB-BACKLOG-CIO-RETURN-CODES",
+ "base": "1c948fa14",
+ "measured_tip": "09f493dd7",
+ "profiles": [],
+ "increment_paragraph": "**W45-FB-BACKLOG-CIO-RETURN-CODES** (qcore-provider-chunkio declarations; no gateway rule, no vocabulary, no Lean change; [report](../../reports/w45-fb-backlog-cio-return-codes/README.md)). Every ChunkIO body the backlog's OB-9 named was read at 046accf6; lib/chunkio is byte-identical at 66910c10. `cio_error_get` (`cio_error.c:40-43`, one field read) and `cio_chunk_get_real_size` (`cio_chunk.c:336-361`, field reads and a `stat` into a local) are declared `resource_borrowed(ch)` + `resource_return_none()` in `chunkio/chunk_residency.qv` and `chunkio/chunk_sizes.qv`. Both are pinned with `quirin-audit pin` at 046accf6 (in force at 66910c10 through that identity), and the inventory lock (+2 declarations, +6 clauses) is regenerated in the same commit. `cio_chunk_lock` stays undeclared: `cio_file_sync` logs through `cio_log_print`'s configurable callback, and the W46 log-callback refusal holds. `cio_chunk_up_force` was already declared borrowed (the follow-up was stale on this). Every one of its return codes leaves the chunk borrowed, so a C04.13 disposition would be degenerate and is rejected (invariant 5); no custody vocabulary was needed. Tests are in `neighbours.rs` (no new target): the declarations, the rejected uniform disposition, and the sb.c shapes decided at tip with `cio_chunk_lock` still uncontracted. Measured base 1c948fa14 against tip 09f493dd7, each from its own archive and release binary: system (the backlog slice) 124 / 0 / 320 / 4 on both sides, and opt-in current 1,223 / 2 / 3,572 / 7 on both sides. There is no status move, as predicted. Four uncontracted leaves clear on system (`sb_segregate_chunks` 20 to 19, `sb_append_chunk_to_segregated_backlogs`, both `flb_input_chunk_get_real_size` variants) and two on opt-in. OB-9 stays Unknown: `sb_segregate_chunks` keeps 19 leaves, and no clause states the per-chunk end-state relation. Pinned routes were not run (no inputs on the host). Scoped gate (head 52ac92fb5): fmt, Clippy, probes, provider build/verify/tests (187 passed)/fmt/Clippy all 0. The Rust suite had 3,496 passed and 1 failed: the TSan load-sensitive row `overlapping_writers_are_reported_under_every_schedule`, which passes alone. Python had 834 tests with 1 base failure (matrix dimension count 1155 against 1154). Lean audits 547 passed; LLP64 scan 0. Retires W45-FB-BACKLOG-CIO-RETURN-CODES, registers W45-FB-BACKLOG-CIO-RESIDENCY-STATE and W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH, and amends W46-FLUENT-METADATA-CALLBACK-EFFECT.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W45-FB-BACKLOG-CIO-RETURN-CODES",
+   "operation": "retire",
+   "why": "DISCHARGED as far as custody goes (W45-FB-BACKLOG-CIO-RETURN-CODES, base 1c948fa14, Fluent Bit 046accf6; lib/chunkio byte-identical at 66910c10). Every ChunkIO body was read. cio_error_get (cio_error.c:40-43) and cio_chunk_get_real_size (cio_chunk.c:336-361) are declared resource_borrowed(ch) + resource_return_none() in qcore-provider-chunkio (chunk_residency.qv, chunk_sizes.qv), pinned at 046accf6, with the inventory lock regenerated in the same commit. cio_chunk_up_force was already declared borrowed (card NEIGHBOURS; the entry was stale on this). Every one of its return codes (CIO_OK/ERROR/RETRY/CORRUPTED) leaves the chunk borrowed, so a C04.13 disposition is degenerate and rejected by invariant 5: no return-code custody vocabulary can state more. cio_chunk_lock stays undeclared because cio_file_sync logs through cio_log_print's configurable callback, which is W46's refused neutral reach (now in W46-FLUENT-METADATA-CALLBACK-EFFECT). System route: four uncontracted leaves cleared, no status move. OB-9 is still Unknown; its residual moves to W45-FB-BACKLOG-CIO-RESIDENCY-STATE.",
+   "source": "docs/reports/w45-fb-backlog-cio-return-codes/README.md"
+  },
+  {
+   "id": "W45-FB-BACKLOG-CIO-RESIDENCY-STATE",
+   "operation": "register",
+   "title": "Backlog OB-9 needs a per-chunk end-state relation and ChunkIO residency post-states by return code, which no resource-v1 clause states",
+   "source": "docs/reports/w45-fb-backlog-cio-return-codes/README.md",
+   "recorded_by": "W45-FB-BACKLOG-CIO-RETURN-CODES",
+   "text": "Card W45-FB-BACKLOG-CIO-RETURN-CODES (base 1c948fa14, Fluent Bit 046accf6) landed the ChunkIO custody declarations OB-9 needed and showed that a return-code custody disposition for cio_chunk_up_force is inadmissible (every code leaves the chunk borrowed, so C04.13 invariant 5 rejects it). What varies with the code is state: residency (on CIO_RETRY/CIO_CORRUPTED _cio_file_up closes the descriptor it opened, and on CIO_ERROR from an already-mapped chunk the chunk stays up) and error_n (set by cio_error_set on the CORRUPTED arms of mmap_file). OB-9 ('each chunk ends the pass in exactly one state') is a per-element relation over stream->chunks in sb_segregate_chunks. At the tip that row is Unknown with 19 leaves: element chunk unresolved x5; context unresolved x4 with its indirect accesses and branch conditions x3 each; uncontracted sb_allocate_backlogs, sb_append_chunk_to_segregated_backlogs and cio_chunk_lock (W46 log-callback refusal); its own declared specification not established. DISCHARGE: a state clause family (residency/error_n post-states conditioned on the return code, with spec, parser, gateway consumer and Lean parity) and a per-element end-state relation the slice can check; and the row's other leaves cleared (W45-FB-BACKLOG-REFERENCE-VOCABULARY for the element). Then rerun ob_table.py."
+  },
+  {
+   "id": "W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH",
+   "operation": "register",
+   "title": "The existing borrowed declarations of cio_chunk_up_force, cio_chunk_down and _cio_file_up reach the cio_log callback that W46 refuses a neutral contract for",
+   "source": "docs/reports/w45-fb-backlog-cio-return-codes/README.md",
+   "recorded_by": "W45-FB-BACKLOG-CIO-RETURN-CODES",
+   "text": "Found by W45-FB-BACKLOG-CIO-RETURN-CODES (base 1c948fa14). qcore-provider-chunkio chunkio/chunk_residency.qv declares cio_chunk_up_force, cio_chunk_down (card NEIGHBOURS) and _cio_file_up (W45-CALLEE-CASCADE-RESIDUAL) as resource_borrowed + resource_return_none. _cio_file_up (cio_file.c:816-883, which cio_chunk_up_force reaches) logs through cio_log_error on its refusal arms, and cio_file_down logs too: both reach cio_log_print's configurable ctx->options.log_cb, whose member set is open (chunkio/logging.qv). A borrowed-only declaration is applied as user-neutral outside the defining unit, so these are the unconditional neutral contracts W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT and W46-FLUENT-METADATA-CALLBACK-EFFECT refuse for the same reach. The card did not change them. A withdrawal is a fail-closed move that can turn Safe rows Unknown, and it is outside its brief. DISCHARGE: decide whether the W46 refusal applies to these pre-existing declarations. If it does, withdraw them, measure the system and opt-in routes and archive the moved rows. If it does not, record why ChunkIO's log path differs."
+  },
+  {
+   "id": "W46-FLUENT-METADATA-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/w45-fb-backlog-cio-return-codes/README.md",
+   "text": "AMENDED (W45-FB-BACKLOG-CIO-RETURN-CODES, base 1c948fa14): cio_chunk_lock (cio_chunk.c:384-399) is held back by the same reach. When the chunk is up it returns cio_chunk_sync, whose file arm cio_file_sync (cio_file.c:1147-1250) logs through cio_log_error (resize failure) and cio_log_debug (success exit). Its custody effect is nil, but it stays undeclared, so its callers sb_segregate_chunks, flb_input_chunk_flush and input_chunk_append_raw keep their uncontracted leaves."
+  }
+ ]
+}
