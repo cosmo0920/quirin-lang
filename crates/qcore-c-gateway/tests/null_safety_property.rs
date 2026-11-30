@@ -507,9 +507,10 @@ fn qualified_formals_errno_and_generic_selections_are_read() {
     let row = rows_with(ERRNO, &["subject"], Some(LIBC_NULL), &[]).remove(0);
     assert_eq!(row.verdict, "Safe", "{row:#?}");
     assert!(
-        row.checks
+        row.checks.iter().any(|c| c
+            .proofs
             .iter()
-            .any(|c| c.proofs.iter().any(|p| p == "result:declared-result:__errno_location")),
+            .any(|p| p == "result:declared-result:__errno_location")),
         "{row:#?}"
     );
     let row = subject_row(ERRNO);

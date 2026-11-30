@@ -1302,7 +1302,11 @@ mod tests {
         let allocators = zeroing_allocators();
         assert_eq!(allocators.refusal(), None);
         assert_eq!(
-            allocators.callees().iter().map(String::as_str).collect::<Vec<_>>(),
+            allocators
+                .callees()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
             ["calloc", "rd_calloc"]
         );
         assert!(!allocators.admits("malloc"));
@@ -1358,8 +1362,7 @@ mod tests {
             &[LIBC_ZERO_FILLED, LIBC_ZERO_FILLED],
         );
         assert_eq!(refused.refusal(), Some("literal-fact-duplicate"));
-        let checked =
-            result_state_validates_with(&good, &state(), &BTreeMap::new(), &refused);
+        let checked = result_state_validates_with(&good, &state(), &BTreeMap::new(), &refused);
         assert!(
             checked
                 .as_ref()

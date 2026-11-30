@@ -39,7 +39,8 @@ pub const LIBC_DESCRIPTOR_CLOSE_MODULE: &str = "libc/descriptor_close.qv";
 #[must_use]
 pub fn declared() -> &'static DeclaredCallees {
     static DECLARED: std::sync::OnceLock<DeclaredCallees> = std::sync::OnceLock::new();
-    DECLARED.get_or_init(|| DeclaredCallees::from_modules(DESCRIPTOR_CLOSE, &[LIBC_DESCRIPTOR_CLOSE]))
+    DECLARED
+        .get_or_init(|| DeclaredCallees::from_modules(DESCRIPTOR_CLOSE, &[LIBC_DESCRIPTOR_CLOSE]))
 }
 
 #[cfg(test)]
@@ -47,7 +48,9 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::legacy_c::descriptor_cells_route::{ProtocolSpec, ProtocolStep, statement_step_with};
+    use crate::legacy_c::descriptor_cells_route::{
+        ProtocolSpec, ProtocolStep, statement_step_with,
+    };
 
     /// Parity: the module binds exactly the name the Rust match read
     /// (`callee == "close"`, base 49f268f62).
@@ -56,7 +59,11 @@ mod tests {
         let closers = declared();
         assert_eq!(closers.refusal(), None);
         assert_eq!(
-            closers.callees().iter().map(String::as_str).collect::<Vec<_>>(),
+            closers
+                .callees()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
             ["close"]
         );
     }
@@ -116,7 +123,10 @@ mod tests {
         // A module of another fact refuses too.
         let wrong = DeclaredCallees::from_modules(
             DESCRIPTOR_CLOSE,
-            &[&LIBC_DESCRIPTOR_CLOSE.replace("closes_descriptor_argument == 0", "closes_descriptor_argument == 1")],
+            &[&LIBC_DESCRIPTOR_CLOSE.replace(
+                "closes_descriptor_argument == 0",
+                "closes_descriptor_argument == 1",
+            )],
         );
         assert_eq!(wrong.refusal(), Some("literal-fact-value"));
         assert_eq!(step(&close, &wrong), None);

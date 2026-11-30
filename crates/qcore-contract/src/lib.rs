@@ -51,8 +51,8 @@ pub mod extern_bridge;
 pub mod frame_effects;
 // Card RUST-SIDE-CONTRACT-MIGRATION phase 3: one-fact callee declarations
 // (rules 14e and 38c).
-pub mod literal_facts;
 pub mod library_version;
+pub mod literal_facts;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod contract_dependency;
 pub mod list_finiteness;

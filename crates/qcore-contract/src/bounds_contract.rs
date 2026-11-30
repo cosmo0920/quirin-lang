@@ -540,12 +540,24 @@ pub fn flexible_scope_admits(clauses: &[FlexibleScopeClause]) -> bool {
 /// `set`, `written`, `nonnull`, `other`).
 pub const FLEXIBLE_SCOPE_VECTORS: &[(&str, &[&str], bool)] = &[
     ("a result set alone", &["set"], true),
-    ("a result set and its written sets", &["set", "written", "written"], true),
+    (
+        "a result set and its written sets",
+        &["set", "written", "written"],
+        true,
+    ),
     ("a non-null result alone", &["nonnull"], true),
     ("written sets without a result set", &["written"], false),
-    ("a non-null result beside a result set", &["set", "nonnull"], false),
+    (
+        "a non-null result beside a result set",
+        &["set", "nonnull"],
+        false,
+    ),
     ("two non-null results", &["nonnull", "nonnull"], false),
-    ("a non-null result beside another clause", &["nonnull", "other"], false),
+    (
+        "a non-null result beside another clause",
+        &["nonnull", "other"],
+        false,
+    ),
     ("no clause", &[], false),
 ];
 

@@ -239,14 +239,20 @@ fn a_flexible_nonnull_result_stands_alone() {
             "module contract;\nextern fn g() -> ptr<mut, u8>\ncontract {{\n    requires bounds_contract_v1;\n    requires bounds_revision(flexible);\n{clauses}}};\n"
         )
     };
-    assert!(load_bounds_contract_sources(&one(&pointer("    ensures normal nonnull_result();\n"))).is_ok());
+    assert!(
+        load_bounds_contract_sources(&one(&pointer("    ensures normal nonnull_result();\n")))
+            .is_ok()
+    );
     for clauses in [
         "    ensures normal nonnull_result();\n    ensures normal wellformed_result();\n",
         "    ensures normal wellformed_result();\n",
         "",
     ] {
         let error = error_of(&pointer(clauses));
-        assert!(error.contains("bounds-revision-flexible-scope"), "{clauses}: {error}");
+        assert!(
+            error.contains("bounds-revision-flexible-scope"),
+            "{clauses}: {error}"
+        );
     }
     // The vectors, and Lean's `scopeVectors` line for line.
     let clause = |name: &str| match name {
