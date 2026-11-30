@@ -111,7 +111,7 @@ impl RunMemberFacts {
                 Flow::Function { name } => {
                     names.insert(name.clone());
                 }
-                Flow::Formal { function, index } => {
+                Flow::Formal { function, index } | Flow::ErasedFormal { function, index } => {
                     formals.push((function.clone(), *index));
                 }
                 Flow::Null | Flow::Member { .. } | Flow::Open { .. } => {}
@@ -127,9 +127,11 @@ impl RunMemberFacts {
                 }
                 let (function, index) = formal;
                 for unit in &self.units {
-                    if let Some(flows) = unit.calls.get(&function).and_then(|at| at.get(&index)) {
-                        for flow in flows {
-                            read(flow, &mut formals);
+                    for calls in [&unit.calls, &unit.erased_calls] {
+                        if let Some(flows) = calls.get(&function).and_then(|at| at.get(&index)) {
+                            for flow in flows {
+                                read(flow, &mut formals);
+                            }
                         }
                     }
                 }
