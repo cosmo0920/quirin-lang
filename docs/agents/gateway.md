@@ -7583,7 +7583,9 @@ own anchor here.
     record in `after`, one loop in `reads` (`legacy_slot_move_borrow.rs`),
     the lookup borrow's constructor (`legacy_lookup.rs`), one call in
     `transfer` (`legacy_transfer.rs`). Measured on the opt-in current and
-    fluent-bit-system routes (report). `QCore.SlotPointeeStoredBack`
+    fluent-bit-system routes (base `49f268f62`, tip `fcd5f7454`): no row
+    moves; the routes' one stored-back call (`flb_task_running_print`)
+    refuses on other leaves first. `QCore.SlotPointeeStoredBack`
     (`a_no_op_needs_a_live_non_null_pointee_of_the_one_identity`,
     `everything_else_is_ordinary`, `the_forms_events_are_unchanged`,
     `the_store_back_ends_the_stored_borrow`,

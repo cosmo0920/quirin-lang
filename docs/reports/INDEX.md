@@ -1460,6 +1460,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [slot-move-summary-inference](slot-move-summary-inference/README.md) | SLOT-MOVE-SUMMARY-INFERENCE: the slot-move summary of a forwarding helper |
 
+| [slot-pointee-result-stored-back](slot-pointee-result-stored-back/README.md) | SLOT-POINTEE-RESULT-STORED-BACK |
+
 | [socket-event-compose](archive/language-and-tooling/socket-event-compose/README.md) | SOCKET-EVENT-COMPOSE — a checked socket as a reactor-registered event source |
 
 | [socket-inet-addresses](archive/language-and-tooling/socket-inet-addresses/README.md) | SOCKET-INET-ADDRESSES — declared IPv4 and IPv6 addresses with ports |

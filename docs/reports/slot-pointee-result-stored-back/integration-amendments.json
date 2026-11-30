@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SLOT-POINTEE-RESULT-STORED-BACK",
+ "base": "49f268f62",
+ "measured_tip": "fcd5f7454",
+ "profiles": [],
+ "increment_paragraph": "**SLOT-POINTEE-RESULT-STORED-BACK** (USER DECISION 2026-11-30; gateway rule 12x amended in place, contract specification C04.3.6, Lean `QCore.SlotPointeeStoredBack`; [report](../../reports/slot-pointee-result-stored-back/README.md)). Fluent Bit's idiom `tmp = flb_sds_printf(&s, ...); if (!tmp) ...; s = tmp;` (90 tested stored-back calls in the 046accf6 tree, none untested) was refused: the store rebound `s` to a borrow that owns nothing. At `L = R`, where every borrow record `R` holds is a live slot pointee result of `L` itself (marked when the moving call binds it; a copy carries the mark, a rule 12y borrowed result never has it), `R` is proven non-null on the arm and `L` holds exactly the one live identity `R` targets, nothing has changed `L` since the call, so the store is transferred as a no-op: `L` keeps its identity and obligation, other borrows of `L` stay, and `R`'s borrow ends. Every other store keeps the earlier reading (a possibly-NULL result, another slot's borrow, an interior view, a borrow a change ended, `L = other`). The slot operand's record of a bound result is no longer read as a use of the destination, so the next call can rebind a name the store back ended (the loop shape). Sixteen fixtures; seven idiom spellings move from refused to `Safe`, every near miss reads as at base. Measured base `49f268f62` against tip `fcd5f7454`: opt-in current 1,223 / 2 / 3,572 / 7 and fluent-bit-system 126 / 0 / 318 / 4 on both sides, no row moves; the one changed opt-in row (`ctr_encode_text_create`, leaf only) is r108's tail admission; `flb_task_running_print` refuses on other leaves first. Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SLOT-POINTEE-RESULT-STORED-BACK",
+   "operation": "retire",
+   "why": "DISCHARGE (SLOT-POINTEE-RESULT-STORED-BACK, 2026-11-30): gateway rule 12x amended in place and contract specification C04.3.6: L = R, where every borrow record R holds is a live slot pointee result of L itself (Borrow::pointee, set when the moving call binds R; copied by an alias; never set on a rule 12y borrowed result or a lookup borrow), R is proven non-null on the arm and L holds exactly the one live identity R targets, is transferred as a no-op (L keeps its identity and its one obligation, other borrows of L stay, R's borrow ends, a later read of R refused, interior-borrow-ended); every other store keeps r108's reading. The bound result a slot operand records is no longer read as a use of the destination (the loop shape). Pure decision slot_pointee_stored_back.rs, route-G hooks legacy_slot_pointee_stored_back.rs; Lean QCore.SlotPointeeStoredBack (fourteen theorems, vectors shared with Rust). Fixtures tests/slot_move_interior_borrow/slot_pointee_stored_back.rs (sixteen shapes) and r108's stored-back fixture now Safe. Measured base 49f268f62 against tip fcd5f7454 on opt-in current and fluent-bit-system (report).",
+   "source": "docs/reports/slot-pointee-result-stored-back/README.md"
+  }
+ ]
+}
