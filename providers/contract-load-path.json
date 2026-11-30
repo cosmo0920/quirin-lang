@@ -837,6 +837,7 @@
         "libc/dirent.qv",
         "libc/dlfcn.qv",
         "libc/errno.qv",
+        "libc/frame_effects.qv",
         "libc/math.qv",
         "libc/memory.qv",
         "libc/process.qv",

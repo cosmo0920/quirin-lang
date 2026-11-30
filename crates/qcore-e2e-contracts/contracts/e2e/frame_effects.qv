@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+module contract;
+// TESTING ONLY (card RUST-SIDE-CONTRACT-MIGRATION phase 2). A frame-effect
+// declaration (gateway rule 48 as amended) for a fixture callee no library
+// defines. No production route reads this module: production binds
+// quirin-provider-libc's `libc/frame_effects.qv` alone. The end-to-end test
+// `qcore-c-gateway/tests/list_length_bound.rs`
+// (`a_testing_only_fact_reaches_the_frame_end_to_end`) binds it beside that
+// module and shows the fact reaching a loop's frame.
+extern fn frame_effect_e2e_probe_reads_only() -> unit
+contract { ensures normal callee == "e2e_probe_reads_only"; ensures normal object_writes == 0; };

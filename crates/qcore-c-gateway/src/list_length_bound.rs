@@ -40,7 +40,9 @@
 //!   a `switch` outside it;
 //! * the loop's **frame** — its body and every function the body can call,
 //!   transitively — is established in the unit: every callee is a function
-//!   the unit defines (or a read-only C library function of a fixed table),
+//!   the unit defines (or a C library function quirin-provider-libc's
+//!   `libc/frame_effects.qv` declares to write no object, or
+//!   `__builtin_expect`),
 //!   no call is indirect, no body holds inline assembly, a block literal or
 //!   an atomic expression, and no write in the frame may reach a list link
 //!   (an assignment, compound assignment, `++` or `--` whose target is a
@@ -61,8 +63,8 @@
 //! call to a function the unit defines runs that definition (no symbol
 //! interposition); the program obeys C's effective-type rule (C11 6.5p7), so
 //! a write through an lvalue that is neither a list pointer, a record nor a
-//! character object does not modify a list link; and the table's library
-//! functions write no object.
+//! character object does not modify a list link; and each declared frame
+//! effect (a library function writes no object but `errno`, an `int`).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -74,18 +76,78 @@ use qcore_contract::list_finiteness::ListFinitenessPremises;
 /// The fact model's version.
 pub const MODEL_VERSION: &str = "qcore-list-length-bound/1";
 
-/// Read-only C library functions a frame may call: each reads only its
-/// arguments and writes no object (a stated premise on the C library).
-pub const READ_ONLY_LIBRARY: &[&str] = &[
-    "__builtin_expect",
-    "memcmp",
-    "strcasecmp",
-    "strcmp",
-    "strlen",
-    "strncasecmp",
-    "strncmp",
-    "strnlen",
-];
+/// Compiler builtins a frame may call: `__builtin_expect` evaluates its
+/// arguments and returns the first (no C library owns it; matrix entry
+/// RSCM-VALUE-IDENTITY-BUILTINS tracks its move).
+pub const READ_ONLY_BUILTINS: &[&str] = &["__builtin_expect"];
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: quirin-provider-libc's
+/// declared frame effects, the C library functions that write no object
+/// (`object_writes == 0`). The module is the provider's reviewed text; its
+/// digest is checked against that crate's `contract-inventory.lock` by the
+/// tests.
+pub const LIBC_FRAME_EFFECTS: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/frame_effects.qv");
+
+/// The logical path of [`LIBC_FRAME_EFFECTS`] in quirin-provider-libc.
+pub const LIBC_FRAME_EFFECTS_MODULE: &str = "libc/frame_effects.qv";
+
+/// The C library functions a frame may call, bound from frame-effect
+/// declarations (`qcore_contract::frame_effects`, `QCore.FrameEffectBinding`),
+/// total or refused: a refused binding admits no library function.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ReadOnlyLibrary {
+    callees: BTreeSet<String>,
+    refused: Option<String>,
+}
+
+impl ReadOnlyLibrary {
+    /// Bind every declaration of `modules` together (a callee two modules
+    /// declare refuses, as one declared twice in one module does).
+    pub fn from_modules(modules: &[&str]) -> Self {
+        let mut declarations = Vec::new();
+        for module in modules {
+            match qcore_contract::frame_effects::read_declarations(module) {
+                Ok(read) => declarations.extend(read),
+                Err(error) => return Self::refused(error),
+            }
+        }
+        match qcore_contract::frame_effects::bind(&declarations) {
+            Ok(callees) => Self {
+                callees,
+                refused: None,
+            },
+            Err(error) => Self::refused(error.to_owned()),
+        }
+    }
+
+    fn refused(error: String) -> Self {
+        Self {
+            callees: BTreeSet::new(),
+            refused: Some(error),
+        }
+    }
+
+    /// The production library: quirin-provider-libc's module alone.
+    pub fn declared() -> &'static Self {
+        static DECLARED: std::sync::OnceLock<ReadOnlyLibrary> = std::sync::OnceLock::new();
+        DECLARED.get_or_init(|| Self::from_modules(&[LIBC_FRAME_EFFECTS]))
+    }
+
+    /// The bound C library functions (empty when refused).
+    pub fn callees(&self) -> &BTreeSet<String> {
+        &self.callees
+    }
+
+    /// Why the binding was refused, if it was.
+    pub fn refusal(&self) -> Option<&str> {
+        self.refused.as_deref()
+    }
+
+    fn admits(&self, callee: &str) -> bool {
+        READ_ONLY_BUILTINS.contains(&callee) || self.callees.contains(callee)
+    }
+}
 
 /// Why a loop carries no list-length bound fact. The codes are shared with
 /// `QCore.ListLengthBound` (`ListRefusal.code`).
@@ -780,7 +842,11 @@ struct Frame {
     undefined: Option<String>,
 }
 
-fn compose(local: &FrameSummary, summaries: &BTreeMap<String, FrameSummary>) -> Frame {
+fn compose(
+    local: &FrameSummary,
+    summaries: &BTreeMap<String, FrameSummary>,
+    library: &ReadOnlyLibrary,
+) -> Frame {
     let mut frame = Frame {
         functions: Vec::new(),
         library: Vec::new(),
@@ -819,12 +885,18 @@ fn compose(local: &FrameSummary, summaries: &BTreeMap<String, FrameSummary>) -> 
                     .map(|w| format!("{w} in `{callee}`"));
             }
             queue.extend(summary.callees.iter().cloned());
-        } else if READ_ONLY_LIBRARY.contains(&callee.as_str()) {
+        } else if library.admits(&callee) {
             frame.library.push(callee);
         } else if frame.undefined.is_none() {
-            frame.undefined = Some(format!(
-                "`{callee}` is called in the frame and the unit does not define it"
-            ));
+            frame.undefined = Some(match library.refusal() {
+                None => {
+                    format!("`{callee}` is called in the frame and the unit does not define it")
+                }
+                Some(error) => format!(
+                    "`{callee}` is called in the frame and the unit does not define it \
+                     (the declared frame effects were refused: {error})"
+                ),
+            });
         }
     }
     frame.functions.sort();
@@ -838,6 +910,7 @@ pub fn resolve(
     summaries: &BTreeMap<String, FrameSummary>,
     premises: &ListFinitenessPremises,
     rejected: Option<&str>,
+    library: &ReadOnlyLibrary,
 ) -> ListBoundFact {
     let PendingList {
         mut shape,
@@ -861,7 +934,7 @@ pub fn resolve(
         .clone()
         .expect("a head-member shape carries its head");
     shape.premise_declared = rejected.is_none() && premises.declares(&head.tag, &head.member);
-    let frame = compose(&local, summaries);
+    let frame = compose(&local, summaries, library);
     shape.opaque_control |= frame.opaque.is_some();
     shape.frame_writes_links = frame.link_write.is_some();
     shape.frame_indirect_call = frame.indirect_call.is_some();

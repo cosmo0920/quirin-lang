@@ -1425,6 +1425,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [rust-side-contract-migration](rust-side-contract-migration/README.md) | RUST-SIDE-CONTRACT-MIGRATION (phase 1: census and first batch) |
 
+| [rust-side-contract-migration-2](rust-side-contract-migration-2/README.md) | RUST-SIDE-CONTRACT-MIGRATION (phase 2: destinations, first move, end-to-end crate) |
+
 ## S
 
 | Card directory | Original report title |
