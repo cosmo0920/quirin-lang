@@ -907,6 +907,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [null-candidate-triage](null-candidate-triage/README.md) | NULL-CANDIDATE-TRIAGE |
 
+| [null-count-guard](null-count-guard/README.md) | NULL-COUNT-GUARD |
+
 | [null-deref-qtt-grounding](archive/contracts-and-premises/null-deref-qtt-grounding/README.md) | NULL-DEREF-QTT-GROUNDING |
 
 | [null-member-invariant-scope](archive/contracts-and-premises/null-member-invariant-scope/README.md) | NULL-MEMBER-INVARIANT-SCOPE |

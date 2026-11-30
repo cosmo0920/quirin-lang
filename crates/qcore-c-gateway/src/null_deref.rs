@@ -85,6 +85,7 @@ use crate::legacy_c::C11TranslationUnit;
 use crate::typed_c_ast::kind;
 
 mod ast;
+mod count_guard;
 // Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93).
 mod conditional;
 mod protocol;

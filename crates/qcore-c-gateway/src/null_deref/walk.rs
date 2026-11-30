@@ -26,6 +26,7 @@ use qcore_core::null_conditional::{self, Facts, Mark};
 
 use super::ast::{self, callee_name, is_pointer, kids, render, ty};
 use super::conditional::{Cond, Root};
+use super::count_guard::{self, Counts};
 use super::scope::{self, ScopeDecl, StableDecl, StableStore};
 use crate::typed_c_ast::kind;
 
@@ -158,6 +159,8 @@ pub(super) struct State {
     paths: BTreeMap<String, PathFact>,
     /// Per formal, what the reaching paths did first with its entry value.
     firsts: Vec<BTreeSet<First>>,
+    /// Card NULL-COUNT-GUARD (rule 105): count facts.
+    counts: Counts,
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the conditional
     /// facts on every reaching path (empty unless the walk can hold a mark).
     pub(super) facts: Facts,
@@ -171,6 +174,7 @@ impl State {
             vars: BTreeMap::new(),
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::new(); formals],
+            counts: Counts::default(),
             facts: Facts::new(),
         }
     }
@@ -208,12 +212,14 @@ impl State {
             .zip(&other.firsts)
             .map(|(a, b)| a.union(b).copied().collect())
             .collect();
+        let counts = self.counts.join(&self.vars, &other.counts, &other.vars);
         Self {
             live: true,
             definite: false,
             vars,
             paths,
             firsts,
+            counts,
             facts: self.facts.join(&other.facts),
         }
     }
@@ -440,6 +446,9 @@ pub(super) struct Walker<'a> {
     /// pointee struct tag, and the stores to stable members.
     pointee: BTreeMap<String, String>,
     stable_stores: BTreeMap<(usize, String), StableStore>,
+    /// Card NULL-COUNT-GUARD (rule 105): the unsigned
+    /// integer locals and formals whose address is never taken.
+    counts: BTreeSet<String>,
 }
 
 /// The AST key of a node (its id, else its offset).
@@ -507,6 +516,19 @@ impl<'a> Walker<'a> {
         if let Some(body) = body {
             declared_locals(body, &mut declared);
         }
+        // Card NULL-COUNT-GUARD (rule 105): the counts.
+        let counts = kids(function)
+            .filter(|c| kind(c) == "ParmVarDecl")
+            .chain(
+                declared
+                    .iter()
+                    .filter(|d| !matches!(d["storageClass"].as_str(), Some("static" | "extern"))),
+            )
+            .filter(|d| count_guard::is_unsigned(ty(d)))
+            .filter_map(|d| d["id"].as_str())
+            .filter(|id| !taken.contains(*id))
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>();
         for (id, _, pointer) in &formals {
             locals.insert(id.clone());
             if *pointer && !taken.contains(id) {
@@ -597,6 +619,7 @@ impl<'a> Walker<'a> {
             external_calls: BTreeMap::new(),
             pointee,
             stable_stores: BTreeMap::new(),
+            counts,
         };
         let mut state = State {
             live: true,
@@ -604,6 +627,7 @@ impl<'a> Walker<'a> {
             vars: BTreeMap::new(),
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::from([First::Pending]); count],
+            counts: Counts::default(),
             facts: Facts::new(),
         };
         let parameter_sites = kids(function)
@@ -1427,6 +1451,11 @@ impl<'a> Walker<'a> {
 
     /// Store `value` to the place `lhs` designates.
     fn store(&mut self, lhs: &Value, place: Option<Place>, value: &Val, state: &mut State) {
+        // Card NULL-COUNT-GUARD (rule 105): a write kills the written
+        // variable's count facts.
+        if let Some(id) = count_guard::written_variable(lhs) {
+            state.counts.forget(id);
+        }
         // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the facts and
         // marks the store invalidates.
         self.cond_store(lhs, place.as_ref(), state);
@@ -2284,6 +2313,29 @@ impl<'a> Walker<'a> {
     /// A condition on both arms.
     fn condition(&mut self, node: &Value, state: State, proof: Proof) -> (State, State) {
         let node = strip(node);
+        // Card NULL-COUNT-GUARD (rule 105): after the condition's own reading
+        // (rule 93's included), a count comparison states its arms' count
+        // facts, deferring to rule 93 on every marked pointer.
+        let found = count_guard::comparison(node, &self.counts);
+        let (mut on_true, mut on_false) = self.condition_arms(node, state, proof);
+        if let Some(found) = found {
+            let line = self.line(node);
+            for (arm, fact) in [
+                (&mut on_true, found.on_true),
+                (&mut on_false, found.on_false),
+            ] {
+                if let Some(fact) = fact
+                    && arm.live
+                {
+                    arm.counts.state(&mut arm.vars, &found.count, fact, line);
+                }
+            }
+        }
+        (on_true, on_false)
+    }
+
+    /// A condition on both arms, before rule 105's count facts.
+    fn condition_arms(&mut self, node: &Value, state: State, proof: Proof) -> (State, State) {
         // A pointer in a boolean context (`!p`'s operand, a `p` Clang left
         // without a `PointerToBoolean` cast) is a NULL test.
         if is_pointer(ty(node)) {
@@ -2439,6 +2491,7 @@ impl<'a> Walker<'a> {
                         continue;
                     }
                     let id = decl["id"].as_str().unwrap_or("").to_owned();
+                    state.counts.forget(&id);
                     // Card OTEL-PROTO-NULL-CONDITIONAL-READING: a declaration
                     // is a fresh variable: no fact names it.
                     if self.cond.enabled {
@@ -2644,6 +2697,7 @@ impl<'a> Walker<'a> {
             };
         }
         state.paths.clear();
+        state.counts.clear();
         state.facts.clear();
         for firsts in &mut state.firsts {
             firsts.insert(First::Other);

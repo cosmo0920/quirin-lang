@@ -1,0 +1,245 @@
+{
+ "schema": "otel-null-conditional-moves/1",
+ "routes": {
+  "otel": {
+   "base_null_totals": {
+    "rows": 629,
+    "custody": {
+     "Safe": 164,
+     "Unknown": 450,
+     "Unsafe": 2,
+     "null": 13
+    },
+    "null": {
+     "Safe": 314,
+     "Unknown": 306,
+     "Unsafe": 9
+    },
+    "combined": {
+     "Safe": 127,
+     "Unknown": 491,
+     "Unsafe": 11
+    }
+   },
+   "tip_null_totals": {
+    "rows": 629,
+    "custody": {
+     "Safe": 164,
+     "Unknown": 450,
+     "Unsafe": 2,
+     "null": 13
+    },
+    "null": {
+     "Safe": 314,
+     "Unknown": 306,
+     "Unsafe": 9
+    },
+    "combined": {
+     "Safe": 127,
+     "Unknown": 491,
+     "Unsafe": 11
+    }
+   },
+   "base_custody": {
+    "Unknown": 450,
+    "Safe": 163,
+    "Unsafe": 2,
+    "Pending": 1
+   },
+   "tip_custody": {
+    "Unknown": 450,
+    "Safe": 163,
+    "Unsafe": 2,
+    "Pending": 1
+   },
+   "moved": [],
+   "open_checks_changed": [],
+   "custody_report_moved": []
+  },
+  "system": {
+   "base_null_totals": {
+    "rows": 454,
+    "custody": {
+     "Safe": 124,
+     "Unknown": 320,
+     "Unsafe": 4,
+     "null": 6
+    },
+    "null": {
+     "Safe": 211,
+     "Unknown": 243
+    },
+    "combined": {
+     "Safe": 80,
+     "Unknown": 370,
+     "Unsafe": 4
+    }
+   },
+   "tip_null_totals": {
+    "rows": 454,
+    "custody": {
+     "Safe": 124,
+     "Unknown": 320,
+     "Unsafe": 4,
+     "null": 6
+    },
+    "null": {
+     "Safe": 211,
+     "Unknown": 243
+    },
+    "combined": {
+     "Safe": 80,
+     "Unknown": 370,
+     "Unsafe": 4
+    }
+   },
+   "base_custody": {
+    "Unknown": 320,
+    "Safe": 124,
+    "Unsafe": 4
+   },
+   "tip_custody": {
+    "Unknown": 320,
+    "Safe": 124,
+    "Unsafe": 4
+   },
+   "moved": [],
+   "open_checks_changed": [],
+   "custody_report_moved": []
+  },
+  "optin": {
+   "base_null_totals": {
+    "rows": 4898,
+    "custody": {
+     "Safe": 1225,
+     "Unknown": 3572,
+     "Unsafe": 7,
+     "null": 94
+    },
+    "null": {
+     "Safe": 2557,
+     "Unknown": 2329,
+     "Unsafe": 12
+    },
+    "combined": {
+     "Safe": 1026,
+     "Unknown": 3853,
+     "Unsafe": 19
+    }
+   },
+   "tip_null_totals": {
+    "rows": 4898,
+    "custody": {
+     "Safe": 1225,
+     "Unknown": 3572,
+     "Unsafe": 7,
+     "null": 94
+    },
+    "null": {
+     "Safe": 2557,
+     "Unknown": 2329,
+     "Unsafe": 12
+    },
+    "combined": {
+     "Safe": 1026,
+     "Unknown": 3853,
+     "Unsafe": 19
+    }
+   },
+   "base_custody": {
+    "Unknown": 3572,
+    "Safe": 1223,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "tip_custody": {
+    "Unknown": 3572,
+    "Safe": 1223,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "moved": [],
+   "open_checks_changed": [
+    {
+     "row": [
+      "lib/cmetrics/src/cmt_decode_prometheus_remote_write.c",
+      "decode_histogram_time_series",
+      1
+     ],
+     "null": "Unknown",
+     "removed": [
+      {
+       "kind": "member-access",
+       "line": 6918,
+       "subject": "ts",
+       "outcome": "candidate",
+       "sources": [
+        "formal:ts"
+       ]
+      }
+     ],
+     "added": []
+    },
+    {
+     "row": [
+      "lib/librdkafka-2.15.0/src/rdkafka_assignment.c",
+      "rd_kafka_assignment_serve_pending",
+      1
+     ],
+     "null": "Unknown",
+     "removed": [
+      {
+       "kind": "member-access",
+       "line": 20441,
+       "subject": "partitions_to_query",
+       "outcome": "candidate",
+       "sources": [
+        "null-literal"
+       ]
+      },
+      {
+       "kind": "call-precondition",
+       "line": 20424,
+       "subject": "partitions_to_query at cross-unit inferred `rd_kafka_topic_partition_list_add_copy` quant null-deref #rktparlist (lib/librdkafka-2.15.0/src/rdkafka_partition.c)",
+       "outcome": "candidate",
+       "sources": [
+        "null-literal"
+       ]
+      }
+     ],
+     "added": []
+    },
+    {
+     "row": [
+      "lib/librdkafka-2.15.0/src/rdkafka_queue.c",
+      "rd_kafka_q_serve0",
+      1
+     ],
+     "null": "Unknown",
+     "removed": [
+      {
+       "kind": "call-precondition",
+       "line": 20025,
+       "subject": "rk at inferred `rd_kafka_app_polled` quant null-deref #rk",
+       "outcome": "candidate",
+       "sources": [
+        "memory-field:rkq->rkq_rk"
+       ]
+      },
+      {
+       "kind": "call-precondition",
+       "line": 20047,
+       "subject": "rk at inferred `rd_kafka_app_polled` quant null-deref #rk",
+       "outcome": "candidate",
+       "sources": [
+        "memory-field:rkq->rkq_rk"
+       ]
+      }
+     ],
+     "added": []
+    }
+   ],
+   "custody_report_moved": []
+  }
+ }
+}

@@ -1,0 +1,737 @@
+{
+ "schema": "otel-null-conditional-pins/1",
+ "revision": "45fc08036",
+ "route": "opt-in current --monkey-linked --selection scripts/otel-selection.json, QCORE_NULL_PROPERTY on, Fluent Bit 046accf6 (private/fb-046accf6)",
+ "binary_sha256": "626aed531c37bd31de1a0b130c8bd22af0c2176273227585ab7eb4ac5b8e78da",
+ "null_jsonl_sha256": "d4281c01a9c1d7af527abd09ef5c7437cc5598078277d69e84eba771ada2d126",
+ "totals": {
+  "rows": 629,
+  "custody": {
+   "Safe": 164,
+   "Unknown": 450,
+   "Unsafe": 2,
+   "null": 13
+  },
+  "null": {
+   "Safe": 302,
+   "Unknown": 318,
+   "Unsafe": 9
+  },
+  "combined": {
+   "Safe": 126,
+   "Unknown": 492,
+   "Unsafe": 11
+  }
+ },
+ "predicted_rows": 17,
+ "rows": [
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "clone_array",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "member-access",
+     "line": 7818,
+     "subject": "source",
+     "outcome": "candidate",
+     "sources": [
+      "formal:source"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 7820,
+     "subject": "source->values",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->values"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "clone_exemplars_to_kvlist",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "member-access",
+     "line": 8053,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8059,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8061,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8062,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8069,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8071,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8072,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8079,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8080,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8087,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8088,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8095,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8102,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 8103,
+     "subject": "exemplars[index]",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 8103,
+     "subject": "exemplars[index]->filtered_attributes",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:exemplars[index]->filtered_attributes"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "clone_kvlist",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "member-access",
+     "line": 7852,
+     "subject": "source",
+     "outcome": "candidate",
+     "sources": [
+      "formal:source"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 7854,
+     "subject": "source->values",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->values"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "clone_variant",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "member-access",
+     "line": 7789,
+     "subject": "source->.array_value",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.array_value"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_exponential_histogram_data_point_list",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "call-precondition",
+     "line": 8863,
+     "subject": "data_point_list[index] at inferred `decode_exponential_histogram_data_point` quant null-deref #data_point",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:data_point_list[index]"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_metrics_entry",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "call-precondition",
+     "line": 8937,
+     "subject": "metric->.sum at inferred `decode_counter_entry` quant null-deref #metric",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->.sum"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 8950,
+     "subject": "metric->metadata",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->metadata"
+     ]
+    },
+    {
+     "kind": "call-precondition",
+     "line": 8975,
+     "subject": "metric->.gauge at inferred `decode_gauge_entry` quant null-deref #metric",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->.gauge"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 8988,
+     "subject": "metric->metadata",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->metadata"
+     ]
+    },
+    {
+     "kind": "call-precondition",
+     "line": 9014,
+     "subject": "metric->.summary at inferred `decode_summary_entry` quant null-deref #metric",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->.summary"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 9027,
+     "subject": "metric->metadata",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->metadata"
+     ]
+    },
+    {
+     "kind": "call-precondition",
+     "line": 9053,
+     "subject": "metric->.histogram at inferred `decode_histogram_entry` quant null-deref #metric",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->.histogram"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 9066,
+     "subject": "metric->metadata",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->metadata"
+     ]
+    },
+    {
+     "kind": "call-precondition",
+     "line": 9093,
+     "subject": "metric->.exponential_histogram at inferred `decode_exponential_histogram_entry` quant null-deref #metric",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->.exponential_histogram"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 9106,
+     "subject": "metric->metadata",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metric->metadata"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_numerical_data_point_list",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "call-precondition",
+     "line": 8381,
+     "subject": "data_point_list[index] at inferred `decode_numerical_data_point` quant null-deref #data_point",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:data_point_list[index]"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_resource_metadata_and_attributes",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 9274,
+     "subject": "resource->attributes",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:resource->attributes"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_scope_metadata_and_attributes",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 9161,
+     "subject": "scope->attributes",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:scope->attributes"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_scope_metrics_entry",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 9238,
+     "subject": "metrics->metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:metrics->metrics"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "function": "decode_service_request",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 9375,
+     "subject": "service_request->resource_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:service_request->resource_metrics"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_encode_opentelemetry_batch.c",
+   "function": "cmt_encode_opentelemetry_split_payload",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 6998,
+     "subject": "request->resource_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:request->resource_metrics"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6999,
+     "subject": "resource",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:request->resource_metrics[resource_index]"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 7007,
+     "subject": "resource->scope_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:resource->scope_metrics"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 7008,
+     "subject": "scope",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:resource->scope_metrics[scope_index]"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 7016,
+     "subject": "scope->metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:scope->metrics"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_encode_opentelemetry_batch.c",
+   "function": "metric_view_create",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "dereference",
+     "line": 6735,
+     "subject": "source",
+     "outcome": "candidate",
+     "sources": [
+      "formal:source"
+     ]
+    },
+    {
+     "kind": "dereference",
+     "line": 6743,
+     "subject": "source->.gauge",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.gauge"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6745,
+     "subject": "source->.gauge",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.gauge"
+     ]
+    },
+    {
+     "kind": "dereference",
+     "line": 6755,
+     "subject": "source->.sum",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.sum"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6757,
+     "subject": "source->.sum",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.sum"
+     ]
+    },
+    {
+     "kind": "dereference",
+     "line": 6767,
+     "subject": "source->.histogram",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.histogram"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6769,
+     "subject": "source->.histogram",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.histogram"
+     ]
+    },
+    {
+     "kind": "dereference",
+     "line": 6781,
+     "subject": "source->.exponential_histogram",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.exponential_histogram"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6784,
+     "subject": "source->.exponential_histogram",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.exponential_histogram"
+     ]
+    },
+    {
+     "kind": "dereference",
+     "line": 6795,
+     "subject": "source->.summary",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.summary"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6797,
+     "subject": "source->.summary",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:source->.summary"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_encode_opentelemetry_batch.c",
+   "function": "metrics_batch_view_destroy",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 6508,
+     "subject": "batch->request.resource_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:batch->request.resource_metrics"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6510,
+     "subject": "resource",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:batch->request.resource_metrics[resource_index]"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 6512,
+     "subject": "resource->scope_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:resource->scope_metrics"
+     ]
+    },
+    {
+     "kind": "member-access",
+     "line": 6514,
+     "subject": "scope",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:resource->scope_metrics[scope_index]"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 6516,
+     "subject": "scope->metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:scope->metrics"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/cmetrics/src/cmt_encode_opentelemetry_batch.c",
+   "function": "request_data_point_count",
+   "occurrence": 1,
+   "custody": "Safe",
+   "null": "Unknown",
+   "combined": "Unknown",
+   "open": [
+    {
+     "kind": "element-access",
+     "line": 6888,
+     "subject": "request->resource_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:request->resource_metrics"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 6893,
+     "subject": "resource->scope_metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:resource->scope_metrics"
+     ]
+    },
+    {
+     "kind": "element-access",
+     "line": 6898,
+     "subject": "scope->metrics",
+     "outcome": "candidate",
+     "sources": [
+      "memory-field:scope->metrics"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+   "function": "ctr_span_set_links",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Safe",
+   "combined": "Unknown",
+   "open": []
+  },
+  {
+   "file": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+   "function": "span_set_events",
+   "occurrence": 1,
+   "custody": "Unknown",
+   "null": "Safe",
+   "combined": "Unknown",
+   "open": []
+  }
+ ]
+}

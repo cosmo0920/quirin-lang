@@ -16127,6 +16127,51 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `MOVE_OUT_VECTORS`; `crates/qcore-c-gateway/tests/op_constructor_declarations.rs`;
     [report](../reports/out-slot-member-then-fresh/README.md).
 
+<a id="constraint-105"></a>
+
+105. **A count guard read under a positive count proves its unmarked
+    pointer; a marked pointer is rule 93's.** Card NULL-COUNT-GUARD (round 1
+    as OTEL-PROTO-NULL-CONDITIONAL-READING; USER DECISION 2026-11-29:
+    "rework rule 105 as a narrow general count guard on top of rule 93.
+    Don't drop."; `null_deref/count_guard.rs`; hook points in
+    `null_deref/walk.rs`: `State`, its join, `condition` (a wrapper around
+    `condition_arms`), `store`, the declaration statement and `widen_all`).
+    A **count** is a local or formal of unsigned integer type, not static,
+    not volatile, whose address the body never takes; a **guarded pointer**
+    is a tracked pointer variable (rule 14k). Neither can be written by a
+    call or a store through memory, so their facts survive both. The walk
+    keeps three facts per set of reaching paths, in every walk (not only one
+    that can hold a mark): `positive(n)` from the true arm of `n > 0`,
+    `0 < n`, `n != 0`, `n` in a boolean context, or `e < n` / `n > e` when
+    both operands are unsigned (an unsigned `e` is at least 0); `zero(n)`
+    from the false arm of those but the last and the true arm of `n == 0`;
+    and `guard(n, p)`, meaning `n == 0 || p != NULL`, which is never stated
+    by a test: a join keeps it exactly when every joined state entails it
+    (`zero(n)`, `p` non-null, or the guard), so `if (n > 0 && p == NULL)
+    return;` and `if (n) { if (!p) return; }` leave it. Its proofs are `p`'s
+    non-null proofs on the states where `p` was non-null (a moved question
+    stays moved). The count comparison is read after the condition's own
+    reading, rule 93's included, so rule 93's facts are recorded as without
+    this rule. Where `positive(n)` is stated and `guard(n, p)` holds, a
+    possibly-null `p` (and each copy holding its value) that carries **no**
+    well-formed mark is non-null by those proofs and the positive test's
+    line. A pointer carrying a mark (rule 93: a `quant wellformed` formal's
+    entry mark, a `wellformed_result` value or a reading of one) gains
+    nothing from this rule: rule 93 alone decides it, so no check is proved
+    by both rules. A write to a count or to a guarded pointer (an
+    assignment, `++`/`--`, a compound assignment, a re-declaration in a
+    loop) forgets every fact naming it; a label a later `goto` reaches or an
+    asm forgets them all; a loop's head is the join of its entry and back
+    edge. A signed comparison, `e <= n`, a count read from memory, a count
+    whose address is taken and every other condition state no fact. **Do
+    not** derive from a fact about memory (rule 14k's path facts and rule
+    93's marked messages are the only memory readings), or give a marked
+    pointer a proof of this rule. `QCore.NullCountGuard` (`join_sound_left`,
+    `join_sound_right`, `derive_sound`, `forget_sound`,
+    `unsigned_bound_positive`, `signed_bound_not_positive`,
+    `at_most_not_positive`, `rules_disjoint`, `rule_93_first`; `vectors`,
+    `overlapVectors`).
+
 <a id="constraint-109"></a>
 
 109. **A reallocating call handed its own object again is refused.** Card
