@@ -1,0 +1,682 @@
+{
+ "shapes": {
+  "tests/bound-not-stored": 6,
+  "tests/bound-other-slot": 1,
+  "tests/bound-to-slot": 1,
+  "tests/discarded": 7,
+  "tests/stored-back-tested": 1,
+  "tree/bound-not-stored": 27,
+  "tree/bound-other-slot": 54,
+  "tree/bound-to-slot": 40,
+  "tree/discarded": 119,
+  "tree/other": 28,
+  "tree/stored-back-tested": 90
+ },
+ "by_callee": {
+  "cfl_sds_printf": {
+   "tests/bound-not-stored": 3,
+   "tests/bound-other-slot": 1,
+   "tree/bound-not-stored": 6,
+   "tree/bound-other-slot": 40,
+   "tree/discarded": 16,
+   "tree/other": 1,
+   "tree/stored-back-tested": 2
+  },
+  "flb_sds_cat_utf8": {
+   "tests/discarded": 1,
+   "tree/bound-not-stored": 1,
+   "tree/bound-other-slot": 1
+  },
+  "flb_sds_printf": {
+   "tests/bound-not-stored": 3,
+   "tests/bound-to-slot": 1,
+   "tests/discarded": 6,
+   "tests/stored-back-tested": 1,
+   "tree/bound-not-stored": 20,
+   "tree/bound-other-slot": 13,
+   "tree/bound-to-slot": 40,
+   "tree/discarded": 103,
+   "tree/other": 27,
+   "tree/stored-back-tested": 88
+  }
+ },
+ "stored_back_sites": [
+  {
+   "file": "src/flb_config_map.c",
+   "line": 232,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_config_map.c",
+   "line": 243,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_config_map.c",
+   "line": 247,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_config_map.c",
+   "line": 250,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_http_client.c",
+   "line": 881,
+   "callee": "flb_sds_printf",
+   "slot": "&host",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_http_client.c",
+   "line": 891,
+   "callee": "flb_sds_printf",
+   "slot": "&host",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_http_client.c",
+   "line": 895,
+   "callee": "flb_sds_printf",
+   "slot": "&host",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_oauth2.c",
+   "line": 868,
+   "callee": "flb_sds_printf",
+   "slot": "&header_json",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_oauth2.c",
+   "line": 882,
+   "callee": "flb_sds_printf",
+   "slot": "&payload_json",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_oauth2.c",
+   "line": 912,
+   "callee": "flb_sds_printf",
+   "slot": "&signing_input",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_oauth2.c",
+   "line": 932,
+   "callee": "flb_sds_printf",
+   "slot": "&assertion",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 53,
+   "callee": "flb_sds_printf",
+   "slot": "&hex",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 237,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 281,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 430,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 434,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 440,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 444,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 787,
+   "callee": "flb_sds_printf",
+   "slot": "&payload_hash",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 880,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 893,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 910,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 913,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 952,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 997,
+   "callee": "flb_sds_printf",
+   "slot": "&sign",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 1006,
+   "callee": "flb_sds_printf",
+   "slot": "&sign",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 1026,
+   "callee": "flb_sds_printf",
+   "slot": "&sign",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 1067,
+   "callee": "flb_sds_printf",
+   "slot": "&key",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4.c",
+   "line": 1124,
+   "callee": "flb_sds_printf",
+   "slot": "&header_value",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 54,
+   "callee": "flb_sds_printf",
+   "slot": "&hex",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 165,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 209,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 358,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 362,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 368,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 372,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 718,
+   "callee": "flb_sds_printf",
+   "slot": "&payload_hash",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 815,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 828,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 845,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 848,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 887,
+   "callee": "flb_sds_printf",
+   "slot": "&cr",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 932,
+   "callee": "flb_sds_printf",
+   "slot": "&sign",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 941,
+   "callee": "flb_sds_printf",
+   "slot": "&sign",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 961,
+   "callee": "flb_sds_printf",
+   "slot": "&sign",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 1002,
+   "callee": "flb_sds_printf",
+   "slot": "&key",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_signv4_ng.c",
+   "line": 1058,
+   "callee": "flb_sds_printf",
+   "slot": "&header_value",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_task.c",
+   "line": 526,
+   "callee": "flb_sds_printf",
+   "slot": "&routes",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/flb_uri.c",
+   "line": 47,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/http_server/flb_http_server_http1.c",
+   "line": 368,
+   "callee": "cfl_sds_printf",
+   "slot": "&response_buffer",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/http_server/flb_http_server_http1.c",
+   "line": 401,
+   "callee": "cfl_sds_printf",
+   "slot": "&response_buffer",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "line": 72,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "line": 102,
+   "callee": "flb_sds_printf",
+   "slot": "&hex",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "line": 302,
+   "callee": "flb_sds_printf",
+   "slot": "&query",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "line": 311,
+   "callee": "flb_sds_printf",
+   "slot": "&query",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "line": 424,
+   "callee": "flb_sds_printf",
+   "slot": "&query",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_msk_iam.c",
+   "line": 491,
+   "callee": "flb_sds_printf",
+   "slot": "&presigned_url",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "src/aws/flb_aws_util.c",
+   "line": 488,
+   "callee": "flb_sds_printf",
+   "slot": "&user_agent_prefix",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_azure_kusto/azure_kusto_store.c",
+   "line": 80,
+   "callee": "flb_sds_printf",
+   "slot": "&hash_str",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/filter_aws/aws.c",
+   "line": 435,
+   "callee": "flb_sds_printf",
+   "slot": "&tag_value_path",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/custom_calyptia/calyptia.c",
+   "line": 393,
+   "callee": "flb_sds_printf",
+   "slot": "&hex",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_oracle_log_analytics/oci_logan.c",
+   "line": 239,
+   "callee": "flb_sds_printf",
+   "slot": "&tmp_sds",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/filter_multiline/ml.c",
+   "line": 634,
+   "callee": "flb_sds_printf",
+   "slot": "&stream_name",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3.c",
+   "line": 674,
+   "callee": "flb_sds_printf",
+   "slot": "&dir",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3.c",
+   "line": 2200,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3.c",
+   "line": 2205,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3.c",
+   "line": 3453,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_multipart.c",
+   "line": 62,
+   "callee": "flb_sds_printf",
+   "slot": "&key",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_multipart.c",
+   "line": 265,
+   "callee": "flb_sds_printf",
+   "slot": "&data",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_multipart.c",
+   "line": 436,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_multipart.c",
+   "line": 512,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_multipart.c",
+   "line": 578,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_multipart.c",
+   "line": 703,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_s3/s3_store.c",
+   "line": 189,
+   "callee": "flb_sds_printf",
+   "slot": "&hash_str",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs.c",
+   "line": 194,
+   "callee": "flb_sds_printf",
+   "slot": "&path",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs.c",
+   "line": 1113,
+   "callee": "flb_sds_printf",
+   "slot": "&output",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs.c",
+   "line": 1132,
+   "callee": "flb_sds_printf",
+   "slot": "&output",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs.c",
+   "line": 1446,
+   "callee": "flb_sds_printf",
+   "slot": "&gcs_key_final",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs.c",
+   "line": 1482,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs.c",
+   "line": 1505,
+   "callee": "flb_sds_printf",
+   "slot": "&uri",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_gcs/gcs_store.c",
+   "line": 106,
+   "callee": "flb_sds_printf",
+   "slot": "&stream_name",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_kinesis_streams/kinesis_api.c",
+   "line": 133,
+   "callee": "flb_sds_printf",
+   "slot": "&hash_str",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_es/es.c",
+   "line": 1498,
+   "callee": "flb_sds_printf",
+   "slot": "&header_line",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_store.c",
+   "line": 52,
+   "callee": "flb_sds_printf",
+   "slot": "&hash_str",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_azure_blob/azure_blob_uri.c",
+   "line": 53,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/filter_log_to_metrics/log_to_metrics.c",
+   "line": 857,
+   "callee": "flb_sds_printf",
+   "slot": "&emitter_alias_tmp",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_cloudwatch_logs/cloudwatch_api.c",
+   "line": 1827,
+   "callee": "flb_sds_printf",
+   "slot": "&body",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_cloudwatch_logs/cloudwatch_api.c",
+   "line": 1893,
+   "callee": "flb_sds_printf",
+   "slot": "&body",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_cloudwatch_logs/cloudwatch_api.c",
+   "line": 1908,
+   "callee": "flb_sds_printf",
+   "slot": "&body",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "plugins/out_bigquery/bigquery.c",
+   "line": 328,
+   "callee": "flb_sds_printf",
+   "slot": "&buf",
+   "shape": "stored-back-tested"
+  },
+  {
+   "file": "tests/runtime/out_elasticsearch.c",
+   "line": 1150,
+   "callee": "flb_sds_printf",
+   "slot": "&content",
+   "shape": "stored-back-tested"
+  }
+ ]
+}

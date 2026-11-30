@@ -48,6 +48,10 @@ mod flb_sds_contracts;
 // borrowed tail beside a slot move, over the production modules.
 #[path = "slot_move_interior_borrow/slot_move_forms.rs"]
 mod slot_move_forms;
+// Card SLOT-POINTEE-RESULT-STORED-BACK: a slot pointee result stored back
+// into its own slot (rule 12x amended).
+#[path = "slot_move_interior_borrow/slot_pointee_stored_back.rs"]
+mod slot_pointee_stored_back;
 
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
