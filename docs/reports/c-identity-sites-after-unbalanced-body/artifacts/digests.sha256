@@ -1,0 +1,9 @@
+be59e61c3497048ab9dfa93fbf6140ef591877b69eb15d54ea6533a873a17cf4  private/m/run-base/resource-diagnostics.json
+82edb31ecc89efbc47da0d904faaf2f0e65f8640f7afb004fd8758ca9374ebc0  private/m/run-w44/resource-diagnostics.json
+0b03c1814d32ed38f5843199191c02bbc36db1f7c688ee3d8fbf415f04d9a5e3  private/m/run-tip/resource-diagnostics.json
+7be27dceb9dd12572b941ff284e643fd0717b5a07dcb9c80d2e7aed84e0ead83  private/m/sys-base/resource-diagnostics.json
+21e2b49660db22fe2d5f4f2b9de3910fa610ad88b9b2e3fb4fc87a08736947c2  private/m/sys-w44/resource-diagnostics.json
+de16abeaded1a3d08d28da36da5e0ab37139448b81c2e4ec88365cd3c4e7eff2  private/m/sys-tip/resource-diagnostics.json
+5717cc981f0ea1cd20f3e3189c3f87e2b6badb087e243dbd0cf28862bf6d47af  private/m/side-base/target/release/quirin-audit
+d2927c2db58b5583c163bf894563bc0dcee1cca42a13b203c68deb19e209043b  private/m/side-w44/target/release/quirin-audit
+6827da02c134b7bb77f3979f81b982556f3f8bd642dcdecfd9bfda73eb93ffd5  private/m/side-tip/target/release/quirin-audit

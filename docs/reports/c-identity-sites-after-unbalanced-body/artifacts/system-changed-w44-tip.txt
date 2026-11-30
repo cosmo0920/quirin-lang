@@ -1,0 +1,6 @@
+src/flb_output.c flb_output_get_property Unknown -> Unknown
+   - 18562 call to uncontracted function `flb_config_prop_get`
+   + 18562 derived result of `flb_config_prop_get` from an unmodeled base expression
+src/flb_output.c#2 flb_output_get_property Unknown -> Unknown
+   - 18562 call to uncontracted function `flb_config_prop_get`
+   + 18562 derived result of `flb_config_prop_get` from an unmodeled base expression
