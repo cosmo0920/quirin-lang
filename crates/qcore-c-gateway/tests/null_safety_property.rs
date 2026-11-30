@@ -30,7 +30,7 @@ use qcore_schemas::contract::ResourceContracts;
 
 const DECLARATIONS: &str = "\
 struct S { int a; struct S *next; int arr[4]; struct S *kids; };
-void *nd_alloc(unsigned long n); void *nd_xalloc(unsigned long n);
+void *nd_alloc(__SIZE_TYPE__ n); void *nd_xalloc(__SIZE_TYPE__ n);
 char *nd_find(const char *s, int c); void nd_use(void *p);
 void __assert_fail(const char *, const char *, unsigned int, const char *) __attribute__((noreturn));
 ";
