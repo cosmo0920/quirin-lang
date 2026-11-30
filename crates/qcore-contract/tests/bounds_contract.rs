@@ -206,10 +206,12 @@ fn the_reserved_spellings_are_unused_by_tracked_contracts() {
     // Card CELL-RESULT-SET-WRITTEN-SET-DERIVATION adds Fluent Bit's
     // `fluent_bit/result_range.qv` (`flb_pipe_create`'s derived written sets).
     // Card OTEL-PROTO-NULL-CONDITIONAL-READING adds the OpenTelemetry
-    // unpacks' `fluent_otel_proto/wellformed.qv` (G05n).
+    // unpacks' `fluent_otel_proto/wellformed.qv` (G05n). Card
+    // RUST-SIDE-CONTRACT-MIGRATION phase 3 adds libc's `libc/null_deref.qv`
+    // (`__errno_location`'s flexible non-null result, C09.4).
     assert_eq!(
         bounds_modules.len(),
-        10,
+        11,
         "tracked bounds modules: {bounds_modules:?}"
     );
     let mut names = bounds_modules
@@ -235,6 +237,7 @@ fn the_reserved_spellings_are_unused_by_tracked_contracts() {
             "fluent_bit/null_deref.qv",
             "fluent_bit/result_range.qv",
             "fluent_otel_proto/wellformed.qv",
+            "libc/null_deref.qv",
             "libc/result_sets.qv",
             "librdkafka/null_deref.qv",
             "monkey/result_range.qv",
