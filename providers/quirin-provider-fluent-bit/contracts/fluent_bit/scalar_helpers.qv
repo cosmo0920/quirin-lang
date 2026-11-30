@@ -35,14 +35,12 @@ module contract;
 // callback. Fluent Bit functions read here and refused for exactly those
 // reasons are in the card report (§3), not declared.
 //
-// `flb_config_prop_get` (`src/flb_config.c:777-780`) reads as
-// `resource_return_borrowed_from(list, nullable)` and is NOT declared: its
-// pin cannot be recorded without taking another one out of force.
-// `src/flb_config.c`'s conditional groups do not balance, so `quirin-audit
-// pin` digests a definition there to the end of the file and finds no later
-// site; a site at line 777 hid `flb_config_set_property`'s (line 855,
-// pinned in `input_instance.qv`) and took that pin out of force. Follow-up
-// C-IDENTITY-SITES-AFTER-UNBALANCED-BODY (the card report, §3).
+// `flb_config_prop_get` (`src/flb_config.c:777-780`) was withheld by this
+// card: `src/flb_config.c`'s conditional groups do not balance, and the pin
+// scanner then found no site after a run-to-end body, so a site at line 777
+// hid `flb_config_set_property`'s (line 855, pinned in `input_instance.qv`).
+// Card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY fixed the scanner and declares
+// it in its own section at the end of this module.
 //
 // NOT stated anywhere here: parse results, ranges, overflow, locale, the
 // clock, the random bytes, or whether a string argument is terminated. These
@@ -166,4 +164,41 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
+};
+
+// # Card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY
+//
+// ## `flb_config_prop_get` (`src/flb_config.c:777-780`)
+//
+//     const char *flb_config_prop_get(const char *key, struct mk_list *list)
+//     {
+//         return flb_kv_get_key_value(key, list);
+//     }
+//
+// `flb_kv_get_key_value` (`src/flb_kv.c:135-161`) returns NULL for a NULL or
+// empty `key`, else walks `list` with `mk_list_foreach`, compares each
+// element's `key` by `flb_sds_len` and `strncasecmp`, and returns the first
+// match's `kv->val`, or NULL. The result is a string an element of `list`
+// holds (contract spec C04.3.4's parent-borrowed result, W44-CALLEE-NO-
+// CORPUS-BODY's reading): `flb_kv_release` frees it with the list, the caller
+// never. Nothing is allocated, freed, stored or logged and no callback is
+// reached, so `key` and `list` are borrowed. `nullable`: NULL is returned on
+// a miss. In the defining unit gateway rule 13a withdraws the result clause,
+// since the `return` is a call result, not a member read of `list`. Measured
+// sites: `flb_output_get_property` (`src/flb_output.c:1330-1333`) and
+// `flb_input_get_property` (`src/flb_input.c:1130-1133`), each
+// `return flb_config_prop_get(key, &ins->properties);`: a member address,
+// which the derived-result binding does not read as a base, so those calls
+// are refused there rather than at an uncontracted call. A list passed as a
+// place (`flb_kafka_conf_create`'s `properties`) binds.
+//
+// NOT CLAIMED: how long the string lives beyond `list` (a borrow ends at
+// `list`'s release or at any call naming it, rule 12y), that it is non-NULL,
+// or that it is terminated.
+extern fn flb_config_prop_get(key: ptr<const, u8>, list: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_borrowed_from(list, nullable);
 };

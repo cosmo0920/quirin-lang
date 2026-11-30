@@ -233,6 +233,7 @@ import QCore.HandOffDirect
 import QCore.HolderFrameIdentity
 import QCore.HttpComputedLength
 import QCore.HypothesisGraph
+import QCore.IdentitySiteScan
 import QCore.Ieee754
 import QCore.Ieee754Ops
 import QCore.Ieee754Round

@@ -37,7 +37,10 @@
 //! way ctags does it: each `#elif`/`#else` branch restarts from the depth the
 //! group opened at, and `#endif` resumes from the end of the first branch. An
 //! `extern "C" {` block is transparent. A body that never closes runs to the
-//! end of its file, which covers more text, never less. The scanner reads only
+//! end of its file, which covers more text, never less; so does every body of
+//! a file whose conditional groups do not balance. The scan then resumes just
+//! inside such a body, so every later top-level site in the file is still
+//! visited (card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY). The scanner reads only
 //! `.c` and `.h` files; for a Git checkout it reads exactly the blobs of
 //! `HEAD` (never the working tree), and otherwise a sorted walk that skips
 //! dot-directories and symbolic links.
@@ -708,7 +711,7 @@ fn enumeration_sites(
     tokens: &[Token],
     structure: &Structure,
     wanted: &BTreeSet<&str>,
-) -> Vec<(String, SourceSite)> {
+) -> Vec<(String, SourceSite, usize, bool)> {
     let mut sites = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
         if token.kind != Kind::Identifier || token.text != "enum" || structure.depth[index] != 0 {
@@ -767,6 +770,8 @@ fn enumeration_sites(
                     declaration_sha256: digest.clone(),
                     body_sha256: None,
                 },
+                index,
+                false,
             ));
         }
     }
@@ -784,6 +789,32 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
     }
     let tokens = tokens(text);
     let structure = structure(&tokens);
+    scan_sites(path, &tokens, &structure, names)
+        .into_iter()
+        .map(|(name, site, _, _)| (name, site))
+        .collect()
+}
+
+/// The sites of `names` in one tokenised file, each with the token index it
+/// was found at (an enumeration's: its `enum` keyword) and whether its digest
+/// runs to the end of the file (a definition whose close is not trusted, or a
+/// declaration whose parameter list never closes).
+///
+/// Card **C-IDENTITY-SITES-AFTER-UNBALANCED-BODY**: a body that runs to the
+/// end of its file (a close the structure does not know, or any body of a
+/// file whose conditional groups do not balance) and a parameter list that
+/// never closes are digested to the end of the file, and the scan then
+/// resumes inside them, not after the end of the file: every later top-level
+/// site of a wanted name is still visited and gets its own digest (for a
+/// definition, its own run-to-end body, the fail-closed reading in such a
+/// file). No digest covers less text than before, and in such a file the
+/// sites of a name no longer depend on which other names are wanted.
+fn scan_sites(
+    path: &str,
+    tokens: &[Token],
+    structure: &Structure,
+    names: &BTreeSet<String>,
+) -> Vec<(String, SourceSite, usize, bool)> {
     let wanted = names
         .iter()
         .filter_map(|name| name.strip_prefix('@'))
@@ -791,7 +822,7 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
     let mut sites = if wanted.is_empty() {
         Vec::new()
     } else {
-        enumeration_sites(path, &tokens, &structure, &wanted)
+        enumeration_sites(path, tokens, structure, &wanted)
     };
     let mut index = 0;
     while index < tokens.len() {
@@ -836,7 +867,9 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
             }
         }
         let Some(close) = close else {
-            // An unclosed parameter list: the rest of the file is its text.
+            // An unclosed parameter list: the rest of the file is its text,
+            // and the scan goes on with the next token, so a later site is
+            // still visited.
             sites.push((
                 token.text.clone(),
                 SourceSite {
@@ -845,8 +878,11 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
                     declaration_sha256: digest(&tokens[start..]),
                     body_sha256: None,
                 },
+                index,
+                true,
             ));
-            break;
+            index += 1;
+            continue;
         };
         // The suffix up to the terminator: `{` (a definition) or `;`/`,`/`=`
         // (a declaration), skipping balanced parentheses (attributes).
@@ -869,13 +905,16 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
         if tokens.get(end).is_some_and(|t| t.text == "{") {
             // A body whose close is unknown, or in a file whose conditional
             // groups do not balance, runs to the end of the file: the digest
-            // then covers more text, never less.
-            let body_end = structure
+            // then covers more text, never less. The scan then resumes just
+            // inside such a body, not after the end of the file, so the later
+            // top-level sites it spans are still visited (card
+            // C-IDENTITY-SITES-AFTER-UNBALANCED-BODY).
+            let known_close = structure
                 .closing
                 .get(&end)
                 .copied()
-                .filter(|_| !structure.unbalanced)
-                .unwrap_or(tokens.len() - 1);
+                .filter(|_| !structure.unbalanced);
+            let body_end = known_close.unwrap_or(tokens.len() - 1);
             sites.push((
                 token.text.clone(),
                 SourceSite {
@@ -884,8 +923,10 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
                     declaration_sha256: digest(declaration),
                     body_sha256: Some(digest(&tokens[end..=body_end])),
                 },
+                index,
+                known_close.is_none(),
             ));
-            index = body_end + 1;
+            index = known_close.map_or(end + 1, |close| close + 1);
         } else {
             sites.push((
                 token.text.clone(),
@@ -895,6 +936,8 @@ fn file_sites(path: &str, text: &str, names: &BTreeSet<String>) -> Vec<(String, 
                     declaration_sha256: digest(declaration),
                     body_sha256: None,
                 },
+                index,
+                false,
             ));
             index = end.max(index + 1);
         }
@@ -1009,6 +1052,123 @@ mod tests {
         };
         // `y()` is inside `f` when `A` is undefined, so it is in `f`'s identity.
         assert_ne!(body(text), body(&changed));
+    }
+
+    /// Card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY: after a body that runs to
+    /// the end of an unbalanced file, every later site of a wanted name is
+    /// still recorded, a later definition's own body (run to the end) is its
+    /// digest, and the sites of a name do not depend on the other names
+    /// wanted.
+    #[test]
+    fn a_later_site_after_an_unbalanced_body_is_still_recorded() {
+        let text = "int f(void) {\n  x();\n#ifdef A\n}\nint g(void) {\n#endif\n  y();\n}\n\
+                    int h(int a);\nint k(int a)\n{\n  return a + 1;\n}\n";
+        let wanted = names(&["f", "h", "k"]);
+        let listed = file_sites("a.c", text, &wanted)
+            .into_iter()
+            .map(|(name, site)| (name, site.kind))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            listed,
+            vec![
+                ("f".to_owned(), SiteKind::Definition),
+                ("h".to_owned(), SiteKind::Declaration),
+                ("k".to_owned(), SiteKind::Definition),
+            ]
+        );
+        let k = |text: &str, wanted: &[&str]| {
+            file_sites("a.c", text, &names(wanted))
+                .into_iter()
+                .filter(|(name, _)| name == "k")
+                .map(|(_, site)| site)
+                .collect::<Vec<_>>()
+        };
+        // The same sites whether or not `f`, before it, is wanted.
+        assert_eq!(k(text, &["f", "h", "k"]), k(text, &["k"]));
+        // A change in `k`'s body changes `k`'s identity (and `f`'s, whose body
+        // runs to the end of the file); a change before `k` does not change
+        // `k`'s body digest.
+        let changed = text.replace("a + 1", "a + 2");
+        assert_ne!(k(text, &["f", "k"]), k(&changed, &["f", "k"]));
+        let before = text.replace("x();", "z();");
+        assert_eq!(k(text, &["k"]), k(&before, &["k"]));
+    }
+
+    /// Card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY: a parameter list that
+    /// never closes is digested to the end of the file, and a later site is
+    /// still visited.
+    #[test]
+    fn a_later_site_after_an_unclosed_parameter_list_is_still_recorded() {
+        let text = "int f(int a;\nint g(void) { return 0; }\n";
+        let listed = file_sites("a.c", text, &names(&["f", "g"]))
+            .into_iter()
+            .map(|(name, site)| (name, site.kind))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            listed,
+            vec![
+                ("f".to_owned(), SiteKind::Declaration),
+                ("g".to_owned(), SiteKind::Definition),
+            ]
+        );
+    }
+
+    /// Card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY's probe, run by hand
+    /// (`--ignored`): for every tree in `QCORE_IDENTITY_PROBE_TREES`
+    /// (`:`-separated) and the names listed one per line in
+    /// `QCORE_IDENTITY_PROBE_NAMES`, every file holding a site whose digest
+    /// runs to the end of the file, with each site of a listed name and
+    /// whether the scan before the card skipped it (it stopped after the first
+    /// such site). Writes JSON to `QCORE_IDENTITY_PROBE_OUT`.
+    #[test]
+    #[ignore = "a probe over source trees named by the environment"]
+    fn probe_sites_after_a_run_to_end_digest() {
+        let trees = std::env::var("QCORE_IDENTITY_PROBE_TREES").expect("trees");
+        let wanted =
+            fs::read_to_string(std::env::var("QCORE_IDENTITY_PROBE_NAMES").expect("names"))
+                .expect("names file")
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect::<BTreeSet<_>>();
+        let mut out = Vec::new();
+        for root in trees.split(':') {
+            let tree = SourceTree::read(std::path::Path::new(root)).expect("tree");
+            for (path, text) in &tree.files {
+                let tokens = super::tokens(text);
+                let structure = super::structure(&tokens);
+                let found = super::scan_sites(path, &tokens, &structure, &wanted);
+                let mut stopped = false;
+                let mut sites = Vec::new();
+                for (name, site, _, to_end) in found {
+                    let skipped = stopped && site.kind != SiteKind::Enumeration;
+                    if site.kind != SiteKind::Enumeration && to_end {
+                        stopped = true;
+                    }
+                    sites.push(serde_json::json!({
+                        "name": name,
+                        "kind": site.kind,
+                        "runs_to_end": to_end,
+                        "skipped_before_the_card": skipped,
+                    }));
+                }
+                if structure.unbalanced || stopped {
+                    out.push(serde_json::json!({
+                        "tree": root,
+                        "revision": tree.revision,
+                        "path": path,
+                        "unbalanced": structure.unbalanced,
+                        "sites": sites,
+                    }));
+                }
+            }
+        }
+        fs::write(
+            std::env::var("QCORE_IDENTITY_PROBE_OUT").expect("out"),
+            serde_json::to_string_pretty(&out).expect("json"),
+        )
+        .expect("write");
     }
 
     #[test]
