@@ -231,8 +231,21 @@ and the scratch trees in `private/m/trees/`.
 
 ## 6. Gate
 
-See the hand-back for the gate's exits, counts and log paths (`private/gate/`,
-`private/logs/`). Also run:
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 6940d59db
+--out private/gate` ran at head `4d544c291`. Later commits touch only this
+report. Overall exit 0, with 17 steps passed:
+
+| Step | Result |
+|---|---|
+| submodules, fmt, Clippy (workspace and three crates), both probes | 0 |
+| Rust suite | 0: 278 units, 3,501 passed, 0 failed, 9 ignored |
+| Python suite | 0: 834 tests |
+| provider package build, verify-all, verify libevent | 0 |
+| provider tests | 0: 188 passed, 1 ignored |
+| provider fmt, provider Clippy | 0 |
+| Lean | none selected; `check_lean_audits.py` run separately exits 0, 551 audits |
+
+Logs are in `private/gate/` and `private/logs/`. Also run:
 
 * `check_report_hygiene.py`;
 * `apply_amendments.py --check --profiles-base 6940d59db`, in a scratch copy
