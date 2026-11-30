@@ -64,7 +64,32 @@ not presented as an upstream defect.
 
 ## 2. Probe: `sb_segregate_chunks` at base
 
-LEAVES_PLACEHOLDER
+System route (fluent-bit-system, the backlog slice), measured at the card's
+base `a272c6c18` from its own `git archive` tree and release binary
+(`7e000021…`), admitted through `scripts/gate_slot.py`
+([scripts/run-system.sh](scripts/run-system.sh), FB-RETRY-OR6-ELEMENT-IDENTITY's
+`system.sh` unchanged). Totals: 120 Safe / 0 Pending / 324 Unknown / 4
+provisional Unsafe. Report SHA-256 `205aa496…f245819594`. Raw output is in
+`private/m/run-base/system/`. Lines are prepared-file lines.
+
+`plugins/in_storage_backlog/sb.c::sb_segregate_chunks` is **Unknown, 21
+leaves**. That is r104's 19, with `cio_chunk_lock`'s uncontracted leaf traded
+for r105's open-member refusal, and r105's two new refusals:
+
+| Leaves | Count |
+|---|---|
+| declared specification of `sb_segregate_chunks` not established (:18050) | 1 |
+| uncontracted `sb_allocate_backlogs` (:18065), `sb_append_chunk_to_segregated_backlogs` (:18096) | 2 |
+| unresolved `context` (:18069, :18086, :18099, :18116) | 4 |
+| indirect access on `context` / branch condition on it (:18086, :18099, :18116) | 3 + 3 |
+| unresolved element `chunk` (:18087, :18100, :18104, :18109, :18112) | 5 |
+| `callback-member-open` on `cio_options.log_cb` at `cio_chunk_up_force` (:18078), `cio_chunk_lock` (:18117), `cio_chunk_down` (:18118) | 3 |
+
+None of the 21 is a residency or `error_n` leaf. The three ChunkIO leaves
+are the open member set (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL), not
+missing state. The brief's "two leaves that concern this subject" are, on
+this base, the `cio_chunk_up_force` and `cio_chunk_lock` refusals. A
+residency clause would clear neither.
 
 ## 3. Why no vocabulary fits (the stop condition)
 
@@ -144,7 +169,35 @@ claimed from fixtures.
 
 ## 6. Gate and records
 
-GATE_PLACEHOLDER
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 49f268f62
+--out private/gate` ran at head `9f4fdb832` (the gate scope reads the merged
+r105 card's `neighbours.rs` and provider changes; this card changes no code).
+The overall exit was 1, on one failure that was this card's own:
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, Clippy (workspace and three crate runs), both probes | 0 | — |
+| Rust suite | 0 | 278 units, 3,501 passed, 0 failed, 9 ignored |
+| Python suite | 1 | 834 tests, **1 failed** |
+| provider package build, verify-all, verify libevent | 0 | — |
+| provider tests | 0 | 188 passed, 0 failed, 1 ignored |
+| provider fmt, provider Clippy | 0 | — |
+| Lean | none selected | — |
+
+The Python failure was `test_real_repository_passes_hygiene_and_index_checks`:
+`docs/reports/INDEX.md` was stale, because the probe commit added this report
+without regenerating the index. It was fixed by `scripts/build_docs_index.py`
+in the next commit, and the Python suite was rerun on that commit
+(`private/logs/python-rerun.log`; result below).
+
+Also run: the LLP64 fixture scan (0 counted, 0 found; the only changed test
+file is r105's `neighbours.rs`), `check_report_hygiene.py`, and
+`apply_amendments.py --check --profiles-base 49f268f62` (exit 0).
+`gen_rule_docs.py` and `gen_lean_roots.py` wrote no change.
+`quirin-audit measure --declared` cannot run on this host (no pinned inputs),
+so it was not run and nothing is fabricated. No opt-in current run was made:
+no semantic change exists to measure. Logs are in `private/gate/` and
+`private/m/`.
 
 ## Increment paragraph
 
