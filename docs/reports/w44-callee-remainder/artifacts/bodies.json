@@ -1,0 +1,230 @@
+{
+ "flb_ring_buffer_mark_flushed": {
+  "file": "src/flb_ring_buffer.c",
+  "046accf6": {
+   "lines": "240-255",
+   "sha256": "d0fddbe9ba9d838164c96b6fe7deadd460aaea8eda2b6de06430e443f7e43b74"
+  },
+  "66910c10": {
+   "lines": "240-255",
+   "sha256": "d0fddbe9ba9d838164c96b6fe7deadd460aaea8eda2b6de06430e443f7e43b74"
+  },
+  "identical": true
+ },
+ "lwrb_get_full": {
+  "file": "lib/lwrb/lwrb/src/lwrb/lwrb.c",
+  "046accf6": {
+   "lines": "309-329",
+   "sha256": "09244d692f0361b0f850bad1f9c564cf086b96763a7f08f0b006424069a82260"
+  },
+  "66910c10": {
+   "lines": "309-329",
+   "sha256": "09244d692f0361b0f850bad1f9c564cf086b96763a7f08f0b006424069a82260"
+  },
+  "identical": true
+ },
+ "flb_router_chunk_context_init": {
+  "file": "src/flb_router_condition.c",
+  "046accf6": {
+   "lines": "152-163",
+   "sha256": "cd5e228639b28aeae36b91f29b3cc61220dae0991bfc375c65203daf66465b5b"
+  },
+  "66910c10": {
+   "lines": "152-163",
+   "sha256": "cd5e228639b28aeae36b91f29b3cc61220dae0991bfc375c65203daf66465b5b"
+  },
+  "identical": true
+ },
+ "flb_net_ctx_init": {
+  "file": "src/flb_network.c",
+  "046accf6": {
+   "lines": "132-136",
+   "sha256": "b685d5e47d411c144a97ea9673cfbab59cfb08dd90e0123a06bf7452af3384b4"
+  },
+  "66910c10": {
+   "lines": "132-136",
+   "sha256": "b685d5e47d411c144a97ea9673cfbab59cfb08dd90e0123a06bf7452af3384b4"
+  },
+  "identical": true
+ },
+ "flb_net_setup_init": {
+  "file": "src/flb_network.c",
+  "046accf6": {
+   "lines": "138-158",
+   "sha256": "138e4421330af088f173c3bd74c5e11fba52f2eccaeb8d231b9a0383ce577356"
+  },
+  "66910c10": {
+   "lines": "138-158",
+   "sha256": "138e4421330af088f173c3bd74c5e11fba52f2eccaeb8d231b9a0383ce577356"
+  },
+  "identical": true
+ },
+ "flb_http_server_property_is_allowed": {
+  "file": "src/http_server/flb_http_server_config_map.c",
+  "046accf6": {
+   "lines": "106-125",
+   "sha256": "7fcc4dc88ec5d9dc7c9a31539f5d970c59de10f9bdb778251f71e6bbc5b17897"
+  },
+  "66910c10": {
+   "lines": "106-125",
+   "sha256": "7fcc4dc88ec5d9dc7c9a31539f5d970c59de10f9bdb778251f71e6bbc5b17897"
+  },
+  "identical": true
+ },
+ "flb_tls_set_verify_hostname": {
+  "file": "src/tls/flb_tls.c",
+  "046accf6": {
+   "lines": "652-661",
+   "sha256": "fcd14b2f0a721086a8f77000946fd77c47f94c345c68ac26a53ae793abca1ce3"
+  },
+  "66910c10": {
+   "lines": "619-628",
+   "sha256": "fcd14b2f0a721086a8f77000946fd77c47f94c345c68ac26a53ae793abca1ce3"
+  },
+  "identical": true
+ },
+ "flb_pack_init": {
+  "file": "src/flb_pack.c",
+  "046accf6": {
+   "lines": "1896-1906",
+   "sha256": "8407807889fd73709680b932039ddd6dafa75af4547e8345faec0c79d8762a82"
+  },
+  "66910c10": {
+   "lines": "1740-1750",
+   "sha256": "8407807889fd73709680b932039ddd6dafa75af4547e8345faec0c79d8762a82"
+  },
+  "identical": true
+ },
+ "flb_pack_set_null_as_nan": {
+  "file": "src/flb_pack.c",
+  "046accf6": {
+   "lines": "63-68",
+   "sha256": "7771b131542987b5e3c8df6a21c031765067a7fd9bd155053af60f41a628c3a8"
+  },
+  "66910c10": {
+   "lines": "56-61",
+   "sha256": "7771b131542987b5e3c8df6a21c031765067a7fd9bd155053af60f41a628c3a8"
+  },
+  "identical": true
+ },
+ "flb_plugin_alias_get": {
+  "file": "src/flb_plugin_alias.c",
+  "046accf6": {
+   "lines": "63-113",
+   "sha256": "4ec7f59001c4f50132a47ee4a199e1fec53736df4929fb4dc0f0b06d896a32cc"
+  },
+  "66910c10": {
+   "lines": "63-113",
+   "sha256": "4ec7f59001c4f50132a47ee4a199e1fec53736df4929fb4dc0f0b06d896a32cc"
+  },
+  "identical": true
+ },
+ "prometheus__label__init": {
+  "file": "lib/cmetrics/src/external/types.pb-c.c",
+  "046accf6": {
+   "lines": "281-286",
+   "sha256": "e136ad7b6c8aa1bdb12f72b643a1669e1d296012634253c46dde1eee1747a5c8"
+  },
+  "66910c10": {
+   "lines": "281-286",
+   "sha256": "e136ad7b6c8aa1bdb12f72b643a1669e1d296012634253c46dde1eee1747a5c8"
+  },
+  "identical": true
+ },
+ "prometheus__time_series__init": {
+  "file": "lib/cmetrics/src/external/types.pb-c.c",
+  "046accf6": {
+   "lines": "236-241",
+   "sha256": "1d33c0fb50685050324bc77a6c4de565f61d6120ae86111add4d0c9821b15214"
+  },
+  "66910c10": {
+   "lines": "236-241",
+   "sha256": "1d33c0fb50685050324bc77a6c4de565f61d6120ae86111add4d0c9821b15214"
+  },
+  "identical": true
+ },
+ "prometheus__metric_metadata__init": {
+  "file": "lib/cmetrics/src/external/types.pb-c.c",
+  "046accf6": {
+   "lines": "11-16",
+   "sha256": "ab97b7b7d472124619e3292c2bf42bd0d997c32f91d42caeeaeac2d41455fca2"
+  },
+  "66910c10": {
+   "lines": "11-16",
+   "sha256": "ab97b7b7d472124619e3292c2bf42bd0d997c32f91d42caeeaeac2d41455fca2"
+  },
+  "identical": true
+ },
+ "prometheus__sample__init": {
+  "file": "lib/cmetrics/src/external/types.pb-c.c",
+  "046accf6": {
+   "lines": "56-61",
+   "sha256": "fe78b4c9ce401fc232b64f0882838b353c1e4846bf4602a1970c8aadf6ebe942"
+  },
+  "66910c10": {
+   "lines": "56-61",
+   "sha256": "fe78b4c9ce401fc232b64f0882838b353c1e4846bf4602a1970c8aadf6ebe942"
+  },
+  "identical": true
+ },
+ "prometheus__write_request__init": {
+  "file": "lib/cmetrics/src/external/remote.pb-c.c",
+  "046accf6": {
+   "lines": "11-16",
+   "sha256": "3ae80a8b4bb8488b95566de7e644d8c50eb70294080788539891544d4956b342"
+  },
+  "66910c10": {
+   "lines": "11-16",
+   "sha256": "3ae80a8b4bb8488b95566de7e644d8c50eb70294080788539891544d4956b342"
+  },
+  "identical": true
+ },
+ "prometheus__write_request__get_packed_size": {
+  "file": "lib/cmetrics/src/external/remote.pb-c.c",
+  "046accf6": {
+   "lines": "17-22",
+   "sha256": "de9e104c781e112b81f4568fe644571d268510c59e1048c609a4530db2cb93e2"
+  },
+  "66910c10": {
+   "lines": "17-22",
+   "sha256": "de9e104c781e112b81f4568fe644571d268510c59e1048c609a4530db2cb93e2"
+  },
+  "identical": true
+ },
+ "prometheus__write_request__pack": {
+  "file": "lib/cmetrics/src/external/remote.pb-c.c",
+  "046accf6": {
+   "lines": "23-29",
+   "sha256": "700c909e06bbb692c0c4442b5d7db8024dc533a5a51c4d30e2d7b00398176049"
+  },
+  "66910c10": {
+   "lines": "23-29",
+   "sha256": "700c909e06bbb692c0c4442b5d7db8024dc533a5a51c4d30e2d7b00398176049"
+  },
+  "identical": true
+ },
+ "prometheus__write_request__unpack": {
+  "file": "lib/cmetrics/src/external/remote.pb-c.c",
+  "046accf6": {
+   "lines": "37-46",
+   "sha256": "11f1fef44bf0ca0cf156bdb737928d6ea11e9eacc3f3b4e86458e3058af3e753"
+  },
+  "66910c10": {
+   "lines": "37-46",
+   "sha256": "11f1fef44bf0ca0cf156bdb737928d6ea11e9eacc3f3b4e86458e3058af3e753"
+  },
+  "identical": true
+ },
+ "prometheus__write_request__free_unpacked": {
+  "file": "lib/cmetrics/src/external/remote.pb-c.c",
+  "046accf6": {
+   "lines": "47-55",
+   "sha256": "855dd85753183ffb3123a17f8a791e53c4f48a79d71708467b85778645b75e72"
+  },
+  "66910c10": {
+   "lines": "47-55",
+   "sha256": "855dd85753183ffb3123a17f8a791e53c4f48a79d71708467b85778645b75e72"
+  },
+  "identical": true
+ }
+}

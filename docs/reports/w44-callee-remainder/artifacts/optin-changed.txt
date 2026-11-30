@@ -1,0 +1,69 @@
+lib/cmetrics/src/cmt_decode_prometheus_remote_write.c cmt_decode_prometheus_remote_write_create Unknown -> Unknown
+   - 7094 call to uncontracted function `prometheus__write_request__unpack`
+   - 7097 unresolved resource identity `write`
+   - 7105 call to uncontracted function `prometheus__write_request__free_unpacked`
+   - 7109 call to uncontracted function `prometheus__write_request__free_unpacked`
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c append_entry_to_prometheus_label_list Unknown -> Unknown
+   - 6688 call to uncontracted function `prometheus__label__init`
+   + 6688 unresolved resource identity `index`
+   + 6688 unresolved resource identity `label_list`
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c append_metric_to_timeseries Unknown -> Unknown
+   - 6981 call to uncontracted function `prometheus__sample__init`
+   - 6982 unresolved resource identity `sample`
+   - 6984 unresolved resource identity `sample`
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c cmt_encode_prometheus_remote_write_create Unknown -> Unknown
+   - 7433 call to uncontracted function `prometheus__write_request__init`
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c pack_metric_metadata Unknown -> Unsafe
+   - 6906 call to uncontracted function `prometheus__metric_metadata__init`
+   - 6908 unresolved resource identity `metadata_entry`
+   - 6911 unresolved resource identity `metadata_entry`
+   - 6914 unresolved resource identity `metadata_entry`
+   - 6917 unresolved resource identity `metadata_entry`
+   - 6920 unresolved resource identity `metadata_entry`
+   - 6931 unresolved resource identity `metadata_entry`
+   - 6940 unresolved resource identity `metadata_entry`
+   - 6949 unresolved resource identity `metadata_entry`
+   + 6923 live obligation acquired at lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:612
+   + 6932 live obligation acquired at lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:612
+   + 6941 live obligation acquired at lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:612
+   + 6950 live obligation acquired at lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:612
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c render_remote_write_context_to_sds Unknown -> Unknown
+   - 6587 call to uncontracted function `prometheus__write_request__get_packed_size`
+   - 6590 call to uncontracted function `prometheus__write_request__pack`
+lib/cmetrics/src/cmt_encode_prometheus_remote_write.c set_up_time_series_for_label_set Unknown -> Unknown
+   - 6810 call to uncontracted function `prometheus__time_series__init`
+   - 6811 unresolved resource identity `time_series_entry`
+   - 6813 unresolved resource identity `time_series_entry`
+   - 6815 unresolved resource identity `time_series_entry`
+   - 6816 unresolved resource identity `time_series_entry`
+   - 6817 unresolved resource identity `time_series_entry`
+lib/librdkafka-2.15.0/src/rdkafka_request.c unittest_idempotent_producer Unknown -> Unknown
+   - 24326 call to uncontracted function `rd_getenv` in branch condition
+lib/librdkafka-2.15.0/src/rdrand.c rd_rand_bytes Unknown -> Unknown
+   - 6102 call to uncontracted function `getentropy` in branch condition
+lib/librdkafka-2.15.0/src/rdunittest.c rd_unittest Unknown -> Unknown
+   - 20492 call to uncontracted function `rd_getenv`
+   - 20494 call to uncontracted function `rd_getenv` in branch condition
+   - 20496 call to uncontracted function `rd_getenv` in branch condition
+lib/monkey/mk_server/mk_http.c mk_http_init Unknown -> Unknown
+   - 6288 unmodeled call, aggregate or indirect access in branch condition
+   + 6288 unresolved resource identity `sr`
+lib/monkey/mk_server/mk_http.c mk_http_range_set Unknown -> Safe
+   - 5851 indirect memory access is outside the resource projection
+   - 5853 unresolved resource identity `sh`
+   - 5854 unresolved resource identity `in`
+   - 5854 unresolved resource identity `sh`
+   - 5855 unresolved resource identity `in`
+   - 5855 unresolved resource identity `sh`
+lib/monkey/mk_server/mk_kernel.c mk_kernel_version Unknown -> Unknown
+   - 5298 call to uncontracted function `uname` in branch condition
+lib/monkey/mk_server/mk_user.c mk_user_init Unknown -> Unknown
+   - 5527 call to uncontracted function `getpwnam` in branch condition
+lib/monkey/mk_server/mk_user.c mk_user_set_uidgid Unknown -> Unknown
+   - 5560 unmodeled call, aggregate or indirect access in branch condition
+lib/monkey/mk_server/mk_utils.c mk_utils_stacktrace Unknown -> Unknown
+   - 5570 call to uncontracted function `backtrace`
+src/flb_input_chunk.c flb_input_chunk_ring_buffer_collector Unknown -> Unknown
+   - 20429 call to uncontracted function `flb_ring_buffer_mark_flushed`
+src/flb_input_chunk.c#2 flb_input_chunk_ring_buffer_collector Unknown -> Unknown
+   - 20429 call to uncontracted function `flb_ring_buffer_mark_flushed`
