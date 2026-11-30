@@ -118,7 +118,59 @@ audited unit calls them.
 
 ## Parity (hard invariant 3)
 
-PARITY
+Base `49f268f62` against tip `e9ae9ae82`, each built in release mode from
+its own `git archive` tree by [`scripts/run.sh`](scripts/run.sh) (build in a
+`build` slot, each route in an `audit` slot), over the prepared Fluent Bit
+`046accf6` inputs. The commits after `e9ae9ae82` change no analysis code:
+a test fixture's spelling, rustfmt, a test count, the report, and the
+provider crate's module index. The summary is [`parity.json`](parity.json),
+with the binary digests.
+
+| route | base | tip | moved rows |
+|---|---|---|---:|
+| opt-in `current --monkey-linked` (exit 0 / 0) | 4,740 rows: Safe 1,205, Unknown 3,526, Pending 2, Unsafe 7 | the same | 0 |
+| fluent-bit-system (null and outer projections on) | **not run** | **not run** | n/a |
+| fluent-bit-system with rules 44/48 | **not run** | **not run** | n/a |
+
+The opt-in route is the custody route that runs rule 14e's body check and
+rule 38c's protocol steps.
+- Both reports carry four `14e` validations, 48
+  `descriptor-cell-protocol-broken` refusals and 24 cell-protocol premise
+  mentions.
+- With each side tree's path replaced, the two reports have the same
+  491,891 lines.
+- Every line that differs is a contract or environment identity: `digest`
+  113, `id` 82, `environment_sha256` 82, and 24 environment texts keyed by
+  those digests. There is also one evidence block, of
+  `__errno_location`'s and `strerror`'s reading premises, whose position
+  moved with those keys. The load path gained the new modules, so these
+  identities change.
+- No status, verdict or refusal changed.
+
+**Not measured: the two fluent-bit-system routes.** These are the only
+routes here that select the null property, so they are the only measured
+evidence for the `__errno_location` move and its predicted label change.
+- Both jobs per side waited in the `audit` queue at positions 9 to 10 of 11
+  for more than 50 minutes. Five `rust-suite` jobs were ahead, two of them
+  provider-workspace suites, and one held the EXCLUSIVE phase for over 70
+  minutes.
+- I stopped them at hand-back (about five hours in). Nothing was fabricated.
+- What stands for this item:
+  - the gateway's own reading:
+    `qualified_formals_errno_and_generic_selections_are_read` gives `Safe`
+    with proof `result:declared-result:__errno_location` under libc's
+    module, and not `Safe` without it;
+  - the libc bounds lock lists the declaration, so C09.4's standing puts it
+    in force on these routes.
+- The parity script's `null` comparison
+  ([`scripts/parity.py`](scripts/parity.py)) maps the one label and
+  compares every null line. It is ready for that run:
+  `sh scripts/run.sh base|tip TAR` and then `parity.py`.
+- Hard invariant 3 asks for that run before `is_errno_location`'s deletion
+  lands.
+
+The pinned `quirin-audit measure --declared` routes cannot run on this
+host. None was attempted, and nothing is recorded for them.
 
 ## Byte writers: reconciled, not moved
 
@@ -145,7 +197,53 @@ follow-up is amended to say this; nothing was moved.
 
 ## Gate
 
-GATE
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 49f268f62
+--out private/gate` (full mode: the diff reaches qcore-c-gateway and
+providers). Logs are in `private/gate/`. I stopped the gate at hand-back,
+while its provider workspace test step was still queued.
+
+- **Submodules, both reevaluation probes, clippy:** exit 0.
+- **fmt:** exit 1, on this card's new code. Fixed by `de95a8863`, and
+  `cargo fmt --all -- --check` exits 0.
+- **Rust suite:** exit 101. 731 units, one failure, which was this card's:
+  `qcore-contract::test::bounds_contract`
+  `the_reserved_spellings_are_unused_by_tracked_contracts` counts the
+  tracked bounds modules, and the card added `libc/null_deref.qv`. Fixed in
+  `3a336a086`, and that test binary passes (6/6).
+- **Lean:** exit 0, 557 audits.
+- **Python suite:** 834 tests, one failure: `test_report_hygiene`'s stale
+  `docs/reports/INDEX.md` for this card's new report directory. Regenerated
+  by `scripts/build_docs_index.py` in `2150ff34e`, and the test module
+  passes.
+- **Provider gate:**
+  - package build, verify and verify-all (5 packages): exit 0.
+  - The provider workspace `cargo test` was **not run by the gate** (queued
+    behind other cards' suites).
+  - Run directly instead, each exit 0: `cargo fmt --manifest-path
+    providers/Cargo.toml --all -- --check`; `cargo test ... -p
+    quirin-provider-libc -p qcore-provider-librdkafka --locked --offline`
+    (6 passed); `cargo clippy` of the same two with `-D warnings`;
+    `providers/contracts.py check`.
+  - The first direct test run failed
+    `index_is_exactly_the_contract_tree`: `libc/descriptor_close.qv` was
+    out of order in `CONTRACTS`. Fixed in `a5cbcfe95`.
+
+**Targeted runs during the work**, each passing:
+- qcore-contract: `literal_facts` unit tests (3), `contract_views` (16) and
+  `result_set_contract` (7);
+- qcore-c-gateway: lib tests `constructed_state` and `descriptor_closers`
+  (9), and `null_safety_property`, `cell_protocol_close_actual`,
+  `descriptor_cell_protocols` and `op_constructor_declarations`;
+- `scripts.tests.test_contract_corpus` (9).
+
+**Other checks.**
+- The LLP64 fixture scan over the changed test files exits 0 (0 counted).
+  The touched `null_safety_property.rs` fixture had plain `unsigned long`
+  size parameters, now `__SIZE_TYPE__` (`ac5d5adb4`).
+- `check_report_hygiene.py` passes.
+- `apply_amendments.py --check --profiles-base 49f268f62` exits 0.
+- `gen_rule_docs.py` and `gen_lean_roots.py` were rerun and their output
+  committed.
 
 ## Hook points (files likely to conflict)
 

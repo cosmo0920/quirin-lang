@@ -1,0 +1,32 @@
+{
+ "schema": "rscm3-parity/1",
+ "base": "49f268f62",
+ "tip": "e9ae9ae82 (git archive; later commits change no analysis code)",
+ "binaries": {
+  "base": "2f74b1ad532b21846e7d22b81662402aded677f72667cbdc3cf97e8064321822",
+  "tip": "acac513f50989de6ca2bf911a76344d8647e73b8649c351f32bf7eb42ba9e915"
+ },
+ "opt_in_current": {
+  "rows_base": 4740,
+  "rows_tip": 4740,
+  "totals_base": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "totals_tip": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "moved": [],
+  "exit_base": "0",
+  "exit_tip": "0",
+  "report_sha256_base": "05328030976c6d11f7161731b60ea502378a601a2f4c5f0073c70c6c1cd22484",
+  "report_sha256_tip": "99511877c6bd4d9e0e0cf20b082dde4c35194656bd5a1eff3cbac909a88d7c04"
+ },
+ "fluent_bit_system": "not run: queued in an audit slot behind five rust-suite jobs (two provider-workspace suites) for over 50 minutes and stopped at hand-back",
+ "fluent_bit_system_loops": "not run: as above"
+}
