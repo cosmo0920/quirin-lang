@@ -50,7 +50,9 @@
 //!
 //! The body check of rule 14e ([`result_state_validates`]) reads the
 //! constructor's own Clang body: one local is returned on every `return`, is
-//! assigned once from a zeroing allocator (`calloc`, `rd_calloc`), is used
+//! assigned once from a declared zeroing allocator (`calloc` in
+//! quirin-provider-libc, `rd_calloc` in qcore-provider-librdkafka, each a
+//! `result_zero_filled == 1` literal fact), is used
 //! only as the base of member stores, the return and inside `sizeof`, and no
 //! store reaches an `absent` member; a stated discriminant is stored exactly
 //! once, from its parameter (with its flags).
@@ -61,13 +63,47 @@ use qcore_schemas::constructed_state::{ConstructedState, MemberValue, Rewrite};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use qcore_contract::literal_facts::{DeclaredCallees, ZERO_FILLED_RESULT};
+
 use crate::arm_release_check::fold_with;
 use crate::callback_member_closure::{MemberFacts, direct_callee, null_constant};
 use crate::typed_c_ast::{children, kind};
 
-/// The zeroing allocators rule 14e reads a fresh object from (`rd_calloc`
-/// is `calloc` and an assertion, `rd.h`).
-pub const ZEROING_ALLOCATORS: [&str; 2] = ["calloc", "rd_calloc"];
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (rule 14e as amended):
+/// quirin-provider-libc's zero-filled allocator declaration (`calloc`,
+/// `result_zero_filled == 1`). The module is the provider's reviewed text;
+/// its digest is checked against that crate's `contract-inventory.lock` by
+/// the tests.
+pub const LIBC_ZERO_FILLED: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/zero_filled.qv");
+
+/// The logical path of [`LIBC_ZERO_FILLED`] in quirin-provider-libc.
+pub const LIBC_ZERO_FILLED_MODULE: &str = "libc/zero_filled.qv";
+
+/// qcore-provider-librdkafka's zero-filled allocator declaration
+/// (`rd_calloc`, `calloc` and an assertion, `rd.h`).
+pub const LIBRDKAFKA_ZERO_FILLED: &str = include_str!(
+    "../../../providers/qcore-provider-librdkafka/contracts/librdkafka/zero_filled.qv"
+);
+
+/// The logical path of [`LIBRDKAFKA_ZERO_FILLED`] in
+/// qcore-provider-librdkafka.
+pub const LIBRDKAFKA_ZERO_FILLED_MODULE: &str = "librdkafka/zero_filled.qv";
+
+/// The zeroing allocators rule 14e reads a fresh object from: the two
+/// providers' declarations bound together (`qcore_contract::literal_facts`,
+/// `QCore.LiteralFactBinding`), total or refused. A refused binding admits
+/// no allocator, so every `#absent` state the body check reads is withdrawn.
+#[must_use]
+pub fn zeroing_allocators() -> &'static DeclaredCallees {
+    static DECLARED: std::sync::OnceLock<DeclaredCallees> = std::sync::OnceLock::new();
+    DECLARED.get_or_init(|| {
+        DeclaredCallees::from_modules(
+            ZERO_FILLED_RESULT,
+            &[LIBC_ZERO_FILLED, LIBRDKAFKA_ZERO_FILLED],
+        )
+    })
+}
 
 /// The calls that write a whole object (copies and fills).
 const WHOLE_WRITERS: [&str; 11] = [
@@ -841,6 +877,21 @@ pub fn result_state_validates(
     state: &ConstructedState,
     enumerators: &BTreeMap<String, i64>,
 ) -> Result<(), String> {
+    result_state_validates_with(function, state, enumerators, zeroing_allocators())
+}
+
+/// [`result_state_validates`] over a given binding of the zeroing
+/// allocators (production passes [`zeroing_allocators`]).
+///
+/// # Errors
+///
+/// Why the body does not validate it.
+pub fn result_state_validates_with(
+    function: &Value,
+    state: &ConstructedState,
+    enumerators: &BTreeMap<String, i64>,
+    allocators: &DeclaredCallees,
+) -> Result<(), String> {
     let parameters = children(function)
         .iter()
         .filter(|child| kind(child) == "ParmVarDecl")
@@ -872,13 +923,19 @@ pub fn result_state_validates(
         Some(Some(callees))
             if assignments == 1
                 && callees.len() == 1
-                && callees
-                    .iter()
-                    .all(|callee| ZEROING_ALLOCATORS.contains(&callee.as_str())) => {}
+                && callees.iter().all(|callee| allocators.admits(callee)) => {}
         _ => {
+            let declared = match allocators.refusal() {
+                Some(refusal) => format!("none bound: {refusal}"),
+                None => allocators
+                    .callees()
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            };
             return Err(format!(
-                "the result is not assigned once from a zeroing allocator ({})",
-                ZEROING_ALLOCATORS.join(", ")
+                "the result is not assigned once from a zeroing allocator ({declared})"
             ));
         }
     }
@@ -1235,5 +1292,82 @@ mod tests {
         // No store of the discriminant.
         let bad = constructor(&[local, set, ret]);
         assert!(result_state_validates(&bad, &state(), &BTreeMap::new()).is_err());
+    }
+
+    /// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (parity): the two
+    /// providers' declarations bind exactly the former Rust table
+    /// `ZEROING_ALLOCATORS` (`calloc`, `rd_calloc`, base 49f268f62).
+    #[test]
+    fn the_declared_allocators_are_the_former_table() {
+        let allocators = zeroing_allocators();
+        assert_eq!(allocators.refusal(), None);
+        assert_eq!(
+            allocators.callees().iter().map(String::as_str).collect::<Vec<_>>(),
+            ["calloc", "rd_calloc"]
+        );
+        assert!(!allocators.admits("malloc"));
+        assert!(!allocators.admits("rd_malloc"));
+    }
+
+    /// The gateway reads each provider's reviewed text: its digest is the one
+    /// the owning crate's `contract-inventory.lock` records.
+    #[test]
+    fn the_zero_filled_modules_are_the_locked_ones() {
+        for (lock, krate, module, text) in [
+            (
+                include_str!("../../../providers/quirin-provider-libc/contract-inventory.lock"),
+                "quirin-provider-libc",
+                LIBC_ZERO_FILLED_MODULE,
+                LIBC_ZERO_FILLED,
+            ),
+            (
+                include_str!(
+                    "../../../providers/qcore-provider-librdkafka/contract-inventory.lock"
+                ),
+                "qcore-provider-librdkafka",
+                LIBRDKAFKA_ZERO_FILLED_MODULE,
+                LIBRDKAFKA_ZERO_FILLED,
+            ),
+        ] {
+            let lock: Value = serde_json::from_str(lock).unwrap();
+            assert_eq!(lock["crate"], krate);
+            assert_eq!(
+                lock["files"][module]["sha256"].as_str(),
+                Some(qcore_schemas::digest::sha256_hex(text.as_bytes()).as_str()),
+                "{module}"
+            );
+        }
+    }
+
+    /// A refused binding admits no allocator: the body that validates under
+    /// the providers' declarations no longer does (the state is withdrawn).
+    #[test]
+    fn a_refused_binding_validates_no_absent_state() {
+        let local = r#"{"kind":"DeclStmt","inner":[{"kind":"VarDecl","id":"v","type":{"qualType":"op_t *"}}]}"#.to_owned();
+        let result = decl_ref("v", "VarDecl");
+        let set = assign(&result, &call("calloc"));
+        let store_type = assign(&arrow(&result, "type"), &decl_ref("p1", "ParmVarDecl"));
+        let ret = format!(r#"{{"kind":"ReturnStmt","inner":[{result}]}}"#);
+        let good = constructor(&[local, set, store_type, ret]);
+        assert_eq!(
+            result_state_validates(&good, &state(), &BTreeMap::new()),
+            Ok(())
+        );
+        let refused = DeclaredCallees::from_modules(
+            ZERO_FILLED_RESULT,
+            &[LIBC_ZERO_FILLED, LIBC_ZERO_FILLED],
+        );
+        assert_eq!(refused.refusal(), Some("literal-fact-duplicate"));
+        let checked =
+            result_state_validates_with(&good, &state(), &BTreeMap::new(), &refused);
+        assert!(
+            checked
+                .as_ref()
+                .is_err_and(|why| why.contains("literal-fact-duplicate")),
+            "{checked:?}"
+        );
+        // libc's module alone admits `calloc` but not `rd_calloc`.
+        let libc = DeclaredCallees::from_modules(ZERO_FILLED_RESULT, &[LIBC_ZERO_FILLED]);
+        assert!(libc.admits("calloc") && !libc.admits("rd_calloc"));
     }
 }

@@ -1637,6 +1637,17 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         assumed_premises: &[],
         finding: None,
     },
+    // Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (rule 14u, C09.4): the
+    // `errno` accessor's flexible non-null result beside its resource-v1
+    // declaration, which it leaves exactly as it is.
+    RegisteredRelation {
+        function: "__errno_location",
+        detailed: "libc/null_deref.qv",
+        view: "libc/errno.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
     // ChunkIO error reset: the generic configured frame policy and the
     // retained Chunk-flavour policy.
     RegisteredRelation {

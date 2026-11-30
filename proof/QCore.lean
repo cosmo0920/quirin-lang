@@ -210,6 +210,7 @@ import QCore.FieldLinkJoin
 import QCore.FileClose
 import QCore.FilesystemChunkClose
 import QCore.FixedScalarQuery
+import QCore.FlexibleNonnullResult
 import QCore.FloatPayloads
 import QCore.FloatTypes
 import QCore.Flow
@@ -274,6 +275,7 @@ import QCore.ListLookup
 import QCore.ListUnlink
 import QCore.LiteralArgumentPremise
 import QCore.LiteralDecayReadings
+import QCore.LiteralFactBinding
 import QCore.LiteralTailActual
 import QCore.LocalCondition
 import QCore.LocalSourceBindings

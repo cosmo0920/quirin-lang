@@ -100,9 +100,11 @@ fn every_registered_relation_holds_on_the_corpus() {
     // FB-RETRY-LIFECYCLE-CONTRACTS +1 (`flb_output_name`'s resource-v1
     // declaration beside its null-deref check); OTEL-PROTO-NULL-CONDITIONAL-READING
     // +4 (the four OpenTelemetry unpacks' `wellformed_result` beside their
-    // custody declarations).
-    assert_eq!(report.census.len(), 30);
-    assert_eq!(report.relations.len(), 32);
+    // custody declarations); RUST-SIDE-CONTRACT-MIGRATION phase 3 +1
+    // (`__errno_location`'s flexible non-null result beside its custody
+    // declaration).
+    assert_eq!(report.census.len(), 31);
+    assert_eq!(report.relations.len(), 33);
     let kinds: BTreeMap<&str, usize> =
         report
             .relations
@@ -115,7 +117,7 @@ fn every_registered_relation_holds_on_the_corpus() {
         kinds,
         BTreeMap::from([
             ("lifecycle_profiles", 2),
-            ("null_deref_beside", 19),
+            ("null_deref_beside", 20),
             ("projection", 5),
             ("renamed_equivalent", 1),
             ("source_shape", 5),

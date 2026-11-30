@@ -60,6 +60,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         "libc/dirent.qv",
         include_str!("../contracts/libc/dirent.qv"),
     ),
+    (
+        "libc/descriptor_close.qv",
+        include_str!("../contracts/libc/descriptor_close.qv"),
+    ),
     ("libc/dlfcn.qv", include_str!("../contracts/libc/dlfcn.qv")),
     ("libc/errno.qv", include_str!("../contracts/libc/errno.qv")),
     (
@@ -70,6 +74,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "libc/memory.qv",
         include_str!("../contracts/libc/memory.qv"),
+    ),
+    (
+        "libc/null_deref.qv",
+        include_str!("../contracts/libc/null_deref.qv"),
     ),
     (
         "libc/process.qv",
@@ -113,6 +121,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "libc/unistd.qv",
         include_str!("../contracts/libc/unistd.qv"),
+    ),
+    (
+        "libc/zero_filled.qv",
+        include_str!("../contracts/libc/zero_filled.qv"),
     ),
 ];
 

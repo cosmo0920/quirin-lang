@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+module contract;
+// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (user decision of 2026-11-29:
+// production crates carry no built-in contract about a C callee; rule 10j:
+// a library's facts are owned by its provider crate). librdkafka's allocator
+// whose result is zero-filled, read by gateway rule 14e's body check of a
+// stated `#absent` member beside quirin-provider-libc's `libc/zero_filled.qv`
+// (`calloc`). Until this card the gateway held it in a Rust table
+// (`constructed_state::ZEROING_ALLOCATORS`).
+//
+// TRUSTED ASSUMPTION about librdkafka (trust boundary 28), read at Fluent Bit
+// 046accf6, lib/librdkafka-2.15.0/src/rd.h lines 139-143:
+//
+//   static RD_INLINE RD_UNUSED void *rd_calloc(size_t num, size_t sz) {
+//           void *p = calloc(num, sz);
+//           rd_assert(p);
+//           return p;
+//   }
+//
+// so its result is `calloc`'s (C11 7.22.3.2: all bits zero). The body is a
+// `static inline` header definition, so this is an unchecked premise on the
+// header text (rule 10j), as the Rust table's entry was; the module is not
+// pinned to a source identity. `result_zero_filled == 1` states: a non-null
+// result points to a fresh object every byte of which is zero.
+//
+// This is a literal-fact module (the fact grammar G06), not a resource
+// declaration: the resource, bounds and outer loaders refuse it, so it is in
+// no view and not pinned in `contracts.lock`. Its digest is recorded in this
+// crate's `contract-inventory.lock`, and the gateway's copy is checked
+// against it. The reader (`qcore_contract::literal_facts`, shape
+// `ZERO_FILLED_RESULT`) binds it with libc's module, total or refused.
+//
+// NOT CLAIMED: custody, the result's nullness (`rd_assert` may be compiled
+// out), or anything about `errno`.
+extern fn zero_filled_rd_calloc() -> unit
+contract { ensures normal callee == "rd_calloc"; ensures normal result_zero_filled == 1; };

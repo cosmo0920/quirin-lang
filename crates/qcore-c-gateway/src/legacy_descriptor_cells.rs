@@ -1955,12 +1955,32 @@ pub(crate) fn test_step(
 }
 
 /// A statement rule 38c reads: `r->PATH = V` (a store to the guard or a
-/// cell; `V` any expression) or `close(r->CELL)` for a one-segment cell.
+/// cell; `V` any expression) or `F(r->CELL)` for a one-segment cell, `F` a
+/// declared closer (card RUST-SIDE-CONTRACT-MIGRATION phase 3:
+/// quirin-provider-libc's `libc/descriptor_close.qv`, `close`).
 pub(crate) fn statement_step(
     statement: &[&str],
     record_of: &dyn Fn(&str) -> Option<String>,
     formal: &dyn Fn(&str) -> bool,
     specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+) -> Option<ProtocolStep> {
+    statement_step_with(
+        statement,
+        record_of,
+        formal,
+        specs,
+        crate::descriptor_closers::declared(),
+    )
+}
+
+/// [`statement_step`] over a given binding of the declared closers (a
+/// refused binding admits none, so no call is read as a close).
+pub(crate) fn statement_step_with(
+    statement: &[&str],
+    record_of: &dyn Fn(&str) -> Option<String>,
+    formal: &dyn Fn(&str) -> bool,
+    specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+    closers: &qcore_contract::literal_facts::DeclaredCallees,
 ) -> Option<ProtocolStep> {
     if specs.is_empty() {
         return None;
@@ -1970,7 +1990,7 @@ pub(crate) fn statement_step(
         words.pop();
     }
     if let [callee, open, inner @ .., close] = words.as_slice()
-        && callee == "close"
+        && closers.admits(callee)
         && open == "("
         && close == ")"
         && let Some((root, path)) = member_place(inner)

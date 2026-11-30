@@ -39,6 +39,9 @@ mod contract_corpus;
 /// `monkey/wait_source_policy.qv`, textually identical) was removed from
 /// the timeout policy by this card, so it is absent; restoring it fails here.
 const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
+    // Card RUST-SIDE-CONTRACT-MIGRATION phase 3: the `errno` accessor's
+    // flexible non-null result (no custody) beside its resource-v1 declaration.
+    ("__errno_location", &["libc/errno.qv", "libc/null_deref.qv"]),
     (
         "_mk_event_loop_create",
         &["monkey/wait_source_policy.qv", "monkey/wrapper_paths.qv"],
@@ -256,10 +259,11 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
     // `flb_output_name`'s resource-v1 declaration: twenty-six functions,
     // twenty-eight pairs; OTEL-PROTO-NULL-CONDITIONAL-READING the four
     // OpenTelemetry unpacks' `wellformed_result`: thirty functions,
-    // thirty-two pairs).
-    assert_eq!(census_pairs(&report.census).len(), 32);
-    assert_eq!(REGISTERED_RELATIONS.len(), 32);
-    assert_eq!(report.relations.len(), 32);
+    // thirty-two pairs; RUST-SIDE-CONTRACT-MIGRATION phase 3 `__errno_location`'s
+    // flexible non-null result: thirty-one functions, thirty-three pairs).
+    assert_eq!(census_pairs(&report.census).len(), 33);
+    assert_eq!(REGISTERED_RELATIONS.len(), 33);
+    assert_eq!(report.relations.len(), 33);
 }
 
 /// The library's own corpus reader and this test's discovery agree module for

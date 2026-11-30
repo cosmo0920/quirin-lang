@@ -211,3 +211,71 @@ fn the_universe_is_the_declared_result_type() {
     ));
     assert!(error.contains("result-set-outside-type"), "{error}");
 }
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (C09.4 as amended): the flexible
+/// marker also stands on one `nonnull_result()` alone, quirin-provider-libc's
+/// `__errno_location`; beside any other clause it refuses.
+#[test]
+fn a_flexible_nonnull_result_stands_alone() {
+    use qcore_contract::bounds_contract::{
+        FLEXIBLE_SCOPE_VECTORS, FlexibleScopeClause, flexible_scope_admits,
+    };
+    const LIBC_NULL: &str =
+        include_str!("../../../providers/quirin-provider-libc/contracts/libc/null_deref.qv");
+    let contracts = load_bounds_contract_sources(&BTreeMap::from([(
+        "null_deref.qv".to_owned(),
+        LIBC_NULL.to_owned(),
+    )]))
+    .expect("libc/null_deref.qv loads");
+    let errno = contracts.contract("__errno_location").expect("declared");
+    assert!(errno.flexible);
+    assert!(!errno.held());
+    assert!(matches!(
+        errno.clauses.as_slice(),
+        [entry] if entry.clause == BoundsClause::NonnullResult
+    ));
+    let pointer = |clauses: &str| {
+        format!(
+            "module contract;\nextern fn g() -> ptr<mut, u8>\ncontract {{\n    requires bounds_contract_v1;\n    requires bounds_revision(flexible);\n{clauses}}};\n"
+        )
+    };
+    assert!(load_bounds_contract_sources(&one(&pointer("    ensures normal nonnull_result();\n"))).is_ok());
+    for clauses in [
+        "    ensures normal nonnull_result();\n    ensures normal wellformed_result();\n",
+        "    ensures normal wellformed_result();\n",
+        "",
+    ] {
+        let error = error_of(&pointer(clauses));
+        assert!(error.contains("bounds-revision-flexible-scope"), "{clauses}: {error}");
+    }
+    // The vectors, and Lean's `scopeVectors` line for line.
+    let clause = |name: &str| match name {
+        "set" => FlexibleScopeClause::ResultSet,
+        "written" => FlexibleScopeClause::WrittenSet,
+        "nonnull" => FlexibleScopeClause::NonnullResult,
+        _ => FlexibleScopeClause::Other,
+    };
+    for (name, clauses, admitted) in FLEXIBLE_SCOPE_VECTORS {
+        let clauses = clauses.iter().map(|c| clause(c)).collect::<Vec<_>>();
+        assert_eq!(flexible_scope_admits(&clauses), *admitted, "{name}");
+    }
+    let rendered = FLEXIBLE_SCOPE_VECTORS
+        .iter()
+        .map(|(name, clauses, admitted)| {
+            let clauses = clauses
+                .iter()
+                .map(|c| format!("\"{c}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("(\"{name}\", [{clauses}], {admitted})")
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let lean = include_str!("../../../proof/QCore/FlexibleNonnullResult.lean");
+    assert!(
+        lean.contains(&format!(
+            "def scopeVectors : List (String × List String × Bool) := [{rendered}]"
+        )),
+        "{rendered}"
+    );
+}
