@@ -243,7 +243,22 @@ naming only the three entries already not in force at base
 `flb_tail_file_remove`); `pin --verify-contracts` and `contracts.py check`
 exit 0. No identity is recorded at 66910c10.
 
-## 7. Follow-ups
+## 7. Gate
+
+`python3 scripts/gate_scope.py --base 0da0e95c9` through the toolchain
+environment, at head `6bc834869` (private log `private/gate2/gate.json`):
+submodules, fmt, clippy (seven), the Rust suite (297 units, 5,308 passed,
+0 failed, 11 ignored), both re-evaluation probes, the provider package
+build and verifies, the provider tests (188 passed, 0 failed), provider fmt
+and clippy all exit 0. The Python suite exits 1 on one test,
+`CommittedMatrixIsSelfConsistent.test_each_derived_dimension_matches_the_section_it_counts`
+(`dimensions.named_followups` 1,166 against 1,168 entries), which fails the
+same way on the base tree; this card adds no entry. `check_lean_audits.py`:
+552 audits pass (no Lean change). The first gate run, on `f12bced67`, failed
+the two targets §3 records under `fgets` and LIBC-GAP's index test; both are
+fixed in `6d9f9e63f`. LLP64 scan over the touched test files: exit 0.
+
+## 8. Follow-ups
 
 * W44-CALLEE-NO-CORPUS-BODY (amended): the new figures, the classes and
   where each remaining group is owned.
