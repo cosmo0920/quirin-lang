@@ -72,6 +72,8 @@ pub mod destination_suffix_census;
 pub mod ffi_layout;
 // Card FB-BACKLOG-ACCOUNTING (rule 92): checked saturating ledger transitions.
 pub mod ledger_transition;
+// Card FB-LEDGER-LOOP-SITES (rule 92): a ledger update inside a list iteration.
+pub mod ledger_loop;
 // Card W48-QRLIB-LINKAGE: the exported symbol table of a C-ABI artifact on
 // every platform, and the generated `.qrlib` manifest.
 pub mod linkage;

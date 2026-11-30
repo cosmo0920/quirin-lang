@@ -723,6 +723,10 @@ fn decision_vectors() {
 #[path = "ledger_log_order.rs"]
 mod log_order;
 
+/// Card FB-LEDGER-LOOP-SITES: the storage backlog's list iteration.
+#[path = "ledger_loop_sites.rs"]
+mod loop_sites;
+
 // ---------------------------------------------------------------------------
 // FB-LEDGER-MEM-BUF-LIMIT-BOUND: the pause/resume shapes of `mem_buf_limit`.
 // ---------------------------------------------------------------------------
