@@ -49,6 +49,10 @@ use text::normalize_newlines;
 #[path = "cfl_mpack_external_declarations/w44_callee_no_corpus_body.rs"]
 mod w44_callee_no_corpus_body;
 
+/// Card W44-CALLEE-REMAINDER's controls (a module of this target).
+#[path = "cfl_mpack_external_declarations/w44_callee_remainder.rs"]
+mod w44_callee_remainder;
+
 const LIBC_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
 const MPACK_WRITER: &str =

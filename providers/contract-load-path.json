@@ -89,6 +89,7 @@
         "cmetrics/mpack_utils.qv",
         "cmetrics/null_deref.qv",
         "cmetrics/opts_lifetime.qv",
+        "cmetrics/prometheus_remote_write.qv",
         "cmetrics/typed_setters.qv"
       ],
       "published": {},
@@ -97,7 +98,8 @@
         "cmetrics/logging.qv",
         "cmetrics/metric_values.qv",
         "cmetrics/mpack_string_out.qv",
-        "cmetrics/mpack_utils.qv"
+        "cmetrics/mpack_utils.qv",
+        "cmetrics/prometheus_remote_write.qv"
       ],
       "bounds_view": [
         "cmetrics/null_deref.qv"

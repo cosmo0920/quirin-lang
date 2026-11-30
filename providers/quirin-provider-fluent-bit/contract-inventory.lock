@@ -1203,8 +1203,8 @@
       "sha256": "34dd56381d51f5a43eb87d0a2a5053f2f26181e3cccfe5756afedbfcc7294823"
     },
     "fluent_bit/scalar_helpers.qv": {
-      "clause_count": 28,
-      "declaration_count": 8,
+      "clause_count": 55,
+      "declaration_count": 16,
       "declarations": [
         {
           "clauses": 3,
@@ -1297,13 +1297,104 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_ring_buffer_mark_flushed",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_router_chunk_context_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_net_ctx_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_net_setup_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_tls_set_verify_hostname",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_pack_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_server_property_is_allowed",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_plugin_alias_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8200730f681b9458c972d1e19f3d4ea148c31b2b78bbd76773291d194fcfd81e"
+      "sha256": "b83a968d31d4bbc350e065437025fcde7ba14de82032bcbe3bb7f36ee33254a4"
     },
     "fluent_bit/sds_lifetime.qv": {
       "clause_count": 61,

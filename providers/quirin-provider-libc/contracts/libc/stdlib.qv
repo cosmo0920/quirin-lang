@@ -405,3 +405,64 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-REMAINDER: `labs`, `getenv` and `backtrace`
+//
+// TRUSTED ASSUMPTIONS about the C library (trust boundary 28); no libc body
+// is analysed or exists in the audited tree. Ranked by the card's re-count
+// of `call to uncontracted function` leaves whose callee has no body in any
+// analysed unit (opt-in `current` and the fluent-bit-system route at Fluent
+// Bit 046accf6, with W44-CALLEE-NO-CORPUS-BODY's declarations merged). Read
+// from the audited host's prototypes (`/usr/include/stdlib.h:1009` and
+// `:795`, `/usr/include/execinfo.h:27`):
+//
+//   extern long int labs (long int __x) __THROW __attribute__ ((__const__)) __wur;
+//   extern char *getenv (const char *__name) __THROW __nonnull ((1)) __wur;
+//   extern int backtrace (void **__array, int __size) __nonnull ((1));
+//
+// * `labs` returns the absolute value of a scalar (C11 7.22.6.1); `long` is
+//   `i64` under LP64, `strtol`'s reading above.
+// * `getenv` searches the environment for `__name` and returns a pointer to
+//   the matching value string or NULL (C11 7.22.4.6: "a pointer to a string
+//   associated with the matched list member. The string pointed to shall not
+//   be modified by the program"). The string belongs to the environment, not
+//   to the caller, and lies inside no argument: the caller acquires no
+//   obligation, so the result is `resource_return_none()`, the precedent
+//   `strerror` (`libc/errno.qv`) and `gai_strerror` (`libc/socket.qv`) set
+//   for a pointer result with no custody. `__name` is only read.
+// * `backtrace` (glibc `<execinfo.h>`) writes at most `__size` return
+//   addresses into the caller's array and returns how many it wrote; the
+//   array is written, not retained, and nothing is allocated for the caller
+//   (`backtrace_symbols`, which allocates, is not declared).
+//
+// So every parameter is `resource_borrowed`. Measured sites: `labs` in
+// `src/flb_scheduler.c`'s `schedule_request_promote`; `getenv` in
+// `src/flb_config.c`, `src/flb_env.c`, `src/flb_engine.c` and
+// `src/flb_supervisor.c`; `backtrace` in Monkey's `mk_utils_stacktrace`.
+// NOT stated: the environment's lifetime past `setenv`/`putenv`, thread
+// safety, `labs(LONG_MIN)`, or the addresses `backtrace` writes.
+
+extern fn labs(x: i64) -> i64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};
+
+extern fn getenv(name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn backtrace(array: ptr<mut, ptr<mut, u8>>, size: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

@@ -50,6 +50,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "backtrace",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "cd9017ff3986d1ae689b974d0e15d6bc3311cd321ac057dccd09b16da846fd5f",
+      "pinned_at": "2026-11-30T04:15:59Z"
+    },
+    {
       "function": "bsearch",
       "module": "libc/stdlib.qv",
       "contract_sha256": "40a9943df59c7738a05946b10badb102cea040c2e3473b9ff0f02bebb695becd",
@@ -254,6 +260,18 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "getentropy",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "ceb338e323f7392b6ef1875fc4b25ba0d0945b8f047dae39a1e5ab0b4e11c5a6",
+      "pinned_at": "2026-11-30T04:15:59Z"
+    },
+    {
+      "function": "getenv",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "2ad4d7266e10e2e49064eefe38333d96835541e5faf7b7bf0fc196aec13f26b3",
+      "pinned_at": "2026-11-30T04:15:59Z"
+    },
+    {
       "function": "geteuid",
       "module": "libc/unistd.qv",
       "contract_sha256": "3ec3db5c3669294e63dae8d2212b171b20d5ee1a419a4c400e98447a018398df",
@@ -276,6 +294,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "886a32d461d5b3175a62eeeb65f827ca8b6aca7d4ea0bc0761ac2ddb88a90484",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "getpwnam",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "71cd9376f40e0d0f6f342537b5e284214a74d8cece9b927da4c9ec13e00ddf67",
+      "pinned_at": "2026-11-30T04:15:59Z"
     },
     {
       "function": "getpwnam_r",
@@ -324,6 +348,12 @@
       "module": "libc/unistd.qv",
       "contract_sha256": "33a2395d7f06a89738bbde85e1036d4d6788e8c8019b9d72915f2b6020ccf811",
       "pinned_at": "2026-11-29T21:57:50Z"
+    },
+    {
+      "function": "labs",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "d4f93fe55054159199273495165926c669081befe8e5327940c6c2326db51b97",
+      "pinned_at": "2026-11-30T04:15:59Z"
     },
     {
       "function": "listen",
@@ -996,6 +1026,12 @@
       "module": "libc/sys_stat.qv",
       "contract_sha256": "7e9d554cab7a91be641a8f9857cd836bec082ccccf2668fa01bd730621754f00",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "uname",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "b2b2c7b9f8421d49da26e31ae0e1d779d5e9d415d9933eaafd1f71fc8c99317c",
+      "pinned_at": "2026-11-30T04:15:59Z"
     },
     {
       "function": "unlink",
