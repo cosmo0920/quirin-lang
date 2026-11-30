@@ -1,0 +1,202 @@
+{
+ "byte_writers": {
+  "builtins": [
+   "__builtin___memcpy_chk",
+   "__builtin___memmove_chk",
+   "__builtin___memset_chk",
+   "__builtin_memcpy",
+   "__builtin_memmove",
+   "__builtin_memset"
+  ],
+  "groups": {
+   "A:errno-location-nonnull": 1,
+   "B:byte-writer": 56,
+   "B:descriptor-close": 1,
+   "B:zero-filled-allocation": 2
+  },
+  "in_every_list": [
+   "memcpy"
+  ],
+  "libc_names": [
+   "bcopy",
+   "bzero",
+   "explicit_bzero",
+   "fread",
+   "memccpy",
+   "memcpy",
+   "memmove",
+   "memset",
+   "read",
+   "recv",
+   "strcpy",
+   "strncpy"
+  ],
+  "lists": {
+   "callback_member_closure.rs": [
+    "__builtin___memcpy_chk",
+    "__builtin___memset_chk",
+    "__builtin_memcpy",
+    "__builtin_memmove",
+    "__builtin_memset",
+    "bcopy",
+    "bzero",
+    "explicit_bzero",
+    "memcpy",
+    "memmove",
+    "memset"
+   ],
+   "condvar_census.rs": [
+    "memcpy"
+   ],
+   "condvar_census/stop_paths.rs": [
+    "memcpy",
+    "memmove",
+    "memset"
+   ],
+   "constructed_state.rs": [
+    "__builtin___memcpy_chk",
+    "__builtin___memset_chk",
+    "__builtin_memcpy",
+    "__builtin_memmove",
+    "__builtin_memset",
+    "bcopy",
+    "bzero",
+    "explicit_bzero",
+    "memcpy",
+    "memmove",
+    "memset"
+   ],
+   "loop_owner_premises_instance.rs": [
+    "__builtin___memcpy_chk",
+    "__builtin___memmove_chk",
+    "__builtin___memset_chk",
+    "__builtin_memcpy",
+    "__builtin_memmove",
+    "__builtin_memset",
+    "bzero",
+    "explicit_bzero",
+    "fread",
+    "memccpy",
+    "memcpy",
+    "memmove",
+    "memset",
+    "read",
+    "recv",
+    "strcpy",
+    "strncpy"
+   ],
+   "null_deref/scope.rs": [
+    "__builtin___memcpy_chk",
+    "__builtin___memmove_chk",
+    "__builtin___memset_chk",
+    "__builtin_memcpy",
+    "__builtin_memmove",
+    "__builtin_memset",
+    "bzero",
+    "explicit_bzero",
+    "memcpy",
+    "memmove",
+    "memset"
+   ],
+   "thread_entry_census.rs": [
+    "memcpy"
+   ]
+  },
+  "union": [
+   "__builtin___memcpy_chk",
+   "__builtin___memmove_chk",
+   "__builtin___memset_chk",
+   "__builtin_memcpy",
+   "__builtin_memmove",
+   "__builtin_memset",
+   "bcopy",
+   "bzero",
+   "explicit_bzero",
+   "fread",
+   "memccpy",
+   "memcpy",
+   "memmove",
+   "memset",
+   "read",
+   "recv",
+   "strcpy",
+   "strncpy"
+  ]
+ },
+ "descriptor_close": {
+  "declarations": {
+   "close": [
+    {
+     "crate": "quirin-provider-libc",
+     "kind": "resource",
+     "module": "libc/unistd.qv",
+     "nonnull_result": false,
+     "result": "i32"
+    }
+   ]
+  },
+  "libc_names": [
+   "close"
+  ],
+  "modules_stating_closes_descriptor_argument": [],
+  "rust_names": [
+   "close"
+  ]
+ },
+ "errno": {
+  "declarations": {
+   "__errno": [],
+   "__errno_location": [
+    {
+     "crate": "quirin-provider-libc",
+     "kind": "resource",
+     "module": "libc/errno.qv",
+     "nonnull_result": false,
+     "result": "ptr<mut, u8>"
+    }
+   ],
+   "__error": [],
+   "_errno": []
+  },
+  "libc_bounds_view": [
+   "libc/result_sets.qv"
+  ],
+  "libc_names": [
+   "__errno_location"
+  ],
+  "not_libc_names": [
+   "__error",
+   "_errno",
+   "__errno"
+  ],
+  "rust_names": [
+   "__errno_location",
+   "__error",
+   "_errno",
+   "__errno"
+  ],
+  "walk_label": true
+ },
+ "ok": true,
+ "schema": "rscm3-probe/1",
+ "zero_filled": {
+  "modules_stating_result_zero_filled": [],
+  "owners": {
+   "calloc": "quirin-provider-libc",
+   "rd_calloc": "qcore-provider-librdkafka"
+  },
+  "rd_calloc_body": {
+   "body": [
+    "void *p = calloc(num, sz);",
+    "rd_assert(p);",
+    "return p;"
+   ],
+   "file": "lib/librdkafka-2.15.0/src/rd.h",
+   "line": 139
+  },
+  "rust_names": [
+   "calloc",
+   "rd_calloc"
+  ]
+ }
+}
