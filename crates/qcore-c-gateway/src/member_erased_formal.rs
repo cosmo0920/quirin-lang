@@ -41,7 +41,7 @@
 //!   call, opens on an address-taken function as for a function-pointer
 //!   formal, and the pre-pass reads every unit naming the setter.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -217,6 +217,45 @@ pub fn record_actuals(facts: &mut MemberFacts, call: &Value, callee: &str) {
     }
 }
 
+/// Each function name with the units that define a function of that name
+/// with internal linkage.
+#[must_use]
+pub fn internal_units(units: &[&MemberFacts]) -> BTreeMap<String, BTreeSet<usize>> {
+    let mut out: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+    for (unit, facts) in units.iter().enumerate() {
+        for name in &facts.internal {
+            out.entry(name.clone()).or_default().insert(unit);
+        }
+    }
+    out
+}
+
+/// Whether a designator `name` stored or handed in `unit` may denote more
+/// than one function of the run: candidates are named, and a candidate's
+/// contract or summary is found by its name, so a static function of
+/// another unit with the same name would be read through this one's.
+/// Ambiguous when `unit` defines `name` with internal linkage and another
+/// unit does too, or when `unit` does not and some unit does (the name then
+/// denotes an external function, or a static of a unit the store cannot
+/// reach). `Some(why)` opens the member.
+#[must_use]
+pub fn ambiguous_designator(
+    internal: &BTreeMap<String, BTreeSet<usize>>,
+    unit: usize,
+    name: &str,
+) -> Option<String> {
+    let defining = internal.get(name)?;
+    // Both cases are one: another unit defines a static of that name
+    // (`QCore.MemberVoidSetterFormal.ambiguous`).
+    let ambiguous = defining.iter().any(|other| *other != unit);
+    ambiguous.then(|| {
+        format!(
+            "`{name}` names a static function of {} unit(s), so one name stands for several functions",
+            defining.len()
+        )
+    })
+}
+
 /// `ERASED_VECTORS` (`QCore.MemberVoidSetterFormal.vectors`): an erased
 /// formal stored into `T.f`, whether its function's address is taken or the
 /// formal written, and the actuals its calls hand it (`fn:N` a designator,
@@ -247,6 +286,17 @@ pub(crate) const ERASED_VECTORS: &[(bool, bool, &[&str], Option<&[&str]>)] = &[
     (false, true, &["fn:a"], None),
 ];
 
+/// `STATIC_VECTORS` (`QCore.MemberVoidSetterFormal.staticVectors`): the
+/// units defining a static `name`, the storing unit, and whether the
+/// designator is ambiguous.
+#[cfg(test)]
+pub(crate) const STATIC_VECTORS: &[(&[usize], usize, bool)] = &[
+    (&[], 0, false),
+    (&[0], 0, false),
+    (&[0, 1], 0, true),
+    (&[1], 0, true),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,6 +318,38 @@ mod tests {
         ] {
             assert_eq!(spells_void_pointer(text), expected, "{text}");
         }
+    }
+
+    #[test]
+    fn static_vectors_hold() {
+        for (defining, unit, expected) in STATIC_VECTORS {
+            let internal = BTreeMap::from([(
+                "log_cb".to_owned(),
+                defining.iter().copied().collect::<BTreeSet<_>>(),
+            )])
+            .into_iter()
+            .filter(|(_, units)| !units.is_empty())
+            .collect();
+            assert_eq!(
+                ambiguous_designator(&internal, *unit, "log_cb").is_some(),
+                *expected,
+                "{defining:?} {unit}"
+            );
+        }
+        // Two units storing their own static `log_cb`: the run opens.
+        let units = vector_units(&[
+            (0, "T.f", "fn:log_cb"),
+            (0, "static:log_cb", ""),
+            (1, "T.f", "fn:log_cb"),
+            (1, "static:log_cb", ""),
+        ]);
+        let views = units.iter().collect::<Vec<_>>();
+        assert!(closure(&views, "T.f").is_err());
+        // One unit alone closes over its own.
+        assert_eq!(
+            closure(&views[..1], "T.f"),
+            Ok(BTreeSet::from(["log_cb".to_owned()]))
+        );
     }
 
     #[test]

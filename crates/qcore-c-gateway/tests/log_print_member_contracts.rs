@@ -470,3 +470,32 @@ fn an_unprototyped_setter_records_every_actual() {
     let closure = run(vec![facts(SETTER), facts(CALLERS), caller]).closure("cio_options.log_cb");
     assert!(closure.is_err(), "{closure:?}");
 }
+
+/// Fluent Bit's candidates are static functions of one name in several
+/// units (`log_cb`): a candidate is found by name, so one unit's summary
+/// would stand for another unit's function. The run opens the member.
+#[test]
+fn a_static_candidate_name_of_several_units_opens_the_member() {
+    if !clang_available() {
+        return;
+    }
+    let storage = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+                   void storage_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let fstore = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+                  void fstore_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let one = run(vec![facts(SETTER), facts(CALLERS), facts(storage)]);
+    assert_eq!(one.closure("cio_options.log_cb"), Ok(names(&["log_cb"])));
+    let two = run(vec![
+        facts(SETTER),
+        facts(CALLERS),
+        facts(storage),
+        facts(fstore),
+    ]);
+    let closure = two.closure("cio_options.log_cb");
+    assert!(
+        closure.as_ref().is_err_and(|why| why
+            .iter()
+            .any(|why| why.contains("names a static function of 2 unit(s)"))),
+        "{closure:?}"
+    );
+}

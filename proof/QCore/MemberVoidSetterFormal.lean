@@ -224,4 +224,49 @@ theorem vectors_hold :
       asOption (erasedStore t w actuals) == expected) = true := by
   decide
 
+/-! ## A candidate name that may denote several static functions
+
+Candidates are function names, and a candidate's contract or in-unit summary
+is found by name. A designator stored in one unit whose name another unit
+also gives a static function (`log_cb` in `flb_storage.c`, `flb_fstore.c`,
+`tools/cio.c` and `tests/internal/input_chunk.c`) may denote a function the
+deciding unit's summary does not describe, so it opens the member. -/
+
+/-- Whether a designator stored in `unit` is ambiguous: some other unit
+defines a static function of that name. -/
+def ambiguous (defining : List Nat) (unit : Nat) : Bool :=
+  defining.any (· ≠ unit)
+
+/-- A designator's contribution under the guard. -/
+def designatorClosure (defining : List Nat) (unit : Nat) (name : String) : Closure :=
+  if ambiguous defining unit then .opened else .closed [name]
+
+/-- **A name another unit also defines as static opens the member.** -/
+theorem another_units_static_opens {defining : List Nat} {unit other : Nat}
+    (hm : other ∈ defining) (hne : other ≠ unit) (name : String) :
+    designatorClosure defining unit name = .opened := by
+  have : ambiguous defining unit = true := by
+    unfold ambiguous
+    exact List.any_eq_true.mpr ⟨other, hm, by simpa using hne⟩
+  simp [designatorClosure, this]
+
+/-- **A designator closes only when no other unit defines a static of its
+name.** -/
+theorem closed_only_when_unique {defining : List Nat} {unit : Nat} {name : String}
+    {ns : List String} (h : designatorClosure defining unit name = .closed ns) :
+    ∀ other ∈ defining, other = unit := by
+  intro other hm
+  refine Classical.byContradiction fun hne => ?_
+  rw [another_units_static_opens hm hne] at h
+  cases h
+
+/-- The Rust `STATIC_VECTORS`: defining units, storing unit, ambiguous. -/
+def staticVectors : List (List Nat × Nat × Bool) :=
+  [([], 0, false), ([0], 0, false), ([0, 1], 0, true), ([1], 0, true)]
+
+/-- **The static vectors hold.** -/
+theorem static_vectors_hold :
+    staticVectors.all (fun (d, u, expected) => ambiguous d u == expected) = true := by
+  decide
+
 end QCore.MemberVoidSetterFormal

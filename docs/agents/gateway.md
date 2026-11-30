@@ -6396,19 +6396,30 @@ own anchor here.
     compound assignment, `++`, `--`) or takes the address of
     (`written_formals`). The pre-pass reads every unit naming the setter, and
     the run fold checks the result (P-CG22-MEMBER-CLOSED-WORLD), as for a
-    function-pointer formal. Measured at 046accf6, `cio_options.log_cb`
-    closes to `{log_cb}`, Fluent Bit's static candidates. `flb_storage.c`'s,
+    function-pointer formal. **A candidate name of several static
+    functions opens the member.** Candidates are names, and a candidate's
+    contract or in-unit summary is found by name, so a designator whose name
+    another unit of the view also gives a static function
+    (`member_erased_formal::ambiguous_designator`, over each unit's
+    `internal` set) opens the closure. Without it, the measured tip decided
+    `flb_storage.c`'s `flb_storage_chunk_restore_state` Safe over its own
+    unit's `log_cb` summary while the run's `log_cb` also names
+    `flb_fstore.c`'s, `tools/cio.c`'s and `tests/internal/input_chunk.c`'s.
+    At 046accf6 `cio_options.log_cb` therefore stays open on the routes, now
+    for that reason. The candidates stay undeclared: `flb_storage.c`'s,
     `flb_fstore.c`'s and `tests/internal/input_chunk.c`'s `log_cb` reach
     `flb_log_print`, whose `cmt_counter_inc` failure arm invokes the
-    configurable `cmt.log_cb`, so they stay undeclared. A contract is keyed by
-    the name and pinned over every site of that name, so `tools/cio.c`'s
-    (`printf` only) cannot be declared alone. Every reach is refused
-    `callback-uncontracted` where it read open. **Do not** read a `void *`
-    actual that is not one of the three resolved forms as closed, nor a written
-    formal as its callers' actuals. `QCore.MemberVoidSetterFormal`
+    configurable `cmt.log_cb`; a contract is keyed by the name and pinned over
+    every site of that name (12 definitions in the tree), so `tools/cio.c`'s
+    (`printf` only) cannot be declared alone. **Do not** read a `void *`
+    actual that is not one of the three resolved forms as closed, a written
+    formal as its callers' actuals, or one static function's summary or
+    contract as another's of the same name. `QCore.MemberVoidSetterFormal`
     (`closed_only_over_resolved_actuals`, `every_designator_is_a_candidate`,
     `every_member_candidate_is_a_candidate`, `a_written_formal_opens`,
-    `vectors_hold` = `ERASED_VECTORS`); `tests/log_print_member_contracts.rs`;
+    `vectors_hold` = `ERASED_VECTORS`, `another_units_static_opens`,
+    `closed_only_when_unique`, `static_vectors_hold` = `STATIC_VECTORS`);
+    `tests/log_print_member_contracts.rs`;
     [report](../reports/member-closure-void-pointer-setter-formal/README.md).
 
     **A callback slot of an opaque record** (card

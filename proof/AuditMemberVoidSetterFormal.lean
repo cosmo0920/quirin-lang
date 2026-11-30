@@ -32,3 +32,6 @@ premise (rule 28), not modelled here. -/
 #print axioms QCore.MemberVoidSetterFormal.every_designator_is_a_candidate
 #print axioms QCore.MemberVoidSetterFormal.every_member_candidate_is_a_candidate
 #print axioms QCore.MemberVoidSetterFormal.vectors_hold
+#print axioms QCore.MemberVoidSetterFormal.another_units_static_opens
+#print axioms QCore.MemberVoidSetterFormal.closed_only_when_unique
+#print axioms QCore.MemberVoidSetterFormal.static_vectors_hold

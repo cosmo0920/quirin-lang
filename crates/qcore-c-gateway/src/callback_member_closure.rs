@@ -2504,6 +2504,10 @@ pub struct Prepared {
     pub tables: Tables,
     /// `(unit, normal key, flows)`.
     stores: Vec<(usize, String, BTreeSet<Flow>)>,
+    /// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: each function name
+    /// with the units defining a function of that name with internal
+    /// linkage ([`crate::member_erased_formal::ambiguous_designator`]).
+    internal: BTreeMap<String, BTreeSet<usize>>,
 }
 
 impl Prepared {
@@ -2526,7 +2530,12 @@ impl Prepared {
                 }
             }
         }
-        Self { tables, stores }
+        let internal = crate::member_erased_formal::internal_units(units);
+        Self {
+            tables,
+            stores,
+            internal,
+        }
     }
 }
 
@@ -2563,6 +2572,16 @@ pub fn closure_prepared(
             for flow in flows {
                 match flow {
                     Flow::Function { name } => {
+                        // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a
+                        // name that may denote another unit's static
+                        // function is no single candidate.
+                        if let Some(why) = crate::member_erased_formal::ambiguous_designator(
+                            &prepared.internal,
+                            unit,
+                            name,
+                        ) {
+                            open.insert(why);
+                        }
                         names.insert(name.clone());
                     }
                     Flow::Null => {}
