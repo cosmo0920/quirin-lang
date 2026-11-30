@@ -119,6 +119,7 @@ extern fn cio_chunk_up_force(ch: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
 
@@ -127,6 +128,7 @@ extern fn cio_chunk_down(ch: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
 
@@ -161,6 +163,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ch);
     ensures normal resource_borrowed(enforced);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
 
@@ -219,7 +222,7 @@ contract {
 //
 // NOT CLAIMED: the error number's value or meaning.
 //
-// ## `cio_chunk_lock` stays undeclared
+// ## `cio_chunk_lock` (declared below by W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH)
 //
 // Read at the same revisions (`cio_chunk.c:384-399`): `cio_error_reset(ch)`;
 // `CIO_ERROR` when `ch->lock` is already `CIO_TRUE`; otherwise
@@ -233,8 +236,9 @@ contract {
 // A borrowed-only declaration is applied as user-neutral in every unit that
 // does not define the body, so it would be the unconditional neutral contract
 // W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT and
-// W46-FLUENT-METADATA-CALLBACK-EFFECT refuse for a log-callback reach. It is
-// not declared; its callers keep `call to uncontracted function`.
+// W46-FLUENT-METADATA-CALLBACK-EFFECT refuse for a log-callback reach. This
+// card left it undeclared; W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH declares it
+// below with the log callback stated.
 //
 // ## Why `cio_chunk_up_force` gets no return-code disposition
 //
@@ -251,12 +255,86 @@ contract {
 // That is recorded as `W45-FB-BACKLOG-CIO-RESIDENCY-STATE`. The existing
 // declaration above predates the W46 log-callback refusal although
 // `_cio_file_up` logs through `cio_log_error` on its refusal arms; that is
-// recorded as `W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH`, not changed here.
+// recorded as `W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH`, not changed here (that
+// card states the callback on all three; see the end of this module).
 
 // --- the chunk's last error number ------------------------------------------
 extern fn cio_error_get(ch: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+// ## Card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH: the log callback, stated
+//
+// USER DECISION 2026-11-29: "Measure first and write down the contracts if
+// available." Every body below was read at `046accf6` (`lib/chunkio` is
+// byte-identical at `66910c10`). Each one reaches `cio_log_print`
+// (`chunkio/logging.qv`) through the `cio_log_*` macros (`cio_log.h:31-49`),
+// always with `ch->ctx` as the context, so it invokes the configured
+// `ch->ctx->options.log_cb` (member key `cio_options.log_cb`, rule 12n's
+// innermost named record) with `(ch->ctx, level, file, line, buf)`:
+//
+//   * `_cio_file_up` (`cio_file.c:816-883`): `cio_log_error` when already
+//     mapped (:822), when a descriptor exists (:828), when the open fails
+//     (:848) and when `mmap_file` returns `CIO_ERROR` (:865); `mmap_file`
+//     (`:345-490`) itself logs on its resize (:408, :414), map (:424),
+//     truncated-map (:431), content-size (:454) and format-check (:476)
+//     arms, through `cio_file_format_check` (:205-282), and on SUCCESS
+//     (`cio_log_debug`, :487). So even a `CIO_OK` exit may invoke it.
+//   * `cio_chunk_up_force` (`cio_chunk.c:590-605`): for `CIO_STORE_FS`,
+//     `cio_file_up_force` = `_cio_file_up(ch, CIO_FALSE)` (`cio_file.c:901-904`).
+//   * `cio_chunk_down` (`cio_chunk.c:556-571`): for `CIO_STORE_FS`,
+//     `cio_file_down` (`cio_file.c:920-958`): `cio_log_error` when not mapped
+//     (:928); `munmap_file` (`:300-339`) calls `cio_file_sync` when unsynced
+//     and logs its failure (:320).
+//   * `cio_chunk_lock` (`cio_chunk.c:384-399`): when up, `cio_chunk_sync`
+//     (`:229-242`) = `cio_file_sync` (`cio_file.c:1147-1250`) for a file
+//     chunk: `cio_log_error` on the resize failure (:1217), `cio_log_debug`
+//     on the success exit (:1246).
+//
+// The `cio_errno()` and `cio_file_*report_os_error()` arms print through
+// `cio_errno_print` (declared above: `fprintf(stderr, ...)`, no callback).
+// No other callback, and no path that frees, stores or hands on `ch` or
+// `ch->backend` (the readings above stand).
+//
+// The callback is a member invocation (C04.19.3, rule 12n), the vocabulary
+// `cio_log_print` already states it in: `resource_callback_member_invoked(ch,
+// cio_options.log_cb, _, _, _, _, _)`. `OBJ` is `ch`, the parameter the
+// member is reached from (through `ch->ctx`, a pointer member; the key is
+// the innermost record, as for `cio_log_print`'s `void *` context). Every
+// callback actual is `_`: none is one of these functions' formals. A
+// consumer decides the invocation only over the run's CLOSED set of stores
+// into `cio_options.log_cb` (premise `P-CG22-MEMBER-CLOSED-WORLD`, checked
+// by the pre-pass and the run fold, which demotes a Safe or Pending row
+// resting on it to Unknown otherwise), and only when every candidate's
+// contract in force is the identity at every `_` position; an open set
+// (`callback-member-open`), a candidate with no contract
+// (`callback-uncontracted`) and one with any custody effect
+// (`callback-effectful`) refuse. A declaration with a callback clause is
+// withheld from the plain function map, so a counted-user position reads the
+// call as having no contract in force (opaque), never as user-neutral.
+//
+// That is the checked callback effect W46-FLUENT-METADATA-CALLBACK-EFFECT
+// and W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT ask for, and nothing they
+// refuse is admitted: at `046accf6` the member's run set is open
+// (`cio_set_log_callback`'s `void *` formal,
+// MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL), so every call of these four is
+// refused there. The earlier borrowed-only declarations of the first three
+// were read as user-neutral and callback-free; this replaces them.
+//
+// NOT CLAIMED: whether the callback runs (`log_level`, a null `log_cb`), the
+// candidates' own effects (each needs its own contract), and the readings'
+// earlier NOT CLAIMED items.
+//
+// ABI: `int cio_chunk_lock(struct cio_chunk *)`; `ptr<mut, u8>`, `-> i32`.
+
+// --- lock a chunk, syncing it when it is up ----------------------------------
+extern fn cio_chunk_lock(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };

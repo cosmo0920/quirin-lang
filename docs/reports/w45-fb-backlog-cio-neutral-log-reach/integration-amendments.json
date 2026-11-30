@@ -1,0 +1,37 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH",
+ "base": "6940d59db",
+ "measured_tip": "4d544c291",
+ "profiles": [],
+ "increment_paragraph": "**W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH** (qcore-provider-chunkio declarations; no gateway rule, no vocabulary, no Lean change; [report](../../reports/w45-fb-backlog-cio-neutral-log-reach/README.md)). USER DECISION 2026-11-29: \"Measure first and write down the contracts if available.\" `cio_chunk_up_force`, `cio_chunk_down` and `_cio_file_up` were declared borrowed-only, although their bodies (read at 046accf6; lib/chunkio is byte-identical at 66910c10) reach `cio_log_print` and the configured `ch->ctx->options.log_cb`, `mmap_file`'s success exit included. That is the unconditional neutral contract W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT and W46-FLUENT-METADATA-CALLBACK-EFFECT refuse. Measured first: withdrawing the three on a scratch commit moved six rows `Safe -> Unknown` on the system route (`flb_input_chunk_down`, `flb_input_chunk_set_up_down`, `flb_storage_chunk_restore_state`, two variants each; 124 / 0 / 320 / 4 to 118 / 0 / 326 / 4) and six on opt-in current (`cio_file_up`, `cio_file_up_force`, and the two `flb_input_chunk.c` helpers in both variants). The existing vocabulary states the truth: a member invocation (C04.19.3, rule 12n), as `cio_log_print` already does. The three now state `resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _)` beside their borrowed custody, and `cio_chunk_lock` is declared the same way. A consumer decides the call only over the run's closed set of stores into the member, when every candidate is the identity (premise P-CG22-MEMBER-CLOSED-WORLD, checked by the pre-pass and the run fold). Otherwise it is refused. At 046accf6 the set is open, because `cio_set_log_callback` takes a `void *` formal, so every caller is refused. A callback-bearing declaration is not in the plain map, so a counted-user position reads it as having no contract (opaque). Re-pinned at 046accf6 (three re-pinned, one new); the inventory lock, contracts.json and the load path are regenerated in the same commit. NEIGHBOURS' headline is re-pinned: `flb_input_chunk_create` keeps two open-member refusals. Measured base 6940d59db (and the merged CIO base) against the tip, each from its own archive and release binary: system 124 / 0 / 320 / 4 to 118 / 0 / 326 / 4, the same six `Safe -> Unknown` moves the withdrawal measured, as predicted; at member-path actuals the leaf reads `indirect memory access` rather than the predicted open-member refusal. Retires W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH and amends both W46 entries.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH",
+   "operation": "retire",
+   "why": "DISCHARGED (W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH, base 6940d59db with W45-FB-BACKLOG-CIO-RETURN-CODES merged; Fluent Bit 046accf6, lib/chunkio byte-identical at 66910c10). The W46 refusal applies: _cio_file_up, cio_file_down/munmap_file and cio_file_sync reach cio_log_print's configured ctx->options.log_cb, mmap_file's success exit included. Measured first: withdrawing the three borrowed-only declarations moved 6 rows Safe -> Unknown on the system route and 6 on opt-in current. They were not withdrawn: qcore-provider-chunkio chunkio/chunk_residency.qv now states resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _) beside the borrowed custody of cio_chunk_up_force, cio_chunk_down and _cio_file_up, and declares cio_chunk_lock the same way. These are pinned at 046accf6. The call is decided only over the run's closed identity set (rule 12n), and at 046accf6 the set is open, so the same rows move Safe -> Unknown at the tip.",
+   "source": "docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md"
+  },
+  {
+   "id": "W46-FLUENT-METADATA-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md",
+   "text": "AMENDED (W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH, base 6940d59db): the ChunkIO residency calls that reach the same log callback now state it (resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _) on cio_chunk_up_force, cio_chunk_down, _cio_file_up and the newly declared cio_chunk_lock, qcore-provider-chunkio chunk_residency.qv). This is the checked callback effect this entry asks for, decided only over the run's closed identity set. Their callers stay refused while the member set is open (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL). The same clause fits the ChunkIO entry points named above (cio_meta_read/size/write, cio_chunk_get_content/write/write_at/up/tx_rollback): each would need its body read for its custody before it can be declared."
+  },
+  {
+   "id": "W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md",
+   "text": "AMENDED (W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH, base 6940d59db): ChunkIO's log reach is now stated by a member invocation on four residency declarations, never as user-neutral. A declaration carrying a callback clause is not in the plain function map, so legacy_counted_users::call_effect reads it as having no contract in force (opaque). The flb_* helpers held back here reach flb_log_print/flb_warn and cmt_log_print, which this card does not touch."
+  },
+  {
+   "id": "W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS",
+   "operation": "register",
+   "title": "A member-path actual at a ChunkIO declaration that states the log callback is refused as an indirect access",
+   "source": "docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md",
+   "recorded_by": "W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH",
+   "text": "Measured by W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH (base 6940d59db, Fluent Bit 046accf6). cio_chunk_up_force, cio_chunk_down, _cio_file_up and cio_chunk_lock state resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _). Where the call's actual is a plain name, the caller is refused callback-member-open (the run's set is open). Where it is a member path (ic->chunk in flb_input_chunk_down, flb_input_chunk_set_up_down, flb_input_chunk_destroy, get_input_chunk_record_count, input_chunk_append_raw, input_chunk_get and flb_input_chunk_flush), the row reads 'indirect memory access is outside the resource projection'. In a branch condition (flb_storage_chunk_restore_state, flb_storage_quarantine_chunk) it reads 'unmodeled call, aggregate or indirect access in branch condition'. Their borrowed-only predecessors decided the same actuals. So closing MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL would not by itself decide these rows. DISCHARGE: read a typed member-path actual at a callback-bearing declaration's borrowed position as the plain-map route does (with Lean parity), then remeasure the system and opt-in routes."
+  }
+ ]
+}

@@ -1,0 +1,322 @@
+{
+ "base_totals": {
+  "Safe": 124,
+  "Unknown": 320,
+  "Unsafe": 4
+ },
+ "changed_rows": [
+  {
+   "added": [
+    "18215: call to uncontracted function `cio_chunk_up_force`",
+    "18249: call to uncontracted function `cio_chunk_down`",
+    "18257: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "plugins/in_storage_backlog/sb.c",
+   "function": "cb_queue_chunks",
+   "occurrence": 1,
+   "removed": [
+    "18184: declared specification of `cb_queue_chunks` is not established: its body, analysed under it, is not fully modelled, reports a diagnostic or leaves an exit that does not match it"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18078: call to uncontracted function `cio_chunk_up_force`",
+    "18118: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "plugins/in_storage_backlog/sb.c",
+   "function": "sb_segregate_chunks",
+   "occurrence": 1,
+   "removed": [
+    "18050: declared specification of `sb_segregate_chunks` is not established: its body, analysed under it, is not fully modelled, reports a diagnostic or leaves an exit that does not match it"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19884: call to `sb_segregate_chunks` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)",
+    "19943: call to `sb_segregate_chunks` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)"
+   ],
+   "file": "src/flb_engine.c",
+   "function": "flb_engine_start",
+   "occurrence": 1,
+   "removed": [
+    "19884: call to uncontracted function `sb_segregate_chunks`",
+    "19943: call to uncontracted function `sb_segregate_chunks`"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19884: call to `sb_segregate_chunks` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)",
+    "19943: call to `sb_segregate_chunks` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)"
+   ],
+   "file": "src/flb_engine.c",
+   "function": "flb_engine_start",
+   "occurrence": 1,
+   "removed": [
+    "19884: call to uncontracted function `sb_segregate_chunks`",
+    "19943: call to uncontracted function `sb_segregate_chunks`"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "19623: call to uncontracted function `cio_chunk_up_force`",
+    "19668: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19776: call to uncontracted function `cio_chunk_up_force`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20034: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20019: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_set_up_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18020: call to uncontracted function `cio_chunk_up_force`",
+    "18041: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "get_input_chunk_record_count",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20169: call to uncontracted function `cio_chunk_up_force`",
+    "20169: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20235: call to uncontracted function `cio_chunk_down`",
+    "20235: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20263: call to uncontracted function `cio_chunk_down`",
+    "20263: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20277: call to uncontracted function `cio_chunk_down`",
+    "20277: use of `name` after its object moved or its parent changed (interior-borrow-ended)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19855: call to uncontracted function `cio_chunk_up_force`",
+    "19879: call to uncontracted function `cio_chunk_up_force`",
+    "19894: call to uncontracted function `cio_chunk_down`",
+    "19905: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_get",
+   "occurrence": 1,
+   "removed": [
+    "19855: unresolved resource identity `ic`",
+    "19894: unresolved resource identity `ic`",
+    "19905: unresolved resource identity `ic`"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to uncontracted function `cio_chunk_up_force`",
+    "19668: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "19776: call to uncontracted function `cio_chunk_up_force`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20034: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20019: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_set_up_down",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18020: call to uncontracted function `cio_chunk_up_force`",
+    "18041: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "get_input_chunk_record_count",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20169: call to uncontracted function `cio_chunk_up_force`",
+    "20169: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20235: call to uncontracted function `cio_chunk_down`",
+    "20235: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20263: call to uncontracted function `cio_chunk_down`",
+    "20263: use of `name` after its object moved or its parent changed (interior-borrow-ended)",
+    "20277: call to uncontracted function `cio_chunk_down`",
+    "20277: use of `name` after its object moved or its parent changed (interior-borrow-ended)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "19855: call to uncontracted function `cio_chunk_up_force`",
+    "19879: call to uncontracted function `cio_chunk_up_force`",
+    "19894: call to uncontracted function `cio_chunk_down`",
+    "19905: call to uncontracted function `cio_chunk_down`"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_get",
+   "occurrence": 1,
+   "removed": [
+    "19855: unresolved resource identity `ic`",
+    "19894: unresolved resource identity `ic`",
+    "19905: unresolved resource identity `ic`"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18935: call to uncontracted function `cio_chunk_down` in branch condition"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_chunk_restore_state",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18995: call to uncontracted function `cio_chunk_up_force` in branch condition",
+    "19007: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19012: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19024: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19031: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19036: call to uncontracted function `flb_storage_chunk_restore_state`"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_quarantine_chunk",
+   "occurrence": 1,
+   "removed": [
+    "19031: unresolved resource identity `src/dst`",
+    "19036: unresolved resource identity `src/dst`"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18935: call to uncontracted function `cio_chunk_down` in branch condition"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_chunk_restore_state",
+   "occurrence": 1,
+   "removed": [],
+   "status": "Safe -> Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18995: call to uncontracted function `cio_chunk_up_force` in branch condition",
+    "19007: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19012: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19024: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19031: call to uncontracted function `flb_storage_chunk_restore_state`",
+    "19036: call to uncontracted function `flb_storage_chunk_restore_state`"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_quarantine_chunk",
+   "occurrence": 1,
+   "removed": [
+    "19031: unresolved resource identity `src/dst`",
+    "19036: unresolved resource identity `src/dst`"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  }
+ ],
+ "moves": {
+  "Safe -> Unknown": 6
+ },
+ "tip_totals": {
+  "Safe": 118,
+  "Unknown": 326,
+  "Unsafe": 4
+ }
+}
