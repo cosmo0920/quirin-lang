@@ -57,12 +57,12 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/libc/callee_effects.qv"),
     ),
     (
-        "libc/dirent.qv",
-        include_str!("../contracts/libc/dirent.qv"),
-    ),
-    (
         "libc/descriptor_close.qv",
         include_str!("../contracts/libc/descriptor_close.qv"),
+    ),
+    (
+        "libc/dirent.qv",
+        include_str!("../contracts/libc/dirent.qv"),
     ),
     ("libc/dlfcn.qv", include_str!("../contracts/libc/dlfcn.qv")),
     ("libc/errno.qv", include_str!("../contracts/libc/errno.qv")),
