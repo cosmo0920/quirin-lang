@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+module contract;
+// Card RUST-SIDE-CONTRACT-MIGRATION phase 2 (user decision of 2026-11-29:
+// production crates carry no built-in contract about a C callee; rule 10j:
+// libc facts are owned by quirin-provider-libc). The C library functions that
+// write no object, read by gateway rule 48's list-length bound frame
+// (`qcore_c_gateway::list_length_bound::ReadOnlyLibrary`). Until this card the
+// gateway held them as a Rust table (`READ_ONLY_LIBRARY`); the seven names
+// below are that table's C library names, unchanged.
+//
+// Each declaration is a TRUSTED ASSUMPTION about the C library (trust
+// boundary 28), read from glibc's <string.h> and <strings.h> prototypes and
+// the C standard: `strlen`, `strnlen`, `strcmp`, `strncmp`, `memcmp`,
+// `strcasecmp`, `strncasecmp` read the bytes their arguments point to and
+// return a scalar (C11 7.24.4, 7.24.6.3; POSIX strcasecmp, strnlen).
+//
+// `object_writes == 0` states: the call writes no object of the program,
+// except that it may set `errno` (C11 7.5p3 lets any library function do so).
+// `errno` is an `int`, so under C's effective-type rule (C11 6.5p7, a premise
+// rule 48 already states) it is no list link, record or character object.
+//
+// This is a literal-fact module (the fact grammar G06 that
+// `libc/callee_effects.qv` uses), not a resource declaration: the resource,
+// bounds and outer loaders refuse it, so it is in no view and not pinned in
+// `contracts.lock`. Its digest is recorded in this crate's
+// `contract-inventory.lock`, and the gateway's copy is checked against it.
+// The reader (`qcore_contract::frame_effects::read_only_callees`) is total or
+// refused: any other declaration shape, fact, value or a repeated callee
+// admits no function, which refuses more loops (`frame-callee-undefined`).
+//
+// NOT CLAIMED: anything about the bytes read (termination, bounds), the
+// result's value, or custody (the resource declarations in `string.qv` state
+// it; `strncasecmp` has none).
+extern fn frame_effect_memcmp() -> unit
+contract { ensures normal callee == "memcmp"; ensures normal object_writes == 0; };
+extern fn frame_effect_strcasecmp() -> unit
+contract { ensures normal callee == "strcasecmp"; ensures normal object_writes == 0; };
+extern fn frame_effect_strcmp() -> unit
+contract { ensures normal callee == "strcmp"; ensures normal object_writes == 0; };
+extern fn frame_effect_strlen() -> unit
+contract { ensures normal callee == "strlen"; ensures normal object_writes == 0; };
+extern fn frame_effect_strncasecmp() -> unit
+contract { ensures normal callee == "strncasecmp"; ensures normal object_writes == 0; };
+extern fn frame_effect_strncmp() -> unit
+contract { ensures normal callee == "strncmp"; ensures normal object_writes == 0; };
+extern fn frame_effect_strnlen() -> unit
+contract { ensures normal callee == "strnlen"; ensures normal object_writes == 0; };

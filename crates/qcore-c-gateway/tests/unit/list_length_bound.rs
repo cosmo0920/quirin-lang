@@ -143,3 +143,76 @@ fn type_spellings_classify_link_writes() {
     );
     assert_eq!(pointee_tag("struct flb_config **"), None);
 }
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 2 (parity): quirin-provider-libc's
+/// frame-effect module binds exactly the C library names of the former Rust
+/// table `READ_ONLY_LIBRARY` (base 6940d59db), and the builtin stays.
+#[test]
+fn the_declared_library_is_the_former_table() {
+    const FORMER_TABLE: [&str; 8] = [
+        "__builtin_expect",
+        "memcmp",
+        "strcasecmp",
+        "strcmp",
+        "strlen",
+        "strncasecmp",
+        "strncmp",
+        "strnlen",
+    ];
+    let library = ReadOnlyLibrary::declared();
+    assert_eq!(library.refusal(), None);
+    let mut admitted: Vec<&str> = library.callees().iter().map(String::as_str).collect();
+    admitted.extend(READ_ONLY_BUILTINS);
+    admitted.sort_unstable();
+    assert_eq!(admitted, FORMER_TABLE);
+    for name in FORMER_TABLE {
+        assert!(library.admits(name), "{name}");
+    }
+    assert!(!library.admits("memset"));
+}
+
+/// The gateway reads the provider's reviewed text: its digest is the one
+/// quirin-provider-libc's `contract-inventory.lock` records.
+#[test]
+fn the_frame_effect_module_is_the_locked_one() {
+    let lock: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../providers/quirin-provider-libc/contract-inventory.lock"
+    ))
+    .unwrap();
+    assert_eq!(lock["crate"], "quirin-provider-libc");
+    assert_eq!(
+        lock["files"][LIBC_FRAME_EFFECTS_MODULE]["sha256"].as_str(),
+        Some(qcore_schemas::digest::sha256_hex(LIBC_FRAME_EFFECTS.as_bytes()).as_str())
+    );
+}
+
+/// A refused module admits no library function, and the refusal reaches the
+/// frame's detail; the builtin is not a declaration and stays admitted.
+#[test]
+fn a_refused_module_admits_no_library_function() {
+    let refused = ReadOnlyLibrary::from_modules(&[
+        LIBC_FRAME_EFFECTS,
+        "module contract;\nextern fn frame_effect_strlen() -> unit\ncontract { ensures normal callee == \"strlen\"; ensures normal object_writes == 0; };\n",
+    ]);
+    assert_eq!(refused.refusal(), Some("frame-effect-duplicate"));
+    assert!(refused.callees().is_empty());
+    assert!(!refused.admits("strlen"));
+    assert!(refused.admits("__builtin_expect"));
+    let local = FrameSummary {
+        callees: BTreeSet::from(["strlen".to_owned()]),
+        ..FrameSummary::default()
+    };
+    let frame = compose(&local, &BTreeMap::new(), &refused);
+    assert!(frame.library.is_empty());
+    assert!(
+        frame
+            .undefined
+            .as_deref()
+            .is_some_and(|detail| detail.contains("frame-effect-duplicate")),
+        "{:?}",
+        frame.undefined
+    );
+    let frame = compose(&local, &BTreeMap::new(), ReadOnlyLibrary::declared());
+    assert_eq!(frame.library, ["strlen"]);
+    assert_eq!(frame.undefined, None);
+}

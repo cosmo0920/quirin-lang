@@ -1,0 +1,91 @@
+{
+ "declarations": {
+  "memcmp": [
+   {
+    "all_pointers_const": true,
+    "crate": "quirin-provider-libc",
+    "custody_only": true,
+    "module": "libc/string.qv",
+    "pointer_parameters": 2,
+    "result": "i32"
+   }
+  ],
+  "strcasecmp": [
+   {
+    "all_pointers_const": true,
+    "crate": "quirin-provider-libc",
+    "custody_only": true,
+    "module": "libc/string.qv",
+    "pointer_parameters": 2,
+    "result": "i32"
+   }
+  ],
+  "strcmp": [
+   {
+    "all_pointers_const": true,
+    "crate": "quirin-provider-libc",
+    "custody_only": true,
+    "module": "libc/string.qv",
+    "pointer_parameters": 2,
+    "result": "i32"
+   }
+  ],
+  "strlen": [
+   {
+    "all_pointers_const": true,
+    "crate": "quirin-provider-libc",
+    "custody_only": true,
+    "module": "libc/string.qv",
+    "pointer_parameters": 1,
+    "result": "usize"
+   }
+  ],
+  "strncasecmp": [],
+  "strncmp": [
+   {
+    "all_pointers_const": true,
+    "crate": "quirin-provider-libc",
+    "custody_only": true,
+    "module": "libc/string.qv",
+    "pointer_parameters": 2,
+    "result": "i32"
+   }
+  ],
+  "strnlen": [
+   {
+    "all_pointers_const": true,
+    "crate": "quirin-provider-libc",
+    "custody_only": true,
+    "module": "libc/string.qv",
+    "pointer_parameters": 1,
+    "result": "usize"
+   }
+  ]
+ },
+ "libc_names": [
+  "memcmp",
+  "strcasecmp",
+  "strcmp",
+  "strlen",
+  "strncasecmp",
+  "strncmp",
+  "strnlen"
+ ],
+ "modules_stating_object_writes": [],
+ "not_in_libc_names": [],
+ "ok": true,
+ "schema": "rscm2-probe-reads-only/1",
+ "table": [
+  "__builtin_expect",
+  "memcmp",
+  "strcasecmp",
+  "strcmp",
+  "strlen",
+  "strncasecmp",
+  "strncmp",
+  "strnlen"
+ ],
+ "without_resource_declaration": [
+  "strncasecmp"
+ ]
+}

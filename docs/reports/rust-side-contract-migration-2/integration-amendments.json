@@ -1,0 +1,61 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "RUST-SIDE-CONTRACT-MIGRATION",
+  "base": "6940d59db",
+  "measured_tip": "b9558b477",
+  "profiles": [],
+  "increment_paragraph": "**RUST-SIDE-CONTRACT-MIGRATION** (phase 2; user decision 2026-11-29: production crates carry no built-in contract about a C callee, each fact moves to a provider `.qv` or to a testing-only crate; gateway rule 48 amended; Lean `QCore.FrameEffectBinding`; [report](../../reports/rust-side-contract-migration-2/README.md)). The census reruns at base `6940d59db` with 1,159 hits (A 1, B 195, C 745, D 218; D grew by OTEL-PROTO-NULL-CONDITIONAL-READING's four relations) and the plan gives every class A, B and D item one destination: all are contract-side (i), since each has a sound provider form, and none is retired (ii). This batch moves rule 48's read-only C library table (`memcmp`, `strcasecmp`, `strcmp`, `strlen`, `strncasecmp`, `strncmp`, `strnlen`) out of `list_length_bound` into quirin-provider-libc's new literal-fact module `libc/frame_effects.qv` (`callee == \"N\"; object_writes == 0;`, the G06 fact grammar `libc/callee_effects.qv` uses; no grammar or loader change). `qcore_contract::frame_effects` reads it total or refused, so a malformed module admits no library function; the gateway's copy is checked against the crate's `contract-inventory.lock`. Parity over Fluent Bit `046accf6`: opt-in current, fluent-bit-system and fluent-bit-system with rules 44/48 selected (32 bounded list loops, 14 of them through a declared library function) are identical at base and tip. The end-to-end mechanism starts as the testing-only crate `qcore-e2e-contracts` (`publish = false`, a dev-dependency only, no test binary of its own), whose frame-effect fact reaches a real rule-48 run through `analyze_loop_measures_c11_with_library` while production's binding refuses the same loop.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "RSCM-READS-ONLY-CLAUSE",
+      "operation": "retire",
+      "why": "Discharged by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): list_length_bound::READ_ONLY_LIBRARY is deleted; its seven C library names are declared in quirin-provider-libc libc/frame_effects.qv (`object_writes == 0`, a literal-fact module in the G06 grammar), read by qcore_contract::frame_effects (total or refused, Lean QCore.FrameEffectBinding) and the gateway's ReadOnlyLibrary; rule 48 amended in place. Parity: opt-in current, fluent-bit-system and fluent-bit-system with rules 44/48 identical at base and tip. `__builtin_expect` stays in Rust (READ_ONLY_BUILTINS) under RSCM-VALUE-IDENTITY-BUILTINS.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS",
+      "operation": "amend",
+      "text": "Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): STALE premise. r97 LIBC-CALLBACK-DECLARATIONS landed (1f4ef0ae9) but declared no pthread_create: its `resource_callback_invoked` clause states a callback invoked during the call only, while pthread_create runs its entry after return and retains `arg` (rule 10j). The 6 hits remain (condvar_census x2, stop_paths x2, thread_entry_census, quirin-source-analysis condvar_join_census). MISSING: a spawned-entry clause (`the call starts a thread running argument E on argument A`) on libc pthread_create, with spec, grammar, loader and Lean. DISCHARGE: the clause, the census reading the entry from it, parity. SIZE: medium.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-REMAINING-A-AND-D",
+      "operation": "amend",
+      "text": "Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): class D is now 218 hits, contract_views::REGISTERED_RELATIONS having grown from 27 to 31 (OTEL-PROTO-NULL-CONDITIONAL-READING's four protobuf-c unpack relations); the other tables are unchanged. The data-file format the entry asked for now exists: a literal-fact module in the G06 grammar read total or refused (phase 2's libc/frame_effects.qv and qcore_contract::frame_effects are the pattern, with the owning crate's contract-inventory.lock binding the digest). Each D table moves to its owner's literal-fact module: Fluent Bit census bindings to quirin-provider-fluent-bit, LIFECYCLE_API to qcore-provider-chunkio, caller_frame::FRAMES to qcore-provider-librdkafka, the descriptor observation kinds beside library/descriptor_native_observation.qv; REGISTERED_RELATIONS and the libcurl checker bindings need a relation or generated form. The class A item (__errno_location's non-null result) is unchanged: nonnull_result() in a libc bounds module loaded by every null-pass route, with the proof label change measured.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-ZERO-FILLED-ALLOCATION",
+      "operation": "amend",
+      "text": "Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): still 2 hits (constructed_state::ZEROING_ALLOCATORS, rule 14e). A form now exists without a new result mode: a literal fact `result_zero_filled == 1` on `calloc` in a quirin-provider-libc literal-fact module and on `rd_calloc` in a qcore-provider-librdkafka one (rule 10j places each with its owner), read total or refused as phase 2's frame-effect module is. DISCHARGE: the two modules, rule 14e reading them, parity on every route that checks constructor states. SIZE: small.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-DESCRIPTOR-CLOSE-CLAUSE",
+      "operation": "amend",
+      "text": "Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): still 1 hit (legacy_descriptor_cells::statement_step, rule 38c). A form now exists: a literal fact `closes_descriptor_argument == 0` on libc `close` in a quirin-provider-libc literal-fact module, read total or refused as phase 2's frame-effect module is. DISCHARGE: the module, rule 38c reading it, parity. SIZE: small.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-BYTE-WRITER-CLAUSE",
+      "operation": "amend",
+      "text": "Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): still 56 hits in 7 places, the lists still differing. A form for the libc names now exists: a literal fact `writes_bytes_argument == P` in a quirin-provider-libc literal-fact module, read total or refused as phase 2's frame-effect module is; the `__builtin_*` and `_chk` forms wait for RSCM-COMPILER-BUILTINS-PROVIDER. Reconcile the five lists first: each consumer keeps its own narrowing (moving is not widening). SIZE: large.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-COMPILER-BUILTINS-PROVIDER",
+      "operation": "amend",
+      "text": "Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): still 73 hits; also blocks RSCM-NONZERO-ARGUMENT-PREMISE, RSCM-VALUE-IDENTITY-BUILTINS, the builtin forms of RSCM-BYTE-WRITER-CLAUSE and RSCM-NO-RETURN-OUTSIDE-CUSTODY, and list_length_bound::READ_ONLY_BUILTINS. Needs a user decision before a crate is created: (a) a new provider crate for compiler builtins (recommended; for example `quirin-provider-cc-builtins`, namespace `cc_builtins`, rule 10j amended to place builtin facts there and QL010 extended), with `__builtin_*` facts stated as literal facts (no signature needed) so the LLP64 width question (`unsigned long` is 32 bits there) does not arise for argument-free facts, and an operand-width fact per `l` variant where a signature is read; (b) quirin-provider-libc owns them (rejected by the card: builtins are no libc names, and libc-names.txt would have to admit them); (c) builtins stay language semantics in Rust (contradicts the user decision). DISCHARGE: the decision, the crate skeleton and per-family facts with Lean ties. SIZE: large.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md"
+    },
+    {
+      "id": "RSCM-E2E-AUDIT-ROUTE",
+      "operation": "register",
+      "title": "The testing-only contract crate reaches the gateway's rule-48 run but not a quirin-audit run",
+      "text": "Registered by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db; user decision 2026-11-29: Rust-side callee facts that cannot become provider contracts move to testing-only crates exercised by an end-to-end mechanism). Built: crates/qcore-e2e-contracts (publish = false, a [dev-dependencies] entry only, held by workspace_layering's e2e_contracts_are_a_dev_dependency_only; no test binary of its own) and one end-to-end test (qcore-c-gateway tests/list_length_bound.rs a_testing_only_fact_reaches_the_frame_end_to_end) binding its frame-effect module beside quirin-provider-libc's through analyze_loop_measures_c11_with_library. MISSING: a quirin-audit run under a test profile whose load path adds the testing-only crate (qcore_contract::load_path_manifest extension records, as user load paths do), without any production route or environment variable able to select it; a reader for each further retired fact. DISCHARGE: one audit-level end-to-end test over a fixture, production routes unchanged. SIZE: medium.",
+      "source": "docs/reports/rust-side-contract-migration-2/README.md",
+      "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
+    }
+  ]
+}

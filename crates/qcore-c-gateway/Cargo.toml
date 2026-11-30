@@ -58,3 +58,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 # `unbounded_depth` (no added crate): the typed dispatch reader streams
 # Clang's JSON AST, whose statement nesting exceeds the default limit.
 serde_json = { version = "1.0.151", features = ["unbounded_depth"] }
+
+[dev-dependencies]
+# Card RUST-SIDE-CONTRACT-MIGRATION phase 2: testing-only contract facts for
+# the end-to-end tests; never a production dependency.
+qcore-e2e-contracts = { path = "../qcore-e2e-contracts", version = "0.1.0" }

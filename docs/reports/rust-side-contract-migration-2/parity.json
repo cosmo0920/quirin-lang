@@ -1,0 +1,95 @@
+{
+ "condvar": {
+  "plain.json": {
+   "identical_after_tree_path": true,
+   "sha256_base": "710be04024d4ff4bcb03a24993dcd8def3d7f47b1e07dd91b5cde0369db2b9ac",
+   "sha256_tip": "710be04024d4ff4bcb03a24993dcd8def3d7f47b1e07dd91b5cde0369db2b9ac",
+   "bytes": 1370334
+  },
+  "lifecycle.json": {
+   "identical_after_tree_path": true,
+   "sha256_base": "dc5db79208f304852c86004a6e6dee952052d212eb63e0bddd18262c1c7a6436",
+   "sha256_tip": "dc5db79208f304852c86004a6e6dee952052d212eb63e0bddd18262c1c7a6436",
+   "bytes": 2492540
+  }
+ },
+ "opt_in_current": {
+  "rows_base": 4740,
+  "rows_tip": 4740,
+  "totals_base": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "totals_tip": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "moved": []
+ },
+ "system": {
+  "rows_base": 234,
+  "rows_tip": 234,
+  "totals_base": {
+   "Safe": 65,
+   "Unknown": 167,
+   "Unsafe": 2
+  },
+  "totals_tip": {
+   "Safe": 65,
+   "Unknown": 167,
+   "Unsafe": 2
+  },
+  "moved": []
+ },
+ "system_loops": {
+  "rows_base": 234,
+  "rows_tip": 234,
+  "totals_base": {
+   "Safe": 65,
+   "Unknown": 167,
+   "Unsafe": 2
+  },
+  "totals_tip": {
+   "Safe": 65,
+   "Unknown": 167,
+   "Unsafe": 2
+  },
+  "moved": [],
+  "loop_rows": {
+   "identical_after_tree_path": true,
+   "sha256_base": "1787759913a17ca16ea920c4591ad8ede6b42956a447f83bcd18029730df444b",
+   "sha256_tip": "1787759913a17ca16ea920c4591ad8ede6b42956a447f83bcd18029730df444b",
+   "bytes": 198725,
+   "list_outcomes_base": {
+    "bounded": 32,
+    "frame-callee-undefined": 42,
+    "frame-indirect-call": 2,
+    "frame-writes-links": 60,
+    "head-not-member": 22,
+    "not-a-list-traversal": 69,
+    "opaque-control": 2
+   },
+   "list_outcomes_tip": {
+    "bounded": 32,
+    "frame-callee-undefined": 42,
+    "frame-indirect-call": 2,
+    "frame-writes-links": 60,
+    "head-not-member": 22,
+    "not-a-list-traversal": 69,
+    "opaque-control": 2
+   },
+   "bounded_with_library_base": {
+    "strcmp": 2,
+    "strlen,strncmp": 12
+   },
+   "bounded_with_library_tip": {
+    "strcmp": 2,
+    "strlen,strncmp": 12
+   }
+  }
+ }
+}

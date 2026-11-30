@@ -72,7 +72,9 @@ use serde_json::Value;
 
 use crate::c_numeric::{CType, IntKind, TargetIntegerModel};
 use crate::legacy_c::C11TranslationUnit;
-use crate::list_length_bound::{self, FrameSummary, ListBoundFact, ListShape, PendingList};
+use crate::list_length_bound::{
+    self, FrameSummary, ListBoundFact, ListShape, PendingList, ReadOnlyLibrary,
+};
 use qcore_contract::list_finiteness::ListFinitenessPremises;
 
 /// Card W45-FB-LIST-FINITENESS-PREMISE (gateway rule 48): the list-finiteness
@@ -521,6 +523,26 @@ pub fn analyze_loop_measures_preprocessed_with(
     functions: &[String],
     list: Option<&ListSelection>,
 ) -> Result<LoopMeasureReport, String> {
+    analyze_loop_measures_preprocessed_with_library(
+        preprocessed,
+        unit,
+        functions,
+        list,
+        ReadOnlyLibrary::declared(),
+    )
+}
+
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: [`analyze_loop_measures_preprocessed_with`]
+/// with the frame's C library functions bound from `library` instead of
+/// quirin-provider-libc's module alone (the end-to-end tests add a
+/// testing-only module through it; production never calls it).
+pub fn analyze_loop_measures_preprocessed_with_library(
+    preprocessed: &str,
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    library: &ReadOnlyLibrary,
+) -> Result<LoopMeasureReport, String> {
     let model = crate::c_numeric_obligations::target_model(
         unit,
         crate::c_numeric_obligations::NumericTarget::Default,
@@ -535,6 +557,7 @@ pub fn analyze_loop_measures_preprocessed_with(
             .spawn_scoped(scope, || {
                 let mut reader = UnitReader::new(&model, &wanted);
                 reader.list = list;
+                reader.library = library;
                 crate::typed_c_ast::translation_unit_ast_with(preprocessed, unit, |bytes| {
                     use serde::de::DeserializeSeed;
                     let mut deserializer = serde_json::Deserializer::from_slice(bytes);
@@ -579,6 +602,19 @@ pub fn analyze_loop_measures_c11_with(
     analyze_loop_measures_preprocessed_with(&preprocessed, unit, functions, list)
 }
 
+/// [`analyze_loop_measures_c11_with`], with the frame's C library functions
+/// bound from `library` ([`analyze_loop_measures_preprocessed_with_library`]).
+pub fn analyze_loop_measures_c11_with_library(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    library: &ReadOnlyLibrary,
+) -> Result<LoopMeasureReport, String> {
+    let preprocessed =
+        crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
+    analyze_loop_measures_preprocessed_with_library(&preprocessed, unit, functions, list, library)
+}
+
 /// Record the facts of every function of an AST already read (a whole
 /// translation unit), for `model`'s target.
 pub fn measures_of_ast(model: &TargetIntegerModel, ast: &Value) -> Vec<FunctionMeasures> {
@@ -603,6 +639,9 @@ struct UnitReader<'a> {
     /// and each loop's pending list decision, resolved once the whole unit
     /// is read (a callee may be defined after its caller).
     list: Option<&'a ListSelection>,
+    /// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: the frame's declared C
+    /// library functions.
+    library: &'a ReadOnlyLibrary,
     summaries: BTreeMap<String, FrameSummary>,
     pending: Vec<Vec<Option<PendingList>>>,
 }
@@ -616,6 +655,7 @@ impl<'a> UnitReader<'a> {
             enumerators: BTreeMap::new(),
             functions: Vec::new(),
             list: None,
+            library: ReadOnlyLibrary::declared(),
             summaries: BTreeMap::new(),
             pending: Vec::new(),
         }
@@ -625,6 +665,7 @@ impl<'a> UnitReader<'a> {
     fn finish(self) -> Vec<FunctionMeasures> {
         let Self {
             list,
+            library,
             summaries,
             pending,
             mut functions,
@@ -641,7 +682,7 @@ impl<'a> UnitReader<'a> {
         for (function, pending) in functions.iter_mut().zip(pending) {
             for (fact, pending) in function.loops.iter_mut().zip(pending) {
                 fact.list_bound = pending.map(|pending| {
-                    list_length_bound::resolve(pending, &summaries, premises, rejected)
+                    list_length_bound::resolve(pending, &summaries, premises, rejected, library)
                 });
             }
         }

@@ -1,0 +1,18 @@
+[package]
+name = "qcore-e2e-contracts"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Testing-only contract facts for end-to-end runs; never a dependency of a production crate."
+# Card RUST-SIDE-CONTRACT-MIGRATION phase 2: testing-only. Never published,
+# and only a [dev-dependencies] entry of another workspace member
+# (`compiler/tests/workspace_layering.rs` holds both).
+publish = false
+
+[lib]
+# Data only: the end-to-end tests live in their consumers' existing test
+# files, so this crate adds no test binary of its own.
+test = false
+doctest = false
+
+[dependencies]

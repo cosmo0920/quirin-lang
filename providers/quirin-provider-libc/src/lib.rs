@@ -62,6 +62,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     ),
     ("libc/dlfcn.qv", include_str!("../contracts/libc/dlfcn.qv")),
     ("libc/errno.qv", include_str!("../contracts/libc/errno.qv")),
+    (
+        "libc/frame_effects.qv",
+        include_str!("../contracts/libc/frame_effects.qv"),
+    ),
     ("libc/math.qv", include_str!("../contracts/libc/math.qv")),
     (
         "libc/memory.qv",

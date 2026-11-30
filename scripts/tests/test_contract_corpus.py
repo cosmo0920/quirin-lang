@@ -91,6 +91,7 @@ class CanonicalCorpus(unittest.TestCase):
         self.assertGreater(len(names), 1000)
         owned = set()
         effects = {}
+        frame_effects = {}
         prefix = contract_corpus.LIBC_CRATE + "/contracts/"
         for relative in files:
             if relative.startswith(prefix) and relative.endswith((".qcore", ".qv")):
@@ -105,10 +106,20 @@ class CanonicalCorpus(unittest.TestCase):
                     callee = re.search(r'\bcallee\s*==\s*"([A-Za-z_]\w*)"', block)
                     if callee and re.search(r"\b(?:task_spawn|defer)\s*==", block):
                         effects[function] = callee.group(1)
+                    # Card RUST-SIDE-CONTRACT-MIGRATION phase 2: a frame-effect
+                    # declaration (`callee == "F"` beside `object_writes`,
+                    # libc/frame_effects.qv, rule 48) is named for its callee,
+                    # and the callee is what must be a libc name.
+                    if callee and re.search(r"\bobject_writes\s*==", block):
+                        frame_effects[function] = callee.group(1)
         self.assertEqual(sorted(effects), ["effect_errno_location", "effect_perror", "effect_send"])
         self.assertTrue(set(effects.values()) <= names, sorted(set(effects.values()) - names))
+        self.assertEqual(sorted(frame_effects.values()), [
+            "memcmp", "strcasecmp", "strcmp", "strlen", "strncasecmp", "strncmp", "strnlen"])
+        self.assertTrue(set(frame_effects.values()) <= names,
+                        sorted(set(frame_effects.values()) - names))
         # Every other name the libc crate declares is a listed libc/POSIX name.
-        owned -= set(effects)
+        owned -= set(effects) | set(frame_effects)
         self.assertTrue(owned and owned <= names, sorted(owned - names))
 
     def test_libc_placement_refuses_a_misplaced_or_unlisted_declaration(self):
