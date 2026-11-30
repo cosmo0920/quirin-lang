@@ -32,8 +32,8 @@
       "sha256": "9f005b2a51c1f149825116b5efe4989394a7555fb174753ced2b36f4e7a8965e"
     },
     "chunkio/chunk_residency.qv": {
-      "clause_count": 21,
-      "declaration_count": 6,
+      "clause_count": 28,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 3,
@@ -47,38 +47,22 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
+          "clauses": 4,
           "name": "cio_chunk_up_force",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "cio_chunk_down",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
+          "resource_mode": null,
+          "resource_table": "retaining"
         },
         {
           "clauses": 4,
+          "name": "cio_chunk_down",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
           "name": "_cio_file_up",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
+          "resource_mode": null,
+          "resource_table": "retaining"
         },
         {
           "clauses": 5,
@@ -103,13 +87,19 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_lock",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ae190503f882265ae5a060ac2e4fac4b675b873f1c15c82c356f2a4477724773"
+      "sha256": "0f18fa3754a7b83be29f59e7677a7b01ae5981d4d87aedd5ac5b4cd9e9535ea5"
     },
     "chunkio/chunk_sizes.qv": {
       "clause_count": 13,

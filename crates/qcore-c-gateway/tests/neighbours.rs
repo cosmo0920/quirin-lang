@@ -522,6 +522,25 @@ const REPLACED: [&str; 6] = [
 /// The real caller's premise set with all six neighbours coming from the three
 /// PRODUCTION modules, plus card PROD-CONTRACTS' four and the fixture premises
 /// for everything else.
+/// The ChunkIO residency declarations' log callback clause (card
+/// W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH), exactly as the production module
+/// spells it.
+const LOG_CALLBACK_CLAUSE: &str =
+    "    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);\n";
+
+/// `text` with the log callback clause removed: the borrowed-only reading of
+/// `cio_chunk_up_force`, `cio_chunk_down` and `_cio_file_up` that NEIGHBOURS
+/// and W45-CALLEE-CASCADE-RESIDUAL shipped and
+/// W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH replaced. A DERIVED control only: it
+/// reads the callback as never invoked, the unconditional neutral contract
+/// the W46 cards refuse, so a result under it isolates what the other
+/// admissions decide and is never production.
+fn neutral_residency(text: &str) -> String {
+    let neutral = text.replace(LOG_CALLBACK_CLAUSE, "");
+    assert_ne!(neutral, text, "no log callback clause to remove");
+    neutral
+}
+
 fn real_contracts() -> String {
     let mut path = normalize_newlines(PATH_CONTRACTS);
     // PROD-CONTRACTS already takes these two from production modules.
@@ -616,6 +635,54 @@ fn the_constructor_keeps_exactly_one_refusal_under_production_declarations() {
         return;
     }
     let source = real_source();
+    // **Deliberate pin update, card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH.**
+    // Under production text `cio_chunk_up_force` (line 214) and
+    // `cio_chunk_down` (line 259) state the configured ChunkIO log callback
+    // they reach (`_cio_file_up`/`mmap_file` and `cio_file_down`/
+    // `munmap_file` log through `cio_log_print`). This fixture unit stores
+    // nothing into `cio_options.log_cb` and the call reads no run facts, so
+    // both invocations are refused (`callback-member-open`); at Fluent Bit
+    // 046accf6 the run's set is open too. The zero this test pinned rested on
+    // the borrowed-only reading, which read the callback as never invoked.
+    let production = function(
+        program(&analyze_real(&source, &real_contracts())),
+        "flb_input_chunk_create",
+    )
+    .clone();
+    let open = |callee: &str| {
+        format!(
+            "call to `{callee}`: the callbacks stored in `cio_options.log_cb` are not a closed \
+             set of functions (no store into `cio_options.log_cb` in this unit names a \
+             function) (callback-member-open)"
+        )
+    };
+    assert_eq!(
+        production
+            .diagnostics
+            .iter()
+            .map(|diagnostic| (diagnostic.line, diagnostic.kind.clone()))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                214,
+                LegacyDiagnosticKind::Unsupported {
+                    description: open("cio_chunk_up_force")
+                }
+            ),
+            (
+                259,
+                LegacyDiagnosticKind::Unsupported {
+                    description: open("cio_chunk_down")
+                }
+            ),
+        ],
+        "the constructor's production refusal vector moved"
+    );
+    assert!(leaks(&production).is_empty());
+    // Every half below measures the chained-tail admission this test was
+    // written for, under the derived borrowed-only control, so it still
+    // isolates that admission.
+    let real_contracts = || neutral_residency(&real_contracts());
     let result = analyze_real(&source, &real_contracts());
     let summary = function(program(&result), "flb_input_chunk_create").clone();
     assert_eq!(
@@ -844,7 +911,13 @@ fn withdrawing_the_chained_tail_actual_decides_the_constructor() {
     let probed = source.replace("storage->stream->name, name);", "name, name);");
     assert_ne!(probed, source, "the probe substitution did not apply");
     let summary = function(
-        program(&analyze_real(&probed, &real_contracts())),
+        // Card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH: under the derived
+        // borrowed-only control (production refuses the two residency calls'
+        // log callback, see the headline).
+        program(&analyze_real(
+            &probed,
+            &neutral_residency(&real_contracts()),
+        )),
         "flb_input_chunk_create",
     )
     .clone();
@@ -986,11 +1059,19 @@ fn the_modules_under_test_are_the_production_ones() {
         "input_chunk_write_header",
         "flb_time_now",
         "cio_chunk_is_up",
-        "cio_chunk_up_force",
-        "cio_chunk_down",
     ] {
         assert!(
             contracts.contract(name).is_some(),
+            "{name} is not in force in the production manifest"
+        );
+    }
+    // Card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH: the two residency calls
+    // state their log callback, so they are retaining declarations, withheld
+    // from the plain function map.
+    for name in ["cio_chunk_up_force", "cio_chunk_down"] {
+        assert!(contracts.contract(name).is_none(), "{name} is plain");
+        assert!(
+            contracts.retaining_contract(name).is_some(),
             "{name} is not in force in the production manifest"
         );
     }
@@ -1061,7 +1142,7 @@ fn cio_caller(body: &str, with_card: bool) -> LegacyFunctionSummary {
 }
 
 #[test]
-fn the_card_declares_two_neutral_readers_and_leaves_the_lock_undeclared() {
+fn the_card_declares_two_neutral_readers() {
     use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
     let tip = card_contracts(true);
     for name in ["cio_error_get", "cio_chunk_get_real_size"] {
@@ -1076,12 +1157,20 @@ fn the_card_declares_two_neutral_readers_and_leaves_the_lock_undeclared() {
         );
     }
     // The log-callback reach (cio_file_sync's cio_log_error/cio_log_debug)
-    // keeps cio_chunk_lock undeclared (W46's refusal of a neutral contract).
+    // kept cio_chunk_lock undeclared at this card (W46's refusal of a neutral
+    // contract). Card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH declares it, with
+    // the callback stated, after its own marker, so it is never plain.
     assert!(tip.contract("cio_chunk_lock").is_none());
-    assert!(!RESIDENCY.contains("extern fn cio_chunk_lock("));
-    // cio_chunk_up_force keeps its plain borrowed declaration.
-    let up = tip.contract("cio_chunk_up_force").expect("declared");
-    assert_eq!(up.parameters, vec![ResourceParameterMode::Borrowed]);
+    // cio_chunk_up_force keeps its borrowed custody; since
+    // W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH it also states the log callback,
+    // so it is a retaining declaration.
+    let up = tip
+        .retaining_contract("cio_chunk_up_force")
+        .expect("declared");
+    assert_eq!(
+        up.contract.parameters,
+        vec![ResourceParameterMode::Borrowed]
+    );
 }
 
 /// C04.13 invariant 5: a disposition whose every class is
@@ -1109,7 +1198,7 @@ fn a_uniform_return_code_disposition_for_up_force_is_rejected() {
 }
 
 #[test]
-fn the_error_and_size_reads_are_decided_and_the_lock_stays_uncontracted() {
+fn the_error_and_size_reads_are_decided() {
     if !clang_available() {
         return;
     }
@@ -1125,16 +1214,261 @@ fn the_error_and_size_reads_are_decided_and_the_lock_stays_uncontracted() {
             && reasons.contains(&"call to uncontracted function `cio_chunk_get_real_size`"),
         "{base:?}"
     );
+    // Card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH: the two reads stay
+    // decided; the one refusal left is `cio_chunk_up_force`'s log callback,
+    // which this unit (no store into the member, no run facts) cannot close.
     let tip = cio_caller(read, true);
-    assert!(
-        unsupported(&tip).is_empty() && leaks(&tip).is_empty(),
+    assert_eq!(
+        unsupported(&tip),
+        vec![
+            "call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not \
+             a closed set of functions (no store into `cio_options.log_cb` in this unit names a \
+             function) (callback-member-open)"
+        ],
         "{tip:?}"
     );
+    assert!(leaks(&tip).is_empty(), "{tip:?}");
+}
 
-    let lock = "int caller(struct cio_chunk *ch) { return cio_chunk_lock(ch); }";
-    let locked = cio_caller(lock, true);
-    assert!(
-        unsupported(&locked).contains(&"call to uncontracted function `cio_chunk_lock`"),
-        "{locked:?}"
+// --------------------------------------------------------------------------
+// Card W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH
+// --------------------------------------------------------------------------
+
+use qcore_c_gateway::callback_member_closure::{MemberFacts, read_unit};
+use qcore_c_gateway::legacy_c::AnalysisStatus;
+use qcore_c_gateway::member_run_facts::{RunMemberFacts, scoped};
+
+/// The four ChunkIO calls that reach `cio_log_print`'s configured callback.
+const LOG_REACH: [&str; 4] = [
+    "cio_chunk_up_force",
+    "cio_chunk_down",
+    "_cio_file_up",
+    "cio_chunk_lock",
+];
+
+/// `struct cio_options` / `struct cio_ctx` (`chunkio.h`) and `struct
+/// cio_chunk` (`cio_chunk.h`), reduced to the members the bodies read, with
+/// the four declarations. No `long` at a contract position, no enum
+/// (docs/development/windows-types.md).
+const LOG_RECORDS: &str = "\
+struct cio_ctx;
+struct cio_options { int initialized; int log_level; int (*log_cb)(struct cio_ctx *, int, const char *, int, char *); };
+struct cio_ctx { int page_size; struct cio_options options; };
+struct cio_chunk { int lock; int error_n; struct cio_ctx *ctx; };
+int cio_chunk_up_force(struct cio_chunk *ch);
+int cio_chunk_down(struct cio_chunk *ch);
+int _cio_file_up(struct cio_chunk *ch, int enforced);
+int cio_chunk_lock(struct cio_chunk *ch);
+";
+
+/// One caller per declaration.
+const LOG_CALLERS: &str = "\
+int call_cio_chunk_up_force(struct cio_chunk *ch) { return cio_chunk_up_force(ch); }
+int call_cio_chunk_down(struct cio_chunk *ch) { return cio_chunk_down(ch); }
+int call__cio_file_up(struct cio_chunk *ch) { return _cio_file_up(ch, 0); }
+int call_cio_chunk_lock(struct cio_chunk *ch) { return cio_chunk_lock(ch); }
+";
+
+/// The production residency module, with an optional candidate module.
+fn log_contracts(module: &str, extra: Option<&str>) -> ResourceContracts {
+    let mut sources =
+        BTreeMap::from([("chunkio/chunk_residency.qv".to_owned(), module.to_owned())]);
+    if let Some(extra) = extra {
+        sources.insert("extra.qv".to_owned(), extra.to_owned());
+    }
+    load_resource_contract_sources(&sources).expect("the residency module loads")
+}
+
+fn log_facts(body: &str) -> MemberFacts {
+    let text = format!("{LOG_RECORDS}{body}");
+    read_unit(
+        &text,
+        &C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        },
+    )
+    .unwrap_or_else(|error| panic!("read: {error}\n{text}"))
+}
+
+fn log_row(
+    callee: &str,
+    module: &str,
+    extra: Option<&str>,
+    run: Option<std::sync::Arc<RunMemberFacts>>,
+) -> (AnalysisStatus, Vec<String>) {
+    let contracts = log_contracts(module, extra);
+    let text = format!("{LOG_RECORDS}{LOG_CALLERS}");
+    let name = format!("call_{callee}");
+    let outcome = scoped(run, || {
+        analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &text,
+                ..Default::default()
+            },
+            &name,
+            &contracts,
+        )
+    })
+    .expect("analysed");
+    let row = function(program(&outcome), &name);
+    (
+        row.status,
+        unsupported(row).into_iter().map(str::to_owned).collect(),
+    )
+}
+
+fn log_run(units: Vec<MemberFacts>) -> std::sync::Arc<RunMemberFacts> {
+    std::sync::Arc::new(RunMemberFacts::new(units, BTreeMap::new()))
+}
+
+/// A log callback that borrows everything: the identity candidate.
+const QUIET: &str = "module contract;
+
+extern fn quiet_log(ctx: ptr<mut, u8>, level: i32, file: ptr<const, u8>, line: i32, msg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};
+";
+
+/// A log callback that releases the context it is handed.
+const FREEING: &str = "module contract;
+
+extern fn freeing_log(ctx: ptr<mut, u8>, level: i32, file: ptr<const, u8>, line: i32, msg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};
+";
+
+/// Every one of the four states its custody borrowed AND the configured log
+/// callback; none is a plain (user-neutral) declaration any more.
+#[test]
+fn the_four_log_reaching_calls_state_the_callback() {
+    use qcore_schemas::callback::CallbackClause;
+    use qcore_schemas::contract::ResourceParameterMode;
+    let contracts = log_contracts(RESIDENCY, None);
+    for name in LOG_REACH {
+        assert!(contracts.contract(name).is_none(), "{name} is plain");
+        let declared = contracts
+            .retaining_contract(name)
+            .unwrap_or_else(|| panic!("{name} declared"));
+        assert!(
+            declared
+                .contract
+                .parameters
+                .iter()
+                .all(|mode| *mode == ResourceParameterMode::Borrowed),
+            "{name}: {:?}",
+            declared.contract.parameters
+        );
+        let members = declared
+            .callbacks
+            .iter()
+            .filter_map(|clause| match clause {
+                CallbackClause::MemberInvoked { member, .. } => Some(member.spelling()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(members, vec!["cio_options.log_cb".to_owned()], "{name}");
+        assert_eq!(declared.callbacks.len(), 1, "{name}");
+    }
+    // The residency predicate reaches no log call and stays plain.
+    assert!(contracts.contract("cio_chunk_is_up").is_some());
+}
+
+/// Over the run's closed set, a call is decided exactly when every candidate
+/// is the identity; with no run facts, over an open set and against an
+/// effectful candidate it is refused. The earlier borrowed-only reading
+/// decided the open case: the unconditional neutral contract the W46 cards
+/// refuse, which this card replaces.
+#[test]
+fn the_log_callback_decides_only_over_a_closed_identity_set() {
+    if !clang_available() {
+        return;
+    }
+    let quiet = log_facts(
+        "int quiet_log(struct cio_ctx *, int, const char *, int, char *);\n\
+         void reg(struct cio_ctx *ctx) { ctx->options.log_cb = quiet_log; }\n",
     );
+    let freeing = log_facts(
+        "int freeing_log(struct cio_ctx *, int, const char *, int, char *);\n\
+         void reg(struct cio_ctx *ctx) { ctx->options.log_cb = freeing_log; }\n",
+    );
+    let setter = log_facts(
+        "void cio_set_log_callback(struct cio_ctx *ctx, void (*log_cb)) { ctx->options.log_cb = log_cb; }\n\
+         void *any;\n\
+         void reg(struct cio_ctx *ctx) { cio_set_log_callback(ctx, any); }\n",
+    );
+    let callers = || log_facts(LOG_CALLERS);
+    for callee in LOG_REACH {
+        // A closed set of identity candidates: decided.
+        let (status, leaves) = log_row(
+            callee,
+            RESIDENCY,
+            Some(QUIET),
+            Some(log_run(vec![quiet.clone(), callers()])),
+        );
+        assert_eq!(status, AnalysisStatus::Safe, "{callee}: {leaves:?}");
+        // A closed, empty run set invokes nothing: decided.
+        let (status, leaves) = log_row(callee, RESIDENCY, None, Some(log_run(vec![callers()])));
+        assert_eq!(status, AnalysisStatus::Safe, "{callee}: {leaves:?}");
+        // Without the run's facts the unit's own empty set is refused.
+        let (status, leaves) = log_row(callee, RESIDENCY, None, None);
+        assert_ne!(status, AnalysisStatus::Safe, "{callee}");
+        assert!(
+            leaves
+                .iter()
+                .any(|leaf| leaf.contains("callback-member-open")),
+            "{callee}: {leaves:?}"
+        );
+        // The Fluent Bit shape: a `void *` setter formal opens the set.
+        let open = || Some(log_run(vec![setter.clone(), callers()]));
+        let (status, leaves) = log_row(callee, RESIDENCY, None, open());
+        assert_ne!(status, AnalysisStatus::Safe, "{callee}");
+        assert!(
+            leaves
+                .iter()
+                .any(|leaf| leaf.contains("callback-member-open")),
+            "{callee}: {leaves:?}"
+        );
+        // A candidate that releases what it is handed: refused.
+        let (status, leaves) = log_row(
+            callee,
+            RESIDENCY,
+            Some(FREEING),
+            Some(log_run(vec![freeing.clone(), callers()])),
+        );
+        assert_ne!(status, AnalysisStatus::Safe, "{callee}");
+        assert!(
+            leaves
+                .iter()
+                .any(|leaf| leaf.contains("callback-effectful")),
+            "{callee}: {leaves:?}"
+        );
+        // A candidate with no contract in force: refused.
+        let (status, leaves) = log_row(
+            callee,
+            RESIDENCY,
+            None,
+            Some(log_run(vec![quiet.clone(), callers()])),
+        );
+        assert_ne!(status, AnalysisStatus::Safe, "{callee}: {leaves:?}");
+        // The replaced borrowed-only reading decided the open case.
+        if callee != "cio_chunk_lock" {
+            let (status, leaves) = log_row(callee, &neutral_residency(RESIDENCY), None, open());
+            assert_eq!(status, AnalysisStatus::Safe, "{callee}: {leaves:?}");
+        }
+    }
 }
