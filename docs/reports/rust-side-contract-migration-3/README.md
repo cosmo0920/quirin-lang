@@ -129,8 +129,8 @@ with the binary digests.
 | route | base | tip | moved rows |
 |---|---|---|---:|
 | opt-in `current --monkey-linked` (exit 0 / 0) | 4,740 rows: Safe 1,205, Unknown 3,526, Pending 2, Unsafe 7 | the same | 0 |
-| fluent-bit-system (null and outer projections on) | **not run** | **not run** | n/a |
-| fluent-bit-system with rules 44/48 | **not run** | **not run** | n/a |
+| fluent-bit-system (null and outer projections on; exit 0 / 0) | 234 rows: Safe 66, Unknown 166, Unsafe 2; null rows 454: Safe 211, Unknown 243 | the same | 0 |
+| fluent-bit-system with rules 44/48 (exit 0 / 0) | the same 234 and 454 rows; loop-measure lines `2519317c…` | the same; loop-measure lines byte-identical after the tree path | 0 |
 
 The opt-in route is the custody route that runs rule 14e's body check and
 rule 38c's protocol steps.
@@ -147,27 +147,36 @@ rule 38c's protocol steps.
   identities change.
 - No status, verdict or refusal changed.
 
-**Not measured: the two fluent-bit-system routes.** These are the only
-routes here that select the null property, so they are the only measured
-evidence for the `__errno_location` move and its predicted label change.
-- Both jobs per side waited in the `audit` queue at positions 9 to 10 of 11
-  for more than 50 minutes. Five `rust-suite` jobs were ahead, two of them
-  provider-workspace suites, and one held the EXCLUSIVE phase for over 70
-  minutes.
-- I stopped them at hand-back (about five hours in). Nothing was fabricated.
-- What stands for this item:
-  - the gateway's own reading:
-    `qualified_formals_errno_and_generic_selections_are_read` gives `Safe`
-    with proof `result:declared-result:__errno_location` under libc's
-    module, and not `Safe` without it;
-  - the libc bounds lock lists the declaration, so C09.4's standing puts it
-    in force on these routes.
-- The parity script's `null` comparison
-  ([`scripts/parity.py`](scripts/parity.py)) maps the one label and
-  compares every null line. It is ready for that run:
-  `sh scripts/run.sh base|tip TAR` and then `parity.py`.
-- Hard invariant 3 asks for that run before `is_errno_location`'s deletion
-  lands.
+**The `__errno_location` move (the two fluent-bit-system routes).** These
+select the null property, so they are the measured evidence for this move.
+The two system routes ran on 2026-12-01 through
+[`scripts/run-system.sh`](scripts/run-system.sh), over the same side trees
+and binaries, each in an `audit` slot. [`scripts/parity.py`](scripts/parity.py)'s
+`null_rows` compares every null row field by field. It sets the run
+identities aside and maps the one label. On both routes:
+
+- **No row moved.** The custody, combined and null verdicts of all 454 null
+  rows are identical. So are the 234 custody rows.
+- Every check's outcome and proofs are identical once the label is mapped:
+  97 base proofs `result:c11-7.5p2-errno:__errno_location` become
+  `result:declared-result:__errno_location`.
+- Beyond the label, each row that rests on the declaration now names it.
+  This is rule 14u's existing recording of a declared assumption, and
+  nothing is removed:
+  - 64 rows gain the assumption `declared-result:__errno_location: a
+    non-null result (...)`;
+  - 70 rows gain the dependency `result:__errno_location`.
+- The null fold summary gains exactly `result_declarations.__errno_location`
+  (`declared-assumption`, 0 bodies examined), as predicted. The rest of the
+  summary is identical.
+- Each row's `hypothesis_context` and `identity` digests change with the
+  contract environment.
+- The rules-44/48 route's loop-measure lines are byte-identical: 32 of the
+  list outcomes are bounded.
+
+This differs from the prediction's wording ("only labels change") in one
+respect. Each row that rests on the declaration lists it as an assumption
+and a dependency, as every declared non-null result does. No verdict moves.
 
 The pinned `quirin-audit measure --declared` routes cannot run on this
 host. None was attempted, and nothing is recorded for them.
@@ -217,8 +226,11 @@ while its provider workspace test step was still queued.
   passes.
 - **Provider gate:**
   - package build, verify and verify-all (5 packages): exit 0.
-  - The provider workspace `cargo test` was **not run by the gate** (queued
-    behind other cards' suites).
+  - The provider workspace `cargo test` was not run by the gate. It ran
+    afterwards on its own through `scripts/gate_slot.py rust-suite`
+    (`cargo test --manifest-path providers/Cargo.toml --workspace --locked
+    --offline`): exit 0, 54 test binaries, 188 passed, 0 failed, 1 ignored
+    (`private/prov-ws-test.log`).
   - Run directly instead, each exit 0: `cargo fmt --manifest-path
     providers/Cargo.toml --all -- --check`; `cargo test ... -p
     quirin-provider-libc -p qcore-provider-librdkafka --locked --offline`

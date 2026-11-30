@@ -68,12 +68,76 @@ def null(base, tip):
         "label_base_declared": a.count(ERRNO_TIP), "label_tip_old": b.count(ERRNO_BASE),
         "identical_after_label": a_mapped == b,
         "differing_lines": len(differing) + abs(len(al) - len(bl)),
-        "first_differing": [{"line": i, "base": al[i][:600].decode(errors="replace"),
-                             "tip": bl[i][:600].decode(errors="replace")} for i in differing[:5]],
         "verdicts_base": verdicts(al), "verdicts_tip": verdicts(bl),
         "sha256_base": hashlib.sha256(a).hexdigest(),
         "sha256_tip": hashlib.sha256(b).hexdigest(),
     }
+
+
+IDENTITY_FIELDS = ("hypothesis_context", "hypothesis_graph", "hypothesis_graph_sha256", "identity")
+
+
+def map_label(value):
+    if isinstance(value, str):
+        return value.replace(ERRNO_BASE.decode(), ERRNO_TIP.decode())
+    if isinstance(value, list):
+        return [map_label(v) for v in value]
+    if isinstance(value, dict):
+        return {k: map_label(v) for k, v in value.items()}
+    return value
+
+
+def null_rows(path):
+    out = {}
+    seen = collections.Counter()
+    for line in norm(path).decode().splitlines():
+        row = json.loads(line)
+        key = (row.get("file"), row.get("function"))
+        seen[key] += 1
+        out[key + (seen[key],)] = row
+    return out
+
+
+def null_semantic(base, tip):
+    """Every null row compared field by field with the run identities
+    (`IDENTITY_FIELDS`: digests of the contract environment, which the new
+    modules change) set aside and the one errno label mapped; plus each
+    field that still differs, counted, with the verdict moves listed."""
+    b, t = null_rows(base), null_rows(tip)
+    fields = collections.Counter()
+    moved = []
+    examples = {}
+    for key in sorted(set(b) | set(t), key=str):
+        x, y = b.get(key), t.get(key)
+        if x is None or y is None:
+            moved.append({"row": list(key), "base": x and "present", "tip": y and "present"})
+            continue
+        for field in ("combined", "custody"):
+            if x.get(field) != y.get(field):
+                moved.append({"row": list(key), "field": field, "base": x.get(field), "tip": y.get(field)})
+        if (x.get("null") or {}).get("verdict") != (y.get("null") or {}).get("verdict"):
+            moved.append({"row": list(key), "field": "null.verdict",
+                          "base": x["null"].get("verdict"), "tip": y["null"].get("verdict")})
+        for field in sorted(set(x) | set(y)):
+            if field in IDENTITY_FIELDS:
+                continue
+            if field == "null":
+                for sub in sorted(set(x["null"]) | set(y["null"])):
+                    if map_label(x["null"].get(sub)) != y["null"].get(sub):
+                        fields["null." + sub] += 1
+                        examples.setdefault("null." + sub, {
+                            "row": list(key), "base": str(x["null"].get(sub))[:400],
+                            "tip": str(y["null"].get(sub))[:400]})
+            elif map_label(x.get(field)) != y.get(field):
+                fields[field] += 1
+                examples.setdefault(field, {"row": list(key), "base": str(x.get(field))[:400],
+                                            "tip": str(y.get(field))[:400]})
+    verdicts = lambda rows: dict(sorted(collections.Counter(
+        (r.get("null") or {}).get("verdict") for r in rows.values()).items()))
+    return {"rows_base": len(b), "rows_tip": len(t),
+            "null_verdicts_base": verdicts(b), "null_verdicts_tip": verdicts(t),
+            "moved": moved, "differing_fields_after_label": dict(fields),
+            "examples": examples}
 
 
 def loops(path):
@@ -98,8 +162,12 @@ def main():
                               tip / "system-loops/resource-diagnostics.json"),
     }
     out["system"]["null"] = null(base / "system/system-null.jsonl", tip / "system/system-null.jsonl")
+    out["system"]["null_rows"] = null_semantic(base / "system/system-null.jsonl",
+                                               tip / "system/system-null.jsonl")
     out["system_loops"]["null"] = null(base / "system-loops/system-null.jsonl",
                                        tip / "system-loops/system-null.jsonl")
+    out["system_loops"]["null_rows"] = null_semantic(base / "system-loops/system-null.jsonl",
+                                                     tip / "system-loops/system-null.jsonl")
     a, oa = loops(base / "system-loops/system-loops.jsonl")
     b, ob = loops(tip / "system-loops/system-loops.jsonl")
     out["system_loops"]["loop_rows"] = {
