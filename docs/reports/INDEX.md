@@ -1728,6 +1728,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w45-contract-revision-mode](archive/waves-40-47/w45-contract-revision-mode/README.md) | W45-CONTRACT-REVISION-MODE: pinned and flexible contracts, pinned by default |
 
+| [w45-fb-backlog-cio-neutral-log-reach](w45-fb-backlog-cio-neutral-log-reach/README.md) | W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH |
+
 | [w45-fb-backlog-cio-return-codes](w45-fb-backlog-cio-return-codes/README.md) | W45-FB-BACKLOG-CIO-RETURN-CODES |
 
 | [w45-fb-backlog-custody](archive/waves-40-47/w45-fb-backlog-custody/README.md) | W45-FB-BACKLOG-CUSTODY: intrusive-list iteration, element identity and checked backlog specifications |
