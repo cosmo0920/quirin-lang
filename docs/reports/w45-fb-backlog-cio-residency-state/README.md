@@ -188,7 +188,7 @@ The Python failure was `test_real_repository_passes_hygiene_and_index_checks`:
 `docs/reports/INDEX.md` was stale, because the probe commit added this report
 without regenerating the index. It was fixed by `scripts/build_docs_index.py`
 in the next commit, and the Python suite was rerun on that commit
-(`private/logs/python-rerun.log`; result below).
+(`private/logs/python-rerun.log`): 834 tests, exit 0.
 
 Also run: the LLP64 fixture scan (0 counted, 0 found; the only changed test
 file is r105's `neighbours.rs`), `check_report_hygiene.py`, and
