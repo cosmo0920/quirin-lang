@@ -14,6 +14,7 @@ TREE=$(cd "$1" && pwd)
 OUT=$2
 BIN=$3
 P=$4
+LEDGER=$5
 ENV=/home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -25,7 +26,7 @@ set --
 while IFS= read -r line; do set -- "$@" "$line"; done < "$OUT/providers.args"
 export SOURCE_DATE_EPOCH=1767225600
 unset QCORE_LEDGER_PROPERTY
-[ "$5" = on ] && export QCORE_LEDGER_PROPERTY="$OUT/ledger.jsonl"
+[ "$LEDGER" = on ] && export QCORE_LEDGER_PROPERTY="$OUT/ledger.jsonl"
 export QCORE_LIBRARY_VERSION_COMPILE_DATABASE="$P/fluent-bit-clang-production/compile_commands.json"
 date -u +%FT%TZ > "$OUT/started"
 sh "$ENV" \

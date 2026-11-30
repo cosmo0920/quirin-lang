@@ -1,0 +1,26 @@
+{
+  "certified": [
+    "fluent_bit/src/flb_input_chunk.c:flb_input_chunk_output_size_subtract (fdbd32da4b4be8b000e7bc876f4a779ea21791b2e4043a88c0282d35153044de)",
+    "fluent_bit/src/flb_input_chunk.c:flb_input_chunk_output_size_subtract (6625b910fe530b96916c7656b4d0e9047fd1df124604a649075f24a6be7e3537)",
+    "fluent_bit/src/flb_input_chunk.c:input_chunk_output_size_add (fdbd32da4b4be8b000e7bc876f4a779ea21791b2e4043a88c0282d35153044de)",
+    "fluent_bit/src/flb_input_chunk.c:input_chunk_output_size_add (6625b910fe530b96916c7656b4d0e9047fd1df124604a649075f24a6be7e3537)",
+    "fluent_bit/plugins/in_storage_backlog/sb.c:sb_append_chunk_to_segregated_backlog (89a4843b38de82e4373e4c2188464c04ebb35676af3f502429bede8329d6e605)",
+    "fluent_bit/plugins/in_storage_backlog/sb.c:sb_remove_chunk_from_segregated_backlog (89a4843b38de82e4373e4c2188464c04ebb35676af3f502429bede8329d6e605)",
+    "fluent_bit/src/flb_input_chunk.c:flb_input_chunk_protect (fdbd32da4b4be8b000e7bc876f4a779ea21791b2e4043a88c0282d35153044de)",
+    "fluent_bit/src/flb_input_chunk.c:flb_input_chunk_protect (6625b910fe530b96916c7656b4d0e9047fd1df124604a649075f24a6be7e3537)",
+    "fluent_bit/src/flb_input_chunk.c:flb_input_chunk_set_limits (fdbd32da4b4be8b000e7bc876f4a779ea21791b2e4043a88c0282d35153044de)",
+    "fluent_bit/src/flb_input_chunk.c:flb_input_chunk_set_limits (6625b910fe530b96916c7656b4d0e9047fd1df124604a649075f24a6be7e3537)"
+  ],
+  "declarations": "ledgers.json",
+  "declarations_refused": null,
+  "declarations_sha256": "f9b7d363538d1f3cbf945f31cb9be8babe80f2a5b2c061094ec39fd40f06f837",
+  "model_version": "rule92-ledger-route.v1",
+  "property": "ledger-transition.v1",
+  "refused_by_reason": {},
+  "schema_version": 1,
+  "scope": "gateway rule 92 over the profile's declared ledger sites: per declared function and configuration, the certified reading under its named premises (Safe) or the exact refusal (Unknown); recorded beside the custody, null and bounds rows, which it never reads or changes",
+  "site_configurations": 10,
+  "verdicts": {
+    "Safe": 10
+  }
+}
