@@ -1427,6 +1427,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [rust-side-contract-migration-2](rust-side-contract-migration-2/README.md) | RUST-SIDE-CONTRACT-MIGRATION (phase 2: destinations, first move, end-to-end crate) |
 
+| [rust-side-contract-migration-3](rust-side-contract-migration-3/README.md) | RUST-SIDE-CONTRACT-MIGRATION (phase 3: errno, zero-filled allocation, descriptor close) |
+
 ## S
 
 | Card directory | Original report title |

@@ -1,0 +1,94 @@
+{
+ "schema": "rscm3-census-diff/1",
+ "script": "docs/reports/rust-side-contract-migration-2/scripts/census.py",
+ "base": {
+  "revision": "49f268f62",
+  "hits": 1159,
+  "by_class": {
+   "A": 1,
+   "B": 195,
+   "C": 745,
+   "D": 218
+  },
+  "sha256": "64e729fa9177eb34fd27835073f3c302bc9b9657f90258937629a317cae91543"
+ },
+ "tip": {
+  "revision": "working tree after e9ae9ae82",
+  "hits": 1151,
+  "by_class": {
+   "B": 185,
+   "C": 747,
+   "D": 219
+  },
+  "sha256": "4d59ca54aa035d55a9b615420175528d27cd177544351dcc9fe5b320bf6e6711"
+ },
+ "gone": [
+  [
+   "crates/qcore-c-gateway/src/constructed_state.rs",
+   "calloc",
+   "B:zero-filled-allocation"
+  ],
+  [
+   "crates/qcore-c-gateway/src/constructed_state.rs",
+   "rd_calloc",
+   "B:zero-filled-allocation"
+  ],
+  [
+   "crates/qcore-c-gateway/src/legacy_descriptor_cells.rs",
+   "close",
+   "B:descriptor-close"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "memcmp",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "strcasecmp",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "strcmp",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "strlen",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "strncasecmp",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "strncmp",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/list_length_bound.rs",
+   "strnlen",
+   "B:reads-only"
+  ],
+  [
+   "crates/qcore-c-gateway/src/null_deref/ast.rs",
+   "__errno_location",
+   "A:errno-location-nonnull"
+  ]
+ ],
+ "new": [
+  [
+   "crates/qcore-contract/src/contract_views.rs",
+   "__errno_location",
+   "D:contract-relation-registry"
+  ],
+  [
+   "crates/qcore-contract/src/literal_facts.rs",
+   "close",
+   "C:not-a-contract"
+  ]
+ ]
+}
