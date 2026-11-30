@@ -15258,13 +15258,6 @@
    "recorded_by": "CONNECT-ADOPT-DECLARED-DEPENDENCIES"
   },
   {
-   "id": "FB-LEDGER-LOOP-SITES",
-   "title": "The backlog discharge sits inside mk_list_foreach_safe, which route T does not read",
-   "why": "Card FB-BACKLOG-ACCOUNTING: sb_remove_chunk_from_segregated_backlog's discharge (sb.c:226-238) is in a list iteration with break; route T reads only scan loops, so rule 92 refuses any loop and certifies the discharge only as the matching iteration cut to a loop-free function. DISCHARGE: rule 92 reads the iteration body (route T region import or the gateway's rule 5l list iteration) with pairing per iteration and the break's at-most-once, tested on the pinned function.",
-   "source": "docs/reports/fb-backlog-accounting/README.md",
-   "recorded_by": "FB-BACKLOG-ACCOUNTING"
-  },
-  {
    "id": "FB-LEDGER-RECOMPUTED-CHARGE",
    "title": "fs_chunks_size discharges recompute the chunk's real size instead of subtracting what was charged",
    "why": "Card FB-BACKLOG-ACCOUNTING: flb_input_chunk.c's discharges (:620, :838, :2661, :2747) subtract flb_input_chunk_get_real_size at removal, while charges are the signed diffs passed to flb_input_chunk_update_output_instances (:1777, :3590, :3891); conservation (ledger = sum of routed chunks' charges) holds only if those diffs sum to the real size at removal (premise P-LEDGER-RECOMPUTED-CHARGE), and the saturating clamps absorb any drift. sb.c's backlog ledger stores the charged size and has no such gap. DISCHARGE: a checked proof that the diffs telescope to the real size, or a per-chunk charged amount, with a native control.",
