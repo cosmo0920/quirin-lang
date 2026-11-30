@@ -67,7 +67,8 @@ const CMT_PROMETHEUS: &str = include_str!(
 
 /// The prototypes as the audited host's headers, Fluent Bit 046accf6's
 /// `include/fluent-bit/*.h` and CMetrics' generated
-/// `prometheus_remote_write/*.pb-c.h` spell them (message types opaque).
+/// `prometheus_remote_write/*.pb-c.h` spell them (a message type reduced
+/// to two fields).
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 struct mk_list { struct mk_list *prev; struct mk_list *next; };
@@ -81,8 +82,9 @@ struct flb_net_setup { int keepalive; char *dns_mode; };
 struct hs { int id; struct flb_net_setup net_setup; };
 struct flb_tls;
 struct flb_config;
-struct pm;
+struct pm { int type; char *name; };
 struct pm_alloc;
+struct meta_entry { struct pm data; struct mk_list _head; };
 void *malloc(size_t size);
 void free(void *ptr);
 long long labs(long long x);
@@ -311,6 +313,9 @@ fn w44r_a_borrowed_position_releases_nothing() {
         "void l(void) { unsigned char *b; b = malloc(16); if (!b) { return; } getentropy(b, 16); }",
         "void l(void) { struct flb_net_setup *s; s = malloc(sizeof(*s)); if (!s) { return; } flb_net_setup_init(s); }",
         "void l(const struct pm *w) { unsigned char *b; b = malloc(64); if (!b) { return; } prometheus__write_request__pack(w, b); }",
+        // `pack_metric_metadata`'s error arm: `__init` on the embedded
+        // message neither frees nor retains the entry around it.
+        "void l(void) { struct meta_entry *e; e = malloc(sizeof(*e)); if (!e) { return; } prometheus__metric_metadata__init(&e->data); }",
     ];
     let production = contracts(true);
     for body in bodies {

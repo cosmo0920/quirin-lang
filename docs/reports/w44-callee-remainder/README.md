@@ -261,7 +261,40 @@ No Safe row is lost.
 
 ## 6. Gate
 
-GATE-RECORD-PLACEHOLDER
+`python3 scripts/gate_scope.py --base 0da0e95c9 --out private/gate`
+through the toolchain environment, at head `92de73f7b` (started
+2026-11-30T06:16Z, finished 16:35Z; private record `private/gate/gate.json`,
+`"ok": false`):
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy (seven targets) | 0 | |
+| rust-suite | 101 | 297 units, 5,312 passed, **1 failed**, 11 ignored, 10 filtered |
+| both re-evaluation probes | 0 | |
+| python | 1 | 834 tests, **1 failure** |
+| provider package build, verify-all, verify | 0 | |
+| provider-test | 0 | 188 passed, 0 failed, 1 ignored |
+| provider fmt, provider clippy | 0 | |
+
+* The Rust failure is this card's: `qcore-audit::test::source_contract_config`'s
+  `shipped_cmetrics_selection_loads_canonical_policy` ("contract inventory
+  digest mismatch"): the new module changed the cmetrics manifest that
+  `contract/profiles/cmetrics-counter/source-contracts.json` pins (§3).
+  Fixed in `fabb52e9c`; re-run after the gate through `scripts/gate_slot.py`
+  (`cargo test -p qcore-audit --test source_contract_config
+  shipped_cmetrics_selection_loads_canonical_policy`): exit 0, 1 passed
+  (`private/post/cmetrics.log`).
+* The Python failure is the base's:
+  `CommittedMatrixIsSelfConsistent.test_each_derived_dimension_matches_the_section_it_counts`
+  (`dimensions.named_followups` 1,166 against 1,168), which W44's report
+  records failing the same way on the base tree; this card adds no matrix
+  entry.
+* The fixture control added after the measurement (§4) re-run through
+  `scripts/gate_slot.py` (`cargo test -p qcore-c-gateway --test
+  cfl_mpack_external_declarations w44r_`, Clang 21 present): exit 0, 5
+  passed (`private/post/w44r.log`).
+* No Lean change; LLP64 scan over the card's test files and
+  `check_report_hygiene.py`: exit 0.
 
 ## 7. Follow-ups
 
