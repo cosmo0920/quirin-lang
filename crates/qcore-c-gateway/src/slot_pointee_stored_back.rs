@@ -81,7 +81,12 @@ pub const fn decide_store_back(
 /// `(source, non_null, one_identity, outcome)`, shared with
 /// `QCore.SlotPointeeStoredBack` (`stored_back_vectors_hold`).
 pub const STORED_BACK_VECTORS: [(StoredSource, bool, bool, StoreBackOutcome); 8] = [
-    (StoredSource::OwnSlotPointee, true, true, StoreBackOutcome::NoOp),
+    (
+        StoredSource::OwnSlotPointee,
+        true,
+        true,
+        StoreBackOutcome::NoOp,
+    ),
     (
         StoredSource::OwnSlotPointee,
         true,
@@ -103,7 +108,12 @@ pub const STORED_BACK_VECTORS: [(StoredSource, bool, bool, StoreBackOutcome); 8]
     (StoredSource::Other, true, true, StoreBackOutcome::Ordinary),
     (StoredSource::Other, true, false, StoreBackOutcome::Ordinary),
     (StoredSource::Other, false, true, StoreBackOutcome::Ordinary),
-    (StoredSource::Other, false, false, StoreBackOutcome::Ordinary),
+    (
+        StoredSource::Other,
+        false,
+        false,
+        StoreBackOutcome::Ordinary,
+    ),
 ];
 
 /// One event of the replay: r108's events over the slot (name 0), plus the
@@ -112,7 +122,10 @@ pub const STORED_BACK_VECTORS: [(StoredSource, bool, bool, StoreBackOutcome); 8]
 pub enum StoredBackEvent {
     Forms(FormsEvent),
     /// `slot = name`, `non_null` when the arm proves `name` non-null.
-    StoreBack { name: u8, non_null: bool },
+    StoreBack {
+        name: u8,
+        non_null: bool,
+    },
 }
 
 /// Apply one event. A store back of a live, non-null borrow ends that
@@ -149,10 +162,7 @@ pub fn stored_back_replay(events: &[StoredBackEvent]) -> FormsState {
 }
 
 const fn call(result: Option<u8>) -> StoredBackEvent {
-    StoredBackEvent::Forms(FormsEvent::Call {
-        result,
-        reads: &[],
-    })
+    StoredBackEvent::Forms(FormsEvent::Call { result, reads: &[] })
 }
 
 /// `(path, refused)`, shared with `QCore.SlotPointeeStoredBack`
