@@ -408,7 +408,9 @@ impl Parser<'_> {
         if !self.variadic_tails.contains(&callee) {
             return None;
         }
-        let named = self.contracts.contract(&callee)?.parameters.len();
+        // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: a slot mover's tail, its
+        // declaration withheld from the function map (rule 12x).
+        let named = crate::slot_move_forms::named_parameters(self.contracts, &callee)?;
         let index = self.typed_positions_index().cloned()?;
         let wanted = texts(tokens);
         let node = Self::elaboration_node(&index, tokens.first()?.line, &wanted, &|node| {

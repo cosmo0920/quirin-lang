@@ -1172,22 +1172,14 @@
     {
       "function": "cfl_sds_printf",
       "module": "cfl/sds_lifetime.qv",
-      "contract_sha256": "73f3aaf4ea598710f59421c9bf449e31519a84e4167e3cbda2e0b1be96df8cd8",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "contract_sha256": "639b2ce25ed3d3e1778b3c1d7c6b0297943a15058f770677a3b2ed896cdee262",
+      "pinned_at": "2026-11-29T16:14:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
-            },
-            {
-              "kind": "git",
-              "revision": "34155955e4962a56d94eb23c03a002880899a0d1"
-            },
-            {
-              "kind": "git",
-              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
             }
           ],
           "sites": [

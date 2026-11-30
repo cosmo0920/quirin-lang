@@ -159,6 +159,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cfl-mpack-external-declarations](archive/contracts-and-premises/cfl-mpack-external-declarations/README.md) | CFL-MPACK-EXTERNAL-DECLARATIONS |
 
+| [cfl-sds-printf-slot-move-forms](cfl-sds-printf-slot-move-forms/README.md) | CFL-SDS-PRINTF-SLOT-MOVE-FORMS |
+
 | [cg00-clang-gap-baseline](archive/gateway-and-clang/cg00-clang-gap-baseline/README.md) | CG00-CLANG-GAP-BASELINE: executed BEFORE controls for the Clang gap entries, and their corpus attribution |
 
 | [cg01-t-operator-closure](archive/gateway-and-clang/cg01-t-operator-closure/README.md) | CG01-T-OPERATOR-CLOSURE: route T's operators and literals, admitted per consumer |

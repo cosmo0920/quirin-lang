@@ -66,7 +66,8 @@ fn slot_clauses_load_withheld_and_the_borrowed_result_loads_plainly() {
         cat.slot_moves,
         [SlotMove {
             slot: 0,
-            nullable: true
+            nullable: true,
+            result: false
         }]
     );
     assert!(!cat.retains());
@@ -200,5 +201,104 @@ fn every_misplaced_slot_clause_rejects_the_module() {
             "ptr<mut, u8>",
         ),
         "a borrowed result over a custody-bearing base",
+    );
+}
+
+/// Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (§C04.3.6, §C04.15): `cfl_sds_printf`'s
+/// shape, a slot move whose result is the slot's pointee after the call, with
+/// a borrowed variadic tail.
+const PRINTF: &str = "
+extern fn printf_into(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_slot_moved(sds, nullable);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
+};
+";
+
+#[test]
+fn a_slot_pointee_result_and_a_borrowed_tail_load_beside_a_slot_move() {
+    let contracts = load(PRINTF).expect("loads");
+    assert!(contracts.contract("printf_into").is_none());
+    let printf = contracts
+        .retaining_contract("printf_into")
+        .expect("withheld");
+    assert_eq!(
+        printf.slot_moves,
+        [SlotMove {
+            slot: 0,
+            nullable: true,
+            result: true
+        }]
+    );
+    // The custody contract's result owns nothing; the relation is the slot
+    // clause's.
+    assert_eq!(printf.contract.result, ResourceReturnMode::None);
+    let sources = contracts.source_assumptions().clone();
+    assert!(
+        qcore_contract::contract_loader::variadic_borrowed_tails(&sources)
+            .expect("tails")
+            .contains("printf_into")
+    );
+    check_source_assumptions(&contracts).expect("the source assumptions recheck");
+}
+
+#[test]
+fn every_misplaced_slot_pointee_result_or_tail_rejects_the_module() {
+    let declaration = |parameters: &str, clauses: &str, result: &str| {
+        format!(
+            "extern fn f({parameters}) -> {result}\ncontract {{\n    requires resource_contract_v1;\n{clauses}}};\n"
+        )
+    };
+    rejects(
+        &declaration(
+            "s: ptr<mut, ptr<mut, u8>>",
+            "    ensures normal resource_borrowed(s);\n    ensures normal resource_return_slot_pointee(s);\n",
+            "ptr<mut, u8>",
+        ),
+        "a slot pointee result without a slot move",
+    );
+    rejects(
+        &declaration(
+            "s: ptr<mut, ptr<mut, u8>>, t: ptr<mut, ptr<mut, u8>>",
+            "    ensures normal resource_borrowed(s);\n    ensures normal resource_borrowed(t);\n    ensures normal resource_slot_moved(s, nullable);\n    ensures normal resource_return_slot_pointee(t);\n",
+            "ptr<mut, u8>",
+        ),
+        "a slot pointee result naming another slot",
+    );
+    rejects(
+        &declaration(
+            "s: ptr<mut, ptr<mut, u8>>",
+            "    ensures normal resource_borrowed(s);\n    ensures normal resource_slot_moved(s, nullable);\n    ensures normal resource_return_slot_pointee(s);\n",
+            "i32",
+        ),
+        "a scalar slot pointee result",
+    );
+    rejects(
+        &declaration(
+            "s: ptr<mut, ptr<mut, u8>>",
+            "    ensures normal resource_borrowed(s);\n    ensures normal resource_slot_moved(s, nullable);\n    ensures normal resource_return_slot_pointee(s);\n    ensures normal resource_return_none();\n",
+            "ptr<mut, u8>",
+        ),
+        "a second result mode",
+    );
+    rejects(
+        &declaration(
+            "s: ptr<mut, ptr<mut, u8>>, p: ptr<const, u8>",
+            "    ensures normal resource_borrowed(s);\n    ensures normal resource_borrowed(p);\n    ensures normal resource_out_derived(s, p, nullable);\n    ensures normal resource_variadic_borrowed_tail();\n    ensures normal resource_return_none();\n",
+            "unit",
+        ),
+        "a borrowed tail beside a derived out slot",
+    );
+    rejects(
+        &declaration(
+            "s: ptr<mut, ptr<mut, u8>>, h: ptr<mut, u8>, p: ptr<mut, u8>",
+            "    ensures normal resource_borrowed(s);\n    ensures normal resource_borrowed(h);\n    ensures normal resource_borrowed(p);\n    ensures normal resource_slot_moved(s, nullable);\n    ensures normal resource_retained_by(p, h);\n    ensures normal resource_variadic_borrowed_tail();\n    ensures normal resource_return_none();\n",
+            "unit",
+        ),
+        "a borrowed tail beside a slot move and a retention",
     );
 }

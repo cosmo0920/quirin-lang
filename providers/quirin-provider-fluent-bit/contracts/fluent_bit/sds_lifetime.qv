@@ -50,20 +50,6 @@ module contract;
 //     and the current buffer leaked. No failure return of
 //     `resource_return_reallocated` may consume `s`, and no v1 form states
 //     "consumed on some NULL returns, kept on others".
-//   * `flb_sds_cat_utf8` (`:283-326`) and `flb_sds_printf` (`:328-379`).
-//     Each keeps exactly one owned object in its slot on every path (a slot
-//     move), and returns `*sds` after the call, or NULL. v1 has no result
-//     mode for a slot's pointee (C04.3.1), so cfl's `cfl_sds_printf` reads
-//     the result as `resource_return_none()`, exact only where every covered
-//     call discards it. Here covered calls bind it: both `flb_sds_cat_utf8`
-//     calls (`plugins/out_gcs/gcs.c:826`, `src/flb_pack_gelf.c:125`) and five
-//     two-actual `flb_sds_printf` calls (`src/flb_config_map.c:232`,
-//     `src/flb_signv4.c:893`, `src/flb_signv4_ng.c:828`,
-//     `src/aws/flb_aws_msk_iam.c:311`, `:491`; five more in
-//     `out_chronicle` bind it through a member slot). Under that reading a bound
-//     result read after the slot's release is admitted, and one handed back
-//     is accused of the slot's leak (the card's fixtures), so neither is
-//     declared (follow-up `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`).
 
 // ## The header's `static inline` helpers (`flb_sds.h:48-96`)
 //
@@ -244,14 +230,12 @@ contract {
 // owned object: `resource_slot_moved(str, nonnull)` (`flb_sds_increase` reads
 // `*str`). The result is a length or -1: `resource_return_none()`.
 //
-// The variadic tail is read by `vsnprintf` only. As for `cfl_sds_printf`,
-// the loader refuses a variadic tail beside a slot clause (C04.14, C04.15),
-// so the declaration names no tail and the arity gate refuses every call
-// passing an argument after the format: the refusing direction. Every
-// audited call of `flb_sds_snprintf` passes one, so the declaration covers
-// none of them today (card report; follow-up
-// `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`). Its result is a scalar, so a bound
-// result is exact, unlike `flb_sds_printf`'s.
+// The variadic tail is read by `vsnprintf` only, during the call (`:403`,
+// again after a growth): `resource_variadic_borrowed_tail()`, admitted
+// beside a slot move by card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (C04.15). A
+// trailing argument or the format naming `*str`'s object would be read after
+// the growth freed it, so gateway rule 12x refuses such a call. Its result is
+// a scalar, so a bound result is exact.
 //
 // In `src/flb_sds.c` itself both bodies store through the slot, which rule
 // 13a's structural check does not read as a slot move: the declarations are
@@ -274,5 +258,57 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_borrowed(fmt);
     ensures normal resource_slot_moved(str, nonnull);
+    ensures normal resource_variadic_borrowed_tail();
     ensures normal resource_return_none();
+};
+
+// ## Slot movers returning the slot's pointee (contract spec C04.3.6, rule 12x)
+//
+// Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS. `flb_sds_cat_utf8(sds, str, str_len)`
+// (`:283-326`) reads `s = *sds` and `FLB_SDS_HEADER(s)` without a test, so
+// `*sds` is `nonnull`. It grows `s` through `flb_sds_increase` when short
+// (`:296-303`) and again inside its loop whenever `flb_utils_write_str`
+// reports no room (`:305-320`), storing each grown string in `*sds` before
+// going on; each failed growth returns NULL with `*sds` the slot's one
+// string at that point. On success it returns `s`, which is `*sds`
+// (`:325`). `str` is copied (escaped) by `flb_utils_write_str` and never
+// kept, but it is read after a growth may have freed the old string, so rule
+// 12x refuses a `str` naming `*sds`'s object.
+//
+// `flb_sds_printf(sds, fmt, ...)` (`:328-379`) is the same shape: `*sds` is
+// read without a test (`flb_sds_avail(s)`, `nonnull`), grown before the first
+// `vsnprintf` when short (`:340-346`) and once more when the output did not
+// fit (`:357-362`), each grown string stored in `*sds`; a failed growth or a
+// failing `vsnprintf` (`:350-354`, `:366-370`) returns NULL with the slot's
+// one string in place, and success returns `s`, which is `*sds` (`:378`).
+// The format and the trailing arguments are read by `vsnprintf` only, during
+// the call, and again after the second growth: a borrowed tail, and rule 12x
+// refuses an actual naming the slot's object.
+//
+// Both are `resource_slot_moved(sds, nonnull)` with the result
+// `resource_return_slot_pointee(sds)`: `*sds` after the call, or NULL, owning
+// nothing. A bound result `r = flb_sds_printf(&L, ...)` is a borrow of `L`'s
+// object (rule 12x amended), ended by any later change of `L`; every other
+// use of the result is refused. In `src/flb_sds.c` both bodies store through
+// the slot, so rule 13a withdraws the declarations in that unit, as for
+// `flb_sds_cat_safe`.
+
+extern fn flb_sds_cat_utf8(sds: ptr<mut, ptr<mut, u8>>, str: ptr<const, u8>, str_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_slot_moved(sds, nonnull);
+    ensures normal resource_return_slot_pointee(sds);
+};
+
+extern fn flb_sds_printf(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_slot_moved(sds, nonnull);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
 };

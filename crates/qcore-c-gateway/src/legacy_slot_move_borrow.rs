@@ -71,6 +71,10 @@ pub enum SlotOperand {
         /// ([`crate::slot_move_co_actual::mentioned_names`]).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         co_actuals: Vec<String>,
+        /// Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (rule 12x amended): the plain
+        /// name the call's slot pointee result is bound to, if any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        result: Option<String>,
     },
     Out {
         text: String,
@@ -296,9 +300,12 @@ impl Parser<'_> {
         };
         for moved in &declaration.slot_moves {
             // Card W46-SDS-CAT-SAFE-IN-PLACE-REALLOC: the other actuals' names.
-            let co_actuals = (0..declaration.contract.parameters.len())
-                .filter(|&index| index != moved.slot)
-                .filter_map(actual)
+            // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: every actual's, a variadic
+            // tail's included (without a tail the arity gate refuses more).
+            let co_actuals = (0..)
+                .map_while(|index| actual(index).map(|words| (index, words)))
+                .filter(|(index, _)| *index != moved.slot)
+                .map(|(_, words)| words)
                 .flat_map(|words| {
                     let words = words.iter().map(String::as_str).collect::<Vec<_>>();
                     crate::slot_move_co_actual::mentioned_names(&words)
@@ -310,6 +317,7 @@ impl Parser<'_> {
                 actual: slot_actual,
                 nullable: moved.nullable,
                 co_actuals,
+                result: None,
             });
         }
         for out in &declaration.derived_outs {
@@ -417,6 +425,7 @@ pub(super) fn apply(
                 actual,
                 nullable,
                 co_actuals,
+                result,
             } => {
                 let (binding, slot, site) = match actual {
                     SlotActual::CallerSlot(_) => (SlotBinding::CallerSlot, None, None),
@@ -531,6 +540,25 @@ pub(super) fn apply(
                             diagnostics,
                         );
                     }
+                }
+                // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the slot pointee result.
+                if let Some(description) = super::slot_move_forms_route::bind_result(
+                    called,
+                    text,
+                    outcome,
+                    slot,
+                    result.as_ref(),
+                    state,
+                ) {
+                    let pointer = slot.and_then(|slot| state.pointers.get(slot)).cloned();
+                    refuse(
+                        function,
+                        line,
+                        description,
+                        pointer.as_ref(),
+                        state,
+                        diagnostics,
+                    );
                 }
             }
             SlotOperand::Out {
@@ -818,6 +846,9 @@ pub(super) fn before(
     if state.borrows.is_empty() {
         return state;
     }
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: a borrow of a slot read by the call
+    // moving it, before the call ends it.
+    super::slot_move_forms_route::co_actual_borrow(function, node, &mut state, diagnostics);
     let mutated = if node.lookup.is_some() {
         Mutation::None
     } else {
@@ -865,6 +896,11 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
                     .get(parameter)
                     .and_then(Option::as_deref)
                     .and_then(root_of)
+                    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: a slot pointee
+                    // result's parent is the slot's name.
+                    .or_else(|| {
+                        super::slot_move_forms_route::slot_parent(&node.instruction, parameter)
+                    })
                     .unwrap_or_default(),
             )),
             _ => None,

@@ -1,0 +1,561 @@
+{
+ "status": {
+  "Safe": 126,
+  "Unknown": 318,
+  "Unsafe": 4
+ },
+ "units": [
+  {
+   "file": "src/flb_task.c",
+   "calls": [
+    {
+     "line": 526,
+     "callee": "flb_sds_printf",
+     "trailing": 2,
+     "bound": true,
+     "slot": "&routes"
+    }
+   ],
+   "rows": [
+    {
+     "function": "flb_task_create",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_event_chunk_create`",
+      "call to uncontracted function `flb_input_chunk_get_direct_routes`",
+      "call to uncontracted function `flb_input_chunk_has_direct_routes` in branch condition",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_init` in branch condition",
+      "call to uncontracted function `record_unmatched_route_drop_metrics`",
+      "call to uncontracted function `task_alloc`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "publication by `mk_list_add` into a container this function does not show outlives it (`& task -> routes`)",
+      "publication by `mk_list_add` into a container this function does not show outlives it (`& task -> routes`)",
+      "publication by `mk_list_add` into a container this function does not show outlives it (`& task -> routes`)",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `evc`",
+      "unresolved resource identity `ic`",
+      "unresolved resource identity `route_path`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "flb_task_destroy",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_input_chunk_set_limits`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "release of `task->ic`, a member of the formal `task` (member-release-through-formal)",
+      "unlink by `mk_list_del` of `task`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "flb_task_from_fs_storage",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "flb_task_map_get_task_id",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `map_get_task_id`"
+     ]
+    },
+    {
+     "function": "flb_task_queue_create",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "flb_task_queue_destroy",
+     "status": "Unknown",
+     "leaves": [
+      "unresolved resource identity `queue`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_clean",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_task_clear_route_retry_context`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_count",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "flb_task_retry_create",
+     "status": "Unknown",
+     "leaves": [
+      "`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+      "call to uncontracted function `flb_input_chunk_down`",
+      "call to uncontracted function `flb_input_chunk_set_up_down`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unlink by `flb_task_retry_destroy` of `retry`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_destroy",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_sched_request_invalidate`",
+      "call to uncontracted function `flb_task_clear_route_retry_context`",
+      "unlink by `mk_list_del` of `retry`, which this function has not published",
+      "unresolved resource identity `retry`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_reschedule",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_sched_request_create`",
+      "indirect memory access is outside the resource projection",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_retry_destroy` of `retry`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "flb_task_running_count",
+     "status": "Unknown",
+     "leaves": [
+      "unmodeled call, aggregate or indirect access in branch condition"
+     ]
+    },
+    {
+     "function": "flb_task_running_print",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `mk_list_size`",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `routes`",
+      "unresolved resource identity `routes`",
+      "unresolved resource identity `tmp`"
+     ]
+    },
+    {
+     "function": "map_free_task_id",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "map_get_task_id",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_config_task_map_grow`"
+     ]
+    },
+    {
+     "function": "map_set_task_id",
+     "status": "Unknown",
+     "leaves": [
+      "indirect memory access is outside the resource projection"
+     ]
+    },
+    {
+     "function": "record_unmatched_route_drop_metrics",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `cmt_counter_add`",
+      "call to uncontracted function `cmt_counter_add`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `router`"
+     ]
+    },
+    {
+     "function": "task_alloc",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `map_get_task_id`",
+      "call to uncontracted function `map_set_task_id`",
+      "call to uncontracted function `pthread_mutex_init`",
+      "counted-user operation `task -> users =` on `task`, which is not a formal this function never rebinds",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "task_collect_output_references",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "store through `*out_matches` without an out-parameter contract",
+      "store through `*out_matches` without an out-parameter contract",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled increment or decrement expression",
+      "unmodeled increment or decrement expression",
+      "unmodeled increment or decrement expression",
+      "unresolved resource identity `label`",
+      "unresolved resource identity `route`"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "src/flb_task.c",
+   "calls": [
+    {
+     "line": 526,
+     "callee": "flb_sds_printf",
+     "trailing": 2,
+     "bound": true,
+     "slot": "&routes"
+    }
+   ],
+   "rows": [
+    {
+     "function": "flb_task_create",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_event_chunk_create`",
+      "call to uncontracted function `flb_input_chunk_get_direct_routes`",
+      "call to uncontracted function `flb_input_chunk_has_direct_routes` in branch condition",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_destroy`",
+      "call to uncontracted function `flb_router_chunk_context_init` in branch condition",
+      "call to uncontracted function `record_unmatched_route_drop_metrics`",
+      "call to uncontracted function `task_alloc`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "publication by `mk_list_add` into a container this function does not show outlives it (`& task -> routes`)",
+      "publication by `mk_list_add` into a container this function does not show outlives it (`& task -> routes`)",
+      "publication by `mk_list_add` into a container this function does not show outlives it (`& task -> routes`)",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `direct_routes`",
+      "unresolved resource identity `evc`",
+      "unresolved resource identity `ic`",
+      "unresolved resource identity `route_path`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `stored_matches`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "flb_task_destroy",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_input_chunk_set_limits`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "release of `task->ic`, a member of the formal `task` (member-release-through-formal)",
+      "unlink by `mk_list_del` of `task`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "flb_task_from_fs_storage",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "flb_task_map_get_task_id",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `map_get_task_id`"
+     ]
+    },
+    {
+     "function": "flb_task_queue_create",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "flb_task_queue_destroy",
+     "status": "Unknown",
+     "leaves": [
+      "unresolved resource identity `queue`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_clean",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_task_clear_route_retry_context`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_count",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "flb_task_retry_create",
+     "status": "Unknown",
+     "leaves": [
+      "`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
+      "call to uncontracted function `flb_input_chunk_down`",
+      "call to uncontracted function `flb_input_chunk_set_up_down`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unlink by `flb_task_retry_destroy` of `retry`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `retry`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_destroy",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_sched_request_invalidate`",
+      "call to uncontracted function `flb_task_clear_route_retry_context`",
+      "unlink by `mk_list_del` of `retry`, which this function has not published",
+      "unresolved resource identity `retry`"
+     ]
+    },
+    {
+     "function": "flb_task_retry_reschedule",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_sched_request_create`",
+      "indirect memory access is outside the resource projection",
+      "unlink by `flb_task_destroy` of `task`, which this function has not published",
+      "unlink by `flb_task_retry_destroy` of `retry`, which this function has not published",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `retry`",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "flb_task_running_count",
+     "status": "Unknown",
+     "leaves": [
+      "unmodeled call, aggregate or indirect access in branch condition"
+     ]
+    },
+    {
+     "function": "flb_task_running_print",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `mk_list_size`",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `routes`",
+      "unresolved resource identity `routes`",
+      "unresolved resource identity `tmp`"
+     ]
+    },
+    {
+     "function": "map_free_task_id",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "map_get_task_id",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_config_task_map_grow`"
+     ]
+    },
+    {
+     "function": "map_set_task_id",
+     "status": "Unknown",
+     "leaves": [
+      "indirect memory access is outside the resource projection"
+     ]
+    },
+    {
+     "function": "record_unmatched_route_drop_metrics",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `cmt_counter_add`",
+      "call to uncontracted function `cmt_counter_add`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `router`"
+     ]
+    },
+    {
+     "function": "task_alloc",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `map_get_task_id`",
+      "call to uncontracted function `map_set_task_id`",
+      "call to uncontracted function `pthread_mutex_init`",
+      "counted-user operation `task -> users =` on `task`, which is not a formal this function never rebinds",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`",
+      "unresolved resource identity `task`"
+     ]
+    },
+    {
+     "function": "task_collect_output_references",
+     "status": "Unknown",
+     "leaves": [
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "call to uncontracted function `flb_chunk_route_plugin_matches` in branch condition",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "store through `*out_matches` without an out-parameter contract",
+      "store through `*out_matches` without an out-parameter contract",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unmodeled increment or decrement expression",
+      "unmodeled increment or decrement expression",
+      "unmodeled increment or decrement expression",
+      "unresolved resource identity `label`",
+      "unresolved resource identity `route`"
+     ]
+    }
+   ]
+  }
+ ]
+}

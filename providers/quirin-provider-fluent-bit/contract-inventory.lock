@@ -1203,8 +1203,8 @@
       "sha256": "34dd56381d51f5a43eb87d0a2a5053f2f26181e3cccfe5756afedbfcc7294823"
     },
     "fluent_bit/sds_lifetime.qv": {
-      "clause_count": 61,
-      "declaration_count": 15,
+      "clause_count": 74,
+      "declaration_count": 17,
       "declarations": [
         {
           "clauses": 3,
@@ -1401,8 +1401,20 @@
           "resource_table": "retaining"
         },
         {
-          "clauses": 6,
+          "clauses": 7,
           "name": "flb_sds_snprintf",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_sds_cat_utf8",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_sds_printf",
           "resource_mode": null,
           "resource_table": "retaining"
         }
@@ -1411,7 +1423,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "b24a080d754bc82b612a2d8555fb075f230c99774e704db40381d220d89b6dc2"
+      "sha256": "6936ea0c78855908f19459eb695f791f2f8ca1c19e74783f5f7571becf561a50"
     },
     "fluent_bit/storage_backlog.qv": {
       "clause_count": 86,

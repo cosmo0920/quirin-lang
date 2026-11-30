@@ -78,18 +78,6 @@ flb_sds_t flb_sds_cat_utf8(flb_sds_t *sds, const char *str, int len);
 flb_sds_t flb_sds_cat_esc(flb_sds_t s, const char *str, int len, char *esc, size_t esc_size);
 ";
 
-/// `cfl_sds_printf`'s reading transposed to `flb_sds_printf` (a slot move
-/// with no tail and a `resource_return_none()` result): NOT the production
-/// module's. Used only by
-/// `a_slot_result_read_as_none_is_not_exact_for_a_bound_result`, which pins
-/// why the card leaves `flb_sds_printf` and `flb_sds_cat_utf8` undeclared.
-const PRINTF_AS_CFL: &str = "\
-module contract;\n\
-extern fn flb_sds_printf(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>\n\
-contract { requires resource_contract_v1; ensures normal resource_borrowed(sds);\n\
-           ensures normal resource_borrowed(fmt); ensures normal resource_slot_moved(sds, nonnull);\n\
-           ensures normal resource_return_none(); };";
-
 fn contracts(extra: Option<&str>) -> ResourceContracts {
     let mut modules = BTreeMap::from([
         ("fluent_bit/sds_lifetime.qv".to_owned(), SDS.to_owned()),
@@ -220,18 +208,29 @@ fn the_module_declares_the_shapes_the_bodies_support() {
     }
     // The slot movers are withheld from the function map (rule 12x) and held
     // as retaining declarations, `nonnull`.
-    for name in ["flb_sds_cat_safe", "flb_sds_snprintf"] {
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: `flb_sds_cat_utf8` and
+    // `flb_sds_printf` return the slot's pointee (C04.3.6).
+    for (name, result) in [
+        ("flb_sds_cat_safe", false),
+        ("flb_sds_snprintf", false),
+        ("flb_sds_cat_utf8", true),
+        ("flb_sds_printf", true),
+    ] {
         assert!(contracts.contract(name).is_none(), "{name}");
         let declaration = contracts.retaining_contract(name).expect(name);
         assert_eq!(declaration.slot_moves.len(), 1, "{name}");
         assert_eq!(declaration.slot_moves[0].slot, 0, "{name}");
         assert!(!declaration.slot_moves[0].nullable, "{name}");
+        assert_eq!(declaration.slot_moves[0].result, result, "{name}");
+        assert_eq!(
+            declaration.contract.result,
+            ResourceReturnMode::None,
+            "{name}"
+        );
     }
-    // Left undeclared, each for a stated reason (the module's NOT DECLARED).
-    for name in ["flb_sds_cat_esc", "flb_sds_cat_utf8", "flb_sds_printf"] {
-        assert!(contracts.contract(name).is_none(), "{name}");
-        assert!(contracts.retaining_contract(name).is_none(), "{name}");
-    }
+    // Left undeclared for a stated reason (the module's NOT DECLARED).
+    assert!(contracts.contract("flb_sds_cat_esc").is_none());
+    assert!(contracts.retaining_contract("flb_sds_cat_esc").is_none());
 }
 
 #[test]
@@ -402,14 +401,11 @@ fn the_slot_movers_keep_the_slot_and_refuse_what_they_cannot_decide() {
          flb_sds_destroy(s); return 0; }",
     );
     assert!(row.refused() && row.mentions(SLOT_ALIAS), "{row:?}");
-    // The arity gate: `flb_sds_snprintf` with a trailing argument.
-    let row = caller(
-        "int caller(void) { flb_sds_t s = flb_sds_create(\"a\"); if (!s) return -1; \
-         flb_sds_snprintf(&s, 4, \"%d\", 1); flb_sds_destroy(s); return 0; }",
-    );
-    assert!(row.refused(), "{row:?}");
-    // The undeclared ones stay uncontracted.
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: `flb_sds_snprintf` with a
+    // trailing argument (the borrowed tail), and the two slot movers that
+    // return the slot's pointee, discarded.
     for call in [
+        "flb_sds_snprintf(&s, 4, \"%d\", 1)",
         "flb_sds_printf(&s, \"x\")",
         "flb_sds_cat_utf8(&s, \"x\", 1)",
     ] {
@@ -418,7 +414,7 @@ fn the_slot_movers_keep_the_slot_and_refuse_what_they_cannot_decide() {
              {call}; flb_sds_destroy(s); return 0; }}"
         );
         let row = caller(&source);
-        assert!(row.refused(), "{source}: {row:?}");
+        assert!(row.safe(), "{source}: {row:?}");
     }
 }
 
@@ -462,40 +458,34 @@ fn the_header_helpers_hold_beside_their_own_bodies() {
 }
 
 #[test]
-fn a_slot_result_read_as_none_is_not_exact_for_a_bound_result() {
+fn a_bound_slot_result_reads_as_a_borrow_of_the_slot() {
     if !clang_available() {
         return;
     }
-    // Why `flb_sds_printf` and `flb_sds_cat_utf8` are undeclared: under
-    // cfl's `resource_return_none()` reading the bound result is a name the
-    // projection does not track. A discarded result is exact, but a bound
-    // one read after the slot's release is admitted, and a bound one handed
-    // back is accused of the slot's leak. Five audited two-actual
-    // `flb_sds_printf` calls and both `flb_sds_cat_utf8` calls bind it
-    // (CFL-SDS-PRINTF-SLOT-MOVE-FORMS). This pins the reading so a change
-    // that refuses it is noticed.
-    let discarded = caller_with(
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS. Under cfl's former
+    // `resource_return_none()` reading a bound result read after the slot's
+    // release was `Safe` and one handed back was accused of the slot's leak
+    // (this test's FLB-SDS-REALLOC-CONTRACTS form). With
+    // `resource_return_slot_pointee(sds)` the bound result is a borrow of the
+    // slot: the first is refused and the second is not accused.
+    let discarded = caller(
         "int caller(void) { flb_sds_t s = flb_sds_create_size(8); if (!s) return -1; \
          flb_sds_printf(&s, \"x\"); flb_sds_destroy(s); return 0; }",
-        Some(PRINTF_AS_CFL),
     );
     assert!(discarded.safe(), "{discarded:?}");
-    let read_after_release = caller_with(
+    let read_after_release = caller(
         "int caller(void) { flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"x\"); \
          if (!tmp) { flb_sds_destroy(s); return -1; } flb_sds_destroy(s); use_str(tmp); return 0; }",
-        Some(PRINTF_AS_CFL),
     );
-    assert!(read_after_release.safe(), "{read_after_release:?}");
-    let handed_back = caller_with(
+    assert!(
+        read_after_release.refused() && read_after_release.mentions("interior-borrow-ended"),
+        "{read_after_release:?}"
+    );
+    let handed_back = caller(
         "flb_sds_t caller(void) { flb_sds_t s = flb_sds_create_size(8); flb_sds_t tmp; \
          if (!s) return 0; tmp = flb_sds_printf(&s, \"x\"); \
          if (!tmp) { flb_sds_destroy(s); return 0; } return tmp; }",
-        Some(PRINTF_AS_CFL),
     );
-    assert_eq!(
-        handed_back.status,
-        AnalysisStatus::Unsafe,
-        "{handed_back:?}"
-    );
+    assert!(handed_back.refused(), "{handed_back:?}");
 }

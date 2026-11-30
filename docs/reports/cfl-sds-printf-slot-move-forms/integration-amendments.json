@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CFL-SDS-PRINTF-SLOT-MOVE-FORMS",
+ "base": "0da0e95c9",
+ "measured_tip": "c24a7621b",
+ "profiles": [],
+ "increment_paragraph": "**CFL-SDS-PRINTF-SLOT-MOVE-FORMS** (USER DECISION 2026-11-29; gateway rule 12x amended, contract specification C04.3.6 and C04.15, grammar G05, Lean `QCore.SlotMoveForms`; [report](../../reports/cfl-sds-printf-slot-move-forms/README.md)). Two forms beside `resource_slot_moved`: `resource_return_slot_pointee(s)` (the result is `*s` after the call, or NULL, owning nothing) and a `resource_variadic_borrowed_tail()` beside slot moves that are the declaration's only retaining clauses. A result bound to a plain name over a moved `&L` is a borrow of `L`'s object, ended by any later change of `L` (a later read refused, `interior-borrow-ended`; release or escape refused); every other use is refused (`slot-pointee-result-undecided`); the minted name carries the tail for the arity gate and rule 11w; the co-actual refusal reads every actual, and a borrow of the slot read by the moving call is refused before the call ends it. The probe pinned the hazards of `cfl_sds_printf`'s former `resource_return_none()` reading (a bound result read after the slot's release, stored through a place or reused as the next call's format `Safe`; one handed back accused of the slot's leak); all now refuse, never accuse. Declared: `cfl_sds_printf` (result and tail), `flb_sds_printf` (result and tail), `flb_sds_cat_utf8` (result), `flb_sds_snprintf` (tail); synced locks and 046accf6 pins. Measured base `0da0e95c9` against tip `c24a7621b`: opt-in current 1,223 / 2 / 3,572 / 7 and fluent-bit-system 126 / 0 / 318 / 4 on both sides, no row moves, one leaf-only change in `ctr_encode_text_create`. New follow-up `SLOT-POINTEE-RESULT-STORED-BACK` (`s = tmp` after the call). Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CFL-SDS-PRINTF-SLOT-MOVE-FORMS",
+   "operation": "retire",
+   "why": "DISCHARGE (CFL-SDS-PRINTF-SLOT-MOVE-FORMS, 2026-11-30): contract spec C04.3.6 and C04.15, grammar G05: resource_return_slot_pointee(s) (the result is *s after the call, or NULL, owning nothing; SlotMove::result) and a resource_variadic_borrowed_tail() beside slot moves that are the declaration's only retaining clauses. Gateway rule 12x amended in place: a result bound to a plain name over a moved &L is a borrow of L's object with rule 12y's ending (a later read after any change of L refused, interior-borrow-ended; release or escape refused), every other use refused (slot-pointee-result-undecided); the minted name carries the tail for the arity gate and rule 11w's widening; the co-actual refusal reads every actual, the tail's included, and a borrow of the slot read by the moving call refuses it (slot-move-alias) before the call ends the borrow. The gateway therefore no longer relies on no covered call binding the result. Lean QCore.SlotMoveForms (fifteen theorems). Declared: cfl_sds_printf (result and tail, replacing resource_return_none()), flb_sds_printf (result and tail), flb_sds_cat_utf8 (result), flb_sds_snprintf (tail); sync lock diff and 046accf6 pins in the card's commits. Fixtures: 39 shapes over the production modules. Measured base 0da0e95c9 against tip c24a7621b on opt-in current and fluent-bit-system (report).",
+   "source": "docs/reports/cfl-sds-printf-slot-move-forms/README.md"
+  },
+  {
+   "id": "SLOT-POINTEE-RESULT-STORED-BACK",
+   "operation": "register",
+   "title": "A slot pointee result stored back into its own slot is refused",
+   "text": "Registered by CFL-SDS-PRINTF-SLOT-MOVE-FORMS. Fluent Bit's dominant flb_sds_printf idiom is tmp = flb_sds_printf(&s, ...); if (!tmp) { ...; return; } s = tmp; (113 tmp = flb_sds_printf calls in the 046accf6 tree; on the fluent-bit-system route flb_task_running_print, src/flb_task.c:526-535). Rule 12x (amended) binds tmp as a borrow of s, so s = tmp rebinds the slot's name to a pointer that owns nothing and the row is refused (UnknownAlias), never accused; on the non-null arm the store is a no-op on the identity. DISCHARGE: a store of a borrow into the very slot it was taken from, on an arm where the borrow is non-null, read as keeping the slot's identity and obligation, with Lean parity, then re-measured.",
+   "source": "docs/reports/cfl-sds-printf-slot-move-forms/README.md",
+   "recorded_by": "CFL-SDS-PRINTF-SLOT-MOVE-FORMS"
+  }
+ ]
+}

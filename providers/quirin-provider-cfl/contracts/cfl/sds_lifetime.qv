@@ -647,7 +647,7 @@ contract {
     ensures normal resource_return_reallocated(s, nullable);
 };
 
-// ## `cfl_sds_printf`: a slot move, without its tail (`cfl_sds.c:391-452`)
+// ## `cfl_sds_printf`: a slot move with its tail and its result (`cfl_sds.c:391-452`)
 //
 // The function returns NULL and changes nothing when `sds`, `*sds` or `fmt`
 // is NULL. Otherwise it formats into the free space of `*sds`. When that
@@ -659,26 +659,23 @@ contract {
 // `resource_slot_moved(sds, nullable)`, the reading `cfl_sds_cat_safe`
 // above carries (contract spec C04.15).
 //
-// The trailing arguments are read by `vsnprintf` only, which is
-// `resource_variadic_borrowed_tail()`. The loader refuses that tail beside a
-// slot move: a slot clause stands only beside plain parameter and result
-// predicates (C04.14, C04.15). So the declaration names no tail. A C
-// variadic function declared without one is not an ABI disagreement
-// (LOADER-ABI). The arity gate refuses every call that passes a trailing
-// argument, so the declaration covers exactly the calls with no argument
-// after the format, which is the refusing direction.
+// The trailing arguments are read by `vsnprintf` only, during the call, and
+// none is kept: `resource_variadic_borrowed_tail()`, which card
+// CFL-SDS-PRINTF-SLOT-MOVE-FORMS admits beside a slot move (C04.15). The
+// format and every trailing argument are read again after a growth may have
+// freed the old object (`:413-415` on the next iteration), so gateway rule
+// 12x refuses a call one of whose actuals names the slot's object or a
+// borrow of it.
 //
-// The result is `*sds` after the call, or NULL. v1 has no result mode for
-// the pointee of a slot: the derived modes need a depth-one base (C04.3.1),
-// and the result owns nothing. So the result is `resource_return_none()`.
-// That is exact for every call the declaration covers. The audited trees
-// have 33 calls. The 10 with no trailing argument are statements in
-// `ctr_encode_text.c` that discard the result. Every call that binds it
-// (Fluent Bit's HTTP client and server, `in_blob`) passes arguments, so the
-// arity gate keeps it outside. A caller that binds the result would hold a
-// pointer this projection does not track. Both missing forms are
-// `CFL-SDS-PRINTF-SLOT-MOVE-FORMS`. Prototype `cfl_sds.h:79`; `cfl_sds_t *`
-// is `ptr<mut, ptr<mut, u8>>`.
+// The result is `s` (`:451`), which `:440` has stored in `*sds`, or NULL on
+// every failure return: the slot's pointee after the call, or NULL, owning
+// nothing. That is `resource_return_slot_pointee(sds)` (C04.3.6, the same
+// card). It replaces the card CFL-MPACK-EXTERNAL-DECLARATIONS reading
+// `resource_return_none()`, which was exact only while no covered call bound
+// the result: rule 12x now binds a result `r = cfl_sds_printf(&L, ...)` as a
+// borrow of `L`'s object, ended by any later change of `L`, and refuses
+// every other use of it. Prototype `cfl_sds.h:79`; `cfl_sds_t *` is
+// `ptr<mut, ptr<mut, u8>>`.
 
 extern fn cfl_sds_printf(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
 contract {
@@ -686,7 +683,8 @@ contract {
     ensures normal resource_borrowed(sds);
     ensures normal resource_borrowed(fmt);
     ensures normal resource_slot_moved(sds, nullable);
-    ensures normal resource_return_none();
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
 };
 
 // ## The kvlist: constructor, destructor and lookup (`cfl_kvlist.c`)

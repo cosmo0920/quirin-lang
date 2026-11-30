@@ -2171,6 +2171,35 @@
       ]
     },
     {
+      "function": "flb_sds_cat_utf8",
+      "module": "fluent_bit/sds_lifetime.qv",
+      "contract_sha256": "61a94d9f63de18145fa7ea4e2afa0ed9ca3dfacfe1449f54ad29dc71bbe1ef08",
+      "pinned_at": "2026-11-29T16:14:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_sds.h",
+              "kind": "declaration",
+              "declaration_sha256": "a1bb203d9683bf6a8acc6a01f184cb32492c06321270fc6b6f27de47dd344752"
+            },
+            {
+              "path": "src/flb_sds.c",
+              "kind": "definition",
+              "declaration_sha256": "e14fb8c34796515678966acfa8bedd454ebaf928d6c651b9b2ac8a0a084832b4",
+              "body_sha256": "8136afed9cc3b762381e2b83404474f70a14e0113f25006df35b2c22982329f3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_sds_cmp",
       "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "bbf5f1aaa480e8c145682104e939a8bfdd6cd42efd7d300c60a7043ffe2d6937",
@@ -2449,10 +2478,39 @@
       ]
     },
     {
+      "function": "flb_sds_printf",
+      "module": "fluent_bit/sds_lifetime.qv",
+      "contract_sha256": "ed029208ea459a7df405782d4ac5bf6d1879ab54ac2b713e89bc15f9ac07a7d7",
+      "pinned_at": "2026-11-29T16:14:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_sds.h",
+              "kind": "declaration",
+              "declaration_sha256": "c2da0a52bc5fd38ab939090b0e3837d553342af4a5a447eee229823cde8f5731"
+            },
+            {
+              "path": "src/flb_sds.c",
+              "kind": "definition",
+              "declaration_sha256": "ec79bd5f063799bd2cd11a90418ec47afb6ba9e0794823b9f799aad1098709f0",
+              "body_sha256": "e093211b012823379937cc32a6edc9f17063f636da9647597c482ca55a204fc9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_sds_snprintf",
       "module": "fluent_bit/sds_lifetime.qv",
-      "contract_sha256": "efc67545bbeeb5e6ac56e78fe980fc57f6fa2d57c46f3b92b8b69bc6dcf26962",
-      "pinned_at": "2026-11-29T01:17:07Z",
+      "contract_sha256": "04723e52ee58957c0c1d859b154bb22f5529514d9c018a0b9ea22597d27ab254",
+      "pinned_at": "2026-11-29T16:14:19Z",
       "identities": [
         {
           "reviewed_at": [

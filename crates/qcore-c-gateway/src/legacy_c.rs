@@ -518,6 +518,10 @@ pub(crate) mod slot_move_route;
 // of a helper forwarding its slot formal.
 #[path = "legacy_slot_move_summary.rs"]
 pub(crate) mod slot_move_summary;
+// Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (rule 12x amended): a slot mover's
+// pointee result and borrowed variadic tail.
+#[path = "legacy_slot_move_forms.rs"]
+mod slot_move_forms_route;
 // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
 // actual names the reallocated object.
 #[path = "legacy_realloc_co_actual.rs"]
@@ -4169,6 +4173,10 @@ fn build_function_cfg_unscoped(
         qcore_contract::contract_loader::declared_variadic_borrowed_tails(contracts)
             .unwrap_or_default()
     };
+    // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (rule 12x): a slot mover's tail
+    // under the minted name its call is classified by.
+    let (variadic_tails, variadic_borrowed_tails) =
+        crate::slot_move_forms::minted_tails(contracts, variadic_tails, variadic_borrowed_tails);
     let (typed_model, typed_types, typed_bases, store_bases, publications, frame_protected) =
         typed_access_facts(
             tokens,
