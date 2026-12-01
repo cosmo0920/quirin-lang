@@ -226,7 +226,20 @@ LLP64 scan (`git diff --name-only af33ab17f...HEAD -- '*tests*' |
 llp64_fixture_scan.py --stdin`): exit 0 after `4caedabbf`. Before that commit
 it exited 1 on the touched file's pre-existing `unsigned long` at line 70.
 
-RECORDS-CHECKS-PENDING
+After the records commit `0d12f88e5`:
+
+* `python3 -m unittest discover -s scripts/tests`, run in a short slot with
+  `QUIRIN_CARD_GATE_BASE=af33ab17f` as the gate sets it: exit 0, 834 tests OK.
+  The same run without that variable has exit 1 on
+  `test_the_derived_facts_are_recomputed_rather_than_carried`. The committed
+  matrix counts 557 Lean audits, and this card adds the 558th. The matrix is
+  regenerated at landing, which is the case that test's card-gate branch
+  allows.
+* `check_report_hygiene.py`: exit 0.
+* `apply_amendments.py integration-amendments.json --check --profiles-base
+  af33ab17f`: exit 0.
+* `gen_rule_docs.py`, `gen_lean_roots.py` and `build_docs_index.py`: no
+  diff.
 
 ## 6. Hook points (likely conflicts)
 
