@@ -1,0 +1,49 @@
+{
+ "imported_count": 0,
+ "premised_safe_by_premise": {
+  "38k:mes_caller_slot: forall (#o: obj) { (#mes_holds(#mes_place,#o) => !#mes_owed(#o)) }": 2
+ },
+ "premised_safe_rows": 2,
+ "requested": {
+  "LZ4_compressBound": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "LZ4_sizeofState": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "LZ4_sizeofStateHC": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "cio_file_hash": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "cio_file_is_up": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "mk_fifo_send": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "rd_kafka_error_code": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  },
+  "rd_kafka_error_destroy": {
+   "imported": false,
+   "residual_obligations": null,
+   "rows": []
+  }
+ }
+}

@@ -335,6 +335,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [corpus-repin](corpus-repin/README.md) | CORPUS-REPIN — re-measurement and deliberate re-pin of the four 185-unit artifacts |
 
+| [cross-unit-obligation-carry](cross-unit-obligation-carry/README.md) | CROSS-UNIT-OBLIGATION-CARRY: a home row's residual obligations cross one import |
+
 | [ct-composed-native](ct-composed-native/README.md) | Wave-32 CT lane — the composed-epoch native runner (CT-COMPOSED-NATIVE) |
 
 | [ct-ctwin-lane](ct-ctwin-lane/README.md) | `CT-CTWIN-LANE` — wave 35's CT mapping lane |

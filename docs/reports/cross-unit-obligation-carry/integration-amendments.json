@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CROSS-UNIT-OBLIGATION-CARRY",
+ "base": "af33ab17f",
+ "measured_tip": "4fbf082c1",
+ "profiles": [],
+ "increment_paragraph": "**CROSS-UNIT-OBLIGATION-CARRY** (ATS2 review first wave, review §3 and acceptance case 3; gateway rule 4c amended in place, Lean `QCore.CrossUnitObligationCarry`; [report](../../reports/cross-unit-obligation-carry/README.md)). A W4 home row's residual rule-package premises now cross one import instead of withholding the home: the export carries a `Safe` row's named premises (a row with an open obligation is not `Safe` and still does not cross), the caller's environment holds them per import (`ResourceContracts::cross_unit_import_obligations`, additive and absent when empty, so every other environment serializes, digests and formats as before), the certificate check compares them exactly with the replayed home (a dropped, added or changed premise refuses the import, as a stale home or a different link identity does), and each unit analysis carries them into its frame attributed to the imported name, so every caller row whose derivation reaches the import lists them among its assumptions; one hop only. The probe shows the review's acceptance case 3 does not stop at the obligation slot: `ctr_span_set_attribute_array`'s home row carries no obligation, but its summary is rule 12s's relational disposition, which has no import channel (new follow-up CROSS-UNIT-RELATIONAL-IMPORT); the direct and local-wrapper variants agree and keep the wrapper's `nonnull` requirement. Measured base `af33ab17f` against tip `4fbf082c1` over this host's 046accf6 preparation: no row moves on the opt-in current route (1,217/2/3,578/7, no link map) or the fluent-bit-system route (custody 120/0/324/4; none of the eight linked homes has a definition in its 15 units, 0 exports at base and tip), exactly the prediction; neither route withholds a home for an obligation, and 65 (current) and 2 (system) `Safe` rows carry a premise a link map naming them could now export.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "ARM-OBLIGATIONS-CROSS-UNIT-AND-THREADS",
+   "operation": "amend",
+   "text": "DISCHARGED IN PART by CROSS-UNIT-OBLIGATION-CARRY (gateway rule 4c amended in place, Lean QCore.CrossUnitObligationCarry; source: the supplied ATS2 review docs/reviews/ats2-composable-contracts-2026-12-01, section 3 and acceptance case 3): the cross-unit half is carried for one hop. A Safe home row's named premises cross in the import's obligation slot (ResourceContracts::cross_unit_import_obligations), the certificate check compares the slot exactly with the replayed home (a dropped, added or changed premise refuses the import), and every caller row reaching the import carries them among its assumptions (declaration grain). REMAINING: (1) threads: an admission asked on a thread a unit analysis spawns (std::thread::scope in deep_unit_ast, null_deref, typed_dispatch_census, loop_owner_region_macros, c_numeric_obligations) still sees no frame and is refused; (2) multi-hop: a home whose own environment holds an imported summary or import obligation is still refused, until a caller can replay its whole dependency chain within a stated budget. Open obligations still publish as Unknown only. DISCHARGE: a frame handle passed to spawned workers, and a chained replay with a stated budget, each with a test, or record the refusals as the intended boundary.",
+   "source": "docs/reports/cross-unit-obligation-carry/README.md"
+  },
+  {
+   "id": "CROSS-UNIT-RELATIONAL-IMPORT",
+   "operation": "register",
+   "title": "A home whose summary is a relational disposition has no cross-unit import channel",
+   "text": "MEASURED by CROSS-UNIT-OBLIGATION-CARRY's probe (crates/qcore-c-gateway/tests/cross_unit_summary/obligation_carry.rs): the ATS2 review's acceptance case 3 (CFL -> CTraces -> span setter) stops at the cross-unit import because ctr_span_set_attribute_array's summary is rule 12s's forwarding disposition (relational_forwarding::infer_forwarded -> insert_relational), not a W4 record, so export_homes has nothing to export; its home row is Safe with no rule-package obligation. Rule 11r's exit-specific summaries are in the same position. The direct and local-wrapper variants agree (checked array Safe; unchecked array Unknown at the wrapper's nonnull requirement). DISCHARGE: a relational import channel that carries the replayed relational contract with its standing dependence on the base declaration (ctr_attributes_set_array), compared whole at the certificate check like the W4 import, withdrawn on a stale home, a different link identity or a refuted base declaration, never widening the wrapper's nonnull input; a relational row read with rule 11r(7)'s premise then crosses with it through the obligation slot. Lean parity and the three-variant pilot comparison under identical build and link inputs.",
+   "source": "docs/reports/cross-unit-obligation-carry/README.md",
+   "recorded_by": "CROSS-UNIT-OBLIGATION-CARRY"
+  }
+ ]
+}
