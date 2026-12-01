@@ -6380,6 +6380,47 @@ own anchor here.
     `the_defect_would_close_the_member_empty`);
     `tests/log_print_member_contracts.rs`;
     [report](../reports/archive/language-and-tooling/log-print-body-contracts/README.md).
+    **A `void *` setter formal** (card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL,
+    amended in place). A store of a formal whose type is a pointer to
+    (qualified) `void` is an erased formal (`Flow::ErasedFormal`,
+    `crate::member_erased_formal`): its values are every actual recorded at
+    that position of every call. A direct call records each actual whose
+    converted type is a `void` pointer, and every actual of an unprototyped
+    callee (`erased_calls`). An actual joins the set only as a function
+    designator (also through a cast to another pointer type, `(void *) fn`),
+    a null pointer constant (nothing), or a read of a function-pointer member
+    (that member's own set, so chunkio's `cio_create`, handing the setter
+    `options->log_cb`, is a self-loop). Any other actual opens it: a formal, a
+    variable, a data member, a call's result, a dereference, any other cast.
+    So does an address-taken setter, and a formal its body writes (`=`, a
+    compound assignment, `++`, `--`) or takes the address of
+    (`written_formals`). The pre-pass reads every unit naming the setter, and
+    the run fold checks the result (P-CG22-MEMBER-CLOSED-WORLD), as for a
+    function-pointer formal. **A candidate name of several static
+    functions opens the member.** Candidates are names, and a candidate's
+    contract or in-unit summary is found by name, so a designator whose name
+    another unit of the view also gives a static function
+    (`member_erased_formal::ambiguous_designator`, over each unit's
+    `internal` set) opens the closure. Without it, the measured tip decided
+    `flb_storage.c`'s `flb_storage_chunk_restore_state` Safe over its own
+    unit's `log_cb` summary while the run's `log_cb` also names
+    `flb_fstore.c`'s, `tools/cio.c`'s and `tests/internal/input_chunk.c`'s.
+    At 046accf6 `cio_options.log_cb` therefore stays open on the routes, now
+    for that reason. The candidates stay undeclared: `flb_storage.c`'s,
+    `flb_fstore.c`'s and `tests/internal/input_chunk.c`'s `log_cb` reach
+    `flb_log_print`, whose `cmt_counter_inc` failure arm invokes the
+    configurable `cmt.log_cb`; a contract is keyed by the name and pinned over
+    every site of that name (12 definitions in the tree), so `tools/cio.c`'s
+    (`printf` only) cannot be declared alone. **Do not** read a `void *`
+    actual that is not one of the three resolved forms as closed, a written
+    formal as its callers' actuals, or one static function's summary or
+    contract as another's of the same name. `QCore.MemberVoidSetterFormal`
+    (`closed_only_over_resolved_actuals`, `every_designator_is_a_candidate`,
+    `every_member_candidate_is_a_candidate`, `a_written_formal_opens`,
+    `vectors_hold` = `ERASED_VECTORS`, `another_units_static_opens`,
+    `closed_only_when_unique`, `static_vectors_hold` = `STATIC_VECTORS`);
+    `tests/log_print_member_contracts.rs`;
+    [report](../reports/member-closure-void-pointer-setter-formal/README.md).
 
     **A callback slot of an opaque record** (card
     OPENSSL-SSL-CTX-CALLBACK-SLOTS, amended in place; contract specification

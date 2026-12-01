@@ -258,10 +258,12 @@ fn a_member_stored_from_a_void_pointer_formal_is_open() {
          void *any;\n\
          void reg(struct cio_ctx *ctx) { cio_set_log_callback(ctx, any); }\n",
     );
+    // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: the store is now an
+    // erased formal, and the variable its only call hands it opens it.
     assert!(
         setter.stores["cio_options.log_cb"]
             .iter()
-            .all(|flow| format!("{flow:?}").contains("a formal that is not a function pointer")),
+            .all(|flow| format!("{flow:?}").contains("ErasedFormal")),
         "{:?}",
         setter.stores
     );
@@ -308,5 +310,192 @@ fn the_loader_refuses_a_variadic_tail_beside_a_callback_clause() {
             "a retention clause stands only beside plain parameter and result predicates"
         ),
         "{error}"
+    );
+}
+
+// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL (rule 12n amended): a
+// `void *` setter formal reads every actual its calls hand it.
+
+/// chunkio's setter, as pinned (`chunkio.c:316-319`).
+const SETTER: &str = "void cio_set_log_callback(struct cio_ctx *ctx, void (*log_cb)) { ctx->options.log_cb = log_cb; }\n";
+
+/// An identity candidate's declaration (every formal borrowed, no result).
+const QUIET: &str = "module contract;
+
+extern fn quiet(ctx: ptr<mut, u8>, level: i32, file: ptr<const, u8>, line: i32, msg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};
+";
+
+const QUIET_DECL: &str = "int quiet(struct cio_ctx *, int, const char *, int, char *);\n";
+
+fn setter_run(callers: &[&str]) -> Arc<RunMemberFacts> {
+    let mut units = vec![facts(SETTER), facts(CALLERS)];
+    units.extend(callers.iter().map(|body| facts(body)));
+    run(units)
+}
+
+/// Fluent Bit's shape closes: `cio_create` hands the setter the member it
+/// stores into (`options->log_cb`, the member's own set), and the other
+/// callers hand directly named functions, also through a cast, or a null.
+#[test]
+fn a_void_pointer_setter_formal_closes_over_named_functions() {
+    if !clang_available() {
+        return;
+    }
+    let setter = facts(SETTER);
+    assert!(
+        setter.stores["cio_options.log_cb"]
+            .iter()
+            .all(|flow| format!("{flow:?}").contains("ErasedFormal")),
+        "{:?}",
+        setter.stores
+    );
+    let create = "void cio_create(struct cio_ctx *ctx, struct cio_options *options) \
+                  { cio_set_log_callback(ctx, options->log_cb); }\n";
+    let named = format!(
+        "{QUIET_DECL}void reg(struct cio_ctx *ctx) {{ cio_set_log_callback(ctx, quiet); }}\n\
+         void reg2(struct cio_ctx *ctx) {{ cio_set_log_callback(ctx, (void *) quiet); }}\n\
+         void reg3(struct cio_ctx *ctx) {{ cio_set_log_callback(ctx, 0); }}\n\
+         void opts(struct cio_options *o) {{ o->log_cb = quiet; }}\n"
+    );
+    let run = setter_run(&[create, &named]);
+    assert_eq!(run.closure("cio_options.log_cb"), Ok(names(&["quiet"])));
+    // An identity candidate decides the call.
+    let (status, leaves) = row_of("cio_no_tail", Some(QUIET), Some(run.clone()));
+    assert_eq!(status, AnalysisStatus::Safe, "{leaves:?}");
+    // A candidate with no contract is refused.
+    let (status, leaves) = row_of("cio_no_tail", None, Some(run));
+    assert_ne!(status, AnalysisStatus::Safe, "{leaves:?}");
+    assert!(
+        leaves
+            .iter()
+            .any(|leaf| leaf.contains("callback-uncontracted")),
+        "{leaves:?}"
+    );
+}
+
+/// Every other actual keeps the set open: a formal, a data pointer, a data
+/// member, a call's result, an integer cast; so does an address-taken setter
+/// and a written formal.
+#[test]
+fn a_void_pointer_setter_formal_stays_open_on_any_other_actual() {
+    if !clang_available() {
+        return;
+    }
+    let named = format!(
+        "{QUIET_DECL}void reg(struct cio_ctx *ctx) {{ cio_set_log_callback(ctx, quiet); }}\n"
+    );
+    for (shape, caller) in [
+        (
+            "a formal",
+            "void fwd(struct cio_ctx *ctx, void *cb) { cio_set_log_callback(ctx, cb); }\n",
+        ),
+        (
+            "a variable",
+            "void *any;\nvoid r(struct cio_ctx *ctx) { cio_set_log_callback(ctx, any); }\n",
+        ),
+        (
+            "a data member",
+            "struct holder { void *p; };\n\
+             void r(struct cio_ctx *ctx, struct holder *h) { cio_set_log_callback(ctx, h->p); }\n",
+        ),
+        (
+            "a call",
+            "void *get(void);\nvoid r(struct cio_ctx *ctx) { cio_set_log_callback(ctx, get()); }\n",
+        ),
+        (
+            "an integer cast",
+            "void r(struct cio_ctx *ctx, __SIZE_TYPE__ n) { cio_set_log_callback(ctx, (void *) n); }\n",
+        ),
+        (
+            "an address-taken setter",
+            "void (*hold)(struct cio_ctx *, void *) = cio_set_log_callback;\n",
+        ),
+    ] {
+        let run = setter_run(&[&named, caller]);
+        let closure = run.closure("cio_options.log_cb");
+        assert!(closure.is_err(), "{shape}: {closure:?}");
+        let (status, leaves) = row_of("cio_no_tail", Some(QUIET), Some(run));
+        assert_ne!(status, AnalysisStatus::Safe, "{shape}: {leaves:?}");
+        assert!(
+            leaves
+                .iter()
+                .any(|leaf| leaf.contains("callback-member-open")),
+            "{shape}: {leaves:?}"
+        );
+    }
+    // A formal its setter writes no longer holds its callers' actuals.
+    let written = facts(
+        "void *other;\n\
+         void cio_set_log_callback(struct cio_ctx *ctx, void (*log_cb)) { log_cb = other; ctx->options.log_cb = log_cb; }\n",
+    );
+    let closure = run(vec![written, facts(CALLERS), facts(&named)]).closure("cio_options.log_cb");
+    assert!(closure.is_err(), "{closure:?}");
+}
+
+/// An unprototyped setter's actuals keep their own types, so every position
+/// is recorded: a data pointer handed through it still opens the member.
+#[test]
+fn an_unprototyped_setter_records_every_actual() {
+    if !clang_available() {
+        return;
+    }
+    let text = "struct cio_ctx;\n\
+                struct holder { int n; };\n\
+                void cio_set_log_callback();\n\
+                void r(struct cio_ctx *ctx, struct holder *h) { cio_set_log_callback(ctx, h); }\n";
+    let caller = read_unit(
+        text,
+        &C11TranslationUnit {
+            source: text,
+            ..Default::default()
+        },
+    )
+    .expect("read");
+    assert!(
+        caller.erased_calls["cio_set_log_callback"][&1]
+            .iter()
+            .all(|flow| format!("{flow:?}").contains("Open")),
+        "{:?}",
+        caller.erased_calls
+    );
+    let closure = run(vec![facts(SETTER), facts(CALLERS), caller]).closure("cio_options.log_cb");
+    assert!(closure.is_err(), "{closure:?}");
+}
+
+/// Fluent Bit's candidates are static functions of one name in several
+/// units (`log_cb`): a candidate is found by name, so one unit's summary
+/// would stand for another unit's function. The run opens the member.
+#[test]
+fn a_static_candidate_name_of_several_units_opens_the_member() {
+    if !clang_available() {
+        return;
+    }
+    let storage = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+                   void storage_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let fstore = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+                  void fstore_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
+    let one = run(vec![facts(SETTER), facts(CALLERS), facts(storage)]);
+    assert_eq!(one.closure("cio_options.log_cb"), Ok(names(&["log_cb"])));
+    let two = run(vec![
+        facts(SETTER),
+        facts(CALLERS),
+        facts(storage),
+        facts(fstore),
+    ]);
+    let closure = two.closure("cio_options.log_cb");
+    assert!(
+        closure.as_ref().is_err_and(|why| why
+            .iter()
+            .any(|why| why.contains("names a static function of 2 unit(s)"))),
+        "{closure:?}"
     );
 }

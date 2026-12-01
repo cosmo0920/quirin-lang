@@ -314,6 +314,7 @@ import QCore.MemberReleaseUntypedBase
 import QCore.MemberStoreRetention
 import QCore.MemberSummaryOrder
 import QCore.MemberValueHelper
+import QCore.MemberVoidSetterFormal
 import QCore.MemoKey
 import QCore.MemoryClose
 import QCore.Metatheory
