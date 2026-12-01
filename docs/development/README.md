@@ -11,6 +11,7 @@ entry point and heading links.
 | Measured status and its sources | [Current status](../STATUS.md) |
 | Per-rule contributions beside each live profile's total (generated) | [Contributions](contributions.md) |
 | Numbered constraints and operational policy | [Rule router](../agents/README.md) |
+| One checked account per C call boundary (design, no rule) | [Call-boundary relation](call-boundary-relation.md) |
 | Historical cycle evidence | [Cycle status and recorded evidence](cycle-status.md) |
 | Build, Lean and Windows setup | [Build and test](build-and-test.md) |
 | `size_t`, `long` and enum spellings that pass Windows (LLP64) CI | [Windows types](windows-types.md) |

@@ -3702,6 +3702,8 @@ Core obligation derivation and witness replay (`evidence_version: 2`) obey five 
 4. **Explicit set coverage & cache completeness:** Discharges compose only across compatible semantic profiles and assumptions; summary caches `MUST` key on all semantic inputs (contracts, profiles, compile flags, source digests, transitive summaries, and checker versions).
 5. **Non-certifying v1 retention:** Legacy protocol/evidence v1 paths remain permanently non-certifying; any new certifying evidence schema requires explicit version bumps, mutation tests, and documented migration.
 
+**Design (not normative): the call-boundary relation.** [The call-boundary relation](development/call-boundary-relation.md) (card `CALL-BOUNDARY-RELATION-DESIGN`) sets out one checked per-call account. It has three parts (frame, per-exit result and evidence) and two operations over it (composition and publication). It maps each part to the clauses above and to C04.2, C04.3, C04.13–C04.15, C06.5, C07.2, C09 and gateway rules 4c, 10g, 11r, 12s, 12x, 12y, 13f and 13i, and it specifies the acceptance harness. It adds no rule. Each part takes force only through a later card's own rule.
+
 ---
 
 <a id="c13-claim-identity-and-reporting"></a>
