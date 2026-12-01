@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""totals.py WORKTREE -- MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: the
+"""totals.py WORKTREE -- MEMBER-CLOSURE-DEFINITION-IDENTITY: the
 measurement summary (totals per run and route, exits, report and binary
 SHA-256 digests) from private/m/run-*/, as one JSON document."""
 import hashlib
@@ -15,17 +15,15 @@ def sha(path):
 
 
 out = {
-    "card": "MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL",
+    "card": "MEMBER-CLOSURE-DEFINITION-IDENTITY",
     "fluent_bit": "046accf6",
     "revisions": {
-        "base": "49f268f62",
-        "merged": "96c31c041",
-        "tip1": "7a5a688bd (first tip, never handed back)",
-        "tip2": "279053371",
+        "base": "e1b96cd04",
+        "tip": "83a5b3af0 (r116 520898a7a merged at 05d04a153)",
     },
     "runs": {},
 }
-for run in ["base", "merged", "tip1", "tip2"]:
+for run in ["base", "tip"]:
     for route in ["system", "optin"]:
         base = os.path.join(root, "private/m", f"run-{run}")
         path = os.path.join(base, route, "resource-diagnostics.json")

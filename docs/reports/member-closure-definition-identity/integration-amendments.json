@@ -1,0 +1,37 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MEMBER-CLOSURE-DEFINITION-IDENTITY",
+ "base": "e1b96cd04",
+ "measured_tip": "83a5b3af0",
+ "profiles": [],
+ "increment_paragraph": "**MEMBER-CLOSURE-DEFINITION-IDENTITY** (gateway rule 12n amended in place; `crates/qcore-c-gateway/src/member_definition_identity.rs`; `QCore.MemberDefinitionIdentity`; no provider change; [report](../../reports/member-closure-definition-identity/README.md)). USER DECISION 2026-12-01: launch this card. A member closure's candidate whose name another unit gives a static function now names its definition instead of opening the member (C11 6.2.2). It is the storing unit's static, `name@ID` (`ID` the SHA-256 of the preprocessed text the pre-pass read, `MemberFacts::unit`), or the external function, `name@external`. A storing unit without an identity still opens the member. A deciding unit reads a qualified candidate by name only where the name denotes that definition there: its own static (its analysed text's SHA-256) or an external function no static of its own shadows. Any other candidate stays qualified, which names no contract (`callback-uncontracted`). Lean `read_by_name_only_where_it_denotes_it`, `decided_by_name_only_for_the_same_definition`, `another_units_static_is_never_read_by_name`, and vectors equal to the Rust tables. A control shows that a unit's own `log_cb` summary decides once no other unit's `log_cb` is a candidate. The probe found that `flb_log_print`'s `cmt_counter_inc` → `cmt_log_error` → `cmt.log_cb` reach cannot be stated with the existing member-invocation clause: its object is a global, not a parameter, and the loader refuses a variadic tail beside a callback clause. Separately, `cmt.log_cb`'s run set is open on the opt-in route, because an unread C++ unit (`flb_simdutf_connector.cpp`) names `cmt`. Measured base e1b96cd04 against tip 83a5b3af0 (r116 merged), each from its own archive and release binary: system 120 / 0 / 324 / 4 and opt-in current 1,217 / 2 / 3,578 / 7 on both sides, so no status moves, as predicted. Four system and 15 opt-in Unknown rows change their `cio_options.log_cb` refusal from `callback-member-open` to `callback-uncontracted` on a qualified `log_cb`. r105's 12 rows stay Unknown. The card stops on contracts keyed by definition, which need a pin and path-identity decision (options in the report). Amends MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT and W46-FLUENT-METADATA-CALLBACK-EFFECT; registers MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL",
+   "operation": "amend",
+   "source": "docs/reports/member-closure-definition-identity/README.md",
+   "text": "AMENDED (MEMBER-CLOSURE-DEFINITION-IDENTITY, base e1b96cd04 with r116 merged; Fluent Bit 046accf6): candidate identity by definition is DISCHARGED for the closure and the in-unit summary. A shared static name is qualified by its storing unit's identity (SHA-256 of the pre-pass text) or as the external function, and is read by name only in a unit where the name denotes that definition (rule 12n, QCore.MemberDefinitionIdentity). An unresolved definition still opens the member. cio_options.log_cb now closes over its definitions, and every deciding unit meets another unit's log_cb, so its calls read callback-uncontracted. What remains: (1) a contract or summary keyed by definition. A contract is keyed by name and its pin covers every site of that name, so this needs a pin and path-identity decision (USER DECISION pending). The options are a per-definition contract with a source-path qualifier; cross-unit W4 summaries of static candidates keyed by unit identity, extending rule 4c's replay (recommended); or one name-keyed contract true of every same-name body (impossible here). (2) flb_log_print's reach (see W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT). r105's 12 rows also need W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS for 8 of them."
+  },
+  {
+   "id": "W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/member-closure-definition-identity/README.md",
+   "text": "AMENDED (MEMBER-CLOSURE-DEFINITION-IDENTITY, base e1b96cd04): flb_log_print's cmt.log_cb reach cannot be stated with the existing member-invocation clause. Its object is config->log->metrics' cmt (a global, not a depth-one pointer parameter), and the loader refuses a variadic tail beside any callback clause (VARIADIC-TAIL-BESIDE-CALLBACK-CLAUSES). The declaration is unchanged. Stating the reach needs a non-parameter member-invocation object form and that follow-up. Separately, cmt.log_cb's run set is open on the opt-in route at 046accf6, because the unread C++ unit src/simdutf/flb_simdutf_connector.cpp names cmt (43 refusals). No unit stores into it, so a closed run would invoke nothing."
+  },
+  {
+   "id": "W46-FLUENT-METADATA-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/member-closure-definition-identity/README.md",
+   "text": "AMENDED (MEMBER-CLOSURE-DEFINITION-IDENTITY, base e1b96cd04): cio_options.log_cb no longer opens on the shared static name log_cb. It closes over its definitions (qualified by unit identity), and every deciding unit meets another unit's log_cb, which no contract is keyed to, so the ChunkIO log reach reads callback-uncontracted (4 system and 15 opt-in rows changed leaf; no status moved)."
+  },
+  {
+   "id": "MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION",
+   "operation": "register",
+   "title": "Rule 12n's member facts read a definition as static only when it spells `static` itself",
+   "source": "docs/reports/member-closure-definition-identity/README.md",
+   "recorded_by": "MEMBER-CLOSURE-DEFINITION-IDENTITY",
+   "text": "Found by MEMBER-CLOSURE-DEFINITION-IDENTITY. MemberFacts::internal (callback_member_closure.rs, FunctionDecl) records a definition with internal linkage only when its own storageClass is static. A definition without the keyword after a visible static declaration also has internal linkage (C11 6.2.2p4-5), but it is read as external. So a designator of it is read as the external function (a plain or @external candidate), and a deciding unit with an external function of that name would read that function's contract or summary. Rule 12n's Formal scoping also reads such a formal across every unit, which is wider and so fail-closed. DISCHARGE: record a definition as internal when any earlier declaration in the unit is static (Clang previousDecl), with a fixture. Then measure, because the Formal scope narrows."
+  }
+ ]
+}
