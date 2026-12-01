@@ -452,3 +452,58 @@ contract {
     ensures normal resource_borrowed(uid);
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-REMAINDER: `getentropy`, `uname` and `getpwnam`
+//
+// TRUSTED ASSUMPTIONS (trust boundary 28), read from the audited host's
+// `/usr/include/unistd.h:1201`,
+// `/usr/include/x86_64-linux-gnu/sys/utsname.h:81` and
+// `/usr/include/pwd.h:116`:
+//
+//   int getentropy (void *__buffer, size_t __length) __wur
+//       __attr_access ((__write_only__, 1, 2));
+//   extern int uname (struct utsname *__name) __THROW;
+//   extern struct passwd *getpwnam (const char *__name) __nonnull ((1));
+//
+// * `getentropy` writes `__length` random bytes into the caller's buffer and
+//   returns 0 or -1; the buffer is written, not retained.
+// * `uname` fills the caller's `struct utsname` (POSIX uname()), a record of
+//   fixed character arrays, and returns 0 or -1.
+// * `getpwnam` returns a pointer to a `struct passwd` for the named user or
+//   NULL (POSIX getpwnam(): "The return value may point to a static area
+//   which is overwritten by a subsequent call"). The record belongs to the
+//   library and lies inside no argument; the caller must not free it and
+//   acquires no obligation: `resource_return_none()`, `strerror`'s and
+//   `gai_strerror`'s statement for a pointer result with no custody.
+//
+// Every parameter is `resource_borrowed`; nothing is allocated for the
+// caller or retained. Measured sites: `getentropy` in librdkafka's
+// `rd_rand_bytes` fallback (`src/rdrand.c:120`), `uname` in Monkey's
+// `mk_kernel_version` and `getpwnam` in Monkey's `mk_user_init` and
+// `mk_user_set_uidgid`. NOT stated: errors, `errno`, the entropy's quality,
+// the static record's lifetime past the next call, or thread safety.
+
+extern fn getentropy(buffer: ptr<mut, u8>, length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn uname(name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn getpwnam(name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};

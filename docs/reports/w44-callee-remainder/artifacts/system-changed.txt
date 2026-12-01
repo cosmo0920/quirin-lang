@@ -1,0 +1,44 @@
+src/flb_engine.c flb_engine_start Unknown -> Unknown
+   - 19704 call to uncontracted function `flb_net_ctx_init`
+   - 19707 call to uncontracted function `flb_pack_init`
+   - 19869 call to uncontracted function `getenv`
+src/flb_engine.c#2 flb_engine_start Unknown -> Unknown
+   - 19704 call to uncontracted function `flb_net_ctx_init`
+   - 19707 call to uncontracted function `flb_pack_init`
+   - 19869 call to uncontracted function `getenv`
+src/flb_input_chunk.c flb_input_chunk_ring_buffer_collector Unknown -> Unknown
+   - 20429 call to uncontracted function `flb_ring_buffer_mark_flushed`
+src/flb_input_chunk.c#2 flb_input_chunk_ring_buffer_collector Unknown -> Unknown
+   - 20429 call to uncontracted function `flb_ring_buffer_mark_flushed`
+src/flb_output.c flb_output_init_all Unknown -> Unknown
+   - 18859 call to uncontracted function `flb_tls_set_verify_hostname`
+   - 18859 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18911 call to uncontracted function `flb_net_setup_init`
+   - 18911 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+src/flb_output.c flb_output_new Unknown -> Unknown
+   - 18123 call to uncontracted function `flb_plugin_alias_get`
+src/flb_output.c flb_output_plugin_property_check Unknown -> Unknown
+   - 18647 unmodeled call, aggregate or indirect access in branch condition
+src/flb_output.c flb_output_set_property Unknown -> Unknown
+   - 18394 call to uncontracted function `flb_http_server_property_is_allowed` in branch condition
+   + 18394 unresolved resource identity `tmp`
+src/flb_output.c#2 flb_output_init_all Unknown -> Unknown
+   - 18859 call to uncontracted function `flb_tls_set_verify_hostname`
+   - 18859 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18911 call to uncontracted function `flb_net_setup_init`
+   - 18911 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+src/flb_output.c#2 flb_output_new Unknown -> Unknown
+   - 18123 call to uncontracted function `flb_plugin_alias_get`
+src/flb_output.c#2 flb_output_plugin_property_check Unknown -> Unknown
+   - 18647 unmodeled call, aggregate or indirect access in branch condition
+src/flb_output.c#2 flb_output_set_property Unknown -> Unknown
+   - 18394 call to uncontracted function `flb_http_server_property_is_allowed` in branch condition
+   + 18394 unresolved resource identity `tmp`
+src/flb_scheduler.c schedule_request_promote Unknown -> Unknown
+   - 17757 call to uncontracted function `labs`
+src/flb_scheduler.c#2 schedule_request_promote Unknown -> Unknown
+   - 17757 call to uncontracted function `labs`
+src/flb_task.c flb_task_create Unknown -> Unknown
+   - 17709 call to uncontracted function `flb_router_chunk_context_init` in branch condition
+src/flb_task.c#2 flb_task_create Unknown -> Unknown
+   - 17709 call to uncontracted function `flb_router_chunk_context_init` in branch condition

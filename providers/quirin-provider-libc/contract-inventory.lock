@@ -1043,8 +1043,8 @@
       "sha256": "3e25c01428421e68353228d4e4b043e0f1fdd23b548048ab2c11dbca0cf8b860"
     },
     "libc/stdlib.qv": {
-      "clause_count": 119,
-      "declaration_count": 22,
+      "clause_count": 132,
+      "declaration_count": 25,
       "declarations": [
         {
           "clauses": 4,
@@ -1262,13 +1262,47 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "labs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "getenv",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "backtrace",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "068aba6c4829bba2eae34302bfc19d9cdf97ee110370631aeb4503fc618f398a"
+      "sha256": "924cb673b20975c7cf84e23e71a80de8fa4330f90c1d07d40de4702c6a7bbc4b"
     },
     "libc/string.qv": {
       "clause_count": 107,
@@ -2143,8 +2177,8 @@
       "sha256": "fc823b86b3ef37d80ce709156c4c69c5265b945cff7241a870e8cb832953efce"
     },
     "libc/unistd.qv": {
-      "clause_count": 134,
-      "declaration_count": 27,
+      "clause_count": 147,
+      "declaration_count": 30,
       "declarations": [
         {
           "clauses": 4,
@@ -2471,13 +2505,47 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "getentropy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "uname",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "getpwnam",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "dce7f6cbf19ed558541cb560606867a8e7f2c0da00889a5cdbe7f5ad6ba53610"
+      "sha256": "3d14c26eeaafed863839a4a456f6f18dd60129ae507e50aa66c607a38ca2696e"
     }
   },
   "outer_view": [],

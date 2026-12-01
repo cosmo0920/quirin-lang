@@ -202,3 +202,146 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_borrowed_from(list, nullable);
 };
+
+// # Card W44-CALLEE-REMAINDER: eight more neutral helpers
+//
+// The same admission as above, each callee ranked by the card's re-count at
+// its merged base (W44-CALLEE-NO-CORPUS-BODY's declarations included). Every
+// citation is at 046accf6; each definition, and each body it reaches, is
+// byte-identical at 66910c10 (fetched from the public upstream repository;
+// the card report, docs/reports/w44-callee-remainder/, lists both line
+// ranges and SHA-256 digests). Each body allocates, frees, stores and
+// publishes nothing a caller holds, logs nothing and invokes no configured
+// callback.
+//
+// ## `flb_ring_buffer_mark_flushed` (`src/flb_ring_buffer.c:240-255`)
+//
+//     if (rb == NULL) { return; }
+//     pthread_mutex_lock(&rb->lock);
+//     pending_bytes = lwrb_get_full(rb->ctx);
+//     if (pending_bytes == 0 || pending_bytes < rb->data_window) {
+//         rb->flush_pending = FLB_FALSE;
+//     }
+//     pthread_mutex_unlock(&rb->lock);
+//
+// `lwrb_get_full` (`lib/lwrb/lwrb/src/lwrb/lwrb.c:309-329`) reads the
+// buffer's `w`, `r` and `size` and returns a count; unlike `lwrb_read` and
+// `lwrb_write` (refused by W44: `BUF_SEND_EVT` reaches the buffer's `evt_fn`)
+// it sends no event. The body writes one integer flag inside the ring buffer
+// under its own lock: `rb` is `resource_borrowed`. Measured site:
+// `src/flb_input_chunk.c:3782` (`ins->rb`).
+extern fn flb_ring_buffer_mark_flushed(rb: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rb);
+    ensures normal resource_return_none();
+};
+
+// ## Three in-place initialisers
+//
+// * `flb_router_chunk_context_init` (`src/flb_router_condition.c:152-163`)
+//   returns -1 for NULL, otherwise stores NULL into the context's
+//   `chunk_cobj`, `log_encoder` and `log_decoder` and returns 0.
+// * `flb_net_ctx_init` (`src/flb_network.c:132-136`) runs `mk_list_init`
+//   on the context's `lookups` and `lookups_drop` heads (`flb_kv_init`'s
+//   reading above).
+// * `flb_net_setup_init` (`src/flb_network.c:138-158`) stores scalar
+//   defaults and NULL into the caller's `struct flb_net_setup`.
+//
+// Each writes constants into storage the caller owns and allocates or
+// stores no pointer: the argument is `resource_borrowed`. Measured sites:
+// `src/flb_input_log.c:1228` and `src/flb_task.c:611` (a stack context);
+// the engine's and the worker threads' stack `dns_ctx`
+// (`src/flb_engine.c:1138`, `src/flb_input_thread.c:361`,
+// `src/flb_output_thread.c:197`, `src/flb_downstream_worker.c:239`);
+// `&ins->net_setup` (`src/flb_input.c:1963`, `src/flb_output.c:1866`) and
+// `&hs->net_setup` (`src/http_server/flb_hs.c:510`).
+extern fn flb_router_chunk_context_init(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_ctx_init(dns_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dns_ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_setup_init(net: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(net);
+    ensures normal resource_return_none();
+};
+
+// ## Two scalar setters
+//
+// * `flb_tls_set_verify_hostname` (`src/tls/flb_tls.c:652-661`) returns -1
+//   for NULL, otherwise stores `!!verify_hostname` into `tls->verify_hostname`
+//   and returns 0.
+// * `flb_pack_init` (`src/flb_pack.c:1896-1906`) returns -1 for NULL,
+//   otherwise passes `config->convert_nan_to_null` to the file's static
+//   `flb_pack_set_null_as_nan` (`:63-68`), which stores it in a file-scope
+//   `int` when it is `FLB_TRUE` or `FLB_FALSE`, and returns that flag.
+//
+// Both store an integer and nothing else: every parameter
+// `resource_borrowed`, `resource_return_none()`. Measured sites:
+// `flb_tls_set_verify_hostname` in `src/flb_output.c:1747`,
+// `src/flb_input.c:1913`, `src/flb_upstream.c:375` and `:439`,
+// `src/flb_upstream_node.c:149` and `src/flb_oauth2_jwt.c:1045`;
+// `flb_pack_init` in `src/flb_engine.c:1142`.
+extern fn flb_tls_set_verify_hostname(tls: ptr<mut, u8>, verify_hostname: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(verify_hostname);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_init(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+// ## Two lookups
+//
+// * `flb_http_server_property_is_allowed`
+//   (`src/http_server/flb_http_server_config_map.c:106-125`) returns
+//   `FLB_FALSE` for NULL, otherwise compares the name by `strncasecmp` and
+//   `strcasecmp` with six literals and returns `FLB_TRUE` or `FLB_FALSE`.
+// * `flb_plugin_alias_get` (`src/flb_plugin_alias.c:63-113`) returns NULL
+//   for a NULL or empty name; otherwise, under the file's static mutex, it
+//   scans the registered custom alias table, then the file's static
+//   `plugin_aliases` table, comparing by `strlen` and `strncasecmp`, and
+//   returns the matching entry's `plugin_name` or NULL. That string belongs
+//   to an alias table the library holds, lies inside no argument, and is
+//   never freed by a caller: the caller acquires no obligation, so the
+//   result is `resource_return_none()` (`strerror`'s statement in
+//   `libc/errno.qv` for a pointer result with no custody).
+//
+// Each only reads its string: `resource_borrowed`. Measured sites:
+// `flb_http_server_property_is_allowed` in `src/flb_output.c:1126`,
+// `:1448` and `src/flb_input.c:898`, `:1460`; `flb_plugin_alias_get` in
+// `src/flb_output.c:797`, `src/flb_input.c:370`, `src/flb_filter.c:461`,
+// `src/flb_processor.c:673` and `:696`.
+// NOT stated: the alias table's lifetime past a later registration.
+extern fn flb_http_server_property_is_allowed(property_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(property_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_plugin_alias_get(plugin_type: i32, alias_name: ptr<const, u8>, alias_name_length: usize) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(plugin_type);
+    ensures normal resource_borrowed(alias_name);
+    ensures normal resource_borrowed(alias_name_length);
+    ensures normal resource_return_none();
+};
