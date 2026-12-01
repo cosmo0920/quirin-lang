@@ -1,0 +1,47 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CALL-BOUNDARY-RELATION-DESIGN",
+ "base": "af33ab17f",
+ "measured_tip": "f565ed3da",
+ "profiles": [],
+ "increment_paragraph": "**CALL-BOUNDARY-RELATION-DESIGN** (USER DECISION 2026-12-01, the ATS2-review first wave; design only: no analyser, rule or Lean change; [design](../call-boundary-relation.md), [report](../../reports/call-boundary-relation-design/README.md)). One checked account per admitted C call: frame (formal to place, identity and generation, entry requirement, alias, reach and the premise keeping unrelated facts), per-exit result (disjoint total classes, one disposition per identity, the result's relation to an entry or exit generation), composition (per reaching state, class by class, on agreement or established disjointness), evidence (property, contract identity and standing, premises; body-derived, declared, imported and observed facts kept distinct; replay or explicit carriage at import) and publication (evidence that never changes a verdict). Each part is mapped to its existing mechanism (C04.2, C04.3, C04.13-C04.15, C06.5, C07.2, C09; rules 4c, 10g, 11r, 12s, 12x, 12y, 13f, 13i; ARM-OBLIGATIONS) and to what is missing, with the checker rule in fail-closed terms; the contract specification's C12 points to it non-normatively. The gap map checks the review's claims and acceptance cases 1-4 and the holdout against af33ab17f: case 1 met except the hand-back (SLOT-POINTEE-RESULT-STORED-BACK), case 2 refused only at the initialised declaration (RELATIONAL-INIT-DECLARATOR), case 3 refused for rule-package obligations and for a forwarded disposition, which rule 4c's export has no field for, case 4 rejected by the loader, holdout open; no soundness defect found. Acceptance-harness specification (manifest quirin-call-boundary-acceptance/1, fixture layout, measures) with a skeleton comparison script, scripts/call_boundary_acceptance.py, and nine Python tests; rows without accounts read unavailable, never matched or equivalent. No row can move, so nothing was measured. New follow-ups CALL-BOUNDARY-ACCEPTANCE-HARNESS, CALL-BOUNDARY-ACCOUNT-RECORD and CROSS-UNIT-DISPOSITION-CARRY; CLASS1-UNDECLARABLE-RETAINERS and ARM-OBLIGATIONS-CROSS-UNIT-AND-THREADS amended.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CALL-BOUNDARY-ACCEPTANCE-HARNESS",
+   "operation": "register",
+   "recorded_by": "CALL-BOUNDARY-RELATION-DESIGN",
+   "title": "The ATS2 review's acceptance cases have a specified harness and a skeleton comparison script, but no fixtures and no wired run",
+   "text": "Registered by CALL-BOUNDARY-RELATION-DESIGN (docs/development/call-boundary-relation.md, \"Acceptance harness\"). scripts/call_boundary_acceptance.py compares two audit reports of one profile at one source revision against a quirin-call-boundary-acceptance/1 manifest and reports matched postconditions, preserved assumptions, false Safe on invalid controls, correct abstentions, row transitions and wrapper equivalence; it is tested on synthetic inputs only. Size M; order 1 (no dependency; better after the in-flight cards SLOT-POINTEE-RESULT-STORED-BACK and RELATIONAL-INIT-DECLARATOR land). DISCHARGE: the manifest and fixtures under contract/acceptance/call-boundary/ (LLP64 rules; lines found by marker) for cases 1 and 2 and their one-change controls (transfer reversed, cleanup removed, guard spanning both classes, result reassigned between store and test, independent disjoint work between store and test, equal-size leak beside a release), named corpus rows (flb_task_running_print and the CTraces span setters) on the opt-in current and fluent-bit-system routes, and a recorded base/tip run with every Unknown and Pending case row listed. Postconditions and equivalence read unavailable until CALL-BOUNDARY-ACCOUNT-RECORD.",
+   "source": "docs/reports/call-boundary-relation-design/README.md, docs/development/call-boundary-relation.md"
+  },
+  {
+   "id": "CALL-BOUNDARY-ACCOUNT-RECORD",
+   "operation": "register",
+   "recorded_by": "CALL-BOUNDARY-RELATION-DESIGN",
+   "title": "No route publishes a per-call account; the same relation is derived four times (rules 11r, 12s, W4/4b, 4c) and nothing checks that the derivations agree",
+   "text": "Registered by CALL-BOUNDARY-RELATION-DESIGN (design sections 1-5). Route G decides, per admitted call, the binding of formals to identities and generations, the class each edge takes (rule 11r), slot effects (rule 12x) and the result relation (C04.3), but none of it is published; a wrapper's relation is re-derived by rule 12s or W4 and a cross-unit one imported by rule 4c. Without a per-call record, the review's three-spelling equivalence (case 2) and wrapper equivalence (case 3) cannot be measured even when both rows are Safe. Size L; order 2, after CALL-BOUNDARY-ACCEPTANCE-HARNESS. DISCHARGE: a call_boundaries row field (callee, line, exits with class, result relation and per-formal duties, evidence with property, contract identity and standing, premises and fact class: validated, declared, imported or observed) written from route G's own decisions, evidence only: stripping it leaves every verdict byte-for-byte unchanged (Lean theorem as QCore.ContractDependencies does for contract_dependencies), accounts inside Unknown rows published without raising them; then the harness's postconditions and equivalence groups measured.",
+   "source": "docs/reports/call-boundary-relation-design/README.md, docs/development/call-boundary-relation.md"
+  },
+  {
+   "id": "CROSS-UNIT-DISPOSITION-CARRY",
+   "operation": "register",
+   "recorded_by": "CALL-BOUNDARY-RELATION-DESIGN",
+   "title": "A forwarding wrapper's return-code disposition does not cross a unit through rule 4c's import",
+   "text": "Registered by CALL-BOUNDARY-RELATION-DESIGN (ATS2 review acceptance case 3, cross-unit variant). legacy_cross_unit.rs's CrossUnitExport carries a plain ResourceFunctionContract and lifetime effects; it has no field for a disposition rule 12s derives for a forwarding wrapper. So ctr_attributes_set_array reaches ctr_span.c's span setters only through its separate pinned declaration (qcore-provider-ctraces context_lifetime.qv), never through the import, and a direct, local-wrapper and cross-unit comparison under one link map is impossible. Fail-closed today (the callee is uncontracted in the importing unit unless declared). Size M; order 3, after CROSS-UNIT-OBLIGATION-CARRY (the import's premise slot) and CALL-BOUNDARY-ACCOUNT-RECORD. DISCHARGE: the export carries each class of a validated forwarded disposition with its entry requirements, replayed per class at certificate issue and check like the plain summary; withheld or withdrawn on a stale home, mismatched link identity, refuted body (rule 10g), changed refutation table or a premise neither replayed nor carried; a declared disposition in force in the caller still wins; Lean parity with QCore.CrossUnitSummary and QCore.RelationalForwarding; measured.",
+   "source": "docs/reports/call-boundary-relation-design/README.md, docs/development/call-boundary-relation.md"
+  },
+  {
+   "id": "CLASS1-UNDECLARABLE-RETAINERS",
+   "operation": "amend",
+   "text": "AMENDED (CALL-BOUNDARY-RELATION-DESIGN, 2026-12-01; ATS2 review acceptance case 4): the add_item_to_object member is the review's combination case, still rejected at main af33ab17f (contract_loader.rs:3097, the is_relational refusal; retained_by_clause.rs \"Never beside a return-code disposition\"). Its acceptance conditions: admit a retention beside a return-dependent transfer only where both guards are decided (the constant_key flag through C04.5.1's literal reading, the return through rule 11r), every applicable exit is accounted for, and aliasing lets the two effects coexist (key and item distinct identities or the effects agree); an unresolved flag, a missing cjson_list_invariant premise or an unresolved alias blocks the affected claim; test key retention and item transfer together under add_item_to_array's nonzero-transfer polarity. Order 4 in the design's card order, after CALL-BOUNDARY-ACCOUNT-RECORD.",
+   "source": "docs/reports/call-boundary-relation-design/README.md, docs/development/call-boundary-relation.md"
+  },
+  {
+   "id": "ARM-OBLIGATIONS-CROSS-UNIT-AND-THREADS",
+   "operation": "amend",
+   "text": "AMENDED (CALL-BOUNDARY-RELATION-DESIGN, 2026-12-01): the cross-unit half is the ATS2 review's acceptance case 3 (cfl_kvlist_insert_array -> ctr_attributes_set_array -> ctr_span_set_attribute_array), taken by card CROSS-UNIT-OBLIGATION-CARRY (in flight). Design rule V3 (docs/development/call-boundary-relation.md): at import each premise is replayed or carried explicitly into the caller's row; one neither replayed nor carried withholds the import; a stale home, mismatched link identity, refuted body or changed refutation table withholds or withdraws the caller's result. The forwarded disposition itself is the separate follow-up CROSS-UNIT-DISPOSITION-CARRY.",
+   "source": "docs/reports/call-boundary-relation-design/README.md, docs/development/call-boundary-relation.md"
+  }
+ ]
+}
