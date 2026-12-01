@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionScope, ResourceContracts,
     UnrestrictedLegacyResult, analyze_prepared_translation_unit_with_cross_unit,
-    export_cross_unit_homes, prepare_translation_unit,
+    check_legacy_safety_certificate, export_cross_unit_homes, prepare_translation_unit,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -54,8 +54,7 @@ void cfl_array_destroy(struct cfl_array *array);\n";
 const WRAPPER: &str = "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value)\n\
 { return ctr_attributes_set_array(span->attr, key, value); }\n";
 
-const WRAPPER_PROTOTYPE: &str =
-    "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value);\n";
+const WRAPPER_PROTOTYPE: &str = "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value);\n";
 
 const SETTER: &str = "ctr_span_set_attribute_array";
 
@@ -170,8 +169,9 @@ fn the_pilot_chain_cross_unit_variant_has_no_export() {
     }
     let environment = chain_environment();
     let home = unit(&format!("{PRELUDE}{WRAPPER}"));
-    let result = analyze_prepared_translation_unit_with_cross_unit(&home, SETTER, &environment, &[])
-        .expect("home unit");
+    let result =
+        analyze_prepared_translation_unit_with_cross_unit(&home, SETTER, &environment, &[])
+            .expect("home unit");
     assert_eq!(row(&result, SETTER).0, AnalysisStatus::Safe);
     let UnrestrictedLegacyResult::Safe(certificate) = &result else {
         panic!("home unit not Safe: {result:?}");
@@ -252,32 +252,150 @@ fn asserted_allocation() -> Vec<String> {
     vec!["37:asserted_allocation".to_owned()]
 }
 
-/// Before this card: the home row is `Safe` resting on rule 37's premise,
-/// and the exporter withholds it, so its caller stays uncontracted.
+/// The caller's environment: the base, the import, its expected identity,
+/// its residual obligations and the link premise.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn importing(
+    base: &ResourceContracts,
+    export: &qcore_c_gateway::legacy_c::CrossUnitExport,
+    obligations: BTreeSet<qcore_schemas::contract::CrossUnitObligation>,
+) -> ResourceContracts {
+    let mut environment = base.clone();
+    environment.set_inferred_imports(BTreeMap::from([(
+        "dup_name".to_owned(),
+        export.contract.clone(),
+    )]));
+    environment.set_cross_unit_import_identities(BTreeMap::from([(
+        "dup_name".to_owned(),
+        export.home.import_identity(),
+    )]));
+    environment
+        .set_cross_unit_import_obligations(BTreeMap::from([("dup_name".to_owned(), obligations)]));
+    environment.set_link_resolution_sha256(Some(export.home.link_resolution_sha256.clone()));
+    environment
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn obligation(name: &str) -> qcore_schemas::contract::CrossUnitObligation {
+    qcore_schemas::contract::CrossUnitObligation {
+        rule: "37".into(),
+        name: name.into(),
+    }
+}
+
+/// The home row is `Safe` resting on rule 37's premise. Before this card the
+/// exporter withheld it and the caller stayed uncontracted. Now the export
+/// carries the premise; the caller's row that reaches the import is `Safe`
+/// and lists it, a row that does not reach it lists nothing, and the
+/// certificate replays both units.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 #[test]
-fn a_premised_home_is_withheld() {
+fn a_premised_home_crosses_with_its_premise() {
     if qcore_c_gateway::clang_command().is_err() {
         return;
     }
-    let environment = manifest_environment();
-    let home = premised_home("withheld");
-    let result =
-        analyze_prepared_translation_unit_with_cross_unit(&home, "dup_name", &environment, &[])
-            .expect("home unit");
+    let base = manifest_environment();
+    let home = premised_home("crosses");
+    let result = analyze_prepared_translation_unit_with_cross_unit(&home, "dup_name", &base, &[])
+        .expect("home unit");
     let (status, premises, _) = row(&result, "dup_name");
-    assert_eq!((status, premises), (AnalysisStatus::Safe, asserted_allocation()));
+    assert_eq!(
+        (status, premises),
+        (AnalysisStatus::Safe, asserted_allocation())
+    );
     let exports = export_cross_unit_homes(
         &home,
-        &environment,
+        &base,
         &BTreeSet::from(["dup_name".to_owned()]),
         &"a".repeat(64),
     )
     .expect("home export");
-    assert!(exports.is_empty());
-    let caller = unit(HOME_CALLER);
-    let result =
-        analyze_prepared_translation_unit_with_cross_unit(&caller, "use_name", &environment, &[])
-            .expect("caller unit");
-    assert_eq!(row(&result, "use_name").0, AnalysisStatus::Unknown);
+    let [export] = exports.as_slice() else {
+        panic!("one export expected: {exports:?}");
+    };
+    assert_eq!(
+        export.obligations,
+        BTreeSet::from([obligation("asserted_allocation")])
+    );
+    let environment = importing(&base, export, export.obligations.clone());
+    let caller = unit(&format!(
+        "{HOME_CALLER}int answer(int x) {{ return x + 1; }}\n"
+    ));
+    let result = analyze_prepared_translation_unit_with_cross_unit(
+        &caller,
+        "use_name",
+        &environment,
+        std::slice::from_ref(&export.home),
+    )
+    .expect("caller unit");
+    let (status, premises, leaves) = row(&result, "use_name");
+    assert_eq!(status, AnalysisStatus::Safe, "{leaves}");
+    assert_eq!(premises, asserted_allocation());
+    let (status, premises, _) = row(&result, "answer");
+    assert_eq!((status, premises), (AnalysisStatus::Safe, Vec::new()));
+    let UnrestrictedLegacyResult::Safe(certificate) = result else {
+        panic!("caller unit not Safe: {result:?}");
+    };
+    check_legacy_safety_certificate(&certificate).expect("home and caller replay");
+
+    // Withdrawn: a slot that drops the premise, adds one or changes it.
+    for slot in [
+        BTreeSet::new(),
+        BTreeSet::from([obligation("asserted_allocation"), obligation("other")]),
+        BTreeSet::from([obligation("other")]),
+    ] {
+        let error = analyze_prepared_translation_unit_with_cross_unit(
+            &caller,
+            "use_name",
+            &importing(&base, export, slot.clone()),
+            std::slice::from_ref(&export.home),
+        )
+        .expect_err("a mismatched slot is refused");
+        assert!(
+            error.to_string().contains("obligations differ"),
+            "{slot:?}: {error}"
+        );
+        let mut changed = certificate.clone();
+        changed
+            .contracts
+            .set_cross_unit_import_obligations(BTreeMap::from([("dup_name".to_owned(), slot)]));
+        assert!(
+            check_legacy_safety_certificate(&changed)
+                .unwrap_err()
+                .contains("obligations differ")
+        );
+    }
+    // Withdrawn: a stale home and a mismatched link identity.
+    let mut stale = certificate.clone();
+    stale.cross_unit_homes[0].preprocessed_source.push(' ');
+    assert!(check_legacy_safety_certificate(&stale).is_err());
+    let mut relinked = certificate.clone();
+    relinked.cross_unit_homes[0].link_resolution_sha256 = "b".repeat(64);
+    assert!(
+        check_legacy_safety_certificate(&relinked)
+            .unwrap_err()
+            .contains("link premise differs")
+    );
+    // One hop: an environment holding an import obligation is no home base.
+    assert!(
+        export_cross_unit_homes(
+            &home,
+            &importing(&base, export, export.obligations.clone()),
+            &BTreeSet::from(["dup_name".to_owned()]),
+            &"a".repeat(64),
+        )
+        .is_err()
+    );
+    let mut chained = certificate.clone();
+    chained.cross_unit_homes[0]
+        .environment
+        .set_cross_unit_import_obligations(BTreeMap::from([(
+            "elsewhere".to_owned(),
+            BTreeSet::from([obligation("asserted_allocation")]),
+        )]));
+    assert!(
+        check_legacy_safety_certificate(&chained)
+            .unwrap_err()
+            .contains("depends on another imported summary")
+    );
 }

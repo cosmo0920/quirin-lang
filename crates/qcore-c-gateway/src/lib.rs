@@ -276,6 +276,9 @@ mod rule_hosts;
 // Card ARM-OBLIGATIONS: every package consultation, carrying an admission's
 // obligations into the unit's rows.
 pub mod arm_obligations;
+// Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended): a W4 home row's
+// residual obligations cross one import.
+mod cross_unit_carry;
 mod scalar_element_address;
 // Card CG10-COMMON-TYPED-PLACE (rule 10t): the common typed place.
 mod typed_place;
