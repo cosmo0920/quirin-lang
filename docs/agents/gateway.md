@@ -4553,6 +4553,37 @@ own anchor here.
     `an_unlisted_mention_can_reach`, `transfer_sound`,
     `agrees_with_eleven_r_eight`, `fresh_vectors_hold`).
 
+    **Amendment (RELATIONAL-INIT-DECLARATOR, user decision 2026-12-01
+    "launch the ATS2-review first-wave cards"; [review](../reviews/ats2-composable-contracts-2026-12-01/README.md)
+    §1, acceptance case 2): (10) an initialized declaration tested next
+    reads as its assignment form.** `T NAME = f(ARGS);` followed immediately
+    by an `if` is split into `T NAME; NAME = f(ARGS);` (the added `;` on
+    `NAME`'s line) before (2)'s stored-return rewrite, and only where that
+    rewrite then moves the assignment into the test of that very statement
+    pair (`legacy_relational_init.rs`, asked through
+    `legacy_relational_post::rewrite_at`), so the call is evaluated once and
+    every per-exit fact, premise and refusal is the assignment form's (C11
+    6.7.9p11: the initializer's value is stored as by assignment). Admitted:
+    a statement boundary (`;`, `{`, `}`), specifiers drawn only from `int`,
+    `long`, `signed` and `const` with at least one type specifier among them
+    (a signed integer type at least as wide as `int`, which holds every
+    `int` result unchanged, C11 6.3.1.3), one plain declarator `NAME`, and
+    the call as the whole initializer, ended by `;`. A second declarator; a
+    pointer, array or parenthesized declarator; a cast, arithmetic or comma
+    expression around the call (the stored-return rewrite admits no cast);
+    a storage class, `volatile`, `unsigned`, `char`, `short`, `_Bool` or a
+    typedef name; and a test that is not the next statement all keep
+    `relational-untested`. Rule 12m's hand-off rewrite is unchanged. **Do
+    not** split a declaration (2)'s rewrite then declines, or admit a type
+    that may change the returned value before the test reads it. Premise
+    stated, not proved: the callee returns `int` (the disposition's own,
+    `-> i32` declared or (4)'s `int` helper).
+    [Report](../reports/relational-init-declarator/README.md);
+    `QCore.RelationalInitDeclarator` (`declaration_is_assignment`,
+    `split_program_equivalent`, `call_evaluated_once`,
+    `admitted_type_preserves_int`, `unsigned_reading_is_unsound`,
+    `char_reading_is_unsound`, `type_vectors_hold`).
+
 <a id="constraint-11s"></a>
 
 11s. **Bounds is a separately selected property: every access is

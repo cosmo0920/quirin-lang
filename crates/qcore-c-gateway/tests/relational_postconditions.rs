@@ -160,7 +160,9 @@ fn the_same_call_without_a_test_is_not_safe() {
     }
     for source in [
         "void subject(void) { void *p = q_alloc(); rp_take(p); }",
-        "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); if (rc != 0) q_free(p); }",
+        // Card RELATIONAL-INIT-DECLARATOR: the initialized declaration is now
+        // read when tested next (rule 11r(10)); untested, it still refuses.
+        "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); (void)rc; q_free(p); }",
         "void subject(void) { void *p = q_alloc(); int rc; rc = rp_take(p); (void)rc; }",
     ] {
         let outcome = run(source);
@@ -294,16 +296,44 @@ const NEAR_MISSES: [&str; 10] = [
     "void subject(void) { void *p = q_alloc(); int rc = rp_take(p) + 0; if (rc != 0) q_free(p); }",
 ];
 
+/// Rule 11r(10): the initialized declaration reads exactly as the assignment
+/// form, verdict and diagnostics alike.
 #[test]
-fn an_initialized_declaration_tested_next_is_refused_today() {
+fn an_initialized_declaration_tested_next_reads_as_the_assignment() {
     if !clang_available() {
         return;
     }
     for (direct, assigned, declared) in THREE_SPELLINGS {
         let (direct, assigned, declared) = (run(direct), run(assigned), run(declared));
         assert_eq!(direct.status, assigned.status, "{direct:?} {assigned:?}");
-        assert!(!declared.safe(), "{declared:?}");
-        assert!(declared.refused_with(UNTESTED), "{declared:?}");
+        assert_eq!(
+            assigned.status, declared.status,
+            "{assigned:?} {declared:?}"
+        );
+        assert_eq!(
+            assigned.diagnostics, declared.diagnostics,
+            "{assigned:?} {declared:?}"
+        );
+        assert!(!declared.refused_with(UNTESTED), "{declared:?}");
+    }
+    // `const`, `long` and a later line read alike too.
+    for source in [
+        "void subject(void) { void *p = q_alloc(); const int rc = rp_take(p); if (rc != 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); long rc = rp_take(p); if (0 != rc) q_free(p); }",
+        "void subject(void)\n{\n  void *p = q_alloc();\n  int rc = rp_take(p);\n  if (rc != 0)\n    q_free(p);\n}",
+    ] {
+        let outcome = run(source);
+        assert!(outcome.safe(), "{source}: {outcome:?}");
+    }
+    // A type that does not hold every `int` unchanged keeps the refusal.
+    for source in [
+        "void subject(void) { void *p = q_alloc(); unsigned rc = rp_take(p); if (rc != 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); char rc = rp_take(p); if (rc != 0) q_free(p); }",
+        "typedef int status_t; void subject(void) { void *p = q_alloc(); status_t rc = rp_take(p); if (rc != 0) q_free(p); }",
+    ] {
+        let outcome = run(source);
+        assert!(!outcome.safe(), "{source}: {outcome:?}");
+        assert!(outcome.refused_with(UNTESTED), "{source}: {outcome:?}");
     }
     for source in NEAR_MISSES {
         let outcome = run(source);
