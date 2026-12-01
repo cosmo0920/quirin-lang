@@ -111,7 +111,7 @@ over this host's Fluent Bit 046accf6 preparation
 | Route | Base `af33ab17f` Safe/Pending/Unknown/Unsafe | Tip `9d6e31fa9` | Moved rows | Changed leaves |
 |---|---|---|---|---|
 | opt-in current (`--monkey-linked`, 181 units), exit 0 both | 1217/2/3578/7 | 1217/2/3578/7 | none | none |
-| fluent-bit-system | queued | queued | not yet measured | not yet measured |
+| fluent-bit-system (eight-home link map, null and outer projections on), exit 0 both | 120/0/324/4; null 86+125 Safe / 243 Unknown / 0 Unsafe of 454 | 120/0/324/4; null summary byte-identical | none | none |
 
 Prediction (`PREDICTION.md`: none on system, slice and corpus; none on the
 opt-in current route) against measured: exact. No Unknown -> Safe and no
@@ -121,7 +121,9 @@ states the part).
 Digests (SHA-256): base binary `c4ce30c6db6be584e9e29db22fb43dfe6ffd4a5fce20a4aa9537a2eeb13aee87`,
 tip binary `8630fb53c97964920a51ea51b0f5d7e93d6749a6d28626f884db08bde56c95a5`;
 opt-in reports base `877eb7fefa1dd8b0abcb50c68042b2bdd8436b8e76d1cb8186d44333ae938821`,
-tip `cbef531940e30f10515a64f9c3fc899c2ec6cefc6704fef2233db5822ea90374`
+tip `cbef531940e30f10515a64f9c3fc899c2ec6cefc6704fef2233db5822ea90374`; system reports base
+`10bd001e3a3511a68094be8ff070cab59f99d096db60dbcbcb8625099228b1a2`, tip
+`0d9450840a59917e84419ff15fbdb99884926637dc76cf2e13d17b4350fdff5c`
 (the files differ, but `moved.py` and `changed_rows.py` find no row whose
 status or leaf multiset differs).
 
@@ -130,7 +132,17 @@ Pinned routes (`quirin-audit measure --declared`) cannot run on this host
 
 ## Gate
 
-Recorded in the card's reply when the scoped gate on the final commit finishes.
+`python3 scripts/gate_scope.py --base af33ab17f` on `3040873fc` (through
+`private/toolchain/env.sh`; [gate.json](gate.json)), exit 0, 8 steps: the
+whole Rust suite (the diff reaches `qcore-contract` whole), 731 units, 10618
+passed, 0 failed, 24 ignored; fmt and Clippy 0; both reevaluation examples 0;
+Lean all (a proof root changed), 558 audits; Python suite 834 tests, ok.
+The first run (on `9d6e31fa9` plus the uncommitted report) failed only the
+Python suite's `test_real_repository_passes_hygiene_and_index_checks`: the
+new report directory was not yet in `docs/reports/INDEX.md`;
+`scripts/build_docs_index.py` fixed it. LLP64 fixture scan over the changed
+test files: 0 found, exit 0. After the gate only this report and its
+amendments changed (system-route figures).
 
 ## Follow-ons
 
