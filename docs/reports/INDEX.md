@@ -622,6 +622,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-ledger-mem-buf-limit-bound](fb-ledger-mem-buf-limit-bound/README.md) | FB-LEDGER-MEM-BUF-LIMIT-BOUND: mem_buf_limit + one write, certified under named premises |
 
+| [fb-ledger-route-wiring](fb-ledger-route-wiring/README.md) | FB-LEDGER-ROUTE-WIRING: a declared route for rule 92 |
+
 | [fb-loop-chain-blockers](archive/contracts-and-premises/fb-loop-chain-blockers/README.md) | FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS: the access and identity blockers on the event-loop chains |
 
 | [fb-mbl-append-region-import](fb-mbl-append-region-import/README.md) | FB-MBL-APPEND-REGION-IMPORT: route T's region reading of the pinned append |

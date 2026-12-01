@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FB-LEDGER-ROUTE-WIRING",
+ "base": "0da0e95c9",
+ "measured_tip": "381c4cef8",
+ "profiles": [],
+ "increment_paragraph": "**FB-LEDGER-ROUTE-WIRING** (USER DECISION 2026-11-29: launch this card; gateway rule 92 amended; Lean `QCore.LedgerRoute`; [report](../../reports/fb-ledger-route-wiring/README.md)). Rule 92 now has a declared route. The source profile's `ledgers.json` (schema `quirin-ledger-declarations/1`, total or rejected) names the two Fluent Bit byte ledgers (`fs_chunks_size`; `fs_backlog_chunks_size`, paired with `mk_list_add`/`mk_list_del`) and six sites: the two `fs_chunks_size` helpers, the backlog append and its list-iteration discharge, and `mem_buf_limit`'s protect and resume steps, with `flb_input_chunk_set_limits` alone budgeted (525 paths, the count rule 92's tests prove exact). With `QCORE_LEDGER_PROPERTY` naming a JSON-lines output, the current route (and so every `--selection` route) reads each site after `finish` from every configuration of its unit in the run's selection, with the getter-body units' configurations from the whole compile database, certified only when every body combination certifies the same reading. Each row carries the verdict contract (artifact with configuration, property `ledger-transition.v1`, semantic profile, scope, bounds, assumptions, evidence version): `Safe` exactly for a certified reading, conditional on the premises it lists (P-LEDGER-EXCLUSIVE, -CALLEES, -ABI and trust boundary 28, P-ILI-BODY checked for the loop; every P-MBL premise for the step readings), and `Unknown` with rule 92's exact refusal otherwise, never `Pending` or `Unsafe`; it also names what it does not claim (conservation, the clamps' unreachability, P-LEDGER-RECOMPUTED-CHARGE, P-LEDGER-STORE-TYPE, the `mem_buf_limit` bound itself). The protect and resume row readings are copied from the unit tests into `ledger_route.rs`, checked against `QCore.MemBufLimitBound`'s tables. Unset, nothing runs. Measured from `git archive` trees of base `0da0e95c9` and tip `381c4cef8`: opt-in current (1,223 / 2 / 3,572 / 7) and fluent-bit-system (126 / 0 / 318 / 4) move no row and change no leaf with the property on or off, and tip off against on gives a byte-identical custody report. The route reports all 10 site configurations Safe on fluent-bit-system, and 8 Safe and 2 Unknown on opt-in current, whose selection does not hold `sb.c` (\"has no configuration in the run's selection\").",
+ "status_edits": [
+  {
+   "section": "## Coverage by area",
+   "old": "a byte-ledger write is certified only as a guarded saturating transition paired with its list operation, otherwise refused (rule 92), which no route reports yet,",
+   "new": "a byte-ledger write is certified only as a guarded saturating transition paired with its list operation, otherwise refused (rule 92), which the current route reports opt-in (`QCORE_LEDGER_PROPERTY`) per declared site configuration beside the custody rows (fluent-bit-system: all 10 declared site configurations certified; opt-in current: 8, with `sb.c` outside its selection),"
+  }
+ ],
+ "ledger": [
+  {
+   "id": "FB-LEDGER-ROUTE-WIRING",
+   "operation": "retire",
+   "why": "RETIRED by FB-LEDGER-ROUTE-WIRING (base 0da0e95c9 with r102 and r103 merged, tip 381c4cef8; gateway rule 92 amended, Lean QCore.LedgerRoute): a declared ledger list (contract/profiles/fluent-bit/ledgers.json: field, type, maximum, pairing, and per site the reading, records, signature, getter bodies and, only for flb_input_chunk_set_limits, the exact 525-path budget) and an opt-in property of the current route (QCORE_LEDGER_PROPERTY; qcore-audit ledger_selection.rs over qcore_c_gateway::ledger_route) that runs rule 92 over every configuration of each declared site after the route's finish and writes each reading beside, never inside, the custody verdicts: Safe only for a certified reading under the premises the row carries, Unknown with the exact refusal otherwise. Identity runs: opt-in current and fluent-bit-system, base against tip with the property off and on, move no row and change no leaf, and tip off against on gives a byte-identical custody report on both routes; the route reports 10/10 site configurations Safe on fluent-bit-system and 8 Safe / 2 Unknown (sb.c outside the selection) on opt-in current.",
+   "source": "docs/reports/fb-ledger-route-wiring/README.md"
+  }
+ ]
+}

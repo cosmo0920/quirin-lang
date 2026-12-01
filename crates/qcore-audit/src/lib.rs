@@ -119,6 +119,8 @@ pub mod wait_failures;
 // Card AUDIT-CANONICAL-PATHS: unit selection compares located (canonical)
 // paths, never path strings, so a moved or symlinked checkout keeps working.
 pub mod input_paths;
+// Card FB-LEDGER-ROUTE-WIRING (rule 92): the opt-in ledger property.
+pub mod ledger_selection;
 pub use source_audit::{SourceContractAuditConfig, SourceContractLibrary};
 
 use std::collections::{BTreeMap, BTreeSet};

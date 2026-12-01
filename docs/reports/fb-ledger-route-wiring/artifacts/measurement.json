@@ -1,0 +1,28 @@
+{
+  "schema": "fb-ledger-route-wiring-measurement/1",
+  "base": "0da0e95c9",
+  "tip": "381c4cef8",
+  "inputs": "private/fb-046accf6 (Fluent Bit 046accf6, read only)",
+  "binaries_sha256": {
+    "base": "6faf13832f124c9eadb74bb82eba1681f5ebd960388d6e807b712c1ef7905e87",
+    "tip": "521bfd53b498c3491ab4d21e1eb9afaed66eba052985345549ca723fd516be10"
+  },
+  "runs": {
+    "optin-base-off": {"exit": 0, "started": "2026-11-29T18:59:54Z", "finished": "2026-11-29T19:41:30Z", "function_rows": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7}, "report_sha256": "d4f4923dbdb264f24ef54fc62250e183488cb1b9dee58a4598ccf63e4e4bd1df"},
+    "optin-tip-off": {"exit": 0, "started": "2026-11-30T01:39:42Z", "finished": "2026-11-30T02:18:41Z", "function_rows": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7}, "report_sha256": "417de9dbb5b09d217045b5b9e540cf25261ea9c8de993c46812782605ac5b8b1"},
+    "optin-tip-on": {"exit": 0, "started": "2026-11-30T03:52:03Z", "finished": "2026-11-30T04:49:32Z", "function_rows": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7}, "report_sha256": "417de9dbb5b09d217045b5b9e540cf25261ea9c8de993c46812782605ac5b8b1", "ledger_sha256": "e6d6eb85680ccdaf642074b285e243248bac2571460d2d393461981632fe084f", "ledger": {"Safe": 8, "Unknown": 2}},
+    "system-base-off": {"exit": 0, "started": "2026-11-29T18:53:02Z", "finished": "2026-11-29T19:04:43Z", "function_rows": {"Safe": 126, "Pending": 0, "Unknown": 318, "Unsafe": 4}, "report_sha256": "669f4b824c7cbc070b10b0b95a8a1c4f2d4fffc52942c451a847cf3c09419e40"},
+    "system-tip-off": {"exit": 0, "started": "2026-11-29T18:53:02Z", "finished": "2026-11-29T19:04:44Z", "function_rows": {"Safe": 126, "Pending": 0, "Unknown": 318, "Unsafe": 4}, "report_sha256": "cba0002c1e0d8f3a713dba0e6624db1b09675cb638b349bf136fb04c5bbdce71"},
+    "system-tip-on": {"exit": 0, "started": "2026-11-29T18:53:02Z", "finished": "2026-11-29T19:04:50Z", "function_rows": {"Safe": 126, "Pending": 0, "Unknown": 318, "Unsafe": 4}, "report_sha256": "cba0002c1e0d8f3a713dba0e6624db1b09675cb638b349bf136fb04c5bbdce71", "ledger_sha256": "dd917ad2b0f1b5172b6ab55bf053015f467ce468205e14b33d5bb186fce02701", "ledger": {"Safe": 10, "Unknown": 0}}
+  },
+  "comparisons": {
+    "status_moves_base_vs_tip_on_and_off": 0,
+    "rows_with_changed_leaves_base_vs_tip_on_and_off": 0,
+    "tip_off_vs_on": "custody report byte-identical (same SHA-256); contracts, components, chunk-contracts, source-effects, monkey-source, system null rows and outer projection identical after cmp_props.py's normalisation (side-tree path, hypothesis-context run identity)",
+    "base_vs_tip_documents": "differ only in run identity: the analyzer revision, the checker package digest, the contract-bundle digest and hypothesis-context evidence versions; system null rows (454) and outer projection identical after normalisation"
+  },
+  "discarded_attempts": [
+    "optin-tip-on and optin-tip-off attempt 1: both admitted together and raced on the shared side tree's `providers/package.py checkers` step (exit 1 at once, QI014); rerun one after the other",
+    "optin-tip-on attempt 2: opt-in-current.sh's `set --` reset the fifth argument, so the ledger property was not selected (an extra off run, identical rows); fixed by reading it first and rerun"
+  ]
+}

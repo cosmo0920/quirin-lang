@@ -745,6 +745,8 @@ pub fn run_current_route_with_checkpoints(
             library_table.record(),
         )?;
         let counts = audit.finish(route.diagnostic_report)?;
+        // Card FB-LEDGER-ROUTE-WIRING (rule 92): the opt-in ledger property.
+        write_ledger_selection(&root, &revision, profile, &groups, &entries)?;
         write_unknown_sidecars(
             &unknown_sidecar(&revision, route.historical_reference_revision),
             route.diagnostic_report,
@@ -939,6 +941,8 @@ pub fn run_current_route_with_checkpoints(
         println!("{header}");
     }
     let counts = audit.finish(route.diagnostic_report)?;
+    // Card FB-LEDGER-ROUTE-WIRING (rule 92): the opt-in ledger property.
+    write_ledger_selection(&root, &revision, profile, &groups, &entries)?;
     write_unknown_sidecars(
         &unknown_sidecar(&revision, route.historical_reference_revision),
         route.diagnostic_report,
@@ -946,6 +950,32 @@ pub fn run_current_route_with_checkpoints(
         route.binding_directory,
     )?;
     Ok(counts.gateway_failures != 0)
+}
+
+/// Card FB-LEDGER-ROUTE-WIRING (rule 92): the ledger property over the run's
+/// selected configurations and its compile database; nothing when unselected.
+fn write_ledger_selection(
+    root: &Path,
+    revision: &str,
+    profile: &LoadedProfile,
+    groups: &[Group<'_>],
+    entries: &[CompileEntry],
+) -> Result<(), String> {
+    let selected = groups
+        .iter()
+        .flat_map(|(_, selected, _)| selected)
+        .filter_map(|selected| match selected {
+            Selected::Configured(entry) => Some(entry),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    crate::ledger_selection::write_selection(
+        root,
+        revision,
+        profile.directory(),
+        &selected,
+        entries,
+    )
 }
 
 /// One task's analysis: exactly what the whole-run fold computes for it.
