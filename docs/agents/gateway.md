@@ -16061,7 +16061,8 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     address-taken function, carry a premise through another formal (a
     callee passing its own formal on unguarded is refused at that call), or
     read a narrowing conversion as keeping a value nonzero (lz4's
-    `(U32)val` keeps `LZ4_NbCommonBytes` refused whole). Premises stated,
+    `(U32)val` is admitted only where no execution reaches it, path
+    readings below). Premises stated,
     not proved: the token stream is the whole preprocessed unit, and Clang's
     AST of the callee and the caller (trust boundary 28).
     `QCore.BitCountEntryPremise` (`entry_agrees_with_rule_94`,
@@ -16074,6 +16075,72 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `the_premised_builtin_is_defined`, `entry_vectors_hold`,
     `call_vectors_hold`), bound to `ENTRY_VECTORS` and `CALL_VECTORS`;
     [report](../reports/k2-caller-nonzero-precondition/README.md).
+    **Path readings.** Card K2-BUILTIN-BIT-COUNTS remainder
+    (`bit_count_paths.rs`, beside this module; hooks: the guard reader of
+    `bit_count_builtins`, one delimited `with_analysed_unit` in
+    `typed_access_path`, the module's registration in `lib.rs`). Three
+    readings feed the guards above, for a function's own sites and for the
+    actual at a premised formal alike. (1) **Constant edges.** A controlling
+    expression that is an integer constant expression of the forms read
+    (integer literals, `sizeof` of a standard integer type other than
+    `_Bool` or of an object pointer type, integer conversions, `!`, unary
+    `-`, binary `+ - *`, the six comparisons, `&&`, `||`) decides its edge.
+    Its value is computed exactly, every intermediate value representable in
+    the type Clang gave its node, at the widths Clang's predefined macros
+    state for the frontend flags the unit's AST is read with
+    (`c_numeric::TargetIntegerModel`): `sizeof(long) == 8` is true under
+    LP64 and false under LLP64, and a target Clang cannot state decides no
+    edge. A site reached only by an edge its guard never takes (`refutes`: a
+    constant's other edge, `0`'s true edge, composed through `!`, `&&` and
+    `||`; the statement forms on structured flow only, since a label could
+    enter a dead branch) is unreachable and admitted whatever its operand:
+    lz4's `(U32)val` arms sit in the `else` of `sizeof(val) == 8`. A
+    non-constant guard, an object read (a `const` object is no integer
+    constant expression in C), a call, a record, array or `_Bool` size, or a
+    value that would wrap or convert implementation-definedly
+    (`-1 < sizeof(int)`) decides no edge. (2) **Xor after inequality.** An
+    operand object `x` that is a stable local whose one single-declarator
+    initializer is `A ^ B` (through parentheses and widening conversions),
+    `A` and `B` of one unsigned integer type with no conversion, each a
+    stable named integer object or a load `*p` / `p[i]` through a stable
+    pointer that is not itself volatile (and a stable index) of a
+    non-volatile, non-atomic pointee, is proved nonzero by a guard proving
+    `A != B` (`A != B` on its true edge or `A == B` on its false, either
+    operand order, composed through `!`, `&&` and `||` as above): `a ^ b = 0`
+    exactly when `a = b`. A pair with a load counts only on a statement
+    guard whose condition holds no call, assignment, increment or decrement
+    and whose edge executes `x`'s declaration first, so no store can
+    intervene between the test and the xor; snappy's
+    `get_unaligned64(…)` operands are calls and stay refused, so
+    `find_match_length` keeps its refusal. (3) **Early exits by `continue`
+    and `break`.** The early-exit form reads `if (C) S` whose `S` always
+    ends in `return`, `continue` or `break` (a jump, or a block whose last
+    statement is one; a jump nested in a loop or `switch` inside `S` binds
+    there and is not read): the jump binds to a loop or `switch` enclosing
+    the block, so the block's later statements are reached on `C`'s false
+    edge only (lz4's `LZ4_count` loop arm). **Do not** read a non-constant
+    guard as deciding its edge, compute a constant through a wrap, a
+    narrowing or a target the run did not state, read a dead branch of a
+    function with a label or `goto`, admit an xor over calls, over operands
+    with a conversion, or over loads with a call, a store or a statement
+    between the test and the declaration, or read a jump nested in a loop
+    inside `S` as an exit. Premises stated, not proved: faithful Clang
+    extraction of the conditions, types, declarations and statements (trust
+    boundary 28); Clang's predefined widths are the widths its AST lays
+    types out with; loads of non-atomic objects are not raced (a data race
+    is undefined). `QCore.BitCountBuiltins` gains `Cond.const`,
+    `Cond.unequal` and `refutes` (`refutes_sound`,
+    `a_refuted_guard_never_held`, `an_unreachable_site_is_admitted`,
+    `refute_vectors_hold`; `admitted_exactly_when` now has the unreachable
+    disjunct, and the stability and narrowing refusals hold on a live path);
+    `QCore.BitCountPaths` (`exact_is_conv`, `the_reader_computes_c_s_value`,
+    `ice_vectors_hold`, `a_read_constant_refutes_its_other_edge`,
+    `xor_eq_zero_iff`, `an_unequal_pair_has_a_nonzero_xor`,
+    `unequal_is_the_xor_test`, `an_exit_never_completes`,
+    `an_exit_skips_the_rest`, `exit_vectors_hold`,
+    `the_path_tables_are_counted`), bound to `ICE_VECTORS`, `EXIT_VECTORS`
+    and `REFUTE_VECTORS`;
+    [report](../reports/k2-bit-count-remainder/README.md).
 
 <a id="constraint-96"></a>
 

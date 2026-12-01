@@ -17,9 +17,9 @@
 
 use crate::bit_count_builtins::{
     Admission, BUILTINS, CALL_VECTORS, Cond, DECISION_VECTORS, ENTRY_VECTORS, Guard, PROOF_VECTORS,
-    RULE, Reason, Site, SiteFacts, code, decide, decide_entry, discharges, entry_code,
-    entry_vector, is_bit_count, matched, neutral_contract, premise_name, proves, unmet_callee,
-    unmet_description, vector_cond, vector_facts,
+    REFUTE_VECTORS, RULE, Reason, Site, SiteFacts, code, decide, decide_entry, discharges,
+    entry_code, entry_vector, is_bit_count, matched, neutral_contract, premise_name, proves,
+    refutes, unmet_callee, unmet_description, vector_cond, vector_facts,
 };
 use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
 
@@ -76,6 +76,49 @@ fn the_proof_vectors_hold_and_are_lean_s() {
         .join(", ");
     let line = format!("def proofVectors : List (String × Bool × Bool) := [{rows}]");
     assert!(LEAN.lines().any(|l| l == line), "no `{line}`");
+}
+
+#[test]
+fn the_refute_vectors_hold_and_are_lean_s() {
+    for (shape, edge, expected) in REFUTE_VECTORS {
+        assert_eq!(
+            refutes(&vector_cond(shape), edge),
+            expected,
+            "{shape} on {edge}"
+        );
+    }
+    let rows = REFUTE_VECTORS
+        .iter()
+        .map(|(s, e, x)| format!("(\"{s}\", {e}, {x})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let line = format!("def refuteVectors : List (String × Bool × Bool) := [{rows}]");
+    assert!(LEAN.lines().any(|l| l == line), "no `{line}`");
+}
+
+#[test]
+fn a_dead_statement_arm_needs_structured_flow_and_a_live_one_keeps_its_refusal() {
+    // A constant-false branch admits even a narrowed operand on structured
+    // flow; a label could reach it, so unstructured flow keeps the refusal.
+    let mut facts = vector_facts("dead_arm");
+    assert_eq!(decide(&facts), Ok(()));
+    facts.structured = false;
+    assert_eq!(decide(&facts), Err(Reason::Operand));
+    // The edge the constant takes is live: the narrowed operand is refused.
+    let live = SiteFacts {
+        guards: vec![Guard::Branch {
+            cond: Cond::Const(true),
+            edge: true,
+        }],
+        ..vector_facts("dead_arm")
+    };
+    assert_eq!(decide(&live), Err(Reason::Operand));
+    // No other condition refutes an edge.
+    for cond in [Cond::Read, Cond::Other, Cond::Unequal] {
+        for edge in [true, false] {
+            assert!(!refutes(&cond, edge));
+        }
+    }
 }
 
 #[test]

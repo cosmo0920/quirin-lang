@@ -105,7 +105,8 @@ theorem a_premise_needs_a_closed_stable_formal (f : SiteFacts) (formal : Option 
           rw [hd] at h
           have hns : f.namedOperand = true ∧ f.stable = true := by
             unfold BitCountBuiltins.decide at hd
-            cases hn : f.namedOperand <;> cases hs : f.stable <;> simp_all
+            cases hn : f.namedOperand <;> cases hs : f.stable <;> simp_all <;>
+              split at hd <;> simp_all
           cases closed <;> cases formal <;> simp at h
           subst h
           exact ⟨rfl, rfl, hns.1, hns.2, rfl⟩

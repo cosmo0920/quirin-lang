@@ -56,8 +56,9 @@
 //!    ([`proves`]): the call lies in the selected arm of `C ? A : B`, the
 //!    right operand of `A && B` / `A || B`, or a branch of `if (C)`, and
 //!    `C` proves `x ≠ 0` on that edge; or an earlier statement of an
-//!    enclosing block is `if (C) S` whose `S` always returns and whose `C`
-//!    proves `x ≠ 0` on its false edge. A condition proves it by `x`,
+//!    enclosing block is `if (C) S` whose `S` always returns (or, since the
+//!    remainder card, continues or breaks) and whose `C` proves `x ≠ 0` on
+//!    its false edge. A condition proves it by `x`,
 //!    `x != 0`, `x > 0`, `!(…)` flipping the edge, `&&` on the true edge and
 //!    `||` on the false edge (either operand), with `x` read through any
 //!    integer conversion (a conversion maps zero to zero). The statement
@@ -109,11 +110,23 @@
 //! call site ([`premised_formals`]: closure-blind, a superset of what
 //! [`environment`] admits under), so no build applies a premised callee's
 //! contract without the check. A narrowing conversion of the operand (lz4's
-//! `(U32)val`) stays refused: it does not keep a nonzero value nonzero. The
+//! `(U32)val`) stays refused where it is reached: it does not keep a nonzero
+//! value nonzero. The
 //! premise is not carried through another formal (a callee that passes its
 //! own formal on unguarded is refused at that call).
 //! `QCore.BitCountEntryPremise` models the entry decision, the call reading
 //! and their composition ([`ENTRY_VECTORS`], [`CALL_VECTORS`]).
+//!
+//! # The path readings (the K2-BUILTIN-BIT-COUNTS remainder)
+//!
+//! `bit_count_paths` adds three readings to the guards: an integer constant
+//! expression decides its edge at the target ([`Cond::Const`]; a site reached
+//! only by an edge no execution takes is admitted whatever its operand,
+//! [`refutes`]), `A != B` proves `x = A ^ B` nonzero ([`Cond::Unequal`]), and
+//! `continue` / `break` end an early exit as `return` does.
+//! `QCore.BitCountBuiltins` models [`Cond::Const`], [`Cond::Unequal`] and
+//! [`refutes`] ([`REFUTE_VECTORS`]); `QCore.BitCountPaths` the evaluator, the
+//! xor and the exits.
 
 use std::collections::BTreeMap;
 
@@ -191,6 +204,13 @@ pub(crate) enum Cond {
     Or(Box<Cond>, Box<Cond>),
     /// Anything else.
     Other,
+    /// An integer constant expression with this truth value at the target
+    /// (`bit_count_paths::constant`): its other edge is never taken.
+    Const(bool),
+    /// `A != B` over the two operands of the object's initializer `A ^ B`
+    /// (`bit_count_paths::xor_pair`): true exactly when the object is
+    /// nonzero.
+    Unequal,
 }
 
 /// Whether `cond` evaluating to `edge` (non-zero: `true`) proves `x ≠ 0`.
@@ -215,6 +235,27 @@ pub(crate) fn proves(cond: &Cond, edge: bool) -> bool {
         }
         And(left, right) => edge && (proves(left, true) || proves(right, true)),
         Or(left, right) => !edge && (proves(left, false) || proves(right, false)),
+        // A constant never takes its other edge (nothing holds there, so
+        // everything does); `A != B` over `x = A ^ B` is `x != 0`.
+        Cond::Const(value) => *value != edge,
+        Cond::Unequal => edge,
+        _ => false,
+    }
+}
+
+/// Whether `cond` can never evaluate to `edge` (non-zero: `true`): the edge
+/// is never taken, so a call reached only by it is unreachable. Shared with
+/// `QCore.BitCountBuiltins.refutes`.
+pub(crate) fn refutes(cond: &Cond, edge: bool) -> bool {
+    use Cond::{And, Const, Not, Or, Zero};
+    match cond {
+        Const(value) => *value != edge,
+        Zero => edge,
+        Not(inner) => refutes(inner, !edge),
+        And(left, right) if edge => refutes(left, true) || refutes(right, true),
+        And(left, right) => refutes(left, false) && refutes(right, false),
+        Or(left, right) if edge => refutes(left, true) && refutes(right, true),
+        Or(left, right) => refutes(left, false) || refutes(right, false),
         _ => false,
     }
 }
@@ -246,8 +287,18 @@ pub(crate) struct SiteFacts {
     pub(crate) guards: Vec<Guard>,
 }
 
-/// Rule 94's decision for one site.
+/// Rule 94's decision for one site. A site no execution reaches (a guard on
+/// its path whose edge is never taken, statement guards on structured flow
+/// only) carries no obligation and is admitted whatever its operand.
 pub(crate) fn decide(facts: &SiteFacts) -> Result<(), Reason> {
+    let unreachable = facts.guards.iter().any(|guard| match guard {
+        Guard::Expression { cond, edge } => refutes(cond, *edge),
+        Guard::Branch { cond, edge } => facts.structured && refutes(cond, *edge),
+        Guard::EarlyExit { cond } => facts.structured && refutes(cond, false),
+    });
+    if unreachable {
+        return Ok(());
+    }
     if !facts.named_operand {
         return Err(Reason::Operand);
     }
@@ -421,7 +472,7 @@ pub(crate) fn discharges(facts: &SiteFacts) -> bool {
 /// Shared with `QCore.BitCountBuiltins.proofVectors`: a condition shape, an
 /// edge, and whether it proves `x ≠ 0`.
 #[cfg(test)]
-pub(crate) const PROOF_VECTORS: [(&str, bool, bool); 18] = [
+pub(crate) const PROOF_VECTORS: [(&str, bool, bool); 24] = [
     ("x", true, true),
     ("x", false, false),
     ("x != 0", true, true),
@@ -440,12 +491,35 @@ pub(crate) const PROOF_VECTORS: [(&str, bool, bool); 18] = [
     ("x && y", false, false),
     ("x == 0 || y", false, true),
     ("y", true, false),
+    ("a != b", true, true),
+    ("a != b", false, false),
+    ("a == b", false, true),
+    ("a == b", true, false),
+    ("false", true, true),
+    ("true", true, false),
+];
+
+/// Shared with `QCore.BitCountBuiltins.refuteVectors`: a condition shape, an
+/// edge, and whether that edge is never taken.
+#[cfg(test)]
+pub(crate) const REFUTE_VECTORS: [(&str, bool, bool); 11] = [
+    ("true", false, true),
+    ("true", true, false),
+    ("false", true, true),
+    ("0", true, true),
+    ("0", false, false),
+    ("false && y", true, true),
+    ("false && y", false, false),
+    ("true || y", false, true),
+    ("!false", false, true),
+    ("x", true, false),
+    ("x", false, false),
 ];
 
 /// The abstract condition each [`PROOF_VECTORS`] shape stands for.
 #[cfg(test)]
 pub(crate) fn vector_cond(shape: &str) -> Cond {
-    use Cond::{And, Compare, Not, Or, Other, Read, Zero};
+    use Cond::{And, Compare, Const, Not, Or, Other, Read, Unequal, Zero};
     let b = Box::new;
     match shape {
         "x" => Read,
@@ -460,6 +534,14 @@ pub(crate) fn vector_cond(shape: &str) -> Cond {
         "x && y" => And(b(Read), b(Other)),
         "y && x" => And(b(Other), b(Read)),
         "x == 0 || y" => Or(b(Compare("==", b(Read), b(Zero))), b(Other)),
+        "a != b" => Unequal,
+        "a == b" => Not(b(Unequal)),
+        "true" => Const(true),
+        "false" => Const(false),
+        "0" => Zero,
+        "false && y" => And(b(Const(false)), b(Other)),
+        "true || y" => Or(b(Const(true)), b(Other)),
+        "!false" => Not(b(Const(false))),
         _ => Other,
     }
 }
@@ -467,7 +549,7 @@ pub(crate) fn vector_cond(shape: &str) -> Cond {
 /// Shared with `QCore.BitCountBuiltins.decisionVectors`: a site shape and
 /// rule 94's answer.
 #[cfg(test)]
-pub(crate) const DECISION_VECTORS: [(&str, &str); 9] = [
+pub(crate) const DECISION_VECTORS: [(&str, &str); 15] = [
     ("ternary_guard", "admit"),
     ("branch_guard", "admit"),
     ("early_exit", "admit"),
@@ -480,6 +562,15 @@ pub(crate) const DECISION_VECTORS: [(&str, &str); 9] = [
     ("written_object", "bit-count-operand-object-not-stable"),
     ("narrowed_operand", "bit-count-operand-not-a-named-object"),
     ("ternary_unstructured", "admit"),
+    ("dead_arm", "admit"),
+    (
+        "dead_arm_unstructured",
+        "bit-count-operand-not-a-named-object",
+    ),
+    ("dead_expression_arm", "admit"),
+    ("dead_after_exit", "admit"),
+    ("xor_after_equal_exit", "admit"),
+    ("xor_other_pair", "bit-count-operand-not-proved-nonzero"),
 ];
 
 /// The facts each [`DECISION_VECTORS`] shape stands for.
@@ -535,6 +626,35 @@ pub(crate) fn vector_facts(shape: &str) -> SiteFacts {
                 edge: true,
             });
         }
+        "dead_arm" | "dead_arm_unstructured" => {
+            facts.named_operand = false;
+            facts.structured = shape == "dead_arm";
+            facts.guards.push(Guard::Branch {
+                cond: vector_cond("true"),
+                edge: false,
+            });
+        }
+        "dead_expression_arm" => {
+            facts.named_operand = false;
+            facts.stable = false;
+            facts.structured = false;
+            facts.guards.push(Guard::Expression {
+                cond: vector_cond("false && y"),
+                edge: true,
+            });
+        }
+        "dead_after_exit" => {
+            facts.named_operand = false;
+            facts.guards.push(Guard::EarlyExit {
+                cond: vector_cond("true"),
+            });
+        }
+        "xor_after_equal_exit" => facts.guards.push(Guard::EarlyExit {
+            cond: vector_cond("a == b"),
+        }),
+        "xor_other_pair" => facts.guards.push(Guard::EarlyExit {
+            cond: vector_cond("y"),
+        }),
         _ => {}
     }
     facts
@@ -583,7 +703,7 @@ fn rank(spelling: &str) -> Option<(u8, bool)> {
 /// integer conversion to an unsigned type of no lower rank (C11 6.3.1.3:
 /// the value modulo `2^N`, and every value of the source type is below
 /// `2^N` in magnitude), or a no-op.
-fn widening(node: &Value) -> bool {
+pub(crate) fn widening(node: &Value) -> bool {
     match node["castKind"].as_str() {
         Some("NoOp") => true,
         Some("IntegralCast") => {
@@ -671,14 +791,33 @@ fn is_zero(node: &Value) -> bool {
     }
 }
 
-/// The abstract condition of a controlling expression over object `id`.
-pub(crate) fn read_cond(node: &Value, id: &str) -> Cond {
+/// The abstract condition of a controlling expression over object `id`,
+/// with `unequal` reading a comparison of the object's xor
+/// operands (`Some(true)` for `!=`, `Some(false)` for `==`), and an integer
+/// constant expression read as its value at the target
+/// (`bit_count_paths::constant`).
+pub(crate) fn read_cond_with(
+    node: &Value,
+    id: &str,
+    unequal: &dyn Fn(&Value) -> Option<bool>,
+) -> Cond {
     if reads(node, id) {
         return Cond::Read;
     }
     if is_zero(node) {
         return Cond::Zero;
     }
+    if let Some(different) = unequal(node) {
+        return if different {
+            Cond::Unequal
+        } else {
+            Cond::Not(Box::new(Cond::Unequal))
+        };
+    }
+    if let Some(value) = crate::bit_count_paths::constant(node) {
+        return Cond::Const(value);
+    }
+    let read_cond = |node: &Value, id: &str| read_cond_with(node, id, unequal);
     let node = strip_parens(node);
     let parts = children(node);
     match (kind(node), node["opcode"].as_str(), parts) {
@@ -717,18 +856,8 @@ pub(crate) fn read_cond(node: &Value, id: &str) -> Cond {
     }
 }
 
-/// Whether a statement always leaves the function: a `return`, or a block
-/// whose last statement does.
-fn always_returns(node: &Value) -> bool {
-    match kind(node) {
-        "ReturnStmt" => true,
-        "CompoundStmt" => children(node).last().is_some_and(always_returns),
-        _ => false,
-    }
-}
-
 /// Whether a subtree holds a node of one of `kinds`.
-fn holds(node: &Value, kinds: &[&str]) -> bool {
+pub(crate) fn holds(node: &Value, kinds: &[&str]) -> bool {
     kinds.contains(&kind(node)) || children(node).iter().any(|child| holds(child, kinds))
 }
 
@@ -747,10 +876,52 @@ fn if_parts(node: &Value) -> Option<(&Value, &Value, Option<&Value>)> {
     }
 }
 
+/// The object's xor pair (`bit_count_paths::xor_pair`) and what reading it
+/// needs: the function and the call.
+struct PairContext<'p, 'a> {
+    function: &'p Value,
+    call: &'p Value,
+    pair: &'p crate::bit_count_paths::XorPair<'a>,
+}
+
+impl PairContext<'_, '_> {
+    /// The comparison reader for a guard whose condition is `cond`: a pair of
+    /// stable objects on any guard; a load pair only on a statement guard
+    /// whose edge executes `region` first, with nothing in `cond` that can
+    /// store (`region` `None`: an expression guard).
+    fn reader<'r>(
+        &'r self,
+        cond: &Value,
+        region: Option<&Value>,
+    ) -> Option<impl Fn(&Value) -> Option<bool> + 'r> {
+        if self.pair.loads()
+            && !region.is_some_and(|region| {
+                !crate::bit_count_paths::may_store(cond)
+                    && crate::bit_count_paths::begins_with(region, self.pair.declaration)
+            })
+        {
+            return None;
+        }
+        Some(move |node: &Value| {
+            crate::bit_count_paths::compares(self.function, node, self.call, self.pair)
+        })
+    }
+}
+
 /// The guards on the path `ancestors` (outermost first, each with the index
 /// of the child the path takes), and whether a `case`/`default` label lies
 /// inside a statement guard's region.
-fn guards(ancestors: &[(&Value, usize)], id: &str) -> (Vec<Guard>, bool) {
+fn guards(
+    ancestors: &[(&Value, usize)],
+    id: &str,
+    pair: Option<&PairContext<'_, '_>>,
+) -> (Vec<Guard>, bool) {
+    let read_cond = |cond: &Value, region: Option<&Value>| match pair
+        .and_then(|pair| pair.reader(cond, region))
+    {
+        Some(unequal) => read_cond_with(cond, id, &unequal),
+        None => read_cond_with(cond, id, &|_| None),
+    };
     let mut found = Vec::new();
     let mut labelled = false;
     for &(node, index) in ancestors {
@@ -758,13 +929,13 @@ fn guards(ancestors: &[(&Value, usize)], id: &str) -> (Vec<Guard>, bool) {
         match (kind(node), node["opcode"].as_str()) {
             ("ConditionalOperator", _) if parts.len() == 3 && index > 0 => {
                 found.push(Guard::Expression {
-                    cond: read_cond(&parts[0], id),
+                    cond: read_cond(&parts[0], None),
                     edge: index == 1,
                 });
             }
             ("BinaryOperator", Some(op @ ("&&" | "||"))) if parts.len() == 2 && index == 1 => {
                 found.push(Guard::Expression {
-                    cond: read_cond(&parts[0], id),
+                    cond: read_cond(&parts[0], None),
                     edge: op == "&&",
                 });
             }
@@ -778,7 +949,7 @@ fn guards(ancestors: &[(&Value, usize)], id: &str) -> (Vec<Guard>, bool) {
                     if let Some((region, edge)) = branch {
                         labelled |= holds(region, &LABELS);
                         found.push(Guard::Branch {
-                            cond: read_cond(cond, id),
+                            cond: read_cond(cond, Some(region)),
                             edge,
                         });
                     }
@@ -792,14 +963,16 @@ fn guards(ancestors: &[(&Value, usize)], id: &str) -> (Vec<Guard>, bool) {
                     let Some((cond, then, _)) = if_parts(sibling) else {
                         continue;
                     };
-                    if !always_returns(then) {
+                    // K2-BUILTIN-BIT-COUNTS remainder: `continue` and
+                    // `break` leave the block as `return` does.
+                    if !crate::bit_count_paths::always_exits(then) {
                         continue;
                     }
                     labelled |= parts[at + 1..=index]
                         .iter()
                         .any(|later| holds(later, &LABELS));
                     found.push(Guard::EarlyExit {
-                        cond: read_cond(cond, id),
+                        cond: read_cond(cond, Some(&parts[at + 1])),
                     });
                 }
             }
@@ -811,7 +984,7 @@ fn guards(ancestors: &[(&Value, usize)], id: &str) -> (Vec<Guard>, bool) {
 
 /// Whether object `id` is stable in `function` (rule (2)), the call at
 /// `call` not inside its own initializer.
-fn stable(function: &Value, id: &str, call: &Value) -> bool {
+pub(crate) fn stable(function: &Value, id: &str, call: &Value) -> bool {
     let Some(declaration) = find_declaration(function, id) else {
         return false;
     };
@@ -842,7 +1015,7 @@ fn stable(function: &Value, id: &str, call: &Value) -> bool {
 }
 
 /// The declaration with this id inside `function` (a parameter or a local).
-fn find_declaration<'a>(node: &'a Value, id: &str) -> Option<&'a Value> {
+pub(crate) fn find_declaration<'a>(node: &'a Value, id: &str) -> Option<&'a Value> {
     if matches!(kind(node), "ParmVarDecl" | "VarDecl") && node["id"].as_str() == Some(id) {
         return Some(node);
     }
@@ -851,13 +1024,13 @@ fn find_declaration<'a>(node: &'a Value, id: &str) -> Option<&'a Value> {
         .find_map(|child| find_declaration(child, id))
 }
 
-fn contains(node: &Value, target: &Value) -> bool {
+pub(crate) fn contains(node: &Value, target: &Value) -> bool {
     std::ptr::eq(node, target) || children(node).iter().any(|child| contains(child, target))
 }
 
 /// Whether any `&`, assignment, compound assignment, increment or decrement
 /// in `node` has object `id` as its operand or destination.
-fn written(node: &Value, id: &str) -> bool {
+pub(crate) fn written(node: &Value, id: &str) -> bool {
     let parts = children(node);
     let names = |operand: &Value| declared_object(strip_parens(operand)) == Some(id);
     let writes = match (kind(node), node["opcode"].as_str()) {
@@ -917,26 +1090,25 @@ pub(crate) fn operand_facts<'a>(
     ancestors: &[(&Value, usize)],
     structured: bool,
 ) -> (SiteFacts, Option<&'a str>) {
-    let Some(id) = operand.and_then(operand_object) else {
-        return (
-            SiteFacts {
-                named_operand: false,
-                stable: false,
-                structured,
-                guards: Vec::new(),
-            },
-            None,
-        );
-    };
-    let (guards, labelled) = guards(ancestors, id);
+    // The guards are read for every operand: a site no execution reaches is
+    // admitted whatever its operand (the remainder's constant edges). An
+    // operand that is no named object reads no condition but a constant.
+    let id = operand.and_then(operand_object);
+    let pair = id.and_then(|id| crate::bit_count_paths::xor_pair(function, id, call));
+    let context = pair.as_ref().map(|pair| PairContext {
+        function,
+        call,
+        pair,
+    });
+    let (guards, labelled) = guards(ancestors, id.unwrap_or(""), context.as_ref());
     (
         SiteFacts {
-            named_operand: true,
-            stable: stable(function, id, call),
+            named_operand: id.is_some(),
+            stable: id.is_some_and(|id| stable(function, id, call)),
             structured: structured && !labelled,
             guards,
         },
-        Some(id),
+        id,
     )
 }
 

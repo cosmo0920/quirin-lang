@@ -31,6 +31,7 @@ import QCore.AuditComposition
 import QCore.BacklogLedger
 import QCore.BitCountBuiltins
 import QCore.BitCountEntryPremise
+import QCore.BitCountPaths
 import QCore.BitfieldSourceConcurrency
 import QCore.Bitwise
 import QCore.BodyClauseStanding
