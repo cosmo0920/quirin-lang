@@ -96,7 +96,10 @@ pub(super) fn widened_derived_base(argument: &[&str], extent: DerivedExtent) -> 
 /// borrowed, `e` exact, `i` interior) and the reading (`None` for
 /// `Unmodeled`, else the place and whether it is an offset of it).
 #[cfg(test)]
-const BASE_READING_VECTORS: [(&str, char, Option<(&str, bool)>); 15] = [
+type BaseReadingVector = (&'static str, char, Option<(&'static str, bool)>);
+
+#[cfg(test)]
+const BASE_READING_VECTORS: [BaseReadingVector; 15] = [
     ("& ins - > properties", 'b', Some(("ins", true))),
     ("& ( ins - > properties )", 'b', Some(("ins", true))),
     (
