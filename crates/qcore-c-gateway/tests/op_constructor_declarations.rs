@@ -782,3 +782,146 @@ fn the_vocabulary_refuses_every_other_statement() {
         "{partial}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l amended): a slot the body wrote,
+// then tested together with a scalar, then re-stored
+// ---------------------------------------------------------------------------
+//
+// `rd_kafka_assignment`/`rd_kafka_subscription` end with `if (!*out && !err)
+// *out = rd_kafka_topic_partition_list_new(0);` after storing the moved member
+// into the slot. Each fixture is one row of `REWRITE_VECTORS`
+// (`legacy_out_slot_rewrite.rs`, `QCore.OutSlotRewriteAfterOwnTest`): what
+// its callers read says which mode rule 85's table published. CHANGE PINS
+// failed at the base (`docs/reports/out-slot-rewrite-after-own-test/`).
+
+/// The fixtures by `REWRITE_VECTORS` name.
+const REWRITE_FILLS: &[(&str, &str)] = &[
+    (
+        "nullable-slot-and-scalar",
+        "int fill(int err, struct item **out) { *out = c_item_new(1); \
+         if (!*out && !err) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "nullable-slot-only",
+        "int fill(int err, struct item **out) { *out = c_item_new(1); \
+         if (!*out) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "nonnull-slot-and-scalar",
+        "int fill(int err, struct item **out) { *out = c_item_make(1); \
+         if (!*out && !err) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "nullable-nonnull-and-scalar",
+        "int fill(int err, struct item **out) { *out = c_item_new(1); \
+         if (*out && !err) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "nullable-other-and-scalar",
+        "int fill(int err, struct item **out, struct item **other) { *out = c_item_new(1); \
+         if (!*other && !err) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "nonnull-scalar-only",
+        "int fill(int err, struct item **out) { *out = c_item_make(1); \
+         if (!err) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "borrowed-slot-and-scalar",
+        "int fill(int err, struct item **out, struct op *h) { *out = h->payload; \
+         if (!*out && !err) { *out = c_item_make(0); } return err; }",
+    ),
+    (
+        "released-slot-and-scalar",
+        "int fill(int err, struct item **out) { *out = c_item_new(1); c_free(*out); \
+         if (!*out && !err) { *out = c_item_make(0); } return err; }",
+    ),
+];
+
+/// The upstream order with the destroy first (rule 11r(8) still poisons a
+/// slot bound before it, `a_slot_bound_before_the_destroy_stays_refused`):
+/// early unwritten returns, the moved member, then the rows' test.
+const REWRITE_UPSTREAM: &str = "int fill(int c, struct item **out) { struct op *rko; struct item *m; int err;
+ if (c) return -1;
+ rko = c_op_req(1);
+ if (!rko) return -2;
+ err = rko->type;
+ m = rko->payload;
+ rko->payload = 0;
+ c_op_destroy(rko);
+ *out = m;
+ if (!*out && !err) { *out = c_item_make(0); }
+ return err; }";
+
+/// What `fill`'s callers read: `"null-only"` (a known-null caller is `Safe`,
+/// dropping the delivery leaks, an uninitialised slot is refused by name) or
+/// `"none"` (every caller keeps the uncontracted call).
+fn rewrite_reading(fill: &str) -> &'static str {
+    let arguments = if fill.contains("struct item **other") {
+        "0, &p, &q"
+    } else if fill.contains("struct op *h") {
+        "0, &p, h"
+    } else {
+        "0, &p"
+    };
+    let declarations = if fill.contains("struct op *h") {
+        "struct op *h = c_op_new(1);"
+    } else {
+        "struct item *q = 0;"
+    };
+    let tail = if fill.contains("struct op *h") {
+        " c_op_destroy(h);"
+    } else {
+        ""
+    };
+    let caller = |slot: &str, release: &str| {
+        format!(
+            "{fill}\nvoid subject(void) {{ {declarations} {slot} int e; e = fill({arguments}); \
+             {release}{tail} }}"
+        )
+    };
+    let (known, known_found) = kinds(&caller("struct item *p = 0;", "c_free(p);"), "subject");
+    let (dropped, dropped_found) = kinds(&caller("struct item *p = 0;", ""), "subject");
+    let (unseeded, unseeded_found) = kinds(&caller("struct item *p;", "c_free(p);"), "subject");
+    let refused = |found: &[LegacyDiagnosticKind], text: &str| {
+        found.iter().any(|kind| {
+            matches!(kind, LegacyDiagnosticKind::Unsupported { description } if description == text)
+        })
+    };
+    if known == AnalysisStatus::Safe
+        && dropped == AnalysisStatus::Unsafe
+        && leaks(&dropped_found)
+        && unseeded == AnalysisStatus::Unknown
+        && refused(
+            &unseeded_found,
+            "call to `fill`, whose summary delivers its slot or leaves it unwritten, \
+             with a slot actual not known null",
+        )
+    {
+        return "null-only";
+    }
+    let uncontracted = "call to uncontracted function `fill`";
+    assert!(
+        known == AnalysisStatus::Unknown
+            && refused(&known_found, uncontracted)
+            && refused(&unseeded_found, uncontracted),
+        "neither reading: {known:?} {known_found:?} / {dropped:?} {dropped_found:?} / \
+         {unseeded:?} {unseeded_found:?}"
+    );
+    "none"
+}
+
+/// Every fixture's reading at the base: nothing is published, whatever the
+/// first store and the test (rule 85 reads only a whole-condition slot test,
+/// and the one `return` joins the edges).
+#[test]
+fn every_rewrite_fixture_reads_its_vector() {
+    if !clang_available() {
+        return;
+    }
+    for (name, fill) in REWRITE_FILLS {
+        assert_eq!(rewrite_reading(fill), "none", "{name}");
+    }
+    assert_eq!(rewrite_reading(REWRITE_UPSTREAM), "none", "upstream");
+}
