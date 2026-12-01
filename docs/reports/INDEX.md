@@ -728,6 +728,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [k1-call-actual-access](archive/wave-48/k1-call-actual-access/README.md) | K1-CALL-ACTUAL-ACCESS: call-actual access reads, re-censused; rule 75 |
 
+| [k2-bit-count-remainder](k2-bit-count-remainder/README.md) | K2-BUILTIN-BIT-COUNTS remainder: constant edges, xor after inequality, continue/break exits |
+
 | [k2-builtin-bit-counts](k2-builtin-bit-counts/README.md) | K2-BUILTIN-BIT-COUNTS: a bit-count builtin under a nonzero guard |
 
 | [k2-caller-nonzero-precondition](k2-caller-nonzero-precondition/README.md) | K2-CALLER-NONZERO-PRECONDITION: a bit-count operand's nonzero premise carried to callers |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rows.py BASE.json TIP.json -- K2-CALLER-NONZERO-PRECONDITION (K2-BUILTIN-BIT-COUNTS's): the status, leaves
+"""rows.py BASE.json TIP.json -- K2-BUILTIN-BIT-COUNTS remainder (after K2-CALLER-NONZERO-PRECONDITION and K2-BUILTIN-BIT-COUNTS): the status, leaves
 and contract dependencies of every row that spells a bit-count builtin in the
 opt-in current reports (snappy.c and lz4.c), and of their callers."""
 import json
@@ -7,7 +7,7 @@ import sys
 
 ROWS = ("log2_floor", "find_lsb_set_non_zero", "find_lsb_set_non_zero64",
         "LZ4_NbCommonBytes", "compress_fragment",
-        "find_match_length", "LZ4_count")
+        "find_match_length", "LZ4_count", "LZ4HC_countPattern")
 
 
 def read(path):
