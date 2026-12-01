@@ -1765,18 +1765,12 @@ impl Parser<'_> {
                         .as_ref()
                         .and_then(|arguments| arguments.get(parameter))
                         .map(|argument| match derived_base(argument) {
-                            // Card SLOT-MOVE-AND-INTERIOR-BORROW (rule 12y): a
-                            // borrowed result's parent may be spelled through a
-                            // pointer cast of a place.
-                            DerivedBase::Unmodeled
-                                if extent == qcore_schemas::contract::DerivedExtent::Borrowed =>
-                            {
-                                cast_place(argument).map_or(DerivedBase::Unmodeled, |place| {
-                                    DerivedBase::Place {
-                                        place,
-                                        offset: false,
-                                    }
-                                })
+                            // Card SLOT-MOVE-AND-INTERIOR-BORROW, amended by card
+                            // DERIVED-BASE-CAST-READING (rule 12y): a pointer cast
+                            // of a place, and for a borrowed result a member
+                            // address.
+                            DerivedBase::Unmodeled => {
+                                derived_base_reading::widened_derived_base(argument, extent)
                             }
                             base => base,
                         }) {
