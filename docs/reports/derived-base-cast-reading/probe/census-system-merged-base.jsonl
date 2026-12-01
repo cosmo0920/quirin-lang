@@ -1,0 +1,6 @@
+{"file": "src/flb_output.c", "function": "flb_output_get_property", "status": "Unknown", "origin": "src/flb_output.c:1332", "callee": "flb_config_prop_get", "actuals": ["key", "&ins->properties"], "shapes": ["member-address &P->m"], "alone": true}
+{"file": "src/flb_output.c", "function": "flb_output_get_property", "status": "Unknown", "origin": "src/flb_output.c:1332", "callee": "flb_config_prop_get", "actuals": ["key", "&ins->properties"], "shapes": ["member-address &P->m"], "alone": true}
+== leaves 2
+== by callee {'flb_config_prop_get': 2}
+== by shape {'member-address &P->m': 2}
+== rows blocked by these leaves alone, by shape {'member-address &P->m': 2}

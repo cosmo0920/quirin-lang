@@ -540,6 +540,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [deep-ast-transports-and-wall-time](archive/language-and-tooling/deep-ast-transports-and-wall-time/README.md) | DEEP-AST-TRANSPORTS-AND-WALL-TIME: every Clang JSON transport's nesting, and `rdhttp.c`'s own time |
 
+| [derived-base-cast-reading](derived-base-cast-reading/README.md) | DERIVED-BASE-CAST-READING |
+
 | [detach-lookup-membership](detach-lookup-membership/README.md) | Checked array lookup identity and membership |
 
 | [detach-result-wrapper-composition](detach-result-wrapper-composition/README.md) | Checked removed-selection composition (rule 33) |
