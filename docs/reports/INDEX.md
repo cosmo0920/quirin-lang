@@ -624,6 +624,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-loop-chain-blockers](archive/contracts-and-premises/fb-loop-chain-blockers/README.md) | FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS: the access and identity blockers on the event-loop chains |
 
+| [fb-mbl-append-region-import](fb-mbl-append-region-import/README.md) | FB-MBL-APPEND-REGION-IMPORT: route T's region reading of the pinned append |
+
 | [fb-mbl-pinned-bodies](fb-mbl-pinned-bodies/README.md) | FB-MBL-PINNED-BODIES: route T over the pinned mem_buf_limit bodies |
 
 | [fb-plugin-descriptor-nonnull](archive/contracts-and-premises/fb-plugin-descriptor-nonnull/README.md) | FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE |

@@ -1,0 +1,33 @@
+{
+ "card": "FB-MBL-APPEND-REGION-IMPORT",
+ "base": "0da0e95c9",
+ "tip": "1623fbdb5",
+ "inputs": "private/fb-046accf6 (Fluent Bit 046accf6), each revision from its own git archive tree and release quirin-audit (scripts/run.sh)",
+ "binaries": {
+  "base": "2b0ab7a73a8cc5cd9abe61112205746635878d7f0f3405f956a9f6e503b80128",
+  "tip": "492295dba0bee1d53e9ab739bc03a3cbf822964ed745f6e520858dab9386bcaa"
+ },
+ "routes": {
+  "fluent-bit-system": {
+   "base": {"exit": 0, "started": "2026-11-29T15:22:57Z", "finished": "2026-11-29T15:31:56Z",
+    "report_sha256": "3196ca72b5de30054a80f349c25525be7ab78f8ffed85b6f9412f645b515808a",
+    "totals": {"Safe": 126, "Pending": 0, "Unknown": 318, "Unsafe": 4, "access_rows": 143, "access_alone": 6, "access_leaves": 624}},
+   "tip": {"exit": 0, "started": "2026-11-29T15:34:24Z", "finished": "2026-11-29T15:45:05Z",
+    "report_sha256": "df1fd32ef0ececc063db5e358693198f4cceded3828709792ca9f905f912fa9e",
+    "totals": {"Safe": 126, "Pending": 0, "Unknown": 318, "Unsafe": 4, "access_rows": 143, "access_alone": 6, "access_leaves": 624}},
+   "moved_rows": 0,
+   "rows_with_changed_leaves": 0
+  },
+  "opt-in current --monkey-linked": {
+   "base": {"exit": 0, "started": "2026-11-29T15:37:25Z", "finished": "2026-11-29T17:01:35Z",
+    "report_sha256": "ee5eb75e04ebfb21b5c4ceb192d2ad88939fa366b4b8eaa86f3c9b634bec4f65",
+    "totals": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7, "access_rows": 2093, "access_alone": 202, "access_leaves": 8922}},
+   "tip": {"exit": 0, "started": "2026-11-29T15:50:24Z", "finished": "2026-11-29T17:11:09Z",
+    "report_sha256": "6439a634d4a86ab28b1de81c27e844d362b43c9837a00341631b583811e8ae3c",
+    "totals": {"Safe": 1223, "Pending": 2, "Unknown": 3572, "Unsafe": 7, "access_rows": 2093, "access_alone": 202, "access_leaves": 8922}},
+   "moved_rows": 0,
+   "rows_with_changed_leaves": 0
+  }
+ },
+ "pinned_routes": "not run: quirin-audit measure --declared needs build/cycle19 inputs and baselines this host does not hold; no pinned figure is claimed"
+}

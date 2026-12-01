@@ -50,6 +50,11 @@ pub mod budget;
 // iteration's body.
 #[path = "typed_source_list_iteration.rs"]
 pub mod list_iteration;
+
+// Card FB-MBL-APPEND-REGION-IMPORT (rules 11l(7), 92): the opt-in region
+// reading, paths factored at top-level statements and expanded exactly.
+#[path = "typed_source_region.rs"]
+pub mod region;
 pub use control::{CONTROL_TABLE, ControlAdmission, ControlFacts};
 
 /// Default declarative acceptance rules used by the legacy typed-path importer.
@@ -467,6 +472,56 @@ fn import_with_getters(
     (admission, control): (&NodeAdmission, &ControlAdmission),
     bodies: Option<&[&C11TranslationUnit<'_>]>,
 ) -> Result<Vec<SourceResult>, String> {
+    Ok(import_each(
+        unit,
+        functions,
+        profile,
+        (admission, control),
+        bodies,
+        |read| {
+            derive(
+                read.ast,
+                read.function,
+                source_revision,
+                read.fields,
+                read.constants,
+                read.arrays,
+                (profile, admission, control, read.getters),
+            )
+        },
+    )?
+    .into_iter()
+    .map(|(function, result)| match result {
+        Ok(summary) => SourceResult::Summary(summary),
+        Err(reason) => SourceResult::Unknown { function, reason },
+    })
+    .collect())
+}
+
+/// One selected function as the shared importer hands it to a reading.
+struct FunctionRead<'r> {
+    ast: &'r Value,
+    function: &'r str,
+    source: &'r str,
+    fields: &'r BTreeMap<(String, String), String>,
+    constants: &'r BTreeMap<String, SourceValue>,
+    arrays: &'r BTreeSet<String>,
+    getters: ordering::ReadOnlyGetters,
+}
+
+/// One selected function's name and its reading (or the refusal).
+type FunctionResult<T> = (String, Result<T, String>);
+
+// The shared importer's checks and per-function preparation; `run` reads one
+// function (route T's explicit enumeration, or the region reading).
+fn import_each<T>(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[&str],
+    profile: &SourceImportProfile<'_>,
+    (admission, control): (&NodeAdmission, &ControlAdmission),
+    bodies: Option<&[&C11TranslationUnit<'_>]>,
+    run: impl Fn(FunctionRead<'_>) -> Result<T, String>,
+) -> Result<Vec<FunctionResult<T>>, String> {
     admission.validate()?;
     control.validate()?;
     // Card CG30-DIALECTS-FLAGS-TYPES (rule 11y): the unit's own target
@@ -498,23 +553,17 @@ fn import_with_getters(
                 let getters = bodies.map_or_else(Default::default, |bodies| {
                     ordering::prove_getters(&source, unit, bodies, &[&ast])
                 });
-                derive(
-                    &ast,
+                run(FunctionRead {
+                    ast: &ast,
                     function,
-                    source_revision,
-                    &fields,
-                    &constants,
-                    &arrays,
-                    (profile, admission, control, getters),
-                )
+                    source: &source,
+                    fields: &fields,
+                    constants: &constants,
+                    arrays: &arrays,
+                    getters,
+                })
             });
-            match result {
-                Ok(summary) => SourceResult::Summary(summary),
-                Err(reason) => SourceResult::Unknown {
-                    function: (*function).into(),
-                    reason,
-                },
-            }
+            ((*function).to_owned(), result)
         })
         .collect())
 }
@@ -1034,6 +1083,26 @@ impl Importer<'_> {
     ) -> Result<Expr, String> {
         // CG02-ELABORATION-CORE (rule 10s): a value form is named. No route-T
         // consumer decides one (CG01's census), so none is read.
+        // FB-MBL-APPEND-REGION-IMPORT: a floating conversion, only in a
+        // region import.
+        if let Some(cast) = region::floating_cast(node)?
+            && let [child] = children(node)
+        {
+            return Ok(Expr::Cast(
+                ty,
+                cast,
+                Box::new(self.expression(child, depth + 1)?),
+            ));
+        }
+        if let Some(elements) = region::array_literal(node)? {
+            return Ok(Expr::Aggregate(
+                ty,
+                elements
+                    .iter()
+                    .map(|element| self.expression(element, depth + 1))
+                    .collect::<Result<_, _>>()?,
+            ));
+        }
         if let Some(form) = crate::elaboration::value_form(node) {
             return Err(crate::elaboration::t_refusal(form));
         }
@@ -1368,10 +1437,12 @@ impl Path {
 
     fn read(&mut self, expression: &Expr, ty: &str) -> Result<SourceValue, String> {
         if let Expr::Local(id, _) = expression {
-            return self
-                .locals
-                .get(id)
-                .and_then(|local| local.2.clone())
+            if let Some(current) = self.locals.get(id).and_then(|local| local.2.clone()) {
+                return Ok(current);
+            }
+            // FB-MBL-APPEND-REGION-IMPORT: a defined out-parameter's memory
+            // read, only in a region import.
+            return region::out_parameter_read(self, id, ty)?
                 .ok_or_else(|| "uninitialized, escaped, or out-of-scope local read".into());
         }
         let place = self.evaluate(expression)?;
@@ -2071,6 +2142,15 @@ fn execute(statement: &Stmt, paths: Vec<Path>) -> Result<Vec<Path>, String> {
     Ok(output)
 }
 
+/// A function read and ready to run: its body, its entry path, and its
+/// declared signature (shared by [`derive`] and the region reading).
+struct Prepared {
+    statement: Stmt,
+    path: Path,
+    return_type: String,
+    signature: String,
+}
+
 fn derive(
     ast: &Value,
     function: &str,
@@ -2085,6 +2165,40 @@ fn derive(
         ordering::ReadOnlyGetters,
     ),
 ) -> Result<SourceSummary, String> {
+    let prepared = prepare(
+        ast,
+        function,
+        fields,
+        constants,
+        arrays,
+        (profile, admission, control, getters),
+    )?;
+    let paths = execute(&prepared.statement, vec![prepared.path])?
+        .into_iter()
+        .map(|path| finish(path, &prepared.return_type, control))
+        .collect::<Result<_, String>>()?;
+    Ok(SourceSummary {
+        function: function.into(),
+        source_revision: revision.into(),
+        signature: prepared.signature,
+        paths,
+        profile_assumptions: BTreeMap::new(),
+    })
+}
+
+fn prepare(
+    ast: &Value,
+    function: &str,
+    fields: &BTreeMap<(String, String), String>,
+    constants: &BTreeMap<String, SourceValue>,
+    arrays: &BTreeSet<String>,
+    (profile, admission, control, getters): (
+        &SourceImportProfile<'_>,
+        &NodeAdmission,
+        &ControlAdmission,
+        ordering::ReadOnlyGetters,
+    ),
+) -> Result<Prepared, String> {
     let expected_signature = profile
         .signature_constraints
         .iter()
@@ -2165,47 +2279,53 @@ fn derive(
     // Parse all statements before executing any path; unreachable unsupported
     // operations still make the entire callback Unknown.
     let statement = importer.statement(body, 0)?;
-    let paths = execute(&statement, vec![path])?
-        .into_iter()
-        .map(|mut path| {
-            // CG09: a jump no statement took (a `goto` into a scope it does
-            // not enclose) is refused, never dropped.
-            if let Some(jump) = &path.jump {
-                return Err(control::untaken(jump));
-            }
-            if path.operations.iter().any(|operation| matches!(operation, SourceOperation::ScanLoop { early_return, .. } if early_return.result.c_type != return_type)) {
-                return Err("scan early return type differs from function signature".into());
-            }
-            if path.terminated {
-                path.push(SourceOperation::Terminate)?;
-            } else if return_type == "void" {
-                if path.return_value.is_some() {
-                    return Err("value returned from void function".into());
-                }
-                path.push(SourceOperation::Return)?;
-            } else {
-                let value = path
-                    .return_value
-                    .take()
-                    .ok_or("missing nonvoid return on a source path")?;
-                check_source_rule("source_type_match", &[("type_matches", i128::from(value.c_type == return_type))])?;
-                path.push(SourceOperation::ReturnValue { value })?;
-            }
-            let path = SourcePath {
-                operations: path.operations,
-            };
-            check_path_symbols(&path)?;
-            control.check_local_lifetimes(&path)?;
-            Ok(path)
-        })
-        .collect::<Result<_, String>>()?;
-    Ok(SourceSummary {
-        function: function.into(),
-        source_revision: revision.into(),
+    Ok(Prepared {
+        statement,
+        path,
+        return_type: return_type.into(),
         signature,
-        paths,
-        profile_assumptions: BTreeMap::new(),
     })
+}
+
+// Close one path: an untaken jump is refused, the exit operation is pushed,
+// and the path's symbols and local lifetimes are checked.
+fn finish(
+    mut path: Path,
+    return_type: &str,
+    control: &ControlAdmission,
+) -> Result<SourcePath, String> {
+    // CG09: a jump no statement took (a `goto` into a scope it does
+    // not enclose) is refused, never dropped.
+    if let Some(jump) = &path.jump {
+        return Err(control::untaken(jump));
+    }
+    if path.operations.iter().any(|operation| matches!(operation, SourceOperation::ScanLoop { early_return, .. } if early_return.result.c_type != return_type)) {
+        return Err("scan early return type differs from function signature".into());
+    }
+    if path.terminated {
+        path.push(SourceOperation::Terminate)?;
+    } else if return_type == "void" {
+        if path.return_value.is_some() {
+            return Err("value returned from void function".into());
+        }
+        path.push(SourceOperation::Return)?;
+    } else {
+        let value = path
+            .return_value
+            .take()
+            .ok_or("missing nonvoid return on a source path")?;
+        check_source_rule(
+            "source_type_match",
+            &[("type_matches", i128::from(value.c_type == return_type))],
+        )?;
+        path.push(SourceOperation::ReturnValue { value })?;
+    }
+    let path = SourcePath {
+        operations: path.operations,
+    };
+    check_path_symbols(&path)?;
+    control.check_local_lifetimes(&path)?;
+    Ok(path)
 }
 
 #[cfg(test)]

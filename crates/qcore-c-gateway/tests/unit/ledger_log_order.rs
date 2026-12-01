@@ -33,12 +33,12 @@ use super::*;
 /// Route T's refusal of an opaque call beside unsequenced operands.
 const UNSEQUENCED: &str = "unsequenced call/read operands require an explicit ordering model";
 
-const BODIES: &str = include_str!("../fixtures/fb_046accf6/mem_buf_limit_bodies.c");
+pub(super) const BODIES: &str = include_str!("../fixtures/fb_046accf6/mem_buf_limit_bodies.c");
 
 /// What the pinned bodies name, with the pinned headers' types (`size_t`,
 /// `ssize_t` and `off_t` as Clang's predefined types so the unit reads the
 /// same on LLP64); FB-MBL-PINNED-BODIES' prelude.
-const PRELUDE: &str = "\
+pub(super) const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 typedef __PTRDIFF_TYPE__ ssize_t;
 typedef __PTRDIFF_TYPE__ off_t;
@@ -251,7 +251,7 @@ const char *flb_output_name(struct flb_output_instance *ins)
 ";
 
 /// `src/flb_input.c:1143-1150` at `046accf6`, likewise.
-const INPUT_NAME: &str = "\
+pub(super) const INPUT_NAME: &str = "\
 struct flb_input_instance { char *alias; char *name; };
 const char *flb_input_name(struct flb_input_instance *ins)
 {
@@ -263,14 +263,14 @@ const char *flb_input_name(struct flb_input_instance *ins)
 }
 ";
 
-fn unit(source: &str) -> C11TranslationUnit<'_> {
+pub(super) fn unit(source: &str) -> C11TranslationUnit<'_> {
     C11TranslationUnit {
         source,
         ..Default::default()
     }
 }
 
-fn first(results: Vec<SourceResult>) -> Result<SourceSummary, String> {
+pub(super) fn first(results: Vec<SourceResult>) -> Result<SourceSummary, String> {
     match results.into_iter().next() {
         Some(SourceResult::Summary(summary)) => Ok(summary),
         Some(SourceResult::Unknown { reason, .. }) => Err(reason),
