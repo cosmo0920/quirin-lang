@@ -1,0 +1,29 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL",
+ "base": "49f268f62",
+ "measured_tip": "279053371",
+ "profiles": [],
+ "increment_paragraph": "**MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL** (gateway rule 12n amended in place; `crates/qcore-c-gateway/src/member_erased_formal.rs`; `QCore.MemberVoidSetterFormal`; no provider change; [report](../../reports/member-closure-void-pointer-setter-formal/README.md)). USER DECISION 2026-11-30: launch this card. A store of a `void *` formal into a callback member is now an erased formal. Its values are every actual recorded at that position of every call: each actual whose converted type is a `void` pointer, and every actual of an unprototyped callee. An actual joins only as a function designator (also through a pointer cast), a null, or a read of a function-pointer member (that member's own set). Any other actual opens it, and so do an address-taken setter and a formal its body writes or takes the address of. The pre-pass reads every unit naming the setter, and the run fold checks the result (P-CG22-MEMBER-CLOSED-WORLD). chunkio's `cio_set_log_callback` closes: `cio_create` hands it `options->log_cb`, a self-read. The measurement found a second, pre-existing hazard. The first tip decided `flb_storage_chunk_restore_state` Safe over `flb_storage.c`'s own `log_cb` summary, while the run's candidate `log_cb` also names five other units' static functions. A designator whose name another unit of the view gives a static function now opens the member (fail-closed, Lean `another_units_static_opens`). No candidate is declared. Three of the four production `log_cb` bodies reach `flb_log_print`, whose `cmt_counter_inc` failure arm invokes the configurable `cmt.log_cb`. A contract is keyed and pinned by name over 12 definitions, so `tools/cio.c`'s `printf`-only body cannot be declared alone. Measured base 49f268f62 (r104) against the tip with r105 merged, each from its own archive and release binary: system 126 / 0 / 318 / 4 to 120 / 0 / 324 / 4, opt-in current 1,223 / 2 / 3,572 / 7 to 1,217 / 2 / 3,578 / 7. On each route these are exactly r105's six `Safe -> Unknown` moves, as predicted. Merged r105 to tip moves no status; the `cio_options.log_cb` refusals now name the static-name reason instead of the formal. No `Unknown -> Safe`. Amends MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, W46-FLUENT-METADATA-CALLBACK-EFFECT and W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL",
+   "operation": "amend",
+   "source": "docs/reports/member-closure-void-pointer-setter-formal/README.md",
+   "text": "AMENDED (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, base 49f268f62 with r105 merged; Fluent Bit 046accf6): the formal half is DISCHARGED. Rule 12n now reads a `void *` setter formal as an erased formal. It is closed over every recorded actual at that position (designator, cast designator, null, function-pointer member read), and open on any other actual, an address-taken setter or a written formal (QCore.MemberVoidSetterFormal). cio_set_log_callback no longer opens cio_options.log_cb. What remains is the candidates. (1) Every candidate is a static function named log_cb; the system and opt-in pre-passes read six units defining one. Candidates are names, so rule 12n now opens a member whose designator another unit gives a static function. Without that guard, flb_storage.c's own log_cb summary decided flb_storage_chunk_restore_state Safe for every log_cb. (2) flb_storage.c:508, flb_fstore.c:27 and tests/internal/input_chunk.c:486 log through flb_log_print, whose cmt_counter_inc failure arm invokes the configurable cmt.log_cb. lib/chunkio/tools/cio.c:185 only printf's, but a contract is keyed and pinned by name over all 12 definitions in the tree. DISCHARGE: candidate identity by definition, not by name (a unit-qualified candidate whose in-unit summary or a per-site pinned contract decides it), and a stated flb_log_print -> cmt.log_cb reach. Then remeasure. Also recorded: rule 12n's function-pointer formals are not checked unwritten before their store (the erased formals are). Opening on a written formal there is a fail-closed repair left to a card that measures it."
+  },
+  {
+   "id": "W46-FLUENT-METADATA-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/member-closure-void-pointer-setter-formal/README.md",
+   "text": "AMENDED (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, base 49f268f62): the cio_options.log_cb set no longer opens on cio_set_log_callback's void * formal. It now opens because its only candidate name, log_cb, denotes static functions of six units, and none is declared (see that entry). The ChunkIO log reach therefore stays refused (callback-member-open) on the system and opt-in routes, and no row moves."
+  },
+  {
+   "id": "W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/member-closure-void-pointer-setter-formal/README.md",
+   "text": "AMENDED (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, base 49f268f62, read at 046accf6): flb_log_print itself (src/flb_log.c:1242-1300) calls cmt_counter_inc on config->log->metrics->logs_total_counter. cmt_counter_inc's failure arm (lib/cmetrics/src/cmt_counter.c:110) logs through cmt_log_error into cmt.log_cb, the configurable member this entry names. The shipped borrowed-only flb_log_print declaration (quirin-provider-fluent-bit fluent_bit/logging.qv) does not state that reach. A card that discharges this entry should decide whether flb_log_print's declaration carries the cmt.log_cb member invocation too. That fail-closed change would reach every flb_* logging caller."
+  }
+ ]
+}
