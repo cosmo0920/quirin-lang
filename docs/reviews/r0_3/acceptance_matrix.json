@@ -6626,7 +6626,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 160,
+  "contract_modules": 161,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6847,7 +6847,7 @@
   }
  },
  "workspace": {
-  "cargo_workspace_members": 24,
+  "cargo_workspace_members": 25,
   "cargo_workspace_member_paths": [
    "compiler",
    "crates/gateway-rules/rule-32a-caller-frame-hold",
@@ -6861,6 +6861,7 @@
    "crates/qcore-c-gateway",
    "crates/qcore-contract",
    "crates/qcore-core",
+   "crates/qcore-e2e-contracts",
    "crates/qcore-frontend",
    "crates/qcore-gateway-rule-api",
    "crates/qcore-schemas",
@@ -6886,6 +6887,7 @@
    "crates/qcore-c-gateway",
    "crates/qcore-contract",
    "crates/qcore-core",
+   "crates/qcore-e2e-contracts",
    "crates/qcore-frontend",
    "crates/qcore-gateway-rule-api",
    "crates/qcore-schemas",
@@ -6922,11 +6924,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r106 (base main ab1cd7b21; USER DECISION 2026-11-29 \"rework rule 105 as a narrow general count guard on top of rule 93. Don't drop.\" and 2026-11-30 \"land NULL-COUNT-GUARD as r106 and phase 2 as r107\"). Contents: NULL-COUNT-GUARD e7906767d (the OTEL card reworked after the other session landed OTEL-PROTO-NULL-CONDITIONAL-READING as rule 93; main 6940d59db merged into the card branch, both rules' state, join, store, declaration and widen_all hooks kept in null_deref/walk.rs, and condition made a wrapper that runs rule 93's reading first, then rule 105's count facts). New gateway rule 105 (its reserved id, free on main): a count is an unsigned local or formal whose address is never taken; the walk keeps positive(n) and zero(n) and the guard n == 0 || p != NULL where every joined state entails it; a positive count (n > 0, n != 0, n in a boolean context, e < n compared unsigned) makes a possibly-null tracked p non-null; any write to n or p forgets their facts, a backward label or asm forgets all, signed comparisons, e <= n, counts read from memory and address-taken counts state nothing; rule 105 never makes non-null a pointer carrying a rule 93 well-formed mark or a copy of one, so no check is proved by both rules and a marked pointer rule 93 cannot prove stays a candidate. QCore.NullCountGuard (entails_sound, join_sound_left, join_sound_right, derive_sound, forget_sound, unsigned_bound_positive, signed_bound_not_positive, at_most_not_positive, rules_disjoint, rule_93_first, vectors_hold, overlap_vectors_hold; standard axioms only); fixtures in fluent_otel_proto_contracts.rs including a_marked_base_is_rule_93s and an_unmarked_base_is_proved_by_rule_105. Merge regenerated the rule router, gateway rule docs and report index (the only conflicts), Lean roots and the gateway rule registry. Amendments applied with --profiles-base origin/main: record the landing under NULL-COUNT-GUARD with its increment paragraph and an empty ledger (OTEL-PROTO-NULL-CONDITIONAL-READING, retired on main by rule 93, untouched; NULL-TESTED-ELEMENT-IDENTITY not registered, rule 93's marked elements proving the rows behind it). llp64_fixture_scan over the card's test changes: 0 counted. Full landing gate on f3283ef3b (raw record private/integrate-r106/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 776 summaries, 10601 passed, 0 failed, 24 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 555 audits (private/integrate-r106/lean.log). The gate scope did not select the provider gate; provider_tests 188 (1 ignored) is carried from the integrate/r97 landing gate. Python (834 tests) exit 1 only on the stale matrix Lean-audit count (554 against 555 from the new QCore.NullCountGuard audit), cleared by regenerating from this record; the rerun after the records commit exits 0. Measurement is the card's own (null property on, over Fluent Bit 046accf6, base 6940d59db vs tip 51100529c, each from its own git archive tree and release binary: OTLP selection 314/306/9, fluent-bit-system null 211/243/0 and custody 124/0/320/4, opt-in current null 2,557/2,329/12 and custody 1,223/2/3,572/7, identical on both sides, no verdict move on any route, as predicted; rule 105 discharges five null checks in three rows that stay Unknown, none on a marked pointer: cmetrics decode_histogram_time_series ts, librdkafka rd_kafka_assignment_serve_pending partitions_to_query and rd_kafka_q_serve0 rk under their rd_bool_t flags). The card measured on a base without r101 to r105; the combination is covered by this gate, not by a joint measurement. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
-  "workspace_tests": 10601,
+  "note": "Landing integrate/r107 (base main e1b96cd04; USER DECISION 2026-11-29 \"Start as phase 2. Also, the previous built-in contracts inside of the audit/compiler should be retired. Or, Rust side of the contracts should be moved into e2e test side which should be in the testing only crates and they can be invoked by end to end testing mechanism which are not existing for now.\" and 2026-11-30 \"land NULL-COUNT-GUARD as r106 and phase 2 as r107\"). Contents: RUST-SIDE-CONTRACT-MIGRATION phase 2 f08779787. Census at base 1,159 hits (A 1 / B 195 / C 745 / D 218), at tip B 188, 1,152; every class A, B and D item given a destination in PREDICTION.md before code, all (i) contract side, none (ii) retired, so no moved-row list. Moved: rule 48's read-only C library table (memcmp, strcasecmp, strcmp, strlen, strncasecmp, strncmp, strnlen) out of the gateway into the new literal-fact module providers/quirin-provider-libc/contracts/libc/frame_effects.qv (callee == \"N\"; object_writes == 0;, the existing G06 fact grammar; meaning writes no object except errno, C11 7.5p3, enough for rule 48 since errno is an int); new reader qcore-contract/src/frame_effects.rs, total or refused (wrong name, shape or clause count, non-identifier callee, value other than 0, duplicate, empty module); list_length_bound::READ_ONLY_LIBRARY deleted, ReadOnlyLibrary::declared() binding only the libc module via include_str!, a refused binding admitting no library function and the loop's detail naming the refusal; __builtin_expect stays in Rust as READ_ONLY_BUILTINS until builtins have an owning provider; providers/contracts.py sync (contract-inventory.lock 7 declarations, 14 clauses; contract-load-path.json), a unit test checks the gateway copy against the lock digest; rule 48 amended in place, no new id; spec C04.22 gains a declared-frame-effects paragraph; QCore.FrameEffectBinding new, vectors tied to Rust BINDING_VECTORS. End-to-end mechanism: the testing-only crate crates/qcore-e2e-contracts (publish = false, dev-dependency only, enforced by workspace_layering::e2e_contracts_are_a_dev_dependency_only, no test binary of its own) keeps retired facts in the provider grammar, bound beside the provider module only through analyze_loop_measures_*_with_library; no environment variable or route option selects a testing-only module; test a_testing_only_fact_reaches_the_frame_end_to_end drives Clang (the test-only fact bounds a loop production's binding refuses frame-callee-undefined). Merge regenerated the report index (the only conflict); providers/contracts.py check exit 0. Amendments applied with --profiles-base origin/main: retires RSCM-READS-ONLY-CLAUSE; amends RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS (stale premise: r97 did not declare pthread_create), RSCM-REMAINING-A-AND-D, RSCM-ZERO-FILLED-ALLOCATION, RSCM-DESCRIPTOR-CLOSE-CLAUSE, RSCM-BYTE-WRITER-CLAUSE and RSCM-COMPILER-BUILTINS-PROVIDER; registers RSCM-E2E-AUDIT-ROUTE. llp64_fixture_scan over the card's test changes: 0 counted. Full landing gate on d5b261143 (raw record private/integrate-r107/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 777 summaries, 10609 passed, 0 failed, 24 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 556 audits (private/integrate-r107/lean.log). The gate scope selected the provider gate: package build and verify exit 0, provider tests 188 passed, 0 failed, 1 ignored (the full provider workspace suite the card's own gate never reached), provider fmt and Clippy exit 0. Python (834 tests) exit 1 only on the stale matrix Lean-audit count (555 against 556 from the new QCore.FrameEffectBinding audit), cleared by regenerating from this record; the rerun after the records commit exits 0. Parity is the card's own (release binaries each from its own git archive tree over Fluent Bit 046accf6, run directly rather than through gate_slot.py: opt-in current 4,740 rows and fluent-bit-system 234 rows identical; fluent-bit-system with rules 44/48 loop-measure lines byte-identical, 32 bounded loops, 14 through a declared library function; condvar census identical; 0 moved rows, nothing toward Safe). The card measured on a base without r101 to r106; the combination is covered by this gate, not by a joint measurement. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
+  "workspace_tests": 10609,
   "provider_tests": 188,
   "python_evidence_validator_tests": 834,
-  "lean_audits": 555,
+  "lean_audits": 556,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7113,6 +7115,7 @@
    "AuditForgetMarkedUse.lean",
    "AuditForgetPublishedJoin.lean",
    "AuditFormalBindingEnvironments.lean",
+   "AuditFrameEffectBinding.lean",
    "AuditFrameHelperTask.lean",
    "AuditFrameHolderOneDeclaration.lean",
    "AuditFunctionPointerDeclarators.lean",
@@ -7488,9 +7491,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r97 landing gate",
+  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate selected and every provider step exits 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/null-count-guard/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/rust-side-contract-migration-2/integration/gate.json)"
  },
  "named_followups": [
   {
