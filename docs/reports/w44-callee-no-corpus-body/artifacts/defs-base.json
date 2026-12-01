@@ -1,0 +1,3292 @@
+{
+ "BIO_ctrl": [],
+ "BIO_new_mem_buf": [],
+ "CRYPTO_free": [],
+ "ENGINE_ctrl_cmd_string": [],
+ "ENGINE_init": [],
+ "ENGINE_load_ssl_client_cert": [],
+ "ERR_get_error_all": [],
+ "ERR_peek_last_error_all": [],
+ "OPENSSL_sk_pop_free": [],
+ "OSSL_PROVIDER_get_params": [],
+ "OSSL_PROVIDER_load": [],
+ "OSSL_PROVIDER_unload": [],
+ "RAND_priv_bytes": [],
+ "SSL_CTX_check_private_key": [],
+ "SSL_CTX_ctrl": [],
+ "SSL_CTX_use_cert_and_key": [],
+ "SSL_certs_clear": [],
+ "SSL_ctrl": [],
+ "SSL_set_fd": [],
+ "X509_NAME_cmp": [],
+ "X509_NAME_oneline": [],
+ "X509_OBJECT_get0_X509": [],
+ "X509_STORE_add_cert": [],
+ "XXH_INLINE_XXH3_64bits_digest": [],
+ "XXH_INLINE_XXH3_64bits_reset": [],
+ "XXH_INLINE_XXH3_64bits_update": [],
+ "__builtin_alloca": [],
+ "__builtin_isfinite": [],
+ "__builtin_isnan": [],
+ "__builtin_memcpy": [],
+ "__builtin_memmove": [],
+ "__builtin_nanf": [],
+ "__builtin_prefetch": [],
+ "__builtin_va_arg": [],
+ "_mk_event_add": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_channel_create": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_channel_destroy": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_del": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_inject": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_loop_create": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_loop_destroy": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_timeout_create": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_timeout_destroy": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_event_wait_2": [
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_epoll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_kqueue.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_libevent.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_poll.c"
+  ],
+  [
+   "included",
+   "lib/monkey/mk_core/mk_event_select.c"
+  ]
+ ],
+ "_mk_iov_set_free": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_iov.h"
+  ]
+ ],
+ "accept": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/nuttx/nuttx_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/socket.h"
+  ]
+ ],
+ "accept4": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/android/platform_init.c"
+  ],
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/socket.h"
+  ]
+ ],
+ "atof": [
+  [
+   "system",
+   "/usr/include/stdlib.h"
+  ]
+ ],
+ "backoff_full_jitter": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "backtrace": [
+  [
+   "system",
+   "/usr/include/execinfo.h"
+  ]
+ ],
+ "bind": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/nuttx/nuttx_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/socket.h"
+  ]
+ ],
+ "callback": [
+  [
+   "source",
+   "lib/c-ares-1.34.6/src/tools/adig.c"
+  ],
+  [
+   "source",
+   "lib/c-ares-1.34.6/src/tools/ahost.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/samples/wasm-c-api/src/hostref.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/samples/wasm-c-api/src/multi.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/samples/wasm-c-api/src/threads.c"
+  ]
+ ],
+ "cb": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/samples/native-stack-overflow/wasm-apps/testapp.c"
+  ]
+ ],
+ "cb_chunk_complete": [],
+ "cfl_arena_create_with_options": [
+  [
+   "source",
+   "lib/cfl/src/cfl_arena.c"
+  ]
+ ],
+ "cfl_arena_destroy": [
+  [
+   "source",
+   "lib/cfl/src/cfl_arena.c"
+  ]
+ ],
+ "cfl_arena_options_init": [
+  [
+   "source",
+   "lib/cfl/src/cfl_arena.c"
+  ]
+ ],
+ "cfl_arena_strndup": [
+  [
+   "source",
+   "lib/cfl/src/cfl_arena.c"
+  ]
+ ],
+ "cfl_list_add": [
+  [
+   "header",
+   "lib/cfl/include/cfl/cfl_list.h"
+  ]
+ ],
+ "cfl_list_del": [
+  [
+   "header",
+   "lib/cfl/include/cfl/cfl_list.h"
+  ]
+ ],
+ "cfl_list_init": [
+  [
+   "header",
+   "lib/cfl/include/cfl/cfl_list.h"
+  ]
+ ],
+ "cfl_variant_create_from_array": [
+  [
+   "source",
+   "lib/cfl/src/cfl_variant.c"
+  ]
+ ],
+ "cfl_variant_create_from_kvlist": [
+  [
+   "source",
+   "lib/cfl/src/cfl_variant.c"
+  ]
+ ],
+ "chdir": [
+  [
+   "system",
+   "/usr/include/unistd.h"
+  ]
+ ],
+ "cio_chunk_get_content": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_get_content_copy": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_get_real_size": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_lock": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_tx_rollback": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_up": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_write": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_chunk_write_at": [
+  [
+   "source",
+   "lib/chunkio/src/cio_chunk.c"
+  ]
+ ],
+ "cio_create": [
+  [
+   "source",
+   "lib/chunkio/src/chunkio.c"
+  ]
+ ],
+ "cio_destroy": [
+  [
+   "source",
+   "lib/chunkio/src/chunkio.c"
+  ]
+ ],
+ "cio_error_get": [
+  [
+   "source",
+   "lib/chunkio/src/cio_error.c"
+  ]
+ ],
+ "cio_file_st_get_content_len": [
+  [
+   "header",
+   "lib/chunkio/include/chunkio/cio_file_st.h"
+  ]
+ ],
+ "cio_file_st_set_content_len": [
+  [
+   "header",
+   "lib/chunkio/include/chunkio/cio_file_st.h"
+  ]
+ ],
+ "cio_load": [
+  [
+   "source",
+   "lib/chunkio/src/chunkio.c"
+  ]
+ ],
+ "cio_meta_read": [
+  [
+   "source",
+   "lib/chunkio/src/cio_meta.c"
+  ]
+ ],
+ "cio_meta_size": [
+  [
+   "source",
+   "lib/chunkio/src/cio_meta.c"
+  ]
+ ],
+ "cio_meta_write": [
+  [
+   "source",
+   "lib/chunkio/src/cio_meta.c"
+  ]
+ ],
+ "cio_options_init": [
+  [
+   "source",
+   "lib/chunkio/src/chunkio.c"
+  ]
+ ],
+ "cio_qsort": [
+  [
+   "source",
+   "lib/chunkio/src/chunkio.c"
+  ]
+ ],
+ "cio_set_max_chunks_up": [
+  [
+   "source",
+   "lib/chunkio/src/chunkio.c"
+  ]
+ ],
+ "cio_stats_get": [
+  [
+   "source",
+   "lib/chunkio/src/cio_stats.c"
+  ]
+ ],
+ "cio_stream_create": [
+  [
+   "source",
+   "lib/chunkio/src/cio_stream.c"
+  ]
+ ],
+ "cio_stream_destroy": [
+  [
+   "source",
+   "lib/chunkio/src/cio_stream.c"
+  ]
+ ],
+ "cio_stream_get": [
+  [
+   "source",
+   "lib/chunkio/src/cio_stream.c"
+  ]
+ ],
+ "cmt_counter_add": [
+  [
+   "source",
+   "lib/cmetrics/src/cmt_counter.c"
+  ]
+ ],
+ "cmt_create": [
+  [
+   "source",
+   "lib/cmetrics/src/cmetrics.c"
+  ]
+ ],
+ "cmt_gauge_set": [
+  [
+   "source",
+   "lib/cmetrics/src/cmt_gauge.c"
+  ]
+ ],
+ "cmt_histogram_buckets_create_size": [
+  [
+   "source",
+   "lib/cmetrics/src/cmt_histogram.c"
+  ]
+ ],
+ "cmt_initialize": [
+  [
+   "source",
+   "lib/cmetrics/src/cmetrics.c"
+  ]
+ ],
+ "cnd_broadcast": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "cnd_destroy": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "cnd_init": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "cnd_signal": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "co_switch": [
+  [
+   "included",
+   "lib/flb_libco/aarch64.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/amd64.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/arm.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/emscripten.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/fiber.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/ppc.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/ppc64le.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/riscv64.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/sjlj.c"
+  ],
+  [
+   "source",
+   "lib/flb_libco/ucontext.c"
+  ],
+  [
+   "included",
+   "lib/flb_libco/x86.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/aarch64.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/amd64.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/arm.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/fiber.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/ppc.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/riscv64.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/sjlj.c"
+  ],
+  [
+   "source",
+   "lib/monkey/deps/flb_libco/ucontext.c"
+  ],
+  [
+   "included",
+   "lib/monkey/deps/flb_libco/x86.c"
+  ]
+ ],
+ "compare": [
+  [
+   "source",
+   "lib/cfl/tests/kvlist.c"
+  ],
+  [
+   "source",
+   "lib/cfl/tests/object.c"
+  ],
+  [
+   "source",
+   "lib/cfl/tests/variant.c"
+  ],
+  [
+   "source",
+   "lib/libbacktrace-b9e4006/stest.c"
+  ]
+ ],
+ "compress": [
+  [
+   "source",
+   "lib/snappy-fef67ac/snappy.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/contrib/largeNbDicts/largeNbDicts.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/examples/dictionary_compression.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/tests/bigdict.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/tests/largeDictionary.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/tests/longmatch.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/tests/fuzz/dictionary_loader.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/tests/fuzz/dictionary_stream_round_trip.c"
+  ],
+  [
+   "source",
+   "lib/zstd-1.5.7/tests/fuzz/stream_round_trip.c"
+  ]
+ ],
+ "connect": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/tests/sockem.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/nuttx/nuttx_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/socket.h"
+  ]
+ ],
+ "copy_cb": [],
+ "crc_update": [
+  [
+   "source",
+   "lib/chunkio/deps/crc32/crc32.c"
+  ]
+ ],
+ "d2i_X509_bio": [],
+ "deflate": [
+  [
+   "source",
+   "lib/nghttp2-1.65.0/examples/deflate.c"
+  ]
+ ],
+ "deflateEnd": [],
+ "deflateInit2_": [],
+ "entry_processor_callback": [],
+ "feof": [
+  [
+   "system",
+   "/usr/include/stdio.h"
+  ]
+ ],
+ "fgets": [
+  [
+   "system",
+   "/usr/include/stdio.h"
+  ]
+ ],
+ "flb_bucket_queue_create": [
+  [
+   "header",
+   "include/fluent-bit/flb_bucket_queue.h"
+  ]
+ ],
+ "flb_callback_destroy": [
+  [
+   "source",
+   "src/flb_callback.c"
+  ]
+ ],
+ "flb_chunk_route_plugin_matches": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_chunk_trace_destroy": [
+  [
+   "source",
+   "src/flb_chunk_trace.c"
+  ]
+ ],
+ "flb_chunk_trace_do_input": [
+  [
+   "source",
+   "src/flb_chunk_trace.c"
+  ]
+ ],
+ "flb_chunk_trace_pre_output": [
+  [
+   "source",
+   "src/flb_chunk_trace.c"
+  ]
+ ],
+ "flb_config_map_create": [
+  [
+   "source",
+   "src/flb_config_map.c"
+  ]
+ ],
+ "flb_config_map_destroy": [
+  [
+   "source",
+   "src/flb_config_map.c"
+  ]
+ ],
+ "flb_config_map_properties_check": [
+  [
+   "source",
+   "src/flb_config_map.c"
+  ]
+ ],
+ "flb_config_prop_get": [
+  [
+   "source",
+   "src/flb_config.c"
+  ]
+ ],
+ "flb_config_task_map_grow": [
+  [
+   "source",
+   "src/flb_config.c"
+  ]
+ ],
+ "flb_coro_create": [
+  [
+   "header",
+   "include/fluent-bit/flb_coro.h"
+  ]
+ ],
+ "flb_coro_resume": [
+  [
+   "header",
+   "include/fluent-bit/flb_coro.h"
+  ]
+ ],
+ "flb_custom_exit": [
+  [
+   "source",
+   "src/flb_custom.c"
+  ]
+ ],
+ "flb_custom_init_all": [
+  [
+   "source",
+   "src/flb_custom.c"
+  ]
+ ],
+ "flb_downstream_conn_event_resume": [
+  [
+   "source",
+   "src/flb_downstream.c"
+  ]
+ ],
+ "flb_downstream_conn_pending_destroy_list": [
+  [
+   "source",
+   "src/flb_downstream.c"
+  ]
+ ],
+ "flb_downstream_conn_timeouts": [
+  [
+   "source",
+   "src/flb_downstream.c"
+  ]
+ ],
+ "flb_engine_adaptive_flush_update": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_dispatch": [
+  [
+   "source",
+   "src/flb_engine_dispatch.c"
+  ]
+ ],
+ "flb_engine_dispatch_retry": [
+  [
+   "source",
+   "src/flb_engine_dispatch.c"
+  ]
+ ],
+ "flb_engine_evl_init": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_evl_set": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_failed": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_flush": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_flush_timer_reset": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_handle_event": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_log_start": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_manager": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_reschedule_retries": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_shutdown": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_engine_stop_ingestion": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "flb_env_var_translate": [
+  [
+   "source",
+   "src/flb_env.c"
+  ]
+ ],
+ "flb_event_chunk_create": [
+  [
+   "source",
+   "src/flb_event.c"
+  ]
+ ],
+ "flb_event_chunk_update": [
+  [
+   "source",
+   "src/flb_event.c"
+  ]
+ ],
+ "flb_filter_do": [
+  [
+   "source",
+   "src/flb_filter.c"
+  ]
+ ],
+ "flb_filter_exit": [
+  [
+   "source",
+   "src/flb_filter.c"
+  ]
+ ],
+ "flb_filter_init_all": [
+  [
+   "source",
+   "src/flb_filter.c"
+  ]
+ ],
+ "flb_fips_init": [
+  [
+   "source",
+   "src/flb_fips.c"
+  ]
+ ],
+ "flb_hash_table_del_ptr": [
+  [
+   "source",
+   "src/flb_hash_table.c"
+  ]
+ ],
+ "flb_hash_table_get": [
+  [
+   "source",
+   "src/flb_hash_table.c"
+  ]
+ ],
+ "flb_hs_destroy": [
+  [
+   "source",
+   "src/http_server/flb_hs.c"
+  ]
+ ],
+ "flb_hs_start": [
+  [
+   "source",
+   "src/http_server/flb_hs.c"
+  ]
+ ],
+ "flb_http_client_debug_property_is_valid": [
+  [
+   "source",
+   "src/flb_http_client_debug.c"
+  ]
+ ],
+ "flb_http_client_debug_setup": [
+  [
+   "source",
+   "src/flb_http_client_debug.c"
+  ]
+ ],
+ "flb_http_server_config_init": [
+  [
+   "source",
+   "src/http_server/flb_http_server.c"
+  ]
+ ],
+ "flb_http_server_property_is_allowed": [
+  [
+   "source",
+   "src/http_server/flb_http_server_config_map.c"
+  ]
+ ],
+ "flb_input_chunk_create": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_destroy_corrupted": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_down": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_find_space_new_data": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_flush": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_get_direct_routes": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_get_event_type": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_get_projected_write_size": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_get_tag": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_has_direct_routes": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_has_other_routes": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_has_overlimit_routes": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_map": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_prefers_physical_delete": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_protect": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_release_lock": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_release_space": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_release_space_compound": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_ring_buffer_collector": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_set_limits": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_set_up": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_set_up_down": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_update_output_instances": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_chunk_write": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "flb_input_collector_fd": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_collectors_start": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_coro_finished": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_exit_all": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_init_all": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_log_append_processed": [
+  [
+   "source",
+   "src/flb_input_log.c"
+  ]
+ ],
+ "flb_input_pause": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_pause_all": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_pre_run_all": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_rate_gate_maybe_resume": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_rate_gate_protect": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_rate_update": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_resume": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_input_set_context": [
+  [
+   "source",
+   "src/flb_input.c"
+  ]
+ ],
+ "flb_kv_init": [
+  [
+   "source",
+   "src/flb_kv.c"
+  ]
+ ],
+ "flb_kv_item_create": [
+  [
+   "source",
+   "src/flb_kv.c"
+  ]
+ ],
+ "flb_kv_item_destroy": [
+  [
+   "source",
+   "src/flb_kv.c"
+  ]
+ ],
+ "flb_kv_release": [
+  [
+   "source",
+   "src/flb_kv.c"
+  ]
+ ],
+ "flb_log_get_level_str": [
+  [
+   "source",
+   "src/flb_log.c"
+  ]
+ ],
+ "flb_log_pipeline_enable": [
+  [
+   "source",
+   "src/flb_log.c"
+  ]
+ ],
+ "flb_me_destroy": [
+  [
+   "source",
+   "src/flb_metrics_exporter.c"
+  ]
+ ],
+ "flb_me_fd_event": [
+  [
+   "source",
+   "src/flb_metrics_exporter.c"
+  ]
+ ],
+ "flb_metrics_add": [
+  [
+   "source",
+   "src/flb_metrics.c"
+  ]
+ ],
+ "flb_metrics_destroy": [
+  [
+   "source",
+   "src/flb_metrics.c"
+  ]
+ ],
+ "flb_mp_count": [
+  [
+   "source",
+   "src/flb_mp.c"
+  ]
+ ],
+ "flb_mp_count_log_records": [
+  [
+   "source",
+   "src/flb_mp.c"
+  ]
+ ],
+ "flb_mp_validate_log_chunk": [
+  [
+   "source",
+   "src/flb_mp.c"
+  ]
+ ],
+ "flb_mp_validate_metric_chunk": [
+  [
+   "source",
+   "src/flb_mp.c"
+  ]
+ ],
+ "flb_net_ctx_init": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_net_dns_ctx_init": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_net_dns_ctx_set": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_net_dns_lookup_context_cleanup": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_net_host_set": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_net_lib_init": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_net_setup_init": [
+  [
+   "source",
+   "src/flb_network.c"
+  ]
+ ],
+ "flb_notification_cleanup": [
+  [
+   "source",
+   "src/flb_notification.c"
+  ]
+ ],
+ "flb_notification_deliver": [
+  [
+   "source",
+   "src/flb_notification.c"
+  ]
+ ],
+ "flb_notification_receive": [
+  [
+   "source",
+   "src/flb_notification.c"
+  ]
+ ],
+ "flb_output_enable_multi_threading": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_exit": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_flush_create": [
+  [
+   "header",
+   "include/fluent-bit/flb_output.h"
+  ]
+ ],
+ "flb_output_flush_finished": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_free_properties": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_get_instance": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_http_server_property_check": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_init_all": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_net_property_check": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_oauth2_property_check": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_plugin_property_check": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_pre_run": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_proxy_tls_ca_check": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_task_flush_error": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_task_queue_flush_one": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_task_singleplex_flush_next": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_output_thread_pool_create": [
+  [
+   "source",
+   "src/flb_output_thread.c"
+  ]
+ ],
+ "flb_output_thread_pool_start": [
+  [
+   "source",
+   "src/flb_output_thread.c"
+  ]
+ ],
+ "flb_output_upstream_set": [
+  [
+   "source",
+   "src/flb_output.c"
+  ]
+ ],
+ "flb_pack_init": [
+  [
+   "source",
+   "src/flb_pack.c"
+  ]
+ ],
+ "flb_plugin_alias_get": [
+  [
+   "source",
+   "src/flb_plugin_alias.c"
+  ]
+ ],
+ "flb_processor_destroy": [
+  [
+   "source",
+   "src/flb_processor.c"
+  ]
+ ],
+ "flb_processor_init": [
+  [
+   "source",
+   "src/flb_processor.c"
+  ]
+ ],
+ "flb_random_bytes": [
+  [
+   "source",
+   "src/flb_random.c"
+  ]
+ ],
+ "flb_regex_destroy": [
+  [
+   "source",
+   "src/flb_regex.c"
+  ]
+ ],
+ "flb_ring_buffer_mark_flushed": [
+  [
+   "source",
+   "src/flb_ring_buffer.c"
+  ]
+ ],
+ "flb_ring_buffer_read": [
+  [
+   "source",
+   "src/flb_ring_buffer.c"
+  ]
+ ],
+ "flb_ring_buffer_write": [
+  [
+   "source",
+   "src/flb_ring_buffer.c"
+  ]
+ ],
+ "flb_router_chunk_context_destroy": [
+  [
+   "source",
+   "src/flb_router_condition.c"
+  ]
+ ],
+ "flb_router_chunk_context_init": [
+  [
+   "source",
+   "src/flb_router_condition.c"
+  ]
+ ],
+ "flb_router_exit": [
+  [
+   "source",
+   "src/flb_router.c"
+  ]
+ ],
+ "flb_router_io_set": [
+  [
+   "source",
+   "src/flb_router.c"
+  ]
+ ],
+ "flb_routes_mask_clear_bit": [
+  [
+   "source",
+   "src/flb_routes_mask.c"
+  ]
+ ],
+ "flb_sched_create": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_ctx_set": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_destroy": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_event_handler": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_request_create": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_request_invalidate": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_retry_now": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_cb_create": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_cleanup": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_coro_cleanup": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_coro_create": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_coro_destroy": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_create": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sched_timer_invalidate": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "flb_sosreport": [
+  [
+   "source",
+   "src/flb_sosreport.c"
+  ]
+ ],
+ "flb_sp_destroy": [
+  [
+   "source",
+   "src/stream_processor/flb_sp.c"
+  ]
+ ],
+ "flb_sp_fd_event": [
+  [
+   "source",
+   "src/stream_processor/flb_sp.c"
+  ]
+ ],
+ "flb_storage_chunk_count": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "flb_storage_create": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "flb_storage_destroy": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "flb_storage_input_create": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "flb_storage_quarantine_chunk": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "flb_stream_enable_thread_safety": [
+  [
+   "header",
+   "include/fluent-bit/flb_stream.h"
+  ]
+ ],
+ "flb_task_clear_route_retry_context": [
+  [
+   "header",
+   "include/fluent-bit/flb_task.h"
+  ]
+ ],
+ "flb_task_create": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "flb_task_map_get_task_id": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "flb_task_retry_clean": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "flb_task_retry_create": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "flb_task_retry_reschedule": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "flb_task_running_print": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "flb_task_users_release": [
+  [
+   "header",
+   "include/fluent-bit/flb_task.h"
+  ]
+ ],
+ "flb_time_get": [
+  [
+   "source",
+   "src/flb_time.c"
+  ]
+ ],
+ "flb_tls_create": [
+  [
+   "source",
+   "src/tls/flb_tls.c"
+  ]
+ ],
+ "flb_tls_destroy": [
+  [
+   "source",
+   "src/tls/flb_tls.c"
+  ]
+ ],
+ "flb_tls_set_ciphers": [
+  [
+   "source",
+   "src/tls/flb_tls.c"
+  ]
+ ],
+ "flb_tls_set_crl_file": [
+  [
+   "source",
+   "src/tls/flb_tls.c"
+  ]
+ ],
+ "flb_tls_set_minmax_proto": [
+  [
+   "source",
+   "src/tls/flb_tls.c"
+  ]
+ ],
+ "flb_tls_set_verify_hostname": [
+  [
+   "source",
+   "src/tls/flb_tls.c"
+  ]
+ ],
+ "flb_upstream_conn_pending_destroy_list": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_upstream_conn_timeouts": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_upstream_proxy_tls_setup": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_upstream_set_busy_connections_gauge": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_upstream_set_busy_connections_label": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_upstream_set_total_connections_gauge": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_upstream_set_total_connections_label": [
+  [
+   "source",
+   "src/flb_upstream.c"
+  ]
+ ],
+ "flb_uri_destroy": [
+  [
+   "source",
+   "src/flb_uri.c"
+  ]
+ ],
+ "flb_utils_bool": [
+  [
+   "source",
+   "src/flb_utils.c"
+  ]
+ ],
+ "flb_utils_bytes_to_human_readable_size": [
+  [
+   "source",
+   "src/flb_utils.c"
+  ]
+ ],
+ "flb_utils_error": [
+  [
+   "source",
+   "src/flb_utils.c"
+  ]
+ ],
+ "flb_utils_size_to_bytes": [
+  [
+   "source",
+   "src/flb_utils.c"
+  ]
+ ],
+ "flb_utils_time_to_seconds": [
+  [
+   "source",
+   "src/flb_utils.c"
+  ]
+ ],
+ "flb_utils_timer_consume": [
+  [
+   "source",
+   "src/flb_utils.c"
+  ]
+ ],
+ "fork": [
+  [
+   "system",
+   "/usr/include/unistd.h"
+  ]
+ ],
+ "freeaddrinfo": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/nuttx/nuttx_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/netdb.h"
+  ]
+ ],
+ "fts_close": [],
+ "fts_open": [],
+ "fts_read": [],
+ "get_input_chunk_record_count": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "get_or_create_rejected_stream": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "getaddrinfo": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/nuttx/nuttx_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/netdb.h"
+  ]
+ ],
+ "getentropy": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_file.c"
+  ]
+ ],
+ "getenv": [
+  [
+   "system",
+   "/usr/include/stdlib.h"
+  ]
+ ],
+ "getpwnam": [
+  [
+   "system",
+   "/usr/include/pwd.h"
+  ]
+ ],
+ "getsockname": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/nuttx/nuttx_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/socket.h"
+  ]
+ ],
+ "glob": [
+  [
+   "included",
+   "plugins/in_blob/win32_glob.c"
+  ],
+  [
+   "system",
+   "/usr/include/glob.h"
+  ]
+ ],
+ "globfree": [
+  [
+   "included",
+   "plugins/in_blob/win32_glob.c"
+  ],
+  [
+   "system",
+   "/usr/include/glob.h"
+  ]
+ ],
+ "handle_dlq_if_available": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "handle_input_event": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ],
+  [
+   "source",
+   "src/flb_input_thread.c"
+  ]
+ ],
+ "handle_output_event": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ],
+  [
+   "source",
+   "src/flb_output_thread.c"
+  ]
+ ],
+ "handle_output_events": [
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "inflate": [],
+ "inflateEnd": [],
+ "inflateInit2_": [],
+ "input_chunk_append_raw": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "input_chunk_get": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "input_chunk_metadata_view": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "isatty": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_file.c"
+  ],
+  [
+   "system",
+   "/usr/include/unistd.h"
+  ]
+ ],
+ "labs": [
+  [
+   "system",
+   "/usr/include/stdlib.h"
+  ]
+ ],
+ "map_get_task_id": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "map_set_task_id": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "memrb_input_chunk_release_space": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "metrics_append_general": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "metrics_append_input": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "metrics_context_create": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "mk_http_parser_init": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_http_parser.h"
+  ]
+ ],
+ "mk_http_thread_resume": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_http_thread.h"
+  ]
+ ],
+ "mk_iov_add": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_iov.h"
+  ]
+ ],
+ "mk_iov_init": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_iov.h"
+  ]
+ ],
+ "mk_list_add_after": [
+  [
+   "header",
+   "lib/chunkio/deps/monkey/include/monkey/mk_core/mk_list.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_list.h"
+  ]
+ ],
+ "mk_list_init": [
+  [
+   "header",
+   "lib/chunkio/deps/monkey/include/monkey/mk_core/mk_list.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_list.h"
+  ]
+ ],
+ "mk_list_size": [
+  [
+   "header",
+   "lib/chunkio/deps/monkey/include/monkey/mk_core/mk_list.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_list.h"
+  ]
+ ],
+ "mk_mem_realloc": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_memory.h"
+  ]
+ ],
+ "mk_plugin_stage_run_10": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_plugin_stage.h"
+  ]
+ ],
+ "mk_plugin_stage_run_20": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_plugin_stage.h"
+  ]
+ ],
+ "mk_plugin_stage_run_40": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_plugin_stage.h"
+  ]
+ ],
+ "mk_plugin_stage_run_50": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_plugin_stage.h"
+  ]
+ ],
+ "mk_ptr_reset": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/mk_memory.h"
+  ]
+ ],
+ "mk_sched_conn_timeout_add": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_scheduler.h"
+  ]
+ ],
+ "mk_sched_conn_timeout_del": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_scheduler.h"
+  ]
+ ],
+ "mk_server_cork_flag": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_server.h"
+  ]
+ ],
+ "mk_stream_in_file": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_stream.h"
+  ]
+ ],
+ "mk_stream_in_raw": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_stream.h"
+  ]
+ ],
+ "mk_stream_input_unlink": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_stream.h"
+  ]
+ ],
+ "mk_stream_release": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_stream.h"
+  ]
+ ],
+ "mk_stream_set": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_stream.h"
+  ]
+ ],
+ "mk_thread_new": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_thread_libco.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_thread_ucontext.h"
+  ]
+ ],
+ "mk_thread_resume": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_thread_libco.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_thread_ucontext.h"
+  ],
+  [
+   "source",
+   "lib/monkey/mk_core/mk_thread.c"
+  ]
+ ],
+ "mk_thread_yield": [
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_thread_libco.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_thread_ucontext.h"
+  ],
+  [
+   "source",
+   "lib/monkey/mk_core/mk_thread.c"
+  ]
+ ],
+ "mpack_peek_tag": [
+  [
+   "source",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c"
+  ]
+ ],
+ "mpack_read_bytes_inplace": [
+  [
+   "source",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c"
+  ]
+ ],
+ "mpack_read_tag": [
+  [
+   "source",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c"
+  ]
+ ],
+ "mpack_reader_error": [
+  [
+   "header",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.h"
+  ],
+  [
+   "header",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.h"
+  ],
+  [
+   "header",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.h"
+  ],
+  [
+   "header",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h"
+  ]
+ ],
+ "mpack_reader_remaining": [
+  [
+   "source",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c"
+  ]
+ ],
+ "mpack_writer_destroy": [
+  [
+   "source",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c"
+  ]
+ ],
+ "mpack_writer_init_growable": [
+  [
+   "source",
+   "lib/cmetrics/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/cprofiles/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/ctraces/lib/mpack/src/mpack/mpack.c"
+  ],
+  [
+   "source",
+   "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c"
+  ]
+ ],
+ "mremap": [
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/mman.h"
+  ]
+ ],
+ "msgpack_pack_false": [],
+ "msgpack_pack_map": [],
+ "msgpack_pack_str": [],
+ "msgpack_pack_str_body": [],
+ "msgpack_pack_true": [],
+ "msgpack_pack_uint64": [],
+ "mtx_destroy": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "mtx_init": [
+  [
+   "source",
+   "lib/jemalloc-5.3.0/test/src/mtx.c"
+  ],
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "munmap": [
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/mman.h"
+  ]
+ ],
+ "pack_cfl_variant_kvlist": [
+  [
+   "header",
+   "lib/cmetrics/include/cmetrics/cmt_variant_utils.h"
+  ],
+  [
+   "header",
+   "lib/cprofiles/include/cprofiles/cprof_variant_utils.h"
+  ],
+  [
+   "header",
+   "lib/ctraces/include/ctraces/ctr_variant_utils.h"
+  ],
+  [
+   "header",
+   "plugins/processor_content_modifier/cm_utils.h"
+  ]
+ ],
+ "pread": [
+  [
+   "system",
+   "/usr/include/unistd.h"
+  ]
+ ],
+ "print_storage_info": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "prometheus__label__init": [
+  [
+   "source",
+   "lib/cmetrics/src/external/types.pb-c.c"
+  ]
+ ],
+ "prometheus__metric_metadata__init": [
+  [
+   "source",
+   "lib/cmetrics/src/external/types.pb-c.c"
+  ]
+ ],
+ "prometheus__sample__init": [
+  [
+   "source",
+   "lib/cmetrics/src/external/types.pb-c.c"
+  ]
+ ],
+ "prometheus__time_series__init": [
+  [
+   "source",
+   "lib/cmetrics/src/external/types.pb-c.c"
+  ]
+ ],
+ "prometheus__write_request__free_unpacked": [
+  [
+   "source",
+   "lib/cmetrics/src/external/remote.pb-c.c"
+  ]
+ ],
+ "prometheus__write_request__get_packed_size": [
+  [
+   "source",
+   "lib/cmetrics/src/external/remote.pb-c.c"
+  ]
+ ],
+ "prometheus__write_request__init": [
+  [
+   "source",
+   "lib/cmetrics/src/external/remote.pb-c.c"
+  ]
+ ],
+ "prometheus__write_request__pack": [
+  [
+   "source",
+   "lib/cmetrics/src/external/remote.pb-c.c"
+  ]
+ ],
+ "prometheus__write_request__unpack": [
+  [
+   "source",
+   "lib/cmetrics/src/external/remote.pb-c.c"
+  ]
+ ],
+ "prop_key_check": [
+  [
+   "source",
+   "src/flb_config.c"
+  ],
+  [
+   "source",
+   "src/flb_custom.c"
+  ],
+  [
+   "source",
+   "src/flb_filter.c"
+  ],
+  [
+   "source",
+   "src/flb_input.c"
+  ],
+  [
+   "source",
+   "src/flb_output.c"
+  ],
+  [
+   "source",
+   "src/flb_processor.c"
+  ]
+ ],
+ "pthread_attr_destroy": [
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "pthread_attr_init": [
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "pthread_create": [
+  [
+   "source",
+   "lib/jemalloc-5.3.0/src/mutex.c"
+  ],
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "pthread_mutex_destroy": [
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "header",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-wasi-threads/test/sync_primitives.h"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "pthread_mutex_init": [
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "header",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-wasi-threads/test/sync_primitives.h"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "pthread_rwlock_destroy": [
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_pthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "pthread_rwlock_init": [
+  [
+   "source",
+   "lib/monkey/mk_core/external/winpthreads.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_pthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/pthread.h"
+  ]
+ ],
+ "rand": [
+  [
+   "system",
+   "/usr/include/stdlib.h"
+  ]
+ ],
+ "random_uniform": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/random.c"
+  ],
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "rb_tree_insert": [
+  [
+   "source",
+   "lib/monkey/deps/rbtree/rbtree.c"
+  ],
+  [
+   "source",
+   "lib/rbtree/rbtree.c"
+  ]
+ ],
+ "rb_tree_new": [
+  [
+   "source",
+   "lib/monkey/deps/rbtree/rbtree.c"
+  ],
+  [
+   "source",
+   "lib/rbtree/rbtree.c"
+  ]
+ ],
+ "rd_atomic32_add": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdatomic.h"
+  ]
+ ],
+ "rd_atomic32_set": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdatomic.h"
+  ]
+ ],
+ "rd_atomic32_sub": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdatomic.h"
+  ]
+ ],
+ "rd_avg_destroy": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdavg.h"
+  ]
+ ],
+ "rd_avg_rollover": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdavg.h"
+  ]
+ ],
+ "rd_avl_find": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdavl.h"
+  ]
+ ],
+ "rd_fd_set_nonblocking": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdposix.h"
+  ],
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdwin32.h"
+  ]
+ ],
+ "rd_file_stat": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rd.h"
+  ]
+ ],
+ "rd_getenv": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdposix.h"
+  ],
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdwin32.h"
+  ]
+ ],
+ "rd_kafka_broker_active_toppar_next": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_broker.h"
+  ]
+ ],
+ "rd_kafka_broker_supports": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_broker.h"
+  ]
+ ],
+ "rd_kafka_enq_once_del_source": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_enq_once_del_source_return": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_enq_once_destroy": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_enq_once_disable": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_event_setup": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_event.h"
+  ]
+ ],
+ "rd_kafka_idemp_get_pid0": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_idempotence.h"
+  ]
+ ],
+ "rd_kafka_message2rko": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_op.h"
+  ]
+ ],
+ "rd_kafka_msgq_deq": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_msg.h"
+  ]
+ ],
+ "rd_kafka_msgq_last": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_msg.h"
+  ]
+ ],
+ "rd_kafka_offset_store0": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_offset.h"
+  ]
+ ],
+ "rd_kafka_op_set_replyq": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_q_deq0": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_q_fwd_get": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_q_io_event": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_q_last": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_replyq_destroy": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_replyq_enq": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_replyq_make": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_queue.h"
+  ]
+ ],
+ "rd_kafka_topic_partition_get_fetch_pos": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_partition.h"
+  ]
+ ],
+ "rd_kafka_topic_partition_get_toppar": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_partition.h"
+  ]
+ ],
+ "rd_list_cmp_curr": [],
+ "rd_qsort_r_cmp": [],
+ "rd_segment_write_remains": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdbuf.h"
+  ]
+ ],
+ "rd_slice_pos": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdbuf.h"
+  ]
+ ],
+ "rd_sockaddr_list_next": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdaddr.h"
+  ]
+ ],
+ "rd_tmpabuf_alloc0": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_buf.h"
+  ]
+ ],
+ "rd_tmpabuf_write0": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_buf.h"
+  ]
+ ],
+ "rd_tmpabuf_write_str0": [
+  [
+   "header",
+   "lib/librdkafka-2.15.0/src/rdkafka_buf.h"
+  ]
+ ],
+ "re_compile": [
+  [
+   "source",
+   "lib/monkey/deps/regex/re.c"
+  ]
+ ],
+ "readdir": [
+  [
+   "header",
+   "lib/avro/tests/msdirent.h"
+  ],
+  [
+   "header",
+   "lib/monkey/include/monkey/mk_core/external/dirent.h"
+  ],
+  [
+   "included",
+   "lib/nghttp2-1.65.0/third-party/mruby/mrbgems/mruby-dir/src/Win/dirent.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_file.c"
+  ],
+  [
+   "system",
+   "/usr/include/dirent.h"
+  ]
+ ],
+ "realloc": [
+  [
+   "header",
+   "lib/nghttp2-1.65.0/src/allocator.h"
+  ],
+  [
+   "system",
+   "/usr/include/malloc.h"
+  ]
+ ],
+ "realpath": [
+  [
+   "header",
+   "include/fluent-bit/flb_compat.h"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_file.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/rt-thread/rtt_file.c"
+  ],
+  [
+   "system",
+   "/usr/include/stdlib.h"
+  ]
+ ],
+ "record_retry_failure_metrics": [
+  [
+   "source",
+   "src/flb_engine_dispatch.c"
+  ]
+ ],
+ "record_unmatched_route_drop_metrics": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "recvmsg": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/lib-socket/src/wasi/wasi_socket_ext.c"
+  ],
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/linux-sgx/sgx_socket.c"
+  ],
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/socket.h"
+  ]
+ ],
+ "resolve_cb": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/tests/0136-resolve_cb.c"
+  ]
+ ],
+ "sanitize_name_component": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "sb_allocate_backlogs": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_append_chunk_to_segregated_backlog": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_append_chunk_to_segregated_backlogs": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_destroy_backlog": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_destroy_backlogs": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_release_output_queue_space": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ],
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "sb_remove_chunk_from_segregated_backlog": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_remove_chunk_from_segregated_backlogs": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ]
+ ],
+ "sb_segregate_chunks": [
+  [
+   "source",
+   "plugins/in_storage_backlog/sb.c"
+  ],
+  [
+   "source",
+   "src/flb_engine.c"
+  ]
+ ],
+ "sched_timer_cb_params_set": [
+  [
+   "header",
+   "include/fluent-bit/flb_scheduler.h"
+  ]
+ ],
+ "schedule_request_now": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "schedule_request_promote": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "set_metric_value": [],
+ "setegid": [
+  [
+   "system",
+   "/usr/include/unistd.h"
+  ]
+ ],
+ "seteuid": [
+  [
+   "system",
+   "/usr/include/unistd.h"
+  ]
+ ],
+ "sigaction": [
+  [
+   "system",
+   "/usr/include/signal.h"
+  ]
+ ],
+ "sscanf": [
+  [
+   "system",
+   "/usr/include/stdio.h"
+  ]
+ ],
+ "storage_contexts_create": [
+  [
+   "source",
+   "src/flb_storage.c"
+  ]
+ ],
+ "strncasecmp": [
+  [
+   "system",
+   "/usr/include/strings.h"
+  ]
+ ],
+ "strptime": [
+  [
+   "system",
+   "/usr/include/time.h"
+  ]
+ ],
+ "strspn": [
+  [
+   "source",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/zephyr/zephyr_platform.c"
+  ],
+  [
+   "system",
+   "/usr/include/string.h"
+  ]
+ ],
+ "task_alloc": [
+  [
+   "source",
+   "src/flb_task.c"
+  ]
+ ],
+ "tasks_start": [
+  [
+   "source",
+   "src/flb_engine_dispatch.c"
+  ]
+ ],
+ "test_run_formatter": [
+  [
+   "source",
+   "src/flb_engine_dispatch.c"
+  ]
+ ],
+ "thrd_join": [
+  [
+   "source",
+   "lib/librdkafka-2.15.0/src/tinycthread.c"
+  ],
+  [
+   "system",
+   "/usr/include/threads.h"
+  ]
+ ],
+ "timer_cb_coro_trampoline": [
+  [
+   "source",
+   "src/flb_scheduler.c"
+  ]
+ ],
+ "uname": [
+  [
+   "system",
+   "/usr/include/x86_64-linux-gnu/sys/utsname.h"
+  ]
+ ],
+ "unpack_cfl_kvlist": [
+  [
+   "header",
+   "lib/cmetrics/include/cmetrics/cmt_variant_utils.h"
+  ],
+  [
+   "header",
+   "lib/cprofiles/include/cprofiles/cprof_variant_utils.h"
+  ],
+  [
+   "header",
+   "lib/ctraces/include/ctraces/ctr_variant_utils.h"
+  ],
+  [
+   "header",
+   "plugins/processor_content_modifier/cm_utils.h"
+  ]
+ ],
+ "update_logs_tag_records_metrics": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "update_logs_tag_records_untracked": [
+  [
+   "source",
+   "src/flb_input_chunk.c"
+  ]
+ ],
+ "void": [
+  [
+   "system",
+   "/usr/include/argp.h"
+  ]
+ ],
+ "weight_cb": []
+}

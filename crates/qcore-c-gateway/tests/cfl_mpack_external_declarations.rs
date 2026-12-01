@@ -44,6 +44,11 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 mod text;
 use text::normalize_newlines;
 
+/// Card W44-CALLEE-NO-CORPUS-BODY's controls (a module of this target, not a
+/// new test binary).
+#[path = "cfl_mpack_external_declarations/w44_callee_no_corpus_body.rs"]
+mod w44_callee_no_corpus_body;
+
 const LIBC_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
 const MPACK_WRITER: &str =
@@ -54,6 +59,8 @@ const SECTION: &str = "// # Card CFL-MPACK-EXTERNAL-DECLARATIONS";
 
 /// The upstream prototypes, as `cfl_*.h` and `mpack.h` spell them at the
 /// audited revisions (the gateway compares each declaration against them).
+// The three `mpack_*_t` enumeration positions are expected withdrawn on
+// Windows (`ENUM_CONTRACTED` branches on cfg!(windows)): llp64-scan: allow
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;
 typedef unsigned int uint32_t;

@@ -347,3 +347,32 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-NO-CORPUS-BODY: `feof`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), read from `/usr/include/stdio.h:856`
+// on the audited host:
+//
+//   extern int feof (FILE *__stream) __THROW __wur __nonnull ((1));
+//
+// `feof` tests the end-of-file indicator of a stream the caller keeps and
+// returns an `int` (C11 7.21.10.2). It USES the stream, `fread`'s statement
+// above: the stream is neither opened nor closed, so a stream (`stream`
+// kind, `fopen` above) handed to it is a use, and a use after its `fclose`
+// is a `use_after_release` candidate (contract specification C04.6 rule 6).
+// Measured site: Monkey's `mk_rconf_read` (`lib/monkey/mk_core/mk_rconf.c:276`).
+//
+// `fgets` (`:658`), called beside it, reads as `resource_return_alias(s,
+// nullable)` but is NOT declared: two pinned native runs record `fgets`
+// executions (`crates/qcore-contract/tests/fixtures/descriptor/`), and the
+// native descriptor binding refuses a contract with a derived result rather
+// than pass it unchecked, so a declaration would leave those runs unbindable.
+// NOT stated: errors or `errno`.
+
+extern fn feof(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

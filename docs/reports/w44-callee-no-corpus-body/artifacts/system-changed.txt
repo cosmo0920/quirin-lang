@@ -1,0 +1,200 @@
+plugins/in_storage_backlog/sb.c cb_sb_init Unknown -> Unknown
+   - 18290 call to uncontracted function `flb_utils_size_to_bytes`
+   - 18292 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   + 18292 unresolved resource identity `ctx`
+src/flb_engine.c flb_engine_start Unknown -> Unknown
+   - 19755 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 19757 indirect memory access is outside the resource projection
+src/flb_engine.c#2 flb_engine_start Unknown -> Unknown
+   - 19755 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 19757 indirect memory access is outside the resource projection
+src/flb_input_chunk.c generate_chunk_name Unknown -> Unknown
+   - 18204 call to uncontracted function `flb_time_get`
+src/flb_input_chunk.c get_input_chunk_record_count Unknown -> Unknown
+   - 18034 call to uncontracted function `flb_mp_count`
+src/flb_input_chunk.c#2 generate_chunk_name Unknown -> Unknown
+   - 18204 call to uncontracted function `flb_time_get`
+src/flb_input_chunk.c#2 get_input_chunk_record_count Unknown -> Unknown
+   - 18034 call to uncontracted function `flb_mp_count`
+src/flb_output.c check_protocol Unknown -> Unknown
+   - 17680 call to uncontracted function `strncasecmp` in branch condition
+src/flb_output.c flb_output_new Unknown -> Unknown
+   - 18269 call to uncontracted function `flb_kv_init`
+   - 18270 call to uncontracted function `flb_kv_init`
+   - 18271 call to uncontracted function `flb_kv_init`
+   - 18272 call to uncontracted function `flb_kv_init`
+   + 18269 unresolved resource identity `instance`
+   + 18270 unresolved resource identity `instance`
+   + 18271 unresolved resource identity `instance`
+   + 18272 unresolved resource identity `instance`
+src/flb_output.c flb_output_set_property Unknown -> Unknown
+   - 18308 call to uncontracted function `prop_key_check` in branch condition
+   - 18311 call to uncontracted function `prop_key_check` in branch condition
+   - 18315 call to uncontracted function `prop_key_check` in branch condition
+   - 18318 call to uncontracted function `prop_key_check` in branch condition
+   - 18319 call to uncontracted function `flb_log_get_level_str`
+   - 18326 call to uncontracted function `prop_key_check` in branch condition
+   - 18327 call to uncontracted function `flb_utils_time_to_seconds`
+   - 18334 call to uncontracted function `prop_key_check` in branch condition
+   - 18337 call to uncontracted function `prop_key_check` in branch condition
+   - 18346 call to uncontracted function `prop_key_check` in branch condition
+   - 18347 indirect memory access is outside the resource projection
+   - 18350 call to uncontracted function `prop_key_check` in branch condition
+   - 18374 call to uncontracted function `strncasecmp` in branch condition
+   - 18384 call to uncontracted function `strncasecmp` in branch condition
+   - 18406 call to uncontracted function `strncasecmp` in branch condition
+   - 18423 call to uncontracted function `prop_key_check` in branch condition
+   - 18424 indirect memory access is outside the resource projection
+   - 18432 call to uncontracted function `prop_key_check` in branch condition
+   - 18433 indirect memory access is outside the resource projection
+   - 18436 call to uncontracted function `prop_key_check` in branch condition
+   - 18437 indirect memory access is outside the resource projection
+   - 18440 call to uncontracted function `prop_key_check` in branch condition
+   - 18444 call to uncontracted function `prop_key_check` in branch condition
+   - 18447 call to uncontracted function `prop_key_check` in branch condition
+   - 18450 call to uncontracted function `prop_key_check` in branch condition
+   - 18453 call to uncontracted function `prop_key_check` in branch condition
+   - 18456 call to uncontracted function `prop_key_check` in branch condition
+   - 18459 call to uncontracted function `prop_key_check` in branch condition
+   - 18462 call to uncontracted function `prop_key_check` in branch condition
+   - 18465 call to uncontracted function `prop_key_check` in branch condition
+   - 18468 call to uncontracted function `prop_key_check` in branch condition
+   - 18471 call to uncontracted function `prop_key_check` in branch condition
+   - 18474 call to uncontracted function `prop_key_check` in branch condition
+   - 18475 indirect memory access is outside the resource projection
+   - 18478 call to uncontracted function `prop_key_check` in branch condition
+   - 18479 indirect memory access is outside the resource projection
+   - 18482 call to uncontracted function `prop_key_check` in branch condition
+   - 18485 call to uncontracted function `prop_key_check` in branch condition
+   - 18488 call to uncontracted function `prop_key_check` in branch condition
+   - 18489 call to uncontracted function `flb_utils_bool` in branch condition
+   - 18495 call to uncontracted function `flb_utils_size_to_bytes`
+   - 18507 call to uncontracted function `prop_key_check` in branch condition
+   + 18311 unresolved resource identity `tmp`
+   + 18315 unresolved resource identity `tmp`
+   + 18318 unresolved resource identity `tmp`
+   + 18326 unresolved resource identity `tmp`
+   + 18346 unresolved resource identity `tmp`
+   + 18374 unresolved resource identity `tmp`
+   + 18384 unresolved resource identity `tmp`
+   + 18406 unresolved resource identity `tmp`
+   + 18423 unresolved resource identity `tmp`
+   + 18432 unresolved resource identity `tmp`
+   + 18436 unresolved resource identity `tmp`
+   + 18440 unresolved resource identity `tmp`
+   + 18474 unresolved resource identity `tmp`
+   + 18478 unresolved resource identity `tmp`
+   + 18488 unresolved resource identity `tmp`
+   + 18507 unresolved resource identity `tmp`
+src/flb_output.c prop_key_check Unknown -> Safe
+   - 18286 call to uncontracted function `strncasecmp` in branch condition
+src/flb_output.c#2 check_protocol Unknown -> Unknown
+   - 17680 call to uncontracted function `strncasecmp` in branch condition
+src/flb_output.c#2 flb_output_new Unknown -> Unknown
+   - 18269 call to uncontracted function `flb_kv_init`
+   - 18270 call to uncontracted function `flb_kv_init`
+   - 18271 call to uncontracted function `flb_kv_init`
+   - 18272 call to uncontracted function `flb_kv_init`
+   + 18269 unresolved resource identity `instance`
+   + 18270 unresolved resource identity `instance`
+   + 18271 unresolved resource identity `instance`
+   + 18272 unresolved resource identity `instance`
+src/flb_output.c#2 flb_output_set_property Unknown -> Unknown
+   - 18308 call to uncontracted function `prop_key_check` in branch condition
+   - 18311 call to uncontracted function `prop_key_check` in branch condition
+   - 18315 call to uncontracted function `prop_key_check` in branch condition
+   - 18318 call to uncontracted function `prop_key_check` in branch condition
+   - 18319 call to uncontracted function `flb_log_get_level_str`
+   - 18326 call to uncontracted function `prop_key_check` in branch condition
+   - 18327 call to uncontracted function `flb_utils_time_to_seconds`
+   - 18334 call to uncontracted function `prop_key_check` in branch condition
+   - 18337 call to uncontracted function `prop_key_check` in branch condition
+   - 18346 call to uncontracted function `prop_key_check` in branch condition
+   - 18347 indirect memory access is outside the resource projection
+   - 18350 call to uncontracted function `prop_key_check` in branch condition
+   - 18374 call to uncontracted function `strncasecmp` in branch condition
+   - 18384 call to uncontracted function `strncasecmp` in branch condition
+   - 18406 call to uncontracted function `strncasecmp` in branch condition
+   - 18423 call to uncontracted function `prop_key_check` in branch condition
+   - 18424 indirect memory access is outside the resource projection
+   - 18432 call to uncontracted function `prop_key_check` in branch condition
+   - 18433 indirect memory access is outside the resource projection
+   - 18436 call to uncontracted function `prop_key_check` in branch condition
+   - 18437 indirect memory access is outside the resource projection
+   - 18440 call to uncontracted function `prop_key_check` in branch condition
+   - 18444 call to uncontracted function `prop_key_check` in branch condition
+   - 18447 call to uncontracted function `prop_key_check` in branch condition
+   - 18450 call to uncontracted function `prop_key_check` in branch condition
+   - 18453 call to uncontracted function `prop_key_check` in branch condition
+   - 18456 call to uncontracted function `prop_key_check` in branch condition
+   - 18459 call to uncontracted function `prop_key_check` in branch condition
+   - 18462 call to uncontracted function `prop_key_check` in branch condition
+   - 18465 call to uncontracted function `prop_key_check` in branch condition
+   - 18468 call to uncontracted function `prop_key_check` in branch condition
+   - 18471 call to uncontracted function `prop_key_check` in branch condition
+   - 18474 call to uncontracted function `prop_key_check` in branch condition
+   - 18475 indirect memory access is outside the resource projection
+   - 18478 call to uncontracted function `prop_key_check` in branch condition
+   - 18479 indirect memory access is outside the resource projection
+   - 18482 call to uncontracted function `prop_key_check` in branch condition
+   - 18485 call to uncontracted function `prop_key_check` in branch condition
+   - 18488 call to uncontracted function `prop_key_check` in branch condition
+   - 18489 call to uncontracted function `flb_utils_bool` in branch condition
+   - 18495 call to uncontracted function `flb_utils_size_to_bytes`
+   - 18507 call to uncontracted function `prop_key_check` in branch condition
+   + 18311 unresolved resource identity `tmp`
+   + 18315 unresolved resource identity `tmp`
+   + 18318 unresolved resource identity `tmp`
+   + 18326 unresolved resource identity `tmp`
+   + 18346 unresolved resource identity `tmp`
+   + 18374 unresolved resource identity `tmp`
+   + 18384 unresolved resource identity `tmp`
+   + 18406 unresolved resource identity `tmp`
+   + 18423 unresolved resource identity `tmp`
+   + 18432 unresolved resource identity `tmp`
+   + 18436 unresolved resource identity `tmp`
+   + 18440 unresolved resource identity `tmp`
+   + 18474 unresolved resource identity `tmp`
+   + 18478 unresolved resource identity `tmp`
+   + 18488 unresolved resource identity `tmp`
+   + 18507 unresolved resource identity `tmp`
+src/flb_output.c#2 prop_key_check Unknown -> Safe
+   - 18286 call to uncontracted function `strncasecmp` in branch condition
+src/flb_scheduler.c backoff_full_jitter Unknown -> Safe
+   - 17796 call to uncontracted function `random_uniform`
+src/flb_scheduler.c flb_sched_request_create Unknown -> Unknown
+   - 17819 call to uncontracted function `backoff_full_jitter`
+src/flb_scheduler.c random_uniform Unknown -> Safe
+   - 17690 call to uncontracted function `flb_random_bytes` in branch condition
+   - 17699 call to uncontracted function `rand`
+src/flb_scheduler.c#2 backoff_full_jitter Unknown -> Safe
+   - 17796 call to uncontracted function `random_uniform`
+src/flb_scheduler.c#2 flb_sched_request_create Unknown -> Unknown
+   - 17819 call to uncontracted function `backoff_full_jitter`
+src/flb_scheduler.c#2 random_uniform Unknown -> Safe
+   - 17690 call to uncontracted function `flb_random_bytes` in branch condition
+   - 17699 call to uncontracted function `rand`
+src/flb_storage.c flb_storage_quarantine_chunk Unknown -> Unknown
+   - 18982 call to uncontracted function `flb_utils_size_to_bytes`
+src/flb_storage.c metrics_append_input Unknown -> Unknown
+   - 18508 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 18508 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18508 use of `tmp` after its object moved or its parent changed (interior-borrow-ended)
+   - 18515 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 18515 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18515 use of `tmp` after its object moved or its parent changed (interior-borrow-ended)
+   - 18567 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 18567 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18567 use of `tmp` after its object moved or its parent changed (interior-borrow-ended)
+src/flb_storage.c#2 flb_storage_quarantine_chunk Unknown -> Unknown
+   - 18982 call to uncontracted function `flb_utils_size_to_bytes`
+src/flb_storage.c#2 metrics_append_input Unknown -> Unknown
+   - 18508 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 18508 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18508 use of `tmp` after its object moved or its parent changed (interior-borrow-ended)
+   - 18515 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 18515 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18515 use of `tmp` after its object moved or its parent changed (interior-borrow-ended)
+   - 18567 call to uncontracted function `flb_utils_bytes_to_human_readable_size`
+   - 18567 use of `name` after its object moved or its parent changed (interior-borrow-ended)
+   - 18567 use of `tmp` after its object moved or its parent changed (interior-borrow-ended)

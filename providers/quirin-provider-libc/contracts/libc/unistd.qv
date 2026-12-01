@@ -379,3 +379,76 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-NO-CORPUS-BODY: five more POSIX calls
+//
+// TRUSTED ASSUMPTIONS (trust boundary 28), read from the audited host's
+// `/usr/include/unistd.h` (`:389`, `:809`, `:517`, `:749`, `:732`):
+//
+//   extern ssize_t pread (int __fd, void *__buf, size_t __nbytes,
+//                         __off_t __offset) __wur ...;   // __off_t is long
+//   extern int isatty (int __fd) __THROW;
+//   extern int chdir (const char *__path) __THROW __nonnull ((1)) __wur;
+//   extern int setegid (__gid_t __gid) __THROW __wur;   // unsigned int
+//   extern int seteuid (__uid_t __uid) __THROW __wur;   // unsigned int
+//
+// * `pread` is `read`'s statement above with an explicit offset (POSIX
+//   pread()): it reads at most `__nbytes` bytes from the open descriptor at
+//   `__offset` into the caller's buffer without moving the file offset. The
+//   descriptor stays open and the buffer is written, not retained; a
+//   tracked descriptor handed to it is a use.
+// * `isatty` tests whether a descriptor refers to a terminal; the
+//   descriptor stays open.
+// * `chdir` reads a path and changes the process's working directory.
+// * `setegid`/`seteuid` set the effective group/user ID from a scalar.
+//
+// None allocates, frees, stores or returns a pointer: `resource_borrowed` on
+// every parameter, `resource_return_none()`. Measured sites (Monkey and its
+// TLS layer): `tls_pread` (`lib/monkey/tls/tls_openssl.c:160`, which `pread`
+// alone blocks), `mk_print`, `mk_utils_set_daemon` and
+// `mk_user_undo_uidgid`. `pread`'s offset is `i64` under LP64, the reading
+// `lseek`'s `offset` takes above. NOT stated: errors, `errno`, short reads,
+// privileges or terminal state.
+
+extern fn pread(fd: i32, buf: ptr<mut, u8>, nbytes: usize, offset: i64) -> isize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(nbytes);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn isatty(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn chdir(path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn setegid(gid: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(gid);
+    ensures normal resource_return_none();
+};
+
+extern fn seteuid(uid: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(uid);
+    ensures normal resource_return_none();
+};
