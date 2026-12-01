@@ -842,7 +842,8 @@ const REWRITE_FILLS: &[(&str, &str)] = &[
 /// The upstream order with the destroy first (rule 11r(8) still poisons a
 /// slot bound before it, `a_slot_bound_before_the_destroy_stays_refused`):
 /// early unwritten returns, the moved member, then the rows' test.
-const REWRITE_UPSTREAM: &str = "int fill(int c, struct item **out) { struct op *rko; struct item *m; int err;
+const REWRITE_UPSTREAM: &str =
+    "int fill(int c, struct item **out) { struct op *rko; struct item *m; int err;
  if (c) return -1;
  rko = c_op_req(1);
  if (!rko) return -2;
@@ -912,16 +913,92 @@ fn rewrite_reading(fill: &str) -> &'static str {
     "none"
 }
 
-/// Every fixture's reading at the base: nothing is published, whatever the
-/// first store and the test (rule 85 reads only a whole-condition slot test,
-/// and the one `return` joins the edges).
+/// CHANGE PIN (the rows' test). The slot ends with exactly one owned object
+/// or null on every path: mode (b) is published.
+#[test]
+fn a_slot_tested_with_a_scalar_then_restored_delivers_into_a_known_null_slot() {
+    if !clang_available() {
+        return;
+    }
+    for name in ["nullable-slot-and-scalar", "nonnull-slot-and-scalar"] {
+        let fill = REWRITE_FILLS.iter().find(|(n, _)| *n == name).unwrap().1;
+        assert_eq!(rewrite_reading(fill), "null-only", "{name}");
+    }
+    assert_eq!(rewrite_reading(REWRITE_UPSTREAM), "null-only", "upstream");
+}
+
+/// CHANGE PIN. The scalar part omitted (`if (!*out)`, rule 85's own branch):
+/// the same reading, once the final `return` is taken on each edge.
+#[test]
+fn the_scalar_part_omitted_reads_the_same() {
+    if !clang_available() {
+        return;
+    }
+    let fill = REWRITE_FILLS[1].1;
+    assert_eq!(rewrite_reading(fill), "null-only");
+}
+
+/// The near misses publish nothing: the re-store when the slot is non-null
+/// (it overwrites the live first object), a test of another slot, an
+/// unguarded re-store, a borrowed first value, a first object released before
+/// the test. Never accused: every caller keeps the uncontracted call.
+#[test]
+fn every_restore_over_a_live_or_unknown_object_publishes_nothing() {
+    if !clang_available() {
+        return;
+    }
+    for name in [
+        "nullable-nonnull-and-scalar",
+        "nullable-other-and-scalar",
+        "nonnull-scalar-only",
+        "borrowed-slot-and-scalar",
+        "released-slot-and-scalar",
+    ] {
+        let fill = REWRITE_FILLS.iter().find(|(n, _)| *n == name).unwrap().1;
+        assert_eq!(rewrite_reading(fill), "none", "{name}");
+    }
+}
+
+/// The callee's own row keeps rule 74l (2)'s refusal: the reported run reads
+/// its conditions as before, and is never accused.
+#[test]
+fn the_restoring_callees_own_row_keeps_its_refusal() {
+    if !clang_available() {
+        return;
+    }
+    for fill in [REWRITE_FILLS[0].1, REWRITE_UPSTREAM] {
+        let (status, found) = kinds(fill, "fill");
+        assert!(status == AnalysisStatus::Unknown, "{status:?} {found:?}");
+    }
+    for (name, fill) in REWRITE_FILLS {
+        let (status, found) = kinds(fill, "fill");
+        assert!(
+            status != AnalysisStatus::Unsafe,
+            "{name}: {status:?} {found:?}"
+        );
+    }
+}
+
+/// Every fixture reads the mode its `REWRITE_VECTORS` row states (the
+/// Rust vectors and `QCore.OutSlotRewriteAfterOwnTest.rewriteVectors` list
+/// them in this order).
 #[test]
 fn every_rewrite_fixture_reads_its_vector() {
     if !clang_available() {
         return;
     }
-    for (name, fill) in REWRITE_FILLS {
-        assert_eq!(rewrite_reading(fill), "none", "{name}");
+    const EXPECTED: &[&str] = &[
+        "null-only",
+        "null-only",
+        "null-only",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+    ];
+    assert_eq!(REWRITE_FILLS.len(), EXPECTED.len());
+    for ((name, fill), expected) in REWRITE_FILLS.iter().zip(EXPECTED) {
+        assert_eq!(rewrite_reading(fill), *expected, "{name}");
     }
-    assert_eq!(rewrite_reading(REWRITE_UPSTREAM), "none", "upstream");
 }

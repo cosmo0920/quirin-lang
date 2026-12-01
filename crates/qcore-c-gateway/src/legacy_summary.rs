@@ -2221,7 +2221,7 @@ pub(crate) mod relational_forwarding;
 // Card OUT-SLOT-CONDITIONAL-DELIVERY (gateway rule 85): the keep-or-deliver
 // summary of an in-out slot.
 #[path = "legacy_keep_or_deliver_summary.rs"]
-mod keep_or_deliver;
+pub(crate) mod keep_or_deliver;
 
 #[cfg(test)]
 #[path = "../tests/unit/legacy_summary.rs"]

@@ -443,6 +443,9 @@ pub(crate) mod keep_or_deliver;
 // Card OUT-SLOT-MEMBER-THEN-FRESH (gateway rule 96).
 #[path = "legacy_member_move_out.rs"]
 pub(crate) mod member_move_out;
+// Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l amended).
+#[path = "legacy_out_slot_rewrite.rs"]
+mod out_slot_rewrite;
 #[path = "legacy_owned_out_member.rs"]
 mod owned_out_member_route;
 // Card MEMBER-EFFECT-STORES (rule 38k): the hand-off store's parser half and
@@ -4401,6 +4404,8 @@ fn build_function_cfg_unscoped(
                 function: function.to_owned(),
                 line: failure_line.max(line),
             })?;
+    // Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l): validation builds only.
+    out_slot_rewrite::split_tail(function, &mut statements);
     // JUMPED-SHADOW-FORMAL-READINGS hook (rule 86): the guard at the entry.
     if let Some(description) = parser.shadow_refusal(shadow_reading) {
         statements.insert(

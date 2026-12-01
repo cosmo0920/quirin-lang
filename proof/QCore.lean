@@ -386,6 +386,7 @@ import QCore.OutParameterScalarFramePremise
 import QCore.OutSlotCallWrite
 import QCore.OutSlotCallWriteFresh
 import QCore.OutSlotKeepOrDeliver
+import QCore.OutSlotRewriteAfterOwnTest
 import QCore.OuterContract
 import QCore.OuterListCandidates
 import QCore.OwnedFieldCopyReach
