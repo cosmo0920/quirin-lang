@@ -1217,7 +1217,7 @@ bounds contracts support a **two-level surface** (`crates/qcore-contract/src/der
 | `quant deref #B;` | `quant null-deref #B;` + `quant checks B, Idx #i: #i == 0;` + `quant live #B;` |
 | `quant null-deref #B;` | Existence `(a)` alone (`quant null-deref #B;`) |
 | `quant checks B, Idx #i: P;` | Extent `(b)` alone (`G05c`) |
-| `quant live #B;` | Liveness `(c)` alone (checked against `resource_owned(B, nonnull)` on audit routes) |
+| `quant live #B;` | Liveness `(c)` alone, unconditional: NULL names no identity and fails it (checked against `resource_owned(B, nonnull)` on audit routes; a `nullable` owner, whose NULL branch owes no live resource under contract §C04.2, does not back it) |
 
 Before any analysis consumer inspects a declaration, the `bounds_contract_v1`
 loader elaborates every `quant deref #B;` shorthand into its three canonical

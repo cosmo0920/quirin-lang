@@ -123,7 +123,9 @@ fn the_shorthand_and_its_decomposition_give_identical_null_rows() {
 /// properties"): a nullable owner stating the liveness part. Callers pass
 /// NULL and a live object; the callees dereference on the non-NULL branch
 /// (`guarded`), on every path (`raw`) and on the NULL branch
-/// (`null_branch`).
+/// (`null_branch`). The probe (`ea6962bf3`) pinned these rows with the gate
+/// admitting the declaration; the gate now refuses it, and the rows show that
+/// no route read the part either way.
 const NULLABLE_OWNER: &str = "\
 struct S { int a; };
 int raw(struct S *s);
@@ -190,7 +192,19 @@ fn verdicts(rows: &[NullFunctionRow]) -> Vec<(String, &'static str)> {
 }
 
 #[test]
-fn probe_a_liveness_part_over_a_nullable_owner_moves_no_null_row() {
+fn a_liveness_part_over_a_nullable_owner_moves_no_null_row_and_is_refused() {
+    // The gate refuses the declaration set (it ran Clang-free).
+    let custody = nullable_owner_custody();
+    let error = qcore_contract::deref_parts::check_live_backing(
+        &load_bounds_contract_sources(&BTreeMap::from([(
+            "live.qv".to_owned(),
+            three_declarations("    requires bounds_contract_v1;\n    quant live #s;"),
+        )]))
+        .expect("loads"),
+        &custody,
+    )
+    .expect_err("a nullable owner does not back the liveness part");
+    assert!(error.contains("quant-live-nullable-owner"), "{error}");
     if !clang_available() {
         return;
     }

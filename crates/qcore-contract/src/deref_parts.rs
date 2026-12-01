@@ -43,7 +43,8 @@
 //! liveness part never reaches custody through this module. An audit route
 //! admits a declaration stating it only where the function's own resource v1
 //! declaration already puts the identity at an `Owned` position (the caller
-//! must retain a known live resource across the call), and refuses the route
+//! must retain a known live resource across the call) that is non-NULL (card
+//! QUANT-LIVE-NULLABLE-OWNER: liveness is unconditional), and refuses the route
 //! otherwise ([`check_live_backing`]): a stated part no consumer checks is
 //! never silently dropped.
 //!
@@ -348,14 +349,17 @@ pub fn canonical_digests(contracts: &BoundsContracts) -> BTreeMap<String, String
 }
 
 /// Admit every liveness part only where custody's own resource v1 declaration
-/// of the function states it: the parameter's resource mode is `Owned` (the
-/// caller must retain a known live resource across the call) in a declaration
-/// in force with the same arity. Returns one line per backed part.
+/// of the function states it: the parameter's resource mode is non-NULL
+/// `Owned` (the caller must retain a known live resource across the call) in
+/// a declaration in force with the same arity. Returns one line per backed
+/// part.
 ///
 /// # Errors
 ///
 /// `quant-live-unbacked` (no resource v1 declaration in force, or a different
-/// arity) and `quant-live-contradicts-custody` (another mode): the route is
+/// arity), `quant-live-nullable-owner` (a nullable owner: card
+/// QUANT-LIVE-NULLABLE-OWNER) and `quant-live-contradicts-custody` (another
+/// mode): the route is
 /// refused, total-or-reject, so a stated part no consumer checks never passes
 /// silently.
 pub fn check_live_backing(
@@ -386,9 +390,19 @@ pub fn check_live_backing(
                 ));
             }
             match custody.parameters[index] {
-                ResourceParameterMode::Owned { .. } => backed.push(format!(
-                    "{name}: quant live #{parameter} backed by resource_owned at position {index}"
+                ResourceParameterMode::Owned { nullable: false } => backed.push(format!(
+                    "{name}: quant live #{parameter} backed by resource_owned(nonnull) at position {index}"
                 )),
+                // Card QUANT-LIVE-NULLABLE-OWNER (C09.3, §L07.4, C04.2): the
+                // part is unconditional liveness, which NULL fails, while a
+                // nullable owner's NULL branch owes no live resource; the
+                // position does not back it (`QCore.QuantLiveNullableOwner`,
+                // `backs_iff_admission_entails_liveness`).
+                ResourceParameterMode::Owned { nullable: true } => {
+                    return Err(format!(
+                        "quant-live-nullable-owner: `{name}` states `quant live #{parameter}`, but its resource v1 declaration gives position {index} resource_owned({parameter}, nullable): liveness is unconditional and NULL fails it, while the NULL branch of a nullable owner owes no live resource (C04.2); state resource_owned({parameter}, nonnull) or drop the part"
+                    ));
+                }
                 ref other => {
                     return Err(format!(
                         "quant-live-contradicts-custody: `{name}` states `quant live #{parameter}`, but its resource v1 declaration gives position {index} the mode {other:?}, not resource_owned"

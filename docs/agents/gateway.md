@@ -9359,14 +9359,21 @@ that only when every arriving edge has it.
     removes the existence and liveness parts), the null property the
     existence part, and custody none (resource v1 refuses both new forms).
     An audit route admits a liveness part only where the function's resource
-    v1 declaration in force puts `B` at a `resource_owned` position, and
-    refuses the route otherwise (`quant-live-unbacked`,
-    `quant-live-contradicts-custody`). The pin stays over the text as written;
+    v1 declaration in force puts `B` at a `resource_owned(B, nonnull)`
+    position, and refuses the route otherwise (`quant-live-unbacked`,
+    `quant-live-contradicts-custody`). Card QUANT-LIVE-NULLABLE-OWNER (ATS2
+    review 2026-12-01, §3): the part is unconditional liveness, which NULL
+    fails, so a `resource_owned(B, nullable)` position, whose NULL branch owes
+    no live resource (C04.2), does not back it and refuses the route
+    (`quant-live-nullable-owner`); the guarded reading (live on the non-NULL
+    branch) is what the nullable owner already gives and no clause restates
+    it (`QCore.QuantLiveNullableOwner`,
+    `backs_iff_admission_entails_liveness`). The pin stays over the text as written;
     `canonical_sha256` says when two texts mean the same, published in the
     bounds selection record only when some declaration states a liveness
     part. `quant null-deref #B;` keeps its meaning (existence alone). **Do
     not** let a consumer read a shorthand, read a liveness part custody's own
-    declaration does not state, or use the derived `checks(B, #i == 0) ⊢
+    declaration does not state, back one with a nullable owner, or use the derived `checks(B, #i == 0) ⊢
     null-deref(B)` to discharge a NULL obligation (that is the registered
     `NULL-DEREF-FROM-INDEX-ZERO-BOUNDS`). `QCore.DerefDecomposition`
     (`elaboration_preserves_meaning`,
