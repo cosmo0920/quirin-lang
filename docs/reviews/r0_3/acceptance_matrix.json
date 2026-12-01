@@ -195,7 +195,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1167
+  "named_followups": 1166
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6924,11 +6924,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r111 (base main 617e02122; USER DECISION 2026-11-29 \"launch the top prioritized four cards\" (W44-CALLEE-NO-CORPUS-BODY chosen), 2026-11-30 \"land it as r110 and clean up its branches after\" and 2026-12-01 \"(2), don't block on the hotfix\", which renumbered it r111 behind r109 and the hotfix). Contents: W44-CALLEE-NO-CORPUS-BODY 83f77026c (base 0da0e95c9, integrate/r101), a contracts-only card. Re-count: the matrix entry W44-CORPUS-CALLEE-SUMMARIES (950 leaves / 217 callees) was stale; at base, 150 uncontracted callees with no body in any analysed unit (395 leaves) on opt-in current and 119 (473 leaves) on fluent-bit-system, blocking 15 and 18 rows alone; none of the entry's CFL or mpack names blocks a row. The card declares 22 callees from their bodies: 13 libc calls in quirin-provider-libc and 9 Fluent Bit helpers in quirin-provider-fluent-bit, with the provider lock diff in the same commit; every other ranked callee is refused with its reason or owned elsewhere. No analyser, gateway or Lean code change, so no rule and no Lean parity is due. Merge: only the generated report index conflicted, regenerated; the card's test changes read contract files only, not pinned Fluent Bit text, and the tightened llp64_fixture_scan finds no hazard in them. Amendments applied with --profiles-base origin/main. Full landing gate on affe4698e (raw record private/integrate-r111/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 777 summaries, 10628 passed, 0 failed, 24 ignored; fmt, Clippy, both reevaluation examples and Python (835 tests) exit 0; the provider gate was selected (providers/ changed) and package build, verify-all, verify, provider tests, provider fmt and provider Clippy all exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 558 audits (private/integrate-r111/lean.log). Measurement is the card's own (base 0da0e95c9 vs tip 09e970543, each from its own git archive tree and release binary): opt-in current 1,223 -> 1,227 Safe (the four predicted rows), fluent-bit-system 126 -> 132 Safe (the four predicted rows and, unpredicted, backoff_full_jitter in both units, whose only leaf was a call to the newly Safe random_uniform); no other status moves, no Safe row is lost and no Unsafe is added; every move rests on a new declaration, named per row in the report. The card measured on a base without r102 to r110; the combination is covered by this gate, not by a joint measurement. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
-  "workspace_tests": 10628,
+  "note": "Landing integrate/r112 (base main f7d1e636b; USER DECISION 2026-11-29 \"launch the top prioritized four cards\" (FB-LEDGER-ROUTE-WIRING chosen), 2026-11-30 \"land it as r111 and clean up its branch after\" and 2026-12-01 \"(2), don't block on the hotfix\", which renumbered it r112). Contents: FB-LEDGER-ROUTE-WIRING 0780fa6fe (base 0da0e95c9 with r102 dcc3dbd8d and r103 84780ab6a merged on the card branch), the follow-up FB-BACKLOG-ACCOUNTING registered. Rule 92 amended in place: the current route reports rule 92's ledger reading opt-in (QCORE_LEDGER_PROPERTY), per declared site configuration of the profile's ledgers.json, Safe exactly for a certified reading under the premises the row carries and Unknown with the exact refusal otherwise, beside and never inside the custody rows; with the property off no ledger file is written and the custody report is byte-identical. Merge: typed_source.rs keeps r109's region module (the card's side predates it); rule 92's summary keeps the card's route-reporting clause and r109's region-import sentence, both amendment paragraphs merged cleanly; generated rule router and report index regenerated. ledger_route.rs's pinned readings of Fluent Bit 046accf6 text (sb_remove_chunk.c, mem_buf_limit_bodies.c) go through read_pinned, which analyses primary and body under the recorded target (tests/fixtures/fb_046accf6/TARGET), as r110 does for ledger_transition's pinned readers; the tightened llp64_fixture_scan flagged both as pinned-target hazards, which would have failed under the MSVC host target. The first landing gate (private/integrate-r112/gate-run1) failed Clippy on that merge fix (the shared memory_model.rs loaded twice as a module, duplicate_mod); ledger_route's tests now reuse ledger_transition's under_fb_046accf6_target (pub(crate) with its test module), and the gate was rerun in full. No pinned-target or line-pin hazard remains in crates/qcore-c-gateway/tests. Amendments applied with --profiles-base origin/main. Full landing gate on 8c600cf99 (raw record private/integrate-r112/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 777 summaries, 10637 passed, 0 failed, 24 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 559 audits (private/integrate-r112/lean.log). The gate scope did not select the provider gate; provider_tests 188 (1 ignored) is carried from the integrate/r111 landing gate. Python (835 tests) exit 1 only on the stale matrix Lean-audit count (558 against 559 from the card's Lean module) and the stale named_followups dimension (1166 against 1167), cleared by regenerating from this record; the rerun after the records commit exits 0. Measurement is the card's own (base 0da0e95c9 vs tip 381c4cef8, property off and on, each from its own git archive tree and release binary): opt-in current 1,223/2/3,572/7 and fluent-bit-system 126/0/318/4 unchanged, no status move and no changed leaf, as predicted; ledger rows, the new output: fluent-bit-system 10 site configurations, 10 Safe; opt-in current 10, 8 Safe and 2 Unknown. The card measured on a base without r104 to r111; the combination is covered by this gate, not by a joint measurement. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
+  "workspace_tests": 10637,
   "provider_tests": 188,
   "python_evidence_validator_tests": 835,
-  "lean_audits": 558,
+  "lean_audits": 559,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7152,6 +7152,7 @@
    "AuditLaterDeclarator.lean",
    "AuditLayoutExtents.lean",
    "AuditLedgerLoop.lean",
+   "AuditLedgerRoute.lean",
    "AuditLexicalClosureNestedAssignment.lean",
    "AuditLibcCallbackPremise.lean",
    "AuditLibcReadingPremises.lean",
@@ -7493,9 +7494,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate: every step exits 0; provider gate selected and every provider step exits 0",
+  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r111 landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/w44-callee-no-corpus-body/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/fb-ledger-route-wiring/integration/gate.json)"
  },
  "named_followups": [
   {
