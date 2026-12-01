@@ -250,23 +250,10 @@ fn unit(source: &str) -> C11TranslationUnit<'_> {
 /// Fluent Bit `046accf6` text is analysed under its recorded target
 /// (`tests/fixtures/fb_046accf6/TARGET`) on every host, as
 /// `ledger_transition`'s pinned readers are; under the MSVC host target Clang
-/// declares an implicit `size_t` of its own and the unit differs.
-#[path = "../support/memory_model.rs"]
-mod memory_model;
-
-fn under_fb_046accf6_target(mut unit: C11TranslationUnit<'_>) -> C11TranslationUnit<'_> {
-    use crate::c_frontend_identity::{CDataModel, CTargetTriple};
-    use crate::legacy_c::{CFrontendFlag, CPreprocessorOption};
-    let record = memory_model::recorded_target(memory_model::FB_046ACCF6_TARGET)
-        .unwrap_or_else(|reason| panic!("{reason}"));
-    let triple = CTargetTriple::parse(record).unwrap_or_else(|reason| panic!("{reason}"));
-    assert_eq!(triple.data_model(), Some(CDataModel::Lp64), "FB_SIZE_T");
-    unit.preprocessor_options
-        .push(CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(
-            triple,
-        )));
-    unit
-}
+/// declares an implicit `size_t` of its own and the unit differs. The helper
+/// is `ledger_transition`'s one copy: the shared fragment may be loaded as a
+/// module only once per crate.
+use crate::ledger_transition::tests::under_fb_046accf6_target;
 
 /// [`read_with`] over the pinned text, primary and body both under the
 /// recorded target.

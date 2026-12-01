@@ -73,7 +73,7 @@ const SIZE_T: &str = memory_model::Model::HOST.size_type();
 /// MSVC target declares an implicit `size_t` of its own) it is a different
 /// unit. The gateway admits the explicit target only when LP64, and Clang
 /// must accept it, or the import fails: never a fallback to the host's.
-fn under_fb_046accf6_target(mut unit: C11TranslationUnit<'_>) -> C11TranslationUnit<'_> {
+pub(crate) fn under_fb_046accf6_target(mut unit: C11TranslationUnit<'_>) -> C11TranslationUnit<'_> {
     use crate::c_frontend_identity::{CDataModel, CTargetTriple};
     use crate::legacy_c::{CFrontendFlag, CPreprocessorOption};
     let record = memory_model::recorded_target(memory_model::FB_046ACCF6_TARGET)

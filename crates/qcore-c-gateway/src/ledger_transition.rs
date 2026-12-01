@@ -561,4 +561,4 @@ pub fn check_ledger_transitions(
 
 #[cfg(test)]
 #[path = "../tests/unit/ledger_transition.rs"]
-mod tests;
+pub(crate) mod tests;
