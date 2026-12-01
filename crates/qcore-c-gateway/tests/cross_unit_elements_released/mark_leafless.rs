@@ -90,8 +90,15 @@ const JOINED: [(&str, &str); 2] = [
 const EXIT_WITHHELD: &str =
     "exit withholds a possibly-live obligation whose effect is unresolved and unreported";
 const RETAINED_EDGE: &str = "loop exit edge retained: a modeled value cannot remove it";
-const REASON: &str = "the identity acquired at line 21 may be live at this exit under a modelled \
-                      effect's mark, and no refusal explains the mark (mark-without-refusal)";
+/// The reason for `x`, acquired on the body's first line (card
+/// MEMORY-MODEL-COMPAT-LAYER: the line is computed, not written).
+fn reason() -> String {
+    format!(
+        "the identity acquired at line {} may be live at this exit under a modelled \
+         effect's mark, and no refusal explains the mark (mark-without-refusal)",
+        body_line(0)
+    )
+}
 
 type Row = (AnalysisStatus, usize, Vec<String>);
 
@@ -151,8 +158,8 @@ fn both_orders_of_a_leafless_mark_decide_the_same() {
     check(
         &RETAINED,
         [
-            expect(AnalysisStatus::Unknown, 0, &[REASON, RETAINED_EDGE]),
-            expect(AnalysisStatus::Unknown, 0, &[REASON, RETAINED_EDGE]),
+            expect(AnalysisStatus::Unknown, 0, &[&reason(), RETAINED_EDGE]),
+            expect(AnalysisStatus::Unknown, 0, &[&reason(), RETAINED_EDGE]),
         ],
     );
     // Card FORGET-PUBLISHED-STALE-MARK: the forget marks every may-published

@@ -35,86 +35,10 @@ const UNSEQUENCED: &str = "unsequenced call/read operands require an explicit or
 
 const BODIES: &str = include_str!("../fixtures/fb_046accf6/mem_buf_limit_bodies.c");
 
-/// What the pinned bodies name, with the pinned headers' types (`size_t`,
-/// `ssize_t` and `off_t` as Clang's predefined types so the unit reads the
-/// same on LLP64); FB-MBL-PINNED-BODIES' prelude.
-const PRELUDE: &str = "\
-typedef __SIZE_TYPE__ size_t;
-typedef __PTRDIFF_TYPE__ ssize_t;
-typedef __PTRDIFF_TYPE__ off_t;
-typedef unsigned long long uint64_t;
-struct cio_chunk;
-struct cmt_counter;
-struct flb_metrics;
-struct flb_sp;
-struct flb_chunk_trace;
-struct cio_ctx { size_t total_chunks_up; size_t max_chunks_up; };
-struct flb_config { int is_running; int is_ingestion_active; int is_shutting_down; void *stream_processor_ctx; };
-struct flb_storage_input { int type; struct cio_ctx *cio; };
-struct flb_input_plugin { char *name; };
-struct flb_input_instance {
-    int flags; int log_level; int log_suppress_interval; char *tag; int tag_len; char *name;
-    int routable; int storage_type; size_t mem_chunks_size; size_t mem_buf_limit;
-    int mem_buf_status; int storage_buf_status; int rate_gate_status;
-    void *storage; struct flb_input_plugin *p; struct flb_config *config;
-    struct flb_metrics *metrics; struct cmt_counter *cmt_records; struct cmt_counter *cmt_bytes;
-    struct cmt_counter *cmt_memrb_dropped_chunks; struct cmt_counter *cmt_memrb_dropped_bytes;
-};
-struct flb_input_chunk {
-    int event_type; int total_records; int added_records; off_t stream_off;
-    struct flb_chunk_trace *trace; struct cio_chunk *chunk;
-};
-size_t flb_input_chunk_total_size(struct flb_input_instance *in);
-int flb_input_chunk_is_mem_overlimit(struct flb_input_instance *i);
-int flb_input_chunk_is_storage_overlimit(struct flb_input_instance *i);
-void flb_input_rate_gate_maybe_resume(struct flb_input_instance *ins);
-int flb_input_rate_gate_protect(struct flb_input_instance *ins);
-int flb_input_resume(struct flb_input_instance *ins);
-int flb_input_pause(struct flb_input_instance *ins);
-int flb_log_check(int l);
-void flb_log_print(int type, const char *file, int line, const char *fmt, ...);
-const char *flb_input_name(struct flb_input_instance *ins);
-int flb_log_check_level(int level_set, int msg_level);
-int flb_log_suppress_check(int log_suppress_interval, const char *fmt, ...);
-int memrb_input_chunk_release_space(struct flb_input_instance *ins, size_t required_space,
-                                    size_t *dropped_chunks, size_t *dropped_bytes);
-uint64_t cfl_time_now();
-int cmt_counter_add(struct cmt_counter *counter, uint64_t timestamp, double val,
-                    int labels_count, char **label_vals);
-int flb_input_paused(struct flb_input_instance *i);
-void *memchr(const void *s, int c, size_t n);
-size_t strnlen(const char *string, size_t maxlen);
-size_t strlen(const char *s);
-struct flb_input_chunk *input_chunk_get(struct flb_input_instance *in, int event_type,
-                                        const char *tag, int tag_len, size_t chunk_size,
-                                        int *set_down);
-ssize_t flb_input_chunk_get_size(struct flb_input_chunk *ic);
-int flb_input_chunk_is_up(struct flb_input_chunk *ic);
-int cio_chunk_up_force(struct cio_chunk *ch);
-ssize_t flb_input_chunk_get_real_size(struct flb_input_chunk *ic);
-int flb_mp_count_log_records(const void *data, size_t bytes);
-void flb_chunk_trace_do_input(struct flb_input_chunk *trace);
-void update_logs_tag_records_metrics(struct flb_input_instance *in, uint64_t ts, size_t records,
-                                     const char *tag, size_t tag_len);
-void flb_input_rate_update(struct flb_input_instance *ins, uint64_t timestamp, size_t records,
-                           size_t bytes);
-int flb_metrics_sum(int id, size_t val, struct flb_metrics *metrics);
-void flb_filter_do(struct flb_input_chunk *ic, const void *data, size_t bytes, void **out_data,
-                   size_t *out_bytes, const char *tag, int tag_len, struct flb_config *config);
-int flb_input_chunk_write(void *data, const char *buf, size_t len);
-void flb_free(void *ptr);
-int cio_chunk_tx_rollback(struct cio_chunk *ch);
-int cio_chunk_down(struct cio_chunk *ch);
-ssize_t cio_chunk_get_content_size(struct cio_chunk *ch);
-int cio_chunk_lock(struct cio_chunk *ch);
-int flb_input_chunk_destroy(struct flb_input_chunk *ic, int del);
-int cio_chunk_get_content(struct cio_chunk *ch, char **buf, size_t *size);
-int flb_sp_do(struct flb_sp *sp, struct flb_input_instance *in, const char *tag, int tag_len,
-              const char *buf_data, size_t buf_size);
-int cio_chunk_is_up(struct cio_chunk *ch);
-void flb_input_chunk_update_output_instances(struct flb_input_chunk *ic, ssize_t chunk_size);
-int flb_chunk_trace_pre_output(struct flb_chunk_trace *trace);
-";
+// What the pinned bodies name: FB-MBL-PINNED-BODIES' prelude, one copy
+// (card MEMORY-MODEL-COMPAT-LAYER), its model-dependent typedefs from the
+// shared memory-model fragment.
+use super::mem_buf_limit::pinned::PRELUDE;
 
 /// The callees `set_limits` and `protect` name.
 const PINNED_CALLS: &[&str] = &[
@@ -141,8 +65,8 @@ const PINNED_RECORDS: &[&str] = &[
 
 fn pinned_signature(function: &str) -> (&'static str, &'static [&'static str]) {
     match function {
-        "flb_input_chunk_set_limits" => (SIZE_T, &["struct flb_input_instance *"]),
-        "flb_input_chunk_protect" => ("int", &["struct flb_input_instance *", SIZE_T]),
+        "flb_input_chunk_set_limits" => (FB_SIZE_T, &["struct flb_input_instance *"]),
+        "flb_input_chunk_protect" => ("int", &["struct flb_input_instance *", FB_SIZE_T]),
         other => panic!("no pinned body {other}"),
     }
 }
@@ -152,10 +76,10 @@ fn import_pinned_at_base(function: &str) -> Result<SourceSummary, String> {
     let (result, types) = pinned_signature(function);
     let source = format!("{PRELUDE}{BODIES}");
     let results = import_source_functions_admitting(
-        &C11TranslationUnit {
+        &under_fb_046accf6_target(C11TranslationUnit {
             source: &source,
             ..Default::default()
-        },
+        }),
         "046accf6",
         &[function],
         &SourceImportProfile {
@@ -268,6 +192,12 @@ fn unit(source: &str) -> C11TranslationUnit<'_> {
         source,
         ..Default::default()
     }
+}
+
+/// A unit of the pinned bodies, or of a getter beside them, under the pinned
+/// text's recorded target (card MEMORY-MODEL-COMPAT-LAYER).
+fn pinned_unit(source: &str) -> C11TranslationUnit<'_> {
+    under_fb_046accf6_target(unit(source))
 }
 
 fn first(results: Vec<SourceResult>) -> Result<SourceSummary, String> {
@@ -453,11 +383,14 @@ fn rule_92_reads_the_storage_backlog_sites_whole() {
 fn import_pinned_ordered(function: &str, bodies: &[&str]) -> Result<SourceSummary, String> {
     let (result, types) = pinned_signature(function);
     let source = format!("{PRELUDE}{BODIES}");
-    let body_units = bodies.iter().map(|body| unit(body)).collect::<Vec<_>>();
+    let body_units = bodies
+        .iter()
+        .map(|body| pinned_unit(body))
+        .collect::<Vec<_>>();
     let body_refs = body_units.iter().collect::<Vec<_>>();
     first(
         import_ledger_functions(
-            &unit(&source),
+            &pinned_unit(&source),
             "046accf6",
             &[function],
             &SourceImportProfile {
@@ -535,10 +468,10 @@ fn import_set_limits_budgeted(source: &str, paths: usize) -> Result<SourceSummar
     let function = "flb_input_chunk_set_limits";
     let (result, types) = pinned_signature(function);
     let source = format!("{PRELUDE}{source}");
-    let input_name = unit(INPUT_NAME);
+    let input_name = pinned_unit(INPUT_NAME);
     first(
         import_ledger_functions_budgeted(
-            &unit(&source),
+            &pinned_unit(&source),
             "046accf6",
             &[function],
             &SourceImportProfile {

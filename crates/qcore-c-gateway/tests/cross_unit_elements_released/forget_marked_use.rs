@@ -37,8 +37,8 @@
 
 use super::*;
 
-/// Each shape: its name and its program. `x` is acquired at line 21 of the
-/// prepared unit (the prelude's last line is 20).
+/// Each shape: its name and its program. `x` is acquired on the body's first
+/// line, `body_line(0)` of the prepared unit.
 const SHAPES: &[(&str, &str)] = &[
     // The registered instance: published on both arms (the must set holds
     // it), used through a `Borrowed` actual after the drain.
@@ -182,7 +182,8 @@ fn analysed(body: &str) -> Row {
     (status, leaks, leaves)
 }
 
-/// The refusal of the borrowed actual `place` after the drain at `line`.
+/// The refusal of the borrowed actual `place` after the drain at `line`
+/// (`body_line(k)` for the drain on the body's `k`-th line).
 fn refused(place: &str, line: usize) -> String {
     format!(
         "borrowed actual `{place}` of `q_use` may denote an object the ElementsReleased clause \
@@ -197,29 +198,33 @@ fn expected(shape: &str) -> (AnalysisStatus, usize, Vec<String>) {
     let alias = |name: &str| format!("UnknownAlias {{ variable: \"{name}\" }}");
     let (status, leaks, leaves): (AnalysisStatus, usize, Vec<String>) = match shape {
         // Base: Safe.
-        "BOTH_ARMS_USE_AFTER" => (Unknown, 0, vec![refused("x", 24)]),
+        "BOTH_ARMS_USE_AFTER" => (Unknown, 0, vec![refused("x", body_line(3))]),
         // Base: Safe.
-        "STRAIGHT_USE_AFTER" => (Unknown, 0, vec![refused("x", 22)]),
+        "STRAIGHT_USE_AFTER" => (Unknown, 0, vec![refused("x", body_line(1))]),
         "MEMBER_READ" => (Unknown, 0, vec![alias("x")]),
         "MEMBER_STORE" => (Unknown, 0, vec![alias("x")]),
         // Base: the `UnknownAlias` alone.
-        "MEMBER_ACTUAL" => (Unknown, 0, vec![alias("x"), refused("x->payload", 22)]),
+        "MEMBER_ACTUAL" => (
+            Unknown,
+            0,
+            vec![alias("x"), refused("x->payload", body_line(1))],
+        ),
         "ADDRESS_ACTUAL" => (Unknown, 0, vec![alias("x")]),
-        "CONSUMED_ACTUAL" => (Unsafe, 0, vec![CUSTODY_CONFLICT.into()]),
-        "RELEASED_ACTUAL" => (Unsafe, 0, vec![RELEASE_AFTER_ESCAPE.into()]),
+        "CONSUMED_ACTUAL" => (Unsafe, 0, vec![custody_conflict()]),
+        "RELEASED_ACTUAL" => (Unsafe, 0, vec![release_after_escape()]),
         // Base: Safe.
-        "ALIAS_USE" => (Unknown, 0, vec![refused("y", 22)]),
-        "RETURNED" => (Unsafe, 0, vec![CUSTODY_CONFLICT.into()]),
+        "ALIAS_USE" => (Unknown, 0, vec![refused("y", body_line(1))]),
+        "RETURNED" => (Unsafe, 0, vec![custody_conflict()]),
         "REACQUIRED" => (Safe, 0, vec![]),
         "LOOP_FRESH_GENERATION" => (Safe, 0, vec![]),
         // Base: the `UnknownAlias` alone.
-        "REPUBLISHED" => (Unknown, 0, vec![alias("x"), refused("x", 22)]),
+        "REPUBLISHED" => (Unknown, 0, vec![alias("x"), refused("x", body_line(1))]),
         // Base: Safe.
-        "ONE_ARM_USE" => (Unknown, 0, vec![refused("x", 22)]),
+        "ONE_ARM_USE" => (Unknown, 0, vec![refused("x", body_line(1))]),
         // Base: Safe.
-        "ONE_ARM_DRAIN" => (Unknown, 0, vec![refused("x", 22)]),
+        "ONE_ARM_DRAIN" => (Unknown, 0, vec![refused("x", body_line(1))]),
         // Base: Safe.
-        "LOOP_CARRIED_USE" => (Unknown, 0, vec![refused("x", 23)]),
+        "LOOP_CARRIED_USE" => (Unknown, 0, vec![refused("x", body_line(2))]),
         "USE_BEFORE" => (Safe, 0, vec![]),
         "NEVER_PUBLISHED" => (Safe, 0, vec![]),
         other => panic!("no pin for {other}"),
@@ -227,9 +232,17 @@ fn expected(shape: &str) -> (AnalysisStatus, usize, Vec<String>) {
     (status, leaks, leaves)
 }
 
-const RELEASE_AFTER_ESCAPE: &str = "ReleaseAfterEscape { acquisition_line: 21 }";
+/// `x`'s acquisition, on the body's first line.
+fn release_after_escape() -> String {
+    format!(
+        "ReleaseAfterEscape {{ acquisition_line: {} }}",
+        body_line(0)
+    )
+}
 
-const CUSTODY_CONFLICT: &str = "CustodyConflict { acquisition_line: 21 }";
+fn custody_conflict() -> String {
+    format!("CustodyConflict {{ acquisition_line: {} }}", body_line(0))
+}
 
 /// In probe mode, a line naming the program the next census lines belong to.
 fn census_marker(shape: &str) {
