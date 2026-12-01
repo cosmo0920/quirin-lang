@@ -1,0 +1,56 @@
+# K2-BUILTIN-BIT-COUNTS remainder probe: one unit per line, entry `w`.
+# Integer types are `unsigned` and `unsigned long long` only (no `long`, so
+# every unit reads the same under LP64 and LLP64).
+#
+# (A) constant-false edges. A1: lz4 LZ4_NbCommonBytes's shape, the narrowed
+# arm in the else of `sizeof(val) == 8`; its caller guards the actual.
+static unsigned f(unsigned long long val) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } } unsigned w(unsigned long long d) { return d ? f(d) : 0; }
+# A2: the full lz4 body (an endianness call outside, both widths each side).
+static int le(void) { return 1; } static unsigned f(unsigned long long val) { ((void)0); if (le()) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } } else { if (sizeof(val)==8) { return (unsigned)__builtin_clzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_clz((unsigned)val) >> 3; } } } unsigned w(unsigned long long d) { return d ? f(d) : 0; }
+# A3: the dead arm is the then-branch (`sizeof(unsigned) == 8` is false).
+unsigned w(unsigned long long v) { if (sizeof(unsigned) == 8) { return __builtin_ctz((unsigned)v); } return v ? __builtin_ctzll(v) : 64; }
+# A4: expression forms: a constant-false `&&` left operand, a constant `?:`.
+unsigned w(unsigned long long v) { return (sizeof(v) == 4 && __builtin_ctz((unsigned)v)) + (v ? __builtin_ctzll(v) : 0); }
+unsigned w(unsigned long long v) { return v ? (sizeof(v) == 8 ? __builtin_ctzll(v) : __builtin_ctz((unsigned)v)) : 0; }
+# A5: early exit on a constant-true condition makes the rest dead.
+unsigned w(unsigned long long v) { if (sizeof(v) == 8) return 0; return __builtin_ctz((unsigned)v); }
+# A6 near misses: the narrowed arm is the live one; a non-constant guard; a
+# record size (no scalar ICE read); a const object (not an ICE in C); a label.
+unsigned w(unsigned long long v) { if (sizeof(v) == 8) { return __builtin_ctz((unsigned)v); } return 0; }
+unsigned w(unsigned long long v, unsigned k) { if (k == 8) { return v ? __builtin_ctzll(v) : 0; } else { return __builtin_ctz((unsigned)v); } }
+unsigned w(unsigned long long v) { if (sizeof(struct box) == 1) { return __builtin_ctz((unsigned)v); } return 0; }
+unsigned w(unsigned long long v) { const unsigned k = 8; if (k == 4) { return __builtin_ctz((unsigned)v); } return 0; }
+unsigned w(unsigned long long v) { if (v == 3) goto l; if (sizeof(v) == 4) { l: return __builtin_ctz((unsigned)v); } return 0; }
+unsigned w(unsigned long long v) { if (-1 < sizeof(v)) { return __builtin_ctz((unsigned)v); } return 0; }
+#
+# (B) xor after inequality. B1: snappy find_match_length's shape over stable
+# formals, the callee premised.
+static int f(unsigned long long n) { return __builtin_ctzll(n); } int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return f(x) >> 3; }
+# B2: the builtin's own site, in the else of `a == b` and the then of `a != b`.
+int w(unsigned long long a, unsigned long long b) { if (a == b) { return 64; } else { unsigned long long x = a ^ b; return __builtin_ctzll(x); } }
+int w(unsigned a, unsigned b) { if (a != b) { unsigned x = b ^ a; return __builtin_ctz(x); } return 32; }
+# B3: loads with no store between the test and the xor.
+int w(const unsigned long long *p, const unsigned long long *q) { if (*p == *q) return 64; unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }
+int w(const unsigned *p, const unsigned *q, unsigned i) { if (p[i] != q[i]) { unsigned x = p[i] ^ q[i]; return __builtin_ctz(x); } return 32; }
+# B4 near misses: an operand written; another pair; a narrowed xor; signed
+# operands; a store or a call between the loads' test and the xor; loads
+# through a call (snappy's get_unaligned64); a volatile load.
+int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; a = a + 1; unsigned long long x = a ^ b; return __builtin_ctzll(x); }
+int w(unsigned long long a, unsigned long long b, unsigned long long c) { if (a == c) return 0; unsigned long long x = a ^ b; return __builtin_ctzll(x); }
+int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned x = a ^ b; return __builtin_ctz(x); }
+int w(long long a, long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return __builtin_ctzll(x); }
+int w(unsigned long long *p, const unsigned long long *q) { if (*p == *q) return 64; *p = 0; unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }
+int w(const unsigned long long *p, const unsigned long long *q) { if (*p == *q) return 64; ext(1); unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }
+static unsigned long long ld(const unsigned long long *p) { return *p; } int w(const unsigned long long *p, const unsigned long long *q) { if (ld(p) == ld(q)) return 64; unsigned long long x = ld(p) ^ ld(q); return __builtin_ctzll(x); }
+int w(volatile unsigned long long *p, volatile unsigned long long *q) { if (*p == *q) return 64; unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }
+#
+# (C) early exits by continue and break. C1: lz4 LZ4_count's loop arm.
+static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, int k) { while (k > 0) { unsigned long long const d = a ^ (unsigned long long)k; if (!d) { k = k - 1; continue; } return f(d); } return 0; }
+# C2: the builtin's own site after `continue` and after `break`.
+unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (v == 0) continue; r += __builtin_ctzll(v); } return r; }
+unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (!v) { break; } r += __builtin_ctzll(v); } return r; }
+# C3 near misses: the continue binds to an inner loop of S; a label in the
+# function; a case label between the exit and the call.
+unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (v == 0) { while (n > 9) { continue; } } r += __builtin_ctzll(v); } return r; }
+unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (v == 0) continue; l: r += __builtin_ctzll(v); } if (r == 7) goto l; return r; }
+unsigned w(unsigned long long v, unsigned k) { unsigned r = 0; switch (k) { case 0: { if (v == 0) break; case 1: r = __builtin_ctzll(v); } } return r; }
