@@ -1,0 +1,296 @@
+{
+ "base_totals": {
+  "Safe": 120,
+  "Unknown": 324,
+  "Unsafe": 4
+ },
+ "changed_rows": [
+  {
+   "added": [
+    "18215: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "18249: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "plugins/in_storage_backlog/sb.c",
+   "function": "cb_queue_chunks",
+   "occurrence": 1,
+   "removed": [
+    "18215: indirect memory access is outside the resource projection",
+    "18249: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19776: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "occurrence": 1,
+   "removed": [
+    "19776: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20034: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_down",
+   "occurrence": 1,
+   "removed": [
+    "20034: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20492: call to `cio_chunk_lock`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_flush",
+   "occurrence": 1,
+   "removed": [
+    "20492: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20019: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_set_up_down",
+   "occurrence": 1,
+   "removed": [
+    "20019: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18020: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "18041: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "get_input_chunk_record_count",
+   "occurrence": 1,
+   "removed": [
+    "18020: indirect memory access is outside the resource projection",
+    "18041: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "20169: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20235: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20244: call to `cio_chunk_lock`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20263: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20277: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "occurrence": 1,
+   "removed": [
+    "20169: indirect memory access is outside the resource projection",
+    "20235: indirect memory access is outside the resource projection",
+    "20244: indirect memory access is outside the resource projection",
+    "20263: indirect memory access is outside the resource projection",
+    "20277: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19855: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19879: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19894: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19905: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_get",
+   "occurrence": 1,
+   "removed": [
+    "19855: indirect memory access is outside the resource projection",
+    "19879: indirect memory access is outside the resource projection",
+    "19894: indirect memory access is outside the resource projection",
+    "19905: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19776: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_destroy",
+   "occurrence": 1,
+   "removed": [
+    "19776: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20034: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_down",
+   "occurrence": 1,
+   "removed": [
+    "20034: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20492: call to `cio_chunk_lock`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_flush",
+   "occurrence": 1,
+   "removed": [
+    "20492: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20019: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_set_up_down",
+   "occurrence": 1,
+   "removed": [
+    "20019: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18020: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "18041: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "get_input_chunk_record_count",
+   "occurrence": 1,
+   "removed": [
+    "18020: indirect memory access is outside the resource projection",
+    "18041: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "20169: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20235: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20244: call to `cio_chunk_lock`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20263: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "20277: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_append_raw",
+   "occurrence": 1,
+   "removed": [
+    "20169: indirect memory access is outside the resource projection",
+    "20235: indirect memory access is outside the resource projection",
+    "20244: indirect memory access is outside the resource projection",
+    "20263: indirect memory access is outside the resource projection",
+    "20277: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "19855: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19879: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19894: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19905: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "input_chunk_get",
+   "occurrence": 1,
+   "removed": [
+    "19855: indirect memory access is outside the resource projection",
+    "19879: indirect memory access is outside the resource projection",
+    "19894: indirect memory access is outside the resource projection",
+    "19905: indirect memory access is outside the resource projection"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18935: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_chunk_restore_state",
+   "occurrence": 1,
+   "removed": [
+    "18935: unmodeled call, aggregate or indirect access in branch condition"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18995: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_quarantine_chunk",
+   "occurrence": 1,
+   "removed": [
+    "18995: unmodeled call, aggregate or indirect access in branch condition"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18935: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_chunk_restore_state",
+   "occurrence": 1,
+   "removed": [
+    "18935: unmodeled call, aggregate or indirect access in branch condition"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  },
+  {
+   "added": [
+    "18995: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "file": "src/flb_storage.c",
+   "function": "flb_storage_quarantine_chunk",
+   "occurrence": 1,
+   "removed": [
+    "18995: unmodeled call, aggregate or indirect access in branch condition"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  }
+ ],
+ "moves": {},
+ "tip_totals": {
+  "Safe": 120,
+  "Unknown": 324,
+  "Unsafe": 4
+ }
+}

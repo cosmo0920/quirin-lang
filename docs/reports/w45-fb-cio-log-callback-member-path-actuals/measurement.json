@@ -1,0 +1,25 @@
+{
+ "card": "W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS",
+ "fluent_bit": "046accf6 (private/fb-046accf6)",
+ "base": {"revision": "e1b96cd04", "quirin_audit_sha256": "ee91f6a566b34161f3f29608ad5214407ae6b708aa6f4b52d894e767b2693f0d"},
+ "tip": {"revision": "d2a9ccfa6", "quirin_audit_sha256": "a896a797c2fbdf3715611e36a279f1fa17fedb55e7fb92cbbf87321870723b26"},
+ "routes": {
+  "system": {
+   "base": {"Safe": 120, "Pending": 0, "Unknown": 324, "Unsafe": 4, "report_sha256": "317615b8b72a3a37210bd4479205ab1dbc83ffbd771d09dabd9b6af6404bfc41"},
+   "tip": {"Safe": 120, "Pending": 0, "Unknown": 324, "Unsafe": 4, "report_sha256": "3808f4b802f78f65057cfd4749c8fceecfc315ce77276fc3a5aa0b80b2be955a"},
+   "status_moves": {},
+   "rows_with_leaf_changes": 19,
+   "rows": "rows/system-base-tip.json"
+  },
+  "opt_in_current_monkey_linked": {
+   "base": {"Safe": 1217, "Pending": 2, "Unknown": 3578, "Unsafe": 7, "report_sha256": "0998ab5b1115cd8bd4d44b6bdadcfd2c0e974311ef6fea72139c29590fc19a5e"},
+   "tip": {"Safe": 1217, "Pending": 2, "Unknown": 3578, "Unsafe": 7, "report_sha256": "3dad571de3e9c93797927868b8919af77373d88b27c413a15711310b3309cdb4"},
+   "status_moves": {},
+   "rows_with_leaf_changes": 53,
+   "leaves_renamed": 89,
+   "rows": "rows/optin-base-tip.json"
+  },
+  "pinned_declared": "not run: this host holds no pinned build/cycle19 inputs or baselines"
+ },
+ "raw": "private/m/run-{base,tip}/{system,optin}/ (kept out of the tree)"
+}
