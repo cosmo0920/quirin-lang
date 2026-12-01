@@ -21,7 +21,7 @@
 //! per-import budget at its largest, 1,024), each pinned in order by
 //! editing the body one cause at a time.
 
-use super::log_order::{BODIES, INPUT_NAME, PRELUDE, first, unit};
+use super::log_order::{BODIES, INPUT_NAME, PRELUDE, first, pinned_unit};
 use super::*;
 use crate::typed_source::budget::{MAX_CONSUMER_PATHS, PathBudget};
 use std::collections::{BTreeMap, BTreeSet};
@@ -102,10 +102,10 @@ const PROFILE: SourceImportProfile<'static> = SourceImportProfile {
 /// path budget (r102), from `bodies` (the pinned text or a mutant).
 fn import_at_base(bodies: &str) -> Result<SourceSummary, String> {
     let source = format!("{PRELUDE}{bodies}");
-    let input_name = unit(INPUT_NAME);
+    let input_name = pinned_unit(INPUT_NAME);
     first(
         import_ledger_functions_budgeted(
-            &unit(&source),
+            &pinned_unit(&source),
             "046accf6",
             &[APPEND],
             &PROFILE,
@@ -287,7 +287,7 @@ fn filter_source() -> String {
 /// The body units a region import of the append is given:
 /// `flb_input_name` (r96) and, if asked, `flb_filter_do`.
 fn body_units(filter: &str, with_filter: bool) -> Vec<C11TranslationUnit<'_>> {
-    let mut units = vec![unit(INPUT_NAME)];
+    let mut units = vec![pinned_unit(INPUT_NAME)];
     if with_filter {
         units.push(C11TranslationUnit {
             source: filter,
@@ -311,7 +311,7 @@ fn import_region_budget(
     let refs = units.iter().collect::<Vec<_>>();
     let profile = profile_for(function);
     match import_ledger_regions(
-        &unit(&source),
+        &pinned_unit(&source),
         "046accf6",
         &[function],
         &profile,
@@ -408,7 +408,7 @@ fn explicit(bodies: &str, function: &str, with_filter: bool) -> Result<Vec<Sourc
     let units = body_units(&filter, with_filter);
     let refs = units.iter().collect::<Vec<_>>();
     explicit_under_reading(
-        &unit(&source),
+        &pinned_unit(&source),
         &[function],
         &profile_for(function),
         &LEDGER_REGION_ADMISSION,

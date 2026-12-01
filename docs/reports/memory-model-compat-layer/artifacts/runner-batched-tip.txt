@@ -1,0 +1,4 @@
+batches: 1 of up to 32 target names (2 test executables), then 0 examples to compile
+ok         0.00s qcore-e2e-contracts::lib::qcore_e2e_contracts: 0 passed; 0 failed; 0 ignored
+ok         0.03s qcore-gateway-rule-api::lib::qcore_gateway_rule_api: 19 passed; 0 failed; 0 ignored
+test binaries: 2 units, 2 summaries; 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out

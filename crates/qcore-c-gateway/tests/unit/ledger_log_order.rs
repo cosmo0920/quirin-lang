@@ -141,8 +141,8 @@ const PINNED_RECORDS: &[&str] = &[
 
 fn pinned_signature(function: &str) -> (&'static str, &'static [&'static str]) {
     match function {
-        "flb_input_chunk_set_limits" => (SIZE_T, &["struct flb_input_instance *"]),
-        "flb_input_chunk_protect" => ("int", &["struct flb_input_instance *", SIZE_T]),
+        "flb_input_chunk_set_limits" => (FB_SIZE_T, &["struct flb_input_instance *"]),
+        "flb_input_chunk_protect" => ("int", &["struct flb_input_instance *", FB_SIZE_T]),
         other => panic!("no pinned body {other}"),
     }
 }
@@ -152,10 +152,10 @@ fn import_pinned_at_base(function: &str) -> Result<SourceSummary, String> {
     let (result, types) = pinned_signature(function);
     let source = format!("{PRELUDE}{BODIES}");
     let results = import_source_functions_admitting(
-        &C11TranslationUnit {
+        &under_fb_046accf6_target(C11TranslationUnit {
             source: &source,
             ..Default::default()
-        },
+        }),
         "046accf6",
         &[function],
         &SourceImportProfile {
@@ -268,6 +268,12 @@ pub(super) fn unit(source: &str) -> C11TranslationUnit<'_> {
         source,
         ..Default::default()
     }
+}
+
+/// A unit of the pinned bodies, or of a getter beside them, under the pinned
+/// text's recorded target (card MEMORY-MODEL-COMPAT-LAYER).
+pub(super) fn pinned_unit(source: &str) -> C11TranslationUnit<'_> {
+    under_fb_046accf6_target(unit(source))
 }
 
 pub(super) fn first(results: Vec<SourceResult>) -> Result<SourceSummary, String> {
@@ -453,11 +459,14 @@ fn rule_92_reads_the_storage_backlog_sites_whole() {
 fn import_pinned_ordered(function: &str, bodies: &[&str]) -> Result<SourceSummary, String> {
     let (result, types) = pinned_signature(function);
     let source = format!("{PRELUDE}{BODIES}");
-    let body_units = bodies.iter().map(|body| unit(body)).collect::<Vec<_>>();
+    let body_units = bodies
+        .iter()
+        .map(|body| pinned_unit(body))
+        .collect::<Vec<_>>();
     let body_refs = body_units.iter().collect::<Vec<_>>();
     first(
         import_ledger_functions(
-            &unit(&source),
+            &pinned_unit(&source),
             "046accf6",
             &[function],
             &SourceImportProfile {
@@ -535,10 +544,10 @@ fn import_set_limits_budgeted(source: &str, paths: usize) -> Result<SourceSummar
     let function = "flb_input_chunk_set_limits";
     let (result, types) = pinned_signature(function);
     let source = format!("{PRELUDE}{source}");
-    let input_name = unit(INPUT_NAME);
+    let input_name = pinned_unit(INPUT_NAME);
     first(
         import_ledger_functions_budgeted(
-            &unit(&source),
+            &pinned_unit(&source),
             "046accf6",
             &[function],
             &SourceImportProfile {

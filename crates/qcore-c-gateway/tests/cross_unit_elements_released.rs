@@ -41,9 +41,18 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_contract::extern_bridge::{DeclaredExternSignature, declared_contract};
 use qcore_schemas::contract::{ContainerEffect, ResourceFunctionContract};
 
-const PRELUDE: &str = r#"
-#include <stddef.h>
-#define container_of(ptr, type, member) ({                      \
+#[path = "support/memory_model.rs"]
+mod memory_model;
+use memory_model::model_types;
+
+/// Card MEMORY-MODEL-COMPAT-LAYER: `offsetof` from the shared memory-model
+/// fragment, not `<stddef.h>`, whose text is target-branched (`max_align_t`
+/// is six preprocessed lines on LP64 Linux and one under the MSVC target),
+/// which moved every preprocessed line after it on Windows.
+const PRELUDE: &str = concat!(
+    "\n",
+    model_types!(offsetof),
+    r#"#define container_of(ptr, type, member) ({                      \
       const typeof( ((type *)0)->member ) *__mptr = (ptr);      \
       (type *)( (char *)__mptr - offsetof(type,member) );})
 struct mk_list { struct mk_list *prev, *next; };
@@ -59,7 +68,32 @@ int item_destroy(struct item *e);
 int drain(struct queue *q);
 void touch(struct queue *q);
 void drain_static(void);
-"#;
+"#
+);
+
+/// Card MEMORY-MODEL-COMPAT-LAYER: the line the analysis gives the `k`-th
+/// (0-based) line of a caller's body. The analysis numbers the lines of the
+/// preprocessed text, so the body's first line is found where a marker
+/// declaration in its place lands there, never written as a number.
+fn body_line(k: usize) -> usize {
+    const MARKER: &str = "int memory_model_body_marker;";
+    static FIRST: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let first = *FIRST.get_or_init(|| {
+        let prepared = unit(&format!("{PRELUDE}\n{MARKER}\n"));
+        let text = prepared
+            .preprocessed_source()
+            .expect("the prelude preprocesses");
+        let lines = text
+            .lines()
+            .enumerate()
+            .filter(|(_, line)| line.contains(MARKER))
+            .map(|(index, _)| index + 1)
+            .collect::<Vec<_>>();
+        assert_eq!(lines.len(), 1, "{text}");
+        lines[0]
+    });
+    first + k
+}
 
 /// The home unit: `drain` (rule 34 over rule 10f(2)'s element, rule 43's
 /// summary at its formal), `touch` (a plain borrowed formal) and

@@ -57,14 +57,39 @@ fn custody_status(source: &str) -> AnalysisStatus {
     }
 }
 
+/// Card MEMORY-MODEL-COMPAT-LAYER: the shared LP64/LLP64 fragment.
+#[path = "../support/memory_model.rs"]
+mod memory_model;
+use memory_model::model_types;
+
 /// Clang's spelling of `__SIZE_TYPE__` on the test's target (LLP64 on
 /// Windows), so the ledger type and the signature constraints read the same
 /// fixture on both; `18446744073709551615UL` has this type on both.
-const SIZE_T: &str = if cfg!(windows) {
-    "unsigned long long"
-} else {
-    "unsigned long"
-};
+const SIZE_T: &str = memory_model::Model::HOST.size_type();
+
+/// Card MEMORY-MODEL-COMPAT-LAYER: `unit` under Fluent Bit `046accf6`'s
+/// recorded target (`tests/fixtures/fb_046accf6/TARGET`), on every host. The
+/// pinned text was preprocessed for that target; read under the host's (the
+/// MSVC target declares an implicit `size_t` of its own) it is a different
+/// unit. The gateway admits the explicit target only when LP64, and Clang
+/// must accept it, or the import fails: never a fallback to the host's.
+fn under_fb_046accf6_target(mut unit: C11TranslationUnit<'_>) -> C11TranslationUnit<'_> {
+    use crate::c_frontend_identity::{CDataModel, CTargetTriple};
+    use crate::legacy_c::{CFrontendFlag, CPreprocessorOption};
+    let record = memory_model::recorded_target(memory_model::FB_046ACCF6_TARGET)
+        .unwrap_or_else(|reason| panic!("{reason}"));
+    let triple = CTargetTriple::parse(record).unwrap_or_else(|reason| panic!("{reason}"));
+    assert_eq!(triple.data_model(), Some(CDataModel::Lp64), "FB_SIZE_T");
+    unit.preprocessor_options
+        .push(CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(
+            triple,
+        )));
+    unit
+}
+
+/// Clang's spelling of `__SIZE_TYPE__` under Fluent Bit `046accf6`'s
+/// recorded target (LP64, asserted by [`under_fb_046accf6_target`]).
+const FB_SIZE_T: &str = memory_model::Model::Lp64.size_type();
 
 const RECORDS: &str = "\
 struct out_ins { __SIZE_TYPE__ fs_backlog_chunks_size; };
@@ -743,6 +768,10 @@ mod mem_buf_limit {
     use super::*;
     use crate::typed_source::SourcePath;
 
+    /// Every unit of this module is `046accf6` text read under its recorded
+    /// target (card MEMORY-MODEL-COMPAT-LAYER), so `size_t` is LP64's.
+    const SIZE_T: &str = FB_SIZE_T;
+
     /// The fixture: `flb_input_chunk_set_limits` (`:3004-3077`),
     /// `flb_input_chunk_protect` (`:3081-3132`) and `input_chunk_append_raw`
     /// (`:3251-3600`) at `046accf6`, over records cut to the fields they
@@ -784,9 +813,10 @@ mod mem_buf_limit {
     ///   the output size update (`:3578-3591`) stays as one unconditional
     ///   call, and `struct flb_sp *` is `void *` with `ic` for the content.
     ///
-    /// `size_t` is `__SIZE_TYPE__` so the signatures read the same on LLP64.
-    pub(super) const MBL: &str = "\
-typedef __SIZE_TYPE__ size_t;
+    /// `size_t` is `__SIZE_TYPE__` (the shared memory-model fragment).
+    pub(super) const MBL: &str = concat!(
+        model_types!(size_t),
+        "\
 struct cio_chunk;
 struct flb_config { int is_running; int is_ingestion_active; int is_shutting_down; void *stream_processor_ctx; };
 struct flb_storage_input { int type; };
@@ -1008,7 +1038,8 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     flb_input_chunk_protect(in, final_data_size);
     return 0;
 }
-";
+"
+    );
 
     const CALLS: &[&str] = &[
         "flb_input_paused",
@@ -1067,10 +1098,10 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
             ),
         };
         let results = import_source_functions_admitting(
-            &C11TranslationUnit {
+            &under_fb_046accf6_target(C11TranslationUnit {
                 source,
                 ..Default::default()
-            },
+            }),
             "046accf6",
             &[function],
             &SourceImportProfile {
@@ -1654,17 +1685,18 @@ int append_finish(struct flb_input_instance *in, struct flb_input_chunk *ic, int
     /// byte for byte by `docs/reports/fb-mbl-pinned-bodies/scripts/pinned_text.py`.
     /// The prelude declares what the bodies name, with the pinned headers'
     /// types (`size_t`, `ssize_t` and `off_t` as Clang's predefined types so
-    /// the unit reads the same on LLP64).
-    mod pinned {
+    /// the unit reads the same on LLP64). Card MEMORY-MODEL-COMPAT-LAYER:
+    /// the bodies are read under their recorded target on every host, the
+    /// model-dependent typedefs come from the shared fragment, and
+    /// `log_order` reads the same prelude.
+    pub(super) mod pinned {
         use super::*;
 
         const BODIES: &str = include_str!("../fixtures/fb_046accf6/mem_buf_limit_bodies.c");
 
-        const PRELUDE: &str = "\
-typedef __SIZE_TYPE__ size_t;
-typedef __PTRDIFF_TYPE__ ssize_t;
-typedef __PTRDIFF_TYPE__ off_t;
-typedef unsigned long long uint64_t;
+        pub(in super::super) const PRELUDE: &str = concat!(
+            model_types!(size_t, ssize_t, off_t, uint64_t),
+            "\
 struct cio_chunk;
 struct cmt_counter;
 struct flb_metrics;
@@ -1736,7 +1768,8 @@ int flb_sp_do(struct flb_sp *sp, struct flb_input_instance *in, const char *tag,
 int cio_chunk_is_up(struct cio_chunk *ch);
 void flb_input_chunk_update_output_instances(struct flb_input_chunk *ic, ssize_t chunk_size);
 int flb_chunk_trace_pre_output(struct flb_chunk_trace *trace);
-";
+"
+        );
 
         /// Every callee the three bodies name.
         const PINNED_CALLS: &[&str] = &[
@@ -1807,10 +1840,10 @@ int flb_chunk_trace_pre_output(struct flb_chunk_trace *trace);
             };
             let source = format!("{PRELUDE}{bodies}");
             let results = import_source_functions_admitting(
-                &C11TranslationUnit {
+                &under_fb_046accf6_target(C11TranslationUnit {
                     source: &source,
                     ..Default::default()
-                },
+                }),
                 "046accf6",
                 &[function],
                 &SourceImportProfile {

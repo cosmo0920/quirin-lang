@@ -322,6 +322,21 @@ class PackageSelectionTests(unittest.TestCase):
         ]}
         self.assertEqual(runner_mod.library_packages(document), {"lib", "macro"})
 
+    def test_an_explicit_lib_filter_expects_untested_libraries_too(self):
+        # cargo's explicit --lib builds and runs a `test = false` library
+        # (card MEMORY-MODEL-COMPAT-LAYER, qcore-e2e-contracts on Windows CI).
+        tested = {"kind": ["lib"], "name": "a", "test": True}
+        data = {"kind": ["lib"], "name": "d", "test": False}
+        suite = {"kind": ["test"], "name": "s", "test": True}
+        document = {"packages": [
+            {"name": "a", "targets": [tested, suite]},
+            {"name": "d", "targets": [data]},
+        ]}
+        filters, expected, _ = runner_mod.test_targets(document, {"a", "d"})
+        self.assertEqual(filters, [["--lib"], ["--test", "s"]])
+        self.assertEqual(expected, {"a::lib::a", "a::test::s", "d::lib::d"})
+        self.assertEqual(runner_mod.test_targets(document, {"d"})[:2], ([], set()))
+
     def test_a_restricted_run_keeps_the_exclusive_phase_of_selected_members(self):
         entry = "qcorec::test::plugin_packages"
         self.assertIn(entry, runner_mod.EXCLUSIVE)

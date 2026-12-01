@@ -55,6 +55,13 @@ A Rust file containing a `cfg(windows)`/`cfg(unix)`/`target_os` test is
 annotated: it may expect the Windows reading on purpose (CI's host is
 Windows, so a Linux simulation cannot flip `cfg!(windows)`).
 
+Card MEMORY-MODEL-COMPAT-LAYER adds two counted hazards (see
+`memory_model_hits`): `line-pin`, a line number written into an expected
+diagnostic of a test whose fixture text includes a header or branches on a
+host cfg, and `pinned-target`, pinned verbatim text (the reviewed
+`PINNED_VERBATIM` list, which is also exempt from the spelling hazards) read
+without its recorded target, or with no target record.
+
 A hit is suppressed when its source line, or the line just above the string
 literal holding it, contains `llp64-scan: allow`.
 
@@ -436,9 +443,132 @@ def bound_types(sigs: Signatures, name: str | None, pos: int | None) -> set[str]
     return {sig[pos] for sig in sigs.get(name, []) if pos < len(sig)}
 
 
+# --- Card MEMORY-MODEL-COMPAT-LAYER ------------------------------------------------
+
+# The reviewed list of pinned verbatim production text: each fixture's
+# repository-relative path -> its recorded-target record. The bytes are the
+# fixture's identity, so the spelling hazards do not apply to it; instead every
+# test that reads it must read it under the recorded target.
+PINNED_VERBATIM = {
+    "crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c":
+        "crates/qcore-c-gateway/tests/fixtures/fb_046accf6/TARGET",
+    "crates/qcore-c-gateway/tests/fixtures/fb_046accf6/sb_remove_chunk.c":
+        "crates/qcore-c-gateway/tests/fixtures/fb_046accf6/TARGET",
+}
+# What a test calls to apply a record's target (the memory-model fragment's
+# readers in crates/qcore-c-gateway/tests).
+TARGET_WITNESSES = {
+    "crates/qcore-c-gateway/tests/fixtures/fb_046accf6/TARGET": ("under_fb_046accf6_target",),
+}
+INCLUDE_STR = re.compile(r"include_str!\(\s*\"([^\"]+)\"\s*\)")
+PATH_ATTR = re.compile(r"#\[path\s*=\s*\"([^\"]+)\"\s*\]")
+# A line number written into an expected diagnostic.
+LINE_PIN = re.compile(r"(?<!#)\b(?:_line: |at line |line )(\d+)\b")
+
+
+def relative(path: str) -> str:
+    """Repository-relative, from the `crates/` component (so an exported tree,
+    such as a base revision's `git archive`, is matched too)."""
+    rel = os.path.relpath(os.path.abspath(path), repository_root()).replace(os.sep, "/")
+    at = rel.find("crates/")
+    return rel[at:] if at >= 0 else rel
+
+
+def family(path: str) -> list[str]:
+    """The Rust files compiled with `path` that can hold its fixture prelude:
+    its `#[path]` children, recursively, and a sibling or parent file whose
+    `#[path]` names it (a test binary's root, or a unit-test module's)."""
+    out: list[str] = []
+    todo = [os.path.abspath(path)]
+    here = os.path.dirname(os.path.abspath(path))
+    for candidate in [os.path.join(os.path.dirname(here), os.path.basename(here) + ".rs")] + [
+        os.path.join(here, name) for name in sorted(os.listdir(here)) if name.endswith(".rs")
+    ]:
+        if os.path.isfile(candidate) and candidate != os.path.abspath(path):
+            with open(candidate, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+            if any(os.path.normpath(os.path.join(os.path.dirname(candidate), rel))
+                   == os.path.abspath(path) for rel in PATH_ATTR.findall(text)):
+                todo.append(candidate)
+    while todo:
+        current = todo.pop()
+        if current in out or not os.path.isfile(current):
+            continue
+        out.append(current)
+        with open(current, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        todo += [os.path.normpath(os.path.join(os.path.dirname(current), rel))
+                 for rel in PATH_ATTR.findall(text)]
+    return out
+
+
+def memory_model_hits(path: str, source: str, frags: list[Fragment]) -> list[Hit]:
+    """`line-pin` and `pinned-target` (counted; `llp64-scan: allow` applies).
+
+    line-pin       a test writes a line number into an expected diagnostic
+                   while its fixture text (in it or a file compiled with it)
+                   includes a header or branches on a host cfg. A header's
+                   preprocessed text is target-branched (Clang's own
+                   `<stddef.h>`: `max_align_t` is six lines on LP64 Linux and
+                   one under the MSVC target), and the analysis numbers
+                   preprocessed lines, so every later line moves on Windows.
+                   Compute the line from a marker instead.
+    pinned-target  a test reads pinned verbatim text (`PINNED_VERBATIM`)
+                   without applying its recorded target, or the record is
+                   missing: the text was preprocessed for that target and is
+                   another unit under the host's.
+    """
+    hits: list[Hit] = []
+    lines = source.split("\n")
+
+    def allowed(line: int) -> bool:
+        return 0 < line <= len(lines) and ALLOW in lines[line - 1]
+
+    members = family(path)
+    texts = []
+    for member in members:
+        with open(member, encoding="utf-8", errors="replace") as handle:
+            texts.append(handle.read())
+    c_text = "\n".join(blank_comments(f.text) for member_text in texts
+                       for f in rust_fragments(member_text))
+    branched = sorted(set(INCLUDE.findall(c_text)))
+    cfg = any(WINDOWS_CFG.search(text) for text in texts)
+    if branched or cfg:
+        cause = (f"fixture text includes <{'>, <'.join(branched)}>" if branched
+                 else "the fixture's file branches on a host cfg")
+        for frag in frags:
+            for m in LINE_PIN.finditer(frag.text):
+                line = frag.lines[m.start()] if m.start() < len(frag.lines) else frag.open_line
+                if allowed(line) or allowed(frag.open_line - 1):
+                    continue
+                hits.append(Hit(path, line, "line-pin", f"line {m.group(1)} written into an "
+                                f"expected diagnostic", cause, True))
+    joined = "\n".join(texts)
+    for m in INCLUDE_STR.finditer(source):
+        fixture = relative(os.path.join(os.path.dirname(path), m.group(1)))
+        record = PINNED_VERBATIM.get(fixture)
+        if record is None:
+            continue
+        line = source.count("\n", 0, m.start()) + 1
+        if allowed(line):
+            continue
+        if not os.path.isfile(os.path.join(repository_root(), record)):
+            hits.append(Hit(path, line, "pinned-target", f"`{fixture}`",
+                            f"its target record `{record}` is missing", True))
+        elif not any(re.search(r"\b" + re.escape(w) + r"\b", joined)
+                     for w in TARGET_WITNESSES.get(record, ())):
+            hits.append(Hit(path, line, "pinned-target", f"`{fixture}`",
+                            f"read without its recorded target ({record}; apply it with "
+                            f"{' or '.join(TARGET_WITNESSES.get(record, ('a target reader',)))})",
+                            True))
+    return hits
+
+
 def scan_file(path: str, repository: Signatures) -> list[Hit]:
     with open(path, encoding="utf-8", errors="replace") as handle:
         source = handle.read()
+    if not path.endswith(".rs") and relative(path) in PINNED_VERBATIM:
+        return []  # reviewed pinned verbatim text: its bytes are its identity
     frags = rust_fragments(source) if path.endswith(".rs") else [c_fragment(source)]
     texts = [blank_comments(f.text) for f in frags]
     joined = "\n".join(texts)
@@ -505,6 +635,8 @@ def scan_file(path: str, repository: Signatures) -> list[Hit]:
             if gated:
                 why += "; the file branches on a Windows/Unix cfg"
             hits.append(Hit(path, line, raw.hazard, raw.shown, why, binds))
+    if path.endswith(".rs"):
+        hits += memory_model_hits(path, source, frags)
     return hits
 
 

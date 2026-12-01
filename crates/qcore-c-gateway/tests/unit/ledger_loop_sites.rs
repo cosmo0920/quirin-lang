@@ -36,8 +36,9 @@ const PINNED: &str = include_str!("../fixtures/fb_046accf6/sb_remove_chunk.c");
 /// inline in the pinned unit and declared functions here, as in every rule
 /// 92 fixture; `sb_destroy_chunk` is the unit's own static function,
 /// declared.
-const PRELUDE: &str = "\
-typedef __SIZE_TYPE__ size_t;
+const PRELUDE: &str = concat!(
+    model_types!(size_t),
+    "\
 struct mk_list
 {
     struct mk_list *prev, *next;
@@ -62,7 +63,8 @@ const char *flb_output_name(struct flb_output_instance *ins);
 static void sb_destroy_chunk(struct sb_out_chunk *chunk);
 void mk_list_del(struct mk_list *entry);
 void mk_list_add(struct mk_list *_new, struct mk_list *head);
-";
+"
+);
 
 const PINNED_FUNCTION: &str = "sb_remove_chunk_from_segregated_backlog";
 const LOOP_TYPES: &[&str] = &["struct cio_chunk *", "struct sb_out_queue *", "int"];
@@ -92,13 +94,14 @@ const LOOP_CALLS: &[&str] = &[
 
 /// The pinned build compiles `sb.c` with `-std=gnu17` (its compile command
 /// in `private/fb-046accf6`); the element binding is a GNU statement
-/// expression over `typeof`.
+/// expression over `typeof`. Card MEMORY-MODEL-COMPAT-LAYER: and for its
+/// recorded target, under which every unit here is read on every host.
 fn unit(source: &str) -> C11TranslationUnit<'_> {
-    C11TranslationUnit {
+    under_fb_046accf6_target(C11TranslationUnit {
         source,
         dialect: crate::legacy_c::CCompilerDialect::Gnu17,
         ..Default::default()
-    }
+    })
 }
 
 /// Route T at base over `function` as a whole, through rule 92's ordered

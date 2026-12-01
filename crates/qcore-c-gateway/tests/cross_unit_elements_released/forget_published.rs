@@ -265,38 +265,52 @@ fn analysed(body: &str) -> Row {
 const EXIT_WITHHELD: &str =
     "exit withholds a possibly-live obligation whose effect is unresolved and unreported";
 
-const RELEASE_AFTER_ESCAPE: &str = "ReleaseAfterEscape { acquisition_line: 21 }";
+/// `x`'s acquisition, on the body's first line (card
+/// MEMORY-MODEL-COMPAT-LAYER: lines are computed, not written).
+fn release_after_escape() -> String {
+    format!(
+        "ReleaseAfterEscape {{ acquisition_line: {} }}",
+        body_line(0)
+    )
+}
 
 /// Card FORGET-MARK-BORROWED-USE: rule 43's refusal of `q_use(x)` after the
-/// drain, at the drain's line.
-const USE_23: &str = "borrowed actual `x` of `q_use` may denote an object the ElementsReleased \
-                      clause of `drain` at line 23 released (forget-marked-use)";
-const USE_24: &str = "borrowed actual `x` of `q_use` may denote an object the ElementsReleased \
-                      clause of `drain` at line 24 released (forget-marked-use)";
+/// drain, at the drain's line (the body's `k`-th).
+fn use_after_drain(k: usize) -> String {
+    format!(
+        "borrowed actual `x` of `q_use` may denote an object the ElementsReleased \
+         clause of `drain` at line {} released (forget-marked-use)",
+        body_line(k)
+    )
+}
 
 /// The pinned rows, by shape, in the order of [`SHAPES`]' two programs.
-fn expected(shape: &str) -> [(AnalysisStatus, usize, &'static [&'static str]); 2] {
+fn expected(shape: &str) -> [(AnalysisStatus, usize, Vec<String>); 2] {
     use AnalysisStatus::{Safe, Unknown, Unsafe};
+    let exit = || EXIT_WITHHELD.to_owned();
     match shape {
-        "JOINED" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
-        "BOTH_ARMS" => [(Safe, 0, &[]), (Safe, 0, &[])],
-        "DRAIN_BEFORE_JOIN" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
-        "LOOP_CARRIED" => [(Safe, 0, &[]), (Safe, 0, &[])],
-        "LOOP_ONE_PATH" => [(Unsafe, 1, &[EXIT_WITHHELD]), (Unsafe, 1, &[EXIT_WITHHELD])],
-        "NO_DRAIN" => [(Unsafe, 1, &[]), (Unsafe, 1, &[])],
-        "UNLINKED" => [(Unsafe, 1, &[]), (Unsafe, 1, &[])],
+        "JOINED" => [(Unsafe, 1, vec![exit()]), (Unsafe, 1, vec![exit()])],
+        "BOTH_ARMS" => [(Safe, 0, vec![]), (Safe, 0, vec![])],
+        "DRAIN_BEFORE_JOIN" => [(Unsafe, 1, vec![exit()]), (Unsafe, 1, vec![exit()])],
+        "LOOP_CARRIED" => [(Safe, 0, vec![]), (Safe, 0, vec![])],
+        "LOOP_ONE_PATH" => [(Unsafe, 1, vec![exit()]), (Unsafe, 1, vec![exit()])],
+        "NO_DRAIN" => [(Unsafe, 1, vec![]), (Unsafe, 1, vec![])],
+        "UNLINKED" => [(Unsafe, 1, vec![]), (Unsafe, 1, vec![])],
         "RELEASE_AFTER" => [
-            (Unsafe, 0, &[RELEASE_AFTER_ESCAPE]),
-            (Unsafe, 0, &[RELEASE_AFTER_ESCAPE]),
+            (Unsafe, 0, vec![release_after_escape()]),
+            (Unsafe, 0, vec![release_after_escape()]),
         ],
         // Card FORGET-MARK-BORROWED-USE: the borrowed use after the drain
         // refuses (r91 pinned `USE_AFTER` without the reason and
         // `BOTH_ARMS_USE_AFTER` `Safe`).
         "USE_AFTER" => [
-            (Unsafe, 1, &[USE_23, EXIT_WITHHELD]),
-            (Unsafe, 1, &[USE_23, EXIT_WITHHELD]),
+            (Unsafe, 1, vec![use_after_drain(2), exit()]),
+            (Unsafe, 1, vec![use_after_drain(2), exit()]),
         ],
-        "BOTH_ARMS_USE_AFTER" => [(Unknown, 0, &[USE_24]), (Unknown, 0, &[USE_24])],
+        "BOTH_ARMS_USE_AFTER" => [
+            (Unknown, 0, vec![use_after_drain(3)]),
+            (Unknown, 0, vec![use_after_drain(3)]),
+        ],
         other => panic!("no pin for {other}"),
     }
 }
@@ -334,11 +348,7 @@ fn forget_published_rows_in_both_orders() {
             if print {
                 eprintln!("PROBE {shape} / {order}: {got:?}");
             }
-            let want = (
-                status,
-                leaks,
-                leaves.iter().map(|text| (*text).to_owned()).collect(),
-            );
+            let want = (status, leaks, leaves);
             if got != want {
                 mismatches.push(format!("{shape} / {order}: got {got:?}, want {want:?}"));
             }

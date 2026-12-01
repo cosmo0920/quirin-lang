@@ -1,0 +1,29 @@
+{
+ "route": "optin",
+ "function_rows": [
+  4740,
+  4740
+ ],
+ "status_totals_base": {
+  "Unknown": 3530,
+  "Safe": 1201,
+  "Unsafe": 7,
+  "Pending": 2
+ },
+ "status_totals_tip": {
+  "Unknown": 3530,
+  "Safe": 1201,
+  "Unsafe": 7,
+  "Pending": 2
+ },
+ "units": [
+  180,
+  180
+ ],
+ "unit_status_moves": 0,
+ "rows_only_base": 0,
+ "rows_only_tip": 0,
+ "status_moves": 0,
+ "rows_differing_after_blanking_evidence_version_build_identity_assumptions_digests": 69
+}
+{'.plugin_links[0].package.digest': 39, '.plugin_links[1].package.digest': 26, '.plugin_links[2].package.digest': 11, '.plugin_links[3].package.digest': 6, '.plugin_links[4].package.digest': 6, '.plugin_links[5].package.digest': 4, '.plugin_links[6].package.digest': 4, '.plugin_links[7].package.digest': 2, '.plugin_links[8].package.digest': 2, '.plugin_links[9].package.digest': 2, '.plugin_links[10].package.digest': 1, '.plugin_links[11].package.digest': 1, '.plugin_links[12].package.digest': 1, '.plugin_links[13].package.digest': 1, '.plugin_links[14].package.digest': 1, '.plugin_links[15].package.digest': 1, '.plugin_links[16].package.digest': 1, '.plugin_links[17].package.digest': 1, '.plugin_links[18].package.digest': 1, '.plugin_links[19].package.digest': 1, '.plugin_links[20].package.digest': 1, '.reading_site_evidence[0].id': 30, '.reading_site_evidence[0].observation.environment_sha256': 30, '.reading_site_evidence[1].id': 26, '.reading_site_evidence[1].observation.environment_sha256': 26, '.reading_site_evidence[0].observation.call.end': 8, '.reading_site_evidence[0].observation.call.start': 8, '.reading_site_evidence[0].observation.outer_argument.end': 8, '.reading_site_evidence[0].observation.outer_argument.start': 8, '.reading_site_evidence[0].observation.siblings[0].call.end': 8, '.reading_site_evidence[0].observation.siblings[0].call.start': 8, '.reading_site_evidence[0].observation.siblings[0].outer_argument.end': 8, '.reading_site_evidence[0].observation.siblings[0].outer_argument.start': 8, '.reading_site_evidence[0].observation.statement.end': 8, '.reading_site_evidence[0].observation.statement.start': 8, '.reading_site_evidence[2].id': 12, '.reading_site_evidence[2].observation.environment_sha256': 12, '.reading_site_evidence[3].id': 10, '.reading_site_evidence[3].observation.call.end': 5, '.reading_site_evidence[3].observation.call.start': 5, '.reading_site_evidence[3].observation.environment_sha256': 10, '.reading_site_evidence[3].observation.outer_argument.end': 5, '.reading_site_evidence[3].observation.outer_argument.start': 5, '.reading_site_evidence[3].observation.siblings[0].call.end': 5, '.reading_site_evidence[3].observation.siblings[0].call.start': 5, '.reading_site_evidence[3].observation.siblings[0].outer_argument.end': 5, '.reading_site_evidence[3].observation.siblings[0].outer_argument.start': 5, '.reading_site_evidence[3].observation.statement.end': 5, '.reading_site_evidence[3].observation.statement.start': 5, '.reading_site_evidence[1].observation.call.end': 6, '.reading_site_evidence[1].observation.call.start': 6, '.reading_site_evidence[1].observation.outer_argument.end': 6, '.reading_site_evidence[1].observation.outer_argument.start': 6, '.reading_site_evidence[1].observation.siblings[0].call.end': 6, '.reading_site_evidence[1].observation.siblings[0].call.start': 6, '.reading_site_evidence[1].observation.siblings[0].outer_argument.end': 6, '.reading_site_evidence[1].observation.siblings[0].outer_argument.start': 6, '.reading_site_evidence[1].observation.statement.end': 6, '.reading_site_evidence[1].observation.statement.start': 6, '.reading_site_evidence[2].observation.call.end': 6, '.reading_site_evidence[2].observation.call.start': 6, '.reading_site_evidence[2].observation.outer_argument.end': 6, '.reading_site_evidence[2].observation.outer_argument.start': 6, '.reading_site_evidence[2].observation.siblings[0].call.end': 6, '.reading_site_evidence[2].observation.siblings[0].call.start': 6, '.reading_site_evidence[2].observation.siblings[0].outer_argument.end': 6, '.reading_site_evidence[2].observation.siblings[0].outer_argument.start': 6, '.reading_site_evidence[2].observation.statement.end': 6, '.reading_site_evidence[2].observation.statement.start': 6, '.reading_site_evidence[4].id': 2, '.reading_site_evidence[4].observation.call.end': 2, '.reading_site_evidence[4].observation.call.start': 2, '.reading_site_evidence[4].observation.environment_sha256': 2, '.reading_site_evidence[4].observation.outer_argument.end': 2, '.reading_site_evidence[4].observation.outer_argument.start': 2, '.reading_site_evidence[4].observation.siblings[0].call.end': 2, '.reading_site_evidence[4].observation.siblings[0].call.start': 2, '.reading_site_evidence[4].observation.siblings[0].outer_argument.end': 2, '.reading_site_evidence[4].observation.siblings[0].outer_argument.start': 2, '.reading_site_evidence[4].observation.statement.end': 2, '.reading_site_evidence[4].observation.statement.start': 2, '.reading_site_evidence[5].id': 2, '.reading_site_evidence[5].observation.call.end': 2, '.reading_site_evidence[5].observation.call.start': 2, '.reading_site_evidence[5].observation.environment_sha256': 2, '.reading_site_evidence[5].observation.outer_argument.end': 2, '.reading_site_evidence[5].observation.outer_argument.start': 2, '.reading_site_evidence[5].observation.siblings[0].call.end': 2, '.reading_site_evidence[5].observation.siblings[0].call.start': 2, '.reading_site_evidence[5].observation.siblings[0].outer_argument.end': 2, '.reading_site_evidence[5].observation.siblings[0].outer_argument.start': 2, '.reading_site_evidence[5].observation.statement.end': 2, '.reading_site_evidence[5].observation.statement.start': 2}

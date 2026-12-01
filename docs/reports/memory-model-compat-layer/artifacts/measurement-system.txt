@@ -1,0 +1,28 @@
+{
+ "route": "system",
+ "function_rows": [
+  234,
+  234
+ ],
+ "status_totals_base": {
+  "Unknown": 169,
+  "Safe": 63,
+  "Unsafe": 2
+ },
+ "status_totals_tip": {
+  "Unknown": 169,
+  "Safe": 63,
+  "Unsafe": 2
+ },
+ "units": [
+  8,
+  8
+ ],
+ "unit_status_moves": 0,
+ "rows_only_base": 0,
+ "rows_only_tip": 0,
+ "status_moves": 0,
+ "rows_differing_after_blanking_evidence_version_build_identity_assumptions_digests": 2
+}
+system-null.summary.json identical 23de2fd6938e5723 23de2fd6938e5723
+{'.review_holds[0].module': 2, '.review_holds[1].module': 1, '.review_holds[2].module': 1}

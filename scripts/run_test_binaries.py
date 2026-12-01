@@ -782,11 +782,19 @@ def test_targets(document: dict, selected: Iterable[str]) -> tuple[list[list[str
     names of the examples `cargo test` only compiles.  Under ``--workspace``
     or ``-p`` a filter selects that target in every selected member that has
     it, so a name two members share is one filter, in one batch.
+
+    ``--lib`` is an explicit filter, and cargo builds and runs an explicitly
+    selected library even under ``test = false`` (card
+    MEMORY-MODEL-COMPAT-LAYER: ``qcore-e2e-contracts``'s data-only library
+    failed the Windows batched run as "built a unit no test target names").
+    So once ``--lib`` is passed, every selected member's library unit is
+    expected; without it, no untested library is.
     """
     chosen = set(selected)
     lib = False
     filters: dict[tuple[str, str], list[str]] = {}
     expected: set[str] = set()
+    untested_libs: set[str] = set()
     examples: set[str] = set()
     for package in document["packages"]:
         if package["name"] not in chosen:
@@ -799,6 +807,8 @@ def test_targets(document: dict, selected: Iterable[str]) -> tuple[list[list[str
                 if runs:
                     lib = True
                     expected.add(unit_id(package["name"], target))
+                else:
+                    untested_libs.add(unit_id(package["name"], target))
                 continue
             kind = next((k for k in ("bin", "test", "bench", "example") if k in kinds), None)
             if kind is None:
@@ -808,6 +818,8 @@ def test_targets(document: dict, selected: Iterable[str]) -> tuple[list[list[str
                 expected.add(unit_id(package["name"], target))
             elif kind == "example":
                 examples.add(name)
+    if lib:
+        expected |= untested_libs
     ordered = ([["--lib"]] if lib else []) + [filters[key] for key in sorted(filters)]
     return ordered, expected, sorted(examples)
 

@@ -1,0 +1,36 @@
+# MEMORY-MODEL-COMPAT-LAYER reproduction, base binary; QCORE_CLANG plain (lp64) or with --target=x86_64-pc-windows-msvc (llp64)
+ledger lp64: test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 1579 filtered out; finished in 16.35s
+cross lp64: test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.98s
+ledger llp64: test result: FAILED. 6 passed; 27 failed; 0 ignored; 0 measured; 1579 filtered out; finished in 8.64s
+cross llp64: test result: FAILED. 8 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.31s
+# failed tests under llp64 and their reason
+ledger_transition::tests::typed_route_refuses_the_ledger_helpers_under_the_legacy_admission	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::the_pinned_fs_chunks_size_helpers_are_saturating_transitions	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::the_pinned_log_argument_list_is_refused_before_the_ledger	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::probe_route_t_refuses_every_real_log_site_at_base	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::a_misshapen_guard_or_clamp_refuses	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::a_wrapping_update_refuses	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::the_storage_backlog_charge_and_discharge_are_paired_saturating_transitions	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::rule_92_reads_the_fs_chunks_size_helpers_whole	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::protect_pauses_only_past_the_limit_and_only_when_no_earlier_return_fires	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::one_call_writes_once_and_its_size_is_final_data_size	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::every_path_to_the_write_passes_the_paused_gate	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::a_protect_that_pauses_before_the_memory_test_reads_other_rows	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::a_getter_not_proved_read_only_keeps_the_refusal	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::every_stored_write_reaches_set_limits_then_protect	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::set_limits_snapshots_the_total_and_resumes_only_below_the_limit	unresolved scalar result typedef
+ledger_transition::tests::log_order::an_unproved_operand_keeps_the_refusal	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::rule_92_reads_the_storage_backlog_sites_whole	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::mem_buf_limit::pinned::route_t_refuses_each_pinned_body_whole_by_name	unresolved scalar result typedef
+ledger_transition::tests::loop_sites::a_break_out_of_an_inner_do_once_does_not_leave_the_loop	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::a_missing_or_doubled_update_refuses	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::set_limits_reads_whole_under_a_budget_and_matches_resume_vectors_row_for_row	unresolved scalar result typedef
+ledger_transition::tests::loop_sites::every_near_miss_stays_refused	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::loop_sites::rule_92_reads_the_pinned_list_iteration_whole	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::a_mutated_whole_set_limits_reads_other_rows	unresolved scalar result typedef
+ledger_transition::tests::mem_buf_limit::pinned::behind_the_log_arguments_set_limits_meets_the_path_bound_and_protect_reads_whole	unresolved scalar result typedef
+ledger_transition::tests::log_order::set_limits_gets_past_the_log_arguments_to_the_path_bound	unresolved scalar result typedef
+ledger_transition::tests::log_order::protect_reads_whole_and_matches_protect_vectors_row_for_row	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+mark_leafless::both_orders_of_a_leafless_mark_decide_the_same	line numbers
+forget_marked_use::forget_marked_use_rows	line numbers
+forget_published::forget_published_rows_in_both_orders	line numbers
