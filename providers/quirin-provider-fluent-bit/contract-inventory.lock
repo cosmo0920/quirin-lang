@@ -1203,8 +1203,8 @@
       "sha256": "34dd56381d51f5a43eb87d0a2a5053f2f26181e3cccfe5756afedbfcc7294823"
     },
     "fluent_bit/scalar_helpers.qv": {
-      "clause_count": 28,
-      "declaration_count": 8,
+      "clause_count": 32,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 3,
@@ -1297,13 +1297,32 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_config_prop_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8200730f681b9458c972d1e19f3d4ea148c31b2b78bbd76773291d194fcfd81e"
+      "sha256": "6792ccb594f353fe003fbe474870fd727d8a2273d0d988a0be580ce321114c90"
     },
     "fluent_bit/sds_lifetime.qv": {
       "clause_count": 74,

@@ -1,0 +1,435 @@
+{
+ "schema": "c-identity-unbalanced-probe/1",
+ "note": "Every file of the two trees this host has (Fluent Bit 046accf6 HEAD blobs; third_party/libevent HEAD blobs) that c_identity.rs structure() marks unbalanced, with the sites of the 722 names any shipped lock pins (contracts, bounds, outer) under the fixed scanner and whether the scan before the card skipped each (it stopped after the first run-to-end site of the file, scanning the union of all pinned names). Produced by the ignored unit test c_identity::tests::probe_sites_after_a_run_to_end_digest; raw output sha256 below.",
+ "raw_sha256": "7c120ff996884bc0d63f493fbd94603898e36a52fef347efe2bcc79660e08596",
+ "trees": {
+  "fluent-bit@046accf6": [
+   "lib/cfl/tests/lib/acutest/include/acutest.h",
+   "lib/chunkio/tests/lib/acutest/include/acutest.h",
+   "lib/cmetrics/tests/lib/acutest/acutest.h",
+   "lib/cprofiles/tests/lib/acutest/acutest.h",
+   "lib/ctraces/tests/lib/acutest/acutest.h",
+   "lib/librdkafka-2.15.0/src/rdkafka.h",
+   "lib/librdkafka-2.15.0/src/rdkafka_mock.h",
+   "lib/luajit-7152e154/src/lj_api.c",
+   "lib/luajit-7152e154/src/lj_asm.c",
+   "lib/luajit-7152e154/src/lj_asm_arm.h",
+   "lib/luajit-7152e154/src/lj_asm_arm64.h",
+   "lib/luajit-7152e154/src/lj_asm_mips.h",
+   "lib/luajit-7152e154/src/lj_asm_ppc.h",
+   "lib/luajit-7152e154/src/lj_asm_x86.h",
+   "lib/luajit-7152e154/src/lj_bcread.c",
+   "lib/luajit-7152e154/src/lj_bcwrite.c",
+   "lib/luajit-7152e154/src/lj_ccall.c",
+   "lib/luajit-7152e154/src/lj_clib.c",
+   "lib/luajit-7152e154/src/lj_emit_x86.h",
+   "lib/luajit-7152e154/src/lj_ffrecord.c",
+   "lib/luajit-7152e154/src/lj_lex.c",
+   "lib/luajit-7152e154/src/lj_lib.c",
+   "lib/luajit-7152e154/src/lj_parse.c",
+   "lib/luajit-7152e154/src/lj_record.c",
+   "lib/luajit-7152e154/src/lj_serialize.c",
+   "lib/luajit-7152e154/src/lj_snap.c",
+   "lib/luajit-7152e154/src/lj_strfmt.c",
+   "lib/monkey/deps/mbedtls-2.4.2/library/ssl_srv.c",
+   "lib/monkey/mk_core/deps/libevent/buffer.c",
+   "lib/monkey/mk_core/deps/libevent/bufferevent_sock.c",
+   "lib/monkey/mk_core/deps/libevent/evutil.c",
+   "lib/monkey/mk_core/deps/libevent/kqueue.c",
+   "lib/monkey/mk_core/deps/libevent/sample/http-server.c",
+   "lib/monkey/mk_core/deps/libevent/test/regress_dns.c",
+   "lib/monkey/test/lib/acutest/acutest.h",
+   "lib/nghttp2-1.65.0/tests/munit/munit.c",
+   "lib/nghttp2-1.65.0/third-party/neverbleed/neverbleed.c",
+   "lib/onigmo/enc/unicode.c",
+   "lib/onigmo/enc/utf_32le.c",
+   "lib/onigmo/regexec.c",
+   "lib/sqlite-amalgamation-3510100/sqlite3.c",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_interp_classic.c",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_interp_fast.c",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c",
+   "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_mini_loader.c",
+   "lib/zstd-1.5.7/lib/common/xxhash.h",
+   "lib/zstd-1.5.7/lib/dictBuilder/divsufsort.c",
+   "plugins/in_kafka/in_kafka.c",
+   "plugins/in_statsd/statsd.c",
+   "plugins/in_tail/tail_file.c",
+   "plugins/in_tail/tail_scan_win32.c",
+   "plugins/out_forward/forward_format.c",
+   "plugins/out_kafka/kafka_config.c",
+   "plugins/out_lib/out_lib.c",
+   "src/flb_config.c",
+   "tests/lib/acutest/acutest.h"
+  ],
+  "third_party/libevent@d82464a2": [
+   "buffer.c",
+   "bufferevent_sock.c",
+   "evutil.c",
+   "kqueue.c",
+   "sample/http-server.c",
+   "test/regress_dns.c"
+  ]
+ },
+ "files_with_pinned_sites": [
+  {
+   "tree": "fluent-bit@046accf6",
+   "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
+   "sites": [
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_error_new",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_partition_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_partition_list_new",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_partition_list_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_partition_list_add",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_partition_list_copy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_partition_list_sort",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_message_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_message_errstr",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_new",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_background_event_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_dr_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_dr_msg_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_consume_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_rebalance_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_offset_commit_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_error_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_throttle_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_log_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_stats_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_oauthbearer_token_refresh_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_socket_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_connect_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_closesocket_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_open_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_resolve_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_conf_set_ssl_cert_verify_cb",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_topic_name",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_mem_calloc",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_mem_free",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_queue_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_flush",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_log_print",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_outq_len",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_event_error",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_queue_poll",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_NewTopic_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_NewPartitions_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_ConfigResource_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_ListConsumerGroupOffsets_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_AlterConsumerGroupOffsets_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_DeleteConsumerGroupOffsets_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_UserScramCredentialAlteration_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_AclBinding_destroy",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "declaration",
+     "name": "rd_kafka_oauthbearer_set_token_failure",
+     "runs_to_end": false,
+     "skipped_before_the_card": false
+    }
+   ]
+  },
+  {
+   "tree": "fluent-bit@046accf6",
+   "path": "lib/onigmo/regexec.c",
+   "sites": [
+    {
+     "kind": "definition",
+     "name": "onig_region_new",
+     "runs_to_end": true,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "definition",
+     "name": "onig_region_free",
+     "runs_to_end": true,
+     "skipped_before_the_card": true
+    },
+    {
+     "kind": "definition",
+     "name": "onig_match",
+     "runs_to_end": true,
+     "skipped_before_the_card": true
+    },
+    {
+     "kind": "definition",
+     "name": "onig_search",
+     "runs_to_end": true,
+     "skipped_before_the_card": true
+    }
+   ]
+  },
+  {
+   "tree": "fluent-bit@046accf6",
+   "path": "lib/zstd-1.5.7/lib/common/xxhash.h",
+   "sites": [
+    {
+     "kind": "definition",
+     "name": "XXH32_finalize",
+     "runs_to_end": true,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "definition",
+     "name": "XXH64_finalize",
+     "runs_to_end": true,
+     "skipped_before_the_card": true
+    }
+   ]
+  },
+  {
+   "tree": "fluent-bit@046accf6",
+   "path": "plugins/in_tail/tail_file.c",
+   "sites": [
+    {
+     "kind": "definition",
+     "name": "flb_tail_file_remove",
+     "runs_to_end": true,
+     "skipped_before_the_card": false
+    }
+   ]
+  },
+  {
+   "tree": "fluent-bit@046accf6",
+   "path": "src/flb_config.c",
+   "sites": [
+    {
+     "kind": "definition",
+     "name": "flb_config_set_property",
+     "runs_to_end": true,
+     "skipped_before_the_card": false
+    },
+    {
+     "kind": "definition",
+     "name": "flb_config_set_program_name",
+     "runs_to_end": true,
+     "skipped_before_the_card": true
+    }
+   ]
+  }
+ ]
+}

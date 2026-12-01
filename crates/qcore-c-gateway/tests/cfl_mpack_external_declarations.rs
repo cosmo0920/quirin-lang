@@ -49,6 +49,11 @@ use text::normalize_newlines;
 #[path = "cfl_mpack_external_declarations/w44_callee_no_corpus_body.rs"]
 mod w44_callee_no_corpus_body;
 
+/// Card C-IDENTITY-SITES-AFTER-UNBALANCED-BODY's `flb_config_prop_get`
+/// controls (a module of this target, not a new test binary).
+#[path = "cfl_mpack_external_declarations/c_identity_unbalanced_body.rs"]
+mod c_identity_unbalanced_body;
+
 const LIBC_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
 const MPACK_WRITER: &str =

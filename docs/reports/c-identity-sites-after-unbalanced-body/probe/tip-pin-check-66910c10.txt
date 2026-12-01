@@ -1,0 +1,76 @@
+== check (exit 1)
+pin: qcore-provider-chunkio at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 11 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-chunkio/contracts.lock)
+pin: qcore-provider-cmetrics at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 31 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-cmetrics/contracts.lock)
+pin: qcore-provider-ctraces at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 20 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-ctraces/contracts.lock)
+pin: qcore-provider-libevent at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 28 recorded, 0 in force through another revision, 0 in force through the tip of an unreleased branch, 1 not in force, 0 stale (providers/qcore-provider-libevent/contracts.lock)
+  x mk_vhost_set: not in force (tip-unresolved): the tip cannot be resolved (repository-missing): repository `monkey` is not a Git repository at /home/cosmo/Documents/GitHub/monkey (located by the lock)
+pin: qcore-provider-librdkafka at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 241 recorded, 1 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-librdkafka/contracts.lock)
+  = XXH64_finalize: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+pin: quirin-provider-cfl at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 43 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-cfl/contracts.lock)
+pin: quirin-provider-fluent-bit at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 82 recorded, 34 in force through another revision, 3 not in force, 0 stale (providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_config_prop_get: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  x flb_input_instance_destroy: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 046accf6aded7906f66a1baf0202da349e521736, git 90978ac6a59e96d19621108f63e115eb4cd1c576: differs in src/flb_input.c)
+  = flb_input_name: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_kv_init: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_log_get_level_str: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_metrics_sum: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_mp_count: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_output_instance_destroy: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736, git 90978ac6a59e96d19621108f63e115eb4cd1c576; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_output_name: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_output_thread_instance_get: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_random_bytes: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sched_ctx_init: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sched_timer_cb_disable: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_alloc: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_avail: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_casecmp: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_cat: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_cat_safe: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_cmp: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_copy: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_create: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_create_size: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_increase: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_is_empty: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_len: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_len_set: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_snprintf: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_sds_trim: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  x flb_tail_config_destroy: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 34155955e4962a56d94eb23c03a002880899a0d1: differs in plugins/in_tail/tail_config.c)
+  x flb_tail_file_remove: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 90978ac6a59e96d19621108f63e115eb4cd1c576: differs in plugins/in_tail/tail_file.c)
+  = flb_task_from_fs_storage: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_time_get: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_utils_bool: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_utils_bytes_to_human_readable_size: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_utils_size_to_bytes: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_utils_time_to_seconds: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = map_free_task_id: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+pin: quirin-provider-fluent-otel-proto at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 82 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-fluent-otel-proto/contracts.lock)
+pin: quirin-provider-libc at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 0 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-libc/contracts.lock)
+pin: quirin-provider-mpack at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 34 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-mpack/contracts.lock)
+pin: quirin-provider-msgpack at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 1 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-msgpack/contracts.lock)
+== check-bounds (exit 0)
+pin: qcore-provider-chunkio (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 5 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-chunkio/bounds-contracts.lock)
+pin: qcore-provider-cmetrics (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 1 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-cmetrics/bounds-contracts.lock)
+pin: qcore-provider-libevent (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 1 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-libevent/bounds-contracts.lock)
+pin: qcore-provider-librdkafka (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 86 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-librdkafka/bounds-contracts.lock)
+pin: quirin-provider-cfl (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 1 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-cfl/bounds-contracts.lock)
+pin: quirin-provider-fluent-bit (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 20 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-fluent-bit/bounds-contracts.lock)
+pin: quirin-provider-fluent-otel-proto (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 4 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-fluent-otel-proto/bounds-contracts.lock)
+pin: quirin-provider-libc (bounds) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 0 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-libc/bounds-contracts.lock)
+== check-outer (exit 0)
+pin: qcore-provider-librdkafka (outer) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 1 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/qcore-provider-librdkafka/outer-contracts.lock)
+pin: quirin-provider-fluent-bit (outer) at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 2 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-fluent-bit/outer-contracts.lock)
+== check-user (exit 1)
+pin: quirin-provider-libcurl at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 0 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-libcurl/contracts.lock)
+pin: quirin-provider-onigmo at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 0 recorded, 9 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-onigmo/contracts.lock)
+  = onig_foreach_name: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_free: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_init: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_match: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_name_to_backref_number: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_new: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_region_free: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_region_new: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = onig_search: in force through the identity reviewed at git 046accf6aded7906f66a1baf0202da349e521736; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+pin: quirin-provider-openssl at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 0 recorded, 0 in force through another revision, 0 not in force, 0 stale (providers/quirin-provider-openssl/contracts.lock)

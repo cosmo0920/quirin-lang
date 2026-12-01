@@ -109,7 +109,7 @@
       "function": "onig_match",
       "module": "onigmo/search.qv",
       "contract_sha256": "a0577ab619d24098e46c2c9f259ce1a2e442b0e0dec7a88c317d192d2671b1c5",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-11-30T04:24:47Z",
       "identities": [
         {
           "reviewed_at": [
@@ -123,6 +123,12 @@
               "path": "lib/onigmo/onigmo.h",
               "kind": "declaration",
               "declaration_sha256": "165ec2288a95a1d5f0400fcc0619526c62e87c49ddb3e397137450ffaca0579d"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "3c0a09f64be6e5fe75ac96f9d07056c8152c24392cadb582e0a42c4278c01786",
+              "body_sha256": "bb295410b31b71fc3b3c4f5e48368abf3fb399d20d2abe33951c5968c716d08b"
             }
           ]
         }
@@ -196,7 +202,7 @@
       "function": "onig_region_free",
       "module": "onigmo/region.qv",
       "contract_sha256": "14c7ee5fcd576c25b9ecdc09b02de8254a2767b32b96db08401f6734db17f3e7",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-11-30T04:24:47Z",
       "identities": [
         {
           "reviewed_at": [
@@ -210,6 +216,12 @@
               "path": "lib/onigmo/onigmo.h",
               "kind": "declaration",
               "declaration_sha256": "856e66c9616c21ab5bed67dcd49d6bbf0d4eb82fcf87dab9e934be9cf95a609a"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "d3a17acdaec8c8dc98be59b0e13618f55007f9b8415d2ae392dfbc6ab2189b5f",
+              "body_sha256": "42e9fd29637e505eec7de5c250d040683a094a2e5c0052e1f850af18399bb646"
             }
           ]
         }
@@ -248,7 +260,7 @@
       "function": "onig_search",
       "module": "onigmo/search.qv",
       "contract_sha256": "2335373ba89132ababe1f50197d9044dde6c9bd3095ef4d2d997e004f319b8d3",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-11-30T04:24:47Z",
       "identities": [
         {
           "reviewed_at": [
@@ -262,6 +274,12 @@
               "path": "lib/onigmo/onigmo.h",
               "kind": "declaration",
               "declaration_sha256": "7ccd166f83cc8715caaca15bf98a47abfdf61fcc0258b747e2f729d1d52e4145"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "f01466789585e23d3cb01fe29337a88e7c149f2d0cefac6d85882c3156eda044",
+              "body_sha256": "d5bd6f4ea18a8fb07eb0880b5d2555683001ef37dd0e8921ee372add1f4905cd"
             }
           ]
         }
@@ -272,7 +290,7 @@
   "library_versions": {
     "onigmo": {
       "version": "6.2.0",
-      "header": "/media/Data/GitHub/quirin-lang/build/cycle19/clang/046accf6aded7906f66a1baf0202da349e521736/fluent-bit-clang-source/fluent-bit-clang-source/lib/onigmo/onigmo.h",
+      "header": "/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/onigmo/onigmo.h",
       "header_sha256": "6217b2834613955a58e26211923d215bf540db73e7daaca95c133545935312a1"
     }
   }

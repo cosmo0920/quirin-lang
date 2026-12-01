@@ -1,0 +1,29 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "C-IDENTITY-SITES-AFTER-UNBALANCED-BODY",
+ "base": "0da0e95c9",
+ "measured_tip": "728a7f033",
+ "profiles": [],
+ "increment_paragraph": "**C-IDENTITY-SITES-AFTER-UNBALANCED-BODY** (user decision 2026-11-30: \"launch them all\"; contract spec C06.2 amended in place, no new rule; Lean `QCore.IdentitySiteScan`; [report](../../reports/c-identity-sites-after-unbalanced-body/README.md)). The pin scanner (`crates/qcore-audit/src/c_identity.rs`) digests every body of a file whose conditional groups do not balance to the end of the file but then resumed its site scan after the end, so no later site of that file was recorded and a function's sites depended on which other names were wanted. Probe (the scanner's own `structure()` over Fluent Bit 046accf6 and `third_party/libevent`, 722 pinned names): 62 unbalanced files, five definitions skipped (`onig_region_free`, `onig_match`, `onig_search` in `lib/onigmo/regexec.c`, `XXH64_finalize` in zstd's `xxhash.h`, `flb_config_set_program_name` in `src/flb_config.c`). The scan now resumes just inside a run-to-end body (and after an unclosed parameter list), so every later top-level site is recorded with its own digest; no digest covers less text. Re-pinned at 046accf6 with reviewed lock diffs: `XXH64_finalize` (librdkafka) gains the zstd definition, the three onigmo functions their `regexec.c` definitions; `flb_config_set_program_name` is back in force without a re-pin; `flb_config_prop_get` is declared (`resource_return_borrowed_from(list, nullable)`, W44's reading) and pinned with `flb_config_set_property` still in force. Measured base `0da0e95c9` (W44 merged) against tip `728a7f033`: opt-in current 1,223 / 2 / 3,572 / 7 -> 1,227 / 2 / 3,568 / 7 and fluent-bit-system 126 / 0 / 318 / 4 -> 132 / 0 / 312 / 4, every move W44's; against the merged base no status move, only the two system `flb_output_get_property` rows' leaf changing to the derived-result binding's member-address refusal. Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "C-IDENTITY-SITES-AFTER-UNBALANCED-BODY",
+   "operation": "retire",
+   "why": "DISCHARGED (C-IDENTITY-SITES-AFTER-UNBALANCED-BODY, base 0da0e95c9 with W44 merged, Fluent Bit 046accf6): c_identity.rs scan_sites resumes just inside a body digested to the end of its file (an unbalanced file, or an unknown close) and after an unclosed parameter list, instead of after the end of the file, so every later top-level site is recorded with its own digest (a later definition's own body run to the end) and a function's sites no longer depend on the other wanted names; unit tests a_later_site_after_an_unbalanced_body_is_still_recorded and a_later_site_after_an_unclosed_parameter_list_is_still_recorded; Lean QCore.IdentitySiteScan; contract spec C06.2 amended. Shipped and user locks audited first (probe/unbalanced-files.json: 62 unbalanced files, five skipped definitions) and re-pinned at 046accf6: XXH64_finalize, onig_match, onig_region_free, onig_search new identities; flb_config_set_program_name back in force; flb_config_prop_get declared and pinned with flb_config_set_property in force. No measured status move of this card's own.",
+   "source": "docs/reports/c-identity-sites-after-unbalanced-body/README.md"
+  },
+  {
+   "id": "W44-CALLEE-NO-CORPUS-BODY",
+   "operation": "amend",
+   "text": "AMENDED (C-IDENTITY-SITES-AFTER-UNBALANCED-BODY): flb_config_prop_get no longer waits on the pin scanner; it is declared in fluent_bit/scalar_helpers.qv (resource_return_borrowed_from(list, nullable)) and pinned at 046accf6 with flb_config_set_property still in force. Its two system rows (flb_output_get_property, static and shared unit) stay Unknown: the measured call passes a member address (&ins->properties), which the derived-result binding refuses (`derived result of flb_config_prop_get from an unmodeled base expression`), so the census's 2 rows blocked alone by it were an upper bound; the remaining gap is the member-address base (DERIVED-BASE-CAST-READING).",
+   "source": "docs/reports/c-identity-sites-after-unbalanced-body/README.md"
+  },
+  {
+   "id": "DERIVED-BASE-CAST-READING",
+   "operation": "amend",
+   "text": "AMENDED (C-IDENTITY-SITES-AFTER-UNBALANCED-BODY): a member-address base is refused the same way: flb_config_prop_get(key, &ins->properties) in flb_output_get_property and flb_input_get_property gives `derived result ... from an unmodeled base expression` for a resource_return_borrowed_from(list, nullable) declaration (fluent-bit-system: 2 rows, each blocked by it alone).",
+   "source": "docs/reports/c-identity-sites-after-unbalanced-body/README.md"
+  }
+ ]
+}

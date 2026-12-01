@@ -97,6 +97,35 @@
       ]
     },
     {
+      "function": "flb_config_prop_get",
+      "module": "fluent_bit/scalar_helpers.qv",
+      "contract_sha256": "4f9757a0d3c3be2f619cd5f3b7528218962f068a35e3867a8a9fd513c1ad323d",
+      "pinned_at": "2026-11-30T04:24:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_config.h",
+              "kind": "declaration",
+              "declaration_sha256": "3ae12402d298131144298b8f1c993588b3504d4789cee31ca37009d7e1b4b51b"
+            },
+            {
+              "path": "src/flb_config.c",
+              "kind": "definition",
+              "declaration_sha256": "3ae12402d298131144298b8f1c993588b3504d4789cee31ca37009d7e1b4b51b",
+              "body_sha256": "d4282cebff9647b01aab8929bcbeca20b25c4f1f40406f97a4874382ab590137"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_config_set_program_name",
       "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "4f0e5ca430da4807a30755702fe0c231be64938c2f0376da94ffa2bd37863eab",

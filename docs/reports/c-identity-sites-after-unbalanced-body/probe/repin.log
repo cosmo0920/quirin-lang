@@ -1,0 +1,7 @@
+pin: quirin-provider-fluent-bit: 119 pinned, 0 flexible; recorded at git 046accf6aded7906f66a1baf0202da349e521736; wrote providers/quirin-provider-fluent-bit/contracts.lock
+pin: qcore-provider-librdkafka: 242 pinned, 0 flexible; recorded at git 046accf6aded7906f66a1baf0202da349e521736; wrote providers/qcore-provider-librdkafka/contracts.lock
+pin: quirin-provider-onigmo: 9 pinned, 0 flexible; recorded at git 046accf6aded7906f66a1baf0202da349e521736; wrote providers/quirin-provider-onigmo/contracts.lock
+  ~ onig_match: new identity at git 046accf6aded7906f66a1baf0202da349e521736
+  ~ onig_region_free: new identity at git 046accf6aded7906f66a1baf0202da349e521736
+  ~ onig_search: new identity at git 046accf6aded7906f66a1baf0202da349e521736
+  = onigmo: version 6.2.0 pinned (/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/onigmo/onigmo.h)
