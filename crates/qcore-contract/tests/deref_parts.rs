@@ -355,3 +355,23 @@ fn a_liveness_part_passes_only_where_custody_states_it() {
         Ok(Vec::new())
     );
 }
+
+/// Card QUANT-LIVE-NULLABLE-OWNER (probe; ATS2 review §3, "Agreement between
+/// properties"): the gate as found admits a liveness part over a *nullable*
+/// owner. Under C04.2 the NULL branch of `resource_owned(p, nullable)` owes
+/// no live resource, while `quant live #p;` names the identity's liveness,
+/// which NULL fails (`QCore.DerefDecomposition.Ptr.live .null = false`).
+#[test]
+fn probe_a_nullable_owner_backs_a_liveness_part_as_found() {
+    let bounds = load_bounds_contract_sources(&module("    quant live #p;")).expect("loads");
+    let backed = check_live_backing(&bounds, &resource("resource_owned(p, nullable)"));
+    assert_eq!(
+        backed,
+        Ok(vec![
+            "take: quant live #p backed by resource_owned at position 0".to_owned()
+        ]),
+        "the gate as found reads either nullability"
+    );
+    // The bounds consumer never reads the part, whichever nullability.
+    assert!(bounds.for_bounds().functions.is_empty());
+}

@@ -118,3 +118,108 @@ fn the_shorthand_and_its_decomposition_give_identical_null_rows() {
     // form declared the clause.
     assert_eq!(shorthand[2].verdict, "Unknown", "{shorthand:#?}");
 }
+
+/// Card QUANT-LIVE-NULLABLE-OWNER (probe; ATS2 review §3, "Agreement between
+/// properties"): a nullable owner stating the liveness part. Callers pass
+/// NULL and a live object; the callees dereference on the non-NULL branch
+/// (`guarded`), on every path (`raw`) and on the NULL branch
+/// (`null_branch`).
+const NULLABLE_OWNER: &str = "\
+struct S { int a; };
+int raw(struct S *s);
+int guarded(struct S *s);
+int null_branch(struct S *s);
+int raw(struct S *s) { return s->a; }
+int guarded(struct S *s) { if (s) return s->a; return 0; }
+int null_branch(struct S *s) { if (!s) return s->a; return 0; }
+int pass_null(void) { return raw(0) + guarded(0) + null_branch(0); }
+int pass_live(void) { struct S x; x.a = 1; return raw(&x) + guarded(&x) + null_branch(&x); }
+";
+
+const NULLABLE_OWNER_FUNCTIONS: [&str; 5] =
+    ["raw", "guarded", "null_branch", "pass_null", "pass_live"];
+
+fn three_declarations(body: &str) -> String {
+    let mut module = String::from("module contract;\n");
+    for name in ["raw", "guarded", "null_branch"] {
+        module.push_str(&format!(
+            "extern fn {name}(s: ptr<mut, u8>) -> i32\ncontract {{\n{body}\n}};\n"
+        ));
+    }
+    module
+}
+
+fn nullable_owner_custody() -> ResourceContracts {
+    qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+        "owner.qv".to_owned(),
+        three_declarations(
+            "    requires resource_contract_v1;
+    ensures normal resource_owned(s, nullable);
+    ensures normal resource_return_none();",
+        ),
+    )]))
+    .expect("the fixture resource contracts load")
+}
+
+fn nullable_owner_rows(clauses: Option<&str>) -> Vec<NullFunctionRow> {
+    let bounds = match clauses {
+        None => qcore_contract::bounds_contract::BoundsContracts::default(),
+        Some(clauses) => load_bounds_contract_sources(&BTreeMap::from([(
+            "live.qv".to_owned(),
+            three_declarations(&format!("    requires bounds_contract_v1;\n{clauses}")),
+        )]))
+        .expect("the fixture bounds contracts load"),
+    };
+    let unit = C11TranslationUnit {
+        source: NULLABLE_OWNER,
+        ..Default::default()
+    };
+    let functions = NULLABLE_OWNER_FUNCTIONS
+        .iter()
+        .map(|f| (*f).to_owned())
+        .collect::<Vec<_>>();
+    analyze_null_c11(&unit, &functions, &nullable_owner_custody(), &bounds)
+        .unwrap_or_else(|error| panic!("fixture rejected: {error}"))
+        .functions
+}
+
+fn verdicts(rows: &[NullFunctionRow]) -> Vec<(String, &'static str)> {
+    rows.iter()
+        .map(|row| (row.function.clone(), row.verdict))
+        .collect()
+}
+
+#[test]
+fn probe_a_liveness_part_over_a_nullable_owner_moves_no_null_row() {
+    if !clang_available() {
+        return;
+    }
+    let bare = nullable_owner_rows(None);
+    let live = nullable_owner_rows(Some("    quant live #s;"));
+    // The null property never reads the liveness part: byte-identical rows.
+    assert_eq!(rendered(&live), rendered(&bare));
+    // No branch is made Safe by the part. `raw` is Safe only under its
+    // inferred existence precondition, which the NULL actual violates
+    // (`pass_null` is a fixture's validated violation, not an upstream
+    // defect); `guarded` dereferences on the non-NULL branch alone; the
+    // dereference on the NULL branch stays Unknown.
+    assert_eq!(
+        verdicts(&live),
+        vec![
+            ("raw".to_owned(), "Safe"),
+            ("guarded".to_owned(), "Safe"),
+            ("null_branch".to_owned(), "Unknown"),
+            ("pass_null".to_owned(), "Unsafe"),
+            ("pass_live".to_owned(), "Safe"),
+        ]
+    );
+    assert!(
+        live[0]
+            .assumptions
+            .iter()
+            .all(|a| a.contains("quant null-deref")),
+        "{:?}",
+        live[0].assumptions
+    );
+    assert!(live[2].reasons.iter().any(|r| r.contains("reachability")));
+}
