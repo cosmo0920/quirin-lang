@@ -187,11 +187,62 @@ under [Measurement](#measurement).
 
 ## Measurement
 
-MEASUREMENT_PLACEHOLDER
+Base `e578b8b21` against tip `ca65207a0`, each run from its own
+`git archive` tree with its own release `quirin-audit` (`scripts/run.sh`;
+build, checkers and runs all exit 0). Inputs are this host's `046accf6`
+preparation. As predicted, no row moved. Comparisons are in
+`artifacts/measurement-{system,optin}.txt`.
+
+| Route | Function rows (base / tip) | Status totals (both sides) | Units | Status moves |
+|---|---|---|---|---|
+| fluent-bit-system | 234 / 234 | 63 Safe, 2 Unsafe, 169 Unknown | 8, 0 unit moves | 0 |
+| opt-in current `--monkey-linked` | 4,740 / 4,740 | 1,201 Safe, 7 Unsafe, 2 Pending, 3,530 Unknown | 180, 0 unit moves | 0 |
+
+The system null summary is byte-identical. A field-by-field comparison
+blanks the identity digests (`evidence_version`,
+`hypothesis_context.build_identity` and `assumptions`). After that, the only
+remaining differences come from each side tree's own location:
+
+- **System route.** The `review_holds[].module` paths name `side-base`
+  versus `side-tip` (4 fields in 2 rows).
+- **Opt-in route** (69 rows):
+  - the plugin package digests built in each side tree;
+  - `reading_site_evidence` ids and environment digests;
+  - byte offsets, which shift by the one-character difference between the
+    two tree paths.
+
+No status, leaf or diagnostic field differs. The pinned routes
+(`quirin-audit measure --declared`) were not run, because they cannot run on
+this host.
 
 ## Gate
 
-GATE_PLACEHOLDER
+Scoped gate (`gate_scope.py --base e578b8b21`, through `gate_slot.py`) on
+`eb8602eee`, which has the same code as `ca65207a0` plus the records: all 7
+steps exit 0.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy `--all-targets -D warnings` | 0 | |
+| Rust suite | 0 | 731 units, 10,609 passed, 0 failed, 24 ignored |
+| `reevaluation_probe` | 0 | |
+| `reevaluation_followup` | 0 | |
+| Python suite | 0 | 835 tests |
+
+Lean was not in scope (`lean: none`), and no Lean module changed. The
+provider gate does not apply, because `providers/` is unchanged. The log is
+in `private/gate/` (`gate.json`).
+
+Other checks:
+
+- The LLP64 scan over `git diff --name-only e578b8b21...HEAD -- '*tests*'`:
+  0 counted, 3 found (not counted), exit 0.
+- `check_report_hygiene.py`: passed.
+- `apply_amendments.py --check --profiles-base e578b8b21`: exit 0.
+- `gen_rule_docs.py` and `gen_lean_roots.py`: no change.
+- `build_docs_index.py`: regenerated.
 
 ## Follow-ups
 
