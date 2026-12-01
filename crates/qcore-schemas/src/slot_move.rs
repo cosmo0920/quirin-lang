@@ -49,6 +49,12 @@ pub struct SlotMove {
     pub slot: usize,
     /// Whether `*s` may be NULL at entry (the call then moves nothing).
     pub nullable: bool,
+    /// Card **CFL-SDS-PRINTF-SLOT-MOVE-FORMS** (§C04.3.6, rule 12x):
+    /// `resource_return_slot_pointee(s)`, the call's result is `*s` after the
+    /// call, or NULL; it owns nothing. Omitted when false, so every slot move
+    /// before the card serializes as it did.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub result: bool,
 }
 
 /// `resource_out_derived(s, p, n)`.

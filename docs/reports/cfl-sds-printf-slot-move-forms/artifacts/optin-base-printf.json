@@ -1,0 +1,345 @@
+{
+ "status": {
+  "Pending": 2,
+  "Safe": 1223,
+  "Unknown": 3572,
+  "Unsafe": 7
+ },
+ "units": [
+  {
+   "file": "lib/ctraces/src/ctr_encode_text.c",
+   "calls": [
+    {
+     "line": 393,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 408,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 409,
+     "callee": "cfl_sds_printf",
+     "trailing": 1,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 411,
+     "callee": "cfl_sds_printf",
+     "trailing": 1,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 413,
+     "callee": "cfl_sds_printf",
+     "trailing": 1,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 416,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 420,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 426,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 427,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 429,
+     "callee": "cfl_sds_printf",
+     "trailing": 1,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 440,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 449,
+     "callee": "cfl_sds_printf",
+     "trailing": 1,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 452,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "buf"
+    },
+    {
+     "line": 481,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "&buf"
+    },
+    {
+     "line": 486,
+     "callee": "cfl_sds_printf",
+     "trailing": 1,
+     "bound": false,
+     "slot": "&buf"
+    },
+    {
+     "line": 489,
+     "callee": "cfl_sds_printf",
+     "trailing": 0,
+     "bound": false,
+     "slot": "&buf"
+    }
+   ],
+   "rows": [
+    {
+     "function": "ctr_encode_text_create",
+     "status": "Unknown",
+     "leaves": [
+      "call to `cfl_sds_printf` with slot `& buf`: slot-move-undecided: the slot does not hold exactly one live identity this body alone holds",
+      "call to `cfl_sds_printf` with slot `& buf`: slot-move-undecided: the slot does not hold exactly one live identity this body alone holds",
+      "call to `sds_cat_safe` with slot `& buf`: slot-move-undecided: the slot does not hold exactly one live identity this body alone holds",
+      "call to uncontracted function `format_resource`",
+      "call to uncontracted function `format_scope_spans`",
+      "indirect memory access is outside the resource projection",
+      "nullable resource `buf` used by a non-null contract",
+      "unresolved resource identity `buf`"
+     ]
+    },
+    {
+     "function": "ctr_encode_text_destroy",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "format_array",
+     "status": "Unknown",
+     "leaves": [
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_array`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`"
+     ]
+    },
+    {
+     "function": "format_attributes",
+     "status": "Unknown",
+     "leaves": [
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_array`",
+      "call to uncontracted function `format_attributes`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`",
+      "unresolved resource identity `v`"
+     ]
+    },
+    {
+     "function": "format_bool",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "format_double",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "format_event",
+     "status": "Unknown",
+     "leaves": [
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_attributes`",
+      "indirect memory access is outside the resource projection",
+      "unmodeled call, aggregate or indirect access in branch condition"
+     ]
+    },
+    {
+     "function": "format_instrumentation_scope",
+     "status": "Unknown",
+     "leaves": [
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_attributes`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection"
+     ]
+    },
+    {
+     "function": "format_int64",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "format_resource",
+     "status": "Unknown",
+     "leaves": [
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_attributes`",
+      "indirect memory access is outside the resource projection"
+     ]
+    },
+    {
+     "function": "format_scope_spans",
+     "status": "Unknown",
+     "leaves": [
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_instrumentation_scope`",
+      "call to uncontracted function `format_spans`",
+      "indirect memory access is outside the resource projection"
+     ]
+    },
+    {
+     "function": "format_span",
+     "status": "Unknown",
+     "leaves": [
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to `sds_cat_safe` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `ctr_id_to_lower_base16`",
+      "call to uncontracted function `ctr_id_to_lower_base16`",
+      "call to uncontracted function `ctr_id_to_lower_base16`",
+      "call to uncontracted function `ctr_id_to_lower_base16`",
+      "call to uncontracted function `ctr_id_to_lower_base16`",
+      "call to uncontracted function `format_attributes`",
+      "call to uncontracted function `format_attributes`",
+      "call to uncontracted function `format_event`",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "indirect memory access is outside the resource projection",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "loop re-acquisition: an earlier generation that may be live is still held",
+      "unmodeled call, aggregate or indirect access in branch condition",
+      "unresolved resource identity `id_hex`",
+      "unresolved resource identity `id_hex`",
+      "unresolved resource identity `id_hex`",
+      "unresolved resource identity `id_hex`",
+      "unresolved resource identity `id_hex`",
+      "unresolved resource identity `span`",
+      "unresolved resource identity `span`",
+      "unresolved resource identity `span`"
+     ]
+    },
+    {
+     "function": "format_spans",
+     "status": "Unknown",
+     "leaves": [
+      "call to `cfl_sds_printf` with slot `buf`: the slot is neither `&NAME`, a caller's slot passed through, nor NULL",
+      "call to uncontracted function `format_span`"
+     ]
+    },
+    {
+     "function": "format_string",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "format_uint64",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "sds_cat_safe",
+     "status": "Safe",
+     "leaves": []
+    },
+    {
+     "function": "string_or_empty",
+     "status": "Safe",
+     "leaves": []
+    }
+   ]
+  }
+ ]
+}

@@ -170,9 +170,14 @@ pub(super) fn retaining_environment(
     let mut environment = contracts.clone();
     for (name, declaration) in retaining.iter().chain(contracts.guarded_retaining()) {
         // Card REFCOUNT-RESOURCE-KIND: a keep's alias result is the route's.
+        // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: a slot pointee result is the
+        // slot's borrowed result.
         environment.insert_contract(
             retained_name(name),
-            super::reference_route::custody_contract(declaration),
+            super::slot_move_forms_route::minted_contract(
+                declaration,
+                super::reference_route::custody_contract(declaration),
+            ),
         );
     }
     for (name, summary) in contracts.lifetime_summaries() {
@@ -1123,8 +1128,21 @@ impl Parser<'_> {
                 function: called,
                 retention,
                 contract,
+                destination,
                 ..
             } => {
+                // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the slot pointee
+                // result's use, or the call's refusal.
+                if let Err(description) = super::slot_move_forms_route::result_name(
+                    function,
+                    &mut operands.slots,
+                    texts,
+                    call_index,
+                    destination.as_deref(),
+                    &declaration,
+                ) {
+                    return Some(refuse(self, description));
+                }
                 function.clone_into(called);
                 // Card CG22-CALLBACK-REGISTRY-CONTRACT (rule 13u): a callback
                 // that requires a caller's actual live puts the requirement

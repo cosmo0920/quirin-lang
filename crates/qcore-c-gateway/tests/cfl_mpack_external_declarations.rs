@@ -526,17 +526,28 @@ fn a_bytes_insert_or_append_that_may_keep_the_pointer_is_undeclared() {
 }
 
 #[test]
-fn a_printf_with_trailing_arguments_is_outside_the_declaration() {
+fn a_printf_tail_is_read_borrowed_but_never_the_slots_object() {
     if !clang_available() {
         return;
     }
-    // The declaration names no tail (the loader refuses a tail beside a slot
-    // move), so the arity gate refuses a call that passes one.
-    let row = row(
+    // CFL-SDS-PRINTF-SLOT-MOVE-FORMS (integrate/r108) declares cfl_sds_printf
+    // with resource_variadic_borrowed_tail() beside its slot move, so a
+    // scalar tail on a caller's slot is read borrowed (rule 12x), as that
+    // card's own fixture "cfl caller slot, tail" pins. Before r108 the
+    // declaration named no tail and the arity gate refused this call.
+    let row_scalar = row(
         "void p(cfl_sds_t *buf, int n) { cfl_sds_printf(buf, \"%d\\n\", n); }",
         "p",
     );
-    assert!(!row.safe(), "{row:?}");
+    assert!(row_scalar.safe(), "{row_scalar:?}");
+    // A tail actual naming the slot's own object stays refused: the callee
+    // may read it after moving the slot (r108's co-actual check).
+    let row_alias = row(
+        "void q(void) { cfl_sds_t s = cfl_sds_create(\"a\"); if (!s) { return; } \
+         cfl_sds_printf(&s, \"%s\", s); cfl_sds_destroy(s); }",
+        "q",
+    );
+    assert!(!row_alias.safe(), "{row_alias:?}");
 }
 
 #[test]

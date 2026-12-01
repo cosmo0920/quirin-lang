@@ -94,7 +94,11 @@ pub fn decide(formals: &[Vec<Mention>], recursive: bool, validated: bool) -> Pub
         .iter()
         .enumerate()
         .filter_map(|(slot, mentions)| {
-            forwarded(mentions).map(|nullable| SlotMove { slot, nullable })
+            forwarded(mentions).map(|nullable| SlotMove {
+                slot,
+                nullable,
+                result: false,
+            })
         })
         .collect::<Vec<_>>();
     if moves.is_empty() {

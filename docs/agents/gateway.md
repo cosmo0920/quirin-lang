@@ -7496,6 +7496,63 @@ own anchor here.
     `agreement_vectors_hold`); tests
     `tests/slot_move_interior_borrow/slot_move_summary.rs`;
     [report](../reports/slot-move-summary-inference/README.md).
+    Amended in place by card CFL-SDS-PRINTF-SLOT-MOVE-FORMS, on the user's
+    decision of 2026-11-29 (contract specification C04.3.6, C04.15, grammar
+    G05): **a slot mover may return the slot's pointee and take a borrowed
+    variadic tail.** `resource_return_slot_pointee(s)` (the result is `*s`
+    after the call, or NULL, owning nothing; `s` a slot the same declaration
+    moves, the result `ptr<mut, u8>`; `SlotMove::result`, skipped when false)
+    replaces `cfl_sds_printf`'s `resource_return_none()` reading, which was
+    exact only while no covered call bound the result: under it a bound result
+    read after the slot's release was `Safe` and one handed back was accused
+    of the slot's leak. The minted custody contract reads the result as rule
+    12y's borrowed result of the slot. At the call, a discarded result (or
+    one tested in place) binds nothing; `r = call(&L, ...)`, `r` a plain name
+    other than `L`, where this rule's table moves, binds `r` to `L`'s identity
+    as a borrow whose parent is `L`, so rule 12y's ending applies: any later
+    move, release, store or rebinding of `L`, or any call that may reach it,
+    ends it, and a later read of `r` is refused (`interior-borrow-ended`),
+    never accused; a release or an escape of `r` is refused (it owns nothing).
+    Every other use (stored through a place, returned, bound to `L`, bound
+    over a caller's slot passed through or a NULL slot) refuses the call
+    (`slot-pointee-result-undecided`, `Unknown`). A
+    `resource_variadic_borrowed_tail()` stands beside slot moves that are the
+    declaration's only retaining clauses (the loader; the data tail, or a tail
+    beside any other retaining clause, still rejects); the minted name carries
+    the tail, so the arity gate and rule 11w's widening read it (the widening
+    reads a withheld slot mover's declared arity). The co-actual refusal above
+    reads every actual, a tail's included, and a co-actual that is a borrow of
+    the slot (its record's parent is `L`, or its binding reaches `L`'s
+    identity) refuses the moving call before the call ends that borrow
+    (`slot-move-alias`; without this a borrow read by `printf(&L, "%s", r)`
+    was ended first and the call read `Safe`). Each decision only adds
+    refusals to the table. The pure decisions are
+    `crates/qcore-c-gateway/src/slot_move_forms.rs` (`decide_result`,
+    `forms_step`, `RESULT_VECTORS`, `FORMS_TRACE_VECTORS`, `minted_tails`,
+    `named_parameters`), the route-G hooks `legacy_slot_move_forms.rs`; hooks:
+    `SlotOperand::Move::result`, `slot_operands` (co-actuals over every
+    actual), `apply`, `before` and `after` in `legacy_slot_move_borrow.rs`,
+    `retaining_environment` and `retaining_call` in `legacy_retained_by.rs`,
+    the tail sets in `legacy_c.rs`, `variadic_tail_lowering` in
+    `legacy_variadics.rs`; the loader's `contract_slot_move.rs` and
+    `contract_loader.rs`. Declared: `cfl_sds_printf` (result and tail),
+    `flb_sds_printf` (result and tail), `flb_sds_cat_utf8` (result),
+    `flb_sds_snprintf` (tail). Measured on the opt-in current and
+    fluent-bit-system routes (base `0da0e95c9`, tip `c24a7621b`): no row
+    moves, one leaf-only change. `QCore.SlotMoveForms`
+    (`the_result_never_admits_what_the_table_refused`,
+    `a_borrow_needs_a_move`,
+    `a_borrow_needs_one_unshared_identity_and_no_aliased_actual`,
+    `the_result_never_binds_the_slot`, `a_result_used_elsewhere_is_refused`,
+    `a_discarded_result_is_the_table`, `a_use_of_an_ended_name_is_refused`,
+    `a_use_after_a_change_is_refused`,
+    `a_borrow_read_by_the_moving_call_is_refused`,
+    `the_slot_read_at_its_own_call_is_refused`,
+    `a_consumed_borrow_is_refused`, `the_result_bound_to_the_slot_is_refused`,
+    `a_refusal_stands`, `result_vectors_hold`, `forms_trace_vectors_hold`);
+    tests `tests/slot_move_interior_borrow/slot_move_forms.rs`,
+    `crates/qcore-contract/tests/slot_move_clause.rs`;
+    [report](../reports/cfl-sds-printf-slot-move-forms/README.md).
 
 <a id="constraint-12y"></a>
 
