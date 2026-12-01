@@ -251,6 +251,67 @@ fn a_rewritten_unit_keeps_its_typed_occurrences() {
     assert!(outcome.safe(), "{outcome:?}");
 }
 
+/// Card RELATIONAL-INIT-DECLARATOR (review
+/// `docs/reviews/ats2-composable-contracts-2026-12-01`, §1, acceptance case
+/// 2): the same `rp_take` test spelled three ways. Each row is `(direct test,
+/// assignment form, initialized declaration)`.
+const THREE_SPELLINGS: [(&str, &str, &str); 3] = [
+    (
+        "void subject(void) { void *p = q_alloc(); if (rp_take(p) != 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc; rc = rp_take(p); if (rc != 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); if (rc != 0) q_free(p); }",
+    ),
+    (
+        "void subject(void) { void *p = q_alloc(); if (rp_take(p) == 0) return; q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc; rc = rp_take(p); if (rc == 0) return; q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); if (rc == 0) return; q_free(p); }",
+    ),
+    // A violation candidate on the consumed edge, in every spelling read.
+    (
+        "void subject(void) { void *p = q_alloc(); if (rp_take(p) == 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc; rc = rp_take(p); if (rc == 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); if (rc == 0) q_free(p); }",
+    ),
+];
+
+/// The acceptance case's near misses: every one keeps a refusal in both the
+/// assignment and the declaration spelling.
+const NEAR_MISSES: [&str; 10] = [
+    // A reassigned result.
+    "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); rc = 0; if (rc != 0) q_free(p); }",
+    "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); if ((rc = 1) != 0) q_free(p); }",
+    // A lost correlation: a copy tested after the original changed.
+    "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); int copy = rc; rc = 1; if (copy != 0) q_free(p); }",
+    // A guard spanning both return classes.
+    "void subject(void) { void *p = q_alloc(); int rc = rp_take(p); if (rc >= 0) q_free(p); }",
+    "void subject(void) { void *p = q_alloc(); int rc; rc = rp_take(p); if (rc >= 0) q_free(p); }",
+    // Independent disjoint work between the call and the test.
+    "void subject(void) { void *p = q_alloc(); int x; int rc = rp_take(p); x = 0; if (rc != 0) q_free(p); (void)x; }",
+    "void subject(void) { void *p = q_alloc(); int x; int rc; rc = rp_take(p); x = 0; if (rc != 0) q_free(p); (void)x; }",
+    // A second declarator, a cast, arithmetic around the call.
+    "void subject(void) { void *p = q_alloc(); int a = 0, rc = rp_take(p); if (rc != 0) q_free(p); (void)a; }",
+    "void subject(void) { void *p = q_alloc(); int rc = (int)rp_take(p); if (rc != 0) q_free(p); }",
+    "void subject(void) { void *p = q_alloc(); int rc = rp_take(p) + 0; if (rc != 0) q_free(p); }",
+];
+
+#[test]
+fn an_initialized_declaration_tested_next_is_refused_today() {
+    if !clang_available() {
+        return;
+    }
+    for (direct, assigned, declared) in THREE_SPELLINGS {
+        let (direct, assigned, declared) = (run(direct), run(assigned), run(declared));
+        assert_eq!(direct.status, assigned.status, "{direct:?} {assigned:?}");
+        assert!(!declared.safe(), "{declared:?}");
+        assert!(declared.refused_with(UNTESTED), "{declared:?}");
+    }
+    for source in NEAR_MISSES {
+        let outcome = run(source);
+        assert!(!outcome.safe(), "{source}: {outcome:?}");
+        assert!(outcome.refused_with(UNTESTED), "{source}: {outcome:?}");
+    }
+}
+
 #[test]
 fn a_status_witnessed_out_slot_exists_only_on_success() {
     if !clang_available() {
