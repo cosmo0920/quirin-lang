@@ -102,8 +102,15 @@ opt-in current or system run. The pinned routes (`quirin-audit measure
 
 ## Gate
 
-Recorded in [gate/](gate/) after the run; see the card's hand-back for the
-exits and counts.
+`python3 scripts/gate_scope.py --base af33ab17f`, recorded in
+[gate/gate.json](gate/gate.json). The scope reaches the seven
+`quirin-audit-plugin-measure` test targets that walk `scripts/**`, fmt,
+Clippy and the Python suite. No Lean or provider step is selected. The first
+run failed on the card's own stale `docs/reports/INDEX.md`; the index was
+regenerated (`scripts/build_docs_index.py`) and the gate rerun. Also run:
+report hygiene, the LLP64 fixture scan (no C fixture in the diff), the
+generators `gen_rule_docs.py` and `gen_lean_roots.py` (no change), and
+`apply_amendments.py --check --profiles-base af33ab17f` (exit 0).
 
 ## Follow-ups
 
