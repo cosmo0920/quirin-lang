@@ -1,0 +1,10 @@
+llp64_fixture_scan: 6 counted, 8 found
+private/base-tree/crates/qcore-c-gateway/tests/cross_unit_elements_released/forget_published.rs:273: [line-pin] line 23 written into an expected diagnostic (fixture text includes <stddef.h>)
+private/base-tree/crates/qcore-c-gateway/tests/cross_unit_elements_released/forget_published.rs:275: [line-pin] line 24 written into an expected diagnostic (fixture text includes <stddef.h>)
+private/base-tree/crates/qcore-c-gateway/tests/cross_unit_elements_released/mark_leafless.rs:93: [line-pin] line 21 written into an expected diagnostic (fixture text includes <stddef.h>)
+private/base-tree/crates/qcore-c-gateway/tests/unit/ledger_log_order.rs:36: [pinned-target] `crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c` (read without its recorded target (crates/qcore-c-gateway/tests/fixtures/fb_046accf6/TARGET; apply it with under_fb_046accf6_target))
+private/base-tree/crates/qcore-c-gateway/tests/unit/ledger_transition.rs:1654: [pinned-target] `crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c` (read without its recorded target (crates/qcore-c-gateway/tests/fixtures/fb_046accf6/TARGET; apply it with under_fb_046accf6_target))
+private/base-tree/crates/qcore-c-gateway/tests/unit/ledger_loop_sites.rs:31: [pinned-target] `crates/qcore-c-gateway/tests/fixtures/fb_046accf6/sb_remove_chunk.c` (read without its recorded target (crates/qcore-c-gateway/tests/fixtures/fb_046accf6/TARGET; apply it with under_fb_046accf6_target))
+base exit 1
+llp64_fixture_scan: 0 counted, 3 found
+tip exit 0

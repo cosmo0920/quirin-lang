@@ -1,0 +1,18 @@
+# MEMORY-MODEL-COMPAT-LAYER reproduction, tip binary; QCORE_CLANG plain (lp64) or with --target=x86_64-pc-windows-msvc (llp64)
+ledger lp64: test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 1579 filtered out; finished in 6.25s
+cross lp64: test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.36s
+ledger llp64: test result: FAILED. 21 passed; 12 failed; 0 ignored; 0 measured; 1579 filtered out; finished in 6.14s
+cross llp64: test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.15s
+# failed tests under llp64 and their reason
+ledger_transition::tests::the_pinned_log_argument_list_is_refused_before_the_ledger	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::the_pinned_fs_chunks_size_helpers_are_saturating_transitions	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::probe_route_t_refuses_every_real_log_site_at_base	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::typed_route_refuses_the_ledger_helpers_under_the_legacy_admission	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::the_storage_backlog_charge_and_discharge_are_paired_saturating_transitions	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::a_misshapen_guard_or_clamp_refuses	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::rule_92_reads_the_fs_chunks_size_helpers_whole	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::a_wrapping_update_refuses	ledger type mismatch (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::a_getter_not_proved_read_only_keeps_the_refusal	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::an_unproved_operand_keeps_the_refusal	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::log_order::rule_92_reads_the_storage_backlog_sites_whole	callback parameter type outside selected Unix profile (simulation: cfg!(windows) false)
+ledger_transition::tests::a_missing_or_doubled_update_refuses	ledger type mismatch (simulation: cfg!(windows) false)

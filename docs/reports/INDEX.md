@@ -870,6 +870,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [member-release-untyped-base](archive/gateway-and-clang/member-release-untyped-base/README.md) | MEMBER-RELEASE-UNTYPED-BASE |
 
+| [memory-model-compat-layer](memory-model-compat-layer/README.md) | MEMORY-MODEL-COMPAT-LAYER |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |

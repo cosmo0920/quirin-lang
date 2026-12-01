@@ -1,0 +1,6 @@
+base prelude source lines: 18
+tip prelude source lines: 18
+base x86_64-pc-linux-gnu marker line 21
+base x86_64-pc-windows-msvc marker line 16
+tip x86_64-pc-linux-gnu marker line 11
+tip x86_64-pc-windows-msvc marker line 11

@@ -1,0 +1,19 @@
+{
+ "record": "x86_64-pc-linux-gnu",
+ "units": [
+  {
+   "unit": "src/flb_input_chunk.c",
+   "compiler": "/usr/lib/llvm-21/bin/clang",
+   "selections": [],
+   "triple": "x86_64-pc-linux-gnu",
+   "matches": true
+  },
+  {
+   "unit": "plugins/in_storage_backlog/sb.c",
+   "compiler": "/usr/lib/llvm-21/bin/clang",
+   "selections": [],
+   "triple": "x86_64-pc-linux-gnu",
+   "matches": true
+  }
+ ]
+}

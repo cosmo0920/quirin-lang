@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MEMORY-MODEL-COMPAT-LAYER",
+ "base": "e578b8b21",
+ "measured_tip": "ca65207a0",
+ "profiles": [],
+ "increment_paragraph": "**MEMORY-MODEL-COMPAT-LAYER** (USER DECISION 2026-12-01: fix the Windows CI failures ASAP with a fragment that absorbs the LP64/LLP64 difference; [report](../../reports/memory-model-compat-layer/README.md)). Test, runner and scan only; no `src/` file, provider, rule or Lean change. Windows CI (`x86_64-pc-windows-msvc`) on r107 failed three groups, each reproduced on Linux at base `e578b8b21` and fixed. (1) `built a unit no test target names: qcore-e2e-contracts::lib::qcore_e2e_contracts`: the crate already had `test = false`, but the batched runner Windows CI alone uses passes `--lib` explicitly, and cargo builds and runs an explicitly selected library regardless; `run_test_binaries.py`'s `test_targets` now expects every selected library unit once `--lib` is passed (batched run over the crate: base exit 101 with CI's error, tip exit 0). (2) Seven `ledger_transition` tests, `unresolved scalar result typedef`: not glibc chains (the prelude spells `__SIZE_TYPE__`) but the MSVC target's implicit builtin `size_t` typedef beside the fixture's, so route T's result-typedef lookup found two and refused (fail-closed). The pinned `046accf6` fixtures get a sibling `TARGET` record (`x86_64-pc-linux-gnu`, checked against the pinned build's own compiler by `target_record.py`) and are read under it on every host, as are the `mem_buf_limit` and loop-site reductions of the same units, through the closed `--target=` vocabulary (LP64 only is admitted, Clang must accept it, never a fallback). (3) Three `cross_unit_elements_released` tests, lines 21-24 read as 16-19: not a cfg branch but Clang's own `<stddef.h>`, whose `max_align_t` is six preprocessed lines on LP64 and one under MSVC, while the analysis numbers plain preprocessed lines. The shared fragment `tests/support/memory_model.rs` (`model_types!` for `size_t`, `ssize_t`, `ptrdiff_t`, `off_t`, `uint64_t`, `int64_t`, `enum NAME`, `offsetof`, one line each through predefined macros; `Model`; `recorded_target`) replaces the include, the prelude's marker line is 11 under both targets, and the expected lines are computed from a marker (`body_line`). `llp64_fixture_scan.py` counts `line-pin` and `pinned-target` hazards and exempts a reviewed pinned-verbatim list (base 6 counted, tip 0); `windows-types.md` routes them. A `QCORE_CLANG` wrapper adding `--target=x86_64-pc-windows-msvc` fails exactly CI's three cross-unit tests and six of the seven ledger tests with CI's message at base and passes them at the tip; the seventh, `log_order::probe_route_t...`, stops earlier in the simulation because `cfg!(windows)` cannot flip, and no Windows pass is claimed. LP64 passes at base and tip. MEASUREMENT_SENTENCE GATE_SENTENCE",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "WINDOWS-BATCHED-SUITE-FIRST-RUN",
+   "operation": "append",
+   "text": "MEMORY-MODEL-COMPAT-LAYER (2026-12-01): a Windows CI run on main at r107 ran the batched runner and failed its plan check `built a unit no test target names: qcore-e2e-contracts::lib::qcore_e2e_contracts`, because a batch's explicit `--lib` builds a `test = false` library; test_targets now expects it. That run's totals were not compared with the Linux figure here.",
+   "source": "docs/reports/memory-model-compat-layer/README.md"
+  }
+ ]
+}
