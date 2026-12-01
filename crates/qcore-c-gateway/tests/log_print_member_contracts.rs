@@ -472,30 +472,137 @@ fn an_unprototyped_setter_records_every_actual() {
 }
 
 /// Fluent Bit's candidates are static functions of one name in several
-/// units (`log_cb`): a candidate is found by name, so one unit's summary
-/// would stand for another unit's function. The run opens the member.
+/// units (`log_cb`). Card MEMBER-CLOSURE-DEFINITION-IDENTITY (re-pinned from
+/// MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL, which opened the member): the
+/// run closes over each definition, qualified by its unit's identity, and a
+/// unit that is neither has no contract in force for either.
 #[test]
-fn a_static_candidate_name_of_several_units_opens_the_member() {
+fn a_static_candidate_name_of_several_units_closes_by_definition() {
     if !clang_available() {
         return;
     }
     let storage = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
                    void storage_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
-    let fstore = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 0; }\n\
+    let fstore = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 1; }\n\
                   void fstore_init(struct cio_options *o) { o->log_cb = log_cb; }\n";
     let one = run(vec![facts(SETTER), facts(CALLERS), facts(storage)]);
     assert_eq!(one.closure("cio_options.log_cb"), Ok(names(&["log_cb"])));
+    let (storage_facts, fstore_facts) = (facts(storage), facts(fstore));
+    let qualified = |facts: &MemberFacts| format!("log_cb@{}", facts.unit.as_deref().unwrap());
+    let expected = BTreeSet::from([qualified(&storage_facts), qualified(&fstore_facts)]);
     let two = run(vec![
         facts(SETTER),
         facts(CALLERS),
-        facts(storage),
-        facts(fstore),
+        storage_facts,
+        fstore_facts,
     ]);
-    let closure = two.closure("cio_options.log_cb");
+    assert_eq!(two.closure("cio_options.log_cb"), Ok(expected));
+    // Even with a contract keyed by the name, neither definition is the
+    // name in the deciding unit.
+    let (status, leaves) = row_of("cio_no_tail", Some(&quiet_named("log_cb")), Some(two));
+    assert_ne!(status, AnalysisStatus::Safe, "{leaves:?}");
     assert!(
-        closure.as_ref().is_err_and(|why| why
+        leaves
             .iter()
-            .any(|why| why.contains("names a static function of 2 unit(s)"))),
-        "{closure:?}"
+            .any(|leaf| leaf.contains("callback-uncontracted")),
+        "{leaves:?}"
+    );
+}
+
+/// The identity declaration of `quiet`, under another name.
+fn quiet_named(name: &str) -> String {
+    QUIET.replace("extern fn quiet(", &format!("extern fn {name}("))
+}
+
+/// The facts the pre-pass reads: the unit's text preprocessed as the
+/// pre-pass preprocesses it (`member_prepass::read_facts`), so the unit's
+/// identity is the analysed text's.
+fn prepass_facts(text: &str) -> MemberFacts {
+    let unit = C11TranslationUnit {
+        source: text,
+        ..Default::default()
+    };
+    let preprocessed =
+        qcore_c_gateway::legacy_c::preprocess_unrestricted_c11(&unit).expect("preprocessed");
+    read_unit(&preprocessed, &unit).unwrap_or_else(|error| panic!("read: {error}\n{text}"))
+}
+
+/// The analysed unit's row of `name`.
+fn row_in(
+    text: &str,
+    name: &str,
+    run: Option<Arc<RunMemberFacts>>,
+) -> (AnalysisStatus, Vec<String>) {
+    let contracts = contracts(None);
+    let outcome = scoped(run, || {
+        analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: text,
+                ..Default::default()
+            },
+            name,
+            &contracts,
+        )
+    })
+    .expect("analysed");
+    let summary = match &outcome {
+        UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            partial.as_ref().expect("a partial summary")
+        }
+    };
+    let row = &summary.functions[name];
+    let leaves = row
+        .diagnostics
+        .iter()
+        .filter_map(|diagnostic| match &diagnostic.kind {
+            LegacyDiagnosticKind::Unsupported { description } => Some(description.clone()),
+            _ => None,
+        })
+        .collect();
+    (row.status, leaves)
+}
+
+/// A unit deciding over its own static candidate reads it by name (its
+/// in-unit summary) where the run's set names that definition, and is
+/// refused while another unit's static of that name is a candidate too.
+#[test]
+fn the_own_static_definition_decides_and_another_units_does_not() {
+    if !clang_available() {
+        return;
+    }
+    let own = format!(
+        "{RECORDS}static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) {{ return 0; }}\n\
+         void storage_init(struct cio_options *o) {{ o->log_cb = log_cb; }}\n\
+         int cio_no_tail(struct cio_ctx *cio) {{ cio_log_print(cio, 1, \"f.c\", 5, \"no tail\"); return 0; }}\n"
+    );
+    // Another unit defines a static `log_cb` but stores none: the run's set
+    // is this unit's own definition alone.
+    let other_defines = "static int log_cb(struct cio_ctx *c, int l, const char *f, int n, char *s) { return 1; }\n";
+    let own_facts = prepass_facts(&own);
+    let run_own = run(vec![facts(SETTER), own_facts.clone(), facts(other_defines)]);
+    assert_eq!(
+        run_own.closure("cio_options.log_cb"),
+        Ok(BTreeSet::from([format!(
+            "log_cb@{}",
+            own_facts.unit.as_deref().unwrap()
+        )]))
+    );
+    let (status, leaves) = row_in(&own, "cio_no_tail", Some(run_own));
+    assert_eq!(status, AnalysisStatus::Safe, "{leaves:?}");
+    // The other unit stores its own as well: its definition has no contract
+    // in force here.
+    let other_stores = format!(
+        "{other_defines}void fstore_init(struct cio_options *o) {{ o->log_cb = log_cb; }}\n"
+    );
+    let run_both = run(vec![facts(SETTER), own_facts, facts(&other_stores)]);
+    let (status, leaves) = row_in(&own, "cio_no_tail", Some(run_both));
+    assert_ne!(status, AnalysisStatus::Safe, "{leaves:?}");
+    assert!(
+        leaves
+            .iter()
+            .any(|leaf| leaf.contains("callback-uncontracted")),
+        "{leaves:?}"
     );
 }

@@ -492,6 +492,12 @@ pub struct MemberFacts {
     /// of. Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub written_formals: BTreeMap<String, BTreeSet<usize>>,
+    /// Card MEMBER-CLOSURE-DEFINITION-IDENTITY (rule 12n): the unit's
+    /// identity, the SHA-256 of the preprocessed text [`read_unit`] read
+    /// ([`crate::member_definition_identity::unit_identity`]); a static
+    /// candidate of this unit is qualified with it. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
     /// The typedef declarations that name an enumeration (build state).
     #[serde(skip)]
     enum_typedefs: BTreeSet<String>,
@@ -1944,6 +1950,7 @@ pub fn read_unit(
     // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: Clang's layout of the
     // unions the unit's keys name (a failed probe leaves them unplaced).
     facts.probe_layouts(source, unit);
+    facts.unit = Some(crate::member_definition_identity::unit_identity(source));
     Ok(facts)
 }
 
@@ -2574,15 +2581,23 @@ pub fn closure_prepared(
                     Flow::Function { name } => {
                         // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a
                         // name that may denote another unit's static
-                        // function is no single candidate.
-                        if let Some(why) = crate::member_erased_formal::ambiguous_designator(
+                        // function is no single candidate. Card
+                        // MEMBER-CLOSURE-DEFINITION-IDENTITY: it names its
+                        // definition instead, open only when unresolved.
+                        match crate::member_definition_identity::candidate(
                             &prepared.internal,
+                            units,
                             unit,
                             name,
                         ) {
-                            open.insert(why);
+                            Ok(candidate) => {
+                                names.insert(candidate);
+                            }
+                            Err(why) => {
+                                open.insert(why);
+                                names.insert(name.clone());
+                            }
                         }
-                        names.insert(name.clone());
                     }
                     Flow::Null => {}
                     Flow::Member { member } => {
