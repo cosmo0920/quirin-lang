@@ -219,9 +219,21 @@ It exited 1, from one Python test:
 The failure was this card's own:
 `test_report_hygiene…test_real_repository_passes_hygiene_and_index_checks`.
 The new report directory was not yet in the generated report index.
-`build_docs_index.py` was rerun with this report, and the Python suite was
-rerun on the records commit (see the reply). Logs are in `private/gate/` and
-`private/logs/`.
+`build_docs_index.py` was rerun with this report. The Python suite was then
+rerun on the records commit `ddf22ab97` as the gate runs it
+(`QUIRIN_CARD_GATE_BASE=e1b96cd04`): exit 0, 834 tests
+(`private/logs/python3.log`). A rerun without that variable fails only
+`test_the_derived_facts_are_recomputed_rather_than_carried`. The matrix's
+`lean_audits` (555) lags the tree (557), and the integrator regenerates it at
+landing. Also run:
+
+* `log_print_member_contracts`: 10 passed;
+* the gateway `member` unit tests: 160 passed;
+* the LLP64 scan: 0 counted, exit 0;
+* `check_report_hygiene.py`: 0;
+* `apply_amendments.py --check --profiles-base e1b96cd04`: 0.
+
+Logs are in `private/gate/` and `private/logs/`.
 
 ## Increment paragraph
 
