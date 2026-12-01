@@ -67,6 +67,7 @@ import QCore.CallbackContracts
 import QCore.CallbackCoverage
 import QCore.CallbackForward
 import QCore.CallbackLiteralPremise
+import QCore.CallbackMemberAttribution
 import QCore.CallbackReleasedEffectOrder
 import QCore.CallbackRequirementFold
 import QCore.CallbackSource
