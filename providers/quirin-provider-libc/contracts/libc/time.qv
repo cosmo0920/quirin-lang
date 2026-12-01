@@ -161,3 +161,32 @@ contract {
     ensures normal resource_borrowed(tp);
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-NO-CORPUS-BODY: `strptime`
+//
+//   extern char *strptime (const char *__restrict __s,
+//                          const char *__restrict __fmt, struct tm *__tp)
+//        __THROW;                                  // /usr/include/time.h:116
+//
+// TRUSTED ASSUMPTION (trust boundary 28). `strptime` parses `__s` under
+// `__fmt` into the caller's `struct tm` and returns a pointer to the first
+// byte of `__s` it did not consume, or NULL when parsing fails (POSIX
+// strptime()). The result therefore points INTO the first argument or is
+// NULL: `strchr`'s statement in `libc/string.qv`,
+// `resource_return_interior(s, nullable)` (the base is `const char *` and
+// the result is not, so the loader records `const_dropped`). `__tp` is a
+// value write into caller storage, `gmtime_r`'s `tp` above; nothing is
+// allocated, freed or retained. Measured site: Monkey's
+// `mk_utils_gmt2utime` (`lib/monkey/mk_server/mk_utils.c:387`), which it
+// alone blocks and which only tests the result against NULL. NOT stated:
+// locale, the fields left unset, or the offset of the result.
+
+extern fn strptime(s: ptr<const, u8>, fmt: ptr<const, u8>, tp: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_borrowed(tp);
+    ensures normal resource_return_interior(s, nullable);
+};

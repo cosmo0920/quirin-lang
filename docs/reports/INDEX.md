@@ -107,6 +107,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [c-gateway-wave](archive/gateway-and-clang/c-gateway-wave/README.md) | C gateway refinements after the worktree sweep |
 
+| [c-identity-sites-after-unbalanced-body](c-identity-sites-after-unbalanced-body/README.md) | C-IDENTITY-SITES-AFTER-UNBALANCED-BODY |
+
 | [call-with-deref-actual](archive/language-and-tooling/call-with-deref-actual/README.md) | CALL-WITH-DEREF-ACTUAL-READ-AS-DECLARATION |
 
 | [callback-candidate-literal-premise](archive/language-and-tooling/callback-candidate-literal-premise/README.md) | CALLBACK-CANDIDATE-LITERAL-PREMISE: a premise at a callback candidate |
@@ -1689,6 +1691,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [w44-branch-condition-calls](archive/waves-40-47/w44-branch-condition-calls/README.md) | W44-BRANCH-CONDITION-CALLS: calls in controlling expressions |
 
 | [w44-c11-generic-selection](archive/waves-40-47/w44-c11-generic-selection/README.md) | W44-C11-GENERIC-SELECTION: C11 generic selections, read by selection invariance |
+
+| [w44-callee-no-corpus-body](w44-callee-no-corpus-body/README.md) | W44-CALLEE-NO-CORPUS-BODY |
 
 | [w44-collection-allocation](archive/waves-40-47/w44-collection-allocation/README.md) | W44-COLLECTION-ALLOCATION: unevaluated `sizeof` dereference operands |
 

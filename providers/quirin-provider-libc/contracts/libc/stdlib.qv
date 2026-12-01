@@ -333,3 +333,75 @@ contract {
     ensures normal resource_borrowed(src);
     ensures normal resource_return_alias(dest, nonnull);
 };
+
+// # Card W44-CALLEE-NO-CORPUS-BODY: four more read-only calls
+//
+// TRUSTED ASSUMPTIONS about the C library (trust boundary 28); no libc body
+// is analysed or exists in the audited tree. Each callee is ranked by the
+// card's re-count of `call to uncontracted function` leaves whose callee has
+// no body in any analysed unit (opt-in `current` and the fluent-bit-system
+// route at Fluent Bit 046accf6). Read from the audited host's prototypes
+// (`/usr/include/strings.h:120`, `/usr/include/string.h:320`,
+// `/usr/include/stdlib.h:106` and `:577`):
+//
+//   extern int strncasecmp (const char *__s1, const char *__s2, size_t __n)
+//        __THROW __attribute_pure__ __nonnull ((1, 2));
+//   extern size_t strspn (const char *__s, const char *__accept)
+//        __THROW __attribute_pure__ __nonnull ((1, 2));
+//   extern double atof (const char *__nptr)
+//        __THROW __attribute_pure__ __nonnull ((1)) __wur;
+//   extern int rand (void) __THROW;
+//
+// `strncasecmp` compares at most `__n` bytes of two strings ignoring case
+// (POSIX strncasecmp()); `strspn` returns the length of the initial segment
+// of `__s` made of bytes in `__accept` (C11 7.24.5.6); `atof` converts the
+// initial part of a string, as `strtod(nptr, NULL)` (C11 7.22.1.1); `rand`
+// returns the next value of the library's own pseudo-random sequence (C11
+// 7.22.2.1), touching no caller object. Each only reads its pointer
+// arguments; none allocates, frees, stores or returns a pointer. So every
+// parameter is `resource_borrowed` and every scalar result is
+// `resource_return_none()`, `strcasecmp`'s and `atoi`'s statement.
+// `strncasecmp` and `strspn` stand here and not in `libc/string.qv`, for the
+// reason `strcat` does above: that module is published.
+//
+// Measured sites: `strncasecmp` in `src/flb_output.c` (`prop_key_check`,
+// which it alone blocks, `check_protocol`, `flb_output_set_property`) and
+// Monkey's `mk_rconf_read`; `strspn` in librdkafka's
+// `rd_kafka_transport_ssl_set_endpoint_id`; `atof` in cmetrics'
+// `statsd_process_line`; `rand` in `src/flb_scheduler.c`'s
+// `random_uniform`. NOT stated: locale, case mapping, conversion errors,
+// `errno`, the random sequence or its thread safety.
+
+extern fn strncasecmp(s1: ptr<const, u8>, s2: ptr<const, u8>, n: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_borrowed(s2);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+extern fn strspn(s: ptr<const, u8>, accept: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(accept);
+    ensures normal resource_return_none();
+};
+
+extern fn atof(nptr: ptr<const, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(nptr);
+    ensures normal resource_return_none();
+};
+
+extern fn rand() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};

@@ -470,3 +470,40 @@ contract {
     ensures normal resource_kind(key, thread_key);
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-NO-CORPUS-BODY: `cnd_signal` and `cnd_broadcast`
+//
+// TRUSTED ASSUMPTIONS (trust boundary 28). librdkafka is built with
+// `WITH_C11THREADS 1` (`lib/librdkafka-2.15.0/generated/config.h:52` in the
+// prepared build), so its `cnd_*` calls are the C library's
+// (`/usr/include/threads.h:183` and `:187`):
+//
+//   extern int cnd_signal (cnd_t *__cond);
+//   extern int cnd_broadcast (cnd_t *__cond);
+//
+// Each unblocks one or all threads waiting on the condition variable the
+// caller keeps (C11 7.26.3.4, 7.26.3.1) and returns a status. It is
+// `cnd_wait`'s statement above: the condition object is neither allocated,
+// freed nor handed over, so `resource_borrowed`, and the `int` result is
+// `resource_return_none()`. Measured sites: `rd_kafka_timers_interrupt`
+// (which `cnd_signal` alone blocks), `rd_kafka_timer_schedule_next`,
+// `rd_kafka_telemetry_set_terminated`, `rd_kafka_brokers_broadcast_state_change`
+// and `rd_kafka_metadata_cache_propagate_changes`. NOT stated: which thread
+// wakes, ordering, or anything the waiting thread does afterwards
+// (constraint 27 is untouched).
+
+extern fn cnd_signal(cond: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_return_none();
+};
+
+extern fn cnd_broadcast(cond: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_return_none();
+};

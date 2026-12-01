@@ -337,14 +337,38 @@
       "function": "XXH64_finalize",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "ed894a099a30d642e579996e7e99dbc223aec0b77c36168b517b20b97b6918d1",
-      "pinned_at": "2026-11-20T20:28:42Z",
+      "pinned_at": "2026-11-30T04:24:06Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/lib/xxhash/xxhash.h",
+              "kind": "definition",
+              "declaration_sha256": "6a46243ead30ecd0b94d704238efb05d40a14c6afbb8971b432646628d8452bc",
+              "body_sha256": "d94e236e5f448aee32cc4d19e257da9a5facb73932a6d5c41930c0cf5848a2bc"
             },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdxxhash.c",
+              "kind": "definition",
+              "declaration_sha256": "35268c1ac6fe1e67cf1320b9c0ae085ab5d41ca501f681ac14326fbd86c4a7b7",
+              "body_sha256": "8d36350b308ac39b85f8676ae5898a01fe37a560c2eb3f451967cfc2a431890f"
+            },
+            {
+              "path": "lib/zstd-1.5.7/lib/common/xxhash.h",
+              "kind": "definition",
+              "declaration_sha256": "bf1350c15e106d37f0aa376bb95c44e5256bff1a849843eb49f116afb3c33618",
+              "body_sha256": "125766c6182bb7ad2fad5398eb2d64e3457d8bfb259ad102dbaace41258e00c6"
+            }
+          ]
+        },
+        {
+          "reviewed_at": [
             {
               "kind": "git",
               "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"

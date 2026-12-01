@@ -180,6 +180,8 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
 
 /// The glibc headers the audited units include, under `_GNU_SOURCE` as
 /// Monkey and librdkafka define it.
+// The target is `cfg(all(target_os = "linux", target_env = "gnu"))` only, so
+// these glibc headers are never read on Windows: llp64-scan: allow
 const HEADERS: &str = "\
 #define _GNU_SOURCE
 #include <ctype.h>
@@ -323,10 +325,14 @@ fn the_module_index_names_exactly_the_cards_declarations() {
         .iter()
         .filter_map(|(_, text)| text.find(SECTION).map(|at| &text[at..]))
         // Card CURRENT-CONTEXT-NEW-TRIAGE (D3) appends its own section after
-        // this card's in `threads.qv`; it is not this card's declaration.
+        // this card's in `threads.qv`, and card W44-CALLEE-NO-CORPUS-BODY its
+        // own after this card's in five modules; neither is this card's.
         .map(|section| {
             section
                 .split("// ## Card CURRENT-CONTEXT-NEW-TRIAGE")
+                .next()
+                .unwrap_or_default()
+                .split("// # Card W44-CALLEE-NO-CORPUS-BODY")
                 .next()
                 .unwrap_or_default()
         })

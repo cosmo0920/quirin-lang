@@ -297,21 +297,17 @@ fn the_crate_is_on_the_user_load_path_only() {
                 .any(|site| site["path"] == "lib/onigmo/onigmo.h" && site["kind"] == "declaration"),
             "{entry}"
         );
-        // The pin scanner (`crates/qcore-audit/src/c_identity.rs`) finds no
-        // definition of the three `regexec.c` functions after
-        // `onig_region_new`: that file's conditional groups do not balance
-        // (`regexec.c:2439-2447`), so its first wanted body runs to the end of
-        // the file and the scan resumes after it
-        // (C-IDENTITY-SITES-AFTER-UNBALANCED-BODY). Pinned as found; this
-        // assertion moves when the scanner is repaired.
-        let declaration_only = matches!(
-            entry["function"].as_str().unwrap(),
-            "onig_match" | "onig_region_free" | "onig_search"
-        );
+        // Every pinned function's vendored definition is part of its
+        // identity. `regexec.c`'s conditional groups do not balance
+        // (`regexec.c:2439-2447`), so each of its bodies runs to the end of
+        // the file; the pin scanner (`crates/qcore-audit/src/c_identity.rs`)
+        // now resumes inside such a body, so `onig_region_free`, `onig_match`
+        // and `onig_search`, defined after `onig_region_new`, keep their
+        // definitions (C-IDENTITY-SITES-AFTER-UNBALANCED-BODY).
         let defined = sites.iter().any(|site| {
             site["kind"] == "definition"
                 && site["path"].as_str().unwrap().starts_with("lib/onigmo/")
         });
-        assert_eq!(defined, !declaration_only, "{entry}");
+        assert!(defined, "{entry}");
     }
 }

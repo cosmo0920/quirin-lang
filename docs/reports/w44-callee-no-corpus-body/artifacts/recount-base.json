@@ -1,0 +1,3481 @@
+{
+ "inputs": {
+  "optin": {
+   "path": "private/m/run-base/resource-diagnostics.json",
+   "sha256": "62a0aaa16a9a3e246d83388839111b70cff8a514b3611194e627559e473a0211"
+  },
+  "system": {
+   "path": "private/m/sys-base/resource-diagnostics.json",
+   "sha256": "52bf92148fb205b5bf1d312a07f369782ea9d70f6e78ae61bcf13b69f1bc727f"
+  },
+  "defs": {
+   "path": "private/m/defs-all.json",
+   "sha256": "ee5558e9d76f565005cc3ff9890733373026d2d6d7d1bde9ed7fa79941fe13e3"
+  }
+ },
+ "routes": {
+  "optin": {
+   "status": {
+    "Pending": 2,
+    "Safe": 1223,
+    "Unknown": 3572,
+    "Unsafe": 7
+   },
+   "callees": 150,
+   "leaves": 395,
+   "rows_naming_one": 206,
+   "rows_alone_blocked": 15,
+   "body_in_unit": {
+    "callees": 81,
+    "leaves": 352,
+    "alone": 22
+   },
+   "by_owner": {
+    "compiler-builtins": {
+     "callees": 8,
+     "leaves": 101,
+     "alone": 1
+    },
+    "qcore-provider-librdkafka": {
+     "callees": 2,
+     "leaves": 2,
+     "alone": 1
+    },
+    "quirin-provider-cfl": {
+     "callees": 6,
+     "leaves": 6,
+     "alone": 0
+    },
+    "quirin-provider-fluent-bit": {
+     "callees": 21,
+     "leaves": 76,
+     "alone": 0
+    },
+    "quirin-provider-libc": {
+     "callees": 47,
+     "leaves": 84,
+     "alone": 10
+    },
+    "quirin-provider-mpack": {
+     "callees": 6,
+     "leaves": 27,
+     "alone": 0
+    },
+    "quirin-provider-openssl": {
+     "callees": 17,
+     "leaves": 33,
+     "alone": 1
+    },
+    "unassigned": {
+     "callees": 36,
+     "leaves": 54,
+     "alone": 2
+    },
+    "zlib (no crate)": {
+     "callees": 7,
+     "leaves": 12,
+     "alone": 0
+    }
+   },
+   "by_class": {
+    "builtin": 8,
+    "libc": 47,
+    "library": 74,
+    "unresolved": 21
+   },
+   "table": [
+    {
+     "callee": "cnd_signal",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdkafka_timer.c::rd_kafka_timers_interrupt"
+     ]
+    },
+    {
+     "callee": "bind",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_socket.c::mk_socket_bind"
+     ]
+    },
+    {
+     "callee": "RAND_priv_bytes",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdrand.c::rd_rand_bytes_by_ossl"
+     ]
+    },
+    {
+     "callee": "__builtin_nanf",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/cJSON.c::cJSON_GetNumberValue"
+     ]
+    },
+    {
+     "callee": "accept4",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_socket.c::mk_socket_accept"
+     ]
+    },
+    {
+     "callee": "cb",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdkafka_partition.c::rd_kafka_topic_partition_list_sum"
+     ]
+    },
+    {
+     "callee": "compare",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/cmetrics/src/cmt_filter.c::compare_fqname"
+     ]
+    },
+    {
+     "callee": "mremap",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/chunkio/src/cio_file_unix.c::cio_file_native_remap"
+     ]
+    },
+    {
+     "callee": "munmap",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/chunkio/src/cio_file_unix.c::cio_file_native_unmap"
+     ]
+    },
+    {
+     "callee": "pread",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/tls/tls_openssl.c::tls_pread"
+     ]
+    },
+    {
+     "callee": "pthread_rwlock_destroy",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/tinycthread_extra.c::rwlock_destroy"
+     ]
+    },
+    {
+     "callee": "pthread_rwlock_init",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/tinycthread_extra.c::rwlock_init"
+     ]
+    },
+    {
+     "callee": "rd_qsort_r_cmp",
+     "class": "library",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdports.c::rd_qsort_r_trampoline"
+     ]
+    },
+    {
+     "callee": "realpath",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_rconf.c::mk_rconf_path_set"
+     ]
+    },
+    {
+     "callee": "strptime",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_utils.c::mk_utils_gmt2utime"
+     ]
+    },
+    {
+     "callee": "__builtin_alloca",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 54,
+     "rows": 40,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "__builtin_memcpy",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 30,
+     "rows": 8,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_hash_table_del_ptr",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 16,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_read_tag",
+     "class": "library",
+     "owner": "quirin-provider-mpack",
+     "leaves": 14,
+     "rows": 14,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "OPENSSL_sk_pop_free",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 10,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_hash_table_get",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 10,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "__builtin_memmove",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 7,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "callback",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 6,
+     "rows": 5,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_count_log_records",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "freeaddrinfo",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 6,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "realloc",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "BIO_new_mem_buf",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 5,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "thrd_join",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 5,
+     "rows": 5,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "XXH_INLINE_XXH3_64bits_update",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 4,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_chunk_trace_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_pause",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_rate_update",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_routes_mask_clear_bit",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "getaddrinfo",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_peek_tag",
+     "class": "library",
+     "owner": "quirin-provider-mpack",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mtx_init",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 4,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "readdir",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "XXH_INLINE_XXH3_64bits_digest",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "XXH_INLINE_XXH3_64bits_reset",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "__builtin_isnan",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 3,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "__builtin_va_arg",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "deflateEnd",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 3,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "inflateEnd",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 3,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_writer_destroy",
+     "class": "library",
+     "owner": "quirin-provider-mpack",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_writer_init_growable",
+     "class": "library",
+     "owner": "quirin-provider-mpack",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pthread_mutex_init",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "resolve_cb",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 3,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "BIO_ctrl",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "ENGINE_ctrl_cmd_string",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "SSL_CTX_ctrl",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "X509_NAME_oneline",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 2,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "__builtin_isfinite",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cnd_broadcast",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cnd_destroy",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cnd_init",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "connect",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "crc_update",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "deflate",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 2,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "entry_processor_callback",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_chunk_trace_do_input",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_chunk_trace_pre_output",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_filter_do",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_log_append_processed",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_rate_gate_maybe_resume",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_rate_gate_protect",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_resume",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_count",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_validate_log_chunk",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_validate_metric_chunk",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_ring_buffer_mark_flushed",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_ring_buffer_read",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_ring_buffer_write",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_time_get",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_reader_remaining",
+     "class": "library",
+     "owner": "quirin-provider-mpack",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mtx_destroy",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__write_request__free_unpacked",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pthread_attr_init",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pthread_create",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "sigaction",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "void",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "CRYPTO_free",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "ENGINE_init",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "ENGINE_load_ssl_client_cert",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "ERR_get_error_all",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "ERR_peek_last_error_all",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "OSSL_PROVIDER_get_params",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "OSSL_PROVIDER_load",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "OSSL_PROVIDER_unload",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "SSL_CTX_check_private_key",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "SSL_CTX_use_cert_and_key",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "SSL_certs_clear",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "SSL_ctrl",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "SSL_set_fd",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "X509_NAME_cmp",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "X509_OBJECT_get0_X509",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "X509_STORE_add_cert",
+     "class": "library",
+     "owner": "quirin-provider-openssl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "__builtin_prefetch",
+     "class": "builtin",
+     "owner": "compiler-builtins",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "accept",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "atof",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "backtrace",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cb_chunk_complete",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_arena_create_with_options",
+     "class": "library",
+     "owner": "quirin-provider-cfl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_arena_destroy",
+     "class": "library",
+     "owner": "quirin-provider-cfl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_arena_options_init",
+     "class": "library",
+     "owner": "quirin-provider-cfl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_arena_strndup",
+     "class": "library",
+     "owner": "quirin-provider-cfl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_variant_create_from_array",
+     "class": "library",
+     "owner": "quirin-provider-cfl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_variant_create_from_kvlist",
+     "class": "library",
+     "owner": "quirin-provider-cfl",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "chdir",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "compress",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "copy_cb",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "d2i_X509_bio",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "deflateInit2_",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "feof",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "fgets",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "fork",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "fts_close",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "fts_open",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "fts_read",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "getentropy",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "getpwnam",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "getsockname",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "glob",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "globfree",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "inflate",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "inflateInit2_",
+     "class": "library",
+     "owner": "zlib (no crate)",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "isatty",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_read_bytes_inplace",
+     "class": "library",
+     "owner": "quirin-provider-mpack",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__label__init",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__metric_metadata__init",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__sample__init",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__time_series__init",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__write_request__get_packed_size",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__write_request__init",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__write_request__pack",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "prometheus__write_request__unpack",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pthread_attr_destroy",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pthread_mutex_destroy",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rb_tree_insert",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rb_tree_new",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_list_cmp_curr",
+     "class": "library",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "re_compile",
+     "class": "library",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "recvmsg",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "set_metric_value",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "setegid",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "seteuid",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "sscanf",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "strncasecmp",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "strspn",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "uname",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "weight_cb",
+     "class": "unresolved",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    }
+   ],
+   "body_in_unit_table": [
+    {
+     "callee": "rd_atomic32_add",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 11,
+     "rows": 11,
+     "alone": 3,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdkafka_cert.c::rd_kafka_cert_dup",
+      "lib/librdkafka-2.15.0/src/rdkafka_idempotence.c::rd_kafka_idemp_inflight_toppar_add",
+      "lib/librdkafka-2.15.0/src/rdkafka_partition.c::rd_kafka_toppar_version_new_barrier0"
+     ]
+    },
+    {
+     "callee": "rd_atomic32_set",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 7,
+     "rows": 5,
+     "alone": 3,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdkafka_buf.c::rd_kafka_bufq_reset",
+      "lib/librdkafka-2.15.0/src/rdkafka_cgrp.c::rd_kafka_cgrp_assignment_clear_lost",
+      "lib/librdkafka-2.15.0/src/rdkafka_cgrp.c::rd_kafka_cgrp_assignment_set_lost"
+     ]
+    },
+    {
+     "callee": "_mk_event_wait_2",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_wait",
+      "lib/monkey/mk_core/mk_event.c::mk_event_wait_2"
+     ]
+    },
+    {
+     "callee": "rd_atomic32_sub",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdkafka_broker.c::rd_kafka_broker_persistent_connection_del"
+     ]
+    },
+    {
+     "callee": "cio_file_st_set_content_len",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-chunkio",
+     "leaves": 3,
+     "rows": 2,
+     "alone": 1,
+     "alone_rows": [
+      "lib/chunkio/src/cio_file.c::write_init_header"
+     ]
+    },
+    {
+     "callee": "rd_avl_find",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 1,
+     "alone_rows": [
+      "lib/librdkafka-2.15.0/src/rdkafka_msgset_reader.c::rd_kafka_aborted_txns_offsets_for_pid"
+     ]
+    },
+    {
+     "callee": "mk_http_parser_init",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_http.c::mk_http_request_ka_next"
+     ]
+    },
+    {
+     "callee": "_mk_event_add",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_add"
+     ]
+    },
+    {
+     "callee": "_mk_event_channel_create",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_channel_create"
+     ]
+    },
+    {
+     "callee": "_mk_event_channel_destroy",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_channel_destroy"
+     ]
+    },
+    {
+     "callee": "_mk_event_del",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_del"
+     ]
+    },
+    {
+     "callee": "_mk_event_inject",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_inject"
+     ]
+    },
+    {
+     "callee": "_mk_event_timeout_create",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_timeout_create"
+     ]
+    },
+    {
+     "callee": "_mk_event_timeout_destroy",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_core/mk_event.c::mk_event_timeout_destroy"
+     ]
+    },
+    {
+     "callee": "mk_http_thread_resume",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_http_thread.c::mk_http_thread_start"
+     ]
+    },
+    {
+     "callee": "mk_server_cork_flag",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_http.c::mk_http_cb_file_on_consume"
+     ]
+    },
+    {
+     "callee": "mk_thread_resume",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 1,
+     "alone_rows": [
+      "lib/monkey/mk_server/mk_http_thread.c::mk_http_thread_event"
+     ]
+    },
+    {
+     "callee": "cfl_list_add",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-cfl",
+     "leaves": 45,
+     "rows": 43,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_replyq_destroy",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 42,
+     "rows": 21,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_list_del",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-cfl",
+     "leaves": 31,
+     "rows": 24,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mpack_reader_error",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-mpack",
+     "leaves": 29,
+     "rows": 18,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_iov_add",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 11,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_tmpabuf_alloc0",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 8,
+     "rows": 8,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_idemp_get_pid0",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 7,
+     "rows": 7,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_op_set_replyq",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 7,
+     "rows": 7,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_q_fwd_get",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 7,
+     "rows": 7,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_q_deq0",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_topic_partition_get_toppar",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_msgq_deq",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 5,
+     "rows": 5,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_thread_yield",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 4,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_getenv",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 4,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_enq_once_del_source",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 4,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_segment_write_remains",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "unpack_cfl_kvlist",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "_mk_event_loop_destroy",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 3,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_list_init",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-cfl",
+     "leaves": 3,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cio_file_st_get_content_len",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-chunkio",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_list_init",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_list_size",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_mem_realloc",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_plugin_stage_run_40",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_ptr_reset",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 3,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_stream_in_raw",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 3,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_msgq_last",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_offset_store0",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_replyq_enq",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_replyq_make",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 3,
+     "rows": 3,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "co_switch",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_iov_init",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_plugin_stage_run_50",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_sched_conn_timeout_add",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_sched_conn_timeout_del",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_stream_release",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pack_cfl_variant_kvlist",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_enq_once_del_source_return",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_enq_once_disable",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_event_setup",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_tmpabuf_write_str0",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "_mk_event_loop_create",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "_mk_iov_set_free",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_list_add_after",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_plugin_stage_run_10",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_plugin_stage_run_20",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_stream_in_file",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_stream_input_unlink",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_stream_set",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_thread_new",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-libevent",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_avg_destroy",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_avg_rollover",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_fd_set_nonblocking",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_file_stat",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_broker_active_toppar_next",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_broker_supports",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_enq_once_destroy",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_message2rko",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_q_io_event",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_q_last",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_kafka_topic_partition_get_fetch_pos",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_slice_pos",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_sockaddr_list_next",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rd_tmpabuf_write0",
+     "class": "body-in-unit",
+     "owner": "qcore-provider-librdkafka",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    }
+   ]
+  },
+  "system": {
+   "status": {
+    "Safe": 126,
+    "Unknown": 318,
+    "Unsafe": 4
+   },
+   "callees": 119,
+   "leaves": 473,
+   "rows_naming_one": 50,
+   "rows_alone_blocked": 18,
+   "body_in_unit": {
+    "callees": 11,
+    "leaves": 34,
+    "alone": 2
+   },
+   "by_owner": {
+    "quirin-provider-fluent-bit": {
+     "callees": 107,
+     "leaves": 331,
+     "alone": 14
+    },
+    "quirin-provider-libc": {
+     "callees": 6,
+     "leaves": 20,
+     "alone": 4
+    },
+    "quirin-provider-msgpack": {
+     "callees": 6,
+     "leaves": 122,
+     "alone": 0
+    }
+   },
+   "by_class": {
+    "libc": 6,
+    "library": 113
+   },
+   "table": [
+    {
+     "callee": "strncasecmp",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 10,
+     "rows": 6,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_output.c::prop_key_check",
+      "src/flb_output.c::prop_key_check"
+     ]
+    },
+    {
+     "callee": "flb_kv_release",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 8,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_output.c::flb_output_free_properties",
+      "src/flb_output.c::flb_output_free_properties"
+     ]
+    },
+    {
+     "callee": "flb_config_map_create",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_output.c::flb_output_get_global_config_map",
+      "src/flb_output.c::flb_output_get_global_config_map"
+     ]
+    },
+    {
+     "callee": "flb_input_pause_all",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_engine.c::flb_engine_stop_ingestion",
+      "src/flb_engine.c::flb_engine_stop_ingestion"
+     ]
+    },
+    {
+     "callee": "flb_config_prop_get",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_output.c::flb_output_get_property",
+      "src/flb_output.c::flb_output_get_property"
+     ]
+    },
+    {
+     "callee": "flb_config_task_map_grow",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_task.c::map_get_task_id",
+      "src/flb_task.c::map_get_task_id"
+     ]
+    },
+    {
+     "callee": "flb_http_client_debug_setup",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_output.c::flb_output_set_http_debug_callbacks",
+      "src/flb_output.c::flb_output_set_http_debug_callbacks"
+     ]
+    },
+    {
+     "callee": "flb_input_coro_finished",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_engine.c::handle_input_event",
+      "src/flb_engine.c::handle_input_event"
+     ]
+    },
+    {
+     "callee": "sscanf",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_storage.c::parse_stamp",
+      "src/flb_storage.c::parse_stamp"
+     ]
+    },
+    {
+     "callee": "msgpack_pack_str",
+     "class": "library",
+     "owner": "quirin-provider-msgpack",
+     "leaves": 44,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "msgpack_pack_str_body",
+     "class": "library",
+     "owner": "quirin-provider-msgpack",
+     "leaves": 44,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "msgpack_pack_uint64",
+     "class": "library",
+     "owner": "quirin-provider-msgpack",
+     "leaves": 18,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_hash_table_del_ptr",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 16,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_metrics_add",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 14,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_router_chunk_context_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 14,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_kv_item_create",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 12,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "msgpack_pack_map",
+     "class": "library",
+     "owner": "quirin-provider-msgpack",
+     "leaves": 12,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_config_map_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 10,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_hash_table_get",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 10,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_utils_bytes_to_human_readable_size",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 9,
+     "rows": 5,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_config_map_properties_check",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 8,
+     "rows": 8,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_kv_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 8,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_count_log_records",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_tls_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 6,
+     "rows": 6,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_utils_size_to_bytes",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 5,
+     "rows": 5,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_callback_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_chunk_trace_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_pause",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_rate_update",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_host_set",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_routes_mask_clear_bit",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_utils_timer_consume",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_chunk_trace_do_input",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_chunk_trace_pre_output",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_custom_exit",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_custom_init_all",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_downstream_conn_event_resume",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_downstream_conn_pending_destroy_list",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_downstream_conn_timeouts",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_env_var_translate",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_event_chunk_create",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_event_chunk_update",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_filter_do",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_filter_exit",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_filter_init_all",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_fips_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_hs_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_hs_start",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_http_client_debug_property_is_valid",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_http_server_config_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_http_server_property_is_allowed",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_collector_fd",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_collectors_start",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_exit_all",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_init_all",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_log_append_processed",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_pre_run_all",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_rate_gate_maybe_resume",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_rate_gate_protect",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_resume",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_kv_item_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_log_get_level_str",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_log_pipeline_enable",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_me_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_me_fd_event",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_metrics_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_count",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_validate_log_chunk",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_mp_validate_metric_chunk",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_ctx_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_dns_ctx_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_dns_ctx_set",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_dns_lookup_context_cleanup",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_lib_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_net_setup_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_notification_cleanup",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_notification_deliver",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_notification_receive",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_output_thread_pool_create",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_output_thread_pool_start",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_pack_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_plugin_alias_get",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_processor_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_processor_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_random_bytes",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_regex_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_ring_buffer_mark_flushed",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_ring_buffer_read",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_ring_buffer_write",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_router_chunk_context_init",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_router_exit",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_router_io_set",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_sosreport",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_sp_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_sp_fd_event",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_time_get",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_tls_create",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_tls_set_ciphers",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_tls_set_crl_file",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_tls_set_minmax_proto",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_tls_set_verify_hostname",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_conn_pending_destroy_list",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_conn_timeouts",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_proxy_tls_setup",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_set_busy_connections_gauge",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_set_busy_connections_label",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_set_total_connections_gauge",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_upstream_set_total_connections_label",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_uri_destroy",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_utils_bool",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_utils_error",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_utils_time_to_seconds",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "getenv",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "labs",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "msgpack_pack_false",
+     "class": "library",
+     "owner": "quirin-provider-msgpack",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "msgpack_pack_true",
+     "class": "library",
+     "owner": "quirin-provider-msgpack",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "pthread_mutex_init",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "rand",
+     "class": "libc",
+     "owner": "quirin-provider-libc",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_input_set_context",
+     "class": "library",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 1,
+     "rows": 1,
+     "alone": 0,
+     "alone_rows": []
+    }
+   ],
+   "body_in_unit_table": [
+    {
+     "callee": "flb_task_clear_route_retry_context",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 2,
+     "alone_rows": [
+      "src/flb_task.c::flb_task_retry_clean",
+      "src/flb_task.c::flb_task_retry_clean"
+     ]
+    },
+    {
+     "callee": "flb_coro_resume",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 6,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_list_del",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-cfl",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_task_users_release",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_list_size",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 4,
+     "rows": 4,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "cfl_list_add",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-cfl",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_bucket_queue_create",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_coro_create",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "flb_stream_enable_thread_safety",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "mk_list_init",
+     "class": "body-in-unit",
+     "owner": "quirin-provider-fluent-bit",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    },
+    {
+     "callee": "sched_timer_cb_params_set",
+     "class": "body-in-unit",
+     "owner": "unassigned",
+     "leaves": 2,
+     "rows": 2,
+     "alone": 0,
+     "alone_rows": []
+    }
+   ]
+  }
+ }
+}

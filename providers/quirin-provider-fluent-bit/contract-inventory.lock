@@ -1202,6 +1202,128 @@
       "premises": {},
       "sha256": "34dd56381d51f5a43eb87d0a2a5053f2f26181e3cccfe5756afedbfcc7294823"
     },
+    "fluent_bit/scalar_helpers.qv": {
+      "clause_count": 32,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_kv_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_utils_bool",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_utils_size_to_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_utils_time_to_seconds",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_utils_bytes_to_human_readable_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_get_level_str",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_mp_count",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_random_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_config_prop_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "6792ccb594f353fe003fbe474870fd727d8a2273d0d988a0be580ce321114c90"
+    },
     "fluent_bit/sds_lifetime.qv": {
       "clause_count": 61,
       "declaration_count": 15,
@@ -1884,8 +2006,8 @@
       "sha256": "2e8f644446ea81881d177969ad457378963dd39f4c5b3ea11f11987028debe2e"
     },
     "fluent_bit/time.qv": {
-      "clause_count": 2,
-      "declaration_count": 1,
+      "clause_count": 5,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 2,
@@ -1895,13 +2017,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_time_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "cd0b1d4808971d8e9e9868f1787daa3644ab4b6c7c2f29f2a8db7cd77989a0b4"
+      "sha256": "28b6847345ef0120a834f4e6da7e8d45faa5c8d57a100c5fa92aa1d3039b6728"
     }
   },
   "outer_view": [
@@ -1928,6 +2061,7 @@
     "fluent_bit/resource_string.qv",
     "fluent_bit/retry_lifecycle.qv",
     "fluent_bit/routes_mask.qv",
+    "fluent_bit/scalar_helpers.qv",
     "fluent_bit/sds_lifetime.qv",
     "fluent_bit/storage_backlog.qv",
     "fluent_bit/task_route_queries.qv",

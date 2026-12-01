@@ -81,3 +81,31 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// # Card W44-CALLEE-NO-CORPUS-BODY: `flb_time_get`
+//
+// Now measured: `generate_chunk_name` (`src/flb_input_chunk.c:749`) calls it
+// on both the fluent-bit-system route and opt-in `current`, with no body in
+// any analysed unit. Read at 046accf6 (byte-identical at 66910c10, the card
+// report):
+//
+//     int flb_time_get(struct flb_time *tm)          // src/flb_time.c:76-79
+//     {
+//         return _flb_time_get(tm);
+//     }
+//
+// `_flb_time_get` (`:51-74`, `static`) returns -1 for a NULL `tm`;
+// otherwise, with `FLB_HAVE_TIMESPEC_GET` (defined for `src/flb_time.c` in
+// the prepared compile database), it returns `timespec_get(&tm->tm,
+// TIME_UTC)`, a value write into the caller's `struct flb_time` (the other
+// arms are `time(NULL)` and `clock_gettime`, the same statement). Nothing is
+// allocated, freed or retained: `tm` is `resource_borrowed` and the `int`
+// status is `resource_return_none()`. This replaces the
+// `NEIGHBOURS-UNDECLARED` note above for this one function.
+
+extern fn flb_time_get(tm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
