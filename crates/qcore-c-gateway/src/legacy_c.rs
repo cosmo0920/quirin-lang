@@ -5580,6 +5580,16 @@ impl Parser<'_> {
                 // route above refused the condition.
                 let condition_plan = match relational_plan {
                     Some(plan) => Some(plan),
+                    // Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l): only
+                    // while rule 85 validates this body's slot.
+                    None if let Some(plan) = self.slot_connective_plan(
+                        line,
+                        &condition,
+                        condition_desugar::Position::Branch,
+                    ) =>
+                    {
+                        Some(plan)
+                    }
                     None => {
                         let refused = !condition_supported
                             && condition_call.is_none()

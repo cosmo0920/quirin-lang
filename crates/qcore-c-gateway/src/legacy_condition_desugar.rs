@@ -486,11 +486,6 @@ impl Parser<'_> {
         position: Position,
         refused: bool,
     ) -> Option<Box<ConditionPlan>> {
-        // Card OUT-SLOT-REWRITE-AFTER-OWN-TEST (rule 74l): only while rule 85
-        // validates this body's slot, a connective holding its null test.
-        if let Some(plan) = self.slot_connective_plan(line, condition, position) {
-            return Some(plan);
-        }
         let plan = self.planned_condition_routes(line, condition, position, refused);
         // Card CG02-ELABORATION-CORE (rule 10s): asked last, only where every
         // route above refused.
