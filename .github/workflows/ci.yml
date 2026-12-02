@@ -133,6 +133,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-registry-
 
+      # `providers/package.py` and `providers/contracts.py` invoke cargo with
+      # `--locked --offline` against both workspaces; populate the registry
+      # cache before running them in this standalone job.
+      - name: Fetch locked Cargo dependencies
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path providers/Cargo.toml
+
       # Card P03-F, rider P09-lock. `providers/package.py build` runs cargo with
       # --locked --offline, so a providers/Cargo.lock left stale by a version
       # bump fails here. Nothing in CI built the packages before, which is how
