@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CROSS-UNIT-RELATIONAL-IMPORT",
+ "base": "28c7684c6",
+ "measured_tip": "090f05406",
+ "profiles": [],
+ "increment_paragraph": "**CROSS-UNIT-RELATIONAL-IMPORT** (also discharging CROSS-UNIT-DISPOSITION-CARRY; ATS2 review acceptance case 3; gateway rule 4c amended in place, Lean `QCore.CrossUnitRelationalImport`; [report](../../reports/cross-unit-relational-import/README.md)). A home whose summary is a validated relational disposition (rule 11r exit-specific, rule 12s forwarding) rather than a W4 record now crosses one import: the export carries every class with its entry requirements, the standing of each declaration its row calls (for a forwarding home, the base it forwards) and its premises (the row's and rule 11r(7)'s name-attributed `effective-type:`) in CROSS-UNIT-OBLIGATION-CARRY's slot; the caller holds it in `ResourceContracts::cross_unit_relational_imports` (additive, absent when empty) and installs it as an in-force disposition unless it declares the name; certificate issue and check replay the home and compare the record whole, and a different link, stale home, imported home (one hop), caller declaration, differing record, changed refutation table, refuted home or base, changed base or uncarried premise withdraws it. In the fixtures' three-variant comparison under one environment and build input, acceptance case 3's cross-unit caller (`ctr_span_set_attribute_array`) decides exactly as the direct and local ones (checked array `Safe`, unchecked `Unknown` at the wrapper's `nonnull`, never widened), and an exit-specific and a premised out-slot home cross likewise. Measured base `28c7684c6` against tip `090f05406` over this host's 046accf6 preparation: no row moves on the opt-in current route (1,223/2/3,571/8, no link map) or the fluent-bit-system route (128/0/316/4; no linked home defined in its units), exactly the prediction; the census finds 9 exportable relational homes on the current route (7 forwarded, 2 premised exit-specific chunkio readers) and none on the system route, which no measured link map names.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CROSS-UNIT-RELATIONAL-IMPORT",
+   "operation": "retire",
+   "why": "Discharged by CROSS-UNIT-RELATIONAL-IMPORT (gateway rule 4c amended in place, Lean QCore.CrossUnitRelationalImport) for ATS2 review acceptance case 3 (docs/reviews/ats2-composable-contracts-2026-12-01, CFL -> CTraces -> span setter): a home's validated relational disposition (rule 12s forwarding, rule 11r exit-specific) crosses one import with its classes, its bases' standing (ctr_attributes_set_array for the case) and its premises; it is replayed and compared whole at certificate issue and check and withdrawn on a stale home, different link identity, refuted or changed base, refuted body, changed refutation table, caller declaration or uncarried premise; a rule 11r(7) premised relation crosses with its premise through the obligation slot; the nonnull input is never widened. The three-variant fixture comparison agrees; no measured link map exports a relational home (no row moved). Multi-hop stays with ARM-OBLIGATIONS-CROSS-UNIT-AND-THREADS.",
+   "source": "docs/reports/cross-unit-relational-import/README.md"
+  },
+  {
+   "id": "CROSS-UNIT-DISPOSITION-CARRY",
+   "operation": "retire",
+   "why": "Discharged by CROSS-UNIT-RELATIONAL-IMPORT for ATS2 review acceptance case 3 (docs/reviews/ats2-composable-contracts-2026-12-01, CFL -> CTraces -> span setter), cross-unit variant: rule 4c's export now carries a forwarding wrapper's rule 12s disposition per class with its entry requirements, replayed at certificate issue and check, withdrawn on a stale home, mismatched link identity, refuted body (rule 10g), changed refutation table or a premise neither replayed nor carried; a declared disposition in force in the caller still wins; Lean QCore.CrossUnitRelationalImport with QCore.CrossUnitSummary, QCore.RelationalForwarding and QCore.CrossUnitObligationCarry; measured (no move; no measured link map names such a home).",
+   "source": "docs/reports/cross-unit-relational-import/README.md"
+  }
+ ]
+}

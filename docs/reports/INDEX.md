@@ -345,6 +345,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cross-unit-obligation-carry](cross-unit-obligation-carry/README.md) | CROSS-UNIT-OBLIGATION-CARRY: a home row's residual obligations cross one import |
 
+| [cross-unit-relational-import](cross-unit-relational-import/README.md) | CROSS-UNIT-RELATIONAL-IMPORT: a home's relational disposition crosses one import |
+
 | [ct-composed-native](ct-composed-native/README.md) | Wave-32 CT lane — the composed-epoch native runner (CT-COMPOSED-NATIVE) |
 
 | [ct-ctwin-lane](ct-ctwin-lane/README.md) | `CT-CTWIN-LANE` — wave 35's CT mapping lane |
