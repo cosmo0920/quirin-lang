@@ -2146,6 +2146,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [windows-ci-plain-long-fixtures](archive/language-and-tooling/windows-ci-plain-long-fixtures/README.md) | Windows CI: target-portable fixture spellings |
 
+| [windows-ci-target-spellings](windows-ci-target-spellings/README.md) | Windows CI: Linux-only test items and target spellings (integrate/r116) |
+
 | [windows-ci-test-portability](archive/language-and-tooling/windows-ci-test-portability/README.md) | WINDOWS-TEST-PORTABILITY: the first full Windows CI suite |
 
 | [windows-clang-fixtures](archive/language-and-tooling/windows-clang-fixtures/README.md) | Windows Clang fixture type and line-ending repairs |
