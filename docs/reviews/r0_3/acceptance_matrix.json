@@ -15546,13 +15546,6 @@
    "recorded_by": "W45-FB-BACKLOG-CIO-RETURN-CODES"
   },
   {
-   "id": "W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS",
-   "title": "A member-path actual at a ChunkIO declaration that states the log callback is refused as an indirect access",
-   "why": "Measured by W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH (base 6940d59db, Fluent Bit 046accf6). cio_chunk_up_force, cio_chunk_down, _cio_file_up and cio_chunk_lock state resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _). Where the call's actual is a plain name, the caller is refused callback-member-open (the run's set is open). Where it is a member path (ic->chunk in flb_input_chunk_down, flb_input_chunk_set_up_down, flb_input_chunk_destroy, get_input_chunk_record_count, input_chunk_append_raw, input_chunk_get and flb_input_chunk_flush), the row reads 'indirect memory access is outside the resource projection'. In a branch condition (flb_storage_chunk_restore_state, flb_storage_quarantine_chunk) it reads 'unmodeled call, aggregate or indirect access in branch condition'. Their borrowed-only predecessors decided the same actuals. So closing MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL would not by itself decide these rows. DISCHARGE: read a typed member-path actual at a callback-bearing declaration's borrowed position as the plain-map route does (with Lean parity), then remeasure the system and opt-in routes.",
-   "source": "docs/reports/w45-fb-backlog-cio-neutral-log-reach/README.md",
-   "recorded_by": "W45-FB-BACKLOG-CIO-NEUTRAL-LOG-REACH"
-  },
-  {
    "id": "RSCM-E2E-AUDIT-ROUTE",
    "title": "The testing-only contract crate reaches the gateway's rule-48 run but not a quirin-audit run",
    "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db; user decision 2026-11-29: Rust-side callee facts that cannot become provider contracts move to testing-only crates exercised by an end-to-end mechanism). Built: crates/qcore-e2e-contracts (publish = false, a [dev-dependencies] entry only, held by workspace_layering's e2e_contracts_are_a_dev_dependency_only; no test binary of its own) and one end-to-end test (qcore-c-gateway tests/list_length_bound.rs a_testing_only_fact_reaches_the_frame_end_to_end) binding its frame-effect module beside quirin-provider-libc's through analyze_loop_measures_c11_with_library. MISSING: a quirin-audit run under a test profile whose load path adds the testing-only crate (qcore_contract::load_path_manifest extension records, as user load paths do), without any production route or environment variable able to select it; a reader for each further retired fact. DISCHARGE: one audit-level end-to-end test over a fixture, production routes unchanged. SIZE: medium.",
