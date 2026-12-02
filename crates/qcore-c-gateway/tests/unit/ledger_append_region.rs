@@ -33,22 +33,6 @@ const SIZE_T: &str = FB_SIZE_T;
 
 const APPEND: &str = "input_chunk_append_raw";
 
-/// One region import of the whole pinned append at a time in this process.
-/// A whole-append import and its readers peak at 13-14 GB resident (measured
-/// at integrate/r118: `the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row`
-/// 13.0 GB, `a_mutated_whole_append_reads_other_rows` 14.1 GB), so two run in
-/// parallel by libtest exceed a 16 GB CI runner and the kernel kills the test
-/// binary. Every test here that imports the append holds this guard for its
-/// whole body; a poisoned guard (a failed sibling) is still a guard.
-/// The memory itself is APPEND-REGION-MEMORY's to bound.
-static WHOLE_APPEND: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn whole_append_serial() -> std::sync::MutexGuard<'static, ()> {
-    WHOLE_APPEND
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
 /// Every callee the append names.
 const APPEND_CALLS: &[&str] = &[
     "flb_input_chunk_is_mem_overlimit",
@@ -203,7 +187,6 @@ const NO_OUT_PARAMETERS: &[(&str, &str)] = &[
 
 #[test]
 fn probe_route_t_refuses_the_whole_append_at_base_in_order() {
-    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -454,7 +437,6 @@ fn append_entry_prefix() -> String {
 
 #[test]
 fn region_expansion_is_the_explicit_enumeration() {
-    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -487,6 +469,72 @@ fn region_expansion_is_the_explicit_enumeration() {
     }
 }
 
+/// `for_each_span` (APPEND-REGION-MEMORY) visits exactly the chains the old
+/// vector-building walk returns, in its order, byte for byte, on every span
+/// of `set_limits` (525 paths), `protect` (8) and the append's entry prefix
+/// (463); and its limit refuses at the same count with the same text.
+#[test]
+fn the_span_visitor_is_the_vector_walk() {
+    if !clang_available() {
+        return;
+    }
+    const EXCEEDED: &str = "region span limit exceeded";
+    for (bodies, function, count) in [
+        (BODIES.to_string(), "flb_input_chunk_set_limits", 525),
+        (BODIES.to_string(), "flb_input_chunk_protect", 8),
+        (append_entry_prefix(), APPEND, 463),
+    ] {
+        let region = import_region_budget(&bodies, function, true, MAX_CONSUMER_PATHS).unwrap();
+        let cuts = region.segment_count();
+        // A span starts at a cut that has nodes (`0..cuts`) and ends at
+        // any later cut or at the function's end (`cuts`).
+        for from in 0..cuts {
+            for to in from..=cuts {
+                let listed = region.span_by_vector(from, to, SPAN_LIMIT).unwrap();
+                let mut visited = Vec::new();
+                region
+                    .for_each_span(from, to, SPAN_LIMIT, |span| {
+                        visited.push(span.clone());
+                        Ok(())
+                    })
+                    .unwrap();
+                assert_eq!(visited, listed, "{function} [{from}, {to})");
+                assert_eq!(region.span(from, to, SPAN_LIMIT), Ok(listed.clone()));
+                if from == 0 && to == cuts {
+                    assert_eq!(listed.len(), count, "{function}");
+                }
+                // At limit - 1 both refuse (the visitor having seen exactly
+                // limit - 1 chains); at the limit both give every chain.
+                let n = listed.len();
+                for limit in [n.saturating_sub(1), n] {
+                    let mut seen = 0usize;
+                    let streamed = region.for_each_span(from, to, limit, |_| {
+                        seen += 1;
+                        Ok(())
+                    });
+                    let vector = region.span_by_vector(from, to, limit);
+                    if limit < n {
+                        assert_eq!(streamed, Err(EXCEEDED.to_string()));
+                        assert_eq!(vector.err().as_deref(), Some(EXCEEDED));
+                        assert_eq!(seen, limit, "{function} [{from}, {to})");
+                    } else {
+                        assert_eq!(streamed, Ok(()));
+                        assert_eq!(vector.map(|v| v.len()), Ok(n));
+                        assert_eq!(seen, n);
+                    }
+                }
+            }
+        }
+        // A visitor's error stops the walk at once and is the result.
+        let mut seen = 0usize;
+        let stopped = region.for_each_span(0, cuts, SPAN_LIMIT, |_| {
+            seen += 1;
+            Err("stop".into())
+        });
+        assert_eq!((stopped, seen), (Err("stop".to_string()), 1));
+    }
+}
+
 /// The pinned append with `c_data`/`c_size` initialised: the one edit that
 /// stands for the decision this card hands back (they are read after
 /// `cio_chunk_get_content`, whose body writes them only on success).
@@ -500,7 +548,6 @@ fn append_defined() -> String {
 
 #[test]
 fn the_verbatim_append_stops_only_at_its_indeterminate_out_parameters() {
-    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -571,8 +618,8 @@ const SPAN_LIMIT: usize = 1 << 20;
 fn whole_entry_rows(region: &RegionSummary) -> Result<Vec<(Memrb, Gate)>, String> {
     let get = region.first_segment_calling("input_chunk_get").unwrap();
     let mut rows = BTreeSet::new();
-    for span in region.span(0, get, SPAN_LIMIT)? {
-        let events = span_events(&span);
+    region.for_each_span(0, get, SPAN_LIMIT, |span| {
+        let events = span_events(span);
         let released = !calls(&events, "memrb_input_chunk_release_space").is_empty();
         if released
             && (guard(&events, "storage_type", "10") != Some(true)
@@ -584,7 +631,7 @@ fn whole_entry_rows(region: &RegionSummary) -> Result<Vec<(Memrb, Gate)>, String
             if events.last() != Some(&Event::Return("-1".into())) {
                 return Err("an entry exit other than -1".into());
             }
-            continue;
+            return Ok(());
         }
         let gate = match (
             guard(&events, "flb_input_paused", "1"),
@@ -607,7 +654,8 @@ fn whole_entry_rows(region: &RegionSummary) -> Result<Vec<(Memrb, Gate)>, String
             other => return Err(format!("memrb arm {other:?}")),
         };
         rows.insert((memrb, gate));
-    }
+        Ok(())
+    })?;
     Ok(rows.into_iter().collect())
 }
 
@@ -620,8 +668,8 @@ fn whole_write_rows(region: &RegionSummary) -> Result<BTreeMap<WriteExit, usize>
         .unwrap()
         + 1;
     let mut rows = BTreeMap::new();
-    for span in region.span(get, after, SPAN_LIMIT)? {
-        let events = span_events(&span);
+    region.for_each_span(get, after, SPAN_LIMIT, |span| {
+        let events = span_events(span);
         let written = calls(&events, "flb_input_chunk_write");
         let failed = guard(&events, "flb_input_chunk_write", "-1");
         let row = match written.as_slice() {
@@ -650,7 +698,8 @@ fn whole_write_rows(region: &RegionSummary) -> Result<BTreeMap<WriteExit, usize>
             _ => return Err("more than one write on a path".into()),
         };
         *rows.entry(row).or_default() += 1;
-    }
+        Ok(())
+    })?;
     Ok(rows)
 }
 
@@ -678,8 +727,8 @@ fn whole_finish_rows(region: &RegionSummary) -> Result<BTreeMap<Finish, usize>, 
         .first_segment_calling("cio_chunk_get_content_size")
         .unwrap();
     let mut rows = BTreeMap::new();
-    for span in region.span(content, region.segment_count(), SPAN_LIMIT)? {
-        let events = span_events(&span);
+    region.for_each_span(content, region.segment_count(), SPAN_LIMIT, |span| {
+        let events = span_events(span);
         let names: Vec<&str> = events
             .iter()
             .filter_map(|e| match e {
@@ -701,13 +750,13 @@ fn whole_finish_rows(region: &RegionSummary) -> Result<BTreeMap<Finish, usize>, 
             other => return Err(format!("unclassified finish {other:?}")),
         };
         *rows.entry(row).or_default() += 1;
-    }
+        Ok(())
+    })?;
     Ok(rows)
 }
 
 #[test]
 fn the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row() {
-    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -762,7 +811,6 @@ fn the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row() {
 
 #[test]
 fn a_mutated_whole_append_reads_other_rows() {
-    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -797,7 +845,6 @@ fn a_mutated_whole_append_reads_other_rows() {
 
 #[test]
 fn the_node_budget_is_exact() {
-    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }

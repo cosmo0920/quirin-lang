@@ -892,6 +892,62 @@ impl RegionSummary {
     /// own operations are renamed exactly as the whole path's are.
     pub fn span(&self, from: usize, to: usize, limit: usize) -> Result<Vec<SpanPath>, String> {
         let mut output = Vec::new();
+        self.for_each_span(from, to, limit, |span| {
+            output.push(span.clone());
+            Ok(())
+        })?;
+        Ok(output)
+    }
+
+    /// `span` as a visitor (card APPEND-REGION-MEMORY): the same chains in
+    /// the same depth-first order, renamed the same way, with the same
+    /// `start` and `ended`, each handed to `visit` as it is completed. The
+    /// limit counts visited chains exactly as `span` counts pushed ones and
+    /// refuses the `limit + 1`-th with the same text, before `visit` sees it.
+    /// Only the current chain is held (one operation list, extended and cut
+    /// back per depth), so a reader that folds each chain needs memory for
+    /// one path, not for every chain. An error from `visit` stops the walk
+    /// and is returned.
+    pub fn for_each_span(
+        &self,
+        from: usize,
+        to: usize,
+        limit: usize,
+        mut visit: impl FnMut(&SpanPath) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut walk = SpanWalk {
+            region: self,
+            to,
+            limit,
+            visited: 0,
+            current: SpanPath {
+                path: SourcePath {
+                    operations: Vec::new(),
+                },
+                start: 0,
+                ended: false,
+            },
+            visit: &mut visit,
+        };
+        for (entry, node) in self.nodes[from].iter().enumerate() {
+            walk.current.path.operations.clear();
+            walk.current.path.operations.extend_from_slice(&node.prefix);
+            walk.current.start = node.prefix.len();
+            walk.step(from, entry, &node.symbols)?;
+        }
+        Ok(())
+    }
+
+    /// The vector-building walk `span` used before APPEND-REGION-MEMORY,
+    /// kept for the equivalence test against `for_each_span`.
+    #[cfg(test)]
+    pub(crate) fn span_by_vector(
+        &self,
+        from: usize,
+        to: usize,
+        limit: usize,
+    ) -> Result<Vec<SpanPath>, String> {
+        let mut output = Vec::new();
         for (entry, node) in self.nodes[from].iter().enumerate() {
             self.walk(
                 from,
@@ -916,6 +972,7 @@ impl RegionSummary {
             .collect())
     }
 
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     fn walk(
         &self,
@@ -991,6 +1048,75 @@ impl RegionSummary {
             }
         }
         Ok(())
+    }
+}
+
+/// `RegionSummary::for_each_span`'s state: the chain being built and the
+/// count of chains visited.
+struct SpanWalk<'r, 'v> {
+    region: &'r RegionSummary,
+    to: usize,
+    limit: usize,
+    visited: usize,
+    current: SpanPath,
+    visit: &'v mut dyn FnMut(&SpanPath) -> Result<(), String>,
+}
+
+impl SpanWalk<'_, '_> {
+    /// The vector walk's step at cut `index`, node `entry`, whose prefix
+    /// symbols are `symbols` in the current chain; the current chain is
+    /// restored to its length on entry after each segment path.
+    fn step(&mut self, index: usize, entry: usize, symbols: &[usize]) -> Result<(), String> {
+        if index == self.to {
+            return self.emit(false);
+        }
+        let region = self.region;
+        let node = &region.nodes[index][entry];
+        let (base, actual) = (node.prefix.len(), self.current.path.operations.len());
+        let rename = |operation: usize| -> Result<usize, String> {
+            if operation >= base {
+                Ok(operation - base + actual)
+            } else {
+                node.symbols
+                    .iter()
+                    .position(|symbol| *symbol == operation)
+                    .map(|at| symbols[at])
+                    .ok_or_else(|| "region continuation names an unkeyed prefix symbol".into())
+            }
+        };
+        for path in region.segments[index]
+            .iter()
+            .filter(|path| path.entry == entry)
+        {
+            for operation in &path.operations {
+                let renamed = rename_operation(operation, &rename)?;
+                self.current.path.operations.push(renamed);
+            }
+            match path.exit {
+                None => self.emit(true)?,
+                Some(exit) => {
+                    let exit_symbols = path
+                        .exit_symbols
+                        .iter()
+                        .map(|symbol| rename(*symbol))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    self.step(index + 1, exit, &exit_symbols)?;
+                }
+            }
+            self.current.path.operations.truncate(actual);
+        }
+        Ok(())
+    }
+
+    /// One completed chain: refused past the limit, as `span` refuses its
+    /// `limit + 1`-th push, else visited.
+    fn emit(&mut self, ended: bool) -> Result<(), String> {
+        if self.visited >= self.limit {
+            return Err("region span limit exceeded".into());
+        }
+        self.visited += 1;
+        self.current.ended = ended;
+        (self.visit)(&self.current)
     }
 }
 
