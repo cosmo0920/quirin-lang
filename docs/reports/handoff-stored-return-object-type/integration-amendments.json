@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "HANDOFF-STORED-RETURN-OBJECT-TYPE",
+ "base": "7a151e783",
+ "measured_tip": "56bd5525d",
+ "profiles": [],
+ "increment_paragraph": "**HANDOFF-STORED-RETURN-OBJECT-TYPE** (USER DECISION 2026-12-02; gateway rule 12m amended in place; Lean `QCore.HandOffStoredReturnObjectType`; [report](../../reports/handoff-stored-return-object-type/README.md)). The probe (1,386 real-Clang rows: eleven object types including `char`, `unsigned`, `_Bool` and the result's own enumeration, directly and through a typedef; local, parameter and file-scope objects; stored, written and declared forms; tests `== K`, `== 0`, `!= 0`, `< 0`, `>= 0`, `== -1`) found **no** false `Safe` in rule 12m's direct-call hand-off reading: a hand-off result is always an enumeration (the guard's constant is one of its enumerators), and the calling body's reading already refused every store Clang writes a conversion into (`Site::result_converted`), so only an object of the result's own type was ever `Safe` (8 rows). Rule 12m now also asks rule 11r(11)'s Clang reader (shared: `legacy_relational_object_type::unheld`) before that reading, under `relational_object_type::handoff_spellings_hold` (rule 11r(11)'s `holds_every_value`, or the identical resolved type, never `volatile` or `_Atomic`): a test of `(NAME = f(...))` is the result's test only when every store of the call into `NAME` at the call's line is so typed; otherwise `callback-handoff-direct`, naming both types. The 1,386 verdicts are unchanged; 240 refusals now name both types. The other readers of a stored return were checked: only rules 11r and 12m consume the `(NAME = f(...))` test, rule 12s's forwarding already requires the result types spelled alike, and rule 38e's result-set derivation strips only range-preserving casts. Measured base `7a151e783`, merged base `6f2a04642` (with RELATIONAL-STORED-RETURN-OBJECT-TYPE) and tip `56bd5525d`: opt-in current 1,223 / 2 / 3,571 / 8 and fluent-bit-system 128 / 0 / 316 / 4 on every side, no row moves, no leaf changes, as predicted (the four stored `rd_kafka_poll_cb` results in librdkafka are all `rd_kafka_op_res_t`, the result's own type). Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "HANDOFF-STORED-RETURN-OBJECT-TYPE",
+   "operation": "retire",
+   "why": "Discharged by HANDOFF-STORED-RETURN-OBJECT-TYPE: the 1,386-row real-Clang probe found no false Safe (Site::result_converted already refused every converting store of a hand-off result, which is always an enumeration); gateway rule 12m (amended in place) now also reads a stored hand-off test only through rule 11r(11)'s shared Clang reader under holds_every_value or the identical type, refusing callback-handoff-direct with both types named, with Lean parity (QCore.HandOffStoredReturnObjectType). No other reader of (NAME = f(...)) bypasses a type check. Census: the four stored hand-off results in the 046accf6 source are of the result's own type; no row moves on opt-in current or fluent-bit-system.",
+   "source": "docs/reports/handoff-stored-return-object-type/README.md"
+  }
+ ]
+}
