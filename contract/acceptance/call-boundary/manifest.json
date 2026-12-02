@@ -1,0 +1,752 @@
+{
+  "schema": "quirin-call-boundary-acceptance/1",
+  "profile": "call-boundary-fixtures",
+  "source_revision": "fixtures-sha256:92ac517b1ac0bc8c80d856521c22353b75c53b8fe51d9e612943d81a2cd20472",
+  "cases": [
+    {
+      "id": "case1/discarded",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/discarded.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "flb_sds_printf",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "flb_sds_printf",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:flb_sds_printf"
+      ]
+    },
+    {
+      "id": "case1/stored_back",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/stored_back.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "flb_sds_printf",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "flb_sds_printf",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:flb_sds_printf"
+      ]
+    },
+    {
+      "id": "case1/stored_back_loop",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/stored_back_loop.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "flb_sds_printf",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "flb_sds_printf",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:flb_sds_printf"
+      ]
+    },
+    {
+      "id": "case1/cfl_stored_back",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/cfl_stored_back.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "cfl_sds_printf",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "cfl_sds_printf",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:cfl_sds_printf"
+      ]
+    },
+    {
+      "id": "case1/cat_utf8_stored_back",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/cat_utf8_stored_back.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "flb_sds_cat_utf8",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "flb_sds_cat_utf8",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:flb_sds_cat_utf8"
+      ]
+    },
+    {
+      "id": "case1/result_read",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/result_read.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "flb_sds_printf",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "flb_sds_printf",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:flb_sds_printf",
+        "declaration:sds_peek"
+      ]
+    },
+    {
+      "id": "case1/disjoint_work",
+      "case": "1",
+      "kind": "positive",
+      "row": {
+        "file": "case1/disjoint_work.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "flb_sds_printf",
+          "class": "result null",
+          "result": "null",
+          "duties": {
+            "sds": "owned"
+          }
+        },
+        {
+          "callee": "flb_sds_printf",
+          "class": "result nonnull",
+          "result": "slot-pointee(sds)",
+          "duties": {
+            "sds": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:flb_sds_printf"
+      ]
+    },
+    {
+      "id": "case1/transfer_reversed",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/transfer_reversed.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/cleanup_removed",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/cleanup_removed.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/guard_spanning",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/guard_spanning.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/reassigned",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/reassigned.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/equal_size_leak",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/equal_size_leak.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/stored_back_untested",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/stored_back_untested.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/alias_after_release",
+      "case": "1",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case1/alias_after_release.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case1/result_nested",
+      "case": "1",
+      "kind": "abstention",
+      "row": {
+        "file": "case1/result_nested.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "outside the resource projection"
+    },
+    {
+      "id": "case1/contract_absent",
+      "case": "1",
+      "kind": "abstention",
+      "row": {
+        "file": "case1/contract_absent.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "uncontracted function `sds_mutate_undeclared`"
+    },
+    {
+      "id": "case2/direct",
+      "case": "2",
+      "kind": "positive",
+      "row": {
+        "file": "case2/direct.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "rp_take",
+          "class": "eq 0",
+          "duties": {
+            "p": "consumed"
+          }
+        },
+        {
+          "callee": "rp_take",
+          "class": "ne 0",
+          "duties": {
+            "p": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:rp_take"
+      ]
+    },
+    {
+      "id": "case2/assigned",
+      "case": "2",
+      "kind": "positive",
+      "row": {
+        "file": "case2/assigned.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "rp_take",
+          "class": "eq 0",
+          "duties": {
+            "p": "consumed"
+          }
+        },
+        {
+          "callee": "rp_take",
+          "class": "ne 0",
+          "duties": {
+            "p": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:rp_take"
+      ]
+    },
+    {
+      "id": "case2/declared",
+      "case": "2",
+      "kind": "positive",
+      "row": {
+        "file": "case2/declared.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "rp_take",
+          "class": "eq 0",
+          "duties": {
+            "p": "consumed"
+          }
+        },
+        {
+          "callee": "rp_take",
+          "class": "ne 0",
+          "duties": {
+            "p": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:rp_take"
+      ]
+    },
+    {
+      "id": "case2/long_long_assigned",
+      "case": "2",
+      "kind": "positive",
+      "row": {
+        "file": "case2/long_long_assigned.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "rp_take",
+          "class": "eq 0",
+          "duties": {
+            "p": "consumed"
+          }
+        },
+        {
+          "callee": "rp_take",
+          "class": "ne 0",
+          "duties": {
+            "p": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:rp_take"
+      ]
+    },
+    {
+      "id": "case2/disjoint_work",
+      "case": "2",
+      "kind": "positive",
+      "row": {
+        "file": "case2/disjoint_work.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "postconditions": [
+        {
+          "callee": "rp_take",
+          "class": "eq 0",
+          "duties": {
+            "p": "consumed"
+          }
+        },
+        {
+          "callee": "rp_take",
+          "class": "ne 0",
+          "duties": {
+            "p": "owned"
+          }
+        }
+      ],
+      "assumptions": [
+        "declaration:rp_take"
+      ]
+    },
+    {
+      "id": "case2/transfer_reversed",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/transfer_reversed.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/cleanup_removed",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/cleanup_removed.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/test_removed",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/test_removed.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/guard_spanning",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/guard_spanning.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/guard_spanning_direct",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/guard_spanning_direct.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/reassigned",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/reassigned.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/reassigned_in_test",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/reassigned_in_test.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/equal_size_leak",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/equal_size_leak.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_char",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_char.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_signed_char",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_signed_char.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_unsigned_char",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_unsigned_char.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_short",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_short.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_unsigned_short",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_unsigned_short.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_char_declared",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_char_declared.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_unsigned_release",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_unsigned_release.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_bool_release",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_bool_release.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/object_unsigned_char_release",
+      "case": "2",
+      "kind": "invalid-control",
+      "row": {
+        "file": "case2/object_unsigned_char_release.c",
+        "function": "caller",
+        "occurrence": 1
+      }
+    },
+    {
+      "id": "case2/lost_correlation",
+      "case": "2",
+      "kind": "abstention",
+      "row": {
+        "file": "case2/lost_correlation.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "relational-untested"
+    },
+    {
+      "id": "case2/connective",
+      "case": "2",
+      "kind": "abstention",
+      "row": {
+        "file": "case2/connective.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "in branch condition"
+    },
+    {
+      "id": "case2/typedef_declared",
+      "case": "2",
+      "kind": "abstention",
+      "row": {
+        "file": "case2/typedef_declared.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "relational-untested"
+    },
+    {
+      "id": "case2/object_unsigned",
+      "case": "2",
+      "kind": "abstention",
+      "row": {
+        "file": "case2/object_unsigned.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "relational-untested"
+    },
+    {
+      "id": "case2/object_bool",
+      "case": "2",
+      "kind": "abstention",
+      "row": {
+        "file": "case2/object_bool.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "relational-untested"
+    },
+    {
+      "id": "case2/contract_absent",
+      "case": "2",
+      "kind": "abstention",
+      "row": {
+        "file": "case2/contract_absent.c",
+        "function": "caller",
+        "occurrence": 1
+      },
+      "reason": "uncontracted function `rp_take_undeclared`"
+    }
+  ],
+  "equivalence_groups": [
+    {
+      "id": "case2-three-spellings",
+      "members": [
+        {
+          "case": "case2/direct",
+          "callee": "rp_take",
+          "formal_map": {
+            "p": "V"
+          }
+        },
+        {
+          "case": "case2/assigned",
+          "callee": "rp_take",
+          "formal_map": {
+            "p": "V"
+          }
+        },
+        {
+          "case": "case2/declared",
+          "callee": "rp_take",
+          "formal_map": {
+            "p": "V"
+          }
+        }
+      ]
+    },
+    {
+      "id": "case1-slot-pointee-stored-back",
+      "members": [
+        {
+          "case": "case1/stored_back",
+          "callee": "flb_sds_printf",
+          "formal_map": {
+            "sds": "SLOT"
+          }
+        },
+        {
+          "case": "case1/cfl_stored_back",
+          "callee": "cfl_sds_printf",
+          "formal_map": {
+            "sds": "SLOT"
+          }
+        },
+        {
+          "case": "case1/cat_utf8_stored_back",
+          "callee": "flb_sds_cat_utf8",
+          "formal_map": {
+            "sds": "SLOT"
+          }
+        }
+      ]
+    }
+  ]
+}

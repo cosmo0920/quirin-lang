@@ -164,6 +164,124 @@ class CallBoundaryAcceptance(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("manifest keys", stderr.getvalue())
 
+    def test_extract_keeps_every_occurrence_of_a_named_function(self):
+        full = {"source_revision": REV, "units": [
+            {"file": "a.c", "functions": [row("f", "Safe"), row("g", "Unknown"), row("f", "Unknown")]},
+            {"file": "b.c", "functions": [row("f", "Safe")]}]}
+        second = case("second", "f", "positive")
+        second["row"]["occurrence"] = 2
+        out = tool.extract(full, manifest([second]))
+        self.assertEqual(out["source_revision"], REV)
+        self.assertEqual([u["file"] for u in out["units"]], ["a.c"])
+        self.assertEqual([f["function"] for f in out["units"][0]["functions"]], ["f", "f"])
+        result, code = tool.compare(manifest([second]), out, out)
+        self.assertEqual(code, 0, result["failures"])
+        self.assertEqual(result["unresolved"], [{"id": "second", "kind": "positive", "status": "Unknown", "reasons": []}])
+
+    def test_the_fixture_revision_moves_with_any_fixture_byte(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "case").mkdir()
+            (root / "case" / "a.c").write_text("int a;\n", encoding="utf-8")
+            first = tool.fixtures_revision(root)
+            (root / "case" / "a.c").write_text("int b;\n", encoding="utf-8")
+            self.assertNotEqual(tool.fixtures_revision(root), first)
+            (root / "case" / "a.c").write_text("int a;\n", encoding="utf-8")
+            self.assertEqual(tool.fixtures_revision(root), first)
+            (root / "case" / "b.c").write_text("", encoding="utf-8")
+            self.assertNotEqual(tool.fixtures_revision(root), first)
+
+
+REPO = Path(__file__).resolve().parents[2]
+ACCEPTANCE = REPO / "contract" / "acceptance" / "call-boundary"
+FIXTURES = ACCEPTANCE / "fixtures"
+RUN = REPO / "docs" / "reports" / "call-boundary-acceptance-harness" / "run"
+# Each recorded run: its manifest and the stem of its committed files in RUN
+# (`<stem>-base.json`, `<stem>-tip.json`, `<stem>-result.json`, `<stem>.md`).
+RECORDED = (
+    (ACCEPTANCE / "manifest.json", "fixtures"),
+    (ACCEPTANCE / "corpus" / "opt-in-current.json", "opt-in-current"),
+    (ACCEPTANCE / "corpus" / "fluent-bit-system.json", "fluent-bit-system"),
+)
+# The production modules case 1's declarations are copied from, and the
+# gateway test fixtures case 2's are.
+COPIED_FROM = {
+    "case1": [REPO / "providers/quirin-provider-cfl/contracts/cfl/sds_lifetime.qv",
+              REPO / "providers/quirin-provider-fluent-bit/contracts/fluent_bit/sds_lifetime.qv",
+              REPO / "providers/quirin-provider-fluent-bit/contracts/fluent_bit/resource_memory.qv"],
+    "case2": [REPO / "crates/qcore-c-gateway/tests/fixtures/contracts/q_base.qv",
+              REPO / "crates/qcore-c-gateway/tests/fixtures/contracts/relational_post.qv"],
+}
+SYNTHETIC = {"sds_peek"}
+FLEXIBLE = "    requires resource_revision(flexible);\n"
+
+
+def _declarations(path):
+    import re
+    text = path.read_text(encoding="utf-8")
+    return {m.group(1): m.group(0) for m in re.finditer(r"^extern fn (\w+)\(.*?^\};", text, re.S | re.M)}
+
+
+def _strip_comments(text):
+    return "\n".join(line.split("//", 1)[0] for line in text.splitlines())
+
+
+class RecordedAcceptanceRun(unittest.TestCase):
+    """Card CALL-BOUNDARY-ACCEPTANCE-HARNESS: the committed fixtures and the
+    recorded base/tip runs. The recorded reports are re-read here, not re-run:
+    the comparison must pass, reproduce the committed result and table byte
+    for byte, and the fixture run must be bound to the fixture bytes."""
+
+    def test_the_manifest_is_bound_to_the_fixture_bytes(self):
+        manifest = json.loads((ACCEPTANCE / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["source_revision"], tool.fixtures_revision(FIXTURES),
+                         "a fixture changed: re-record the run (README, Re-recording)")
+
+    def test_every_fixture_is_a_case_and_every_case_a_fixture(self):
+        manifest = json.loads((ACCEPTANCE / "manifest.json").read_text(encoding="utf-8"))
+        named = {case["row"]["file"] for case in manifest["cases"]}
+        present = {path.relative_to(FIXTURES).as_posix() for path in FIXTURES.rglob("*.c")}
+        self.assertEqual(named, present)
+
+    def test_fixtures_follow_the_windows_rules(self):
+        # docs/development/windows-types.md: no hosted header, no plain
+        # `long` (only `long long`), sizes through `__SIZE_TYPE__`.
+        import re
+        for path in sorted(FIXTURES.rglob("*")):
+            if path.suffix not in (".c", ".h"):
+                continue
+            code = _strip_comments(path.read_text(encoding="utf-8"))
+            self.assertNotIn("#include <", code, path)
+            self.assertIsNone(re.search(r"\blong\b", code.replace("long long", "")), path)
+            self.assertNotRegex(code, r"\bsize_t\s+\w+\s*;|typedef\s+unsigned\s+long", str(path))
+
+    def test_copied_declarations_match_their_sources(self):
+        for case, sources in COPIED_FROM.items():
+            copies = _declarations(FIXTURES / case / "contracts.qv")
+            originals = {}
+            for source in sources:
+                originals.update(_declarations(source))
+            for name, text in copies.items():
+                if name in SYNTHETIC:
+                    continue
+                self.assertIn(FLEXIBLE, text, name)
+                self.assertEqual(text.replace(FLEXIBLE, ""), originals.get(name), f"{case}: {name}")
+
+    def test_the_recorded_runs_pass_and_reproduce(self):
+        for manifest_path, stem in RECORDED:
+            with self.subTest(stem):
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                base = json.loads((RUN / f"{stem}-base.json").read_text(encoding="utf-8"))
+                tip = json.loads((RUN / f"{stem}-tip.json").read_text(encoding="utf-8"))
+                result, code = tool.compare(manifest, base, tip)
+                self.assertEqual(code, 0, result["failures"])
+                self.assertEqual(result["invalid_controls"]["false_safe"], [])
+                self.assertEqual(set(result["postconditions"]) - {"unavailable"}, set())
+                self.assertTrue(all(group["result"] == "unavailable" for group in result["equivalence"]))
+                committed = json.loads((RUN / f"{stem}-result.json").read_text(encoding="utf-8"))
+                self.assertEqual(json.loads(json.dumps(result)), committed)
+                self.assertEqual(tool.markdown(result, manifest), (RUN / f"{stem}.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
