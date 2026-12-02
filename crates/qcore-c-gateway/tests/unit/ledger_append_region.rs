@@ -289,16 +289,18 @@ fn filter_source() -> String {
     format!("{FILTER_PRELUDE}{FILTER_DO}")
 }
 
-/// The body units a region import of the append is given:
+/// The body units a region import of the append is given (every one, like
+/// the append itself, under the recorded target: `flb_filter_do`'s body is
+/// pinned `046accf6` text too):
 /// `flb_input_name` (r96) and, if asked, `flb_filter_do`.
 fn body_units(filter: &str, with_filter: bool) -> Vec<C11TranslationUnit<'_>> {
     let mut units = vec![pinned_unit(INPUT_NAME)];
     if with_filter {
-        units.push(C11TranslationUnit {
+        units.push(under_fb_046accf6_target(C11TranslationUnit {
             source: filter,
             dialect: CCompilerDialect::Gnu17,
             ..Default::default()
-        });
+        }));
     }
     units
 }
@@ -568,11 +570,11 @@ fn the_verbatim_append_stops_only_at_its_indeterminate_out_parameters() {
         Some(UNDEFINED)
     );
     let filter = filter_source();
-    let filter_unit = C11TranslationUnit {
+    let filter_unit = under_fb_046accf6_target(C11TranslationUnit {
         source: &filter,
         dialect: CCompilerDialect::Gnu17,
         ..Default::default()
-    };
+    });
     let text = crate::legacy_c::validate_unrestricted_c11(&filter_unit).unwrap();
     let definition =
         crate::typed_c_ast::function_ast(&text, &filter_unit, "flb_filter_do").unwrap();
@@ -587,11 +589,11 @@ fn the_verbatim_append_stops_only_at_its_indeterminate_out_parameters() {
         "    *out_data = ((void*)0);\n    *out_bytes = 0;\n    ntag = flb_malloc(tag_len + 1);\n",
         "    ntag = flb_malloc(tag_len + 1);\n    *out_data = ((void*)0);\n    *out_bytes = 0;\n",
     );
-    let late_unit = C11TranslationUnit {
+    let late_unit = under_fb_046accf6_target(C11TranslationUnit {
         source: &late,
         dialect: CCompilerDialect::Gnu17,
         ..Default::default()
-    };
+    });
     let text = crate::legacy_c::validate_unrestricted_c11(&late_unit).unwrap();
     let definition = crate::typed_c_ast::function_ast(&text, &late_unit, "flb_filter_do").unwrap();
     assert_eq!(

@@ -237,11 +237,15 @@ fn site<'a>(declarations: &'a LedgerDeclarations, function: &str) -> &'a Declare
         .unwrap()
 }
 
+/// Every unit of this module, built here or in [`read_with`], reads under
+/// Fluent Bit `046accf6`'s recorded target, so a test that builds its own
+/// primary unit cannot fall back to the host's (integrate/r121: one did, and
+/// read `size_t` as the MSVC host spells it on Windows).
 fn unit(source: &str) -> C11TranslationUnit<'_> {
-    C11TranslationUnit {
+    under_fb_046accf6_target(C11TranslationUnit {
         source,
         ..Default::default()
-    }
+    })
 }
 
 /// Card MEMORY-MODEL-COMPAT-LAYER: every unit of this module, the pinned
@@ -267,7 +271,7 @@ fn read_with(
         dialect,
         ..Default::default()
     });
-    let body = under_fb_046accf6_target(unit(body));
+    let body = unit(body);
     read_site(declarations, site, &primary, &[&body], "046accf6")
 }
 
