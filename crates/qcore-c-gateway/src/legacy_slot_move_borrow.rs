@@ -109,6 +109,10 @@ pub enum Invalid {
 pub struct Borrow {
     pub key: (usize, String),
     pub parent: String,
+    /// Card SLOT-POINTEE-RESULT-STORED-BACK (rule 12x amended): the borrow
+    /// is a slot pointee result of `parent`, the slot's own value after the
+    /// call (an alias copies the mark).
+    pub pointee: bool,
 }
 
 pub(super) const UNDECIDED: &str = "slot-move-undecided";
@@ -673,6 +677,11 @@ fn reads(instruction: &LegacyInstruction) -> BTreeSet<String> {
     for name in super::rebound_names(instruction) {
         drop_one(name);
     }
+    // Card SLOT-POINTEE-RESULT-STORED-BACK: the slot operand's record of the
+    // bound result names the destination again, which is no read.
+    for name in super::slot_pointee_stored_back_route::recorded_results(instruction) {
+        drop_one(name);
+    }
     if let LegacyInstruction::ContractCall {
         function, nested, ..
     } = instruction
@@ -963,6 +972,10 @@ pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
             state.borrows.insert(
                 destination.clone(),
                 BTreeSet::from([Borrow {
+                    pointee: super::slot_pointee_stored_back_route::is_pointee(
+                        &node.instruction,
+                        &destination,
+                    ),
                     key: (node.line, destination),
                     parent,
                 }]),

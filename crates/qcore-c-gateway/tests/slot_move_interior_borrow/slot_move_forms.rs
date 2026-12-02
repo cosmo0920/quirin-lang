@@ -321,14 +321,14 @@ const SHAPES: &[(&str, &str, Expect)] = &[
     ),
     (
         // `flb_task_running_print` (`src/flb_task.c:526-535`): the result
-        // stored back into the slot it already designates. The slot's name
-        // rebound to a borrow is refused, never accused
-        // (`SLOT-POINTEE-RESULT-STORED-BACK`).
+        // stored back into the slot it already designates. On the non-null
+        // arm the store is a no-op (card SLOT-POINTEE-RESULT-STORED-BACK,
+        // rule 12x amended; it was refused, never accused, before).
         "flb printf bound, stored back into the slot",
         "int caller(const char *v) { flb_sds_t s = flb_sds_create_size(64); flb_sds_t tmp; \
          if (!s) return -1; tmp = flb_sds_printf(&s, \"%s \", v); \
          if (!tmp) { flb_sds_destroy(s); return -1; } s = tmp; flb_sds_destroy(s); return 0; }",
-        Expect::Refused(HANDED),
+        Expect::Safe,
     ),
     (
         "flb printf bound, read after the slot is freed",
