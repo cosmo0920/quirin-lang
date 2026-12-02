@@ -31,6 +31,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [aom-destroy-siblings](archive/language-and-tooling/aom-destroy-siblings/README.md) | AOM-DESTROY-SIBLINGS — the two undeclared sibling destructors, decided differently — 2026-09-11 |
 
+| [append-region-memory](append-region-memory/README.md) | APPEND-REGION-MEMORY: a streaming region span walk |
+
 | [arm-obligations](archive/language-and-tooling/arm-obligations/README.md) | ARM-OBLIGATIONS: carrying an admission's obligations into the row |
 
 | [arm-obligations-unit-grain](archive/language-and-tooling/arm-obligations-unit-grain/README.md) | ARM-OBLIGATIONS-UNIT-GRAIN: carrying an admission only into the rows that rest on it |

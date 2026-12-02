@@ -122,17 +122,8 @@ DEFAULT_WEIGHTS = Path(__file__).resolve().with_name("test_binary_weights.json")
 # The rule for membership is conservative: constraint 16's load-sensitive rows,
 # plus every other binary that launches a process provider under a declared
 # wall-clock timeout and CLI checkpoint progress guards, because these are
-# wall-clock budgets, plus a binary whose resident peak alone approaches a CI
-# runner's memory (named with its measured peak), because two such units or
-# one beside another exceed it.
+# wall-clock budgets.
 EXCLUSIVE: dict[str, str] = {
-    "qcore-c-gateway::lib::qcore_c_gateway": (
-        "memory, not wall clock: its whole-append region tests peak at 13-14 GB "
-        "resident (measured at integrate/r118), so beside another unit they "
-        "exceed a 16 GB CI runner and are SIGKILLed; they also serialize among "
-        "themselves (ledger_append_region.rs WHOLE_APPEND) until "
-        "APPEND-REGION-MEMORY bounds the import"
-    ),
     "qcore-audit::test::checkpoint_cli": (
         "the interrupt/resume control requires the first unit checkpoint "
         "within an unchanged 30 s wall-clock budget"
