@@ -8,6 +8,48 @@ permissions:
   contents: read
 
 jobs:
+  rust-lint:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Check out pinned sources
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Cards C-GATEWAY-INDIRECT-CENSUS-2, BASE-TYPE-READER-CENSUS and
+      # W43-INDIRECT-ACCESS-GENERAL. No workspace member enables the census
+      # feature, so without this step its hooks in the gateway compile nowhere
+      # and rot silently (INDIRECT-CENSUS-FEATURE-UNBUILT).
+      - name: Lint and test the gateway with the indirect-access census compiled in
+        run: |
+          cargo clippy -p qcore-c-gateway --features indirect-census --all-targets -- -D warnings
+          mapfile -t test_config < <(python3 scripts/test_link_config.py)
+          cargo test "${test_config[@]}" -p qcore-c-gateway --features indirect-census --lib
+
   rust:
     runs-on: ubuntu-latest
     # Card TEST-STORAGE-BUDGET: a CI build is fresh, so incremental state is
@@ -23,36 +65,24 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
         with:
-          components: clippy, rustfmt
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
 
-      - name: Verify formatting
-        run: cargo fmt --all -- --check
-
-      - name: Lint
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      # Cards C-GATEWAY-INDIRECT-CENSUS-2, BASE-TYPE-READER-CENSUS and
-      # W43-INDIRECT-ACCESS-GENERAL. No workspace member enables the census
-      # feature, so without this step its hooks in the gateway compile nowhere
-      # and rot silently (INDIRECT-CENSUS-FEATURE-UNBUILT).
-      # Card TEST-STORAGE-BUDGET. Every step below that builds root-workspace
-      # tests or examples passes the test-build configuration of
-      # scripts/test_link_config.py (docs/agents/validation.md "Test build
-      # storage"): no incremental state, and on Linux the workspace libraries
-      # as Rust dylibs that test executables, binaries and examples link
-      # dynamically. A fresh `cargo test --workspace` then peaks near 4 GB of
-      # disk instead of 87 GB. The local gates pass the same arguments.
-      - name: Lint and test the gateway with the indirect-access census compiled in
-        run: |
-          cargo clippy -p qcore-c-gateway --features indirect-census --all-targets -- -D warnings
-          mapfile -t test_config < <(python3 scripts/test_link_config.py)
-          cargo test "${test_config[@]}" -p qcore-c-gateway --features indirect-census --lib
-
+      # Card W44-TEST-SUITE-WALL-TIME & TEST-STORAGE-BUDGET. Run the root
+      # workspace test binaries in parallel (with EXCLUSIVE load-sensitive
+      # targets isolated afterwards and fail-closed verification) using the
+      # Linux dylib test-build configuration from scripts/test_link_config.py.
       - name: Test, including the pinned Libevent audit
-        run: |
-          mapfile -t test_config < <(python3 scripts/test_link_config.py)
-          cargo test "${test_config[@]}" --workspace
+        run: python3 scripts/run_test_binaries.py
 
       - name: Check the six reevaluation regressions and controls
         run: |
@@ -64,7 +94,7 @@ jobs:
           mapfile -t test_config < <(python3 scripts/test_link_config.py)
           cargo run "${test_config[@]}" -p qcore-compiler --example reevaluation_followup
 
-      # Card P03-F. `cargo test --workspace` already runs these; naming them
+      # Card P03-F. `run_test_binaries.py` already runs these; naming them
       # separately with --nocapture puts the executed refusal ground and the
       # measured quota counters in the CI log, where a silent regression to the
       # override path would otherwise be invisible.
@@ -79,15 +109,34 @@ jobs:
             --nocapture --test-threads=1 2>&1 | tee quota.log
           grep -q 'P03F-GROUND4:' quota.log
 
+  providers:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Check out pinned sources
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('Cargo.lock', 'providers/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
+
       # Card P03-F, rider P09-lock. `providers/package.py build` runs cargo with
       # --locked --offline, so a providers/Cargo.lock left stale by a version
       # bump fails here. Nothing in CI built the packages before, which is how
       # that lockfile stayed broken from P09 until the wave-6 repair.
-      # Card CI-RUST-JOB-PEAK: the probes package.py and contracts.py run in the
-      # root workspace (four examples and `quirin-audit`) are built with the
-      # test-build configuration and the workspace's features, so they reuse
-      # the test step's units instead of rebuilding them statically; the
-      # packages themselves are the same release build as before.
       # Card PACKAGE-BYTES-DEPEND-ON-CHECKOUT: `reproduce` is `build` followed by
       # a second build from a copy of the checkout at another path with another
       # CARGO_HOME; it fails unless every output file is byte-identical, and
@@ -161,7 +210,19 @@ jobs:
         with:
           arch: x64
 
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
+
       - name: Lint Windows targets
+        if: matrix.toolchain == 'msvc-core'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       # Card P03-F, refusal ground 1. P03's confinement suite is
@@ -199,10 +260,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test -p qcore-compiler --test qrlib_linkage -- --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($filter in @('clang::tests::', 'frontend::tests::', 'driver::tests::', 'c_emit::tests::', 'native_concurrency::tests::')) {
-            cargo test --workspace --lib $filter
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          cargo test --workspace --lib -- clang::tests:: frontend::tests:: driver::tests:: c_emit::tests:: native_concurrency::tests::
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test full suite with MSVC and explicit Clang installation
         if: matrix.toolchain == 'msvc-clang-analysis'
@@ -225,16 +284,17 @@ jobs:
           # Card TEST-STORAGE-BUDGET: Windows links tests statically (a DLL of
           # the large crates would exceed the 65,535-export limit), so the
           # suite runs in batches of 32 target names, each built, run and
-          # deleted before the next (`--batch-size`), one executable at a
-          # time as `cargo test` runs them (`--jobs 1`); the test set and
-          # its fail-closed verdicts are the runner's, docs/agents/validation.md.
+          # deleted before the next (`--batch-size`). Within each batch,
+          # non-exclusive executables run concurrently (`--jobs 2` on the
+          # 4-vCPU runner) without increasing peak disk usage; EXCLUSIVE
+          # binaries still run alone.
           # Card WINDOWS-TEST-PORTABILITY: the dependency-closure tests run
           # `cargo metadata --locked --offline`, which reads every package of
           # the lockfile, and a Windows build never downloads the
           # `cfg(unix)`-only `libc`; fetch every platform's packages first.
           cargo fetch --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/run_test_binaries.py --jobs 1 --batch-size 32
+          python scripts/run_test_binaries.py --jobs 2 --batch-size 32
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo run -p qcore-compiler --example reevaluation_probe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -255,14 +315,10 @@ jobs:
           }
           # The runner has Visual Studio's optional Clang component. These
           # exercise preprocessing and JSON AST extraction through vswhere.
-          foreach ($filter in @('legacy_c::tests::', 'chunk_source::tests::')) {
-            cargo test --workspace --lib $filter
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          # Compile-database fixtures must use the discovered executable too.
-          cargo test -p qcore-audit --test cycle19_current_command
+          cargo test --workspace --lib -- legacy_c::tests:: chunk_source::tests::
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p qcore-audit --test second_source_set
+          # Compile-database fixtures must use the discovered executable too.
+          cargo test -p qcore-audit --test cycle19_current_command --test second_source_set
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test -p qcore-c-gateway --test o04_constructor_caller
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

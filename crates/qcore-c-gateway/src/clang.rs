@@ -146,37 +146,17 @@ impl ClangIdentity {
         Ok(identity)
     }
 
-    /// Ask the discovered Clang for its own version and default target.
+    /// Ask the discovered Clang for its own version and default target, cached
+    /// once per resolution environment (`QCORE_CLANG`, `PATH`).
     pub fn capture() -> Result<Self, String> {
-        let mut version_command = command()?;
-        let program = version_command
-            .get_program()
-            .to_str()
-            .ok_or("non-UTF-8 Clang path")?
-            .to_owned();
-        let version = version_command
-            .arg("--version")
-            .output()
-            .map_err(|error| error.to_string())?;
-        let target = command()?
-            .arg("-dumpmachine")
-            .output()
-            .map_err(|error| error.to_string())?;
-        if !version.status.success() || !target.status.success() {
-            return Err("Clang could not report its version and target identity".into());
-        }
-        let version = String::from_utf8(version.stdout)
-            .map_err(|error| error.to_string())?
-            .trim()
-            .to_owned();
-        let target = String::from_utf8(target.stdout)
-            .map_err(|error| error.to_string())?
-            .trim()
-            .to_owned();
-        if !version.contains("clang version") || target.is_empty() {
-            return Err("Clang reported incomplete version or target identity".into());
-        }
-        Self::recorded(program, version, target)
+        captured_once(
+            &IDENTITY,
+            ResolutionKey {
+                explicit: std::env::var_os("QCORE_CLANG"),
+                search_path: std::env::var_os("PATH"),
+            },
+            capture_uncached,
+        )
     }
 
     /// The resolved executable name or path, exactly as the gateway invokes it.
@@ -201,10 +181,12 @@ struct ResolutionKey {
 
 type ResolutionCache = Mutex<Option<(ResolutionKey, PathBuf)>>;
 type VersionCache = Mutex<Option<(ResolutionKey, ClangVersion)>>;
+type IdentityCache = Mutex<Option<(ResolutionKey, ClangIdentity)>>;
 
 /// The last successful resolution in this process.
 static RESOLVED: ResolutionCache = Mutex::new(None);
 static VERSION: VersionCache = Mutex::new(None);
+static IDENTITY: IdentityCache = Mutex::new(None);
 
 /// Detect and parse the selected Clang release once per resolution environment.
 pub fn detected_version() -> Result<ClangVersion, String> {
@@ -259,6 +241,63 @@ fn resolved_once(
     let path = resolve(key.explicit.clone())?;
     *cache.lock().unwrap_or_else(PoisonError::into_inner) = Some((key, path.clone()));
     Ok(path)
+}
+
+/// Capture the Clang identity once per [`ResolutionKey`] per process.
+///
+/// Mirrors [`resolved_once`] (follow-up `W44-CLANG-IDENTITY-RECAPTURE`): the
+/// executable and its environment are already trusted to stay stable while in
+/// use (see [`ClangIdentity`]), a changed `QCORE_CLANG` or `PATH` is captured
+/// afresh, and a failed capture is never cached or masked by an earlier
+/// success.
+fn captured_once(
+    cache: &IdentityCache,
+    key: ResolutionKey,
+    capture: impl FnOnce() -> Result<ClangIdentity, String>,
+) -> Result<ClangIdentity, String> {
+    if let Some((cached, identity)) = cache
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        && *cached == key
+    {
+        return Ok(identity.clone());
+    }
+    let identity = capture()?;
+    *cache.lock().unwrap_or_else(PoisonError::into_inner) = Some((key, identity.clone()));
+    Ok(identity)
+}
+
+fn capture_uncached() -> Result<ClangIdentity, String> {
+    let mut version_command = command()?;
+    let program = version_command
+        .get_program()
+        .to_str()
+        .ok_or("non-UTF-8 Clang path")?
+        .to_owned();
+    let version = version_command
+        .arg("--version")
+        .output()
+        .map_err(|error| error.to_string())?;
+    let target = command()?
+        .arg("-dumpmachine")
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !version.status.success() || !target.status.success() {
+        return Err("Clang could not report its version and target identity".into());
+    }
+    let version = String::from_utf8(version.stdout)
+        .map_err(|error| error.to_string())?
+        .trim()
+        .to_owned();
+    let target = String::from_utf8(target.stdout)
+        .map_err(|error| error.to_string())?
+        .trim()
+        .to_owned();
+    if !version.contains("clang version") || target.is_empty() {
+        return Err("Clang reported incomplete version or target identity".into());
+    }
+    ClangIdentity::recorded(program, version, target)
 }
 
 fn resolve(
@@ -476,6 +515,79 @@ mod tests {
             );
         }
         assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn a_captured_identity_is_reused_only_under_the_same_environment() {
+        let cache = IdentityCache::new(None);
+        let mut calls = 0;
+        let mut capture = |program: &str| {
+            calls += 1;
+            ClangIdentity::recorded(program, "clang version 19.1.0", "x86_64-unknown-linux-gnu")
+        };
+        let first = captured_once(&cache, key(Some("/a/clang"), "/bin"), || {
+            capture("/a/clang")
+        })
+        .unwrap();
+        let again = captured_once(&cache, key(Some("/a/clang"), "/bin"), || {
+            capture("/a/clang")
+        })
+        .unwrap();
+        assert_eq!(first, again);
+        let other = captured_once(&cache, key(Some("/b/clang"), "/bin"), || {
+            capture("/b/clang")
+        })
+        .unwrap();
+        assert_eq!(other.program(), "/b/clang");
+        let searched = captured_once(&cache, key(None, "/bin"), || capture("clang")).unwrap();
+        let moved = captured_once(&cache, key(None, "/opt/bin"), || capture("clang")).unwrap();
+        assert_eq!((searched.program(), moved.program()), ("clang", "clang"));
+        assert_eq!(
+            calls, 4,
+            "one capture per distinct environment, none for the repeat"
+        );
+    }
+
+    #[test]
+    fn a_failed_identity_capture_is_never_cached_or_masked() {
+        let cache = IdentityCache::new(None);
+        let good = ClangIdentity::recorded(
+            "/good/clang",
+            "clang version 19.1.0",
+            "x86_64-unknown-linux-gnu",
+        )
+        .unwrap();
+        captured_once(
+            &cache,
+            key(Some("/good/clang"), "/bin"),
+            || Ok(good.clone()),
+        )
+        .unwrap();
+        // A different override that fails reports its own failure, never the
+        // earlier success.
+        let error = captured_once(&cache, key(Some("missing"), "/bin"), || {
+            Err("Clang could not report its version and target identity".into())
+        })
+        .unwrap_err();
+        assert!(error.contains("version and target identity"));
+        // A failure is re-examined on the next call rather than remembered.
+        let mut calls = 0;
+        for _ in 0..2 {
+            assert!(
+                captured_once(&cache, key(None, "/empty"), || {
+                    calls += 1;
+                    Err("Clang unavailable".into())
+                })
+                .is_err()
+            );
+        }
+        assert_eq!(calls, 2);
+        // The earlier successful environment was not overwritten by the failures.
+        let reused = captured_once(&cache, key(Some("/good/clang"), "/bin"), || {
+            panic!("cached identity for unchanged environment should be reused")
+        })
+        .unwrap();
+        assert_eq!(reused, good);
     }
 
     #[test]
