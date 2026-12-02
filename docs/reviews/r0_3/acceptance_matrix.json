@@ -15587,12 +15587,6 @@
    "recorded_by": "CROSS-UNIT-OBLIGATION-CARRY"
   },
   {
-   "id": "HANDOFF-STORED-RETURN-OBJECT-TYPE",
-   "title": "Rule 12m's hand-off stored-return reading tests the object whatever its type",
-   "why": "Registered by RELATIONAL-STORED-RETURN-OBJECT-TYPE. Rule 12m's direct-call reading of a hand-off declaration shares rule 11r(2)'s stored-return rewrite (`stored_returns_with`, Rewrite::HandOff) and reads `(NAME = f(...)) OP K` (K possibly an enumerator) as a test of f's returned value in `legacy_handoff_direct.rs::handoff_edges`, without the object-type check rule 11r(11) now makes: a narrower, unsigned or _Bool NAME could select the other owner. Unprobed. DISCHARGE: probe it with real Clang fixtures (char/unsigned/_Bool objects, typedefs) and, if any is Safe, apply rule 11r(11)'s shared predicate (`relational_object_type::holds_every_value`, the Clang reading in `legacy_relational_object_type.rs`) at 12m's plan, with Lean parity.",
-   "source": "docs/reports/relational-stored-return-object-type/README.md"
-  },
-  {
    "id": "APPEND-REGION-MEMORY",
    "title": "The whole-append region readers materialise up to 2^20 full paths (13-14 GB resident)",
    "why": "Registered by CI-WHOLE-APPEND-MEMORY (integrate/r118). `RegionSummary::span` (crates/qcore-c-gateway/src/typed_source_region.rs) pushes every chain of a span into a `Vec<SpanPath>`, each with its own copy of the whole operation list, up to the readers' `SPAN_LIMIT = 1 << 20`; `whole_entry_rows`, `whole_write_rows` and `whole_finish_rows` (tests/unit/ledger_append_region.rs) then fold them to a handful of rows, so the whole-append tests peak at 13.0 and 14.1 GB. Discharge: a streaming span walk (a visitor over the same depth-first enumeration, same renaming, same limit and refusal text) that the readers fold as they go, with `span`/`expand` kept for callers that want the vector and a row-for-row equivalence test; then remove the WHOLE_APPEND guard and the `EXCLUSIVE` entry. No verdict or Lean definition changes. USER DECISION 2026-12-02: launch after integrate/r118.",
