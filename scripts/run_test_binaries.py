@@ -268,10 +268,14 @@ def safe_name(uid: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", uid)
 
 
+def _echo_flushed(line: str) -> None:
+    print(line, flush=True)
+
+
 class Runner:
     """Runs units; the parallel phase under a job limit, then exclusives alone."""
 
-    def __init__(self, log_dir: Path, jobs: int, echo: Callable[[str], None] = print,
+    def __init__(self, log_dir: Path, jobs: int, echo: Callable[[str], None] = _echo_flushed,
                  build_closure: Optional[Callable[[], Optional[gate_slot.BuildClosure]]] = None):
         self.log_dir = log_dir
         self.jobs = jobs
@@ -281,10 +285,14 @@ class Runner:
         self.build_closure = build_closure
         self.build_exclusion: list[dict] = []
         self._lock = threading.Lock()
-        self._live: set[subprocess.Popen] = set()
+        self._live: dict[subprocess.Popen, str] = {}
         self._stopping = False
         # (uid, exclusive, start, end) for every unit, for exclusivity evidence.
         self.intervals: list[tuple[str, bool, float, float]] = []
+
+    def in_flight(self) -> list[str]:
+        with self._lock:
+            return sorted(self._live.values())
 
     def run_unit(self, unit: Unit) -> Result:
         name = safe_name(unit.uid)
@@ -307,12 +315,12 @@ class Runner:
                         stdout=out,
                         stderr=err,
                     )
-                    self._live.add(process)
+                    self._live[process] = unit.uid
                 try:
                     returncode = process.wait()
                 finally:
                     with self._lock:
-                        self._live.discard(process)
+                        self._live.pop(process, None)
             except (OSError, RuntimeError, ValueError) as exc:
                 error = f"{type(exc).__name__}: {exc}"
         finished = time.monotonic()
@@ -347,7 +355,7 @@ class Runner:
     def terminate(self) -> None:
         with self._lock:
             self._stopping = True
-            live = list(self._live)
+            live = list(self._live.keys())
         for process in live:
             try:
                 process.terminate()
@@ -1150,11 +1158,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     runner = Runner(log_dir, args.jobs, build_closure=args.build_closure)
     t0 = time.monotonic()
+    prev_sigterm = None
+    if hasattr(signal, "SIGTERM"):
+        def _handle_sigterm(_signum: int, _frame: object) -> None:
+            active = runner.in_flight()
+            print(
+                f"interrupted by SIGTERM after {time.monotonic() - t0:.1f}s; "
+                f"completed {len(runner.intervals)} units; "
+                f"in-flight: {', '.join(active) or '(none)'}",
+                file=sys.stderr,
+                flush=True,
+            )
+            runner.terminate()
+            raise SystemExit(143)
+        prev_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
     try:
         results = runner.run(units)
     except KeyboardInterrupt:
-        print("interrupted", file=sys.stderr)
+        print("interrupted", file=sys.stderr, flush=True)
         return 130
+    finally:
+        if prev_sigterm is not None:
+            signal.signal(signal.SIGTERM, prev_sigterm)
     phases["run"] = round(time.monotonic() - t0, 3)
     document = write_summary(log_dir, results, problems, phases, args.jobs, runner, packages, link,
                              targets=target_uids if targets is not None else None)
