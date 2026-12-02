@@ -1017,6 +1017,13 @@ fn check_null_deref_only(
                 (clause.kind == "requires" && clause.expression == "bounds_contract_v1")
                     || (has_metadata && clause.kind == "quant proposition")
                     || clause.kind == "quant null-deref"
+                    // Card RUST-SIDE-CONTRACT-MIGRATION phase 3: a flexible C
+                    // library non-null result (`__errno_location`) carries no
+                    // graph either; its resource peer keeps its own metadata.
+                    || (clause.kind == "requires"
+                        && clause.expression.replace(' ', "") == "bounds_revision(flexible)")
+                    || (clause.kind == "normal"
+                        && clause.expression.replace(' ', "") == "nonnull_result()")
             });
         if !independent_pure_null && null_metadata != resource_metadata {
             return Err("null view: neutral symbolic metadata differs from resource peer".into());
@@ -1633,6 +1640,17 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         function: "open",
         detailed: "libc/result_sets.qv",
         view: "libc/unistd.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
+    // Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (rule 14u, C09.4): the
+    // `errno` accessor's flexible non-null result beside its resource-v1
+    // declaration, which it leaves exactly as it is.
+    RegisteredRelation {
+        function: "__errno_location",
+        detailed: "libc/null_deref.qv",
+        view: "libc/errno.qv",
         check: RelationCheck::NullDerefBeside,
         assumed_premises: &[],
         finding: None,

@@ -1,0 +1,238 @@
+{
+ "schema": "rscm3-parity/1",
+ "base": "49f268f62",
+ "tip": "e9ae9ae82 (git archive; later commits change no analysis code)",
+ "binaries": {
+  "base": "2f74b1ad532b21846e7d22b81662402aded677f72667cbdc3cf97e8064321822",
+  "tip": "acac513f50989de6ca2bf911a76344d8647e73b8649c351f32bf7eb42ba9e915"
+ },
+ "opt_in_current": {
+  "rows_base": 4740,
+  "rows_tip": 4740,
+  "totals_base": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "totals_tip": {
+   "Pending": 2,
+   "Safe": 1205,
+   "Unknown": 3526,
+   "Unsafe": 7
+  },
+  "moved": [],
+  "exit_base": "0",
+  "exit_tip": "0",
+  "report_sha256_base": "05328030976c6d11f7161731b60ea502378a601a2f4c5f0073c70c6c1cd22484",
+  "report_sha256_tip": "99511877c6bd4d9e0e0cf20b082dde4c35194656bd5a1eff3cbac909a88d7c04"
+ },
+ "fluent_bit_system": {
+  "rows_base": 234,
+  "rows_tip": 234,
+  "totals_base": {
+   "Safe": 66,
+   "Unknown": 166,
+   "Unsafe": 2
+  },
+  "totals_tip": {
+   "Safe": 66,
+   "Unknown": 166,
+   "Unsafe": 2
+  },
+  "moved": [],
+  "null": {
+   "lines_base": 454,
+   "lines_tip": 454,
+   "label_base": 97,
+   "label_tip_declared": 225,
+   "label_base_declared": 0,
+   "label_tip_old": 0,
+   "identical_after_label": false,
+   "differing_lines": 454,
+   "verdicts_base": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "verdicts_tip": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "sha256_base": "a133577810ec451339b54506b8361d6319deabb4a537deab3a5cf59be5b2d1b0",
+   "sha256_tip": "7a4aff05e4720311e211b1978e30a8db8fa420c82b8f2ad1c2ba59e4c2f39f65"
+  },
+  "null_rows": {
+   "rows_base": 454,
+   "rows_tip": 454,
+   "null_verdicts_base": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "null_verdicts_tip": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "moved": [],
+   "differing_fields_after_label": {
+    "null.assumptions": 64,
+    "null.contract_dependencies": 70
+   },
+   "examples": {
+    "null.assumptions": {
+     "row": [
+      "plugins/in_storage_backlog/sb.c",
+      "cb_sb_init",
+      1
+     ],
+     "base": "[]",
+     "tip": "['declared-result:__errno_location: a non-null result (nonnull_result; checked against the analysed bodies)']"
+    },
+    "null.contract_dependencies": {
+     "row": [
+      "plugins/in_storage_backlog/sb.c",
+      "cb_sb_init",
+      1
+     ],
+     "base": "['inferred:mk_list_init']",
+     "tip": "['inferred:mk_list_init', 'result:__errno_location']"
+    }
+   },
+   "added_to_every_resting_row": {
+    "null.assumptions": "declared-result:__errno_location: a non-null result (nonnull_result; checked against the analysed bodies)",
+    "null.contract_dependencies": "result:__errno_location"
+   },
+   "nothing_removed": true
+  },
+  "exit_base": "0",
+  "exit_tip": "0",
+  "null_fold_summary": {
+   "added": {
+    "result_declarations.__errno_location": {
+     "bodies_examined": 0,
+     "refuted": 0,
+     "standing": "declared-assumption",
+     "validated": 0
+    }
+   },
+   "rest_identical": true
+  },
+  "report_sha256_base": "91b382b5a2e2aa50a4772b6a457cf1e6594271bc91f9a0c25c0da7f7f2a1aa6e",
+  "report_sha256_tip": "ec26dad1672a05b54d3ae0354e081344dba39046187eb34384ce639cd58cc822"
+ },
+ "fluent_bit_system_loops": {
+  "rows_base": 234,
+  "rows_tip": 234,
+  "totals_base": {
+   "Safe": 66,
+   "Unknown": 166,
+   "Unsafe": 2
+  },
+  "totals_tip": {
+   "Safe": 66,
+   "Unknown": 166,
+   "Unsafe": 2
+  },
+  "moved": [],
+  "null": {
+   "lines_base": 454,
+   "lines_tip": 454,
+   "label_base": 97,
+   "label_tip_declared": 225,
+   "label_base_declared": 0,
+   "label_tip_old": 0,
+   "identical_after_label": false,
+   "differing_lines": 454,
+   "verdicts_base": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "verdicts_tip": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "sha256_base": "a133577810ec451339b54506b8361d6319deabb4a537deab3a5cf59be5b2d1b0",
+   "sha256_tip": "7a4aff05e4720311e211b1978e30a8db8fa420c82b8f2ad1c2ba59e4c2f39f65"
+  },
+  "null_rows": {
+   "rows_base": 454,
+   "rows_tip": 454,
+   "null_verdicts_base": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "null_verdicts_tip": {
+    "Safe": 211,
+    "Unknown": 243
+   },
+   "moved": [],
+   "differing_fields_after_label": {
+    "null.assumptions": 64,
+    "null.contract_dependencies": 70
+   },
+   "examples": {
+    "null.assumptions": {
+     "row": [
+      "plugins/in_storage_backlog/sb.c",
+      "cb_sb_init",
+      1
+     ],
+     "base": "[]",
+     "tip": "['declared-result:__errno_location: a non-null result (nonnull_result; checked against the analysed bodies)']"
+    },
+    "null.contract_dependencies": {
+     "row": [
+      "plugins/in_storage_backlog/sb.c",
+      "cb_sb_init",
+      1
+     ],
+     "base": "['inferred:mk_list_init']",
+     "tip": "['inferred:mk_list_init', 'result:__errno_location']"
+    }
+   },
+   "added_to_every_resting_row": {
+    "null.assumptions": "declared-result:__errno_location: a non-null result (nonnull_result; checked against the analysed bodies)",
+    "null.contract_dependencies": "result:__errno_location"
+   },
+   "nothing_removed": true
+  },
+  "loop_rows": {
+   "identical_after_tree_path": true,
+   "sha256_base": "2519317c7f4004f376958adc8ff3541636928f6e551bcd1eeb991b6ab38de998",
+   "sha256_tip": "2519317c7f4004f376958adc8ff3541636928f6e551bcd1eeb991b6ab38de998",
+   "list_outcomes_base": {
+    "bounded": 32,
+    "frame-callee-undefined": 42,
+    "frame-indirect-call": 2,
+    "frame-writes-links": 60,
+    "head-not-member": 22,
+    "not-a-list-traversal": 69,
+    "opaque-control": 2
+   },
+   "list_outcomes_tip": {
+    "bounded": 32,
+    "frame-callee-undefined": 42,
+    "frame-indirect-call": 2,
+    "frame-writes-links": 60,
+    "head-not-member": 22,
+    "not-a-list-traversal": 69,
+    "opaque-control": 2
+   }
+  },
+  "exit_base": "0",
+  "exit_tip": "0",
+  "null_fold_summary": {
+   "added": {
+    "result_declarations.__errno_location": {
+     "bodies_examined": 0,
+     "refuted": 0,
+     "standing": "declared-assumption",
+     "validated": 0
+    }
+   },
+   "rest_identical": true
+  },
+  "report_sha256_base": "91b382b5a2e2aa50a4772b6a457cf1e6594271bc91f9a0c25c0da7f7f2a1aa6e",
+  "report_sha256_tip": "ec26dad1672a05b54d3ae0354e081344dba39046187eb34384ce639cd58cc822"
+ },
+ "note_system_routes": "Run 2026-12-01 by scripts/run-system.sh over the same side trees and binaries as the opt-in route (binary digests above), each route in an audit slot."
+}

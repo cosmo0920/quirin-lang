@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+module contract;
+// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (user decision of 2026-11-29:
+// production crates carry no built-in contract about a C callee; rule 10j:
+// libc facts are owned by quirin-provider-libc). The C library allocator whose
+// result is zero-filled, read by gateway rule 14e's body check of a stated
+// `#absent` member (`qcore_c_gateway::constructed_state::ZeroingAllocators`).
+// Until this card the gateway held it in a Rust table (`ZEROING_ALLOCATORS`,
+// with qcore-provider-librdkafka's `rd_calloc`, now declared in that crate's
+// `librdkafka/zero_filled.qv`).
+//
+// TRUSTED ASSUMPTION about the C library (trust boundary 28), read from C11
+// 7.22.3.2 ("The calloc function allocates space for an array of nmemb
+// objects, each of whose size is size. The space is initialized to all bits
+// zero.") and glibc's <stdlib.h> prototype. `result_zero_filled == 1` states:
+// a non-null result points to a fresh object every byte of which is zero.
+// Rule 14e reads it as "no member of the object has been written": a pointer
+// member read from all-bits-zero is the null pointer on every target the
+// project audits (the premise rule 14e already states for `#absent`).
+//
+// This is a literal-fact module (the fact grammar G06 that
+// `libc/callee_effects.qv` and `libc/frame_effects.qv` use), not a resource
+// declaration: the resource, bounds and outer loaders refuse it, so it is in
+// no view and not pinned in `contracts.lock`. Its digest is recorded in this
+// crate's `contract-inventory.lock`, and the gateway's copy is checked
+// against it. The reader (`qcore_contract::literal_facts`, shape
+// `ZERO_FILLED_RESULT`) is total or refused: any other declaration shape,
+// fact, value or a callee declared twice (here or in the librdkafka module
+// bound beside it) admits no allocator, which withdraws every `#absent`
+// state rule 14e checks.
+//
+// NOT CLAIMED: custody, the result's nullness, or anything about `errno`.
+extern fn zero_filled_calloc() -> unit
+contract { ensures normal callee == "calloc"; ensures normal result_zero_filled == 1; };

@@ -30,7 +30,7 @@ use qcore_schemas::contract::ResourceContracts;
 
 const DECLARATIONS: &str = "\
 struct S { int a; struct S *next; int arr[4]; struct S *kids; };
-void *nd_alloc(unsigned long n); void *nd_xalloc(unsigned long n);
+void *nd_alloc(__SIZE_TYPE__ n); void *nd_xalloc(__SIZE_TYPE__ n);
 char *nd_find(const char *s, int c); void nd_use(void *p);
 void __assert_fail(const char *, const char *, unsigned int, const char *) __attribute__((noreturn));
 ";
@@ -496,11 +496,25 @@ fn qualified_formals_errno_and_generic_selections_are_read() {
     // A `const` pointer formal is a pointer (`T *const`).
     let row = subject_row("int subject(struct S *const s) { if (!s) return 0; return s->a; }");
     assert_eq!(row.verdict, "Safe", "{row:#?}");
-    // `errno` is a modifiable lvalue (C11 7.5p2).
-    let row = subject_row(
-        "int *__errno_location(void);\nint subject(void) { return (*__errno_location ()); }",
-    );
+    // `errno` is a modifiable lvalue (C11 7.5p2). Card
+    // RUST-SIDE-CONTRACT-MIGRATION phase 3: the accessor's result is non-null
+    // only from quirin-provider-libc's flexible declaration
+    // (`libc/null_deref.qv`, rule 14u), never from its name.
+    const ERRNO: &str =
+        "int *__errno_location(void);\nint subject(void) { return (*__errno_location ()); }";
+    const LIBC_NULL: &str =
+        include_str!("../../../providers/quirin-provider-libc/contracts/libc/null_deref.qv");
+    let row = rows_with(ERRNO, &["subject"], Some(LIBC_NULL), &[]).remove(0);
     assert_eq!(row.verdict, "Safe", "{row:#?}");
+    assert!(
+        row.checks.iter().any(|c| c
+            .proofs
+            .iter()
+            .any(|p| p == "result:declared-result:__errno_location")),
+        "{row:#?}"
+    );
+    let row = subject_row(ERRNO);
+    assert_ne!(row.verdict, "Safe", "{row:#?}");
     // Only the selected association of a generic selection is evaluated.
     let row = subject_row(
         "int subject(struct S *s, int k) { if (!s) return 0; return _Generic(k, int: s->a, default: s->next->a); }",

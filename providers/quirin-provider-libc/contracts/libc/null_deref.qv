@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (user decision of 2026-11-29:
+// production crates carry no built-in contract about a C callee; contract
+// specification C09.4, grammar G05e, gateway rule 14u as amended). The C
+// library's null-property declarations, as bounds contract v1 declarations
+// read only by the null-dereference property (`QCORE_NULL_PROPERTY`); the
+// bounds consumer never reads them, and the resource loader rejects this
+// module. Until this card the null pass read `__errno_location`'s result
+// non-null by its name in Rust (`null_deref::ast::is_errno_location`).
+//
+// TRUSTED ASSUMPTION about the C library (trust boundary 28). C11 7.5p2:
+// `errno` "expands to a modifiable lvalue that has type int"; glibc spells it
+// `(*__errno_location ())` (<errno.h>, `extern int *__errno_location (void)
+// __THROW __attribute_const__;`), so the accessor returns the address of an
+// object on every call: its result is never the null pointer. musl declares
+// the same name. Other C libraries spell the accessor differently (macOS
+// `__error`, Windows `_errno`, newlib `__errno`); they are no libc name of
+// the generated list (`libc-names.txt`), so they are not declared and their
+// results are read as any undeclared call's (fail-closed; the Rust match that
+// read them non-null is gone).
+//
+// The declaration is flexible (`requires bounds_revision(flexible);`, C09.4 as
+// amended: one `nonnull_result()` alone): it binds by name and declared
+// signature at any revision of the audited project, under the one standing
+// libc assumption `libc-c-standard-abi`; no libc body is analysed, and it is
+// listed in this crate's `bounds-contracts.lock` `flexible` entries. Rule
+// 14u's fold checks it against any analysed body of the same name (none in
+// the audited corpus), as every declared non-null result is.
+//
+// The signature agrees with `libc/errno.qv`'s custody declaration of the
+// same function (relation `null_deref_beside`): `-> ptr<mut, u8>`.
+//
+// NOT CLAIMED: the value of `errno`, which functions set it, or anything
+// about thread-local storage lifetime.
+extern fn __errno_location() -> ptr<mut, u8>
+contract {
+    requires bounds_contract_v1;
+    requires bounds_revision(flexible);
+    ensures normal nonnull_result();
+};

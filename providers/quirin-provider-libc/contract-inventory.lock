@@ -1,5 +1,6 @@
 {
   "bounds_view": [
+    "libc/null_deref.qv",
     "libc/result_sets.qv"
   ],
   "contracts": "quirin-provider-libc/contracts",
@@ -33,6 +34,23 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "dc9e1310bc228fc630a33e4241ba66e3fc30631bd957a3d30584bb4f20c252f1"
+    },
+    "libc/descriptor_close.qv": {
+      "clause_count": 2,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "descriptor_close_close",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "15e66ff06353f0feb017a5bff74ee12147bb8c1aa12644e3699903c4b42be8ac"
     },
     "libc/dirent.qv": {
       "clause_count": 10,
@@ -366,6 +384,23 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "647e223d864f5dfacfa57bb573f270fc7ae4dfd1c0af5f7fb022a0d00b534636"
+    },
+    "libc/null_deref.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "__errno_location",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "ee9feddd3eaefa2d33e78f7d297eedebae670113bfcf35bbbdd7d577ee278f2a"
     },
     "libc/process.qv": {
       "clause_count": 36,
@@ -2546,6 +2581,23 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "3d14c26eeaafed863839a4a456f6f18dd60129ae507e50aa66c607a38ca2696e"
+    },
+    "libc/zero_filled.qv": {
+      "clause_count": 2,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "zero_filled_calloc",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "31d501c7e650b5c0616355707ab4c9f078ec35a3f3cb042e28cee97fd57294ed"
     }
   },
   "outer_view": [],

@@ -1552,8 +1552,7 @@ impl<'a, 'e> Run<'a, 'e> {
         if matches!(
             callee_name.as_str(),
             "__builtin_alloca" | "__builtin_alloca_with_align"
-        ) || ast::is_errno_location(&callee_name)
-        {
+        ) {
             return Ok(V::Ptr(P::NonNull, id));
         }
         if self

@@ -9058,7 +9058,17 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     run does not keep, and the demoted function's null and bounds rows read
     `Unknown` custody (their combined verdict follows). Body check (evidence
     `14e`, rule 13i's `ClauseKind::MemberState`): one local returned on
-    every `return`, assigned once from `calloc` or `rd_calloc`, used only as
+    every `return`, assigned once from a declared zeroing allocator (**amended
+    by RUST-SIDE-CONTRACT-MIGRATION phase 3**: `calloc` in
+    quirin-provider-libc's `libc/zero_filled.qv` and `rd_calloc` in
+    qcore-provider-librdkafka's `librdkafka/zero_filled.qv`, literal facts
+    `result_zero_filled == 1` bound together by
+    `qcore_contract::literal_facts` (`ZERO_FILLED_RESULT`, total or refused,
+    `QCore.LiteralFactBinding`) in `constructed_state::zeroing_allocators`,
+    each copy checked against its crate's `contract-inventory.lock`; a
+    refused binding admits no allocator, so every `#absent` state the check
+    reads is withdrawn; the Rust table `ZEROING_ALLOCATORS` is gone,
+    [report](../reports/rust-side-contract-migration-3/README.md)), used only as
     a member store's base, the return and inside `sizeof`, no store reaching
     a `#absent` member, a stated discriminant stored once from its
     parameter with its flags; otherwise the state is withdrawn in that unit
@@ -9503,6 +9513,24 @@ that only when every arriving edge has it.
     `refuted` when a return is null on a path, else `unvalidated`); rule
     13g's fold gives `validated`, `withdrawn` (a refutation) or
     `declared-assumption`. **Do not** read a withdrawn result non-null.
+    **Amended by RUST-SIDE-CONTRACT-MIGRATION phase 3** (contract
+    specification C09.4, grammar G05j): the C library's `errno` accessor
+    (`__errno_location`, C11 7.5p2) is read non-null only from
+    quirin-provider-libc's `libc/null_deref.qv`, a bounds declaration
+    `nonnull_result()` under `requires bounds_revision(flexible);` (the
+    flexible marker now also stands on one `nonnull_result()` alone,
+    `bounds_contract::flexible_scope_admits`), in force only from the libc
+    crate, listed in its `bounds-contracts.lock` and not held, like a C
+    library result set; it is in libc's bounds view, which every route
+    selecting the null property loads. The Rust name match
+    (`null_deref::ast::is_errno_location`, proof `c11-7.5p2-errno:NAME`) is
+    gone, with the non-glibc spellings `__error`, `_errno` and `__errno`
+    (no libc name of `libc-names.txt`; their results now read as any
+    undeclared call's). **Do not** read a call's result non-null by its name.
+    `QCore.FlexibleNonnullResult` (`a_nonnull_result_stands_alone`,
+    `nonnull_needs_an_in_force_libc_declaration`, `scope_vectors_hold`,
+    bound to `FLEXIBLE_SCOPE_VECTORS`;
+    [report](../reports/rust-side-contract-migration-3/README.md)).
     `QCore.NullTriage` (`a_refuting_unit_withdraws`,
     `validated_needs_a_validating_body`; `resultVectors`).
 
@@ -11082,7 +11110,20 @@ that only when every arriving edge has it.
       read dead or the cell is recorded. A creation never establishes `> 0`
       or a flag.
     - `close(r->CELL)` of a one-segment cell, on a caller's record with a
-      fact, is that cell's `#stale` (Q3).
+      fact, is that cell's `#stale` (Q3). **Amended by
+      RUST-SIDE-CONTRACT-MIGRATION phase 3:** the callee is read as a
+      closer only where quirin-provider-libc's literal-fact module
+      `libc/descriptor_close.qv` declares it (`callee == "close";
+      closes_descriptor_argument == 0;`), bound by
+      `qcore_contract::literal_facts` (`DESCRIPTOR_CLOSE`, total or
+      refused, `QCore.LiteralFactBinding`) in
+      `qcore_c_gateway::descriptor_closers` and read by
+      `statement_step_with`; the gateway's copy is checked against the
+      crate's `contract-inventory.lock`. A refused module admits no closer,
+      so the statement is its own lowering alone (rule 38d's gate refusal
+      on a caller's record). The Rust name match is gone; parity at base
+      `49f268f62` is in the
+      [report](../reports/rust-side-contract-migration-3/README.md).
     (4) **Exits and calls.** At an exit a record keeps its protocol when it
     is untouched, or every cell is live under its identity and the guard
     says live (a `!= -1` guard whenever its cell is live), or no cell is live

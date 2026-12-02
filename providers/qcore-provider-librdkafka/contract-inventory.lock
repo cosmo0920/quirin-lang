@@ -5719,6 +5719,23 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "2a1fd15a56841dbffffad271a90188aca77e25e59e4bfd767bc62ed555c344ea"
+    },
+    "librdkafka/zero_filled.qv": {
+      "clause_count": 2,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "zero_filled_rd_calloc",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "d08e71bd0979cbf883a0921b5d4e150568b6ea57f8f60feecf087bda951b747a"
     }
   },
   "outer_view": [

@@ -109,13 +109,18 @@ class CanonicalCorpus(unittest.TestCase):
                     # Card RUST-SIDE-CONTRACT-MIGRATION phase 2: a frame-effect
                     # declaration (`callee == "F"` beside `object_writes`,
                     # libc/frame_effects.qv, rule 48) is named for its callee,
-                    # and the callee is what must be a libc name.
-                    if callee and re.search(r"\bobject_writes\s*==", block):
+                    # and the callee is what must be a libc name. Phase 3 adds
+                    # the zero-filled result (libc/zero_filled.qv, rule 14e) and
+                    # the descriptor close (libc/descriptor_close.qv, rule 38c).
+                    if callee and re.search(
+                            r"\b(?:object_writes|result_zero_filled|closes_descriptor_argument)\s*==",
+                            block):
                         frame_effects[function] = callee.group(1)
         self.assertEqual(sorted(effects), ["effect_errno_location", "effect_perror", "effect_send"])
         self.assertTrue(set(effects.values()) <= names, sorted(set(effects.values()) - names))
         self.assertEqual(sorted(frame_effects.values()), [
-            "memcmp", "strcasecmp", "strcmp", "strlen", "strncasecmp", "strncmp", "strnlen"])
+            "calloc", "close", "memcmp", "strcasecmp", "strcmp", "strlen", "strncasecmp",
+            "strncmp", "strnlen"])
         self.assertTrue(set(frame_effects.values()) <= names,
                         sorted(set(frame_effects.values()) - names))
         # Every other name the libc crate declares is a listed libc/POSIX name.

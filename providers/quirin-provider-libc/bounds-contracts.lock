@@ -8,6 +8,12 @@
   "pinned": [],
   "flexible": [
     {
+      "function": "__errno_location",
+      "module": "libc/null_deref.qv",
+      "contract_sha256": "4773694f12302886c0258653e5dc6f788ec2b48db73c52593f805e7791e7e16e",
+      "pinned_at": "2026-11-30T12:00:00Z"
+    },
+    {
       "function": "epoll_ctl",
       "module": "libc/result_sets.qv",
       "contract_sha256": "9c815660f078c32e25f4740f684cf1576f36c5ec0014359051ff6dda4a08ed5b",

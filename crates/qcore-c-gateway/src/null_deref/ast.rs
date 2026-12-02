@@ -470,13 +470,6 @@ pub(super) fn builtin_no_return(name: &str) -> bool {
     NO_RETURN_BUILTINS.contains(&name)
 }
 
-/// The functions C libraries spell `errno` through (`*__errno_location()`):
-/// `errno` is a modifiable lvalue (C11 7.5p2), so each returns the address
-/// of an object.
-pub(super) fn is_errno_location(name: &str) -> bool {
-    matches!(name, "__errno_location" | "__error" | "_errno" | "__errno")
-}
-
 /// Names of the assertion-failure functions an `assert` expands to.
 pub(super) fn is_assert_failure(name: &str) -> bool {
     matches!(

@@ -487,7 +487,9 @@ pub struct BoundsFunctionContract {
     /// bounds_revision(flexible);` -- a C library result set, bound by name
     /// and declared signature at any revision (C06.2's flexible mode, under
     /// the standing assumption `libc-c-standard-abi`), never pinned. Only a
-    /// declaration whose one clause is a `result_set` carries it.
+    /// declaration whose clauses are one `result_set` and its `written_set`s,
+    /// or one `nonnull_result()` alone (card RUST-SIDE-CONTRACT-MIGRATION
+    /// phase 3), carries it.
     pub flexible: bool,
     /// The declared result type's spelling (`i32`, …), `None` for `unit`.
     pub result_type: Option<String>,
@@ -502,6 +504,62 @@ pub struct PinHold {
     pub reason: String,
     pub detail: String,
 }
+
+/// A clause as the flexible marker's scope reads it
+/// (`QCore.FlexibleNonnullResult.Clause`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlexibleScopeClause {
+    /// `ensures normal result_set(SET);`
+    ResultSet,
+    /// `ensures normal written_set(SLOT[K], SET) when #result == C;`
+    WrittenSet,
+    /// `ensures normal nonnull_result();`
+    NonnullResult,
+    /// Any other clause, or one under a review marker.
+    Other,
+}
+
+/// Whether `requires bounds_revision(flexible);` stands on a declaration of
+/// these clauses: one `result_set` beside only its slots' `written_set`s
+/// (cards CELL-GUARD-RESULT-RANGE-CHECKED, CELL-RESULT-SET-ALIGNMENT), or one
+/// `nonnull_result()` alone (card RUST-SIDE-CONTRACT-MIGRATION phase 3: a C
+/// library accessor's non-null result, bound by name under
+/// `libc-c-standard-abi` like a result set). `QCore.FlexibleNonnullResult.
+/// scopeAdmits`, clause for clause; [`FLEXIBLE_SCOPE_VECTORS`] are its
+/// `scopeVectors`.
+#[must_use]
+pub fn flexible_scope_admits(clauses: &[FlexibleScopeClause]) -> bool {
+    use FlexibleScopeClause::{NonnullResult, ResultSet, WrittenSet};
+    clauses == [NonnullResult]
+        || (clauses.contains(&ResultSet)
+            && clauses.iter().all(|c| matches!(c, ResultSet | WrittenSet)))
+}
+
+/// `(name, clauses, admitted)`: [`flexible_scope_admits`]'s shared vectors,
+/// `QCore.FlexibleNonnullResult.scopeVectors` line for line (clauses spelt
+/// `set`, `written`, `nonnull`, `other`).
+pub const FLEXIBLE_SCOPE_VECTORS: &[(&str, &[&str], bool)] = &[
+    ("a result set alone", &["set"], true),
+    (
+        "a result set and its written sets",
+        &["set", "written", "written"],
+        true,
+    ),
+    ("a non-null result alone", &["nonnull"], true),
+    ("written sets without a result set", &["written"], false),
+    (
+        "a non-null result beside a result set",
+        &["set", "nonnull"],
+        false,
+    ),
+    ("two non-null results", &["nonnull", "nonnull"], false),
+    (
+        "a non-null result beside another clause",
+        &["nonnull", "other"],
+        false,
+    ),
+    ("no clause", &[], false),
+];
 
 /// The reason code a pin hold carries, as resource pins name it.
 pub use qcore_core::index_extent::CONTRACT_PIN_MISMATCH;
@@ -1791,16 +1849,27 @@ fn load_function(path: &str, decl: &SourceDeclaration) -> Result<BoundsFunctionC
     }
     // Card CELL-RESULT-SET-ALIGNMENT: a flexible declaration states its one
     // `result_set` and, beside it, the slots' written sets; nothing else.
-    let value_sets_only = clauses.iter().all(|entry| {
-        entry.review.is_none()
-            && matches!(
-                entry.clause,
-                BoundsClause::ResultSet { .. } | BoundsClause::WrittenSet { .. }
-            )
-    });
-    if flexible == 1 && !(states_set && value_sets_only) {
+    // Card RUST-SIDE-CONTRACT-MIGRATION phase 3: or one `nonnull_result()`
+    // alone (a C library accessor's result, `__errno_location`); see
+    // [`flexible_scope_admits`].
+    let scope = clauses
+        .iter()
+        .map(|entry| {
+            if entry.review.is_some() {
+                FlexibleScopeClause::Other
+            } else {
+                match entry.clause {
+                    BoundsClause::ResultSet { .. } => FlexibleScopeClause::ResultSet,
+                    BoundsClause::WrittenSet { .. } => FlexibleScopeClause::WrittenSet,
+                    BoundsClause::NonnullResult => FlexibleScopeClause::NonnullResult,
+                    _ => FlexibleScopeClause::Other,
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+    if flexible == 1 && !flexible_scope_admits(&scope) {
         return Err(format!(
-            "bounds-revision-flexible-scope: `requires {BOUNDS_REVISION}(flexible);` stands only on a declaration whose clauses are one `result_set` and its slots' `written_set`s"
+            "bounds-revision-flexible-scope: `requires {BOUNDS_REVISION}(flexible);` stands only on a declaration whose clauses are one `result_set` and its slots' `written_set`s, or one `nonnull_result()` alone"
         ));
     }
     // Static conditions: at most one fact per position.

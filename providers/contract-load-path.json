@@ -247,7 +247,8 @@
         "librdkafka/refcount.qv",
         "librdkafka/topic_partition.qv",
         "librdkafka/topic_partition_constructors.qv",
-        "librdkafka/typed_queue.qv"
+        "librdkafka/typed_queue.qv",
+        "librdkafka/zero_filled.qv"
       ],
       "published": {},
       "contract_dependencies": [
@@ -838,12 +839,14 @@
       "dependencies": [],
       "modules": [
         "libc/callee_effects.qv",
+        "libc/descriptor_close.qv",
         "libc/dirent.qv",
         "libc/dlfcn.qv",
         "libc/errno.qv",
         "libc/frame_effects.qv",
         "libc/math.qv",
         "libc/memory.qv",
+        "libc/null_deref.qv",
         "libc/process.qv",
         "libc/pthread_mutex.qv",
         "libc/pthread_sync.qv",
@@ -856,7 +859,8 @@
         "libc/sys_stat.qv",
         "libc/threads.qv",
         "libc/time.qv",
-        "libc/unistd.qv"
+        "libc/unistd.qv",
+        "libc/zero_filled.qv"
       ],
       "published": {
         "libc/memory.qv": "647e223d864f5dfacfa57bb573f270fc7ae4dfd1c0af5f7fb022a0d00b534636",
@@ -882,6 +886,7 @@
         "libc/unistd.qv"
       ],
       "bounds_view": [
+        "libc/null_deref.qv",
         "libc/result_sets.qv"
       ],
       "outer_view": []

@@ -2246,14 +2246,11 @@ impl<'a> Walker<'a> {
                 "builtin:{callee_name}"
             ))));
         }
-        // `errno` expands to a modifiable lvalue (C11 7.5p2): the function
-        // the C library spells it through returns the address of an object.
-        if ast::is_errno_location(&callee_name) {
-            return Val::of(Nullness::proved(Proof::NonNullResult(format!(
-                "c11-7.5p2-errno:{callee_name}"
-            ))));
-        }
         // Card NULL-CANDIDATE-TRIAGE (rule 14u): a declared non-null result.
+        // Card RUST-SIDE-CONTRACT-MIGRATION phase 3: the C library's `errno`
+        // accessor (`__errno_location`, C11 7.5p2) is one, declared flexible
+        // in quirin-provider-libc's `libc/null_deref.qv`; no name is read
+        // non-null here without a declaration.
         if self
             .env
             .results

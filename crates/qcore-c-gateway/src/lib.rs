@@ -117,6 +117,9 @@ pub mod callback_member_closure;
 /// member invocations, composed at the invocation.
 pub mod candidate_composition;
 pub mod constructed_state;
+/// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (rule 38c amended): the declared
+/// descriptor closers, from quirin-provider-libc.
+pub mod descriptor_closers;
 pub mod handoff_branch;
 /// Card HANDOFF-DIRECT-CALL-READING (rule 12m amended): a direct call of a
 /// hand-off declaration, split at the caller's own test of its result.

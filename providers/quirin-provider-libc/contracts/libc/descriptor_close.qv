@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+module contract;
+// Card RUST-SIDE-CONTRACT-MIGRATION phase 3 (user decision of 2026-11-29:
+// production crates carry no built-in contract about a C callee; rule 10j:
+// libc facts are owned by quirin-provider-libc). The C library function that
+// closes the descriptor its argument names, read by gateway rule 38c's
+// statement reading `F(r->CELL);` on a record with a declared cell protocol
+// (`qcore_c_gateway::legacy_descriptor_cells::DescriptorClosers`). Until this
+// card the gateway matched the name `close` in Rust
+// (`legacy_descriptor_cells::statement_step`).
+//
+// TRUSTED ASSUMPTION about the C library (trust boundary 28), read from
+// POSIX.1-2017 close() ("The close() function shall deallocate the file
+// descriptor indicated by fildes.") and glibc's <unistd.h> prototype
+// `extern int close (int __fd);`. `closes_descriptor_argument == 0` states:
+// the call ends the descriptor its argument 0 names; rule 38c reads the call
+// as that cell's `#stale` (decision Q3), as before.
+//
+// This is a literal-fact module (the fact grammar G06), not a resource
+// declaration: the resource, bounds and outer loaders refuse it, so it is in
+// no view and not pinned in `contracts.lock` (`close`'s custody declaration
+// in `unistd.qv` is unchanged). Its digest is recorded in this crate's
+// `contract-inventory.lock`, and the gateway's copy is checked against it.
+// The reader (`qcore_contract::literal_facts`, shape `DESCRIPTOR_CLOSE`) is
+// total or refused: any other declaration shape, fact, value or a repeated
+// callee admits no closer, and the statement is then read by its own
+// lowering alone (rule 38d's gate refusal on a caller's record), as any other
+// call is.
+//
+// NOT CLAIMED: the result, `errno`, or that the descriptor was open.
+extern fn descriptor_close_close() -> unit
+contract { ensures normal callee == "close"; ensures normal closes_descriptor_argument == 0; };
