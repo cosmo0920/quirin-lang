@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "RELATIONAL-STORED-RETURN-OBJECT-TYPE",
+ "base": "e55dddef3",
+ "measured_tip": "5a7ec9caa",
+ "profiles": [],
+ "increment_paragraph": "**RELATIONAL-STORED-RETURN-OBJECT-TYPE** (USER DECISION 2026-12-02; gateway rule 11r amended in place, (11); Lean `QCore.RelationalStoredReturnObjectType`; [report](../../reports/relational-stored-return-object-type/README.md)). The probe found main `Safe` on every narrower, unsigned and `_Bool` object of rule 11r(2)'s stored-return and written-assignment forms (`char rc; rc = rp_take(p); if (rc != 0) q_free(p);` misses the leak of a returned 256; `unsigned rc` / `_Bool rc` under `rc < 0` free a released resource): a false `Safe` on 132 of 132 synthetic rows. A test of `(NAME = f(...))` (written, rewritten by (2), or split by (10)) is now read as a test of the returned value only when Clang, at the call's line, types every store of the call into `NAME` as an object holding every value of the call's type: a signed type of rank at least the return's, or the same unsigned type (`relational_object_type::holds_every_value`, shared with (10)'s declaration check; ranks, not widths, so LP64 and LLP64 agree; a typedef only through its resolved type). Every other object, and a store Clang does not show, refuses `relational-untested` naming both types; a wider unsigned object is refused too (it converts a negative constant differently, `wider_unsigned_is_unsound`). Measured base `e55dddef3`, merged base (with RELATIONAL-INIT-DECLARATOR) and tip `5a7ec9caa`: opt-in current 1,222 / 2 / 3,572 / 8 and fluent-bit-system 126 / 0 / 318 / 4 on every side, no row moves, no leaf changes, as predicted (no route site stores a disposition result in a non-admitted object). New follow-up `HANDOFF-STORED-RETURN-OBJECT-TYPE` (rule 12m's hand-off reading shares the rewrite without the check). Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "RELATIONAL-STORED-RETURN-OBJECT-TYPE",
+   "operation": "retire",
+   "why": "Discharged by RELATIONAL-STORED-RETURN-OBJECT-TYPE: the probe confirmed the false Safe (every narrower, unsigned and _Bool object, directly and through a typedef, on both assignment spellings); gateway rule 11r(11) now reads a stored test only through an object Clang types to hold every value of the call's return type (signed of rank at least the return's, or the same unsigned type), with the predicate shared with rule 11r(10)'s declaration check and Lean parity (QCore.RelationalStoredReturnObjectType). Census: no opt-in current or fluent-bit-system row rests on a non-admitted object; no row moves.",
+   "source": "docs/reports/relational-stored-return-object-type/README.md"
+  },
+  {
+   "id": "HANDOFF-STORED-RETURN-OBJECT-TYPE",
+   "operation": "register",
+   "title": "Rule 12m's hand-off stored-return reading tests the object whatever its type",
+   "text": "Registered by RELATIONAL-STORED-RETURN-OBJECT-TYPE. Rule 12m's direct-call reading of a hand-off declaration shares rule 11r(2)'s stored-return rewrite (`stored_returns_with`, Rewrite::HandOff) and reads `(NAME = f(...)) OP K` (K possibly an enumerator) as a test of f's returned value in `legacy_handoff_direct.rs::handoff_edges`, without the object-type check rule 11r(11) now makes: a narrower, unsigned or _Bool NAME could select the other owner. Unprobed. DISCHARGE: probe it with real Clang fixtures (char/unsigned/_Bool objects, typedefs) and, if any is Safe, apply rule 11r(11)'s shared predicate (`relational_object_type::holds_every_value`, the Clang reading in `legacy_relational_object_type.rs`) at 12m's plan, with Lean parity.",
+   "source": "docs/reports/relational-stored-return-object-type/README.md"
+  }
+ ]
+}
