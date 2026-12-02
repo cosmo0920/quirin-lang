@@ -23,7 +23,9 @@
 //!    knows nothing of dispositions sees an uncontracted callee.
 //! 2. [`tested_stored_returns`] (likewise, before parsing): `NAME = f(…);`
 //!    immediately followed by `if (…NAME…)` testing `NAME` against a constant
-//!    is rewritten to the same C, `if (…(NAME = f(…))…)`.
+//!    is rewritten to the same C, `if (…(NAME = f(…))…)`; card
+//!    RELATIONAL-INIT-DECLARATOR first splits an admitted `T NAME = f(…);`
+//!    so tested into `T NAME; NAME = f(…);` (`legacy_relational_init.rs`).
 //! 3. [`Parser::relational_condition_plan`] (the `if` statement, asked first):
 //!    a condition [`crate::relational_post::read_test`] reads lowers to a
 //!    branch that decides nothing and, on each edge, the call classified under
@@ -31,6 +33,10 @@
 //!    other call.
 
 use qcore_schemas::contract::ResourceContracts;
+
+// Card RELATIONAL-INIT-DECLARATOR (rule 11r amended, (10)).
+#[path = "legacy_relational_init.rs"]
+mod declarator;
 
 use super::condition_desugar::{ConditionPlan, PlanNode, Target};
 use super::{LegacyInstruction, Parser, Token, matching};
@@ -96,12 +102,15 @@ pub(super) fn tested_stored_returns(
     if relational.is_empty() {
         return None;
     }
-    stored_returns_with(
-        tokens,
-        &|name| relational.contains_key(name),
-        &read_test,
-        Rewrite::Relational,
-    )
+    let is_callee = |name: &str| relational.contains_key(name);
+    // Card RELATIONAL-INIT-DECLARATOR ((10)): `T NAME = f(ARGS);` tested
+    // next reads as `T NAME; NAME = f(ARGS);`, split only where the
+    // assignment is rewritten below.
+    let split = declarator::split_tested_declarators(tokens, &is_callee, &|window| {
+        rewrite_at(window, 1, &is_callee, &read_test).is_some()
+    });
+    let tokens = split.as_deref().unwrap_or(tokens);
+    stored_returns_with(tokens, &is_callee, &read_test, Rewrite::Relational).or(split)
 }
 
 /// Which stored-return rewrite runs, for the census
@@ -149,53 +158,7 @@ pub(super) fn stored_returns_with(
     let mut copied = 0usize;
     let mut index = 1usize;
     while index + 4 < tokens.len() {
-        let rewrite = (|| {
-            let name = &tokens[index].text;
-            if !matches!(tokens[index - 1].text.as_str(), ";" | "{" | "}")
-                || !is_identifier(name)
-                || tokens[index + 1].text != "="
-                || tokens[index + 2].text == "="
-                || !is_callee(&tokens[index + 2].text)
-                || tokens[index + 3].text != "("
-            {
-                return None;
-            }
-            let close = matching(tokens, index + 3, "(", ")")?;
-            if tokens.get(close + 1)?.text != ";"
-                || tokens.get(close + 2)?.text != "if"
-                || tokens.get(close + 3)?.text != "("
-            {
-                return None;
-            }
-            let if_close = matching(tokens, close + 3, "(", ")")?;
-            let condition = &tokens[close + 4..if_close];
-            let mut occurrences = condition
-                .iter()
-                .enumerate()
-                .filter(|(_, token)| &token.text == name);
-            let (at, _) = occurrences.next()?;
-            if occurrences.next().is_some() {
-                return None;
-            }
-            let (open_line, close_line) = (tokens[index].line, tokens[close].line);
-            let mut rewritten = Vec::with_capacity(condition.len() + close - index + 3);
-            rewritten.extend(
-                condition[..at]
-                    .iter()
-                    .map(|token| relined(token, open_line)),
-            );
-            rewritten.push(synthetic("(", open_line));
-            rewritten.extend_from_slice(&tokens[index..=close]);
-            rewritten.push(synthetic(")", close_line));
-            rewritten.extend_from_slice(&condition[at + 1..]);
-            let texts = rewritten
-                .iter()
-                .map(|token| token.text.as_str())
-                .collect::<Vec<_>>();
-            let test = read(&texts)?;
-            (test.assigned.map(|a| texts[a]) == Some(name.as_str()))
-                .then_some((close, if_close, rewritten))
-        })();
+        let rewrite = rewrite_at(tokens, index, is_callee, read);
         let Some((close, if_close, condition)) = rewrite else {
             index += 1;
             continue;
@@ -215,6 +178,65 @@ pub(super) fn stored_returns_with(
     out.extend_from_slice(&tokens[copied..]);
     super::stream_line_order::record_rewrite(rewrite.code(), &sites, &out);
     Some(out)
+}
+
+/// The rewrite of the assignment at `index` (`NAME`), when
+/// [`stored_returns_with`] makes one there: the call's closing parenthesis,
+/// the test's, and the rewritten condition.
+pub(super) fn rewrite_at(
+    tokens: &[Token],
+    index: usize,
+    is_callee: &dyn Fn(&str) -> bool,
+    read: &dyn Fn(&[&str]) -> Option<crate::relational_post::CallTest>,
+) -> Option<(usize, usize, Vec<Token>)> {
+    if index == 0 || index + 4 >= tokens.len() {
+        return None;
+    }
+    let relined = |token: &Token, line: usize| synthetic(&token.text, line);
+    let name = &tokens[index].text;
+    if !matches!(tokens[index - 1].text.as_str(), ";" | "{" | "}")
+        || !is_identifier(name)
+        || tokens[index + 1].text != "="
+        || tokens[index + 2].text == "="
+        || !is_callee(&tokens[index + 2].text)
+        || tokens[index + 3].text != "("
+    {
+        return None;
+    }
+    let close = matching(tokens, index + 3, "(", ")")?;
+    if tokens.get(close + 1)?.text != ";"
+        || tokens.get(close + 2)?.text != "if"
+        || tokens.get(close + 3)?.text != "("
+    {
+        return None;
+    }
+    let if_close = matching(tokens, close + 3, "(", ")")?;
+    let condition = &tokens[close + 4..if_close];
+    let mut occurrences = condition
+        .iter()
+        .enumerate()
+        .filter(|(_, token)| &token.text == name);
+    let (at, _) = occurrences.next()?;
+    if occurrences.next().is_some() {
+        return None;
+    }
+    let (open_line, close_line) = (tokens[index].line, tokens[close].line);
+    let mut rewritten = Vec::with_capacity(condition.len() + close - index + 3);
+    rewritten.extend(
+        condition[..at]
+            .iter()
+            .map(|token| relined(token, open_line)),
+    );
+    rewritten.push(synthetic("(", open_line));
+    rewritten.extend_from_slice(&tokens[index..=close]);
+    rewritten.push(synthetic(")", close_line));
+    rewritten.extend_from_slice(&condition[at + 1..]);
+    let texts = rewritten
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    let test = read(&texts)?;
+    (test.assigned.map(|a| texts[a]) == Some(name.as_str())).then_some((close, if_close, rewritten))
 }
 
 fn is_identifier(text: &str) -> bool {
@@ -456,6 +478,33 @@ mod tests {
             texts(&rewritten),
             "{ if ( ( rc = take ( p ) ) ! = 0 ) free ( p ) ; }"
         );
+    }
+
+    /// Card RELATIONAL-INIT-DECLARATOR ((10)): an admitted initialized
+    /// declaration tested next ends as the assignment form's rewrite; one
+    /// the rewrite declines is left as written.
+    #[test]
+    fn an_initialized_declaration_tested_next_ends_as_the_assignment_form() {
+        let declared = stream("{ int rc = take ( p ) ; if ( rc != 0 ) free ( p ) ; }");
+        let assigned = stream("{ int rc ; rc = take ( p ) ; if ( rc != 0 ) free ( p ) ; }");
+        let contracts = environment();
+        let declared = tested_stored_returns(&declared, &contracts).expect("rewritten");
+        let assigned = tested_stored_returns(&assigned, &contracts).expect("rewritten");
+        assert_eq!(texts(&declared), texts(&assigned));
+        assert_eq!(
+            texts(&declared),
+            "{ int rc ; if ( ( rc = take ( p ) ) ! = 0 ) free ( p ) ; }"
+        );
+        for text in [
+            "{ int rc = take ( p ) ; if ( rc != other ) free ( p ) ; }",
+            "{ int rc = take ( p ) ; if ( rc != 0 && rc != 1 ) free ( p ) ; }",
+            "{ int rc = other ( p ) ; if ( rc != 0 ) free ( p ) ; }",
+        ] {
+            assert!(
+                tested_stored_returns(&stream(text), &contracts).is_none(),
+                "{text}"
+            );
+        }
     }
 
     /// Cards HANDOFF-DIRECT-CALL-READING and RELATIONAL-REWRITE-LINE-ORDER:
