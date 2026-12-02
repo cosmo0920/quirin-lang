@@ -324,10 +324,12 @@ contract/acceptance/call-boundary/
 ```
 
 The fixtures run through `quirin-audit contracts` (no build), one route call
-per case directory. `call_boundary_acceptance.py record` merges the rows into
-one compact report whose `source_revision` is `fixtures-sha256:<digest>`, a
-digest of every fixture file, so a recorded report is bound to the bytes it
-was taken from. `call_boundary_acceptance.py extract` keeps a full live
+per case directory, with the manifest's directory as the source root, so a
+fixture row's `file` is `fixtures/<case>/<variant>.c`.
+`call_boundary_acceptance.py record` merges the rows into one compact report
+whose `source_revision` is `fixtures-sha256:<digest>`, a digest of every
+fixture file, so a recorded report is bound to the bytes it was taken from,
+and whose `acceptance_root` names the manifest's directory. `call_boundary_acceptance.py extract` keeps a full live
 report's named rows (every occurrence of a named function, so occurrence
 numbers hold) with the report's own `source_revision`. A row's `occurrence`
 counts that function's rows of that file in report order across every unit,

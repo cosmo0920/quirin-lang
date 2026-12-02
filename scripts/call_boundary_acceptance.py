@@ -312,8 +312,9 @@ def fixtures_revision(root):
     changes it; a checkout's line-ending conversion does not."""
     root = Path(root)
     digest = hashlib.sha256()
-    for path in sorted(p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
-        relative = path.relative_to(root).as_posix()
+    files = {p.relative_to(root).as_posix(): p for p in root.rglob("*")
+             if p.is_file() and "__pycache__" not in p.parts}
+    for relative, path in sorted(files.items()):
         content = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         digest.update(f"{relative}\0{content}\n".encode())
     return "fixtures-sha256:" + digest.hexdigest()

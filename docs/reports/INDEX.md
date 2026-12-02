@@ -111,6 +111,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [c-identity-sites-after-unbalanced-body](c-identity-sites-after-unbalanced-body/README.md) | C-IDENTITY-SITES-AFTER-UNBALANCED-BODY |
 
+| [call-boundary-acceptance-harness](call-boundary-acceptance-harness/README.md) | CALL-BOUNDARY-ACCEPTANCE-HARNESS: fixtures and a recorded run |
+
 | [call-boundary-relation-design](call-boundary-relation-design/README.md) | CALL-BOUNDARY-RELATION-DESIGN: specification and gap map |
 
 | [call-with-deref-actual](archive/language-and-tooling/call-with-deref-actual/README.md) | CALL-WITH-DEREF-ACTUAL-READ-AS-DECLARATION |
