@@ -185,7 +185,36 @@ name its context (an uncontracted `mk_list_size`, an indirect memory access)
 beside the two unresolved names. Which leaf
 causes the `tmp` alias refusal was not traced here.
 
-@@OPTIN@@
+**Opt-in current** (`current --monkey-linked`, [table](run/opt-in-current.md),
+[result](run/opt-in-current-result.json); base 17:51-19:32 UTC, tip
+18:05-19:40). Its population (181 units) does not hold `src/flb_task.c`, so
+`flb_task_running_print` is measured on fluent-bit-system only. The span
+setters and their CTraces wrappers (case 3's chain) are all Safe at base and
+tip, 8 declaration premises preserved:
+
+| Row | Base -> tip | Declarations the Safe row rests on |
+|---|---|---|
+| `ctr_span_set_attribute_array` | Safe -> Safe | `ctr_attributes_set_array` |
+| `ctr_span_set_attribute_kvlist` | Safe -> Safe | `ctr_attributes_set_kvlist` |
+| `ctr_span_event_set_attribute_array` | Safe -> Safe | `ctr_attributes_set_array` |
+| `ctr_span_event_set_attribute_kvlist` | Safe -> Safe | `ctr_attributes_set_kvlist` |
+| `ctr_attributes_set_array` | Safe -> Safe | `cfl_kvlist_insert_array`, `ctr_attributes_set_array` |
+| `ctr_attributes_set_kvlist` | Safe -> Safe | `cfl_kvlist_insert_kvlist`, `ctr_attributes_set_kvlist` |
+
+The span setters reach `ctr_attributes_set_array` through its separate
+declaration (`context_lifetime.qv:296`), not a cross-unit import, as the
+design's gap map records; the equivalence group (wrapper and span setter on
+the forwarded `value`) reads `unavailable`.
+
+**Whole reports** ([whole/](run/whole/)). No row of either route moves base to
+tip, and no row's leaves change (`moved.py`, `changed_rows.py`): opt-in
+current 1,223 Safe / 2 Pending / 3,571 Unknown / 8 Unsafe on both sides,
+fluent-bit-system 128 / 0 / 316 / 4. The full reports (not committed) have
+SHA-256 `e35869ea…dfe94` (base) and `ef58052f…8083e6` (tip) for opt-in
+current, `9edf9057…232c16` and `381d0f84…14285e` for fluent-bit-system; they
+differ in bytes but in no row's status or leaves. The prediction (none on
+both routes) holds. The pinned routes (`quirin-audit measure --declared`)
+cannot run on this host; nothing is recorded for them.
 
 ## Soundness
 

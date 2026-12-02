@@ -1,0 +1,80 @@
+{
+ "full_report_sha256": "ef58052f80539b0a80fd3d77ef0b3bb5386cb2a1bd58774b06aa3e309f8083e6",
+ "profile": "opt-in-current",
+ "schema": "quirin-call-boundary-acceptance-report/1",
+ "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+ "units": [
+  {
+   "file": "lib/ctraces/src/ctr_attributes.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "cfl_kvlist_insert_array",
+       "ctr_attributes_set_array"
+      ]
+     },
+     "diagnostics": [],
+     "function": "ctr_attributes_set_array",
+     "status": "Safe"
+    },
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "cfl_kvlist_insert_kvlist",
+       "ctr_attributes_set_kvlist"
+      ]
+     },
+     "diagnostics": [],
+     "function": "ctr_attributes_set_kvlist",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "lib/ctraces/src/ctr_span.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "ctr_attributes_set_array"
+      ]
+     },
+     "diagnostics": [],
+     "function": "ctr_span_event_set_attribute_array",
+     "status": "Safe"
+    },
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "ctr_attributes_set_kvlist"
+      ]
+     },
+     "diagnostics": [],
+     "function": "ctr_span_event_set_attribute_kvlist",
+     "status": "Safe"
+    },
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "ctr_attributes_set_array"
+      ]
+     },
+     "diagnostics": [],
+     "function": "ctr_span_set_attribute_array",
+     "status": "Safe"
+    },
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "ctr_attributes_set_kvlist"
+      ]
+     },
+     "diagnostics": [],
+     "function": "ctr_span_set_attribute_kvlist",
+     "status": "Safe"
+    }
+   ]
+  }
+ ]
+}
