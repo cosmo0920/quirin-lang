@@ -256,7 +256,35 @@ binary into `run/fixtures-{base,tip}.json`, `extract` from each side's full
 report into `run/<profile>-{base,tip}.json`, then the comparison with
 `--markdown` into `run/<stem>-result.json` and `run/<stem>.md`.
 
-@@GATE@@
+**Gate runs.** `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 28c7684c6 --out private/gate`, scoped: qcore-audit, qcore-compiler,
+qcorec and the two plugin crates whole, plus eight test targets that walk
+`crates/**` or `scripts/**`; no Lean, no provider gate.
+
+* First run, on `523eb9a01`: exit 1. Rust suite exit 0 (221 units, 2,773
+  passed, 0 failed, 9 ignored), fmt, Clippy and both probes exit 0; the
+  Python suite failed one test, `test_tracked_files`'
+  `test_every_remaining_tree_walk_in_the_tests_is_a_reviewed_one`: the new
+  Python test listed the fixtures with two `rglob` walks (rule 29). It now
+  lists them with `tracked_files`. Log `private/gate-run1/`.
+* Final run, on `5a7168e84`: **exit 0**. Submodules, fmt, Clippy (three
+  steps), Rust suite (221 units, 2,773 passed, 0 failed, 9 ignored, 224
+  summaries), both reevaluation probes, Python suite (852 tests, ok).
+  [gate.json](gate/gate.json), log `private/gate/`. No failure but the
+  card's own (fixed above).
+
+Also run: Windows-target Clippy (`CARGO_TARGET_DIR=private/win-target cargo
+clippy --workspace --all-targets --target x86_64-pc-windows-msvc --keep-going
+-- -D warnings` through `gate_slot.py build`) exit 0 on the final tree; the
+qcore-audit `no_build_cli` tests with `QCORE_CLANG` set to a wrapper that
+adds `--target=x86_64-pc-windows-msvc` ([scripts/livetest-msvc.sh](scripts/livetest-msvc.sh)):
+9 passed (the card touches no gateway test, so the `Model::HOST` mutation of
+the Windows simulation does not apply); the fixture record under the same
+wrapper: all 44 rows equal to LP64's. The LLP64 fixture scan over the changed
+tests and over the fixture `.c`/`.h` files: exit 0, 0 counted.
+`check_report_hygiene.py` passed; `gen_rule_docs.py` and `gen_lean_roots.py`
+changed nothing; `apply_amendments.py --check --profiles-base 28c7684c6`
+exit 0.
 
 ## Files likely to conflict
 
