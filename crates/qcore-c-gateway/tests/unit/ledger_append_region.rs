@@ -26,6 +26,11 @@ use super::*;
 use crate::typed_source::budget::{MAX_CONSUMER_PATHS, PathBudget};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Every unit of this module is `046accf6` text read under its recorded
+/// target (`pinned_unit`, card MEMORY-MODEL-COMPAT-LAYER), so `size_t` is
+/// LP64's on every host, never the host's (LLP64 on Windows).
+const SIZE_T: &str = FB_SIZE_T;
+
 const APPEND: &str = "input_chunk_append_raw";
 
 /// Every callee the append names.

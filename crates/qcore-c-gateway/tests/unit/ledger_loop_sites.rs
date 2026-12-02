@@ -129,6 +129,16 @@ fn import_whole(source: &str, function: &str) -> Result<SourceSummary, String> {
     }
 }
 
+/// `ledger_transition`'s backlog ledger with `size_t` as LP64 spells it:
+/// every unit here is read under the recorded target (`unit`), so the host's
+/// spelling (LLP64 on Windows) would mismatch the field's type.
+fn backlog_spec() -> LedgerSpec<'static> {
+    LedgerSpec {
+        ledger_type: FB_SIZE_T,
+        ..super::backlog_spec()
+    }
+}
+
 fn pinned_unit() -> String {
     format!("{PRELUDE}{PINNED}")
 }

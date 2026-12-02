@@ -89,7 +89,7 @@ pub(crate) fn under_fb_046accf6_target(mut unit: C11TranslationUnit<'_>) -> C11T
 
 /// Clang's spelling of `__SIZE_TYPE__` under Fluent Bit `046accf6`'s
 /// recorded target (LP64, asserted by [`under_fb_046accf6_target`]).
-const FB_SIZE_T: &str = memory_model::Model::Lp64.size_type();
+pub(crate) const FB_SIZE_T: &str = memory_model::Model::Lp64.size_type();
 
 const RECORDS: &str = "\
 struct out_ins { __SIZE_TYPE__ fs_backlog_chunks_size; };

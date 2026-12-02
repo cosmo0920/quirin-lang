@@ -27,8 +27,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionScope, ResourceContracts,
     UnrestrictedLegacyResult, analyze_prepared_translation_unit_with_cross_unit,
-    check_legacy_safety_certificate, export_cross_unit_homes, prepare_translation_unit,
+    export_cross_unit_homes, prepare_translation_unit,
 };
+// The premised-home tests below read the real provider manifest and run only
+// on Linux/glibc; on every other target their helpers are compiled out.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+use qcore_c_gateway::legacy_c::check_legacy_safety_certificate;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 /// The pinned provider declarations the chain reads, verbatim in substance
@@ -204,12 +208,14 @@ fn the_pilot_chain_cross_unit_variant_has_no_export() {
 /// The obligation-bearing home: `dup_name` forwards rule 37's checked
 /// `rd_strdup` (`#include <assert.h>` names the source file, so the fixture
 /// is a declared file).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 const HOME: &str = "#include <assert.h>\n\
 char *strdup(const char *);\n\
 static inline char *rd_strdup(const char *str) { char *p = strdup(str); assert(p); return p; }\n\
 char *dup_name(const char *name) { return rd_strdup(name); }\n";
 
 /// Its caller in another unit.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 const HOME_CALLER: &str = "char *dup_name(const char *name);\n\
 void free(void *ptr);\n\
 void use_name(const char *name) { char *copy = dup_name(name); free(copy); }\n";

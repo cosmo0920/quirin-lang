@@ -25,12 +25,10 @@ use crate::test_support::clang_available;
 
 const SIZE_MAX: &str = "18446744073709551615";
 
-/// `size_t` as Clang spells it on the host (LLP64 on Windows).
-const SIZE_T: &str = if cfg!(windows) {
-    "unsigned long long"
-} else {
-    "unsigned long"
-};
+/// `size_t` as Clang spells it under Fluent Bit `046accf6`'s recorded
+/// target, under which every unit of this module is read (`read_with`), so
+/// the same on every host.
+const SIZE_T: &str = crate::ledger_transition::tests::FB_SIZE_T;
 
 const MBL_CALLS: &str = r#"["flb_input_chunk_total_size", "flb_input_chunk_is_mem_overlimit",
   "flb_input_chunk_is_storage_overlimit", "flb_input_rate_gate_maybe_resume", "flb_input_rate_gate_protect",
@@ -246,18 +244,18 @@ fn unit(source: &str) -> C11TranslationUnit<'_> {
     }
 }
 
-/// Card MEMORY-MODEL-COMPAT-LAYER, applied at integrate/r112: the pinned
-/// Fluent Bit `046accf6` text is analysed under its recorded target
-/// (`tests/fixtures/fb_046accf6/TARGET`) on every host, as
-/// `ledger_transition`'s pinned readers are; under the MSVC host target Clang
-/// declares an implicit `size_t` of its own and the unit differs. The helper
-/// is `ledger_transition`'s one copy: the shared fragment may be loaded as a
-/// module only once per crate.
+/// Card MEMORY-MODEL-COMPAT-LAYER: every unit of this module, the pinned
+/// Fluent Bit `046accf6` text and the synthetic fixtures beside it (which
+/// spell `__SIZE_TYPE__`, so read the same under any target), is analysed
+/// under the recorded target (`tests/fixtures/fb_046accf6/TARGET`) on every
+/// host, and the declarations spell `size_t` as that target does. Under the
+/// MSVC host target Clang declares an implicit `size_t` of its own, and the
+/// host's spelling (`unsigned long long`) is not the pinned text's. The
+/// helper is `ledger_transition`'s one copy: the shared fragment may be
+/// loaded as a module only once per crate.
 use crate::ledger_transition::tests::under_fb_046accf6_target;
 
-/// [`read_with`] over the pinned text, primary and body both under the
-/// recorded target.
-fn read_pinned(
+fn read_with(
     declarations: &LedgerDeclarations,
     site: &DeclaredSite,
     source: &str,
@@ -270,22 +268,6 @@ fn read_pinned(
         ..Default::default()
     });
     let body = under_fb_046accf6_target(unit(body));
-    read_site(declarations, site, &primary, &[&body], "046accf6")
-}
-
-fn read_with(
-    declarations: &LedgerDeclarations,
-    site: &DeclaredSite,
-    source: &str,
-    body: &str,
-    dialect: CCompilerDialect,
-) -> SiteOutcome {
-    let primary = C11TranslationUnit {
-        source,
-        dialect,
-        ..Default::default()
-    };
-    let body = unit(body);
     read_site(declarations, site, &primary, &[&body], "046accf6")
 }
 
@@ -422,7 +404,7 @@ fn the_list_iteration_certifies_the_pinned_discharge() {
     let declarations = declarations();
     let remove = site(&declarations, "sb_remove_chunk_from_segregated_backlog");
     let source = format!("{SB_PRELUDE}{SB_REMOVE}");
-    let SiteOutcome::Certified(reading) = read_pinned(
+    let SiteOutcome::Certified(reading) = read_with(
         &declarations,
         remove,
         &source,
@@ -440,7 +422,7 @@ fn the_list_iteration_certifies_the_pinned_discharge() {
     let unbroken = source.replacen("break;", ";", 1);
     assert_ne!(unbroken, source);
     assert!(matches!(
-        read_pinned(
+        read_with(
             &declarations,
             remove,
             &unbroken,
@@ -459,7 +441,7 @@ fn the_mem_buf_limit_steps_certify_the_verbatim_bodies() {
     let declarations = declarations();
     let source = format!("{MBL_PRELUDE}{MBL_BODIES}");
     let protect = site(&declarations, "flb_input_chunk_protect");
-    let outcome = read_pinned(
+    let outcome = read_with(
         &declarations,
         protect,
         &source,
@@ -475,7 +457,7 @@ fn the_mem_buf_limit_steps_certify_the_verbatim_bodies() {
         serde_json::to_value(PROTECT_VECTORS).unwrap()
     );
     let set_limits = site(&declarations, "flb_input_chunk_set_limits");
-    let SiteOutcome::Certified(reading) = read_pinned(
+    let SiteOutcome::Certified(reading) = read_with(
         &declarations,
         set_limits,
         &source,
@@ -492,7 +474,7 @@ fn the_mem_buf_limit_steps_certify_the_verbatim_bodies() {
     let mut unbudgeted = set_limits.clone();
     unbudgeted.path_budget = None;
     assert_eq!(
-        read_pinned(
+        read_with(
             &declarations,
             &unbudgeted,
             &source,
@@ -509,7 +491,7 @@ fn the_mem_buf_limit_steps_certify_the_verbatim_bodies() {
     );
     assert_ne!(early, source);
     assert_eq!(
-        read_pinned(
+        read_with(
             &declarations,
             protect,
             &early,
@@ -527,7 +509,7 @@ fn the_mem_buf_limit_steps_certify_the_verbatim_bodies() {
     );
     assert_ne!(stale, source);
     assert!(matches!(
-        read_pinned(&declarations, set_limits, &stale, INPUT_NAME, CCompilerDialect::default()),
+        read_with(&declarations, set_limits, &stale, INPUT_NAME, CCompilerDialect::default()),
         SiteOutcome::Refused(reason) if reason.contains("mem_chunks_size written as")
     ));
 }
