@@ -1050,6 +1050,26 @@ pub(crate) fn strict_aliasing_in_force() -> bool {
     })
 }
 
+// K2-BUILTIN-BIT-COUNTS remainder hook (rule 94): begin
+/// Run `f` over the analysed unit as its AST is read (the same options and
+/// frontend flags as `unit_ast`), when a source context is entered: rule
+/// 94's constant edges ask its target for its widths.
+pub(crate) fn with_analysed_unit<T>(f: impl FnOnce(&C11TranslationUnit<'_>) -> T) -> Option<T> {
+    ANALYSED_SOURCE.with(|cell| {
+        let borrow = cell.borrow();
+        let context = borrow.as_ref()?;
+        Some(f(&C11TranslationUnit {
+            source: &context.source,
+            include_paths: context.request.include_paths.clone(),
+            definitions: context.request.definitions.clone(),
+            preprocessor_options: context.request.preprocessor_options.clone(),
+            dialect: context.dialect,
+            ..C11TranslationUnit::default()
+        }))
+    })
+}
+// K2-BUILTIN-BIT-COUNTS remainder hook (rule 94): end
+
 /// Run `f` over the analysed unit's AST, when a source context is entered
 /// and Clang read it.
 pub(crate) fn with_indirect_call_unit<T>(f: impl FnOnce(&IndirectCallUnit<'_>) -> T) -> Option<T> {

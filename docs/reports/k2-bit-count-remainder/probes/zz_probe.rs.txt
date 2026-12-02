@@ -1,0 +1,50 @@
+// Probe harness for the K2-BUILTIN-BIT-COUNTS remainder card (kept as text, not a
+// cargo target). Appended temporarily to
+// crates/qcore-c-gateway/tests/k2_no_typed_access.rs (it reuses that file's
+// DECLARATIONS, contracts(), program() and key()); built by build.sh, run by
+// probe.sh over one unit per line, entry `w`. Every analysed function's
+// status, keys and carried rule premises are printed.
+
+#[test]
+fn zz_probe() {
+    let Ok(path) = std::env::var("K2R_PROBE_FILE") else {
+        return;
+    };
+    for body in std::fs::read_to_string(path).unwrap().lines() {
+        if body.trim().is_empty() || body.starts_with('#') {
+            continue;
+        }
+        let source = format!("{DECLARATIONS} {body}");
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "w",
+            &contracts(),
+        )
+        .unwrap();
+        let status = match &result {
+            UnrestrictedLegacyResult::Safe(_) => "Safe",
+            UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
+            UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
+        };
+        println!("PROBE {status}\n   {body}");
+        for (name, function) in &program(&result).functions {
+            let mut keys = function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| key(&diagnostic.kind))
+                .collect::<Vec<_>>();
+            keys.sort();
+            keys.dedup();
+            let premises = function
+                .rule_obligations
+                .premises
+                .iter()
+                .map(|carriage| format!("{}:{}", carriage.rule, carriage.name))
+                .collect::<Vec<_>>();
+            println!("   ROW {name} {:?} {keys:?} premises={premises:?}", function.status);
+        }
+    }
+}

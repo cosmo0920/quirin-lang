@@ -1,0 +1,80 @@
+{
+ "note": "K2-BUILTIN-BIT-COUNTS remainder scoped card gate (compact summary of private/gate/gate.json)",
+ "raw_sha256": "32fbeb76531dacec40e804763291aca6031bdd4fb107d9ea1fc73acb1114eb2c",
+ "base": "e1b96cd04fdf387aeff48002344eb49677447785",
+ "head": "77afbc71243bb54b5ff4cfa7b0a80dfd063d304c",
+ "ok": true,
+ "started": "20261201T034853Z",
+ "finished": "20261201T054825Z",
+ "steps": [
+  {
+   "name": "submodules",
+   "exit": 0,
+   "seconds": 0.2,
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "exit": 0,
+   "seconds": 14.2,
+   "counts": {}
+  },
+  {
+   "name": "clippy",
+   "exit": 0,
+   "seconds": 150.7,
+   "counts": {}
+  },
+  {
+   "name": "rust-suite",
+   "exit": 0,
+   "seconds": 6753.0,
+   "counts": {
+    "units": 731,
+    "passed": 10614,
+    "failed": 0,
+    "ignored": 24,
+    "measured": 0,
+    "filtered": 152,
+    "summaries": 776,
+    "packages": null,
+    "targets": null,
+    "summary": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a8a0d5dd5eb141120/private/gate/rust-suite/summary.json",
+    "ok": true
+   }
+  },
+  {
+   "name": "probe-reevaluation_probe",
+   "exit": 0,
+   "seconds": 0.2,
+   "counts": {}
+  },
+  {
+   "name": "probe-reevaluation_followup",
+   "exit": 0,
+   "seconds": 0.5,
+   "counts": {}
+  },
+  {
+   "name": "lean",
+   "exit": 0,
+   "seconds": 116.3,
+   "counts": {
+    "audits": 556
+   }
+  },
+  {
+   "name": "python",
+   "exit": 0,
+   "seconds": 136.4,
+   "counts": {
+    "tests": 834,
+    "skipped": 0,
+    "ok": true
+   }
+  }
+ ]
+}

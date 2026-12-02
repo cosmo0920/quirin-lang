@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "K2-BUILTIN-BIT-COUNTS-REMAINDER",
+ "base": "e1b96cd04",
+ "measured_tip": "77afbc712",
+ "profiles": [],
+ "increment_paragraph": "**K2-BUILTIN-BIT-COUNTS remainder** (gateway rule 94 amended, Lean `QCore.BitCountBuiltins` amended and `QCore.BitCountPaths` new; [report](../../reports/k2-bit-count-remainder/README.md)). Three path readings feed rule 94's guards: an integer constant expression (literals, `sizeof` of a standard integer or object-pointer type at Clang's predefined target widths, integer conversions, `!`, unary `-`, `+ - *`, comparisons, `&&`, `||`; every value exact in its node's type) decides its edge, and a site reached only by the edge never taken is unreachable and admitted whatever its operand (statement forms on structured flow only); `x = A ^ B` is nonzero on an edge proving `A != B` for stable named objects, or for loads through stable pointers with no store between the test and the declaration; `continue` and `break` end an early exit as `return` does. Lean proves the evaluator's value is C's wherever it gives one, `a ^ b = 0` exactly when `a = b`, and that an exit skips the rest of its block. Measured base `e1b96cd04` against tip `77afbc712` over this host's 046accf6 preparation: opt-in current 1,217/2/3,578/7 → 1,218/2/3,577/7 (`LZ4_NbCommonBytes` Unknown → Safe conditioned on `bit-count-entry-nonzero:LZ4_NbCommonBytes:0`: its `(U32)val` arms are in the dead `else` of `sizeof(val) == 8`; `LZ4_count` and `LZ4HC_countPattern` discharge the premise through the `else` of `if (!diff)` and the `continue` exit and stay Unknown); system 120/0/324/4 unchanged.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "K2-BUILTIN-BIT-COUNTS",
+   "operation": "amend",
+   "text": "DISCHARGED IN PART by the K2-BUILTIN-BIT-COUNTS remainder card (gateway rule 94 amended, Lean QCore.BitCountBuiltins amended and QCore.BitCountPaths new, base e1b96cd04): constant edges (an integer constant expression evaluated exactly at Clang's target widths decides its edge; a site on the edge never taken is unreachable and admitted), xor after inequality (x = A ^ B nonzero where A != B was proved for stable objects or store-free loads) and continue/break early exits. Measured on opt-in current: LZ4_NbCommonBytes Unknown -> Safe conditioned on bit-count-entry-nonzero:LZ4_NbCommonBytes:0 (1,217/2/3,578/7 -> 1,218/2/3,577/7); LZ4_count and LZ4HC_countPattern discharge it and stay Unknown at ptr += call(...) on a formal. REMAINING: find_match_length (snappy.c) stays Unknown: its xor operands are calls of get_unaligned64 (a memcpy into a local), not stable objects or loads, and its guard is under __builtin_expect, which the guard reader does not strip; reading it needs a pure-reader premise for the callee (or reading the call as a load) and __builtin_expect stripping. Also still out: a premise carried through another formal, a literal nonzero actual (f(8)), an object written in the function, x == K guards (K != 0), a per-site reading of a mixed body. DISCHARGE: any of these readings with Lean parity, measured; or a recorded decision that they stay refused.",
+   "source": "docs/reports/k2-bit-count-remainder/README.md"
+  }
+ ]
+}

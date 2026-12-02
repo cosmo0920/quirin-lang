@@ -139,6 +139,12 @@ inductive Cond where
   | or (l r : Cond)
   /-- A subexpression that does not read `x`, with its value. -/
   | other (value : Int)
+  /-- An integer constant expression the reader evaluated at the target
+  (card K2-BUILTIN-BIT-COUNTS remainder): its edge is fixed. -/
+  | const (b : Bool)
+  /-- `a != b` over the two operands of `x`'s initializer `a ^ b`: its value
+  is that of `x ≠ 0` (`QCore.BitCountPaths.unequal_is_the_xor_test`). -/
+  | unequal
   deriving Repr
 
 def Op.holds : Op → Int → Int → Bool
@@ -160,6 +166,8 @@ def val (v : Int) : Cond → Int
   | .and l r => bit (val v l != 0 && val v r != 0)
   | .or l r => bit (val v l != 0 || val v r != 0)
   | .other n => n
+  | .const b => bit b
+  | .unequal => bit (v != 0)
 
 def isRead : Cond → Bool
   | .read => true
@@ -185,6 +193,8 @@ def proves : Cond → Bool → Bool
       | .ge => !e && zr
   | .and l r, e => e && (proves l true || proves r true)
   | .or l r, e => !e && (proves l false || proves r false)
+  | .const b, e => b != e
+  | .unequal, e => e
   | _, _ => false
 
 /-- The edge a condition takes: non-zero is `true`. -/
@@ -214,6 +224,16 @@ theorem proves_sound (c : Cond) :
   | read => intro e v hp he; simp_all [proves, edge, val]
   | zero => intro e v hp; simp [proves] at hp
   | other n => intro e v hp; simp [proves] at hp
+  | const b =>
+      intro e v hp he
+      simp only [proves] at hp
+      cases b <;> cases e <;> simp_all [edge, val, bit]
+  | unequal =>
+      intro e v hp he
+      simp only [proves] at hp
+      subst hp
+      intro hv
+      simp [edge, val, bit, hv] at he
   | not c ih =>
       intro e v hp he
       apply ih (!e) v hp
@@ -252,6 +272,70 @@ theorem proves_sound (c : Cond) :
         · exact ihl false v hl (by simp [edge, hnone.1])
         · exact ihr false v hr (by simp [edge, hnone.2])
 
+/-- The edge `e` is never taken (card K2-BUILTIN-BIT-COUNTS remainder): the
+Rust `refutes`. A constant condition takes one edge only; `0` takes the
+false edge; `&&` / `||` and `!` compose as C evaluates them. -/
+def refutes : Cond → Bool → Bool
+  | .const b, e => b != e
+  | .zero, e => e
+  | .not c, e => refutes c (!e)
+  | .and l r, true => refutes l true || refutes r true
+  | .and l r, false => refutes l false && refutes r false
+  | .or l r, true => refutes l true && refutes r true
+  | .or l r, false => refutes l false || refutes r false
+  | _, _ => false
+
+theorem refutes_sound (c : Cond) :
+    ∀ (e : Bool) (v : Int), refutes c e = true → edge v c ≠ e := by
+  induction c with
+  | read => intro e v hr; simp [refutes] at hr
+  | other n => intro e v hr; simp [refutes] at hr
+  | unequal => intro e v hr; simp [refutes] at hr
+  | cmp op l r _ _ => intro e v hr; simp [refutes] at hr
+  | zero => intro e v hr; simp only [refutes] at hr; subst hr; simp [edge, val]
+  | const b =>
+      intro e v hr
+      simp only [refutes] at hr
+      cases b <;> cases e <;> simp_all [edge, val, bit]
+  | not c ih =>
+      intro e v hr he
+      apply ih (!e) v hr
+      cases e <;> simp_all [edge, val, bit] <;> split at he <;> simp_all
+  | and l r ihl ihr =>
+      intro e v hr he
+      cases e
+      · simp only [refutes, Bool.and_eq_true] at hr
+        have hl := ihl false v hr.1
+        have hr' := ihr false v hr.2
+        simp only [edge, ne_eq, Bool.not_eq_false] at hl hr'
+        simp [edge, val, bit, hl, hr'] at he
+      · simp only [refutes, Bool.or_eq_true] at hr
+        simp only [edge, val, bit] at he
+        split at he
+        · rename_i hboth
+          simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hboth
+          rcases hr with hl | hr
+          · exact ihl true v hl (by simp [edge, hboth.1])
+          · exact ihr true v hr (by simp [edge, hboth.2])
+        · simp at he
+  | or l r ihl ihr =>
+      intro e v hr he
+      cases e
+      · simp only [refutes, Bool.or_eq_true] at hr
+        simp only [edge, val, bit] at he
+        split at he
+        · simp at he
+        · rename_i hnone
+          simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, Decidable.not_not] at hnone
+          rcases hr with hl | hr
+          · exact ihl false v hl (by simp [edge, hnone.1])
+          · exact ihr false v hr (by simp [edge, hnone.2])
+      · simp only [refutes, Bool.and_eq_true] at hr
+        have hl := ihl true v hr.1
+        have hr' := ihr true v hr.2
+        simp only [edge, ne_eq, Bool.not_eq_true] at hl hr'
+        simp [edge, val, bit, hl, hr'] at he
+
 /-! ## The decision -/
 
 inductive Guard where
@@ -276,9 +360,18 @@ def Guard.discharges (structured : Bool) : Guard → Bool
   | .branch c e => structured && proves c e
   | .earlyExit c => structured && proves c false
 
-/-- The Rust `decide`. -/
+/-- The guard's edge is never taken: the call is unreachable (statement
+guards on structured flow only, as for `discharges`). -/
+def Guard.refutes (structured : Bool) : Guard → Bool
+  | .expression c e => BitCountBuiltins.refutes c e
+  | .branch c e => structured && BitCountBuiltins.refutes c e
+  | .earlyExit c => structured && BitCountBuiltins.refutes c false
+
+/-- The Rust `decide`: an unreachable site carries no obligation; otherwise
+rule 94's operand, stability and guard reading. -/
 def decide (f : SiteFacts) : Except Reason Unit :=
-  if !f.namedOperand then .error .operand
+  if f.guards.any (Guard.refutes f.structured) then .ok ()
+  else if !f.namedOperand then .error .operand
   else if !f.stable then .error .unstable
   else if f.guards.any (Guard.discharges f.structured) then .ok ()
   else .error .unguarded
@@ -291,11 +384,19 @@ def code : Except Reason Unit → String
 
 theorem admitted_exactly_when (f : SiteFacts) :
     decide f = .ok () ↔
-      (f.namedOperand = true ∧ f.stable = true ∧
-        ∃ g ∈ f.guards, g.discharges f.structured = true) := by
+      (f.guards.any (Guard.refutes f.structured) = true ∨
+        (f.namedOperand = true ∧ f.stable = true ∧
+          ∃ g ∈ f.guards, g.discharges f.structured = true)) := by
   unfold decide
-  cases f.namedOperand <;> cases f.stable <;> simp <;>
-    split <;> rename_i h <;> simp_all [List.any_eq_true]
+  by_cases hr : f.guards.any (Guard.refutes f.structured) = true
+  · simp [hr]
+  · simp only [hr, Bool.false_eq_true, false_or, ite_false]
+    cases f.namedOperand <;> cases f.stable <;> simp <;>
+      split <;> rename_i h <;> simp_all [List.any_eq_true]
+
+theorem an_unreachable_site_is_admitted (f : SiteFacts)
+    (h : f.guards.any (Guard.refutes f.structured) = true) : decide f = .ok () :=
+  (admitted_exactly_when f).2 (Or.inl h)
 
 /-- The guard held on the way to the call: its condition, with `x = v`, took
 the edge the call is reached by. -/
@@ -314,9 +415,24 @@ when the flow is structured (no label lets the call be reached around it). -/
 def Reached (f : SiteFacts) (v : Int) : Prop :=
   ∀ g ∈ f.guards, (g.isExpression = true ∨ f.structured = true) → g.held v
 
+/-- A refuted guard never held: an unreachable site is reached at no value. -/
+theorem a_refuted_guard_never_held (f : SiteFacts) (v : Int) (g : Guard) (hg : g ∈ f.guards)
+    (hr : g.refutes f.structured = true) (reach : Reached f v) : False := by
+  cases g with
+  | expression c e =>
+      exact refutes_sound c e v hr (reach _ hg (Or.inl rfl))
+  | branch c e =>
+      simp only [Guard.refutes, Bool.and_eq_true] at hr
+      exact refutes_sound c e v hr.2 (reach _ hg (Or.inr hr.1))
+  | earlyExit c =>
+      simp only [Guard.refutes, Bool.and_eq_true] at hr
+      exact refutes_sound c false v hr.2 (reach _ hg (Or.inr hr.1))
+
 theorem an_admitted_site_has_a_nonzero_operand (f : SiteFacts) (v : Int)
     (h : decide f = .ok ()) (reach : Reached f v) : v ≠ 0 := by
-  obtain ⟨_, _, g, hg, hd⟩ := (admitted_exactly_when f).1 h
+  rcases (admitted_exactly_when f).1 h with hr | ⟨_, _, g, hg, hd⟩
+  · obtain ⟨g, hg, hgr⟩ := List.any_eq_true.1 hr
+    exact (a_refuted_guard_never_held f v g hg hgr reach).elim
   cases g with
   | expression c e =>
       exact proves_sound c e v hd (reach _ hg (Or.inl rfl))
@@ -335,25 +451,34 @@ theorem an_admitted_call_is_defined (f : SiteFacts) (k : Kind) (w : Nat) (x : Na
 theorem an_unguarded_site_is_refused (f : SiteFacts) (h : f.guards = []) :
     decide f ≠ .ok () := by
   intro hd
-  obtain ⟨_, _, g, hg, _⟩ := (admitted_exactly_when f).1 hd
-  simp [h] at hg
+  rcases (admitted_exactly_when f).1 hd with hr | ⟨_, _, g, hg, _⟩
+  · simp [h] at hr
+  · simp [h] at hg
 
-theorem an_unstable_object_is_refused (f : SiteFacts) (h : f.stable = false) :
+/-- On a live path (no refuted guard), a written object is refused. -/
+theorem an_unstable_object_is_refused (f : SiteFacts) (h : f.stable = false)
+    (live : f.guards.any (Guard.refutes f.structured) = false) :
     decide f ≠ .ok () := by
   intro hd
-  have := ((admitted_exactly_when f).1 hd).2.1
-  simp_all
+  rcases (admitted_exactly_when f).1 hd with hr | ⟨_, hs, _⟩
+  · simp_all
+  · simp_all
 
-theorem a_narrowed_operand_is_refused (f : SiteFacts) (h : f.namedOperand = false) :
+/-- On a live path (no refuted guard), a narrowed operand is refused. -/
+theorem a_narrowed_operand_is_refused (f : SiteFacts) (h : f.namedOperand = false)
+    (live : f.guards.any (Guard.refutes f.structured) = false) :
     decide f ≠ .ok () := by
   intro hd
-  have := ((admitted_exactly_when f).1 hd).1
-  simp_all
+  rcases (admitted_exactly_when f).1 hd with hr | ⟨hn, _⟩
+  · simp_all
+  · simp_all
 
 theorem a_statement_guard_needs_structured_flow (c : Cond) (e : Bool) :
     (Guard.branch c e).discharges false = false ∧
-      (Guard.earlyExit c).discharges false = false := by
-  simp [Guard.discharges]
+      (Guard.earlyExit c).discharges false = false ∧
+      (Guard.branch c e).refutes false = false ∧
+      (Guard.earlyExit c).refutes false = false := by
+  simp [Guard.discharges, Guard.refutes]
 
 /-! ## Vectors shared with the Rust tests -/
 
@@ -370,12 +495,26 @@ def vectorCond : String → Cond
   | "x && y" => .and .read (.other 0)
   | "y && x" => .and (.other 0) .read
   | "x == 0 || y" => .or (.cmp .eq .read .zero) (.other 0)
+  | "a != b" => .unequal
+  | "a == b" => .not .unequal
+  | "true" => .const true
+  | "false" => .const false
+  | "0" => .zero
+  | "false && y" => .and (.const false) (.other 0)
+  | "true || y" => .or (.const true) (.other 0)
+  | "!false" => .not (.const false)
   | _ => .other 0
 
-def proofVectors : List (String × Bool × Bool) := [("x", true, true), ("x", false, false), ("x != 0", true, true), ("0 != x", true, true), ("x != 0", false, false), ("x == 0", false, true), ("x == 0", true, false), ("x > 0", true, true), ("0 < x", true, true), ("x <= 0", false, true), ("x >= 0", true, false), ("!x", false, true), ("!x", true, false), ("x && y", true, true), ("y && x", true, true), ("x && y", false, false), ("x == 0 || y", false, true), ("y", true, false)]
+def proofVectors : List (String × Bool × Bool) := [("x", true, true), ("x", false, false), ("x != 0", true, true), ("0 != x", true, true), ("x != 0", false, false), ("x == 0", false, true), ("x == 0", true, false), ("x > 0", true, true), ("0 < x", true, true), ("x <= 0", false, true), ("x >= 0", true, false), ("!x", false, true), ("!x", true, false), ("x && y", true, true), ("y && x", true, true), ("x && y", false, false), ("x == 0 || y", false, true), ("y", true, false), ("a != b", true, true), ("a != b", false, false), ("a == b", false, true), ("a == b", true, false), ("false", true, true), ("true", true, false)]
 
 theorem proof_vectors_hold :
     proofVectors.all (fun (s, e, x) => proves (vectorCond s) e == x) = true := by
+  decide
+
+def refuteVectors : List (String × Bool × Bool) := [("true", false, true), ("true", true, false), ("false", true, true), ("0", true, true), ("0", false, false), ("false && y", true, true), ("false && y", false, false), ("true || y", false, true), ("!false", false, true), ("x", true, false), ("x", false, false)]
+
+theorem refute_vectors_hold :
+    refuteVectors.all (fun (s, e, x) => refutes (vectorCond s) e == x) = true := by
   decide
 
 def vectorFacts : String → SiteFacts
@@ -387,16 +526,23 @@ def vectorFacts : String → SiteFacts
   | "written_object" => ⟨true, false, true, [.branch (vectorCond "x != 0") true]⟩
   | "narrowed_operand" => ⟨false, true, true, [.branch (vectorCond "x != 0") true]⟩
   | "ternary_unstructured" => ⟨true, true, false, [.expression (vectorCond "x != 0") true]⟩
+  | "dead_arm" => ⟨false, true, true, [.branch (vectorCond "true") false]⟩
+  | "dead_arm_unstructured" => ⟨false, true, false, [.branch (vectorCond "true") false]⟩
+  | "dead_expression_arm" => ⟨false, false, false, [.expression (vectorCond "false && y") true]⟩
+  | "dead_after_exit" => ⟨false, true, true, [.earlyExit (vectorCond "true")]⟩
+  | "xor_after_equal_exit" => ⟨true, true, true, [.earlyExit (vectorCond "a == b")]⟩
+  | "xor_other_pair" => ⟨true, true, true, [.earlyExit (vectorCond "y")]⟩
   | _ => ⟨true, true, true, []⟩
 
-def decisionVectors : List (String × String) := [("ternary_guard", "admit"), ("branch_guard", "admit"), ("early_exit", "admit"), ("no_guard", "bit-count-operand-not-proved-nonzero"), ("wrong_edge", "bit-count-operand-not-proved-nonzero"), ("branch_unstructured", "bit-count-operand-not-proved-nonzero"), ("written_object", "bit-count-operand-object-not-stable"), ("narrowed_operand", "bit-count-operand-not-a-named-object"), ("ternary_unstructured", "admit")]
+def decisionVectors : List (String × String) := [("ternary_guard", "admit"), ("branch_guard", "admit"), ("early_exit", "admit"), ("no_guard", "bit-count-operand-not-proved-nonzero"), ("wrong_edge", "bit-count-operand-not-proved-nonzero"), ("branch_unstructured", "bit-count-operand-not-proved-nonzero"), ("written_object", "bit-count-operand-object-not-stable"), ("narrowed_operand", "bit-count-operand-not-a-named-object"), ("ternary_unstructured", "admit"), ("dead_arm", "admit"), ("dead_arm_unstructured", "bit-count-operand-not-a-named-object"), ("dead_expression_arm", "admit"), ("dead_after_exit", "admit"), ("xor_after_equal_exit", "admit"), ("xor_other_pair", "bit-count-operand-not-proved-nonzero")]
 
 theorem decision_vectors_hold :
     decisionVectors.all (fun (s, a) => code (decide (vectorFacts s)) == a) = true := by
   decide
 
 theorem the_tables_are_counted :
-    builtinNames.length = 6 ∧ proofVectors.length = 18 ∧ decisionVectors.length = 9 := by
+    builtinNames.length = 6 ∧ proofVectors.length = 24 ∧ refuteVectors.length = 11 ∧
+      decisionVectors.length = 15 := by
   decide
 
 end QCore.BitCountBuiltins

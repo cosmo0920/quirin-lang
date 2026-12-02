@@ -358,6 +358,12 @@ mod bit_count_builtins;
 #[cfg(test)]
 #[path = "../tests/unit/bit_count_builtins.rs"]
 mod bit_count_builtins_tests;
+// The K2-BUILTIN-BIT-COUNTS remainder (rule 94 amended): constant edges, xor
+// after inequality, early exits by `continue` / `break`.
+mod bit_count_paths;
+#[cfg(test)]
+#[path = "../tests/unit/bit_count_paths.rs"]
+mod bit_count_paths_tests;
 // Card CG15-STORAGE-DURATION-AND-VOLATILE (rule 11h): storage duration and
 // `volatile`; the G hooks are in `legacy_storage_duration.rs`.
 mod storage_duration;

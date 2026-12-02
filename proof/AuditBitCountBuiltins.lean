@@ -27,7 +27,10 @@ import QCore.BitCountBuiltins
 #print axioms QCore.BitCountBuiltins.zero_of_isZero
 #print axioms QCore.BitCountBuiltins.cmp_shape
 #print axioms QCore.BitCountBuiltins.proves_sound
+#print axioms QCore.BitCountBuiltins.refutes_sound
 #print axioms QCore.BitCountBuiltins.admitted_exactly_when
+#print axioms QCore.BitCountBuiltins.an_unreachable_site_is_admitted
+#print axioms QCore.BitCountBuiltins.a_refuted_guard_never_held
 #print axioms QCore.BitCountBuiltins.an_admitted_site_has_a_nonzero_operand
 #print axioms QCore.BitCountBuiltins.an_admitted_call_is_defined
 #print axioms QCore.BitCountBuiltins.an_unguarded_site_is_refused
@@ -35,5 +38,6 @@ import QCore.BitCountBuiltins
 #print axioms QCore.BitCountBuiltins.a_narrowed_operand_is_refused
 #print axioms QCore.BitCountBuiltins.a_statement_guard_needs_structured_flow
 #print axioms QCore.BitCountBuiltins.proof_vectors_hold
+#print axioms QCore.BitCountBuiltins.refute_vectors_hold
 #print axioms QCore.BitCountBuiltins.decision_vectors_hold
 #print axioms QCore.BitCountBuiltins.the_tables_are_counted

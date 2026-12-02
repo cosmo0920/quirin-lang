@@ -20,7 +20,9 @@
 //! Section (3) is card K2-BUILTIN-BIT-COUNTS (gateway rule 94): a bit-count
 //! builtin under a guard that proves its operand nonzero. Section (4) is card
 //! K2-CALLER-NONZERO-PRECONDITION (rule 94 amended): a formal operand's
-//! nonzero premise carried to the callers.
+//! nonzero premise carried to the callers. Section (5) is the
+//! K2-BUILTIN-BIT-COUNTS remainder (rule 94 amended): constant edges, xor
+//! after inequality, early exits by `continue` / `break`.
 
 use std::collections::BTreeMap;
 
@@ -557,19 +559,16 @@ fn an_undischarged_call_is_refused_naming_the_premise() {
             ],
         );
     }
-    // A return position keeps its own refusal text: the wrong arm, a
-    // narrowed actual, and snappy.c's `find_match_length` (its `x = a ^ b`
-    // follows a false `a == b` and is itself tested nowhere).
+    // A return position keeps its own refusal text: the wrong arm and a
+    // narrowed actual. (snappy.c's `find_match_length` shape over stable
+    // formals, `x = a ^ b` after a false `a == b`, is discharged since the
+    // remainder card: section (5).)
     let ull = "static int f(unsigned long long n) { return __builtin_ctzll(n); }";
     for (callee, caller) in [
         (F, "int w(unsigned x) { return x == 0 ? f(x) : -1; }"),
         (
             ull,
             "int w(unsigned long long x) { return x ? f((unsigned)x) : -1; }",
-        ),
-        (
-            ull,
-            "int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return f(x) >> 3; }",
         ),
     ] {
         expect_rows(
@@ -588,10 +587,11 @@ fn an_undischarged_call_is_refused_naming_the_premise() {
             ("w", row("Unknown", &[RETURN, &unmet("f")], &[])),
         ],
     );
-    // lz4.c's `LZ4_count` loop arm: `if (!diff) { …; continue; }` is not an
-    // early exit rule 94 reads.
+    // lz4.c's `LZ4_count` loop arm (`if (!diff) { …; continue; }`) is an
+    // early exit since the remainder card: section (5). A `continue` nested
+    // in a loop of the arm is not one.
     expect_rows(
-        "static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, int k) { while (k > 0) { unsigned long long const d = a ^ (unsigned long long)k; if (!d) { k = k - 1; continue; } return f(d); } return 0; }",
+        "static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, int k) { while (k > 0) { unsigned long long const d = a ^ (unsigned long long)k; if (!d) { while (k > 9) { continue; } } return f(d); } return 0; }",
         &[
             ("f", premised_safe()),
             ("w", row("Unknown", &[&unmet("f")], &[])),
@@ -627,10 +627,160 @@ fn an_open_written_or_narrowed_callee_takes_no_premise() {
     ] {
         expect_rows(&body, &[("f", base("__builtin_ctz")), ("w", refused_w())]);
     }
-    // lz4.c's `LZ4_NbCommonBytes`: the 32-bit arm narrows `(U32)val`, which
-    // does not keep a 64-bit value nonzero; the body stays at base.
+    // A live narrowed arm (`(U32)val`, which does not keep a 64-bit value
+    // nonzero) keeps the body at base. (lz4.c's `LZ4_NbCommonBytes`, whose
+    // narrowed arm is the dead else of `sizeof(val) == 8`, is admitted since
+    // the remainder card: section (5).)
     expect_rows(
-        "static unsigned f(unsigned long long val) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } } unsigned w(unsigned long long d) { return d ? f(d) : 0; }",
+        "static unsigned f(unsigned long long val) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long d) { return d ? f(d) : 0; }",
         &[("f", row("Unknown", &[RETURN], &[])), ("w", refused_w())],
     );
+}
+
+// ---- (5) The K2-BUILTIN-BIT-COUNTS remainder (rule 94 amended): constant
+// edges, xor after inequality, early exits by `continue` / `break`. Each
+// unit's base answer (e1b96cd04) is recorded in
+// docs/reports/k2-bit-count-remainder/probes/ (`probe1.base.out`). Fixture
+// integer types are `unsigned` and `unsigned long long` only (no `long`), so
+// every constant reads the same under LP64 and LLP64.
+
+const NB: &str = "static unsigned f(unsigned long long val) { if (sizeof(val) == 8) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } else { return (unsigned)__builtin_ctz((unsigned)val) >> 3; } }";
+
+#[test]
+fn a_site_on_a_constant_false_edge_is_unreachable() {
+    // lz4.c's `LZ4_NbCommonBytes`: the narrowed arm is the else of
+    // `sizeof(val) == 8`; the live arm is premised on the formal.
+    expect_rows(
+        &format!("{NB} unsigned w(unsigned long long d) {{ return d ? f(d) : 0; }}"),
+        &[("f", premised_safe()), ("w", premised_safe())],
+    );
+    for body in [
+        "unsigned w(unsigned long long v) { if (sizeof(unsigned) == 8) { return __builtin_ctz((unsigned)v); } return v ? __builtin_ctzll(v) : 64; }",
+        "unsigned w(unsigned long long v) { return v ? (sizeof(v) == 8 ? __builtin_ctzll(v) : __builtin_ctz((unsigned)v)) : 0; }",
+        "unsigned w(unsigned long long v) { if (sizeof(v) == 8) return 0; return __builtin_ctz((unsigned)v); }",
+    ] {
+        safe(body);
+    }
+}
+
+#[test]
+fn a_live_or_non_constant_edge_keeps_the_refusal() {
+    for body in [
+        // The narrowed arm is the live one; a non-constant guard.
+        "unsigned w(unsigned long long v) { if (sizeof(v) == 8) { return __builtin_ctz((unsigned)v); } return 0; }",
+        "unsigned w(unsigned long long v, unsigned k) { if (k == 8) { return v ? __builtin_ctzll(v) : 0; } else { return __builtin_ctz((unsigned)v); } }",
+        // A record size; a `const` object; a wrapped conversion.
+        "unsigned w(unsigned long long v) { if (sizeof(struct box) == 1) { return __builtin_ctz((unsigned)v); } return 0; }",
+        "unsigned w(unsigned long long v) { const unsigned k = 8; if (k == 4) { return __builtin_ctz((unsigned)v); } return 0; }",
+        "unsigned w(unsigned long long v) { if (-1 < sizeof(v)) { return __builtin_ctz((unsigned)v); } return 0; }",
+    ] {
+        let (status, keys) = outcome(body);
+        assert_eq!(status, "Unknown", "{body}");
+        assert!(
+            keys.contains(&uncontracted("__builtin_ctz")),
+            "{body}: {keys:?}"
+        );
+    }
+    // A label can enter the dead branch.
+    unknown_with(
+        "unsigned w(unsigned long long v) { if (v == 3) goto l; if (sizeof(v) == 4) { l: return __builtin_ctz((unsigned)v); } return 0; }",
+        &[&uncontracted("__builtin_ctz")],
+    );
+}
+
+#[test]
+fn an_xor_of_a_pair_proved_unequal_is_nonzero() {
+    // snappy.c's `find_match_length` over stable formals.
+    expect_rows(
+        "static int f(unsigned long long n) { return __builtin_ctzll(n); } int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return f(x) >> 3; }",
+        &[("f", premised_safe()), ("w", premised_safe())],
+    );
+    safe(
+        "int w(unsigned long long a, unsigned long long b) { if (a == b) { return 64; } else { unsigned long long x = a ^ b; return __builtin_ctzll(x); } }",
+    );
+    safe(
+        "int w(unsigned a, unsigned b) { if (a != b) { unsigned x = b ^ a; return __builtin_ctz(x); } return 32; }",
+    );
+}
+
+#[test]
+fn an_xor_without_its_pair_proved_unequal_keeps_the_refusal() {
+    for body in [
+        // An operand written; another pair; a narrowed xor; signed operands.
+        "int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; a = a + 1; unsigned long long x = a ^ b; return __builtin_ctzll(x); }",
+        "int w(unsigned long long a, unsigned long long b, unsigned long long c) { if (a == c) return 0; unsigned long long x = a ^ b; return __builtin_ctzll(x); }",
+        "int w(unsigned long long a, unsigned long long b) { if (a == b) return 0; unsigned x = a ^ b; return __builtin_ctz(x); }",
+        "int w(long long a, long long b) { if (a == b) return 0; unsigned long long x = a ^ b; return __builtin_ctzll(x); }",
+    ] {
+        let (status, keys) = outcome(body);
+        assert_eq!(status, "Unknown", "{body}");
+        assert!(
+            keys.iter()
+                .any(|k| k.starts_with("unsupported:call to uncontracted function `__builtin_ctz")),
+            "{body}: {keys:?}"
+        );
+    }
+}
+
+#[test]
+fn continue_and_break_end_an_early_exit() {
+    // lz4.c's `LZ4_count` loop arm.
+    expect_rows(
+        "static unsigned f(unsigned long long val) { return (unsigned)__builtin_ctzll((unsigned long long)val) >> 3; } unsigned w(unsigned long long a, int k) { while (k > 0) { unsigned long long const d = a ^ (unsigned long long)k; if (!d) { k = k - 1; continue; } return f(d); } return 0; }",
+        &[("f", premised_safe()), ("w", premised_safe())],
+    );
+}
+
+#[test]
+fn loads_count_only_where_no_store_can_intervene() {
+    safe(
+        "int w(const unsigned long long *p, const unsigned long long *q) { if (*p == *q) return 64; unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }",
+    );
+    safe(
+        "int w(const unsigned *p, const unsigned *q, unsigned i) { if (p[i] != q[i]) { unsigned x = p[i] ^ q[i]; return __builtin_ctz(x); } return 32; }",
+    );
+    let ctzll = uncontracted("__builtin_ctzll");
+    // A store or a call between the test and the xor; loads through a call
+    // (snappy.c's `get_unaligned64`); volatile loads.
+    unknown_with(
+        "int w(unsigned long long *p, const unsigned long long *q) { if (*p == *q) return 64; *p = 0; unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }",
+        &[&ctzll],
+    );
+    let mut with_ext = vec![ctzll.clone(), uncontracted("ext")];
+    with_ext.sort();
+    assert_eq!(
+        outcome(
+            "int w(const unsigned long long *p, const unsigned long long *q) { if (*p == *q) return 64; ext(1); unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }"
+        ),
+        ("Unknown", with_ext)
+    );
+    let (status, keys) = outcome(
+        "static unsigned long long ld(const unsigned long long *p) { return *p; } int w(const unsigned long long *p, const unsigned long long *q) { if (ld(p) == ld(q)) return 64; unsigned long long x = ld(p) ^ ld(q); return __builtin_ctzll(x); }",
+    );
+    assert_eq!((status, keys), ("Unknown", vec![ctzll.clone()]));
+    let (status, keys) = outcome(
+        "int w(volatile unsigned long long *p, volatile unsigned long long *q) { if (*p == *q) return 64; unsigned long long x = *p ^ *q; return __builtin_ctzll(x); }",
+    );
+    assert_eq!(status, "Unknown");
+    assert!(keys.contains(&ctzll), "{keys:?}");
+}
+
+#[test]
+fn a_builtin_after_continue_or_break_is_admitted_on_structured_flow() {
+    safe(
+        "unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (v == 0) continue; r += __builtin_ctzll(v); } return r; }",
+    );
+    safe(
+        "unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (!v) { break; } r += __builtin_ctzll(v); } return r; }",
+    );
+    let ctzll = uncontracted("__builtin_ctzll");
+    for body in [
+        // The `continue` binds to a loop inside the arm; a label; a case
+        // label between the exit and the call.
+        "unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (v == 0) { while (n > 9) { continue; } } r += __builtin_ctzll(v); } return r; }",
+        "unsigned w(const unsigned long long *p, unsigned n) { unsigned r = 0; for (unsigned i = 0; i < n; i++) { unsigned long long v = p[i]; if (v == 0) continue; l: r += __builtin_ctzll(v); } if (r == 7) goto l; return r; }",
+        "unsigned w(unsigned long long v, unsigned k) { unsigned r = 0; switch (k) { case 0: { if (v == 0) break; case 1: r = __builtin_ctzll(v); } } return r; }",
+    ] {
+        unknown_with(body, &[&ctzll]);
+    }
 }

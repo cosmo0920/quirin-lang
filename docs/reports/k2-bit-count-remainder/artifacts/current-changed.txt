@@ -1,0 +1,12 @@
+lib/librdkafka-2.15.0/src/lz4.c LZ4_NbCommonBytes Unknown -> Safe
+   - 451 unmodeled call, aggregate or indirect access in return expression
+   - 453 unmodeled call, aggregate or indirect access in return expression
+   - 457 unmodeled call, aggregate or indirect access in return expression
+   - 459 unmodeled call, aggregate or indirect access in return expression
+lib/librdkafka-2.15.0/src/lz4.c LZ4_count Unknown -> Unknown
+   - 472 call to uncontracted function `LZ4_NbCommonBytes`
+   - 477 call to uncontracted function `LZ4_NbCommonBytes`
+   + 477 resource call with a formal embedded in an unmodeled expression
+lib/librdkafka-2.15.0/src/lz4hc.c LZ4HC_countPattern Unknown -> Unknown
+   - 635 call to uncontracted function `LZ4_NbCommonBytes`
+   + 635 resource call with a formal embedded in an unmodeled expression
