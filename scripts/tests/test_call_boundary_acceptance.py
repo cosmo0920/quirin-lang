@@ -30,6 +30,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import call_boundary_acceptance as tool  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tracked_files import tracked_files  # noqa: E402
+
 REV = "046accf6"
 TAKE = [{"callee": "rp_take", "line": 3, "exits": [
     {"class": "eq 0", "result": "none", "duties": {"p": "consumed"}},
@@ -253,7 +256,8 @@ class RecordedAcceptanceRun(unittest.TestCase):
     def test_every_fixture_is_a_case_and_every_case_a_fixture(self):
         manifest = json.loads((ACCEPTANCE / "manifest.json").read_text(encoding="utf-8"))
         named = {case["row"]["file"] for case in manifest["cases"]}
-        present = {path.relative_to(ACCEPTANCE).as_posix() for path in FIXTURES.rglob("*.c")}
+        present = {path.relative_to(ACCEPTANCE).as_posix() for path in tracked_files(FIXTURES)
+                   if path.suffix == ".c"}
         self.assertEqual(named, present)
         # The live check finds the fixtures through the recorded report.
         recorded = json.loads((RUN / "fixtures-tip.json").read_text(encoding="utf-8"))
@@ -263,7 +267,7 @@ class RecordedAcceptanceRun(unittest.TestCase):
         # docs/development/windows-types.md: no hosted header, no plain
         # `long` (only `long long`), sizes through `__SIZE_TYPE__`.
         import re
-        for path in sorted(FIXTURES.rglob("*")):
+        for path in tracked_files(FIXTURES):
             if path.suffix not in (".c", ".h"):
                 continue
             code = _strip_comments(path.read_text(encoding="utf-8"))

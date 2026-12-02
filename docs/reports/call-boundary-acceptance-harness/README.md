@@ -231,7 +231,7 @@ Two checks, both in the existing gate, neither a new test binary:
   control is Safe; postconditions and groups read only `unavailable`; the
   manifest names the fixtures' current digest; every fixture is a case and
   every case a fixture; the fixtures follow the Windows rules; every copied
-  declaration equals its source. Four new unit tests cover `extract`, the
+  declaration equals its source (five tests). Three new unit tests cover `extract`, the
   two-unit occurrence and the digest.
 * **Rust, live** (`crates/qcore-audit/tests/no_build_cli.rs`,
   `the_call_boundary_acceptance_fixtures_read_as_recorded`, 2.5 s for the
@@ -248,7 +248,7 @@ Why both: the Python test alone re-reads a record, so an analyser change that
 made an invalid control Safe would pass it until someone re-recorded; the
 live check catches that on the card that makes the change. Neither adds a
 minute to the standing gate. The corpus rows are not rerun by any gate (an
-opt-in route takes about an hour); they are re-recorded by the cards that
+opt-in route took 95-100 minutes here); they are re-recorded by the cards that
 move them.
 
 **Re-recording** (a card that moves a case row): `record` with each side's
