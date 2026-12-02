@@ -170,7 +170,7 @@ steps.
   audits.
 * Python: 835 tests.
 
-The gate was rerun on the report commit (FINAL_GATE_RESULT); its `gate.json` is committed beside this report ([gate.json](gate.json)). No test
+The gate was rerun on the report commit (`fd5d64cd7`, `private/gate-final`: exit 0, 8 steps; Rust 731 units, 10,661 passed, 0 failed, 25 ignored; Lean 562 audits; Python 835); its `gate.json` is committed beside this report ([gate.json](gate.json)). No test
 failed at the base.
 
 ## 4. Measurement
