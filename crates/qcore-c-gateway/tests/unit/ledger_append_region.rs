@@ -33,6 +33,22 @@ const SIZE_T: &str = FB_SIZE_T;
 
 const APPEND: &str = "input_chunk_append_raw";
 
+/// One region import of the whole pinned append at a time in this process.
+/// A whole-append import and its readers peak at 13-14 GB resident (measured
+/// at integrate/r118: `the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row`
+/// 13.0 GB, `a_mutated_whole_append_reads_other_rows` 14.1 GB), so two run in
+/// parallel by libtest exceed a 16 GB CI runner and the kernel kills the test
+/// binary. Every test here that imports the append holds this guard for its
+/// whole body; a poisoned guard (a failed sibling) is still a guard.
+/// The memory itself is APPEND-REGION-MEMORY's to bound.
+static WHOLE_APPEND: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn whole_append_serial() -> std::sync::MutexGuard<'static, ()> {
+    WHOLE_APPEND
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Every callee the append names.
 const APPEND_CALLS: &[&str] = &[
     "flb_input_chunk_is_mem_overlimit",
@@ -187,6 +203,7 @@ const NO_OUT_PARAMETERS: &[(&str, &str)] = &[
 
 #[test]
 fn probe_route_t_refuses_the_whole_append_at_base_in_order() {
+    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -437,6 +454,7 @@ fn append_entry_prefix() -> String {
 
 #[test]
 fn region_expansion_is_the_explicit_enumeration() {
+    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -482,6 +500,7 @@ fn append_defined() -> String {
 
 #[test]
 fn the_verbatim_append_stops_only_at_its_indeterminate_out_parameters() {
+    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -688,6 +707,7 @@ fn whole_finish_rows(region: &RegionSummary) -> Result<BTreeMap<Finish, usize>, 
 
 #[test]
 fn the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row() {
+    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -742,6 +762,7 @@ fn the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row() {
 
 #[test]
 fn a_mutated_whole_append_reads_other_rows() {
+    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
@@ -776,6 +797,7 @@ fn a_mutated_whole_append_reads_other_rows() {
 
 #[test]
 fn the_node_budget_is_exact() {
+    let _whole_append = whole_append_serial();
     if !clang_available() {
         return;
     }
