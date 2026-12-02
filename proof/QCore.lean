@@ -469,6 +469,7 @@ import QCore.RegionJoinsLoan
 import QCore.RegionTaskCredit
 import QCore.RegistrationById
 import QCore.RelationalForwarding
+import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
 import QCore.RemovedSelection
 import QCore.RemovedSelectionSwitch

@@ -1143,6 +1143,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [region-joins-loan](archive/language-and-tooling/region-joins-loan/README.md) | REGION-JOINS-LOAN — the loan half of CT25 |
 
+| [relational-init-declarator](relational-init-declarator/README.md) | RELATIONAL-INIT-DECLARATOR |
+
 | [relational-rewrite-line-order](archive/language-and-tooling/relational-rewrite-line-order/README.md) | RELATIONAL-REWRITE-LINE-ORDER: rule 11r's rewrite keeps the stream's lines in order |
 
 | [remaining-alias-aggregate](archive/early-waves/remaining-alias-aggregate/README.md) | ALIAS-AGGREGATE — the twelve identity residuals, measured to their roots — 2026-09-10 |

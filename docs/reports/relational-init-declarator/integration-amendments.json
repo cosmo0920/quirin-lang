@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "RELATIONAL-INIT-DECLARATOR",
+ "base": "af33ab17f",
+ "measured_tip": "12e7ae4fc",
+ "profiles": [],
+ "increment_paragraph": "**RELATIONAL-INIT-DECLARATOR** (USER DECISION 2026-12-01, ATS2 review §1 acceptance case 2; gateway rule 11r amended in place, (10); Lean `QCore.RelationalInitDeclarator`; [report](../../reports/relational-init-declarator/README.md)). `T NAME = f(ARGS);` tested by the next `if` now reads exactly as `T NAME; NAME = f(ARGS);`: `legacy_relational_init.rs` splits the declaration only where rule 11r(2)'s own per-site matcher (`rewrite_at`, factored out unchanged) then rewrites the pair, so the call is evaluated once and every per-exit fact is the assignment form's. Admitted: one plain declarator of `int`, `long` or `signed` (optionally `const`), the call the whole initializer; a second declarator, cast, arithmetic, comma, storage class, `volatile`, unsigned, `char`, `short` or typedef type keeps `relational-untested` (only a signed type at least as wide as `int` holds every result unchanged; `unsigned_reading_is_unsound`, `char_reading_is_unsound`). The probe pinned the three spellings and ten near misses (reassigned result, lost correlation, a guard spanning both classes, disjoint work between call and test, second declarator, cast, arithmetic); the declaration now has the assignment form's status and diagnostics. Measured base `af33ab17f` against tip `12e7ae4fc`: opt-in current 1,217 / 2 / 3,578 / 7 and fluent-bit-system 120 / 0 / 324 / 4 on both sides, no row moves, no leaf changes, as predicted (no route site has a disposition callee in declaration form). New follow-up `RELATIONAL-STORED-RETURN-OBJECT-TYPE` (11r(2) reads a stored test as the call's value whatever the object's type). Pinned routes not run on this host.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CG23-DISPOSITION-TEST-POSITIONS",
+   "operation": "amend",
+   "text": "AMENDED (RELATIONAL-INIT-DECLARATOR, ATS2 review docs/reviews/ats2-composable-contracts-2026-12-01 §1 acceptance case 2): the `int rc = f(...); if (rc ...)` position is discharged for a single plain declarator of int, long or signed (optionally const) whose whole initializer is the call and whose value the next statement tests: gateway rule 11r(10) splits it into the assignment form exactly where rule 11r(2)'s rewrite then fires (Lean QCore.RelationalInitDeclarator). A typedef-named, unsigned or narrower declarator, multiple declarators, a cast or arithmetic around the call, and the hand-off (rule 12m) direct-call rewrite keep the refusal; loops, connectives, switch and later tests stay open. Measured: no opt-in current or fluent-bit-system row moves (no route site has a disposition callee in declaration form at 046accf6).",
+   "source": "docs/reports/relational-init-declarator/README.md"
+  },
+  {
+   "id": "RELATIONAL-STORED-RETURN-OBJECT-TYPE",
+   "operation": "register",
+   "title": "Rule 11r(2) reads a stored return's test as the call's value whatever the object's type",
+   "text": "Registered by RELATIONAL-INIT-DECLARATOR. The stored-return rewrite (`NAME = f(...); if (...NAME...)`) and a written `if ((NAME = f(...)) OP K)` read the test as a test of the call's returned value, but C tests the value converted to NAME's type. A `char`/`unsigned char` object (or a narrower typedef) can turn a nonzero return into 0 (`char rc; rc = rp_take(p); if (rc != 0) q_free(p);` with 256 returned reads the consumed class on the false edge: a potential unsound Safe), and an unsigned object can select a class the return does not satisfy (`rc >= 0` beside classes split at 0). Rule 11r(10) avoids it for initialized declarations by admitting only int, long and signed; the assignment form has no such check. Whether any route row rests on it has not been censused. DISCHARGE: read NAME's Clang type at the rewrite and admit only types that hold every int unchanged (refuse otherwise), with Lean parity (QCore.RelationalInitDeclarator's unsigned_reading_is_unsound and char_reading_is_unsound are the counterexamples), then census and re-measure.",
+   "source": "docs/reports/relational-init-declarator/README.md",
+   "recorded_by": "RELATIONAL-INIT-DECLARATOR"
+  }
+ ]
+}
