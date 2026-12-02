@@ -109,6 +109,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [c-identity-sites-after-unbalanced-body](c-identity-sites-after-unbalanced-body/README.md) | C-IDENTITY-SITES-AFTER-UNBALANCED-BODY |
 
+| [call-boundary-relation-design](call-boundary-relation-design/README.md) | CALL-BOUNDARY-RELATION-DESIGN: specification and gap map |
+
 | [call-with-deref-actual](archive/language-and-tooling/call-with-deref-actual/README.md) | CALL-WITH-DEREF-ACTUAL-READ-AS-DECLARATION |
 
 | [callback-candidate-literal-premise](archive/language-and-tooling/callback-candidate-literal-premise/README.md) | CALLBACK-CANDIDATE-LITERAL-PREMISE: a premise at a callback candidate |
