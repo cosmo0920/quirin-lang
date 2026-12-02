@@ -281,6 +281,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ci-rust-job-peak](archive/language-and-tooling/ci-rust-job-peak/README.md) | CI-RUST-JOB-PEAK: the Linux CI job measured as one sequence |
 
+| [ci-whole-append-memory](ci-whole-append-memory/README.md) | CI: whole-append tests within a runner's memory (integrate/r118) |
+
 | [cjson-detach-same-item](cjson-detach-same-item/README.md) | Checked same-item detach |
 
 | [cmetrics-setter-contracts](archive/language-and-tooling/cmetrics-setter-contracts/README.md) | CMetrics map, metric and typed setter contracts |
