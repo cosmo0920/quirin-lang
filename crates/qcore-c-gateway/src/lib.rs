@@ -112,6 +112,10 @@ pub mod registration_by_id;
 // Card CG22-CALLBACK-REGISTRY-CONTRACT (rules 13u-13y): callback contracts.
 pub mod arm_release_check;
 pub mod callback_contracts;
+/// Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k amended): a
+/// borrowed-only member-invocation call's refusal named where the gate or a
+/// branch condition refused it.
+pub mod callback_member_attribution;
 pub mod callback_member_closure;
 /// Card HANDOFF-CANDIDATE-OWN-CALLBACKS (rule 13u amended): a candidate's own
 /// member invocations, composed at the invocation.

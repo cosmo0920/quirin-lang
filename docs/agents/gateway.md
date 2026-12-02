@@ -5833,6 +5833,48 @@ own anchor here.
     `tests/indirect_access_sole_residuals.rs`;
     [report](../reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals/README.md).
 
+    **Amendment (W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS): a
+    member-invocation call names its own refusal.** A withheld declaration
+    whose custody contract is borrowed at every position with no result and
+    no other effect, and whose only other clauses are member invocations
+    through a parameter (`resource_callback_member_invoked`, rule 12n;
+    `callback_member_attribution::member_only`), such as ChunkIO's
+    `cio_chunk_down`, has no contract in the function map, so this rule is
+    asked for it. Where the reading above is refused by rule 12n's own
+    decision of that same callee (`call to `F`: … (R)`, R one of
+    `callback-member-open`, `callback-uncontracted`, `callback-effectful`,
+    `callback-undecided`, `callback-withdrawn`,
+    `callback-requirement-unfolded`; `member_refusal_of`), the gate's refusal
+    keeps its writes and takes that description, as for an uncontracted
+    callee (statement, assignment and whole-call `return` forms). The same
+    reading names an `if` condition's branch node
+    (`Parser::callback_condition_refusal`, `legacy_callback_member_attribution.rs`;
+    hook in `parse_statement`'s `if` arm) only where every condition route
+    refused (no supported expression, B02 condition call, typed read,
+    element, null or distinct test, or rule 5h plan): one unconditional call
+    of such a callee with no body in the unit, the residual with the call
+    replaced by `0` supported, no tracked descriptor read; the isolated call
+    is classified (and, where the gate refused it, read with its actuals at
+    `Borrowed` positions) and, when that is rule 12n's refusal of the callee,
+    the branch node carries it with the condition's writes instead of
+    `unmodeled call, aggregate or indirect access in branch condition`. Both
+    are readings: counters restored, instruction discarded. **Do not** name a
+    declaration with any custody-taking position, result, container or
+    counted-user effect, retention, registry, member-path state, reference,
+    hand-off, arm, cell or constructed state (a custody effect keeps the older
+    text), another callee's refusal, or another reason (`callback-beside-drop`
+    and the like); an actual neither reader recognises keeps the gate's text.
+    The node stays `Unknown` with the same writes, so no verdict moves; over a
+    closed identity set the existing routes (W44's member read, rule 38b, the
+    B02 condition call) already decide these calls and this amendment is
+    never reached. `QCore.CallbackMemberAttribution`
+    (`the_status_of_a_function_is_unchanged`,
+    `the_verdict_of_every_node_is_unchanged`, `the_writes_are_kept`,
+    `a_wider_declaration_keeps_the_older_refusal`,
+    `another_reading_keeps_the_older_refusal`, `attribution_vectors_hold` and
+    eight more), bound by `ATTRIBUTION_VECTORS` and `tests/neighbours.rs`;
+    [report](../reports/w45-fb-cio-log-callback-member-path-actuals/README.md).
+
 <a id="constraint-12l"></a>
 
 12l. **A quantified index check `quant checks P, Idx #i: PRED;` is a check of

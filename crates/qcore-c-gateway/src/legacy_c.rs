@@ -163,6 +163,10 @@ mod return_call_access;
 // last, a re-attribution that never admits.
 #[path = "legacy_uncontracted_access.rs"]
 mod uncontracted_access;
+// Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k amended): the
+// branch-condition form of the callback-member re-attribution.
+#[path = "legacy_callback_member_attribution.rs"]
+mod callback_member_attribution;
 // Card CG10-EMBEDDED-LIST-BORROWED-CONTAINER (rule 69): the gate's refusal of
 // a list helper handed a formal's embedded list names the container custody
 // that decides it; asked last, a re-attribution that never admits.
@@ -5609,6 +5613,21 @@ impl Parser<'_> {
                             )
                         })
                     }
+                };
+                // Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k
+                // amended): where every route refused, a member-invocation
+                // call's own refusal names the branch node (same writes).
+                let condition_access = match condition_access {
+                    None if !condition_supported
+                        && condition_call.is_none()
+                        && element_condition.is_none()
+                        && null_condition.is_none()
+                        && distinct_condition.is_none()
+                        && condition_plan.is_none() =>
+                    {
+                        self.callback_condition_refusal(&condition)
+                    }
+                    other => other,
                 };
                 // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): a guard test
                 // of a record with a declared cell protocol; a desugared plan

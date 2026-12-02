@@ -1472,3 +1472,178 @@ fn the_log_callback_decides_only_over_a_closed_identity_set() {
         }
     }
 }
+
+// --------------------------------------------------------------------------
+// Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k amended)
+// --------------------------------------------------------------------------
+
+/// The gate's refusal of a member-path actual.
+const ACCESS: &str = "indirect memory access is outside the resource projection";
+
+/// Fluent Bit's caller shapes (`flb_input_chunk.c`, `flb_storage.c`), one per
+/// function: a member-path actual in a statement, an assignment, a guarded
+/// whole-call return and a discarded call; and the two branch-condition
+/// forms, a plain name and a member path.
+const MEMBER_PATH_CALLERS: &str = "\
+struct flb_input_chunk { int busy; struct cio_chunk *chunk; };
+int cio_chunk_is_up(struct cio_chunk *ch);
+int m_ret(struct flb_input_chunk *ic) { return cio_chunk_down(ic->chunk); }
+int m_stmt(struct flb_input_chunk *ic) { cio_chunk_down(ic->chunk); return 0; }
+int m_assign(struct flb_input_chunk *ic) { int ret; ret = cio_chunk_up_force(ic->chunk); return ret; }
+int m_guarded(struct flb_input_chunk *ic) { if (cio_chunk_is_up(ic->chunk) == 1) { return cio_chunk_down(ic->chunk); } return 0; }
+int m_file_up(struct flb_input_chunk *ic) { return _cio_file_up(ic->chunk, 0); }
+int m_lock(struct flb_input_chunk *ic) { cio_chunk_lock(ic->chunk); return 0; }
+int b_name(struct cio_chunk *src) { if (cio_chunk_down(src) != 0) { return -1; } return 0; }
+int b_member(struct flb_input_chunk *ic) { if (cio_chunk_up_force(ic->chunk) != 0) { return -1; } return 0; }
+";
+
+const STATEMENT_FORMS: [&str; 6] = [
+    "m_ret",
+    "m_stmt",
+    "m_assign",
+    "m_guarded",
+    "m_file_up",
+    "m_lock",
+];
+const BRANCH_FORMS: [&str; 2] = ["b_name", "b_member"];
+
+fn member_path_row(
+    name: &str,
+    module: &str,
+    extra: Option<&str>,
+    run: Option<std::sync::Arc<RunMemberFacts>>,
+    body: &str,
+) -> (AnalysisStatus, Vec<String>) {
+    let contracts = log_contracts(module, extra);
+    let text = format!("{LOG_RECORDS}{body}");
+    let outcome = scoped(run, || {
+        analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &text,
+                ..Default::default()
+            },
+            name,
+            &contracts,
+        )
+    })
+    .expect("analysed");
+    let row = function(program(&outcome), name);
+    (
+        row.status,
+        unsupported(row).into_iter().map(str::to_owned).collect(),
+    )
+}
+
+/// Over the open `cio_options.log_cb` set (Fluent Bit's `void *` setter), a
+/// member-path actual and a branch-condition call name rule 12n's refusal
+/// instead of the gate's or the condition's: still `Unknown`, no status move.
+#[test]
+fn a_member_path_actual_names_the_open_member() {
+    if !clang_available() {
+        return;
+    }
+    let setter = log_facts(
+        "void cio_set_log_callback(struct cio_ctx *ctx, void (*log_cb)) { ctx->options.log_cb = log_cb; }\n\
+         void *any;\n\
+         void reg(struct cio_ctx *ctx) { cio_set_log_callback(ctx, any); }\n",
+    );
+    let unit = log_facts(MEMBER_PATH_CALLERS);
+    let open = || Some(log_run(vec![setter.clone(), unit.clone()]));
+    for name in STATEMENT_FORMS.iter().chain(&BRANCH_FORMS) {
+        let (status, leaves) = member_path_row(name, RESIDENCY, None, open(), MEMBER_PATH_CALLERS);
+        assert_eq!(status, AnalysisStatus::Unknown, "{name}: {leaves:?}");
+        assert!(
+            leaves
+                .iter()
+                .any(|leaf| leaf.contains("callback-member-open")),
+            "{name}: {leaves:?}"
+        );
+        assert!(
+            !leaves
+                .iter()
+                .any(|leaf| leaf.contains(ACCESS) || leaf.contains(CONDITION)),
+            "{name}: {leaves:?}"
+        );
+    }
+}
+
+/// Over a closed identity set the same shapes are decided by the existing
+/// routes (W44's member read, the B02 condition call, rule 5h): the
+/// re-attribution admits nothing of its own.
+#[test]
+fn a_closed_member_set_decides_the_member_path_actuals() {
+    if !clang_available() {
+        return;
+    }
+    let quiet = log_facts(
+        "int quiet_log(struct cio_ctx *, int, const char *, int, char *);\n\
+         void reg(struct cio_ctx *ctx) { ctx->options.log_cb = quiet_log; }\n",
+    );
+    let unit = log_facts(MEMBER_PATH_CALLERS);
+    for name in STATEMENT_FORMS.iter().chain(&BRANCH_FORMS) {
+        let closed = Some(log_run(vec![quiet.clone(), unit.clone()]));
+        let (status, leaves) =
+            member_path_row(name, RESIDENCY, Some(QUIET), closed, MEMBER_PATH_CALLERS);
+        assert_eq!(status, AnalysisStatus::Safe, "{name}: {leaves:?}");
+    }
+}
+
+/// Fail-closed: a declaration with a custody effect beside the member
+/// invocation, and an actual neither reader recognises, keep the older text.
+#[test]
+fn a_custody_effect_or_an_unread_actual_keeps_the_older_refusal() {
+    if !clang_available() {
+        return;
+    }
+    let releasing = RESIDENCY.replacen(
+        "extern fn cio_chunk_down(ch: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(ch);",
+        "extern fn cio_chunk_down(ch: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_released(ch, nonnull);",
+        1,
+    );
+    assert_ne!(
+        releasing, RESIDENCY,
+        "cio_chunk_down's custody was rewritten"
+    );
+    let setter = log_facts(
+        "void cio_set_log_callback(struct cio_ctx *ctx, void (*log_cb)) { ctx->options.log_cb = log_cb; }\n\
+         void *any;\n\
+         void reg(struct cio_ctx *ctx) { cio_set_log_callback(ctx, any); }\n",
+    );
+    let unit = log_facts(MEMBER_PATH_CALLERS);
+    for (name, older) in [("m_stmt", ACCESS), ("b_name", CONDITION)] {
+        let (status, leaves) = member_path_row(
+            name,
+            &releasing,
+            None,
+            Some(log_run(vec![setter.clone(), unit.clone()])),
+            MEMBER_PATH_CALLERS,
+        );
+        assert_ne!(status, AnalysisStatus::Safe, "{name}: {leaves:?}");
+        assert!(
+            leaves.iter().any(|leaf| leaf.contains(older)),
+            "{name}: {leaves:?}"
+        );
+    }
+    // An actual neither reader recognises (a nested call) keeps the gate's
+    // refusal.
+    let nested = "\
+struct flb_input_chunk { int busy; struct cio_chunk *chunk; };
+struct flb_input_chunk *pick(void);
+int n_nested(void) { cio_chunk_down(pick()->chunk); return 0; }
+";
+    let unit = log_facts(nested);
+    let (status, leaves) = member_path_row(
+        "n_nested",
+        RESIDENCY,
+        None,
+        Some(log_run(vec![setter, unit])),
+        nested,
+    );
+    assert_ne!(status, AnalysisStatus::Safe, "{leaves:?}");
+    assert!(
+        !leaves
+            .iter()
+            .any(|leaf| leaf.contains("callback-member-open")),
+        "{leaves:?}"
+    );
+}

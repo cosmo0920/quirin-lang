@@ -191,17 +191,29 @@ impl Parser<'_> {
         }
         let expected = uncontracted_refusal(callee);
         let reading = self.reclassified_with_borrowed_actuals(tokens);
+        // Card W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS (rule 12k
+        // amended): a borrowed-only member-invocation declaration's own
+        // refusal (rule 12n) is named too.
+        let member = super::callback_member_attribution::statement_member_refusal(
+            self.contracts,
+            callee,
+            reading.as_ref(),
+        );
         let answer = match &reading {
             None => "an actual neither reader recognises",
             Some(LegacyInstruction::Unknown { description, .. }) if *description == expected => {
                 "attributed"
             }
+            Some(LegacyInstruction::Unknown { .. }) if member.is_some() => "attributed-member",
             Some(LegacyInstruction::Unknown { description, .. }) => description.as_str(),
             Some(_) => "admitted with the actuals read",
         };
-        let decided = answer == "attributed";
         self.record_uncontracted_access(tokens, line, form, callee, answer);
-        decided.then_some(expected)
+        match answer {
+            "attributed" => Some(expected),
+            "attributed-member" => member,
+            _ => None,
+        }
     }
 
     /// Parity only: one row per reading, with its answer.
@@ -228,7 +240,7 @@ impl Parser<'_> {
             "rule": "12k",
             "form": form,
             "callee": callee,
-            "attributed": answer == "attributed",
+            "attributed": answer.starts_with("attributed"),
             "answer": answer,
         }));
     }

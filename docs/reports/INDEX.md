@@ -1762,6 +1762,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w45-fb-backlog-fault-injection](archive/waves-40-47/w45-fb-backlog-fault-injection/README.md) | W45-FB-BACKLOG-FAULT-INJECTION — native fault-injection observations |
 
+| [w45-fb-cio-log-callback-member-path-actuals](w45-fb-cio-log-callback-member-path-actuals/README.md) | W45-FB-CIO-LOG-CALLBACK-MEMBER-PATH-ACTUALS |
+
 | [w45-fb-engine-progress](archive/waves-40-47/w45-fb-engine-progress/README.md) | W45-FB-ENGINE-PROGRESS: do the engine callbacks make progress? |
 
 | [w45-fb-engine-progress-measure](archive/waves-40-47/w45-fb-engine-progress-measure/README.md) | W45-FB-ENGINE-PROGRESS-MEASURE: a checked measure for counted loops |
