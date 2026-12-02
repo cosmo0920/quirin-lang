@@ -3537,6 +3537,9 @@ fn analyze_translation_unit_under_holds(
     // Card ARM-OBLIGATIONS: every rule package admission this analysis uses
     // carries its obligations here, and every row below carries them.
     let obligations = crate::arm_obligations::Frame::open();
+    // Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended): each held import's
+    // residual obligations, attributed to the imported name.
+    obligations.carry_declarations(crate::cross_unit_carry::carried(contracts));
     // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g): the environment the unit
     // is analysed under, before any withdrawal, for the body evidence.
     let input = contracts;

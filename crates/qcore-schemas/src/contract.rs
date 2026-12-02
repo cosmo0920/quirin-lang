@@ -790,6 +790,19 @@ pub struct CrossUnitImportIdentity {
     pub environment_sha256: String,
 }
 
+/// Card **CROSS-UNIT-OBLIGATION-CARRY** (rule 4c, amended): one residual
+/// obligation of an imported home row, a rule package's named premise the
+/// home's `Safe` row rests on. The caller's rows that reach the import carry
+/// it among their assumptions; the certificate check compares it with the
+/// replayed home.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct CrossUnitObligation {
+    /// The gateway rule whose package admission rests on the premise.
+    pub rule: String,
+    /// The premise's name.
+    pub name: String,
+}
+
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceContracts {
     /// Card MEASURE-LOOKUP-RECORD-REUSE: the lookup recorder attached to this
@@ -809,6 +822,11 @@ pub struct ResourceContracts {
     /// trust hash, so a changed home cannot replay by changing its own digest.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     cross_unit_import_identities: BTreeMap<String, CrossUnitImportIdentity>,
+    /// Card CROSS-UNIT-OBLIGATION-CARRY: the residual obligations of those
+    /// imports whose home rows carry any, keyed like the imports. Omitted
+    /// when empty, so every environment without one serializes as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    cross_unit_import_obligations: BTreeMap<String, BTreeSet<CrossUnitObligation>>,
     /// SHA-256 of the caller-supplied linked-program resolution table. This
     /// is a named assumption, bound into audit trust-context identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -928,14 +946,23 @@ pub struct ResourceContracts {
 impl std::fmt::Debug for ResourceContracts {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.lookups.whole("debug");
+        let mut formatter = formatter.debug_struct("ResourceContracts");
         formatter
-            .debug_struct("ResourceContracts")
             .field("functions", &self.functions)
             .field("inferred_imports", &self.inferred_imports)
             .field(
                 "cross_unit_import_identities",
                 &self.cross_unit_import_identities,
-            )
+            );
+        // Card CROSS-UNIT-OBLIGATION-CARRY: shown only when held, so every
+        // other environment formats as before.
+        if !self.cross_unit_import_obligations.is_empty() {
+            formatter.field(
+                "cross_unit_import_obligations",
+                &self.cross_unit_import_obligations,
+            );
+        }
+        formatter
             .field("link_resolution_sha256", &self.link_resolution_sha256)
             .field("source_assumptions", &self.source_assumptions)
             .field("inclusion_evidence", &self.inclusion_evidence)
@@ -1027,6 +1054,12 @@ impl ResourceContracts {
                 tables["contract_dependency"] =
                     serde_json::to_value(dependencies).map_err(|error| error.to_string())?;
             }
+            // Card CROSS-UNIT-OBLIGATION-CARRY: likewise an import's residual
+            // obligations.
+            if let Some(obligations) = self.cross_unit_import_obligations.get(name) {
+                tables["cross_unit_import_obligations"] =
+                    serde_json::to_value(obligations).map_err(|error| error.to_string())?;
+            }
             entries.insert(name.clone(), tables);
         }
         let value = serde_json::json!({
@@ -1049,6 +1082,7 @@ impl ResourceContracts {
         self.functions.contains_key(name)
             || self.inferred_imports.contains_key(name)
             || self.cross_unit_import_identities.contains_key(name)
+            || self.cross_unit_import_obligations.contains_key(name)
             || self.pending_review.contains_key(name)
             || self.revision.contains_key(name)
             || self.pin_mismatch.contains_key(name)
@@ -1078,6 +1112,7 @@ impl ResourceContracts {
                 .collect(),
             inferred_imports: BTreeMap::new(),
             cross_unit_import_identities: BTreeMap::new(),
+            cross_unit_import_obligations: BTreeMap::new(),
             link_resolution_sha256: None,
             source_assumptions: BTreeMap::new(),
             inclusion_evidence: BTreeMap::new(),
@@ -1306,6 +1341,41 @@ impl ResourceContracts {
         &self.cross_unit_import_identities
     }
 
+    /// Card **CROSS-UNIT-OBLIGATION-CARRY** (rule 4c, amended): install the
+    /// residual obligations of the cross-unit imports; an empty set is not
+    /// held. Like the other import setters this conveys no authority: the
+    /// certificate check compares the table with the replayed homes.
+    pub fn set_cross_unit_import_obligations(
+        &mut self,
+        obligations: BTreeMap<String, BTreeSet<CrossUnitObligation>>,
+    ) {
+        self.cross_unit_import_obligations = obligations
+            .into_iter()
+            .filter(|(_, held)| !held.is_empty())
+            .collect();
+    }
+
+    #[must_use]
+    pub fn cross_unit_import_obligations(
+        &self,
+    ) -> &BTreeMap<String, BTreeSet<CrossUnitObligation>> {
+        self.lookups.whole("cross_unit_import_obligations");
+        &self.cross_unit_import_obligations
+    }
+
+    /// Card CROSS-UNIT-OBLIGATION-CARRY: every held import obligation, for
+    /// the carriage into a caller's unit frame. Each name is recorded as a
+    /// found named read, not a whole-map read, so an environment holding
+    /// none records nothing and a recorded name's restricted digest covers
+    /// its obligations.
+    #[must_use]
+    pub fn carried_import_obligations(&self) -> Vec<(&String, &BTreeSet<CrossUnitObligation>)> {
+        self.cross_unit_import_obligations
+            .iter()
+            .inspect(|(name, _)| self.lookups.name(name, true))
+            .collect()
+    }
+
     pub fn set_link_resolution_sha256(&mut self, digest: Option<String>) {
         self.link_resolution_sha256 = digest;
     }
@@ -1336,6 +1406,7 @@ impl ResourceContracts {
         self.inferred_imports = from.inferred_imports.clone();
         self.lifetime_imports = from.lifetime_imports.clone();
         self.cross_unit_import_identities = from.cross_unit_import_identities.clone();
+        self.cross_unit_import_obligations = from.cross_unit_import_obligations.clone();
         self.link_resolution_sha256 = from.link_resolution_sha256.clone();
     }
 

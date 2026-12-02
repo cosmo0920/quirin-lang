@@ -256,6 +256,28 @@ which is not a second authority.
     rule 40 refuses every two-configuration core home, and `tail_file.c`'s
     census is incomplete). `QCore.CrossUnitElementRelease`;
     [report](../reports/archive/language-and-tooling/leri-cross-unit-elements-released/README.md).
+    Card CROSS-UNIT-OBLIGATION-CARRY (amended in place; before it, card
+    ARM-OBLIGATIONS withheld such a home): a `Safe` home row resting on
+    rule-package premises crosses with them. The export carries the row's
+    named premises; a row with an open obligation is not `Safe` and still
+    does not cross. The caller's environment holds them per import
+    (`cross_unit_import_obligations`, restricted with the import to the held
+    homes, and named per home in the run's import assumption). The
+    certificate check compares them exactly with the replayed home row's
+    premises, so a dropped, added or changed premise refuses the import as a
+    changed contract or identity does, and a stale home, a different link
+    identity or a home no longer `Safe` refuses it as before. Every unit
+    analysis carries them into its frame attributed to the imported name
+    (card ARM-OBLIGATIONS-UNIT-GRAIN's declaration grain), so each caller row
+    whose derivation reaches the import lists them among its assumptions;
+    a premise is carried, never replayed in the caller's context. One hop
+    only: a home whose own environment holds an import obligation is
+    refused as a dependence on another imported summary. The review's
+    acceptance case 3 (`ctr_span_set_attribute_array`) still does not
+    cross: its home row carries no obligation, but its summary is rule 12s's
+    relational disposition, for which no import channel exists.
+    `QCore.CrossUnitObligationCarry`;
+    [report](../reports/cross-unit-obligation-carry/README.md).
 
 <a id="constraint-5"></a>
 

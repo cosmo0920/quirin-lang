@@ -1,0 +1,13 @@
+{
+ "imported_count": 0,
+ "premised_safe_by_premise": {
+  "11r:effective-type: a non-character integer or enumeration store through another out formal does not modify a pointer out slot (C11 6.5p7)": 2,
+  "37:asserted_allocation": 41,
+  "38k:mes_caller_slot: forall (#o: obj) { (#mes_holds(#mes_place,#o) => !#mes_owed(#o)) }": 11,
+  "90:static-call-sites-closed": 12,
+  "94:bit-count-entry-nonzero:find_lsb_set_non_zero64:0": 1,
+  "94:bit-count-entry-nonzero:find_lsb_set_non_zero:0": 1
+ },
+ "premised_safe_rows": 65,
+ "requested": {}
+}

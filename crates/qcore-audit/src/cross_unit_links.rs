@@ -133,6 +133,8 @@ impl LinkMap {
         let mut imports = BTreeMap::<String, ResourceFunctionContract>::new();
         let mut lifetimes = BTreeMap::new();
         let mut identities = BTreeMap::<String, CrossUnitImportIdentity>::new();
+        // Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended).
+        let mut obligations = BTreeMap::new();
         let mut homes = Vec::new();
         for (name, claimed_unit) in &self.homes {
             let Some(candidates) = by_name.get(name) else {
@@ -151,6 +153,7 @@ impl LinkMap {
                     imports.insert(name.clone(), candidate.contract.clone());
                 }
                 identities.insert(name.clone(), candidate.home.import_identity());
+                obligations.insert(name.clone(), candidate.obligations.clone());
                 homes.push(candidate.home.clone());
             }
         }
@@ -158,6 +161,7 @@ impl LinkMap {
         environment.set_inferred_imports(imports);
         environment.set_lifetime_imports(lifetimes);
         environment.set_cross_unit_import_identities(identities);
+        environment.set_cross_unit_import_obligations(obligations);
         (environment, homes)
     }
 }

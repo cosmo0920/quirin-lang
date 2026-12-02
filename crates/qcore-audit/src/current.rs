@@ -483,6 +483,25 @@ impl CurrentAudit {
                 "home_environment_sha256": home.environment_sha256,
             })).collect::<Vec<_>>(),
         });
+        self.note_residual_obligations();
+    }
+
+    /// Card **CROSS-UNIT-OBLIGATION-CARRY** (rule 4c, amended): name each
+    /// imported home's residual premises in the run's import assumption; a
+    /// home without any is listed as before.
+    fn note_residual_obligations(&mut self) {
+        let held = self.contracts.cross_unit_import_obligations().clone();
+        if let Some(imported) =
+            self.assumptions["cross_unit_link_resolution"]["imported"].as_array_mut()
+        {
+            for entry in imported {
+                if let Some(obligations) =
+                    entry["function"].as_str().and_then(|name| held.get(name))
+                {
+                    entry["residual_obligations"] = json!(obligations);
+                }
+            }
+        }
     }
 
     /// Card **LINK-STANDING** (rule 40): install the homes of a derived
@@ -527,6 +546,7 @@ impl CurrentAudit {
                 "link_record": standing.record(&home.function),
             })).collect::<Vec<_>>(),
         });
+        self.note_residual_obligations();
         let crate::cross_unit_links::Derived { standing, .. } = derived;
         self.link_standing = Some(std::sync::Arc::new(standing));
     }

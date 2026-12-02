@@ -25,6 +25,10 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+// Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended).
+#[path = "cross_unit_summary/obligation_carry.rs"]
+mod obligation_carry;
+
 fn clang_available() -> bool {
     qcore_c_gateway::clang_command().is_ok()
 }
@@ -63,7 +67,7 @@ fn unrelated_abi_withdrawal_preserves_replayed_import() {
     )]));
     environment.set_link_resolution_sha256(Some(digest));
     let caller = prepare_translation_unit(&C11TranslationUnit {
-        source: "void *k_alloc(unsigned long size); void callee(void); void caller(void) { callee(); return; }\n",
+        source: "void *k_alloc(__SIZE_TYPE__ size); void callee(void); void caller(void) { callee(); return; }\n",
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
         ..Default::default()
     });

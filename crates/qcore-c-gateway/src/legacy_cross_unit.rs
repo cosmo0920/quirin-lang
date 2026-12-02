@@ -23,11 +23,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use qcore_schemas::contract::{
-    CrossUnitImportIdentity, ResourceContracts, ResourceFunctionContract,
+    CrossUnitImportIdentity, CrossUnitObligation, ResourceContracts, ResourceFunctionContract,
 };
 
 use super::{
-    AnalysisStatus, CCompilerDialect, LegacyCertificateInputIdentity, LegacyCertificateRequest,
+    CCompilerDialect, LegacyCertificateInputIdentity, LegacyCertificateRequest,
     LegacyCertificateScopeEvidence, LegacyFunctionScope, PreparedTranslationUnit,
     build_certificate_scope_from_evidence, callee_scope, function_names,
     tokenize_with_conditionals,
@@ -55,6 +55,9 @@ pub struct CrossUnitExport {
     pub home: CrossUnitHomeEvidence,
     pub contract: ResourceFunctionContract,
     pub lifetime: Option<qcore_schemas::loop_lifetime::InferredLifetimeSummary>,
+    /// Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended): the home row's
+    /// residual rule-package premises, which the import carries.
+    pub obligations: BTreeSet<CrossUnitObligation>,
 }
 
 impl CrossUnitHomeEvidence {
@@ -86,6 +89,7 @@ pub fn export_homes(
         || !environment.inferred_imports().is_empty()
         || !environment.lifetime_imports().is_empty()
         || !environment.cross_unit_import_identities().is_empty()
+        || !environment.cross_unit_import_obligations().is_empty()
         || !sha256_spelling(link_resolution_sha256)
     {
         return Err(
@@ -132,21 +136,21 @@ pub fn export_homes(
             || !names.contains(name)
             || callee_scope::has_internal_linkage(&tokens, name)
             || linkage_sensitive_declaration(&tokens, name)
-            || !result
-                .summary
-                .functions
-                .get(name)
-                // Card ARM-OBLIGATIONS: a summary resting on a rule
-                // package's obligation is not exported: an imported contract
-                // carries no premise, so the caller's row would shed it.
-                .is_some_and(|row| {
-                    row.status == AnalysisStatus::Safe
-                        && row.diagnostics.is_empty()
-                        && row.rule_obligations.is_empty()
-                })
         {
             continue;
         }
+        // Card ARM-OBLIGATIONS withheld a summary resting on a rule
+        // package's obligation. Card CROSS-UNIT-OBLIGATION-CARRY: a `Safe`
+        // row's named premises cross with it, in the import's slot; a row
+        // with an open obligation is not `Safe` and still does not cross.
+        let Some(obligations) = result
+            .summary
+            .functions
+            .get(name)
+            .and_then(crate::cross_unit_carry::residual)
+        else {
+            continue;
+        };
         exports.push(CrossUnitExport {
             home: CrossUnitHomeEvidence {
                 function: name.clone(),
@@ -171,6 +175,7 @@ pub fn export_homes(
                 })
             },
             contract: record.contract,
+            obligations,
         });
     }
     Ok(exports)
@@ -479,6 +484,15 @@ fn restrict_environment(
         .map(|(name, identity)| (name.clone(), identity.clone()))
         .collect();
     environment.set_cross_unit_import_identities(identities);
+    // Card CROSS-UNIT-OBLIGATION-CARRY: an import's residual obligations
+    // travel with it and leave with it.
+    let obligations = environment
+        .cross_unit_import_obligations()
+        .iter()
+        .filter(|(name, _)| held.contains(name.as_str()))
+        .map(|(name, held)| (name.clone(), held.clone()))
+        .collect();
+    environment.set_cross_unit_import_obligations(obligations);
     environment
 }
 
@@ -621,6 +635,7 @@ pub(super) fn check_imports(
         && contracts.inferred_imports().is_empty()
         && contracts.lifetime_imports().is_empty()
         && contracts.cross_unit_import_identities().is_empty()
+        && contracts.cross_unit_import_obligations().is_empty()
     {
         return Ok(());
     }
@@ -637,6 +652,7 @@ pub(super) fn check_imports(
     let mut validated = BTreeMap::<String, ResourceFunctionContract>::new();
     let mut validated_lifetimes = BTreeMap::new();
     let mut validated_identities = BTreeMap::<String, CrossUnitImportIdentity>::new();
+    let mut validated_obligations = BTreeMap::<String, BTreeSet<CrossUnitObligation>>::new();
     for home in homes {
         if !sha256_spelling(&home.link_resolution_sha256) {
             return Err(format!(
@@ -666,6 +682,7 @@ pub(super) fn check_imports(
             || !home.environment.inferred_imports().is_empty()
             || !home.environment.lifetime_imports().is_empty()
             || !home.environment.cross_unit_import_identities().is_empty()
+            || !home.environment.cross_unit_import_obligations().is_empty()
         {
             return Err(format!(
                 "cross-unit `{}` home depends on another imported summary",
@@ -742,9 +759,13 @@ pub(super) fn check_imports(
                     home.function
                 ));
             }
-            Some(Replayed::Valid { record, removals }) => (record, removals),
+            Some(Replayed::Valid {
+                record,
+                removals,
+                obligations,
+            }) => (record, removals, obligations),
         };
-        let (record, removals) = record;
+        let (record, removals, obligations) = record;
         if validated.contains_key(&home.function)
             || validated_lifetimes.contains_key(&home.function)
         {
@@ -777,6 +798,7 @@ pub(super) fn check_imports(
             );
         }
         validated_identities.insert(home.function.clone(), home.import_identity());
+        validated_obligations.insert(home.function.clone(), obligations.clone());
     }
     if &validated_lifetimes != contracts.lifetime_imports() {
         return Err("cross-unit imported lifetime effects differ from replayed homes".into());
@@ -786,6 +808,15 @@ pub(super) fn check_imports(
     }
     if &validated_identities != contracts.cross_unit_import_identities() {
         return Err("cross-unit imported home identities differ from replayed homes".into());
+    }
+    // Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended): the slot holds
+    // exactly the replayed homes' residual premises; a dropped, added or
+    // changed premise refuses the import.
+    if !crate::cross_unit_carry::agrees(
+        contracts.cross_unit_import_obligations(),
+        &validated_obligations,
+    ) {
+        return Err("cross-unit imported obligations differ from replayed homes".into());
     }
     Ok(())
 }
@@ -801,6 +832,8 @@ enum Replayed {
     Valid {
         record: Box<qcore_schemas::contract::ResourceSummaryRecord>,
         removals: RemovalTrace,
+        /// Card CROSS-UNIT-OBLIGATION-CARRY: the row's residual premises.
+        obligations: BTreeSet<CrossUnitObligation>,
     },
 }
 
@@ -872,15 +905,14 @@ fn replayed(
             let functions = names
                 .iter()
                 .map(|name| {
-                    let reading = match result.summary.functions.get(name) {
+                    let reading = match result.summary.functions.get(name).map(|row| {
+                        // Card CROSS-UNIT-OBLIGATION-CARRY: `None` for a row
+                        // not `Safe`, with a diagnostic or an open obligation.
+                        (row, crate::cross_unit_carry::residual(row))
+                    }) {
                         None => Replayed::NoRow,
-                        Some(row)
-                            if row.status != AnalysisStatus::Safe
-                                || !row.diagnostics.is_empty() =>
-                        {
-                            Replayed::NotSafe
-                        }
-                        Some(row) => {
+                        Some((_, None)) => Replayed::NotSafe,
+                        Some((row, Some(obligations))) => {
                             match result
                                 .summaries
                                 .iter()
@@ -898,6 +930,7 @@ fn replayed(
                                     Replayed::EffectsDiffer
                                 }
                                 Some(record) => Replayed::Valid {
+                                    obligations,
                                     removals: if record.lifetime_removals.is_empty() {
                                         RemovalTrace::Agrees
                                     } else {
