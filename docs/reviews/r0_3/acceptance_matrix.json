@@ -15588,17 +15588,10 @@
    "recorded_by": "CROSS-UNIT-OBLIGATION-CARRY"
   },
   {
-   "id": "APPEND-REGION-MEMORY",
-   "title": "The whole-append region readers materialise up to 2^20 full paths (13-14 GB resident)",
-   "why": "Registered by CI-WHOLE-APPEND-MEMORY (integrate/r118). `RegionSummary::span` (crates/qcore-c-gateway/src/typed_source_region.rs) pushes every chain of a span into a `Vec<SpanPath>`, each with its own copy of the whole operation list, up to the readers' `SPAN_LIMIT = 1 << 20`; `whole_entry_rows`, `whole_write_rows` and `whole_finish_rows` (tests/unit/ledger_append_region.rs) then fold them to a handful of rows, so the whole-append tests peak at 13.0 and 14.1 GB. Discharge: a streaming span walk (a visitor over the same depth-first enumeration, same renaming, same limit and refusal text) that the readers fold as they go, with `span`/`expand` kept for callers that want the vector and a row-for-row equivalence test; then remove the WHOLE_APPEND guard and the `EXCLUSIVE` entry. No verdict or Lean definition changes. USER DECISION 2026-12-02: launch after integrate/r118.",
-   "source": "docs/reports/ci-whole-append-memory/README.md",
-   "recorded_by": "CI-WHOLE-APPEND-MEMORY"
-  },
-  {
    "id": "PINNED-PRODUCTION-TEST-GROUP",
    "title": "Tests that run pinned production text share the gateway library's parallel unit test binary",
-   "why": "Registered by CI-WHOLE-APPEND-MEMORY (integrate/r118). USER DECISION 2026-12-02 (\"the testing group should be divided like e2e testing group\"; \"register the split\"). The tests that analyse pinned Fluent Bit 046accf6 text (the whole append, set_limits/protect, the loop sites, the ledger route's pinned readings) are the gateway library binary's slowest and heaviest units and run in its parallel phase. Discharge: a separate test group, beside the e2e contract crate or as a feature-gated target, run as its own CI step with its own timeout-minutes, its cost measured after APPEND-REGION-MEMORY. They reach gateway-internal APIs through the library's #[path] unit tests, so the split must expose the region import and readers or keep them crate-internal behind a feature; no test may be dropped from the landing gate.",
-   "source": "docs/reports/ci-whole-append-memory/README.md",
+   "why": "Registered by CI-WHOLE-APPEND-MEMORY (integrate/r118). USER DECISION 2026-12-02 (\"the testing group should be divided like e2e testing group\"; \"register the split\"). The tests that analyse pinned Fluent Bit 046accf6 text (the whole append, set_limits/protect, the loop sites, the ledger route's pinned readings) are the gateway library binary's slowest and heaviest units and run in its parallel phase. Discharge: a separate test group, beside the e2e contract crate or as a feature-gated target, run as its own CI step with its own timeout-minutes, its cost measured after APPEND-REGION-MEMORY. They reach gateway-internal APIs through the library's #[path] unit tests, so the split must expose the region import and readers or keep them crate-internal behind a feature; no test may be dropped from the landing gate. Measured by APPEND-REGION-MEMORY (debug test binary, each test alone): the seven pre-existing append_region tests peak at 0.03-0.37 GiB and take 0.0-59.6 s (the mutated whole append 59.6 s, the row-for-row whole append 27.9 s, the node budget 26.3 s); all eight (with the new visitor equivalence test) at --test-threads=4 peak at 0.90 GiB in 60.7 s. Memory no longer motivates the split; wall time still does.",
+   "source": "docs/reports/ci-whole-append-memory/README.md, docs/reports/append-region-memory/README.md",
    "recorded_by": "CI-WHOLE-APPEND-MEMORY"
   }
  ],
