@@ -15427,13 +15427,6 @@
    "recorded_by": "OTEL-PROTO-PHASE-B1"
   },
   {
-   "id": "OUT-SLOT-REWRITE-AFTER-OWN-TEST",
-   "title": "A body that writes its out slot, tests it with a scalar and re-stores it has no summary",
-   "why": "rdkafka_subscription.c rd_kafka_assignment and rd_kafka_subscription store the moved member into *partitions/*topics, then `if (!*partitions && !err) *partitions = rd_kafka_topic_partition_list_new(0);`. Rule 74l refuses the second store (owned result of resource API rd_kafka_topic_partition_list_new stored through *partitions without an out-parameter contract): no summary reads a slot the body itself first wrote, then tested together with a scalar, then re-stored. Measured at base 431700364 on the opt-in current route (docs/reports/out-slot-call-write-fresh-object/evidence/named-rows-base.txt). DISCHARGE: decide whether a slot the body writes on every path and re-stores only where it reads null may publish a W4 Out summary (the re-store owning the fresh list, the first store the moved member), with fixtures and Lean parity, or keep the refusal.",
-   "source": "docs/reports/out-slot-call-write-fresh-object/README.md",
-   "recorded_by": "OUT-SLOT-CALL-WRITE-FRESH-OBJECT"
-  },
-  {
    "id": "OTEL-NULL-SHORT-CIRCUIT-FORMAL",
    "title": "cmetrics clone_array and clone_kvlist dereference their formal inside a short-circuit the null walk cannot decide",
    "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING: cmt_decode_opentelemetry.c clone_array and clone_kvlist read source->n_values inside the loop condition result == CMT_DECODE_OPENTELEMETRY_SUCCESS && index < source->n_values. result is assigned the constant just before the loop, but the walk reads no integer constant, so a path that skips the dereference stays and quant null-deref #source is not inferred: the formal stays a candidate although the element reads below the count now resolve (two of the audit's seventeen rows). Options: a first-iteration (peeled) reading of a loop whose condition's prefix a constant assignment decides, or an integer-constant fact for locals, either gated so no other row moves without attribution. DISCHARGE: the two rows decided, with their callers predicted, or the reading refused with a reason.",
