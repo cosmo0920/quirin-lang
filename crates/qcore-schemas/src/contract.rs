@@ -803,6 +803,31 @@ pub struct CrossUnitObligation {
     pub name: String,
 }
 
+/// Card **CROSS-UNIT-RELATIONAL-IMPORT** (rule 4c, amended): the standing of
+/// one declaration an imported relational disposition rests on, as an
+/// environment holds it: its ordinary contract and its declared return-code
+/// disposition (either may be absent).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrossUnitBaseStanding {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contract: Option<ResourceFunctionContract>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relational: Option<crate::relational_post::RelationalContract>,
+}
+
+/// Card **CROSS-UNIT-RELATIONAL-IMPORT** (rule 4c, amended): a home's
+/// validated relational disposition (rule 11r's exit-specific route or rule
+/// 12s's forwarding route) imported into a caller unit, with the standing,
+/// in the home's environment, of every declaration its home row calls (for
+/// a forwarding home, the base declaration it forwards). The certificate
+/// check replays the home and compares the whole record; a caller whose
+/// environment holds any base differently withdraws it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrossUnitRelationalImport {
+    pub contract: crate::relational_post::RelationalContract,
+    pub bases: BTreeMap<String, CrossUnitBaseStanding>,
+}
+
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceContracts {
     /// Card MEASURE-LOOKUP-RECORD-REUSE: the lookup recorder attached to this
@@ -827,6 +852,12 @@ pub struct ResourceContracts {
     /// when empty, so every environment without one serializes as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     cross_unit_import_obligations: BTreeMap<String, BTreeSet<CrossUnitObligation>>,
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT: the relational dispositions of
+    /// imported homes whose summary is one, keyed like the imports and
+    /// disjoint from `inferred_imports`. Omitted when empty, so every
+    /// environment without one serializes as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    cross_unit_relational_imports: BTreeMap<String, CrossUnitRelationalImport>,
     /// SHA-256 of the caller-supplied linked-program resolution table. This
     /// is a named assumption, bound into audit trust-context identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -962,6 +993,13 @@ impl std::fmt::Debug for ResourceContracts {
                 &self.cross_unit_import_obligations,
             );
         }
+        // Card CROSS-UNIT-RELATIONAL-IMPORT: likewise.
+        if !self.cross_unit_relational_imports.is_empty() {
+            formatter.field(
+                "cross_unit_relational_imports",
+                &self.cross_unit_relational_imports,
+            );
+        }
         formatter
             .field("link_resolution_sha256", &self.link_resolution_sha256)
             .field("source_assumptions", &self.source_assumptions)
@@ -1060,6 +1098,12 @@ impl ResourceContracts {
                 tables["cross_unit_import_obligations"] =
                     serde_json::to_value(obligations).map_err(|error| error.to_string())?;
             }
+            // Card CROSS-UNIT-RELATIONAL-IMPORT: likewise an imported
+            // relational disposition.
+            if let Some(import) = self.cross_unit_relational_imports.get(name) {
+                tables["cross_unit_relational_imports"] =
+                    serde_json::to_value(import).map_err(|error| error.to_string())?;
+            }
             entries.insert(name.clone(), tables);
         }
         let value = serde_json::json!({
@@ -1083,6 +1127,7 @@ impl ResourceContracts {
             || self.inferred_imports.contains_key(name)
             || self.cross_unit_import_identities.contains_key(name)
             || self.cross_unit_import_obligations.contains_key(name)
+            || self.cross_unit_relational_imports.contains_key(name)
             || self.pending_review.contains_key(name)
             || self.revision.contains_key(name)
             || self.pin_mismatch.contains_key(name)
@@ -1113,6 +1158,7 @@ impl ResourceContracts {
             inferred_imports: BTreeMap::new(),
             cross_unit_import_identities: BTreeMap::new(),
             cross_unit_import_obligations: BTreeMap::new(),
+            cross_unit_relational_imports: BTreeMap::new(),
             link_resolution_sha256: None,
             source_assumptions: BTreeMap::new(),
             inclusion_evidence: BTreeMap::new(),
@@ -1376,6 +1422,51 @@ impl ResourceContracts {
             .collect()
     }
 
+    /// Card **CROSS-UNIT-RELATIONAL-IMPORT** (rule 4c, amended): install
+    /// the imported relational dispositions. Like the other import setters
+    /// this conveys no authority: the certificate check replays every home
+    /// and compares the table whole.
+    pub fn set_cross_unit_relational_imports(
+        &mut self,
+        imports: BTreeMap<String, CrossUnitRelationalImport>,
+    ) {
+        self.cross_unit_relational_imports = imports;
+    }
+
+    #[must_use]
+    pub fn cross_unit_relational_imports(&self) -> &BTreeMap<String, CrossUnitRelationalImport> {
+        self.lookups.whole("cross_unit_relational_imports");
+        &self.cross_unit_relational_imports
+    }
+
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT: every held relational import, for
+    /// installing it in a caller's analysis. Each name is recorded as a found
+    /// named read, not a whole-map read, so an environment holding none
+    /// records nothing (as `carried_import_obligations`).
+    #[must_use]
+    pub fn held_relational_imports(&self) -> Vec<(&String, &CrossUnitRelationalImport)> {
+        self.cross_unit_relational_imports
+            .iter()
+            .inspect(|(name, _)| self.lookups.name(name, true))
+            .collect()
+    }
+
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT: the standing of `name` here, read
+    /// from the declared tables alone (never an import), recorded as a named
+    /// read.
+    #[must_use]
+    pub fn base_standing(&self, name: &str) -> CrossUnitBaseStanding {
+        let standing = CrossUnitBaseStanding {
+            contract: self.functions.get(name).cloned(),
+            relational: self.relational.get(name).cloned(),
+        };
+        self.lookups.name(
+            name,
+            standing.contract.is_some() || standing.relational.is_some(),
+        );
+        standing
+    }
+
     pub fn set_link_resolution_sha256(&mut self, digest: Option<String>) {
         self.link_resolution_sha256 = digest;
     }
@@ -1407,6 +1498,7 @@ impl ResourceContracts {
         self.lifetime_imports = from.lifetime_imports.clone();
         self.cross_unit_import_identities = from.cross_unit_import_identities.clone();
         self.cross_unit_import_obligations = from.cross_unit_import_obligations.clone();
+        self.cross_unit_relational_imports = from.cross_unit_relational_imports.clone();
         self.link_resolution_sha256 = from.link_resolution_sha256.clone();
     }
 

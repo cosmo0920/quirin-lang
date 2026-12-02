@@ -273,11 +273,47 @@ which is not a second authority.
     a premise is carried, never replayed in the caller's context. One hop
     only: a home whose own environment holds an import obligation is
     refused as a dependence on another imported summary. The review's
-    acceptance case 3 (`ctr_span_set_attribute_array`) still does not
-    cross: its home row carries no obligation, but its summary is rule 12s's
-    relational disposition, for which no import channel exists.
+    acceptance case 3 (`ctr_span_set_attribute_array`) did not cross under
+    this card alone: its home row carries no obligation, but its summary is
+    rule 12s's relational disposition, which the next card imports.
     `QCore.CrossUnitObligationCarry`;
     [report](../reports/cross-unit-obligation-carry/README.md).
+    Card CROSS-UNIT-RELATIONAL-IMPORT (amended in place; before it, a home
+    whose summary is a relational disposition had nothing to export): a
+    home whose `Safe`, clean row has no W4 record but a disposition its own
+    derivation inferred and validated (rule 11r's exit-specific route, rule
+    12s's forwarding route; never a declared or withdrawn one) crosses one
+    import with it. The export carries every class with its entry
+    requirements, the standing in the home's environment (ordinary contract
+    and declared disposition) of every declaration its row calls, so the
+    base declaration a forwarding home forwards
+    (`ctr_attributes_set_array`), and its premises in this rule's
+    obligation slot: the row's, and the premises the home unit's frame
+    attributed to the name (rule 11r(7)'s `effective-type:`); a name
+    carrying an open obligation is not exported. The caller's environment
+    holds it in its own table (`cross_unit_relational_imports`, restricted
+    with the held homes and disjoint from the W4 imports); the caller's
+    analysis installs it as an in-force disposition under its own name,
+    unless the caller declares the name, so every disposition reader (rule
+    11r's tested reading, rule 12s's forwarding) reads the home's classes
+    verbatim and no entry requirement is widened. Certificate issue and the
+    certificate check replay the home and compare the whole record and the
+    premises with the replay. The import is refused, in this order
+    (`cross_unit_relational::decide`), on a different link identity, a
+    stale home, a home whose environment holds any import (one hop), a
+    caller declaration of the name, a record that differs from the replay
+    (or a replay that no longer infers it: a refuted, non-`Safe` or premised
+    open home), a caller refutation table that is not the home's, a refuted
+    home body or base (rule 10g), a base the caller holds differently, or a
+    premise neither replayed nor carried. A link map's home with a declared
+    contract or disposition in force is not selected. The run's import
+    assumption names a relational import's class count and bases. No
+    measured link map names such a home (the eight-home map's homes have no
+    definition in the system route's units); the fixtures' three-variant
+    comparison (acceptance case 3, an exit-specific helper and a premised
+    out-slot helper) is the evidence: the cross-unit caller decides exactly
+    as the local one. `QCore.CrossUnitRelationalImport`;
+    [report](../reports/cross-unit-relational-import/README.md).
 
 <a id="constraint-5"></a>
 

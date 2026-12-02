@@ -3446,7 +3446,6 @@ pub(crate) struct PartialTranslationUnitAnalysis {
     pub(crate) summaries: Vec<ResourceSummaryRecord>,
     /// Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c): the relational
     /// dispositions this unit's derivation inferred and validated.
-    #[allow(dead_code)] // probe: read by the census; the export reads it next
     pub(crate) relational: crate::cross_unit_relational::Inferred,
 }
 
@@ -3538,6 +3537,10 @@ fn analyze_translation_unit_under_holds(
     typed_context: (CCompilerDialect, Option<&LegacyCertificateRequest>),
 ) -> Result<PartialTranslationUnitAnalysis, LegacyCError> {
     let (dialect, request) = typed_context;
+    // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): every held
+    // relational import in force under its own name (a declaration wins).
+    let imported_relational = crate::cross_unit_relational::in_force(contracts);
+    let contracts = imported_relational.as_ref().unwrap_or(contracts);
     // Card ARM-OBLIGATIONS: every rule package admission this analysis uses
     // carries its obligations here, and every row below carries them.
     let obligations = crate::arm_obligations::Frame::open();

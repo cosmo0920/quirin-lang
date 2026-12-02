@@ -164,13 +164,14 @@ fn the_pilot_chain_direct_and_local_variants_agree() {
 }
 
 /// Acceptance case 3, cross-unit variant: the wrapper's home row is `Safe`
-/// and carries no rule-package obligation, but its summary is the
+/// and carries no rule-package obligation, and its summary is the
 /// forwarding route's relational disposition (rule 12s), which W4 records
-/// do not hold, so there is nothing to export and the caller's call stays
-/// uncontracted. Obligation carriage does not change this: the refusal is
-/// the missing relational import channel, not an obligation.
+/// do not hold. Before card CROSS-UNIT-RELATIONAL-IMPORT there was nothing
+/// to export; now the export is that disposition, carrying no premise
+/// (`relational_import.rs` decides the caller under it). Without the import
+/// in its environment the caller's call stays uncontracted.
 #[test]
-fn the_pilot_chain_cross_unit_variant_has_no_export() {
+fn the_pilot_chain_cross_unit_variant_exports_its_disposition() {
     if qcore_c_gateway::clang_command().is_err() {
         return;
     }
@@ -197,7 +198,10 @@ fn the_pilot_chain_cross_unit_variant_has_no_export() {
         &"a".repeat(64),
     )
     .expect("home export");
-    assert!(exports.is_empty());
+    let [export] = exports.as_slice() else {
+        panic!("one export expected: {exports:?}");
+    };
+    assert!(export.relational.is_some() && export.obligations.is_empty());
     let caller = unit(&format!(
         "{PRELUDE}{WRAPPER_PROTOTYPE}{}",
         caller("ctr_span_set_attribute_array(span, key, array)", true)

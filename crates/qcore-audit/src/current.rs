@@ -491,6 +491,10 @@ impl CurrentAudit {
     /// home without any is listed as before.
     fn note_residual_obligations(&mut self) {
         let held = self.contracts.cross_unit_import_obligations().clone();
+        // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): a home
+        // imported as a relational disposition is named with its class count
+        // and the bases it rests on; every other home is listed as before.
+        let relational = self.contracts.cross_unit_relational_imports().clone();
         if let Some(imported) =
             self.assumptions["cross_unit_link_resolution"]["imported"].as_array_mut()
         {
@@ -499,6 +503,15 @@ impl CurrentAudit {
                     entry["function"].as_str().and_then(|name| held.get(name))
                 {
                     entry["residual_obligations"] = json!(obligations);
+                }
+                if let Some(import) = entry["function"]
+                    .as_str()
+                    .and_then(|name| relational.get(name))
+                {
+                    entry["relational_disposition"] = json!({
+                        "classes": import.contract.classes.len(),
+                        "bases": import.bases.keys().collect::<Vec<_>>(),
+                    });
                 }
             }
         }
