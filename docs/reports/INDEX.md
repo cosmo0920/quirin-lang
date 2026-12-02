@@ -1004,6 +1004,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [out-slot-member-then-fresh](out-slot-member-then-fresh/README.md) | OUT-SLOT-MEMBER-THEN-FRESH: an owned member, its move-out, and a slot delivered or left unwritten |
 
+| [out-slot-rewrite-after-own-test](out-slot-rewrite-after-own-test/README.md) | OUT-SLOT-REWRITE-AFTER-OWN-TEST: a slot written, tested with a scalar, then re-stored |
+
 | [outer-contract](archive/contracts-and-premises/outer-contract/README.md) | OUTER-CONTRACT: outer contracts and the runtime projection (stage 1) |
 
 | [outer-contract-design](archive/contracts-and-premises/outer-contract-design/README.md) | OUTER-CONTRACT-DESIGN: code loaded at runtime, stated as an outer contract |
