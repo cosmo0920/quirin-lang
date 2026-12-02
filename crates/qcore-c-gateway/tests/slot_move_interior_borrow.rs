@@ -52,6 +52,10 @@ mod slot_move_forms;
 // into its own slot (rule 12x amended).
 #[path = "slot_move_interior_borrow/slot_pointee_stored_back.rs"]
 mod slot_pointee_stored_back;
+// Card DERIVED-BASE-CAST-READING (rule 12y amended): a borrowed result over
+// a member address.
+#[path = "slot_move_interior_borrow/derived_base_reading.rs"]
+mod derived_base_reading;
 
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;

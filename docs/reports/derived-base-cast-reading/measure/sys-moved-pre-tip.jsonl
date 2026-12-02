@@ -1,0 +1,3 @@
+{"base_leaves": ["18562: derived result of `flb_config_prop_get` from an unmodeled base expression"], "file": "src/flb_output.c", "function": "flb_output_get_property", "move": "Unknown -> Safe", "occurrence": 1, "tip_declarations": ["flb_config_prop_get"], "tip_summaries": []}
+{"base_leaves": ["18562: derived result of `flb_config_prop_get` from an unmodeled base expression"], "file": "src/flb_output.c#2", "function": "flb_output_get_property", "move": "Unknown -> Safe", "occurrence": 1, "tip_declarations": ["flb_config_prop_get"], "tip_summaries": []}
+{"moves": {"Unknown -> Safe": 2}}

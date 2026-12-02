@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "DERIVED-BASE-CAST-READING",
+  "base": "e1b96cd04",
+  "measured_tip": "d39fda58c",
+  "profiles": [],
+  "increment_paragraph": "**DERIVED-BASE-CAST-READING** (user decision 2026-12-01; gateway rule 12y amended, no new rule; Lean `QCore.DerivedBaseReading`; [report](../../reports/derived-base-cast-reading/README.md)). A borrowed derived result's base may be a member address `& P -> m` (then only `.` steps, `P` a place), read as `P` plus an offset: the borrow's parent is `P`'s root and rule 12y's ending rules apply unchanged. Exact and interior results over a member address stay refused, and a cast base for them is left to rule 12h's typed fallback. Measured (Fluent Bit 046accf6, merged base `7d58213a0` → `d39fda58c`): fluent-bit-system `flb_output_get_property` in both units Unknown → Safe (126 → 128 Safe); opt-in current unchanged.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "DERIVED-BASE-CAST-READING",
+      "operation": "retire",
+      "why": "DISCHARGED (DERIVED-BASE-CAST-READING, base e1b96cd04 with C-IDENTITY-SITES-AFTER-UNBALANCED-BODY merged, Fluent Bit 046accf6): census of every `derived result ... from an unmodeled base expression` leaf (opt-in current 6, all call bases, none alone; fluent-bit-system 2, the member address &ins->properties, each alone). Rule 12y amended: a Borrowed result's member-address base & P -> m (then only . steps, P a place) is read as P plus an offset, the borrow's parent P's root, with rule 12y's ending rules; flb_output_get_property (both system units) Unknown -> Safe, opt-in unchanged. Recorded reasons to keep the rest narrower: an exact or interior result over a member address stays refused (&p->first may equal p, so an interior binding would accuse a valid release); a cast base for an exact or interior result is read by the typed statement fallback (rule 12h, Clang's conversion class), not lexically, and no cast base occurs in either census. Lean QCore.DerivedBaseReading.",
+      "source": "docs/reports/derived-base-cast-reading/README.md"
+    }
+  ]
+}

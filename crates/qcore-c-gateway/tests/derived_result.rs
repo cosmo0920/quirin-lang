@@ -557,6 +557,41 @@ fn a_bound_result_over_an_unmodeled_base_expression_is_refused() {
     );
 }
 
+/// Card DERIVED-BASE-CAST-READING (rule 12y amended): an exact or interior
+/// result over a pointer cast of a place is read by the typed statement
+/// fallback (rule 12h), not by the lexical base reader (these vectors held
+/// with that card's reader disabled); a member address is read only for a
+/// borrowed result (`&s->c` may equal `s`), so it keeps the refusal here.
+#[test]
+fn an_exact_or_interior_cast_base_is_typed_and_a_member_address_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    expect(
+        "an interior result over a cast of a borrowed formal",
+        "void w(const void *s) { char *q; q = d_chr((const char *) s, 59); \
+         if (q) { d_len(q); } }",
+        "Safe",
+        &[],
+    );
+    // The base's release still invalidates the result read through the cast.
+    expect(
+        "an exact result over a cast, used after the base's release",
+        "void w(void) { char *b; char *q; b = d_alloc(8); q = d_copy((void *) b, \"x\", 1); \
+         d_free(b); d_len(q); }",
+        "Unsafe",
+        // The same vector as the uncast base's (below).
+        &["unknown_alias:q", "use_after_release"],
+    );
+    expect(
+        "an interior result over a member address",
+        "struct w_s { char c; }; void w(struct w_s *s) { char *q; q = d_chr(&s->c, 59); \
+         if (q) { d_len(q); } }",
+        "Unknown",
+        &["unsupported:derived result of `d_chr` from an unmodeled base expression"],
+    );
+}
+
 // -- A derived pointer is never linked under an aggregate ----------------------
 
 #[test]

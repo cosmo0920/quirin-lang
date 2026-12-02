@@ -1,0 +1,4 @@
+src/flb_output.c flb_output_get_property Unknown -> Safe
+   - 18562 derived result of `flb_config_prop_get` from an unmodeled base expression
+src/flb_output.c#2 flb_output_get_property Unknown -> Safe
+   - 18562 derived result of `flb_config_prop_get` from an unmodeled base expression

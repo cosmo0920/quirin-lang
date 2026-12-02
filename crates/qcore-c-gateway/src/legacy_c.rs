@@ -6507,6 +6507,10 @@ pub(crate) mod chained_assignment;
 #[path = "legacy_token_shapes.rs"]
 mod token_shapes;
 pub(crate) use self::token_shapes::*;
+// Card DERIVED-BASE-CAST-READING (rule 12y amended): a derived result's
+// cast and member-address bases.
+#[path = "legacy_derived_base_reading.rs"]
+mod derived_base_reading;
 
 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the CFG builder: parsed
 // statements compiled to `LegacyCfg` nodes, with each condition's compile

@@ -119,18 +119,25 @@ const ACCEPTING: [(&str, &str); 2] = [
 ];
 
 /// The measured shape of `flb_output_get_property` and
-/// `flb_input_get_property`: the list is a member address, which the
-/// derived-result binding does not read as a base (W43-LIBC-RESULT-ALIAS), so
-/// the row stays Unknown on that refusal rather than on the uncontracted call.
+/// `flb_input_get_property`: the list is a member address. Card
+/// DERIVED-BASE-CAST-READING (rule 12y amended) reads `&ins->properties` as a
+/// sub-object of `*ins`, so the borrowed result is borrowed from `ins` and the
+/// row is Safe; before that card it stayed Unknown on `derived result ... from
+/// an unmodeled base expression`. Without the declaration the call is still
+/// uncontracted.
 #[test]
-fn prop_get_over_a_member_address_is_refused_not_safe() {
+fn prop_get_over_a_member_address_is_borrowed_from_the_object() {
     if !clang_available() {
         return;
     }
     let body = "const char *a(const char *key, struct ins *ins) { return flb_config_prop_get(key, &ins->properties); }";
     let row = row_in(&contracts(true), body, "a");
+    assert!(row.safe(), "{row:?}");
+    assert!(!row.mentions("unmodeled base expression"), "{row:?}");
+    // A variable subscript before the arrow is not a place: still refused.
+    let indexed = "const char *a(const char *key, struct ins **ins, int i) { return flb_config_prop_get(key, &ins[i]->properties); }";
+    let row = row_in(&contracts(true), indexed, "a");
     assert!(!row.safe(), "{row:?}");
-    assert!(row.mentions("unmodeled base expression"), "{row:?}");
     let bare = row_in(&contracts(false), body, "a");
     assert!(bare.mentions("uncontracted"), "{bare:?}");
 }

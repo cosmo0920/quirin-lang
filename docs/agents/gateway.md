@@ -7770,8 +7770,33 @@ own anchor here.
     through a non-null borrow is admitted as a write to its parent (it keeps
     the borrow and ends its siblings); a use after the parent's release that
     the settled-state reports would have accused is refused instead. The
-    base may be spelled through a pointer cast of a place (`cast_place`,
-    for the `Borrowed` extent only; `DERIVED-BASE-CAST-READING`). **Do not**
+    base may be spelled through a pointer cast of a place (`cast_place`).
+    Card DERIVED-BASE-CAST-READING amends this rule
+    (`legacy_derived_base_reading.rs`, one hook in `legacy_classify.rs`): a
+    borrowed result's base may also be a member address `& P -> m` (then
+    only `.` steps, `P` a place), read as `P` plus an offset, like `P + n`:
+    the member is a sub-object of `P`'s object (C11 6.5.2.3p4), so the
+    borrow's parent is `P`'s root, and a store to the member or to any
+    member of that object, a call reaching `P` or the member, `P`'s release
+    and `P`'s rebinding end it as above. Both readings stay `Borrowed`-only:
+    an exact or interior result over a member address stays refused
+    (`&p->first` may equal `p`, C11 6.7.2.1p15, and an interior binding
+    would accuse a valid release), and one over a cast is left to the typed
+    statement fallback (rule 12h), which reads an identity-preserving
+    cast from Clang's conversion class where this lexical reader cannot
+    tell a pointer operand from an integer. A member address whose pointer
+    is not a place (a variable subscript, a dereference, a call) or with a
+    subscript after the last arrow, a cast of anything but a place and
+    arithmetic after a cast keep the refusal (`derived result ... from an
+    unmodeled base expression`); the derived out slot's base (rule 12z) is
+    unchanged. `QCore.DerivedBaseReading`
+    (`the_old_readings_are_unchanged`,
+    `a_member_address_reads_only_for_a_borrow`,
+    `a_member_address_keeps_its_root`, `a_member_store_ends_the_borrow`,
+    `a_cast_is_read_lexically_only_for_a_borrow`,
+    `an_unresolved_base_stays_refused`, `base_reading_vectors_hold`, bound
+    to `BASE_READING_VECTORS`);
+    [report](../reports/derived-base-cast-reading/README.md). **Do not**
     publish a plain interior summary over a borrowed exit, let a borrowed
     result outlive a mutation it did not make, or read an arena result as
     borrowed (the interim `cfl_arena_calloc` reading of C04.3.1 stands).
