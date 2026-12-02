@@ -441,6 +441,7 @@ import QCore.QuantCondition
 import QCore.QuantEffect
 import QCore.QuantIndexBinding
 import QCore.QuantIntegrationBoundaries
+import QCore.QuantLiveNullableOwner
 import QCore.QuantProposition
 import QCore.QuantRegionSource
 import QCore.QuantTheorem

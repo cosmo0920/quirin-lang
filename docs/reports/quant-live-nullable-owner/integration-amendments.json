@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "QUANT-LIVE-NULLABLE-OWNER",
+ "base": "af33ab17f",
+ "measured_tip": "9d6e31fa9",
+ "profiles": [],
+ "increment_paragraph": "**QUANT-LIVE-NULLABLE-OWNER** (ATS2 composable-contracts review 2026-12-01, §3 \"Agreement between properties\"; gateway rule 14q amended in place, language specification §L07.4, contract specification C09.3 and grammar G05d aligned, Lean `QCore.QuantLiveNullableOwner`; [report](../../reports/quant-live-nullable-owner/README.md)). `quant live #B;` is unconditional liveness, which NULL fails, so it is backed on an audit route only by `resource_owned(B, nonnull)`: `check_live_backing` matched any `resource_owned` position and admitted a nullable owner, whose NULL branch owes no live resource under C04.2, while §L07.4 already required non-NULL; it now refuses the route (`quant-live-nullable-owner`), as every other liveness binder (`#result`, the hand-off binder, a handed member path, a `#result` holder) already did. The probe found no route reading the part as a fact (`for_bounds` removes it, the null property reads the existence part, resource v1 refuses the form), so no NULL nullable owner ever became a Safe dereference or liveness claim; the null rows of a nullable-owner fixture (callers passing NULL and a live object, dereferences on every path, the non-NULL branch and the NULL branch) are byte-identical with and without the part. Lean: `backs_iff_admission_entails_liveness` (the gate backs a position iff every actual it admits is live), `a_nullable_owner_is_live_on_the_non_null_branch` (the guarded reading, which the nullable owner already gives) and `vectors`. Census: no provider contract or profile states a bare formal `quant live #B;` or `quant deref #B;`. Measured base `af33ab17f` against tip `9d6e31fa9`: opt-in current route (`--monkey-linked`, 181 units) 1217/2/3578/7 both sides, fluent-bit-system route 120/0/324/4 both sides with the null summary byte-identical; no moved row and no changed leaf on either, exactly the prediction.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "QUANT-LIVE-CUSTODY-READING",
+   "operation": "amend",
+   "text": "AMENDED by QUANT-LIVE-NULLABLE-OWNER (ATS2 review 2026-12-01, §3; rule 14q, Lean QCore.QuantLiveNullableOwner): the part is unconditional liveness, so only resource_owned(B, nonnull) backs it; resource_owned(B, nullable) now refuses the route (quant-live-nullable-owner) because its NULL branch owes no live resource (C04.2). The discharge options above now concern the non-NULL owner only. Size unchanged: 0 corpus declarations.",
+   "source": "docs/reports/quant-live-nullable-owner/README.md"
+  }
+ ]
+}

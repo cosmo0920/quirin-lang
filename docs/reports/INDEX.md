@@ -1090,6 +1090,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [quant-index-checks](archive/contracts-and-premises/quant-index-checks/README.md) | QUANT-INDEX-CHECKS |
 
+| [quant-live-nullable-owner](quant-live-nullable-owner/README.md) | QUANT-LIVE-NULLABLE-OWNER |
+
 | [quant-region-source](archive/contracts-and-premises/quant-region-source/README.md) | QUANT-REGION-SOURCE — the first source path to `RegionOp::QuantOpen` |
 
 | [quiet-emission-streams](archive/language-and-tooling/quiet-emission-streams/README.md) | Quiet emission and composable streams |

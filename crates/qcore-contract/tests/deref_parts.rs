@@ -355,3 +355,50 @@ fn a_liveness_part_passes_only_where_custody_states_it() {
         Ok(Vec::new())
     );
 }
+
+/// Card QUANT-LIVE-NULLABLE-OWNER (ATS2 review §3, "Agreement between
+/// properties"; C09.3, §L07.4, C04.2): `quant live #p;` is unconditional
+/// liveness, which NULL fails. The probe (`ea6962bf3`) pinned the gate as
+/// found admitting `resource_owned(p, nullable)`; under C04.2 its NULL branch
+/// owes no live resource, so that position no longer backs the part and the
+/// route is refused. Vectors: `QCore.QuantLiveNullableOwner.vectors`
+/// (`backs .nonnull = true`, `backs .nullable = false`).
+#[test]
+fn a_nullable_owner_does_not_back_a_liveness_part() {
+    for clauses in ["    quant live #p;", "    quant deref #p;"] {
+        let bounds = load_bounds_contract_sources(&module(clauses)).expect("loads");
+        assert_eq!(
+            check_live_backing(&bounds, &resource("resource_owned(p, nonnull)")),
+            Ok(vec![
+                "take: quant live #p backed by resource_owned(nonnull) at position 0".to_owned()
+            ]),
+            "{clauses}"
+        );
+        let error = check_live_backing(&bounds, &resource("resource_owned(p, nullable)"))
+            .expect_err("a nullable owner owes no live resource on its NULL branch");
+        assert!(
+            error.contains("quant-live-nullable-owner"),
+            "{clauses}: {error}"
+        );
+        assert!(error.contains("resource_owned(p, nullable)"), "{error}");
+        // The bounds consumer never reads the part, whichever nullability.
+        assert!(bounds.for_bounds().functions.values().all(|c| {
+            c.clauses
+                .iter()
+                .all(|e| !matches!(e.clause, BoundsClause::Live { .. }))
+        }));
+    }
+    // The other modes keep their refusals.
+    let bounds = load_bounds_contract_sources(&module("    quant live #p;")).expect("loads");
+    for mode in [
+        "resource_borrowed(p)",
+        "resource_consumed(p, nullable)",
+        "resource_released(p, nonnull)",
+    ] {
+        let error = check_live_backing(&bounds, &resource(mode)).expect_err(mode);
+        assert!(
+            error.contains("quant-live-contradicts-custody"),
+            "{mode}: {error}"
+        );
+    }
+}
