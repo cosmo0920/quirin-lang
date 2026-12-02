@@ -58,9 +58,10 @@ fn helper_target_mismatch_is_rejected_in_isolated_process() {
         exercise_child(Path::new(&root));
         return;
     }
-    // All environment selection is confined to the child. A phase file switches
-    // that child's stable wrapper between two real Clang targets, allowing both
-    // opaque imports to coexist without serializing or forging either result.
+    // All environment selection is confined to the child. Two distinct stable
+    // wrappers select the two real Clang targets via `QCORE_CLANG`, allowing
+    // both opaque imports to coexist without mutating a single executable in
+    // place or forging either result.
     let clang = qcore_c_gateway::clang_command().expect("Clang is required for source evidence");
     let root = TemporaryDirectory(std::env::temp_dir().join(format!(
         "qcore-helper-target-{}-{}",
@@ -71,16 +72,16 @@ fn helper_target_mismatch_is_rejected_in_isolated_process() {
             .as_nanos()
     )));
     std::fs::create_dir_all(&root.0).unwrap();
-    let marker = root.0.join("native");
-    let wrapper = root.0.join("clang-target-wrapper");
+    let wasm_wrapper = root.0.join("clang-wasm-wrapper");
+    let native_wrapper = root.0.join("clang-native-wrapper");
     let program = shell_quote(clang.get_program().to_str().unwrap());
     process_fixture::write_executable(
-        &wrapper,
-        format!(
-            "#!/bin/sh\nif [ -f {} ]; then\nexec {program} \"$@\"\nfi\nexec {program} --target=wasm32-unknown-unknown \"$@\"\n",
-            shell_quote(marker.to_str().unwrap())
-        )
-        .as_bytes(),
+        &wasm_wrapper,
+        format!("#!/bin/sh\nexec {program} --target=wasm32-unknown-unknown \"$@\"\n").as_bytes(),
+    );
+    process_fixture::write_executable(
+        &native_wrapper,
+        format!("#!/bin/sh\nexec {program} \"$@\"\n").as_bytes(),
     );
     let output = Command::new(std::env::current_exe().unwrap())
         .args([
@@ -89,7 +90,7 @@ fn helper_target_mismatch_is_rejected_in_isolated_process() {
             "--nocapture",
         ])
         .env(CHILD_ROOT, &root.0)
-        .env("QCORE_CLANG", &wrapper)
+        .env("QCORE_CLANG", &wasm_wrapper)
         .env("RUST_TEST_THREADS", "1")
         .output()
         .unwrap();
@@ -118,7 +119,12 @@ fn exercise_child(root: &Path) {
         alternate.input_identity().compiler_target(),
         "wasm32-unknown-unknown"
     );
-    std::fs::write(root.join("native"), b"native Clang from this point").unwrap();
+    // Switch to a distinct stable wrapper so `QCORE_CLANG` changes (preserving
+    // `ClangIdentity`'s contract that a single executable stays stable while in use).
+    // SAFETY: this child process runs one `--exact` test with `RUST_TEST_THREADS=1`.
+    unsafe {
+        std::env::set_var("QCORE_CLANG", root.join("clang-native-wrapper"));
+    }
     let native =
         import_chunk_frame_helper(&helper_unit, revision, revision, "cio_error_reset", RULES)
             .unwrap();
