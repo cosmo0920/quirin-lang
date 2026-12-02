@@ -1,0 +1,743 @@
+{
+ "by_form_and_type": {
+  "stored ?": 3,
+  "stored WCHAR": 1,
+  "stored char": 5,
+  "stored const char": 2,
+  "stored double": 1,
+  "stored int": 1715,
+  "stored int32": 1,
+  "stored int64_t": 7,
+  "stored nghttp2_ssize": 2,
+  "stored ssize_t": 1,
+  "stored struct cfl_array": 3,
+  "written const char": 3,
+  "written int": 10
+ },
+ "total_sites": 1754,
+ "full_output_sha256": "648fd890b10f17107eaf50cae7ebaa50f6fb4589a0212ba20aabb3aba798e3ab",
+ "declared_sites": [
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 268,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 289,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 313,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 336,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 359,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 382,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 404,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 427,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 449,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 477,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 504,
+   "name": "result",
+   "callee": "cfl_array_append_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/src/cfl_array.c",
+   "line": 525,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/tests/array.c",
+   "line": 417,
+   "name": "ret",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/tests/kvlist.c",
+   "line": 568,
+   "name": "ret",
+   "callee": "cfl_kvlist_insert_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cfl/tests/kvlist.c",
+   "line": 619,
+   "name": "ret",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_msgpack.c",
+   "line": 236,
+   "name": "result",
+   "callee": "cmt_mpack_consume_string_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "line": 173,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "line": 221,
+   "name": "result",
+   "callee": "cfl_kvlist_insert",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "line": 248,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "line": 512,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "line": 521,
+   "name": "result",
+   "callee": "cfl_array_append_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+   "line": 529,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cmetrics/src/cmt_mpack_utils.c",
+   "line": 218,
+   "name": "result",
+   "callee": "cmt_mpack_consume_string_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cprofiles/src/cprof_opentelemetry_variant_helpers.c",
+   "line": 202,
+   "name": "result",
+   "callee": "cfl_array_append",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/cprofiles/src/cprof_opentelemetry_variant_helpers.c",
+   "line": 295,
+   "name": "result",
+   "callee": "cfl_kvlist_insert",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/src/ctr_decode_msgpack.c",
+   "line": 259,
+   "name": "result",
+   "callee": "ctr_mpack_consume_string_or_nil_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/src/ctr_decode_msgpack.c",
+   "line": 280,
+   "name": "result",
+   "callee": "ctr_mpack_consume_string_or_nil_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/src/ctr_decode_msgpack.c",
+   "line": 385,
+   "name": "result",
+   "callee": "ctr_mpack_consume_string_or_nil_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/src/ctr_decode_msgpack.c",
+   "line": 415,
+   "name": "result",
+   "callee": "ctr_mpack_consume_string_or_nil_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/src/ctr_decode_msgpack.c",
+   "line": 445,
+   "name": "result",
+   "callee": "ctr_mpack_consume_string_or_nil_tag",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/tests/decoding.c",
+   "line": 50,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/tests/decoding.c",
+   "line": 100,
+   "name": "result",
+   "callee": "cfl_array_append_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/tests/decoding.c",
+   "line": 114,
+   "name": "result",
+   "callee": "cfl_array_append_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/tests/decoding.c",
+   "line": 184,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "lib/ctraces/tests/decoding.c",
+   "line": 198,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "plugins/processor_content_modifier/cm_traces.c",
+   "line": 132,
+   "name": "ret",
+   "callee": "cfl_kvlist_insert",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "plugins/processor_opentelemetry_envelope/otel_envelope.c",
+   "line": 221,
+   "name": "ret",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "plugins/processor_sampling/sampling_tail.c",
+   "line": 269,
+   "name": "ret",
+   "callee": "ctr_attributes_set_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "plugins/processor_sampling/sampling_tail.c",
+   "line": 281,
+   "name": "ret",
+   "callee": "ctr_attributes_set_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "src/config_format/flb_config_format.c",
+   "line": 342,
+   "name": "rc",
+   "callee": "cfl_kvlist_insert",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "src/config_format/flb_config_format.c",
+   "line": 389,
+   "name": "rc",
+   "callee": "cfl_kvlist_insert",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "src/config_format/flb_config_format.c",
+   "line": 430,
+   "name": "rc",
+   "callee": "cfl_kvlist_insert_array",
+   "type": "int",
+   "lexically_int_or_wider": true
+  },
+  {
+   "form": "stored",
+   "source": "declared",
+   "file": "src/opentelemetry/flb_opentelemetry_metrics.c",
+   "line": 358,
+   "name": "result",
+   "callee": "cfl_kvlist_insert_kvlist",
+   "type": "int",
+   "lexically_int_or_wider": true
+  }
+ ],
+ "non_int_sites": [
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/luajit-7152e154/src/lib_string.c",
+   "line": 501,
+   "name": "q",
+   "callee": "match",
+   "type": "const char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/luajit-7152e154/src/lib_string.c",
+   "line": 635,
+   "name": "e",
+   "callee": "match",
+   "type": "const char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "written",
+   "source": "literal-helper",
+   "file": "lib/luajit-7152e154/src/lib_string.c",
+   "line": 324,
+   "name": "res",
+   "callee": "match",
+   "type": "const char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "written",
+   "source": "literal-helper",
+   "file": "lib/luajit-7152e154/src/lib_string.c",
+   "line": 335,
+   "name": "res",
+   "callee": "match",
+   "type": "const char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "written",
+   "source": "literal-helper",
+   "file": "lib/luajit-7152e154/src/lib_string.c",
+   "line": 541,
+   "name": "e",
+   "callee": "match",
+   "type": "const char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/monkey/test/lib_server.c",
+   "line": 115,
+   "name": "stop",
+   "callee": "mk_stop",
+   "type": "?",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/nghttp2-1.65.0/examples/deflate.c",
+   "line": 154,
+   "name": "rv",
+   "callee": "inflate_header_block",
+   "type": "nghttp2_ssize",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/nghttp2-1.65.0/lib/nghttp2_session.c",
+   "line": 6771,
+   "name": "readlen",
+   "callee": "session_recv",
+   "type": "nghttp2_ssize",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/onigmo/regparse.c",
+   "line": 2220,
+   "name": "cnum",
+   "callee": "popular_quantifier_num",
+   "type": "?",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/debug-engine/gdbserver.c",
+   "line": 315,
+   "name": "ret",
+   "callee": "on_rsp_byte_arrive",
+   "type": "int32",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "lib/zstd-1.5.7/tests/paramgrill.c",
+   "line": 2948,
+   "name": "result",
+   "callee": "benchFiles",
+   "type": "double",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/in_calyptia_fleet/in_calyptia_fleet.c",
+   "line": 1433,
+   "name": "files",
+   "callee": "read_glob",
+   "type": "struct cfl_array",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/in_calyptia_fleet/in_calyptia_fleet.c",
+   "line": 1869,
+   "name": "confs",
+   "callee": "read_glob",
+   "type": "struct cfl_array",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/in_etw/etw.c",
+   "line": 1455,
+   "name": "provider_name_wide",
+   "callee": "utf8_to_wide",
+   "type": "WCHAR",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/in_mem/proc.c",
+   "line": 111,
+   "name": "buf",
+   "callee": "file_to_buffer",
+   "type": "char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/in_prometheus_textfile/prometheus_textfile.c",
+   "line": 236,
+   "name": "files",
+   "callee": "read_glob",
+   "type": "struct cfl_array",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/in_tail/tail_file.c",
+   "line": 1255,
+   "name": "ret",
+   "callee": "flb_tail_db_file_set",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1495,
+   "name": "ret",
+   "callee": "flb_input_blob_file_get_info",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/out_azure_blob/azure_blob.c",
+   "line": 1509,
+   "name": "ret",
+   "callee": "azb_resolve_path",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/out_es/es_conf.c",
+   "line": 603,
+   "name": "ret",
+   "callee": "flb_es_node_ctx_create",
+   "type": "ssize_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/out_oracle_log_analytics/oci_logan.c",
+   "line": 1119,
+   "name": "ret1",
+   "callee": "get_and_pack_oci_fields_from_record",
+   "type": "?",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "plugins/out_s3/s3.c",
+   "line": 4739,
+   "name": "ret",
+   "callee": "flb_input_blob_file_get_info",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/flb_engine.c",
+   "line": 1002,
+   "name": "ret",
+   "callee": "flb_input_collector_fd",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/flb_engine.c",
+   "line": 1009,
+   "name": "ret",
+   "callee": "flb_me_fd_event",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/flb_engine.c",
+   "line": 1018,
+   "name": "ret",
+   "callee": "flb_sp_fd_event",
+   "type": "int64_t",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/opentelemetry/flb_opentelemetry_otlp_json.c",
+   "line": 2238,
+   "name": "string",
+   "callee": "kvlist_fetch_string",
+   "type": "char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/opentelemetry/flb_opentelemetry_otlp_json.c",
+   "line": 2244,
+   "name": "string",
+   "callee": "kvlist_fetch_string",
+   "type": "char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/opentelemetry/flb_opentelemetry_otlp_json.c",
+   "line": 3132,
+   "name": "string",
+   "callee": "kvlist_fetch_string",
+   "type": "char",
+   "lexically_int_or_wider": false
+  },
+  {
+   "form": "stored",
+   "source": "literal-helper",
+   "file": "src/opentelemetry/flb_opentelemetry_otlp_json.c",
+   "line": 3168,
+   "name": "string",
+   "callee": "kvlist_fetch_string",
+   "type": "char",
+   "lexically_int_or_wider": false
+  }
+ ]
+}

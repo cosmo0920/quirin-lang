@@ -513,3 +513,147 @@ fn the_loader_refuses_malformed_dispositions() {
     let error = load(in_place).expect_err("refused beside an in-place kind");
     assert!(error.contains("in-place kind"), "{error}");
 }
+
+// ---------------------------------------------------------------------------
+// Card RELATIONAL-STORED-RETURN-OBJECT-TYPE: the object a stored return is
+// tested through
+// ---------------------------------------------------------------------------
+
+/// The object types the probe stores a disposition callee's `int` result in,
+/// each spelled directly and through a typedef. Each has the same width and
+/// signedness on LP64 and LLP64 (`char` 8 bits, `short` 16, `int` and
+/// `unsigned` 32, `long long` 64) except `long`, which is at least as wide as
+/// `int` and signed on both, so no row's expectation depends on the data
+/// model. Plain `char`'s signedness is the target's; no row reads it, since
+/// both signednesses lose values of `int`.
+const OBJECT_TYPES: [&str; 11] = [
+    "char",
+    "signed char",
+    "unsigned char",
+    "short",
+    "unsigned short",
+    "unsigned",
+    "_Bool",
+    "long long",
+    "int",
+    "long",
+    "signed",
+];
+
+/// The tests whose classes a converted value can confuse, as `(callee, test
+/// with `X` for the tested operand, tail)`: nonzero against 0 (`rp_take`),
+/// and classes split at 0 (`rp_release_on_error`).
+const OBJECT_TESTS: [(&str, &str, &str); 3] = [
+    ("rp_take", "if (X != 0) q_free(p);", ""),
+    ("rp_release_on_error", "if (X < 0) return;", " q_free(p);"),
+    ("rp_release_on_error", "if (X >= 0) q_free(p);", ""),
+];
+
+/// The probe's sources for one object type, each row `(label, typedef,
+/// form, source)`: the stored-return spelling, the written assignment and
+/// the initialized declaration, directly and through a typedef.
+fn object_type_sources(object: &str) -> Vec<(String, bool, &'static str, String)> {
+    let mut rows = Vec::new();
+    for (typedef, spelled) in [(false, object.to_owned()), (true, "q_obj_t".to_owned())] {
+        let prelude = if typedef {
+            format!("typedef {object} q_obj_t; ")
+        } else {
+            String::new()
+        };
+        for (callee, test, tail) in OBJECT_TESTS {
+            let stored = test.replace('X', "rc");
+            let written = test.replace('X', &format!("(rc = {callee}(p))"));
+            for (form, body) in [
+                (
+                    "stored",
+                    format!("{spelled} rc; rc = {callee}(p); {stored}{tail}"),
+                ),
+                ("written", format!("{spelled} rc; {written}{tail}")),
+                (
+                    "declared",
+                    format!("{spelled} rc = {callee}(p); {stored}{tail}"),
+                ),
+            ] {
+                let source =
+                    format!("{prelude}void subject(void) {{ void *p = q_alloc(); {body} }}");
+                let label = format!(
+                    "{object}{} {form}: {source}",
+                    if typedef { " (typedef)" } else { "" }
+                );
+                rows.push((label, typedef, form, source));
+            }
+        }
+    }
+    rows
+}
+
+/// Rule 11r(11). At the base (the probe, `b1e59e9bc`) the stored-return and
+/// written-assignment forms read every object type alike, `Safe` on all 132
+/// rows, including the narrower, unsigned and `_Bool` objects whose converted
+/// value can select the other class (`char rc` holds 0 for a returned 256;
+/// `unsigned rc` fails `rc < 0` for a returned -1; `_Bool rc` holds 1 for a
+/// returned -1): a false `Safe`. Now an assignment form is read only through
+/// an object Clang types as a signed integer type at least as wide as `int`
+/// (`int`, `long`, `signed`, `long long`, directly or through a typedef);
+/// every other object refuses `relational-untested`, naming its type. The
+/// declaration form keeps rule 11r(10)'s lexical check, which asks the same
+/// predicate and refuses a typedef name.
+#[test]
+fn a_stored_return_is_read_only_through_an_object_holding_every_int() {
+    if !clang_available() {
+        return;
+    }
+    for object in OBJECT_TYPES {
+        let holds = matches!(object, "int" | "long" | "signed" | "long long");
+        for (label, typedef, form, source) in object_type_sources(object) {
+            let outcome = run(&source);
+            let read = holds && !(form == "declared" && typedef);
+            if read {
+                assert!(outcome.safe(), "{label}: {outcome:?}");
+                continue;
+            }
+            assert!(!outcome.safe(), "{label}: {outcome:?}");
+            assert!(outcome.refused_with(UNTESTED), "{label}: {outcome:?}");
+            if form != "declared" {
+                assert!(
+                    outcome
+                        .unsupported
+                        .iter()
+                        .any(|d| d.contains("of type `") && d.contains("return type `int`")),
+                    "{label}: {outcome:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Rule 11r(11) keeps every refusal the assignment forms had: a reassigned
+/// or untested store, a guard spanning both classes and a test of another
+/// object all still refuse with an admitted type, and the violation
+/// candidate is still found through an admitted object.
+#[test]
+fn an_admitted_object_keeps_the_assignment_forms_reading() {
+    if !clang_available() {
+        return;
+    }
+    for source in [
+        "void subject(void) { void *p = q_alloc(); long long rc; rc = rp_take(p); rc = 0; if (rc != 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); long rc; if ((rc = rp_take(p)) >= 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc; long other = 0; rc = rp_take(p); if (other != 0) q_free(p); }",
+    ] {
+        let outcome = run(source);
+        assert!(!outcome.safe(), "{source}: {outcome:?}");
+        assert!(outcome.refused_with(UNTESTED), "{source}: {outcome:?}");
+    }
+    for source in [
+        "typedef long long q_wide_t; void subject(void) { void *p = q_alloc(); q_wide_t rc; rc = rp_take(p); if (rc == 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); long rc; if ((rc = rp_take(p)) == 0) q_free(p); }",
+    ] {
+        let outcome = run(source);
+        assert_eq!(
+            outcome.status,
+            AnalysisStatus::Unsafe,
+            "{source}: {outcome:?}"
+        );
+    }
+}

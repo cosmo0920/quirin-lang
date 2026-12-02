@@ -103,6 +103,9 @@ mod consultation_decisions;
 // Card CG23-RELATIONAL-POSTCONDITIONS (rule 11r): return-code dispositions;
 // the G hooks are in `legacy_relational_post.rs` and `legacy_summary.rs`.
 mod relational_post;
+// Card RELATIONAL-STORED-RETURN-OBJECT-TYPE (rule 11r(11)): the object-type
+// predicate rule 11r(10) and (11) share.
+mod relational_object_type;
 // Card CALLEE-RETENTION-CLASS1 (gateway rule 12t): retained pointers; the
 // decisions are here, the G hooks in `legacy_retained_by.rs`.
 pub mod retained_by;

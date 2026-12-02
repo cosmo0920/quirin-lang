@@ -50,13 +50,18 @@ fn is_identifier(text: &str) -> bool {
 }
 
 /// Whether `specifiers` spell a signed integer type at least as wide as
-/// `int`: only [`SPECIFIERS`], at least one of them a type specifier.
+/// `int`: only [`SPECIFIERS`], naming a type that holds every `int`
+/// unchanged by card RELATIONAL-STORED-RETURN-OBJECT-TYPE's shared predicate
+/// ([`crate::relational_object_type::holds_every_value`], which rule 11r(11)
+/// also asks of the assignment forms on Clang's resolved types).
 fn admitted_type(specifiers: &[Token]) -> bool {
-    !specifiers.is_empty()
-        && specifiers
-            .iter()
-            .all(|token| SPECIFIERS.contains(&token.text.as_str()))
-        && specifiers.iter().any(|token| token.text != "const")
+    use crate::relational_object_type::{IntegerType, holds_every_value, specified_type};
+    let words = specifiers
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    words.iter().all(|word| SPECIFIERS.contains(word))
+        && specified_type(&words).is_some_and(|object| holds_every_value(IntegerType::INT, object))
 }
 
 /// The stream with each admitted `T NAME = f(ARGS); if (…)` split into

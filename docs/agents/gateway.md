@@ -4636,6 +4636,48 @@ own anchor here.
     `admitted_type_preserves_int`, `unsigned_reading_is_unsound`,
     `char_reading_is_unsound`, `type_vectors_hold`).
 
+    **Amendment (RELATIONAL-STORED-RETURN-OBJECT-TYPE, user decision
+    2026-12-02 "land them as r124–r128, clean up after, and launch it"):
+    (11) a stored value is the returned value only through an object that
+    holds every returned value.** C stores the call's value converted to
+    `NAME`'s type and tests the converted value against the constant after
+    the usual arithmetic conversions (C11 6.5.16.1p2, 6.3.1.3, 6.3.1.8), so
+    a test of `(NAME = f(…))` — written, made by (2)'s stored-return rewrite
+    or by (10)'s split — is read as a test of the returned value
+    (`legacy_relational_object_type.rs`, hooked at the top of the `if` plan's
+    edge selection in `legacy_relational_post.rs`) only when Clang, in the
+    function's AST at the call's own line, types every store of that call
+    into `NAME` (an assignment `NAME = f(…)` whose right operand is the call
+    through parentheses and implicit conversions only, or a declaration of
+    `NAME` it initializes), at least one found, as an object that holds every
+    value of the call's type: a signed integer type of rank at least the
+    return's for a signed return, or the very same unsigned type for an
+    unsigned one (`relational_object_type::holds_every_value`; ranks, not
+    widths, so the answer is the same on LP64 and LLP64; a wider unsigned
+    object converts a negative constant to another value). Both types are
+    Clang's resolved spellings (`desugaredQualType`), so a typedef counts
+    only through its resolved type. Every other object — `char`, `signed
+    char`, `unsigned char`, `short`, `unsigned short`, `unsigned` and wider
+    unsigned types for an `int` return, `_Bool`, an enumeration, a floating,
+    pointer, `volatile` or `_Atomic` object — and a store Clang does not show
+    at the call refuse `relational-untested`, the leaf naming both types.
+    (10)'s lexical declaration check asks the same predicate against `int`,
+    so the declaration and assignment forms cannot drift apart. The probe
+    found the base `Safe` on every narrower, unsigned and `_Bool` object of
+    both assignment spellings (`char rc; rc = rp_take(p); if (rc != 0)
+    q_free(p);` misses the leak of a returned 256). **Do not** read a stored
+    value as the returned value through an object whose type is unread or
+    may change a returned value or a constant's conversion. Premise stated,
+    not proved: faithful Clang types at the call (trust boundary 28); an
+    out-of-range conversion to a signed object is modelled as Clang's
+    modular result.
+    [Report](../reports/relational-stored-return-object-type/README.md);
+    `QCore.RelationalStoredReturnObjectType`
+    (`admitted_conversion_preserves_value`, `admitted_test_agrees`,
+    `admitted_class_preserved`, `refused_int_objects_have_counterexamples`,
+    `bool_reading_is_unsound`, `wider_unsigned_is_unsound`,
+    `object_vectors_hold`, `declaration_check_is_shared`).
+
 <a id="constraint-11s"></a>
 
 11s. **Bounds is a separately selected property: every access is
