@@ -142,9 +142,10 @@ impl Unheld {
         }
     }
 
-    /// Rule 11r(11)'s description: "call to `CALLEE` is tested through …".
-    fn describe(&self, callee: &str, name: &str) -> String {
-        format!("call to `{callee}` is {}", self.detail(name))
+    /// Rule 11r(11)'s refusal: "call to `CALLEE` is tested through …
+    /// (relational-untested)".
+    fn refusal(&self, callee: &str, name: &str) -> String {
+        format!("call to `{callee}` is {} ({UNTESTED})", self.detail(name))
     }
 }
 
@@ -176,19 +177,6 @@ pub(crate) fn unheld(
             returned: shown(call),
         })
     })
-}
-
-/// Rule 11r(11): [`unheld`] under [`spellings_hold`], as the refusal's
-/// description.
-pub(super) fn refusal(
-    function: Option<&Value>,
-    node_line: &dyn Fn(&Value) -> Option<usize>,
-    name: &str,
-    callee: &str,
-    line: usize,
-) -> Option<String> {
-    unheld(function, node_line, name, callee, line, &spellings_hold)
-        .map(|unheld| format!("{} ({UNTESTED})", unheld.describe(callee, name)))
 }
 
 impl Parser<'_> {
@@ -226,7 +214,7 @@ impl Parser<'_> {
         line: usize,
     ) -> Option<String> {
         self.stored_object_unheld(name, callee, line, &spellings_hold)
-            .map(|unheld| format!("{} ({UNTESTED})", unheld.describe(callee, name)))
+            .map(|unheld| unheld.refusal(callee, name))
     }
 }
 
@@ -234,6 +222,18 @@ impl Parser<'_> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Rule 11r(11)'s refusal over `function`, as `stored_object_refusal`.
+    fn refusal(
+        function: Option<&Value>,
+        node_line: &dyn Fn(&Value) -> Option<usize>,
+        name: &str,
+        callee: &str,
+        line: usize,
+    ) -> Option<String> {
+        unheld(function, node_line, name, callee, line, &spellings_hold)
+            .map(|unheld| unheld.refusal(callee, name))
+    }
 
     fn reference(name: &str, ty: Value) -> Value {
         json!({"kind": "DeclRefExpr", "type": ty, "referencedDecl": {"name": name}})
