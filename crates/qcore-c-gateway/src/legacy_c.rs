@@ -3444,6 +3444,10 @@ pub(crate) struct PartialTranslationUnitAnalysis {
     pub(crate) projection_failures: Vec<LegacyCError>,
     /// Validated interprocedural custody summaries used at call sites.
     pub(crate) summaries: Vec<ResourceSummaryRecord>,
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c): the relational
+    /// dispositions this unit's derivation inferred and validated.
+    #[allow(dead_code)] // probe: read by the census; the export reads it next
+    pub(crate) relational: crate::cross_unit_relational::Inferred,
 }
 
 // Card W44-CORPUS-CALLEE-SUMMARIES: which definitions W4 derives summaries for.
@@ -3798,6 +3802,15 @@ fn analyze_translation_unit_under_holds(
             crate::arm_obligations::apply(summary, &row, line);
         }
     }
+    // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c): the dispositions this
+    // derivation inferred, for a home's export and its replay.
+    let relational = crate::cross_unit_relational::inferred(
+        input,
+        derivation.environment(),
+        &carried.declarations,
+    );
+    #[cfg(feature = "relational-home-census")]
+    crate::cross_unit_relational::census(source, &tokens, &relational, &functions);
     // Card W45-USER-CONTRACT-PLUGINS: the fold of the verdict semigroup,
     // which is the three-way decision this replaced on every status it had.
     let status = verdict::unit_status(functions.values(), !projection_failures.is_empty());
@@ -3809,6 +3822,7 @@ fn analyze_translation_unit_under_holds(
         },
         projection_failures,
         summaries: derivation.records(),
+        relational,
     })
 }
 

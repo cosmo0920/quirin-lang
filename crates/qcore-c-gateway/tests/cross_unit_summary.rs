@@ -28,6 +28,9 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 // Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended).
 #[path = "cross_unit_summary/obligation_carry.rs"]
 mod obligation_carry;
+// Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended).
+#[path = "cross_unit_summary/relational_import.rs"]
+mod relational_import;
 
 fn clang_available() -> bool {
     qcore_c_gateway::clang_command().is_ok()

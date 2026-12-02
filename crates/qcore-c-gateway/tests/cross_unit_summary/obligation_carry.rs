@@ -38,7 +38,7 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 /// The pinned provider declarations the chain reads, verbatim in substance
 /// (quirin-provider-cfl `sds_lifetime.qv`, qcore-provider-ctraces
 /// `context_lifetime.qv`).
-const DECLARATIONS: &str = r"module contract;
+pub(super) const DECLARATIONS: &str = r"module contract;
 extern fn cfl_kvlist_insert_array(list: ptr<mut, u8>, key: ptr<mut, u8>, value: ptr<mut, u8>) -> i32 contract { requires resource_contract_v1; ensures normal resource_borrowed(list); ensures normal resource_borrowed(key); ensures normal resource_on_return(eq, 0, resource_consumed(value, nullable)); ensures normal resource_on_return(ne, 0, resource_owned(value, nullable)); ensures normal resource_return_none(); };
 extern fn ctr_attributes_set_array(attr: ptr<mut, u8>, key: ptr<mut, u8>, value: ptr<mut, u8>) -> i32 contract { requires resource_contract_v1; ensures normal resource_borrowed(attr); ensures normal resource_borrowed(key); ensures normal resource_on_return(eq, 0, resource_consumed(value, nonnull)); ensures normal resource_on_return(ne, 0, resource_owned(value, nonnull)); ensures normal resource_return_none(); };
 extern fn cfl_array_create(slot_count: usize) -> ptr<mut, u8> contract { requires resource_contract_v1; ensures normal resource_borrowed(slot_count); ensures normal resource_return_owned(nullable); };
@@ -46,7 +46,7 @@ extern fn cfl_array_destroy(array: ptr<mut, u8>) -> unit contract { requires res
 ";
 
 /// No `<stddef.h>`: the size type is spelled `__SIZE_TYPE__` (LLP64 notice).
-const PRELUDE: &str = "struct cfl_kvlist; struct cfl_array;\n\
+pub(super) const PRELUDE: &str = "struct cfl_kvlist; struct cfl_array;\n\
 struct ctrace_attributes { struct cfl_kvlist *kv; };\n\
 struct ctrace_span { struct ctrace_attributes *attr; };\n\
 int cfl_kvlist_insert_array(struct cfl_kvlist *list, char *key, struct cfl_array *value);\n\
@@ -55,16 +55,16 @@ struct cfl_array *cfl_array_create(__SIZE_TYPE__ slot_count);\n\
 void cfl_array_destroy(struct cfl_array *array);\n";
 
 /// `ctr_span.c`'s wrapper, as written at both audited revisions.
-const WRAPPER: &str = "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value)\n\
+pub(super) const WRAPPER: &str = "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value)\n\
 { return ctr_attributes_set_array(span->attr, key, value); }\n";
 
-const WRAPPER_PROTOTYPE: &str = "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value);\n";
+pub(super) const WRAPPER_PROTOTYPE: &str = "int ctr_span_set_attribute_array(struct ctrace_span *span, char *key, struct cfl_array *value);\n";
 
-const SETTER: &str = "ctr_span_set_attribute_array";
+pub(super) const SETTER: &str = "ctr_span_set_attribute_array";
 
 /// The caller over `call` (the setter call taking `array`); `checked` tests
 /// the created array before the call.
-fn caller(call: &str, checked: bool) -> String {
+pub(super) fn caller(call: &str, checked: bool) -> String {
     let guard = if checked {
         "if (array == 0) { return -1; }"
     } else {
@@ -75,7 +75,7 @@ fn caller(call: &str, checked: bool) -> String {
     )
 }
 
-fn chain_environment() -> ResourceContracts {
+pub(super) fn chain_environment() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
         "chain.qv".to_owned(),
         DECLARATIONS.to_owned(),
@@ -83,7 +83,7 @@ fn chain_environment() -> ResourceContracts {
     .expect("chain declarations")
 }
 
-fn unit(source: &str) -> qcore_c_gateway::legacy_c::PreparedTranslationUnit {
+pub(super) fn unit(source: &str) -> qcore_c_gateway::legacy_c::PreparedTranslationUnit {
     prepare_translation_unit(&C11TranslationUnit {
         source,
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
@@ -92,7 +92,10 @@ fn unit(source: &str) -> qcore_c_gateway::legacy_c::PreparedTranslationUnit {
 }
 
 /// A row's status, its carried premises (`rule:name`) and its leaves.
-fn row(result: &UnrestrictedLegacyResult, function: &str) -> (AnalysisStatus, Vec<String>, String) {
+pub(super) fn row(
+    result: &UnrestrictedLegacyResult,
+    function: &str,
+) -> (AnalysisStatus, Vec<String>, String) {
     let summary = match result {
         UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
         UnrestrictedLegacyResult::Unsafe(summary)
@@ -117,7 +120,7 @@ fn row(result: &UnrestrictedLegacyResult, function: &str) -> (AnalysisStatus, Ve
     )
 }
 
-const NULLABLE_LEAF: &str = "nullable resource `array` used by a non-null contract";
+pub(super) const NULLABLE_LEAF: &str = "nullable resource `array` used by a non-null contract";
 
 /// Acceptance case 3, direct and local-wrapper variants: a checked array is
 /// `Safe` and rests on no rule-package premise; an unchecked one stays

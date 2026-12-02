@@ -25,6 +25,10 @@ provenance-rounds-census = []
 # by any workspace member: with it off, `scalar_form_census` and its call sites
 # are compiled out entirely. Measurement only; it moves no verdict.
 scalar-form-census = []
+# Card CROSS-UNIT-RELATIONAL-IMPORT. Off by default and never enabled by any
+# workspace member: with it off, `cross_unit_relational::census` and its one
+# call site are compiled out. Measurement only; it moves no verdict.
+relational-home-census = []
 
 [dependencies]
 qcore-contract = { path = "../qcore-contract", version = "0.1.0" }
