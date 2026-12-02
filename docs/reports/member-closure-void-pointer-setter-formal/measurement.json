@@ -1,0 +1,85 @@
+{
+ "card": "MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL",
+ "fluent_bit": "046accf6",
+ "revisions": {
+  "base": "49f268f62",
+  "merged": "96c31c041",
+  "tip1": "7a5a688bd (first tip, never handed back)",
+  "tip2": "279053371"
+ },
+ "runs": {
+  "base/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 318,
+    "Safe": 126,
+    "Unsafe": 4
+   },
+   "report_sha256": "677bc5a953eee19dbccc13c1e36303e1b77088f08effc05f1095d9b7aa5dc961",
+   "binary_sha256": "c2ecb071a4ec947887222675dd45eacb4370e234af5c9a0567e1bd39b2cc3019"
+  },
+  "base/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3572,
+    "Safe": 1223,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "report_sha256": "b18f36a1428a943ce09b4c8877418d54b3979d993ec178f2297b76e0c13e121d",
+   "binary_sha256": "c2ecb071a4ec947887222675dd45eacb4370e234af5c9a0567e1bd39b2cc3019"
+  },
+  "merged/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 324,
+    "Safe": 120,
+    "Unsafe": 4
+   },
+   "report_sha256": "e7cd0e21c0f03ec15999daf51dc7a9c8cff800fe86f098fc9cd5649721d0bb98",
+   "binary_sha256": "5e7b27fee6c91813b3890577b21f9be3a841de7c17ab7f3b875d1334caa0e559"
+  },
+  "merged/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3578,
+    "Safe": 1217,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "report_sha256": "95eb3e8a6b3a19cc9e0571b8ce60cc1928e498d6c50233090b95ed47824ee30a",
+   "binary_sha256": "5e7b27fee6c91813b3890577b21f9be3a841de7c17ab7f3b875d1334caa0e559"
+  },
+  "tip1/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 322,
+    "Safe": 122,
+    "Unsafe": 4
+   },
+   "report_sha256": "08910149fcbd8adb4d2a7a12e5762c4b0f5b570ff9765b69233a982426799209",
+   "binary_sha256": "c22a2727cdad91b6be1ee32b4f9995d14c3c178617de19b63e23e52110fa59f9"
+  },
+  "tip2/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 324,
+    "Safe": 120,
+    "Unsafe": 4
+   },
+   "report_sha256": "127afceb3f9049de565138cdbbb89e55f021e1e45c7cce3c2a4947f1f9572c8f",
+   "binary_sha256": "057a472d7ff69c06c722d223c0263d22179935a691a627f5e81c55e6e000e04b"
+  },
+  "tip2/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3578,
+    "Safe": 1217,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "report_sha256": "799124d4d69a2eb4d7c9cda16a04950ba34603db0b89d8ccaf8f86ab20908c0f",
+   "binary_sha256": "057a472d7ff69c06c722d223c0263d22179935a691a627f5e81c55e6e000e04b"
+  }
+ }
+}

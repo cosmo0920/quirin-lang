@@ -199,7 +199,13 @@ fn an_open_member_set_refuses() {
         return;
     }
     // A store of a formal of non-function-pointer type opens the member.
-    let open = format!("{MEMBER}void set_any(struct op *o, void *f) {{ o->op_cb = f; }}\n");
+    // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a `void *` formal now
+    // reads its calls' actuals (with no call, as a function-pointer formal,
+    // it contributes nothing), so the open case hands it a data pointer.
+    let open = format!(
+        "{MEMBER}void set_any(struct op *o, void *f) {{ o->op_cb = f; }}\n\
+         void use_any(struct op *o, void *p) {{ set_any(o, p); }}\n"
+    );
     let rows_open = rows(&open);
     assert!(
         rows_open["drop"].refused_with("callback-member-open"),

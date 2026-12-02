@@ -366,6 +366,10 @@ pub enum Flow {
     Member { member: String },
     /// A formal of the enclosing function.
     Formal { function: String, index: usize },
+    /// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a `void *` formal of
+    /// the enclosing function ([`crate::member_erased_formal`]): its values
+    /// are every actual its calls record at that position.
+    ErasedFormal { function: String, index: usize },
     /// Anything else.
     Open { why: String },
 }
@@ -477,6 +481,17 @@ pub struct MemberFacts {
     /// parameter's own enumeration). Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parameter_types: BTreeMap<String, Vec<String>>,
+    /// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL (rule 12n): callee ->
+    /// position -> every actual at a `void *` position (every position of an
+    /// unprototyped callee), as [`crate::member_erased_formal::actual_flows`]
+    /// reads it. Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub erased_calls: BTreeMap<String, BTreeMap<usize, BTreeSet<Flow>>>,
+    /// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL (rule 12n): function
+    /// -> the positions of the formals its body writes or takes the address
+    /// of. Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub written_formals: BTreeMap<String, BTreeSet<usize>>,
     /// The typedef declarations that name an enumeration (build state).
     #[serde(skip)]
     enum_typedefs: BTreeSet<String>,
@@ -748,9 +763,26 @@ impl MemberFacts {
                 if node["referencedDecl"]["kind"].as_str() == Some("ParmVarDecl")
                     && !self.function_pointer(node) =>
             {
-                BTreeSet::from([Flow::Open {
-                    why: "a formal that is not a function pointer".to_owned(),
-                }])
+                // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a `void *`
+                // formal reads every actual its calls record there.
+                let id = node["referencedDecl"]["id"].as_str().unwrap_or("");
+                match enclosing
+                    .filter(|_| crate::member_erased_formal::void_pointer(node))
+                    .and_then(|enclosing| {
+                        enclosing
+                            .parameters
+                            .iter()
+                            .position(|parameter| *parameter == id)
+                            .map(|index| (enclosing.name, index))
+                    }) {
+                    Some((function, index)) => BTreeSet::from([Flow::ErasedFormal {
+                        function: function.to_owned(),
+                        index,
+                    }]),
+                    None => BTreeSet::from([Flow::Open {
+                        why: "a formal that is not a function pointer".to_owned(),
+                    }]),
+                }
             }
             "DeclRefExpr" if node["referencedDecl"]["kind"].as_str() == Some("ParmVarDecl") => {
                 let id = node["referencedDecl"]["id"].as_str().unwrap_or("");
@@ -1681,6 +1713,14 @@ impl MemberFacts {
     }
 
     fn walk(&mut self, node: &Value, enclosing: Option<&Enclosing<'_>>) {
+        if let Some(enclosing) = enclosing {
+            crate::member_erased_formal::note_write(
+                self,
+                node,
+                enclosing.name,
+                &enclosing.parameters,
+            );
+        }
         match kind(node) {
             "BinaryOperator" if node["opcode"].as_str() == Some("=") => {
                 let [left, right] = children(node) else {
@@ -1761,6 +1801,7 @@ impl MemberFacts {
                                 .extend(flows);
                         }
                     }
+                    crate::member_erased_formal::record_actuals(self, node, callee);
                     if COPIERS.contains(&callee)
                         && let Some(destination) = arguments.get(1)
                         && let Some(record) = self.record_of_node(strip(destination), true)
@@ -1989,6 +2030,9 @@ enum Node {
     Member(String),
     /// A formal: the unit when the function has internal linkage there.
     Formal(Option<usize>, String, usize),
+    /// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a `void *` formal,
+    /// scoped the same way.
+    ErasedFormal(Option<usize>, String, usize),
 }
 
 fn record_of_key(member: &str) -> &str {
@@ -2460,6 +2504,10 @@ pub struct Prepared {
     pub tables: Tables,
     /// `(unit, normal key, flows)`.
     stores: Vec<(usize, String, BTreeSet<Flow>)>,
+    /// Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: each function name
+    /// with the units defining a function of that name with internal
+    /// linkage ([`crate::member_erased_formal::ambiguous_designator`]).
+    internal: BTreeMap<String, BTreeSet<usize>>,
 }
 
 impl Prepared {
@@ -2482,7 +2530,12 @@ impl Prepared {
                 }
             }
         }
-        Self { tables, stores }
+        let internal = crate::member_erased_formal::internal_units(units);
+        Self {
+            tables,
+            stores,
+            internal,
+        }
     }
 }
 
@@ -2519,6 +2572,16 @@ pub fn closure_prepared(
             for flow in flows {
                 match flow {
                     Flow::Function { name } => {
+                        // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: a
+                        // name that may denote another unit's static
+                        // function is no single candidate.
+                        if let Some(why) = crate::member_erased_formal::ambiguous_designator(
+                            &prepared.internal,
+                            unit,
+                            name,
+                        ) {
+                            open.insert(why);
+                        }
                         names.insert(name.clone());
                     }
                     Flow::Null => {}
@@ -2528,6 +2591,10 @@ pub fn closure_prepared(
                     Flow::Formal { function, index } => {
                         let scope = units[unit].internal.contains(function).then_some(unit);
                         dependencies.insert(Node::Formal(scope, function.clone(), *index));
+                    }
+                    Flow::ErasedFormal { function, index } => {
+                        let scope = units[unit].internal.contains(function).then_some(unit);
+                        dependencies.insert(Node::ErasedFormal(scope, function.clone(), *index));
                     }
                     Flow::Open { why } => {
                         open.insert(why.clone());
@@ -2678,6 +2745,38 @@ pub fn closure_prepared(
                     }
                 }
             }
+            // Card MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL: every actual
+            // recorded at the position (a function-pointer one too), open on
+            // an address-taken function or a written formal.
+            Node::ErasedFormal(scope, function, index) => {
+                tokens.insert(function.clone());
+                let reached = |unit: usize| match scope {
+                    Some(own) => unit == *own,
+                    None => !units[unit].internal.contains(function),
+                };
+                for (unit, facts) in units.iter().enumerate() {
+                    if !reached(unit) {
+                        continue;
+                    }
+                    if facts.address_taken.contains(function) {
+                        notes.insert(format!("`{function}`'s address is taken"));
+                    }
+                    if facts
+                        .written_formals
+                        .get(function)
+                        .is_some_and(|written| written.contains(index))
+                    {
+                        notes.insert(format!(
+                            "`{function}`'s `void *` formal {index} is written in its body"
+                        ));
+                    }
+                    for calls in [&facts.calls, &facts.erased_calls] {
+                        if let Some(flows) = calls.get(function).and_then(|at| at.get(index)) {
+                            take(flows, unit);
+                        }
+                    }
+                }
+            }
         }
         open.extend(notes);
         (names, dependencies, open)
@@ -2786,6 +2885,10 @@ pub(crate) fn vector_units(facts: &[(usize, &str, &str)]) -> Vec<MemberFacts> {
                 function: (*function).to_owned(),
                 index: index.parse().unwrap(),
             },
+            ["erased", function, index] => Flow::ErasedFormal {
+                function: (*function).to_owned(),
+                index: index.parse().unwrap(),
+            },
             _ => Flow::Open {
                 why: "open".to_owned(),
             },
@@ -2803,6 +2906,22 @@ pub(crate) fn vector_units(facts: &[(usize, &str, &str)]) -> Vec<MemberFacts> {
                     .entry(index.parse().unwrap())
                     .or_default()
                     .insert(flow(value));
+            }
+            ["ecall", function, index] => {
+                facts
+                    .erased_calls
+                    .entry((*function).to_owned())
+                    .or_default()
+                    .entry(index.parse().unwrap())
+                    .or_default()
+                    .insert(flow(value));
+            }
+            ["written", function, index] => {
+                facts
+                    .written_formals
+                    .entry((*function).to_owned())
+                    .or_default()
+                    .insert(index.parse().unwrap());
             }
             ["addr", function] => {
                 facts.address_taken.insert((*function).to_owned());

@@ -138,6 +138,7 @@ pub mod member_path_reading;
 pub mod lookup_record;
 pub mod loop_lifetime_source;
 pub mod loop_lifetime_summary;
+pub mod member_erased_formal;
 pub mod member_run_facts;
 // Card SLOT-MOVE-AND-INTERIOR-BORROW (rules 12x, 12y, 12z): the pure
 // decisions are here, the G hooks in `legacy_slot_move_borrow.rs`.
