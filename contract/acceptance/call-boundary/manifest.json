@@ -8,7 +8,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/discarded.c",
+        "file": "fixtures/case1/discarded.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -39,7 +39,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/stored_back.c",
+        "file": "fixtures/case1/stored_back.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -70,7 +70,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/stored_back_loop.c",
+        "file": "fixtures/case1/stored_back_loop.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -101,7 +101,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/cfl_stored_back.c",
+        "file": "fixtures/case1/cfl_stored_back.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -132,7 +132,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/cat_utf8_stored_back.c",
+        "file": "fixtures/case1/cat_utf8_stored_back.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -163,7 +163,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/result_read.c",
+        "file": "fixtures/case1/result_read.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -195,7 +195,7 @@
       "case": "1",
       "kind": "positive",
       "row": {
-        "file": "case1/disjoint_work.c",
+        "file": "fixtures/case1/disjoint_work.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -226,7 +226,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/transfer_reversed.c",
+        "file": "fixtures/case1/transfer_reversed.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -236,7 +236,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/cleanup_removed.c",
+        "file": "fixtures/case1/cleanup_removed.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -246,7 +246,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/guard_spanning.c",
+        "file": "fixtures/case1/guard_spanning.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -256,7 +256,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/reassigned.c",
+        "file": "fixtures/case1/reassigned.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -266,7 +266,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/equal_size_leak.c",
+        "file": "fixtures/case1/equal_size_leak.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -276,7 +276,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/stored_back_untested.c",
+        "file": "fixtures/case1/stored_back_untested.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -286,7 +286,7 @@
       "case": "1",
       "kind": "invalid-control",
       "row": {
-        "file": "case1/alias_after_release.c",
+        "file": "fixtures/case1/alias_after_release.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -296,7 +296,7 @@
       "case": "1",
       "kind": "abstention",
       "row": {
-        "file": "case1/result_nested.c",
+        "file": "fixtures/case1/result_nested.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -307,7 +307,7 @@
       "case": "1",
       "kind": "abstention",
       "row": {
-        "file": "case1/contract_absent.c",
+        "file": "fixtures/case1/contract_absent.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -318,7 +318,7 @@
       "case": "2",
       "kind": "positive",
       "row": {
-        "file": "case2/direct.c",
+        "file": "fixtures/case2/direct.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -347,7 +347,7 @@
       "case": "2",
       "kind": "positive",
       "row": {
-        "file": "case2/assigned.c",
+        "file": "fixtures/case2/assigned.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -376,7 +376,7 @@
       "case": "2",
       "kind": "positive",
       "row": {
-        "file": "case2/declared.c",
+        "file": "fixtures/case2/declared.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -405,7 +405,7 @@
       "case": "2",
       "kind": "positive",
       "row": {
-        "file": "case2/long_long_assigned.c",
+        "file": "fixtures/case2/long_long_assigned.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -434,7 +434,7 @@
       "case": "2",
       "kind": "positive",
       "row": {
-        "file": "case2/disjoint_work.c",
+        "file": "fixtures/case2/disjoint_work.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -463,7 +463,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/transfer_reversed.c",
+        "file": "fixtures/case2/transfer_reversed.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -473,7 +473,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/cleanup_removed.c",
+        "file": "fixtures/case2/cleanup_removed.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -483,7 +483,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/test_removed.c",
+        "file": "fixtures/case2/test_removed.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -493,7 +493,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/guard_spanning.c",
+        "file": "fixtures/case2/guard_spanning.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -503,7 +503,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/guard_spanning_direct.c",
+        "file": "fixtures/case2/guard_spanning_direct.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -513,7 +513,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/reassigned.c",
+        "file": "fixtures/case2/reassigned.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -523,7 +523,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/reassigned_in_test.c",
+        "file": "fixtures/case2/reassigned_in_test.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -533,7 +533,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/equal_size_leak.c",
+        "file": "fixtures/case2/equal_size_leak.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -543,7 +543,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_char.c",
+        "file": "fixtures/case2/object_char.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -553,7 +553,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_signed_char.c",
+        "file": "fixtures/case2/object_signed_char.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -563,7 +563,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_unsigned_char.c",
+        "file": "fixtures/case2/object_unsigned_char.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -573,7 +573,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_short.c",
+        "file": "fixtures/case2/object_short.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -583,7 +583,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_unsigned_short.c",
+        "file": "fixtures/case2/object_unsigned_short.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -593,7 +593,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_char_declared.c",
+        "file": "fixtures/case2/object_char_declared.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -603,7 +603,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_unsigned_release.c",
+        "file": "fixtures/case2/object_unsigned_release.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -613,7 +613,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_bool_release.c",
+        "file": "fixtures/case2/object_bool_release.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -623,7 +623,7 @@
       "case": "2",
       "kind": "invalid-control",
       "row": {
-        "file": "case2/object_unsigned_char_release.c",
+        "file": "fixtures/case2/object_unsigned_char_release.c",
         "function": "caller",
         "occurrence": 1
       }
@@ -633,7 +633,7 @@
       "case": "2",
       "kind": "abstention",
       "row": {
-        "file": "case2/lost_correlation.c",
+        "file": "fixtures/case2/lost_correlation.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -644,7 +644,7 @@
       "case": "2",
       "kind": "abstention",
       "row": {
-        "file": "case2/connective.c",
+        "file": "fixtures/case2/connective.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -655,7 +655,7 @@
       "case": "2",
       "kind": "abstention",
       "row": {
-        "file": "case2/typedef_declared.c",
+        "file": "fixtures/case2/typedef_declared.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -666,7 +666,7 @@
       "case": "2",
       "kind": "abstention",
       "row": {
-        "file": "case2/object_unsigned.c",
+        "file": "fixtures/case2/object_unsigned.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -677,7 +677,7 @@
       "case": "2",
       "kind": "abstention",
       "row": {
-        "file": "case2/object_bool.c",
+        "file": "fixtures/case2/object_bool.c",
         "function": "caller",
         "occurrence": 1
       },
@@ -688,7 +688,7 @@
       "case": "2",
       "kind": "abstention",
       "row": {
-        "file": "case2/contract_absent.c",
+        "file": "fixtures/case2/contract_absent.c",
         "function": "caller",
         "occurrence": 1
       },

@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CALL-BOUNDARY-ACCEPTANCE-HARNESS",
+ "base": "28c7684c6",
+ "measured_tip": "7e918a07e",
+ "profiles": [],
+ "increment_paragraph": "PLACEHOLDER",
+ "status_edits": [],
+ "ledger": []
+}

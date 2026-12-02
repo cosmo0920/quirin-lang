@@ -39,12 +39,14 @@ under `unresolved` with its leaves.
 Two subcommands produce the reports it compares (card
 CALL-BOUNDARY-ACCEPTANCE-HARNESS):
 
-* `record --quirin-audit BIN --fixtures DIR --out REPORT --work DIR` runs
-  `BIN contracts` over every case directory of DIR that has a `route.json`
-  (`{"providers": [...]}` and/or `{"contract_manifest": "FILE"}`), and writes
-  one compact report whose `source_revision` is `fixtures_revision(DIR)`, a
-  digest of every fixture file, so a report is bound to the fixture bytes it
-  was taken from.
+* `record --quirin-audit BIN --manifest M --out REPORT --work DIR` runs
+  `BIN contracts` over every case directory M's rows name
+  (`fixtures/<case>/`, beside M, each with a `route.json`:
+  `{"providers": [...]}` and/or `{"contract_manifest": "FILE"}`), with M's
+  directory as the source root, and writes one compact report whose
+  `source_revision` is `fixtures_revision` of M's `fixtures/`, a digest of
+  every fixture file, so a report is bound to the fixture bytes it was taken
+  from; M must name the same digest.
 * `extract --report FULL --manifest M --out REPORT` keeps, from a full
   `quirin-audit current` report, every row of each unit a manifest case
   names whose function a case names (all its occurrences, so occurrence
@@ -339,19 +341,32 @@ def _sha256_file(path):
     return digest.hexdigest()
 
 
-def record(binary, fixtures, work, jobs=4, profile="call-boundary-fixtures"):
-    """Run `BIN contracts` over each case directory and merge the rows."""
-    fixtures, work = Path(fixtures).resolve(), Path(work)
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+
+def record(binary, manifest_path, work, jobs=4):
+    """Run `BIN contracts` over each case directory a fixture manifest's rows
+    name (`fixtures/<case>/<variant>.c`, relative to the manifest's own
+    directory, which is the route's source root) and merge the rows."""
+    manifest_path = Path(manifest_path).resolve()
+    manifest, cases = load_manifest(json.loads(manifest_path.read_text(encoding="utf-8")))
+    root, work = manifest_path.parent, Path(work)
     work.mkdir(parents=True, exist_ok=True)
+    fixtures = root / "fixtures"
     revision = fixtures_revision(fixtures)
+    if revision != manifest["source_revision"]:
+        raise InputError(f"the manifest names {manifest['source_revision']}, the fixtures are {revision}")
     units, evidence, routes = [], set(), {}
-    for case_dir in sorted(p for p in fixtures.iterdir() if (p / "route.json").is_file()):
+    for directory in sorted({Path(case["row"]["file"]).parent.as_posix() for case in cases.values()}):
+        case_dir = root / directory
+        if case_dir.parent != fixtures:
+            raise InputError(f"{directory}: a fixture row is fixtures/<case>/<variant>.c")
         route = json.loads((case_dir / "route.json").read_text(encoding="utf-8"))
         if not route or not set(route) <= {"providers", "contract_manifest"}:
             raise InputError(f"{case_dir / 'route.json'}: keys are providers and/or contract_manifest")
         out = (work / f"{case_dir.name}.json").resolve()
         log_path = work / f"{case_dir.name}.log"
-        argv = [str(binary), "contracts", "--source-root", str(fixtures), str(case_dir),
+        argv = [str(binary), "contracts", "--source-root", str(root), str(case_dir),
                 "--report", str(out), "--jobs", str(jobs)]
         for provider in route.get("providers", []):
             argv += ["--provider", provider]
@@ -360,9 +375,9 @@ def record(binary, fixtures, work, jobs=4, profile="call-boundary-fixtures"):
         with open(log_path, "wb") as log:
             code = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
         if code != 0:
-            raise InputError(f"{case_dir.name}: `quirin-audit contracts` exited {code} (log {log_path})")
+            raise InputError(f"{directory}: `quirin-audit contracts` exited {code} (log {log_path})")
         report = json.loads(out.read_text(encoding="utf-8"))
-        routes[case_dir.name] = route
+        routes[directory] = route
         for unit in report["units"]:
             outcome = (unit.get("assumptions") or {}).get("outcome")
             if outcome != "analysed":
@@ -373,11 +388,13 @@ def record(binary, fixtures, work, jobs=4, profile="call-boundary-fixtures"):
                     evidence.add(version)
             units.append({"file": unit["file"],
                           "functions": [compact_row(f) for f in unit.get("functions") or []]})
-    if not units:
-        raise InputError(f"{fixtures}: no case directory with a route.json")
     if fixtures_revision(fixtures) != revision:
         raise InputError("the fixtures changed during the run")
-    return {"schema": COMPACT_SCHEMA, "profile": profile, "source_revision": revision,
+    return {"schema": COMPACT_SCHEMA, "profile": manifest["profile"], "source_revision": revision,
+            # Where the manifest and its fixtures live, relative to the
+            # repository: crates/qcore-audit/tests/no_build_cli.rs finds them
+            # through this field.
+            "acceptance_root": root.relative_to(REPOSITORY).as_posix(),
             "analyser": {"binary_sha256": _sha256_file(binary), "evidence_versions": sorted(evidence),
                          "route": "quirin-audit contracts (no build)", "routes": routes},
             "units": sorted(units, key=lambda unit: unit["file"])}
@@ -447,12 +464,12 @@ def main(argv=None):
         if argv[:1] == ["record"]:
             parser = argparse.ArgumentParser(prog="call_boundary_acceptance.py record")
             parser.add_argument("--quirin-audit", required=True)
-            parser.add_argument("--fixtures", required=True)
+            parser.add_argument("--manifest", required=True)
             parser.add_argument("--work", required=True)
             parser.add_argument("--out", required=True)
             parser.add_argument("--jobs", type=int, default=4)
             args = parser.parse_args(argv[1:])
-            _write(args.out, record(args.quirin_audit, args.fixtures, args.work, args.jobs))
+            _write(args.out, record(args.quirin_audit, args.manifest, args.work, args.jobs))
             return 0
         if argv[:1] == ["extract"]:
             parser = argparse.ArgumentParser(prog="call_boundary_acceptance.py extract")

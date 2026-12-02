@@ -253,8 +253,11 @@ class RecordedAcceptanceRun(unittest.TestCase):
     def test_every_fixture_is_a_case_and_every_case_a_fixture(self):
         manifest = json.loads((ACCEPTANCE / "manifest.json").read_text(encoding="utf-8"))
         named = {case["row"]["file"] for case in manifest["cases"]}
-        present = {path.relative_to(FIXTURES).as_posix() for path in FIXTURES.rglob("*.c")}
+        present = {path.relative_to(ACCEPTANCE).as_posix() for path in FIXTURES.rglob("*.c")}
         self.assertEqual(named, present)
+        # The live check finds the fixtures through the recorded report.
+        recorded = json.loads((RUN / "fixtures-tip.json").read_text(encoding="utf-8"))
+        self.assertEqual(REPO / recorded["acceptance_root"], ACCEPTANCE)
 
     def test_fixtures_follow_the_windows_rules(self):
         # docs/development/windows-types.md: no hosted header, no plain
