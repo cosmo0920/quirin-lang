@@ -44,11 +44,8 @@ jobs:
       # W43-INDIRECT-ACCESS-GENERAL. No workspace member enables the census
       # feature, so without this step its hooks in the gateway compile nowhere
       # and rot silently (INDIRECT-CENSUS-FEATURE-UNBUILT).
-      - name: Lint and test the gateway with the indirect-access census compiled in
-        run: |
-          cargo clippy -p qcore-c-gateway --features indirect-census --all-targets -- -D warnings
-          mapfile -t test_config < <(python3 scripts/test_link_config.py)
-          cargo test "${test_config[@]}" -p qcore-c-gateway --features indirect-census --lib
+      - name: Lint the gateway with the indirect-access census compiled in
+        run: cargo clippy -p qcore-c-gateway --features indirect-census --all-targets -- -D warnings
 
   rust:
     runs-on: ubuntu-latest
@@ -83,6 +80,11 @@ jobs:
       # Linux dylib test-build configuration from scripts/test_link_config.py.
       - name: Test, including the pinned Libevent audit
         run: python3 scripts/run_test_binaries.py
+
+      - name: Test the gateway with the indirect-access census compiled in
+        run: |
+          mapfile -t test_config < <(python3 scripts/test_link_config.py)
+          cargo test "${test_config[@]}" -p qcore-c-gateway --features indirect-census --lib
 
       - name: Check the six reevaluation regressions and controls
         run: |
@@ -153,9 +155,20 @@ jobs:
       - name: Build, reproduce and verify the five provider packages against the pinned lockfile
         run: |
           python3 providers/package.py reproduce --output "$RUNNER_TEMP/provider-packages"
+          mkdir -p "$RUNNER_TEMP/provider-verification"
           for package in qcore.chunkio qcore.cmetrics qcore.ctraces qcore.libevent qcore.librdkafka; do
-            python3 providers/package.py verify "$RUNNER_TEMP/provider-packages/$package" > /dev/null
+            echo "=== verify $package ==="
+            python3 providers/package.py verify "$RUNNER_TEMP/provider-packages/$package" \
+              > "$RUNNER_TEMP/provider-verification/$package.json"
+            cat "$RUNNER_TEMP/provider-verification/$package.json"
           done
+
+      - name: Upload provider verification manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: provider-verification
+          path: ${{ runner.temp }}/provider-verification/*.json
+          if-no-files-found: error
 
       # Card OPENSSL-PROVIDER-PLUGIN: the user crates' checker plugins
       # (quirin-provider-openssl, quirin-provider-libcurl, quirin-provider-onigmo) are built, installed as verified packages
