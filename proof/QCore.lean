@@ -463,6 +463,7 @@ import QCore.RegistrationById
 import QCore.RelationalForwarding
 import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
+import QCore.RelationalStoredReturnObjectType
 import QCore.RemovedSelection
 import QCore.RemovedSelectionSwitch
 import QCore.RequestConsumption

@@ -587,28 +587,73 @@ fn object_type_sources(object: &str) -> Vec<(String, bool, &'static str, String)
     rows
 }
 
-/// The probe at the base: the stored-return and written-assignment forms read
-/// every object type alike, `Safe` on all 132 rows, including the narrower,
-/// unsigned and `_Bool` objects whose converted value can select the other
-/// class (`char rc` holds 0 for a returned 256; `unsigned rc` fails `rc < 0`
-/// for a returned -1; `_Bool rc` holds 1 for a returned -1). Only rule
-/// 11r(10)'s lexical check refuses the declaration form outside `int`,
-/// `long`, `signed` and `long long` spelled directly.
+/// Rule 11r(11). At the base (the probe, `b1e59e9bc`) the stored-return and
+/// written-assignment forms read every object type alike, `Safe` on all 132
+/// rows, including the narrower, unsigned and `_Bool` objects whose converted
+/// value can select the other class (`char rc` holds 0 for a returned 256;
+/// `unsigned rc` fails `rc < 0` for a returned -1; `_Bool rc` holds 1 for a
+/// returned -1): a false `Safe`. Now an assignment form is read only through
+/// an object Clang types as a signed integer type at least as wide as `int`
+/// (`int`, `long`, `signed`, `long long`, directly or through a typedef);
+/// every other object refuses `relational-untested`, naming its type. The
+/// declaration form keeps rule 11r(10)'s lexical check, which asks the same
+/// predicate and refuses a typedef name.
 #[test]
-fn every_object_type_reads_as_the_call_at_the_base() {
+fn a_stored_return_is_read_only_through_an_object_holding_every_int() {
     if !clang_available() {
         return;
     }
     for object in OBJECT_TYPES {
-        let lexically_admitted = matches!(object, "int" | "long" | "signed" | "long long");
+        let holds = matches!(object, "int" | "long" | "signed" | "long long");
         for (label, typedef, form, source) in object_type_sources(object) {
             let outcome = run(&source);
-            if form == "declared" && (typedef || !lexically_admitted) {
-                assert!(!outcome.safe(), "{label}: {outcome:?}");
-                assert!(outcome.refused_with(UNTESTED), "{label}: {outcome:?}");
-            } else {
+            let read = holds && !(form == "declared" && typedef);
+            if read {
                 assert!(outcome.safe(), "{label}: {outcome:?}");
+                continue;
+            }
+            assert!(!outcome.safe(), "{label}: {outcome:?}");
+            assert!(outcome.refused_with(UNTESTED), "{label}: {outcome:?}");
+            if form != "declared" {
+                assert!(
+                    outcome
+                        .unsupported
+                        .iter()
+                        .any(|d| d.contains("of type `") && d.contains("return type `int`")),
+                    "{label}: {outcome:?}"
+                );
             }
         }
+    }
+}
+
+/// Rule 11r(11) keeps every refusal the assignment forms had: a reassigned
+/// or untested store, a guard spanning both classes and a test of another
+/// object all still refuse with an admitted type, and the violation
+/// candidate is still found through an admitted object.
+#[test]
+fn an_admitted_object_keeps_the_assignment_forms_reading() {
+    if !clang_available() {
+        return;
+    }
+    for source in [
+        "void subject(void) { void *p = q_alloc(); long long rc; rc = rp_take(p); rc = 0; if (rc != 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); long rc; if ((rc = rp_take(p)) >= 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); int rc; long other = 0; rc = rp_take(p); if (other != 0) q_free(p); }",
+    ] {
+        let outcome = run(source);
+        assert!(!outcome.safe(), "{source}: {outcome:?}");
+        assert!(outcome.refused_with(UNTESTED), "{source}: {outcome:?}");
+    }
+    for source in [
+        "typedef long long q_wide_t; void subject(void) { void *p = q_alloc(); q_wide_t rc; rc = rp_take(p); if (rc == 0) q_free(p); }",
+        "void subject(void) { void *p = q_alloc(); long rc; if ((rc = rp_take(p)) == 0) q_free(p); }",
+    ] {
+        let outcome = run(source);
+        assert_eq!(
+            outcome.status,
+            AnalysisStatus::Unsafe,
+            "{source}: {outcome:?}"
+        );
     }
 }

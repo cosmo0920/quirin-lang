@@ -37,6 +37,9 @@ use qcore_schemas::contract::ResourceContracts;
 // Card RELATIONAL-INIT-DECLARATOR (rule 11r amended, (10)).
 #[path = "legacy_relational_init.rs"]
 mod declarator;
+// Card RELATIONAL-STORED-RETURN-OBJECT-TYPE (rule 11r amended, (11)).
+#[path = "legacy_relational_object_type.rs"]
+mod object_type;
 
 use super::condition_desugar::{ConditionPlan, PlanNode, Target};
 use super::{LegacyInstruction, Parser, Token, matching};
@@ -319,6 +322,17 @@ impl Parser<'_> {
     ) -> Result<ConditionPlan, String> {
         use qcore_schemas::contract::ResourceParameterMode;
         let unselected = || untested_description(callee, contract.withdrawn.as_deref());
+        // Card RELATIONAL-STORED-RETURN-OBJECT-TYPE ((11)): a stored value is
+        // the returned value only through an object Clang types to hold it.
+        if let Some(assigned) = test.assigned
+            && let Some(refusal) = self.stored_object_refusal(
+                &condition[assigned].text,
+                callee,
+                condition[test.callee].line,
+            )
+        {
+            return Err(refusal);
+        }
         let mut selected = Vec::with_capacity(2);
         for edge in [test.when_true, test.when_true.negated()] {
             let chosen = contract.select(edge).ok_or_else(unselected)?;
