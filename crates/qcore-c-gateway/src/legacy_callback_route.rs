@@ -1087,8 +1087,11 @@ impl Parser<'_> {
         // declaration registers it ([`crate::member_run_facts::RunMemberFacts::decides`]).
         if let Some(run) = crate::member_run_facts::installed() {
             run.decides(member, slot)?;
+            // Card MEMBER-CLOSURE-DEFINITION-IDENTITY: a candidate qualified
+            // by its definition is read by name only where it denotes it.
             return run
                 .closure(member)
+                .map(crate::member_definition_identity::resolve_here)
                 .map_err(|open| open.into_iter().take(3).collect::<Vec<_>>().join("; "));
         }
         if slot {

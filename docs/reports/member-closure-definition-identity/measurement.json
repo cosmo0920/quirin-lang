@@ -1,0 +1,52 @@
+{
+ "card": "MEMBER-CLOSURE-DEFINITION-IDENTITY",
+ "fluent_bit": "046accf6",
+ "revisions": {
+  "base": "e1b96cd04",
+  "tip": "83a5b3af0 (r116 520898a7a merged at 05d04a153)"
+ },
+ "runs": {
+  "base/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 324,
+    "Safe": 120,
+    "Unsafe": 4
+   },
+   "report_sha256": "8268da000d60eefda40644edaa8306b51b48f610cf4a4fe4fd502f7319b2e7fe",
+   "binary_sha256": "4a5d1524d17427fe3291e44b2d564f5a2649d5fd6ee1766b93ba74957dd22f1c"
+  },
+  "base/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3578,
+    "Safe": 1217,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "report_sha256": "48f6c24ad8e10bfd2b5c04364d18c428fcb0e0a6748b80369f35d6d750af5950",
+   "binary_sha256": "4a5d1524d17427fe3291e44b2d564f5a2649d5fd6ee1766b93ba74957dd22f1c"
+  },
+  "tip/system": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 324,
+    "Safe": 120,
+    "Unsafe": 4
+   },
+   "report_sha256": "a684bdb8f5860140755c861a1e0fd48a9497b936bbbdec638f17daddc9429c53",
+   "binary_sha256": "27f94cd1fdadf1896ea7db99dffb08e07cdc5bfe51d3c80bf76221fd6fc8f5fb"
+  },
+  "tip/optin": {
+   "exit": "0",
+   "totals": {
+    "Unknown": 3578,
+    "Safe": 1217,
+    "Unsafe": 7,
+    "Pending": 2
+   },
+   "report_sha256": "213b1b7e8a838580ff75b2bc896c17f773374781f9b7ba9e8e99faa21598979f",
+   "binary_sha256": "27f94cd1fdadf1896ea7db99dffb08e07cdc5bfe51d3c80bf76221fd6fc8f5fb"
+  }
+ }
+}

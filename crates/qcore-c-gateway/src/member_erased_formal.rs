@@ -237,7 +237,10 @@ pub fn internal_units(units: &[&MemberFacts]) -> BTreeMap<String, BTreeSet<usize
 /// Ambiguous when `unit` defines `name` with internal linkage and another
 /// unit does too, or when `unit` does not and some unit does (the name then
 /// denotes an external function, or a static of a unit the store cannot
-/// reach). `Some(why)` opens the member.
+/// reach). `Some(why)`: card MEMBER-CLOSURE-DEFINITION-IDENTITY qualifies
+/// the candidate by its definition
+/// ([`crate::member_definition_identity::candidate`]), and opens the member
+/// only when that definition is not resolved.
 #[must_use]
 pub fn ambiguous_designator(
     internal: &BTreeMap<String, BTreeSet<usize>>,

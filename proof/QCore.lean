@@ -303,6 +303,7 @@ import QCore.MemBufLimitBound
 import QCore.MemberAddress
 import QCore.MemberAddressReader
 import QCore.MemberCustodyAttribution
+import QCore.MemberDefinitionIdentity
 import QCore.MemberEffectSummary
 import QCore.MemberFormalType
 import QCore.MemberHandoff

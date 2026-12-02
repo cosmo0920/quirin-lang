@@ -860,6 +860,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [member-access-projection](archive/gateway-and-clang/member-access-projection/README.md) | MEMBER-ACCESS-PROJECTION |
 
+| [member-closure-definition-identity](member-closure-definition-identity/README.md) | MEMBER-CLOSURE-DEFINITION-IDENTITY |
+
 | [member-closure-void-pointer-setter-formal](member-closure-void-pointer-setter-formal/README.md) | MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL |
 
 | [member-effect-component-scope](archive/gateway-and-clang/member-effect-component-scope/README.md) | MEMBER-EFFECT-COMPONENT-SCOPE |

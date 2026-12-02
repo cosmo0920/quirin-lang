@@ -1,0 +1,248 @@
+{
+ "base_totals": {
+  "Pending": 2,
+  "Safe": 1217,
+  "Unknown": 3578,
+  "Unsafe": 7
+ },
+ "changed_rows": [
+  {
+   "added": [
+    "2253: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/chunkio.c",
+   "function": "check_root_path",
+   "occurrence": 1,
+   "removed": [
+    "2253: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2462: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/chunkio.c",
+   "function": "cio_set_realloc_size_hint",
+   "occurrence": 1,
+   "removed": [
+    "2462: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2093: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2097: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2101: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_chunk.c",
+   "function": "cio_chunk_delete",
+   "occurrence": 1,
+   "removed": [
+    "2093: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2097: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2101: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2017: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2021: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2026: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_chunk.c",
+   "function": "cio_chunk_open",
+   "occurrence": 1,
+   "removed": [
+    "2017: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2021: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2026: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3167: call to `cio_chunk_up_force`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "3177: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "3185: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "3194: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_content_copy",
+   "occurrence": 1,
+   "removed": [
+    "3167: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3177: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3185: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3194: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3340: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_delete",
+   "occurrence": 1,
+   "removed": [
+    "3340: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3257: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "3313: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "3316: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_open",
+   "occurrence": 1,
+   "removed": [
+    "3257: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3313: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "3316: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3389: call to `_cio_file_up`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_up",
+   "occurrence": 1,
+   "removed": [
+    "3389: call to `_cio_file_up`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "3393: call to `_cio_file_up`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_file.c",
+   "function": "cio_file_up_force",
+   "occurrence": 1,
+   "removed": [
+    "3393: call to `_cio_file_up`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2307: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_scan.c",
+   "function": "cio_scan_stream_files",
+   "occurrence": 1,
+   "removed": [
+    "2307: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2144: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2148: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_stream.c",
+   "function": "check_stream_path",
+   "occurrence": 1,
+   "removed": [
+    "2144: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2148: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2175: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2180: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2184: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2189: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2215: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_stream.c",
+   "function": "cio_stream_create",
+   "occurrence": 1,
+   "removed": [
+    "2175: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2180: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2184: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2189: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2215: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "2244: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2247: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "2250: call to `cio_log_print`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "lib/chunkio/src/cio_stream.c",
+   "function": "cio_stream_delete",
+   "occurrence": 1,
+   "removed": [
+    "2244: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2247: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "2250: call to `cio_log_print`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to `cio_chunk_up_force`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "19668: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [
+    "19623: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19668: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to `cio_chunk_up_force`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "19668: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [
+    "19623: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19668: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  }
+ ],
+ "moves": {},
+ "tip_totals": {
+  "Pending": 2,
+  "Safe": 1217,
+  "Unknown": 3578,
+  "Unsafe": 7
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "base_totals": {
+  "Safe": 120,
+  "Unknown": 324,
+  "Unsafe": 4
+ },
+ "changed_rows": [
+  {
+   "added": [
+    "18257: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "plugins/in_storage_backlog/sb.c",
+   "function": "cb_queue_chunks",
+   "occurrence": 1,
+   "removed": [
+    "18257: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "18078: call to `cio_chunk_up_force`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "18117: call to `cio_chunk_lock`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "18118: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "plugins/in_storage_backlog/sb.c",
+   "function": "sb_segregate_chunks",
+   "occurrence": 1,
+   "removed": [
+    "18078: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "18117: call to `cio_chunk_lock`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "18118: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to `cio_chunk_up_force`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "19668: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [
+    "19623: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19668: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 1
+  },
+  {
+   "added": [
+    "19623: call to `cio_chunk_up_force`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)",
+    "19668: call to `cio_chunk_down`: callback `log_cb@6fd2632c2eb3f490123bf23c5d486df2a34da7c9ee0784fc5b6ebf0f81b88356` (from `cio_options.log_cb`) has no contract in force (callback-uncontracted)"
+   ],
+   "file": "src/flb_input_chunk.c",
+   "function": "flb_input_chunk_create",
+   "occurrence": 1,
+   "removed": [
+    "19623: call to `cio_chunk_up_force`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)",
+    "19668: call to `cio_chunk_down`: the callbacks stored in `cio_options.log_cb` are not a closed set of functions (a formal that is not a function pointer) (callback-member-open)"
+   ],
+   "status": "Unknown",
+   "variant": 2
+  }
+ ],
+ "moves": {},
+ "tip_totals": {
+  "Safe": 120,
+  "Unknown": 324,
+  "Unsafe": 4
+ }
+}

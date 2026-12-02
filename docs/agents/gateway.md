@@ -6493,6 +6493,40 @@ own anchor here.
     `closed_only_when_unique`, `static_vectors_hold` = `STATIC_VECTORS`);
     `tests/log_print_member_contracts.rs`;
     [report](../reports/member-closure-void-pointer-setter-formal/README.md).
+    **A candidate names its definition** (card
+    MEMBER-CLOSURE-DEFINITION-IDENTITY, amended in place; replaces the
+    opening above). A designator in a unit denotes that unit's own static
+    function when the unit defines the name with internal linkage, and the
+    external function otherwise (C11 6.2.2). So a designator whose name
+    another unit of the view gives a static function is a candidate qualified
+    by its definition (`crate::member_definition_identity::candidate`): the
+    storing unit's static (`name@ID`, `ID` the unit's identity, the SHA-256
+    of the preprocessed text the pre-pass read, `MemberFacts::unit`), or the
+    external function (`name@external`). A storing unit with no identity
+    (the declarations' unit, facts recorded before this card) keeps the
+    member open: an unresolved definition never closes it. A name no other
+    unit gives a static stays the plain name. A deciding unit reads a
+    qualified candidate by name only where the name denotes that definition
+    there (`resolve`, `resolve_here`): its own static (its analysed text's
+    SHA-256 is `ID` and it defines the name static), or the external
+    function where it defines no static of that name. Any other stays
+    qualified, which names no contract, so it has no contract in force and
+    the invocation is refused (`callback-uncontracted`). A contract is keyed
+    by name and pinned over every site of that name, so no contract is keyed
+    to a definition yet. At 046accf6 every unit deciding `cio_options.log_cb`
+    still meets another unit's `log_cb`, so its calls stay refused. **Do
+    not** read a qualified candidate by name where the name denotes another
+    definition, or close a shared name stored by a unit with no identity.
+    `QCore.MemberDefinitionIdentity`
+    (`an_unresolved_definition_opens`,
+    `a_qualified_candidate_is_its_definition`,
+    `read_by_name_only_where_it_denotes_it`,
+    `decided_by_name_only_for_the_same_definition`,
+    `another_units_static_is_never_read_by_name`,
+    `a_shadowed_external_is_never_read_by_name`, `vectors_hold` =
+    `IDENTITY_VECTORS`, `resolve_vectors_hold` = `RESOLVE_VECTORS`);
+    `tests/log_print_member_contracts.rs`;
+    [report](../reports/member-closure-definition-identity/README.md).
 
     **A callback slot of an opaque record** (card
     OPENSSL-SSL-CTX-CALLBACK-SLOTS, amended in place; contract specification
