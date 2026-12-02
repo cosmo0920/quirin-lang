@@ -1,0 +1,21 @@
+# Base probe (0d4824989): scripts/probe_span_census.rs, base test binary, run alone
+# through scripts/gate_slot.py audit under /usr/bin/time -v.
+# Maximum resident set size (kbytes): 14456264; Elapsed (wall clock): 3:55.44; test ok.
+# Each line: import, reader, span [from,to), chains region.span returns, operations summed
+# over those chains (prefix included), the span's own operations, the longest chain.
+PROBE size_of SourceOperation 176 SpanPath 40
+PROBE defined entry [0,24) chains 463 operations 17280 own 17280 longest 61
+PROBE defined write [24,44) chains 138336 operations 15660224 own 10195952 longest 159
+PROBE defined finish [44,60) chains 140032 operations 24305984 own 9287552 longest 220
+PROBE ungated entry [0,23) chains 223 operations 7269 own 7269 longest 54
+PROBE ungated write [23,43) chains 138336 operations 14691872 own 10195952 longest 152
+PROBE ungated finish [43,59) chains 140032 operations 23325760 own 9287552 longest 213
+PROBE twice entry [0,24) chains 463 operations 17280 own 17280 longest 61
+PROBE twice write [24,45) chains 138336 operations 15936704 own 10472432 longest 161
+PROBE twice finish [45,61) chains 140032 operations 24586048 own 9287552 longest 222
+PROBE early entry [0,24) chains 463 operations 17280 own 17280 longest 61
+PROBE early write [24,44) chains 138336 operations 15660224 own 10195952 longest 159
+PROBE early finish [44,61) chains 140032 operations 24444224 own 9425792 longest 221
+PROBE skipped entry [0,24) chains 463 operations 17280 own 17280 longest 61
+PROBE skipped write [24,44) chains 138336 operations 15660224 own 10195952 longest 159
+PROBE skipped finish [44,59) chains 140032 operations 24167744 own 9149312 longest 219
