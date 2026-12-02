@@ -706,10 +706,7 @@ fn handoff_contracts() -> ResourceContracts {
             "q_base.qcore".to_owned(),
             include_str!("fixtures/contracts/q_base.qv").to_owned(),
         ),
-        (
-            "handoff_object.qv".to_owned(),
-            HANDOFF_CONTRACTS.to_owned(),
-        ),
+        ("handoff_object.qv".to_owned(), HANDOFF_CONTRACTS.to_owned()),
     ]))
     .expect("the hand-off object fixture contracts load")
 }
@@ -776,7 +773,11 @@ const HANDOFF_TESTS: [(&str, &str, &str); 9] = [
     ("hx_poll", "if (@ == -1) return;", " q_free(op);"),
     ("hx_keep", "if (@ == HX_HANDLED) return;", " q_free(op);"),
     ("hx_keep", "if (@ != 1) q_free(op);", ""),
-    ("hx_keep", "if (@ == 1) return; if (@ == 0) {}", " q_free(op);"),
+    (
+        "hx_keep",
+        "if (@ == 1) return; if (@ == 0) {}",
+        " q_free(op);",
+    ),
 ];
 
 /// Every probe source for one object type, `(label, typedef, scope, form,
@@ -799,9 +800,21 @@ fn handoff_sources(object: &str) -> Vec<(String, bool, &'static str, &'static st
                 .replace('@', "rc");
             for scope in ["local", "parameter", "global"] {
                 let (outer, params, local) = match scope {
-                    "local" => (String::new(), "void *q".to_owned(), format!("{spelled} rc; ")),
-                    "parameter" => (String::new(), format!("void *q, {spelled} rc"), String::new()),
-                    _ => (format!("{spelled} rc; "), "void *q".to_owned(), String::new()),
+                    "local" => (
+                        String::new(),
+                        "void *q".to_owned(),
+                        format!("{spelled} rc; "),
+                    ),
+                    "parameter" => (
+                        String::new(),
+                        format!("void *q, {spelled} rc"),
+                        String::new(),
+                    ),
+                    _ => (
+                        format!("{spelled} rc; "),
+                        "void *q".to_owned(),
+                        String::new(),
+                    ),
                 };
                 let mut forms = vec![
                     ("stored", format!("{local}rc = {call}; {stored}{tail}")),
@@ -826,19 +839,61 @@ fn handoff_sources(object: &str) -> Vec<(String, bool, &'static str, &'static st
     rows
 }
 
+/// Rule 12m (amended). The probe (`33445a48d`, on the merged base) found no
+/// false `Safe` over these 1,386 rows: rule 12m's reading admitted a stored
+/// result only through an object of the result's own type, since the
+/// calling body's reading (`direct_admission`) refuses every store Clang
+/// writes a conversion into. Now the hand-off reading also asks rule
+/// 11r(11)'s Clang reader, under the shared predicate or the identical type,
+/// before that reading: every stored result in another object refuses
+/// `callback-handoff-direct` naming both types, and the verdicts are the
+/// probe's row for row. `Safe` exactly where the object is the result's own
+/// type (directly or through a typedef), local or file-scope, stored and
+/// tested against the guard's enumerator; no row is `Unsafe`.
+///
+/// Each object type has one width and signedness on LP64 and LLP64 except
+/// plain `long` (signed and at least as wide as `int` on both) and plain
+/// `char` (either signedness); no expectation depends on them, since every
+/// object other than `hx_res_t` refuses on both models. `hx_res_t` is `int`
+/// on both models (it has a negative enumerator), matching its `i32`
+/// contract.
 #[test]
-fn handoff_probe() {
+fn a_stored_handoff_result_is_read_only_through_an_object_of_its_type() {
     if !clang_available() {
         return;
     }
+    let mut rows = 0usize;
     for object in HANDOFF_OBJECTS {
-        for (label, _, _, _, source) in handoff_sources(object) {
+        let own = object == "hx_res_t";
+        for (label, _, scope, form, source) in handoff_sources(object) {
+            rows += 1;
             let outcome = run_handoff(&source);
-            println!(
-                "PROBE\t{:?}\t{label}\t{}",
+            assert_ne!(
                 outcome.status,
-                outcome.unsupported.join(" | ")
+                AnalysisStatus::Unsafe,
+                "{label}: {outcome:?}"
             );
+            let reached = matches!(scope, "local" | "global") && form == "stored";
+            let enumerated = source.contains("== HX_PASS)") || source.contains("== HX_HANDLED)");
+            if own && reached && enumerated {
+                assert!(outcome.safe(), "{label}: {outcome:?}");
+                continue;
+            }
+            assert!(!outcome.safe(), "{label}: {outcome:?}");
+            let constant =
+                !(source.contains("< 0") || source.contains(">= 0")) && !source.contains("== -1");
+            if !own && reached && constant {
+                assert!(
+                    outcome
+                        .unsupported
+                        .iter()
+                        .any(|d| d.contains("callback-handoff-direct")
+                            && d.contains("of type `")
+                            && d.contains("return type `hx_res_t`")),
+                    "{label}: {outcome:?}"
+                );
+            }
         }
     }
+    assert_eq!(rows, 1_386);
 }

@@ -116,9 +116,70 @@ fn stores<'a>(
     }
 }
 
+/// Why a test of `name` is not read as the returned value of the call of
+/// `callee` (card HANDOFF-STORED-RETURN-OBJECT-TYPE: shared by rule 11r(11)
+/// and rule 12m's hand-off reading, each naming it under its own refusal).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Unheld {
+    /// Clang shows no store of the call into `name` at the call's line.
+    NotShown,
+    /// A store whose object type (as written and resolved) does not hold the
+    /// call's return type (likewise).
+    Type { object: String, returned: String },
+}
+
+impl Unheld {
+    /// The reason, `name` named: "tested through `NAME` …".
+    pub(crate) fn detail(&self, name: &str) -> String {
+        match self {
+            Self::NotShown => {
+                format!("tested through `{name}`, whose type Clang does not give at the call")
+            }
+            Self::Type { object, returned } => format!(
+                "tested through `{name}` of type `{object}, which does not hold every value of \
+                 its return type `{returned} unchanged"
+            ),
+        }
+    }
+
+    /// Rule 11r(11)'s description: "call to `CALLEE` is tested through …".
+    fn describe(&self, callee: &str, name: &str) -> String {
+        format!("call to `{callee}` is {}", self.detail(name))
+    }
+}
+
 /// `None` when every store of a call of `callee` on `line` into `name` in
-/// `function` keeps the returned value (at least one found); otherwise the
-/// refusal's description.
+/// `function` is admitted by `admit(returned, object)` on Clang's resolved
+/// spellings (at least one found); otherwise why not.
+pub(crate) fn unheld(
+    function: Option<&Value>,
+    node_line: &dyn Fn(&Value) -> Option<usize>,
+    name: &str,
+    callee: &str,
+    line: usize,
+    admit: &dyn Fn(&str, &str) -> bool,
+) -> Option<Unheld> {
+    let mut found = Vec::new();
+    if let Some(function) = function {
+        stores(function, name, callee, line, node_line, &mut found);
+    }
+    if found.is_empty() {
+        return Some(Unheld::NotShown);
+    }
+    found.into_iter().find_map(|(object, call)| {
+        let admitted = match (qual(call), qual(object)) {
+            (Some(returned), Some(held)) => admit(returned, held),
+            _ => false,
+        };
+        (!admitted).then(|| Unheld::Type {
+            object: shown(object),
+            returned: shown(call),
+        })
+    })
+}
+
+/// Rule 11r(11): [`unheld`] under [`spellings_hold`], as the refusal's
+/// description.
 pub(super) fn refusal(
     function: Option<&Value>,
     node_line: &dyn Fn(&Value) -> Option<usize>,
@@ -126,33 +187,35 @@ pub(super) fn refusal(
     callee: &str,
     line: usize,
 ) -> Option<String> {
-    let mut found = Vec::new();
-    if let Some(function) = function {
-        stores(function, name, callee, line, node_line, &mut found);
-    }
-    if found.is_empty() {
-        return Some(format!(
-            "call to `{callee}` is tested through `{name}`, whose type Clang does not give at \
-             the call ({UNTESTED})"
-        ));
-    }
-    found.into_iter().find_map(|(object, call)| {
-        let admitted = match (qual(call), qual(object)) {
-            (Some(returned), Some(held)) => spellings_hold(returned, held),
-            _ => false,
-        };
-        (!admitted).then(|| {
-            format!(
-                "call to `{callee}` is tested through `{name}` of type `{}, which does not hold \
-                 every value of its return type `{} unchanged ({UNTESTED})",
-                shown(object),
-                shown(call)
-            )
-        })
-    })
+    unheld(function, node_line, name, callee, line, &spellings_hold)
+        .map(|unheld| format!("{} ({UNTESTED})", unheld.describe(callee, name)))
 }
 
 impl Parser<'_> {
+    /// [`unheld`] over the analysed function's Clang AST (the parser's own
+    /// `StatementIndex`) under `admit`.
+    pub(crate) fn stored_object_unheld(
+        &self,
+        name: &str,
+        callee: &str,
+        line: usize,
+        admit: &dyn Fn(&str, &str) -> bool,
+    ) -> Option<Unheld> {
+        let function = &self.typed_path_function;
+        let index = self
+            .typed_path_index
+            .get_or_init(|| StatementIndex::read(function))
+            .as_ref();
+        unheld(
+            index.map(|index| index.function.as_ref()),
+            &|node| index.and_then(|index| index.node_line(node)),
+            name,
+            callee,
+            line,
+            admit,
+        )
+    }
+
     /// Rule 11r(11): the refusal of a test reading `name`'s value as the
     /// returned value of the call of `callee` on `line`, when Clang's types
     /// do not admit it.
@@ -162,18 +225,8 @@ impl Parser<'_> {
         callee: &str,
         line: usize,
     ) -> Option<String> {
-        let function = &self.typed_path_function;
-        let index = self
-            .typed_path_index
-            .get_or_init(|| StatementIndex::read(function))
-            .as_ref();
-        refusal(
-            index.map(|index| index.function.as_ref()),
-            &|node| index.and_then(|index| index.node_line(node)),
-            name,
-            callee,
-            line,
-        )
+        self.stored_object_unheld(name, callee, line, &spellings_hold)
+            .map(|unheld| format!("{} ({UNTESTED})", unheld.describe(callee, name)))
     }
 }
 
@@ -270,5 +323,58 @@ mod tests {
             assignment(reference("rc", json!({"qualType": "char"})), call("take", 7, "int")),
         ]});
         assert!(decide(&function).is_some());
+    }
+
+    /// Card HANDOFF-STORED-RETURN-OBJECT-TYPE: the same reader under rule
+    /// 12m's admission. An object of the call's own enumeration type is
+    /// admitted; every other object, and a store Clang does not show, is
+    /// not, with both types named.
+    #[test]
+    fn the_handoff_admission_reads_the_same_stores() {
+        use crate::relational_object_type::handoff_spellings_hold;
+        let decide = |function: &Value| {
+            unheld(
+                Some(function),
+                &line,
+                "rc",
+                "take",
+                7,
+                &handoff_spellings_hold,
+            )
+        };
+        let enumerated = || {
+            json!({"kind": "CallExpr", "line": 7,
+                "type": {"qualType": "res_t", "desugaredQualType": "enum res"},
+                "inner": [reference("take", json!({"qualType": "res_t (void *)"}))]})
+        };
+        let own = json!({"kind": "FunctionDecl", "inner": [assignment(
+            reference("rc", json!({"qualType": "res_t", "desugaredQualType": "enum res"})),
+            enumerated(),
+        )]});
+        assert_eq!(decide(&own), None);
+        let narrowed = json!({"kind": "FunctionDecl", "inner": [assignment(
+            reference("rc", json!({"qualType": "unsigned char"})),
+            json!({"kind": "ImplicitCastExpr", "castKind": "IntegralCast",
+                   "inner": [enumerated()]}),
+        )]});
+        let refused = decide(&narrowed).expect("refused");
+        assert_eq!(
+            refused,
+            Unheld::Type {
+                object: "unsigned char`".to_owned(),
+                returned: "res_t` (`enum res`)".to_owned(),
+            }
+        );
+        assert!(refused.detail("rc").contains("of type `unsigned char`"));
+        let widened = json!({"kind": "FunctionDecl", "inner": [assignment(
+            reference("rc", json!({"qualType": "int"})),
+            json!({"kind": "ImplicitCastExpr", "castKind": "IntegralCast",
+                   "inner": [enumerated()]}),
+        )]});
+        assert!(decide(&widened).is_some());
+        assert_eq!(
+            decide(&json!({"kind": "FunctionDecl", "inner": []})),
+            Some(Unheld::NotShown)
+        );
     }
 }

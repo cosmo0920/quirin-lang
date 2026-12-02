@@ -6181,6 +6181,48 @@ own anchor here.
     bound to `DIRECT_VECTORS`); `tests/handoff_direct_call.rs`;
     [report](../reports/archive/language-and-tooling/handoff-direct-call-reading/README.md).
 
+    **Amendment (HANDOFF-STORED-RETURN-OBJECT-TYPE, user decision
+    2026-12-02 "land r116 and r117, clean up after, and launch HANDOFF"):
+    a stored hand-off result is the result only through an object that
+    holds it unchanged.** The direct-call reading's test of `(NAME =
+    f(…))` — written, or made by the stored-return rewrite it shares with
+    rule 11r(2) — is read as a test of `f`'s result only when Clang, at the
+    call's line, types every store of the call into `NAME` (at least one
+    found) as an object holding every value of the call's type: rule
+    11r(11)'s predicate (`relational_object_type::holds_every_value`) or the
+    identical type (`spellings_identical`: equal resolved spellings, a
+    top-level `const` ignored, never `volatile` or `_Atomic`), together
+    `handoff_spellings_hold`. The reader is rule 11r(11)'s own
+    (`legacy_relational_object_type.rs`, `unheld`, shared, not copied),
+    asked first in the hand-off `if` plan
+    (`legacy_handoff_stored_object.rs`); the calling body's reading, which
+    refuses every store Clang writes a conversion into, still follows. A
+    hand-off's result is an enumeration (the guard's constant is one of its
+    enumerators), which the predicate never ranks, so only an object of the
+    result's own type (directly or through a typedef) is admitted. Every
+    other object (`char`, `signed char`, `unsigned char`, `short`,
+    `unsigned short`, `unsigned`, `_Bool`, `int`, `long`, `long long`,
+    another enumeration) and a store Clang does not show refuse
+    `callback-handoff-direct`, the leaf naming both types. The probe (1,386
+    real-Clang rows: eleven object types, directly and through a typedef;
+    local, parameter and file-scope objects; stored, written and declared
+    forms; tests `== K`, `== 0`, `!= 0`, `< 0`, `>= 0`, `== -1`) found **no**
+    false `Safe` at the base: `Site::result_converted` already refused every
+    converting store. The change puts the shared reading in front of it,
+    names both types, and moves no verdict. **Do not** read a stored value
+    as the hand-off result through an object whose type is unread or that
+    the shared predicate does not admit (other than the identical type).
+    Premise stated, not proved: faithful Clang types at the call, and the
+    identical resolved spelling naming the identical type (trust boundary
+    28; Clang writes a conversion between distinct types, which the calling
+    body's reading refuses).
+    [Report](../reports/handoff-stored-return-object-type/README.md);
+    `QCore.HandOffStoredReturnObjectType` (`holds_refl`,
+    `handoff_holds_is_holds`, `identical_test_agrees`,
+    `handoff_admitted_test_agrees`, `refused_objects_are_refused`,
+    `stored_edge_is_returned_edge`, `a_stored_split_is_sound_per_class`,
+    `handoff_vectors_hold`, `shared_admissions_are_kept`).
+
 <a id="constraint-12n"></a>
 
 12n. **A member invocation (`resource_callback_member_invoked(OBJ,
