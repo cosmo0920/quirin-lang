@@ -133,9 +133,98 @@ pub(crate) fn spellings_hold(returned: &str, object: &str) -> bool {
     }
 }
 
+/// Card **HANDOFF-STORED-RETURN-OBJECT-TYPE** (gateway rule 12m amended): an
+/// object of the very type the call returns, as Clang resolves both, a
+/// top-level `const` ignored. The store is then no conversion at all, so the
+/// object holds every returned value and compares as the call does, whatever
+/// the type (on an integer type this is [`holds_every_value`]'s diagonal;
+/// beyond it, an enumeration or `_Bool` result). A `volatile` or `_Atomic`
+/// object is refused: its later read need not be the value stored.
+pub(crate) fn spellings_identical(returned: &str, object: &str) -> bool {
+    let words = |spelling: &str| {
+        spelling
+            .split_whitespace()
+            .filter(|word| *word != "const")
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let (returned, object) = (words(returned), words(object));
+    !object.is_empty()
+        && returned == object
+        && !object
+            .iter()
+            .any(|word| word.starts_with("volatile") || word.starts_with("_Atomic"))
+}
+
+/// Rule 12m's admission of a stored hand-off result: [`spellings_hold`], or
+/// [`spellings_identical`] (a hand-off's result is an enumeration, which
+/// [`spellings_hold`] never ranks, so only the identical type is admitted
+/// there; rule 12m also refuses every store Clang writes a conversion into).
+pub(crate) fn handoff_spellings_hold(returned: &str, object: &str) -> bool {
+    spellings_hold(returned, object) || spellings_identical(returned, object)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `QCore.HandOffStoredReturnObjectType.handoffVectors`, row for row
+    /// (checked against the Lean text): `(returned, object, admitted)` on
+    /// Clang's resolved spellings.
+    const HANDOFF_VECTORS: [(&str, &str, bool); 20] = [
+        ("enum hx_res_t", "enum hx_res_t", true),
+        ("hx_res_t", "hx_res_t", true),
+        ("enum hx_res_t", "const enum hx_res_t", true),
+        ("_Bool", "_Bool", true),
+        ("int", "int", true),
+        ("int", "long", true),
+        ("unsigned int", "unsigned int", true),
+        ("enum hx_res_t", "int", false),
+        ("enum hx_res_t", "unsigned int", false),
+        ("enum hx_res_t", "long long", false),
+        ("enum hx_res_t", "char", false),
+        ("enum hx_res_t", "unsigned char", false),
+        ("enum hx_res_t", "short", false),
+        ("enum hx_res_t", "_Bool", false),
+        ("enum hx_res_t", "enum other", false),
+        ("enum hx_res_t", "volatile enum hx_res_t", false),
+        ("_Atomic(int)", "_Atomic(int)", false),
+        ("int", "enum hx_res_t", false),
+        ("int", "char", false),
+        ("enum hx_res_t", "", false),
+    ];
+
+    #[test]
+    fn the_handoff_vectors_match_the_lean_table() {
+        let lean = include_str!("../../../proof/QCore/HandOffStoredReturnObjectType.lean");
+        let start = lean.find("def handoffVectors").expect("the Lean vectors");
+        let end = start + lean[start..].find("\n]").expect("the vectors end");
+        let entries = lean[start..end]
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with('('))
+            .map(|line| line.trim_end_matches(',').to_owned())
+            .collect::<Vec<_>>();
+        let words = |spelling: &str| {
+            let quoted = spelling
+                .split_whitespace()
+                .map(|word| format!("\"{word}\""))
+                .collect::<Vec<_>>();
+            format!("[{}]", quoted.join(", "))
+        };
+        let rendered = HANDOFF_VECTORS
+            .iter()
+            .map(|(returned, object, expected)| {
+                assert_eq!(
+                    handoff_spellings_hold(returned, object),
+                    *expected,
+                    "{returned} -> {object}"
+                );
+                format!("({}, {}, {expected})", words(returned), words(object))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(entries, rendered);
+    }
 
     /// `QCore.RelationalStoredReturnObjectType.objectVectors`, row for row:
     /// `(returned, object, admitted)` on Clang's resolved spellings.

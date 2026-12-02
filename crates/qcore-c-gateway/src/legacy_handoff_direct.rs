@@ -45,6 +45,10 @@ use super::{LegacyInstruction, Parser, Token};
 use crate::callback_contracts::refusal;
 use crate::handoff_branch::{DIRECT, DirectRefusal, UNBRANCHED, direct_admission};
 
+// Card HANDOFF-STORED-RETURN-OBJECT-TYPE (rule 12m amended).
+#[path = "legacy_handoff_stored_object.rs"]
+mod stored_object;
+
 thread_local! {
     /// The callee classified on one edge of its split, while it is.
     static EDGE: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -262,6 +266,12 @@ impl Parser<'_> {
         callee: &str,
         handoff: &HandOff,
     ) -> Result<ConditionPlan, String> {
+        // Card HANDOFF-STORED-RETURN-OBJECT-TYPE (rule 12m amended): a stored
+        // value is the result only through an object of the result's type.
+        if let Some(assigned) = test.assigned {
+            let line = condition[test.callee].line;
+            self.handoff_stored_object(&condition[assigned].text, callee, handoff, line)?;
+        }
         self.direct_reading(callee, handoff)?;
         let value = resolve_in_unit(callee, &handoff.guard.constant)
             .ok_or_else(|| self.handoff_direct_refusal(callee, handoff))?;

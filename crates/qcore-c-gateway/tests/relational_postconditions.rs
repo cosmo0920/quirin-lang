@@ -657,3 +657,243 @@ fn an_admitted_object_keeps_the_assignment_forms_reading() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Card HANDOFF-STORED-RETURN-OBJECT-TYPE (gateway rule 12m amended): rule
+// 12m's direct-call hand-off reading of a stored or written return
+// ---------------------------------------------------------------------------
+
+/// Two synthetic hand-off declarations (trusted test assumptions: a `Safe`
+/// here is `Safe` over them and promotes nothing). `hx_poll` hands `op` to
+/// its callback on every result but `HX_PASS` (0); `hx_keep` on `HX_HANDLED`
+/// (1) only. Both return `int` on every model: their result type
+/// `hx_res_t` has a negative enumerator, so its compatible type is `int`
+/// under the Itanium and the MSVC ABI alike, and the contract says `i32`.
+const HANDOFF_CONTRACTS: &str = "\
+module contract;
+
+alias #HX_PASS = @HX_PASS;
+
+extern fn hx_poll(q: ptr<mut, u8>, op: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(q);
+    ensures normal resource_owned(op, nonnull);
+    ensures normal resource_return_none();
+    quant live #op: #owner |-> #callback when #result != #HX_PASS;
+};
+
+extern fn hx_keep(q: ptr<mut, u8>, op: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(q);
+    ensures normal resource_owned(op, nonnull);
+    ensures normal resource_return_none();
+    quant live #op: #owner |-> #callback when #result == @HX_HANDLED;
+};
+";
+
+const HANDOFF_DECLARATIONS: &str = "\
+void *q_alloc(void); void q_free(void *p);
+typedef enum { HX_ERR = -1, HX_PASS = 0, HX_HANDLED = 1 } hx_res_t;
+hx_res_t hx_poll(void *q, void *op);
+hx_res_t hx_keep(void *q, void *op);
+";
+
+fn handoff_contracts() -> ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([
+        (
+            "q_base.qcore".to_owned(),
+            include_str!("fixtures/contracts/q_base.qv").to_owned(),
+        ),
+        ("handoff_object.qv".to_owned(), HANDOFF_CONTRACTS.to_owned()),
+    ]))
+    .expect("the hand-off object fixture contracts load")
+}
+
+fn run_handoff(source: &str) -> Outcome {
+    let text = format!("{HANDOFF_DECLARATIONS}\n{source}\n");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        },
+        "subject",
+        &handoff_contracts(),
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
+    if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
+        check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
+    }
+    let result = summary_of(&outcome)
+        .and_then(|summary| summary.functions.get("subject"))
+        .unwrap_or_else(|| panic!("no row for `subject`: {outcome:?}"));
+    Outcome {
+        status: result.status,
+        diagnostics: result
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+        unsupported: result
+            .diagnostics
+            .iter()
+            .filter_map(|d| match &d.kind {
+                LegacyDiagnosticKind::Unsupported { description } => Some(description.clone()),
+                _ => None,
+            })
+            .collect(),
+    }
+}
+
+/// The objects the probe stores a hand-off result in: rule 11r(11)'s object
+/// types and the result's own type `hx_res_t`.
+const HANDOFF_OBJECTS: [&str; 11] = [
+    "char",
+    "signed char",
+    "unsigned char",
+    "short",
+    "unsigned short",
+    "unsigned",
+    "_Bool",
+    "int",
+    "long",
+    "long long",
+    "hx_res_t",
+];
+
+/// `(callee, test with X for the tested operand, tail)`: the tests that
+/// agree with each guard, and the tests a converted value confuses.
+const HANDOFF_TESTS: [(&str, &str, &str); 9] = [
+    ("hx_poll", "if (@ == HX_PASS) q_free(op);", ""),
+    ("hx_poll", "if (@ == 0) q_free(op);", ""),
+    ("hx_poll", "if (@ != 0) return;", " q_free(op);"),
+    ("hx_poll", "if (@ < 0) return;", " q_free(op);"),
+    ("hx_poll", "if (@ >= 0) q_free(op);", ""),
+    ("hx_poll", "if (@ == -1) return;", " q_free(op);"),
+    ("hx_keep", "if (@ == HX_HANDLED) return;", " q_free(op);"),
+    ("hx_keep", "if (@ != 1) q_free(op);", ""),
+    (
+        "hx_keep",
+        "if (@ == 1) return; if (@ == 0) {}",
+        " q_free(op);",
+    ),
+];
+
+/// Every probe source for one object type, `(label, typedef, scope, form,
+/// source)`: a local, a parameter and a file-scope object; the stored
+/// return, the written assignment and the initialized declaration (locals
+/// only), directly and through a typedef.
+fn handoff_sources(object: &str) -> Vec<(String, bool, &'static str, &'static str, String)> {
+    let mut rows = Vec::new();
+    for (typedef, spelled) in [(false, object.to_owned()), (true, "hx_obj_t".to_owned())] {
+        let prelude = if typedef {
+            format!("typedef {object} hx_obj_t; ")
+        } else {
+            String::new()
+        };
+        for (callee, test, tail) in HANDOFF_TESTS {
+            let stored = test.replace('@', "rc");
+            let call = format!("{callee}(q, op)");
+            let written = test
+                .replacen('@', &format!("(rc = {call})"), 1)
+                .replace('@', "rc");
+            for scope in ["local", "parameter", "global"] {
+                let (outer, params, local) = match scope {
+                    "local" => (
+                        String::new(),
+                        "void *q".to_owned(),
+                        format!("{spelled} rc; "),
+                    ),
+                    "parameter" => (
+                        String::new(),
+                        format!("void *q, {spelled} rc"),
+                        String::new(),
+                    ),
+                    _ => (
+                        format!("{spelled} rc; "),
+                        "void *q".to_owned(),
+                        String::new(),
+                    ),
+                };
+                let mut forms = vec![
+                    ("stored", format!("{local}rc = {call}; {stored}{tail}")),
+                    ("written", format!("{local}{written}{tail}")),
+                ];
+                if scope == "local" {
+                    forms.push(("declared", format!("{spelled} rc = {call}; {stored}{tail}")));
+                }
+                for (form, body) in forms {
+                    let source = format!(
+                        "{prelude}{outer}void subject({params}) {{ void *op = q_alloc(); {body} }}"
+                    );
+                    let label = format!(
+                        "{object}{} {scope} {form}: {source}",
+                        if typedef { " (typedef)" } else { "" }
+                    );
+                    rows.push((label, typedef, scope, form, source));
+                }
+            }
+        }
+    }
+    rows
+}
+
+/// Rule 12m (amended). The probe (`33445a48d`, on the merged base) found no
+/// false `Safe` over these 1,386 rows: rule 12m's reading admitted a stored
+/// result only through an object of the result's own type, since the
+/// calling body's reading (`direct_admission`) refuses every store Clang
+/// writes a conversion into. Now the hand-off reading also asks rule
+/// 11r(11)'s Clang reader, under the shared predicate or the identical type,
+/// before that reading: every stored result in another object refuses
+/// `callback-handoff-direct` naming both types, and the verdicts are the
+/// probe's row for row. `Safe` exactly where the object is the result's own
+/// type (directly or through a typedef), local or file-scope, stored and
+/// tested against the guard's enumerator; no row is `Unsafe`.
+///
+/// Each object type has one width and signedness on LP64 and LLP64 except
+/// plain `long` (signed and at least as wide as `int` on both) and plain
+/// `char` (either signedness); no expectation depends on them, since every
+/// object other than `hx_res_t` refuses on both models. `hx_res_t` is `int`
+/// on both models (it has a negative enumerator), matching its `i32`
+/// contract.
+#[test]
+fn a_stored_handoff_result_is_read_only_through_an_object_of_its_type() {
+    if !clang_available() {
+        return;
+    }
+    let mut rows = 0usize;
+    for object in HANDOFF_OBJECTS {
+        let own = object == "hx_res_t";
+        for (label, _, scope, form, source) in handoff_sources(object) {
+            rows += 1;
+            let outcome = run_handoff(&source);
+            assert_ne!(
+                outcome.status,
+                AnalysisStatus::Unsafe,
+                "{label}: {outcome:?}"
+            );
+            let reached = matches!(scope, "local" | "global") && form == "stored";
+            let enumerated = source.contains("== HX_PASS)") || source.contains("== HX_HANDLED)");
+            if own && reached && enumerated {
+                assert!(outcome.safe(), "{label}: {outcome:?}");
+                continue;
+            }
+            assert!(!outcome.safe(), "{label}: {outcome:?}");
+            let constant =
+                !(source.contains("< 0") || source.contains(">= 0")) && !source.contains("== -1");
+            if !own && reached && constant {
+                assert!(
+                    outcome
+                        .unsupported
+                        .iter()
+                        .any(|d| d.contains("callback-handoff-direct")
+                            && d.contains("of type `")
+                            && d.contains("return type `hx_res_t`")),
+                    "{label}: {outcome:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(rows, 1_386);
+}

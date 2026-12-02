@@ -236,6 +236,7 @@ import QCore.GuardedDecomposition
 import QCore.GuardedDelete
 import QCore.GuardedSourceAdoption
 import QCore.HandOffDirect
+import QCore.HandOffStoredReturnObjectType
 import QCore.HolderFrameIdentity
 import QCore.HttpComputedLength
 import QCore.HypothesisGraph

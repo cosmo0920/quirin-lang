@@ -1,0 +1,38 @@
+{
+ "fluent_bit_system_site_rows": [],
+ "note": "identical at base 7a151e783, merged 6f2a04642 and tip 56bd5525d (handoff_rows.py output byte-identical base vs tip on both routes)",
+ "object_type_leaves": {
+  "current": 0,
+  "system": 0
+ },
+ "opt_in_current": [
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_consume0",
+   "handoff_leaves": [],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka.c",
+   "function": "rd_kafka_consumer_close0",
+   "handoff_leaves": [],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_background.c",
+   "function": "rd_kafka_background_queue_serve",
+   "handoff_leaves": [
+    "call to `rd_kafka_poll_cb`: it hands its parameter 2 to the callback only when `#result != @RD_KAFKA_OP_RES_PASS`, and the calling body disagrees (the object is named again where the guard admits the result) (callback-handoff-unbranched)"
+   ],
+   "status": "Unknown"
+  },
+  {
+   "file": "lib/librdkafka-2.15.0/src/rdkafka_queue.c",
+   "function": "rd_kafka_q_serve_rkmessages",
+   "handoff_leaves": [
+    "call to `rd_kafka_poll_cb`: it hands its parameter 2 to the callback only when `#result != @RD_KAFKA_OP_RES_PASS`, and the calling body disagrees (the object is named again where the guard admits the result) (callback-handoff-unbranched)"
+   ],
+   "status": "Unknown"
+  }
+ ]
+}

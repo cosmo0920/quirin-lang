@@ -39,7 +39,7 @@ use qcore_schemas::contract::ResourceContracts;
 mod declarator;
 // Card RELATIONAL-STORED-RETURN-OBJECT-TYPE (rule 11r amended, (11)).
 #[path = "legacy_relational_object_type.rs"]
-mod object_type;
+pub(super) mod object_type;
 
 use super::condition_desugar::{ConditionPlan, PlanNode, Target};
 use super::{LegacyInstruction, Parser, Token, matching};
