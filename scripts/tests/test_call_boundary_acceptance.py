@@ -178,6 +178,19 @@ class CallBoundaryAcceptance(unittest.TestCase):
         self.assertEqual(code, 0, result["failures"])
         self.assertEqual(result["unresolved"], [{"id": "second", "kind": "positive", "status": "Unknown", "reasons": []}])
 
+    def test_a_file_in_two_units_keeps_both_rows(self):
+        # Two compile tasks of one file: occurrence counts across the units.
+        two = {"fluent_bit_revision": REV, "units": [
+            {"file": "a.c", "functions": [row("f", "Unknown")]},
+            {"file": "a.c", "functions": [row("f", "Safe")]}]}
+        second = case("second", "f", "positive")
+        second["row"]["occurrence"] = 2
+        result, code = tool.compare(manifest([case("first", "f", "positive"), second]), two, two)
+        self.assertEqual(code, 0, result["failures"])
+        self.assertEqual([c["move"] for c in result["cases"]], ["Unknown -> Unknown", "Safe -> Safe"])
+        out = tool.extract(two, manifest([second]))
+        self.assertEqual([f["status"] for u in out["units"] for f in u["functions"]], ["Unknown", "Safe"])
+
     def test_the_fixture_revision_moves_with_any_fixture_byte(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

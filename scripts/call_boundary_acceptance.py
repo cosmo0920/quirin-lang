@@ -128,14 +128,18 @@ def load_report(data, name):
         raise InputError(f"{name} report has no units list")
     revision = data.get("source_revision", data.get("fluent_bit_revision"))
     rows = {}
+    # Card CALL-BOUNDARY-ACCEPTANCE-HARNESS: a file compiled by two compile
+    # tasks is two units of one report (fluent-bit-system's `src/flb_task.c`),
+    # so the occurrence counts a function's rows of that file in report
+    # order across every unit, and no row overwrites another.
+    seen = collections.Counter()
     for unit in data["units"]:
-        seen = collections.Counter()
         for function in unit.get("functions") or []:
-            seen[function["function"]] += 1
+            seen[(unit["file"], function["function"])] += 1
             status = function.get("status")
             if status not in STATUSES:
                 raise InputError(f"{name}: {unit.get('file')}:{function['function']} has status {status!r}")
-            rows[(unit["file"], function["function"], seen[function["function"]])] = function
+            rows[(unit["file"], function["function"], seen[(unit["file"], function["function"])])] = function
     return revision, rows
 
 

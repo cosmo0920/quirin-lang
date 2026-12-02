@@ -303,17 +303,36 @@ analyser and the tip analyser.
    cleanup removed, guard spanning both classes, result reassigned before the
    test, equal-size leak beside a release.
 
-**Fixture layout** (proposed; created by the harness card, not here):
+**Fixture layout** (created by card CALL-BOUNDARY-ACCEPTANCE-HARNESS for
+cases 1 and 2; [report](../reports/call-boundary-acceptance-harness/README.md)):
 
 ```text
 contract/acceptance/call-boundary/
-  manifest.json                    quirin-call-boundary-acceptance/1
-  fixtures/<case>/<variant>.c      synthetic controls; LLP64 rules
+  manifest.json                    quirin-call-boundary-acceptance/1, the fixture population;
+                                   source_revision is the fixtures' digest (below)
+  corpus/<profile>.json            the named corpus rows of one live profile
+  fixtures/<case>/<variant>.c      synthetic controls, one `caller` each; LLP64 rules
                                    (docs/development/windows-types.md): __SIZE_TYPE__,
-                                   no <stddef.h>, lines found by marker, never pinned numbers
-  fixtures/<case>/contracts.qv     the declarations under test, or a provider include
-  fixtures/<case>/link-map.json    cross-unit variants only (rule 4c / 40 inputs)
+                                   no hosted header, no plain long, no pinned line numbers
+  fixtures/<case>/*.h              the prototypes the variants share
+  fixtures/<case>/contracts.qv     the declarations under test: copies of the production
+                                   or test declarations bound by name (revision flexible),
+                                   checked against their sources by the Python test
+  fixtures/<case>/route.json       the contracts-only route's selection (providers and/or
+                                   contract_manifest)
+  fixtures/<case>/link-map.json    cross-unit variants only (rule 4c / 40 inputs; none yet)
 ```
+
+The fixtures run through `quirin-audit contracts` (no build), one route call
+per case directory. `call_boundary_acceptance.py record` merges the rows into
+one compact report whose `source_revision` is `fixtures-sha256:<digest>`, a
+digest of every fixture file, so a recorded report is bound to the bytes it
+was taken from. `call_boundary_acceptance.py extract` keeps a full live
+report's named rows (every occurrence of a named function, so occurrence
+numbers hold) with the report's own `source_revision`. A row's `occurrence`
+counts that function's rows of that file in report order across every unit,
+since a file two compile tasks build is two units of one report
+(fluent-bit-system's `src/flb_task.c`).
 
 **Manifest** (`quirin-call-boundary-acceptance/1`). Top-level keys are
 exactly `schema`, `profile`, `source_revision`, `cases` and
@@ -354,6 +373,16 @@ The existing fields `status`, `diagnostics`, `rule_obligations`,
 Exit 0 means no false Safe, no lost assumption, no missing row and a fixed
 revision. Exit 1 means one of those failed. Exit 2 means ill-formed input.
 The run reports every `Unknown` and `Pending` case row in its population.
-Positives that stay below `Safe` are measured, not failures. The skeleton and
-its tests (`scripts/tests/test_call_boundary_acceptance.py`) exist; the
-fixtures and the account record are follow-ups.
+Positives that stay below `Safe` are measured, not failures. The run lists
+every `Unknown` and `Pending` case row with its leaves (`unresolved`), and
+says why postconditions and equivalence are not measured while no row
+carries `call_boundaries` (`accounts`).
+
+The recorded base/tip runs (fixtures, opt-in current, fluent-bit-system) are
+committed under the harness card's report (`run/`), and
+`scripts/tests/test_call_boundary_acceptance.py` re-reads them in the Python
+suite: each comparison must exit 0 and reproduce its committed result and
+table, and the fixture manifest must name the fixtures' current digest. The
+test does not rerun the analyser; a card that can move a case row records a
+new run (`record`, `extract`, then the comparison). The account record is
+follow-up CALL-BOUNDARY-ACCOUNT-RECORD.
