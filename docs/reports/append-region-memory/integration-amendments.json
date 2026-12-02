@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "APPEND-REGION-MEMORY",
+ "base": "0d4824989",
+ "measured_tip": "5be30234c",
+ "profiles": [],
+ "increment_paragraph": "**APPEND-REGION-MEMORY** (USER DECISION 2026-12-02; [report](../../reports/append-region-memory/README.md)). The whole-append region tests' 13-14 GB was the readers' materialised spans (base probe: the finish span alone is 140,032 chains, 24.3 M operations, prefix included in each). `RegionSummary::for_each_span` visits the same chains in the same depth-first order, renamed the same way, with the same `start`, `ended`, limit count and refusal text, holding only the current chain; `span` and `expand` are built on it, and `the_span_visitor_is_the_vector_walk` checks it against the old vector walk on every span of set_limits (525), protect (8) and the append's entry prefix (463), limit refusal included. The three whole-append readers fold inside the visitor: the heavy tests peak at 0.35-0.37 GiB (from 12.4 and 13.5 GiB) and the module at four test threads at 0.90 GiB (from 13.5). The `WHOLE_APPEND` guard and qcore-c-gateway's `EXCLUSIVE` entry are removed; CI's `timeout-minutes` stays. No import, verdict, rule, contract or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "APPEND-REGION-MEMORY",
+   "operation": "retire",
+   "why": "DISCHARGE (APPEND-REGION-MEMORY): RegionSummary::for_each_span streams span's enumeration (same order, renaming, start, ended, limit count and refusal text; one chain held), span/expand are built on it, and the_span_visitor_is_the_vector_walk pins it to the old vector walk on every span of set_limits, protect and the append's entry prefix, limit refusal included. whole_entry_rows, whole_write_rows and whole_finish_rows fold inside the visitor with unchanged rows. Peak RSS: row-for-row 12.40 -> 0.35 GiB, mutated 13.46 -> 0.37 GiB, the append module at --test-threads=4 13.46 -> 0.90 GiB. The WHOLE_APPEND guard and the qcore-c-gateway EXCLUSIVE entry (with its memory sentence) are removed; timeout-minutes stays.",
+   "source": "docs/reports/append-region-memory/README.md"
+  },
+  {
+   "id": "PINNED-PRODUCTION-TEST-GROUP",
+   "operation": "amend",
+   "text": "Measured by APPEND-REGION-MEMORY (debug test binary, each test alone): the seven pre-existing append_region tests peak at 0.03-0.37 GiB and take 0.0-59.6 s (the mutated whole append 59.6 s, the row-for-row whole append 27.9 s, the node budget 26.3 s); all eight (with the new visitor equivalence test) at --test-threads=4 peak at 0.90 GiB in 60.7 s. Memory no longer motivates the split; wall time still does.",
+   "source": "docs/reports/append-region-memory/README.md"
+  }
+ ]
+}

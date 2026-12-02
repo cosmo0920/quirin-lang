@@ -1,0 +1,142 @@
+{
+ "base": {
+  "alone-a_mutated_whole_append_reads_other_rows": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 13.46,
+   "wall_s": 109.5
+  },
+  "alone-probe_route_t_refuses_the_whole_append_at_base_in_order": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.12,
+   "wall_s": 1.4
+  },
+  "alone-region_expansion_is_the_explicit_enumeration": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.09,
+   "wall_s": 4.6
+  },
+  "alone-the_node_budget_is_exact": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.35,
+   "wall_s": 26.4
+  },
+  "alone-the_region_figures_are_the_lean_ones": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.03,
+   "wall_s": 0.0
+  },
+  "alone-the_verbatim_append_stops_only_at_its_indeterminate_out_parameters": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.18,
+   "wall_s": 9.6
+  },
+  "alone-the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 12.4,
+   "wall_s": 64.1
+  },
+  "module-t4": {
+   "exit": 0,
+   "result": [
+    "ok. 7 passed, 0 failed"
+   ],
+   "peak_rss_gib": 13.46,
+   "wall_s": 214.6
+  }
+ },
+ "tip": {
+  "alone-a_mutated_whole_append_reads_other_rows": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.37,
+   "wall_s": 59.6
+  },
+  "alone-probe_route_t_refuses_the_whole_append_at_base_in_order": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.13,
+   "wall_s": 1.4
+  },
+  "alone-region_expansion_is_the_explicit_enumeration": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.09,
+   "wall_s": 4.6
+  },
+  "alone-the_node_budget_is_exact": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.35,
+   "wall_s": 26.3
+  },
+  "alone-the_region_figures_are_the_lean_ones": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.03,
+   "wall_s": 0.0
+  },
+  "alone-the_span_visitor_is_the_vector_walk": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.11,
+   "wall_s": 5.3
+  },
+  "alone-the_verbatim_append_stops_only_at_its_indeterminate_out_parameters": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.18,
+   "wall_s": 9.7
+  },
+  "alone-the_whole_append_reads_r88_gate_write_and_finish_rows_row_for_row": {
+   "exit": 0,
+   "result": [
+    "ok. 1 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.35,
+   "wall_s": 27.9
+  },
+  "module-t4": {
+   "exit": 0,
+   "result": [
+    "ok. 8 passed, 0 failed"
+   ],
+   "peak_rss_gib": 0.9,
+   "wall_s": 60.7
+  }
+ }
+}
