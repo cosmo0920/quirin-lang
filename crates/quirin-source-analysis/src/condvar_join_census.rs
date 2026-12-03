@@ -147,6 +147,30 @@ pub struct Census {
     pub lifecycle: Option<crate::lifecycle_census::LifecycleCensus>,
 }
 
+impl Census {
+    /// Project every C4 site verdict to a fail-closed gateway [`SiteDecision`]
+    /// for [`qcore_c_gateway::sync_run_facts::RunSyncFacts`].
+    #[must_use]
+    pub fn site_decisions(
+        &self,
+    ) -> Vec<(&str, &str, qcore_c_gateway::sync_run_facts::SiteDecision)> {
+        use qcore_c_gateway::sync_run_facts::SiteDecision;
+        self.sites
+            .iter()
+            .map(|site| {
+                let decision = match site.verdict {
+                    SyncVerdict::Discharged => SiteDecision::Discharged,
+                    SyncVerdict::NotDischarged { .. } | SyncVerdict::Refused(_) => {
+                        SiteDecision::Refused
+                    }
+                    SyncVerdict::Unresolved { .. } => SiteDecision::Unresolved,
+                };
+                (site.function.as_str(), site.callee.as_str(), decision)
+            })
+            .collect()
+    }
+}
+
 /// The kernel's input for one null test (card W47-CONDVAR-JOIN-STOP-PATHS).
 #[must_use]
 pub fn null_branch_evidence(test: &NullTestReading) -> NullBranchEvidence {

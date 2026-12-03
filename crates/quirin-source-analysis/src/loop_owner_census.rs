@@ -74,6 +74,26 @@ impl Census {
             .map(|id| self.program.functions[*id].clone())
             .collect()
     }
+
+    /// Project every site verdict to a fail-closed gateway [`SiteDecision`]
+    /// for [`qcore_c_gateway::sync_run_facts::RunSyncFacts`].
+    #[must_use]
+    pub fn site_decisions(
+        &self,
+    ) -> Vec<(&str, &str, qcore_c_gateway::sync_run_facts::SiteDecision)> {
+        use qcore_c_gateway::sync_run_facts::SiteDecision;
+        self.sites
+            .iter()
+            .map(|site| {
+                let decision = match site.verdict {
+                    OwnerVerdict::Discharged { .. } => SiteDecision::Discharged,
+                    OwnerVerdict::NotDischarged { .. } => SiteDecision::Refused,
+                    OwnerVerdict::Unresolved { .. } => SiteDecision::Unresolved,
+                };
+                (site.function.as_str(), site.callee.as_str(), decision)
+            })
+            .collect()
+    }
 }
 
 fn mode(mode: ReadMode) -> Mode {

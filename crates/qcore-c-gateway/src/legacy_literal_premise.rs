@@ -485,6 +485,7 @@ fn is_c_identifier(text: &str) -> bool {
 /// `None` means the stream is unchanged.
 pub(super) fn restrict_to_declared_literals(
     tokens: &[Token],
+    caller: &str,
     contracts: &ResourceContracts,
     premises: &LiteralPremises,
 ) -> Option<Vec<Token>> {
@@ -492,6 +493,7 @@ pub(super) fn restrict_to_declared_literals(
         return None;
     }
     let poisoned = premises.malformed().is_some();
+    let sync_facts = crate::sync_run_facts::installed();
     let mut rewritten: Option<Vec<Token>> = None;
     for index in 0..tokens.len() {
         if tokens.get(index + 1).is_none_or(|token| token.text != "(") {
@@ -511,20 +513,32 @@ pub(super) fn restrict_to_declared_literals(
         if !is_call_position(tokens, index) {
             continue;
         }
-        // Card W47-LOOP-OWNER-CONTRACTS: a loop-owner obligation is never
-        // discharged on this route, so its callee is refused at every call.
+        // Card W47-LOOP-OWNER-CONTRACTS (rule 10p): a loop-owner obligation is
+        // refused unless run-wide thread-entry census facts installed on this
+        // thread explicitly discharge every site of `(caller, callee)`.
         if !poisoned && premises.loop_owner(callee) {
-            let target = rewritten.get_or_insert_with(|| tokens.to_vec());
-            target[index].text = format!("{UNMET_PREFIX}{LOOP_OWNER_MARK}{callee}");
-            continue;
+            let discharged = sync_facts
+                .as_deref()
+                .is_some_and(|facts| facts.loop_owner_discharged(caller, callee));
+            if !discharged {
+                let target = rewritten.get_or_insert_with(|| tokens.to_vec());
+                target[index].text = format!("{UNMET_PREFIX}{LOOP_OWNER_MARK}{callee}");
+                continue;
+            }
         }
-        // Card W47-CONDVAR-JOIN-PUBLICATION: nor is a thread-synchronization
-        // obligation (a predicate loop, a paired mutex, a quiescent phase or
-        // a checked join), so its callee is refused at every call too.
+        // Card W47-CONDVAR-JOIN-PUBLICATION (rule 10q): a thread-synchronization
+        // obligation is refused unless run-wide condvar/join census facts
+        // installed on this thread explicitly discharge every site of
+        // `(caller, callee)`.
         if !poisoned && premises.thread_sync(callee) {
-            let target = rewritten.get_or_insert_with(|| tokens.to_vec());
-            target[index].text = format!("{UNMET_PREFIX}{THREAD_SYNC_MARK}{callee}");
-            continue;
+            let discharged = sync_facts
+                .as_deref()
+                .is_some_and(|facts| facts.thread_sync_discharged(caller, callee));
+            if !discharged {
+                let target = rewritten.get_or_insert_with(|| tokens.to_vec());
+                target[index].text = format!("{UNMET_PREFIX}{THREAD_SYNC_MARK}{callee}");
+                continue;
+            }
         }
         // Card W47-FLB-LIB-LIFECYCLE: nor is a lifecycle obligation (the
         // context's derived state and the clauses checked against the

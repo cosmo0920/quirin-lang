@@ -4130,7 +4130,8 @@ fn build_function_cfg_unscoped(
     // W4 derivation, W4 validation and certificate rederivation, which each
     // hold exactly that text, reproduce this rewrite identically.
     let premises = literal_premise::LiteralPremises::read(contracts);
-    let restricted = literal_premise::restrict_to_declared_literals(tokens, contracts, &premises);
+    let restricted =
+        literal_premise::restrict_to_declared_literals(tokens, function, contracts, &premises);
     census_stage("literal-premise", tokens, restricted.as_ref());
     let tokens = restricted.as_deref().unwrap_or(tokens);
     // Card CG23-RELATIONAL-POSTCONDITIONS (rule 11r): a stored return value

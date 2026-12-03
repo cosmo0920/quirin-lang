@@ -125,6 +125,7 @@ pub struct CurrentAudit {
     /// facts the pre-pass read over the route's compile database, installed
     /// on every analysing thread, with its evidence section.
     member_prepass: Option<crate::member_prepass::Prepass>,
+    sync_prepass: Option<crate::sync_prepass::SyncPrepass>,
     cross_unit_homes: Vec<qcore_c_gateway::legacy_c::CrossUnitHomeEvidence>,
     /// Card LINK-STANDING (rule 40): the derived resolution's per-caller
     /// conditions, when the run's link resolution is derived.
@@ -416,6 +417,7 @@ impl CurrentAudit {
             sources: BTreeSet::new(),
             counts: AuditCounts::default(),
             member_prepass: None,
+            sync_prepass: None,
             cross_unit_homes: Vec::new(),
             link_standing: None,
             probe_databases,
@@ -427,6 +429,11 @@ impl CurrentAudit {
     /// them. Set before any unit is analysed.
     pub fn set_member_prepass(&mut self, prepass: crate::member_prepass::Prepass) {
         self.member_prepass = Some(prepass);
+    }
+
+    /// Install the run-wide `10p`/`10q` census facts for per-unit analysis.
+    pub fn set_sync_prepass(&mut self, prepass: crate::sync_prepass::SyncPrepass) {
+        self.sync_prepass = Some(prepass);
     }
 
     /// The run's member facts, when the pre-pass ran.
@@ -691,16 +698,22 @@ impl CurrentAudit {
             .member_prepass
             .as_ref()
             .map(|prepass| prepass.facts.clone());
+        let sync_facts = self
+            .sync_prepass
+            .as_ref()
+            .map(|prepass| prepass.facts.clone());
         let result = qcore_c_gateway::with_audit_unit_lifetimes(|| {
             qcore_c_gateway::member_run_facts::scoped(facts, || {
-                self.evaluate_entry_into(
-                    library,
-                    expected_source,
-                    entry,
-                    unresolved,
-                    &mut products,
-                    &mut output,
-                )
+                qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
+                    self.evaluate_entry_into(
+                        library,
+                        expected_source,
+                        entry,
+                        unresolved,
+                        &mut products,
+                        &mut output,
+                    )
+                })
             })
         })
         .map(|()| products);

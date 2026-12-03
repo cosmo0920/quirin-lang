@@ -350,6 +350,13 @@ pub fn run_with_checkpoints(
         crate::outer_selection::compute_reach(&prepass_entries)?;
         crate::member_prepass::run(&prepass_entries, &contracts, &scope, Some(&root), jobs)
     };
+    let sync_prepass = {
+        let mut sync_entries = Vec::new();
+        for plan in &plans {
+            sync_entries.extend(plan.selected.iter().cloned());
+        }
+        crate::sync_prepass::run_for_entries(&sync_entries, &contracts)
+    };
     if let Some(prepass) = &prepass {
         // Evidence only: the pre-pass section, written as soon as it is read
         // when `QCORE_MEMBER_PREPASS_SECTION` names a file. Card
@@ -359,6 +366,7 @@ pub fn run_with_checkpoints(
         let _ = crate::member_prepass::announce(prepass, &contracts)?;
     }
     let run_facts = prepass.as_ref().map(|prepass| prepass.facts.clone());
+    let sync_facts = sync_prepass.as_ref().map(|prepass| prepass.facts.clone());
     // The steps in exactly the sequential order. Only `Prelude` and `Unit`
     // carry work that may run off this thread; the consumer below performs
     // every other step itself, at its sequential position.
@@ -449,17 +457,19 @@ pub fn run_with_checkpoints(
                     // analysed with the run's member facts installed.
                     Some(context) => {
                         qcore_c_gateway::member_run_facts::scoped(run_facts.clone(), || {
-                            audit_unit(
-                                plan,
-                                context,
-                                entry,
-                                &revision,
-                                contracts,
-                                homes,
-                                &source_contracts,
-                                &provider,
-                                &mut output,
-                            )
+                            qcore_c_gateway::sync_run_facts::scoped(sync_facts.clone(), || {
+                                audit_unit(
+                                    plan,
+                                    context,
+                                    entry,
+                                    &revision,
+                                    contracts,
+                                    homes,
+                                    &source_contracts,
+                                    &provider,
+                                    &mut output,
+                                )
+                            })
                         })
                     }
                     // Unreachable in the fold: the prelude's own failure is
