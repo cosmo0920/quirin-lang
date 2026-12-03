@@ -62,4 +62,63 @@ brace-less `q_free(p)` sits on the test's line and the statement table names
 two spanning guards as plain invalid controls; they read `Unsafe` by the same
 mechanism.
 
-**Census (to be filled from the measured reports).**
+**Census** ([census.py](scripts/census.py): every row whose leaves hold a
+relational refusal, `relational-untested`, `relational-withdrawn` or
+`callback-handoff-direct`, and also a violation leaf), over the base reports
+of §4: CENSUS_TEXT
+
+## 2. The change: rule 11r(12), rule 12m amended
+
+A refused test is a condition's refusal by position, not by text. The parser
+records the line of each `if` whose rule 11r or 12m plan is its one-node
+named refusal branching to both exits
+(`crates/qcore-c-gateway/src/legacy_relational_refusal.rs`,
+`note_refused_test`, `is_refused_test`), `carry` marks that line's hand-on
+table (`LineHandOns::refused_test`, serialised only when set) before the CFG
+is built, and a refused node on a marked line reads both its condition and
+its statement table (`legacy_refused_operands.rs`, `handed_sites`). So the
+refused call's actuals carry an unresolved effect after it, no exit accuses
+them, and the row is `Unknown` with the refusal as its leaf.
+
+* **Fail-closed.** The rule only adds to `unresolved_effect_sites`: it
+  withdraws accusations and discharges nothing, and it fires only at a node
+  whose transfer reported `Unsupported`, so nothing becomes `Safe`. A refused
+  node reads at least what it read before (`reads_at_least_before`), so no
+  row loses a withdrawal. The parser field is a monotone fact
+  (`legacy_probe_state.rs`): a discarded probe can only leave a withdrawal.
+* **Elsewhere kept.** A violation that does not rest on the call's effect
+  stays: a second release after the test (`double-release-after`), another
+  object's leak (`other-object-leaks`), a leak on a path that does not pass
+  the refused call (`untested-return-beside-a-leak`), also where that path
+  rejoins the refused one before the exit
+  (`clean-path-rejoining-keeps-its-leak`).
+* **Rules.** Rule 11r amended in place as (12); rule 12m amended in place
+  (its `if` plan shares the path). Reserved id 136 is not used.
+* **Rules 11r(10) and 12s.** Their refusals are statement refusals (the
+  declaration not split, `return rp_take(p);` not forwarded), which already
+  read the statement table naming the call: `Unknown`, unchanged.
+
+**Tests.** `crates/qcore-c-gateway/tests/relational_postconditions.rs`,
+`a_refused_test_withholds_the_calls_custody_effect`: 19 vectors
+(`REFUSAL_VECTORS`), every statement on its own line; leaks compared by
+distance from the refusal's line, found by marker comments, never by a
+written line number. Unit tests in the new module and the probe-state field
+pin. The vector sources use `char`, `signed`/`unsigned char`, `unsigned`,
+`int`, `_Bool` objects and pointers only: each has one width on LP64 and
+LLP64, and plain `char`'s signedness decides no expectation (every refused
+row is refused for either signedness); no `long`, no size type, no hosted
+header.
+
+## 3. Lean
+
+`proof/QCore/RelationalRefusalLeak.lean`, audited by
+`proof/AuditRelationalRefusalLeak.lean`, built on
+`QCore.RefusedHandOnCustody` (the hand-on rule) and `QCore.VerdictSemigroup`
+(the four-value join): `reads_at_least_before`, `an_unmarked_line_is_unchanged`,
+`a_refused_test_reads_its_condition`, `refused_edges_carry_no_leak`,
+`withdraws_at_least_before`, `an_unhanded_site_keeps_its_report`,
+`a_refused_row_is_at_least_unknown`, `a_refused_row_is_never_safe`,
+`the_harness_row_is_unknown`, `the_old_reading_accuses`, and
+`refusal_vectors_hold` / `refusal_vectors_before` / `refusal_vector_count`:
+the 19 Rust vectors label for label, with verdict and leaked sites after the
+card, and the probe's verdict before it. No `sorry`, no project axiom.

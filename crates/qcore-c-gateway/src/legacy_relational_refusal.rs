@@ -79,7 +79,10 @@ pub(super) fn mark(reads: &mut LineReads, lines: &BTreeSet<usize>) {
 }
 
 /// The publication facts with every recorded line marked ([`mark`]).
-pub(super) fn carry(mut publications: PublicationFacts, lines: &BTreeSet<usize>) -> PublicationFacts {
+pub(super) fn carry(
+    mut publications: PublicationFacts,
+    lines: &BTreeSet<usize>,
+) -> PublicationFacts {
     mark(&mut publications.line_reads, lines);
     publications
 }
