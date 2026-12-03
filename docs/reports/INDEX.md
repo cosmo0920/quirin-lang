@@ -337,6 +337,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [contribution-ledgers](contribution-ledgers/README.md) | CONTRIBUTION-LEDGERS: per-rule contribution ledgers |
 
+| [copy-bind-socket-shape-collision](copy-bind-socket-shape-collision/README.md) | `COPY-BIND-SOCKET-SHAPE-COLLISION` — the copy bind and the socket creation form told apart by the token |
+
 | [core-concurrency-prelude](archive/language-and-tooling/core-concurrency-prelude/README.md) | Core concurrency prelude — 2026-09-08 |
 
 | [corpus-group-checkpoints](archive/language-and-tooling/corpus-group-checkpoints/README.md) | CORPUS-GROUP-CHECKPOINTS |
