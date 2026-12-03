@@ -1157,6 +1157,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [relational-init-declarator](relational-init-declarator/README.md) | RELATIONAL-INIT-DECLARATOR |
 
+| [relational-refusal-provisional-leak](relational-refusal-provisional-leak/README.md) | RELATIONAL-REFUSAL-PROVISIONAL-LEAK |
+
 | [relational-rewrite-line-order](archive/language-and-tooling/relational-rewrite-line-order/README.md) | RELATIONAL-REWRITE-LINE-ORDER: rule 11r's rewrite keeps the stream's lines in order |
 
 | [relational-stored-return-object-type](relational-stored-return-object-type/README.md) | RELATIONAL-STORED-RETURN-OBJECT-TYPE |
