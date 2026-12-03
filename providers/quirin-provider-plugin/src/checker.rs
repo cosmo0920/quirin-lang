@@ -41,10 +41,16 @@
 //! anything else a checker says is `Pending` (a claim) or `Unknown` (a
 //! failure). There is no way to write a checker that the audit trusts.
 
+use std::collections::BTreeSet;
+
 use qcore_schemas::plugin::{
-    PluginDiagnostic, PluginManifest, ProposedEvidenceV2, ProposedVerdict, VerificationRequestV2,
-    VerificationResponseV2,
+    PluginDiagnostic, PluginManifest, ProposedEvidenceV2, ProposedVerdict, Reproducibility,
+    VerificationRequestV2, VerificationResponseV2,
 };
+use qcore_schemas::witness::{SemanticWitness, UserContractCheckWitness};
+
+/// The semantic profile checked by the trusted-core `UserContractWitnessChecker`.
+pub const USER_CONTRACT_SEMANTIC_PROFILE: &str = "quirin.user-contract-check.v1";
 
 /// A checker's proposal: the response to one request, or `None` for the
 /// transport's own `Unknown` ("no semantic witness for this capability").
@@ -97,4 +103,219 @@ pub fn requested_functions(request: &VerificationRequestV2) -> Vec<&str> {
             _ => None,
         })
         .collect()
+}
+
+/// Build bound evidence-v2 [`ProposedEvidenceV2`] carrying a
+/// [`SemanticWitness::UserContractCheck`] witness when `discharged_functions`
+/// is a non-empty exact cover of [`requested_functions(request)`].
+///
+/// Returns `None` if the request has no function obligations, if any requested
+/// function was not discharged, or if `discharged_functions` names a symbol
+/// outside the request. Checkers (OpenSSL, libcurl, onigmo, or custom user
+/// crates) opt into trusted-core witness replay by passing the result to
+/// [`respond`] or calling [`respond_with_user_contract_witness`].
+#[must_use]
+pub fn user_contract_evidence(
+    request: &VerificationRequestV2,
+    manifest: &PluginManifest,
+    discharged_functions: &BTreeSet<String>,
+) -> Option<ProposedEvidenceV2> {
+    let expected: BTreeSet<String> = requested_functions(request)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    if expected.is_empty()
+        || expected.len() != request.obligations.len()
+        || *discharged_functions != expected
+    {
+        return None;
+    }
+    Some(ProposedEvidenceV2 {
+        evidence_version: request.evidence_version,
+        unit: request.unit.clone(),
+        capability: request.capability,
+        coverage: request
+            .obligations
+            .iter()
+            .map(|obligation| obligation.obligation_id.clone())
+            .collect(),
+        assumptions_used: request.assumptions.clone(),
+        reproducibility: Reproducibility {
+            provider_version: manifest.package_version.clone(),
+            package_digest: manifest.package_digest.clone(),
+            deterministic: true,
+        },
+        witness: SemanticWitness::UserContractCheck(UserContractCheckWitness {
+            task_digest: request.task_digest.clone(),
+            module_sha256: request.unit.source_digest.clone(),
+            semantic_profile: USER_CONTRACT_SEMANTIC_PROFILE.to_owned(),
+            discharged_functions: discharged_functions.clone(),
+        }),
+    })
+}
+
+/// Convenience wrapper around [`respond`] that attaches
+/// [`user_contract_evidence`] when `verdict == ProposedVerdict::Safe` and all
+/// bound obligations were discharged; non-`Safe` verdicts never attach a
+/// witness.
+#[must_use]
+pub fn respond_with_user_contract_witness(
+    request: &VerificationRequestV2,
+    manifest: &PluginManifest,
+    verdict: ProposedVerdict,
+    note: &str,
+    discharged_functions: &BTreeSet<String>,
+) -> VerificationResponseV2 {
+    let evidence = if verdict == ProposedVerdict::Safe {
+        user_contract_evidence(request, manifest, discharged_functions)
+    } else {
+        None
+    };
+    respond(request, manifest, verdict, note, evidence)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use qcore_schemas::obligation::{
+        Obligation, ObligationProperty, ObligationScope, ObligationSubject, TaskBounds,
+    };
+    use qcore_schemas::plugin::{
+        PLUGIN_PROTOCOL_VERSION, PluginEntrypoint, PluginId, PluginLimits, PluginTrustClass,
+        SupportedTarget, TargetProfile, UnitIdentity, VerifierCapability,
+    };
+    use qcore_schemas::witness::PLUGIN_EVIDENCE_VERSION_V2;
+
+    fn sample_request_and_manifest() -> (VerificationRequestV2, PluginManifest) {
+        let plugin_id = PluginId::new("libcurl.contract_check").unwrap();
+        let manifest = PluginManifest {
+            plugin_id: plugin_id.clone(),
+            package_version: "0.1.0".into(),
+            protocol_versions: BTreeSet::from([PLUGIN_PROTOCOL_VERSION]),
+            evidence_versions: BTreeSet::from([PLUGIN_EVIDENCE_VERSION_V2]),
+            entrypoint: PluginEntrypoint::BuiltIn,
+            package_digest: format!("builtin:{plugin_id}"),
+            targets: vec![SupportedTarget {
+                library: "libcurl".into(),
+                revisions: BTreeSet::from(["0.1.0".into()]),
+                profiles: BTreeSet::from(["user-contract".into()]),
+                dialects: BTreeSet::from(["qcore-resource-v1".into()]),
+                platforms: BTreeSet::from(["*".into()]),
+                backends: BTreeSet::from(["quirin-audit".into()]),
+            }],
+            capabilities: BTreeSet::from([VerifierCapability::ResourceContracts]),
+            required_foreign_summaries: BTreeSet::new(),
+            required_observation_hooks: BTreeSet::new(),
+            filesystem_inputs: BTreeSet::new(),
+            network_access: false,
+            limits: PluginLimits::default(),
+            trust_class: PluginTrustClass::ThirdParty,
+            certificate_checker: "libcurl.contract_check".into(),
+            lean_theorem_family: "QCore.UserContractWitnessReplay".into(),
+        };
+        let tu = "quirin-provider-libcurl:libcurl/easy.qv".to_owned();
+        let obligations = ["curl_easy_init", "curl_easy_cleanup"]
+            .into_iter()
+            .map(|symbol| Obligation {
+                obligation_id: format!("ob::{symbol}"),
+                capability: VerifierCapability::ResourceContracts,
+                property: ObligationProperty::ParameterModeRespected,
+                subject: ObligationSubject::Function {
+                    symbol: symbol.into(),
+                    translation_unit: tu.clone(),
+                },
+                scope: ObligationScope::Functions {
+                    symbols: BTreeSet::from([symbol.into()]),
+                },
+                bounds: TaskBounds::single_path(),
+                assumptions: BTreeMap::new(),
+                evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            })
+            .collect();
+        let request = VerificationRequestV2 {
+            protocol_version: PLUGIN_PROTOCOL_VERSION,
+            evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            request_id: "req-1".into(),
+            plugin_id,
+            capability: VerifierCapability::ResourceContracts,
+            target: TargetProfile {
+                library: "libcurl".into(),
+                revision: "0.1.0".into(),
+                profile: "user-contract".into(),
+                dialect: "qcore-resource-v1".into(),
+                platform: "any".into(),
+                backend: "quirin-audit".into(),
+            },
+            unit: UnitIdentity {
+                source_digest: "a".repeat(64),
+                build_digest: "b".repeat(64),
+                translation_unit: tu,
+            },
+            facts: Vec::new(),
+            assumptions: BTreeMap::new(),
+            task_digest: "c".repeat(64),
+            obligations,
+            source_effect: None,
+            counter_effect: None,
+            reactor_program: None,
+            teardown_source: None,
+            call_use_source: None,
+            cleanup_replay_source: None,
+            composition_source: None,
+        };
+        (request, manifest)
+    }
+
+    #[test]
+    fn user_contract_evidence_emits_bound_witness_only_on_exact_cover_and_safe() {
+        let (request, manifest) = sample_request_and_manifest();
+        let full = BTreeSet::from(["curl_easy_init".into(), "curl_easy_cleanup".into()]);
+
+        // 1. Exact cover + Safe -> emits bound SemanticWitness::UserContractCheck.
+        let response = respond_with_user_contract_witness(
+            &request,
+            &manifest,
+            ProposedVerdict::Safe,
+            "all obligations discharged",
+            &full,
+        );
+        let evidence = response.evidence.expect("exact cover emits evidence");
+        assert_eq!(
+            evidence.coverage,
+            BTreeSet::from(["ob::curl_easy_init".into(), "ob::curl_easy_cleanup".into()])
+        );
+        match evidence.witness {
+            SemanticWitness::UserContractCheck(witness) => {
+                assert_eq!(witness.task_digest, request.task_digest);
+                assert_eq!(witness.module_sha256, request.unit.source_digest);
+                assert_eq!(witness.semantic_profile, USER_CONTRACT_SEMANTIC_PROFILE);
+                assert_eq!(witness.discharged_functions, full);
+            }
+            other => panic!("unexpected witness variant: {other:?}"),
+        }
+
+        // 2. Incomplete cover -> None.
+        let partial = BTreeSet::from(["curl_easy_init".into()]);
+        assert!(user_contract_evidence(&request, &manifest, &partial).is_none());
+
+        // 3. Extra unknown symbol -> None.
+        let extra = BTreeSet::from([
+            "curl_easy_init".into(),
+            "curl_easy_cleanup".into(),
+            "curl_unknown".into(),
+        ]);
+        assert!(user_contract_evidence(&request, &manifest, &extra).is_none());
+
+        // 4. Non-Safe verdict -> never attaches a witness.
+        let failed = respond_with_user_contract_witness(
+            &request,
+            &manifest,
+            ProposedVerdict::Unknown,
+            "failed",
+            &full,
+        );
+        assert!(failed.evidence.is_none());
+    }
 }
