@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit HTTP server lifecycle (options init, pause/resume), HTTP common
+// request/response teardown, response header lookup, and the string response
+// helper — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_http_response_get_header` (`src/flb_http_common.c:1164-1191`): looks
+//   up the lowercased `name` in `response->headers`, freeing only its own
+//   lowercase copy, and returns a borrowed pointer from `response` or `NULL`.
+// - `flb_http_server_options_init` (`src/http_server/flb_http_server.c:1256-1273`):
+//   returns on `NULL`, otherwise zeroes and fills caller-owned `options` with
+//   scalar defaults; borrows `options`.
+// - `flb_http_request_destroy` (`src/flb_http_common.c:142-189`): releases the
+//   members of `request`, unlinks it, and zeroes it (`memset` at line 184);
+//   the `request->releasable` test at line 186 reads the zeroed field, so
+//   `flb_free(request)` is never reached and `request` itself is never
+//   freed; borrows `request`.
+// - `flb_http_response_destroy` (`src/flb_http_common.c:1064-1091`): releases
+//   the members of `response`, unlinks it, and zeroes it without freeing
+//   `response` itself; borrows `response`.
+// - `flb_hs_response_send_string` (`src/http_server/flb_hs_utils.c:103-117`):
+//   measures `payload` and delegates to `flb_hs_response_set_payload`
+//   (`flb_hs_utils.c:78-101`, which borrows all arguments); borrows all
+//   arguments.
+// - `flb_http_server_pause` (`src/http_server/flb_http_server.c:1582-1593`):
+//   pauses `server`'s downstream and releases its client connections (on the
+//   worker runtime through `flb_downstream_worker_runtime_foreach` with the
+//   file's own static callbacks) without freeing `server`; borrows `server`.
+// - `flb_http_server_resume` (`src/http_server/flb_http_server.c:1595-1606`):
+//   reaps `server`'s detached sessions and resumes its downstream (on the
+//   worker runtime likewise) without freeing `server`; borrows `server`.
+//
+// Fail-closed omissions:
+// - `flb_http_stream_destroy` (`src/flb_http_common.c:1596-1610`): frees
+//   `stream` only when `stream->releasable` is set (true for
+//   `flb_http_stream_create`, false for embedded streams such as
+//   `&session->stream`); custody chosen by a runtime flag, so omitted rather
+//   than claiming `resource_released` or `resource_borrowed`.
+// - `flb_input_http_server_options_init` (`src/http_server/flb_http_server.c:1328-1397`):
+//   through `flb_http_server_options_init_from_input` (lines 1275-1307) stores
+//   `user_data`, `request_callback` and pointers into `input_instance`
+//   (`&input_instance->net_setup`, its `tls`, `config` and event loop) into
+//   `options`; these are retained pointers and a retained callback, so omitted
+//   rather than reduced to plain `resource_borrowed`.
+
+extern fn flb_http_response_get_header(response: ptr<mut, u8>,
+                                       name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(response, nullable);
+};
+
+extern fn flb_http_server_options_init(options: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_destroy(request: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_response_destroy(response: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_response_send_string(response: ptr<mut, u8>,
+                                      status: i32,
+                                      type: i32,
+                                      payload: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_pause(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_resume(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

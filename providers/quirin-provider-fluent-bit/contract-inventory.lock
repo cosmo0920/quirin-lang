@@ -753,6 +753,105 @@
       "premises": {},
       "sha256": "1ddfdddb0ded0f38b0db015bea1cc27d0304792fef565054d7847686f854441c"
     },
+    "fluent_bit/http_server_lifecycle.qv": {
+      "clause_count": 25,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "flb_http_response_get_header",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_server_options_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_request_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_response_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_hs_response_send_string",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_server_pause",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_server_resume",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "b5e341097a7dae8ec7027fe37860f33b6e8fc586e593a710a31af8e066069dc7"
+    },
     "fluent_bit/http_srv_aws_otel_ml.qv": {
       "clause_count": 31,
       "declaration_count": 6,
@@ -4832,6 +4931,7 @@
     "fluent_bit/hash_table_publication.qv",
     "fluent_bit/http_common_downstream.qv",
     "fluent_bit/http_response_props_time.qv",
+    "fluent_bit/http_server_lifecycle.qv",
     "fluent_bit/http_srv_aws_otel_ml.qv",
     "fluent_bit/http_upstream_slist.qv",
     "fluent_bit/http_upstream_tls_ht.qv",

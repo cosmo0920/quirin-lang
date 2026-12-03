@@ -64,6 +64,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/http_response_props_time.qv"),
     ),
     (
+        "fluent_bit/http_server_lifecycle.qv",
+        include_str!("../contracts/fluent_bit/http_server_lifecycle.qv"),
+    ),
+    (
         "fluent_bit/http_srv_aws_otel_ml.qv",
         include_str!("../contracts/fluent_bit/http_srv_aws_otel_ml.qv"),
     ),
