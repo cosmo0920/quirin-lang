@@ -250,7 +250,7 @@ def publish(root, previous=None, inputs_base=Path("/media/Data/GitHub/quirin-lan
     subprocess.run([str(executable), "--plugin-path", str(executable.parent),
                     "--output", str(baseline), "measure", "publish", "--from", str(side)],
                    cwd=root, check=True)
-    record_publication(root, sha, prior, stamp)
+    record_publication(root, sha, prior, stamp, bootstrap)
     return baseline
 
 
@@ -273,14 +273,20 @@ def publication_ledger(root, sha):
     return document
 
 
-def record_publication(root, sha, prior, stamp):
+def record_publication(root, sha, prior, stamp, bootstrap=False):
     """Append a publication to the committed publication record, which the
     unpublished-landings sentence reads (a publication that moves no baseline
-    leaves no other committed trace)."""
+    leaves no other committed trace). `bootstrap` records that the previous
+    side was measured as `rev:` (no previous baseline): the sentence names the
+    first publication after a chain break as the new chain's bootstrap (card
+    LIVE-ROUTES-REBASELINE)."""
     path = root / unpublished_landings.PUBLICATIONS
     document = publication_ledger(root, sha)
-    document["publications"].append({"revision": sha, "previous": prior, "published_at": stamp,
-                                     "baseline": f"private/baselines/{sha}"})
+    entry = {"revision": sha, "previous": prior, "published_at": stamp,
+             "baseline": f"private/baselines/{sha}"}
+    if bootstrap:
+        entry["bootstrap"] = True
+    document["publications"].append(entry)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
 

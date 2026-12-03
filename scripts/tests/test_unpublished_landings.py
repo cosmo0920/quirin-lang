@@ -75,13 +75,24 @@ class Repository:
             "source": source})
         path.write_text(json.dumps(record))
 
-    def publication(self, revision):
+    def publication(self, revision, bootstrap=False):
         path = self.root / ul.PUBLICATIONS
         path.parent.mkdir(parents=True, exist_ok=True)
         document = json.loads(path.read_text()) if path.is_file() else {
             "schema": ul.PUBLICATIONS_SCHEMA, "publications": []}
-        document["publications"].append({"revision": revision, "previous": "0" * 40,
-                                         "published_at": "now", "baseline": "private/x"})
+        entry = {"revision": revision, "previous": "0" * 40, "published_at": "now",
+                 "baseline": "private/x"}
+        if bootstrap:
+            entry["bootstrap"] = True
+        document["publications"].append(entry)
+        path.write_text(json.dumps(document))
+
+    def chain_break(self, old_end, decision="user decision 2026-12-03"):
+        path = self.root / ul.PUBLICATIONS
+        path.parent.mkdir(parents=True, exist_ok=True)
+        document = json.loads(path.read_text()) if path.is_file() else {
+            "schema": ul.PUBLICATIONS_SCHEMA, "publications": []}
+        document["chain_break"] = {"old_chain_end": old_end, "decision": decision}
         path.write_text(json.dumps(document))
 
 
@@ -231,6 +242,82 @@ class Generation(unittest.TestCase):
                                        + ul.START_LINE + "\n"))
         self.assertTrue(new.endswith(ul.END + "\n\n## Next\n\nKept.\n"))
         self.assertEqual(ul.regenerate(new, self.sentence()[0]), new)
+
+
+class ChainBreak(unittest.TestCase):
+    """Card LIVE-ROUTES-REBASELINE: a closed old chain, the landings between
+    the chains and the new chain's own publications."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.repo = Repository(self.directory.name)
+        self.root = self.repo.root
+        self.git = ul.Git(self.root, untracked=False)
+        self.old = self.repo.landing("r1", "CARD-ONE")
+        self.repo.baseline_history("demo", self.old, "docs/reports/landing-one/README.md")
+        self.repo.commit("record r1's baseline")
+        self.repo.landing("r2", "CARD-TWO")
+        self.repo.landing("r3", "CARD-THREE")
+        self.repo.chain_break(git(self.root, "rev-parse", self.old))
+        self.repo.commit("break the chain")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def sentence(self):
+        _, new, _ = ul.generated_status(self.root, self.git)
+        start, end = ul.block_bounds(new)
+        return new[start:end].split("\n")[1]
+
+    def test_before_the_new_chain_every_later_landing_has_no_publication(self):
+        sentence = self.sentence()
+        self.assertTrue(sentence.startswith(
+            "Landing chains (user decision 2026-12-03): the old landing-baseline chain ends at "
+            f"`{self.old[:9]}` (demo, [record](reports/landing-one/README.md)), published on "
+            "the original host; the new chain starts at the first `land.py publish "
+            "--bootstrap` on the landing host, which has not run yet. 2 landings since the old "
+            "chain completed steps 1–7"), sentence)
+        self.assertIn("but have no publication: integrate/r2 (CARD-TWO) to r3 (CARD-THREE). "
+                      "The new chain's first publication publishes only the landing it "
+                      "measures", sentence)
+        self.assertIn(ul.CHAIN_DECISION, sentence)
+        self.assertNotIn("--previous", sentence)
+        lines = ul.listing(self.root, self.git)
+        self.assertIn("integrate/r1: published: CARD-ONE "
+                      "[docs/reports/card-one/integration/gate.json]", lines)
+        self.assertIn("integrate/r2: never published (between chains): CARD-TWO "
+                      "[docs/reports/card-two/integration/gate.json]", lines)
+        self.assertIn("2 of 3 landings between the chains, never published", lines)
+
+    def test_the_bootstrap_publication_starts_the_new_chain(self):
+        start = self.repo.landing("r4", "CARD-FOUR")
+        self.repo.publication(start, bootstrap=True)
+        self.repo.commit("publish r4")
+        sentence = self.sentence()
+        self.assertIn(f"the new chain starts at `{start[:9]}` (no baseline moved, "
+                      "[record](development/landing-publications.json)), its first bootstrap "
+                      "publication on the landing host. 2 landings between the two chains "
+                      "completed steps 1–7 of `scripts/land.py` (records, full landing gate, "
+                      "merge) but were never published: integrate/r2 (CARD-TWO) to r3 "
+                      "(CARD-THREE). Every landing of the new chain is in a published landing. ",
+                      sentence)
+        self.repo.landing("r5", "CARD-FIVE")
+        sentence = self.sentence()
+        self.assertIn(f"In the new chain, the newest publication is `{start[:9]}`, and 1 "
+                      "landing awaits step 8: integrate/r5 (CARD-FIVE). ", sentence)
+        lines = ul.listing(self.root, self.git)
+        self.assertIn("integrate/r4: published: CARD-FOUR "
+                      "[docs/reports/card-four/integration/gate.json]", lines)
+        self.assertIn("integrate/r5: unpublished: CARD-FIVE "
+                      "[docs/reports/card-five/integration/gate.json]", lines)
+
+    def test_a_malformed_or_unrecorded_chain_break_is_an_error(self):
+        self.repo.chain_break("f" * 40)
+        with self.assertRaisesRegex(ul.LandingError, "not a recorded publication"):
+            ul.generated_status(self.root, self.git)
+        self.repo.chain_break("abc")
+        with self.assertRaisesRegex(ul.LandingError, "chain_break must be"):
+            ul.generated_status(self.root, self.git)
 
 
 class RealRepository(unittest.TestCase):
