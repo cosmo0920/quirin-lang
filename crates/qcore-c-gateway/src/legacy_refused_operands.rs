@@ -130,6 +130,12 @@ pub struct LineHandOns {
     pub condition: BTreeMap<String, HandOn>,
     /// Handed on by every other statement.
     pub statement: BTreeMap<String, HandOn>,
+    /// Card RELATIONAL-REFUSAL-PROVISIONAL-LEAK (rules 11r(12), 12m): the
+    /// line holds an `if` whose rule 11r or 12m test plan is its named
+    /// refusal, so a refused node here reads both tables
+    /// (`relational_refusal`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refused_test: bool,
 }
 
 impl LineHandOns {
@@ -137,6 +143,7 @@ impl LineHandOns {
     pub(crate) fn absorb(&mut self, other: Self) {
         merge(&mut self.condition, &other.condition);
         merge(&mut self.statement, &other.statement);
+        self.refused_test |= other.refused_test;
     }
 }
 
@@ -501,6 +508,9 @@ pub(super) fn handed_sites(
         LegacyInstruction::Unknown { description, .. } if refuses_a_condition(description) => {
             (true, false)
         }
+        // Card RELATIONAL-REFUSAL-PROVISIONAL-LEAK: a refused rule 11r or
+        // 12m test names no condition, but it is one.
+        LegacyInstruction::Unknown { .. } if line.refused_test => (true, true),
         LegacyInstruction::Unknown { .. } => (false, true),
         _ => (true, true),
     };

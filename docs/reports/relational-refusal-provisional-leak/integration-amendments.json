@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "RELATIONAL-REFUSAL-PROVISIONAL-LEAK",
+ "base": "28c7684c6",
+ "measured_tip": "654ec70aa",
+ "profiles": [],
+ "increment_paragraph": "**RELATIONAL-REFUSAL-PROVISIONAL-LEAK** (USER DECISION 2026-12-03; gateway rule 11r amended as (12), rule 12m amended; [report](../../reports/relational-refusal-provisional-leak/README.md)). A refused rule 11r or 12m test (an `if` plan ending as one refusal node branching to both exits) names no condition in its text, so W44-LEAK-PIN-AUDIT's refused hand-on rule read the line's statement table, which on a line holding only the test (the stored-return rewrite moves the call into the condition) names nothing: the call's actuals stayed live past a call of unknown effect and an exit accused them, a provisional Unsafe resting on an effect the refusal declined to decide. The harness's ten refused assignment-form `object_*` fixtures (two of them valid programs, `unsigned` and `_Bool` against `!= 0`), both spanning guards and rule 12m's refused stored hand-off results read Unsafe this way; the gateway tests never showed it because their one-line bodies put the release on the test's line. Now the parser records the line of each such refused test (`legacy_relational_refusal.rs`), `LineHandOns::refused_test` marks it, and a refused node on a marked line reads both tables: the row is Unknown with the refusal as its leaf. The rule only withdraws (nothing becomes Safe, a refused node reads at least what it read before); a second release, another object's leak and a leak on a path not passing the refused call stay; rules 11r(10) and 12s refuse as statements and were already Unknown. `QCore.RelationalRefusalLeak` proves no leak on the refused edges, at least Unknown, and the 19 Rust vectors row for row. Harness re-recorded: 12 case-2 rows Unsafe -> Unknown, abstentions 8 of 8, 0 false Safe, LLP64 identical. Corpus (base census: no fluent-bit-system row and 9 opt-in current rows with a relational refusal, none with a violation leaf): as predicted, no row of either route moves and no leaf changes (opt-in current 1,223/2/3,571/8, fluent-bit-system 128/0/316/4 at base and tip).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "RELATIONAL-REFUSAL-PROVISIONAL-LEAK",
+   "operation": "retire",
+   "why": "DISCHARGE (RELATIONAL-REFUSAL-PROVISIONAL-LEAK): a refused rule 11r or 12m test withholds the call's custody effect the way 11r(2)'s statement refusals do (rule 11r(12), rule 12m amended; legacy_relational_refusal.rs, LineHandOns::refused_test, handed_sites): the ten object_* rows and both guard_spanning rows read Unknown with the refusal as their only leaf; tests/relational_postconditions.rs a_refused_test_withholds_the_calls_custody_effect (19 vectors) and QCore.RelationalRefusalLeak (refusal_vectors_hold); the harness run re-recorded (docs/reports/call-boundary-acceptance-harness/run/, abstentions 8 of 8, pinned by the Python records test and the live no_build_cli check).",
+   "source": "docs/reports/relational-refusal-provisional-leak/README.md"
+  }
+ ]
+}

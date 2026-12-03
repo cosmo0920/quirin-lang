@@ -1,0 +1,8 @@
+3d50afd611e5441d9488b449cffb5e293b9be735b1e15176891424c56bd26c67  private/m/run-base/opt-in/resource-diagnostics.json
+fdc66fba06f0ee626bd334fa0ad40904f43f8ce174c169fe03daaef4055f215d  private/m/run-base/system/resource-diagnostics.json
+5d4947739394f7d662960b1bbd2616f72d81dbafa423e9278b5bcc46b8cdc3ca  private/m/run-tip/opt-in/resource-diagnostics.json
+e30cce8f80a20cd3f67fa6d5544e32696577f13dfd6278ab3f25bed4daa682d9  private/m/run-tip/system/resource-diagnostics.json
+bb7265ce4c5ee4b0bc13ec0ec351574cfc8051ff1b28d632841b7a29bba6c293  private/m/run-base/binary.sha256
+6a35135715822f44a84cf591213cc658659317b9aefea94f0c8dff4625c9a1a1  private/m/run-tip/binary.sha256
+09f6cc44c6bba73871bb7763a4924afea9a4f91f0f3708d4c292492ba759e034  private/m/side-base/target/release/quirin-audit
+d6a77273230ce04109c20126f9be1c72fdbdc0d795e473d0fbd53a9fe92eac17  private/m/side-tip/target/release/quirin-audit

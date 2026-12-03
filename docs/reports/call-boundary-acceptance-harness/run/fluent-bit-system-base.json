@@ -1,5 +1,5 @@
 {
- "full_report_sha256": "9edf905723ef69cdf56faedcd36b2b0911e454fe2fdd658036bb0dd5f3232c16",
+ "full_report_sha256": "fdc66fba06f0ee626bd334fa0ad40904f43f8ce174c169fe03daaef4055f215d",
  "profile": "fluent-bit-system",
  "schema": "quirin-call-boundary-acceptance-report/1",
  "source_revision": "046accf6aded7906f66a1baf0202da349e521736",

@@ -4714,6 +4714,41 @@ own anchor here.
     `bool_reading_is_unsound`, `wider_unsigned_is_unsound`,
     `object_vectors_hold`, `declaration_check_is_shared`).
 
+    **Amendment (RELATIONAL-REFUSAL-PROVISIONAL-LEAK, user decision
+    2026-12-03 "land r122 and r123, clean up, and launch the leak card"):
+    (12) a refused test withholds the call's custody effect.** (2)'s plan of
+    a test it cannot decide — (11)'s object refusal, a test whose edge
+    reaches disagreeing classes or none, a class call the classifier
+    refuses — is one refusal node branching to both exits, and its text
+    names no condition, so W44-LEAK-PIN-AUDIT's refused hand-on rule (rule 7;
+    `legacy_refused_operands.rs`) read the line's statement table, which on
+    a line holding only the test (the stored-return rewrite moves the call
+    into the condition) names nothing: the call's actuals stayed `LIVE` past
+    a call of unknown effect and an exit accused them, a provisional
+    `Unsafe` resting on an effect the refusal declined to decide (the
+    acceptance harness's ten refused assignment-form `object_*` fixtures and
+    both spanning guards; a one-line body put the brace-less release on the
+    test's line, so the gateway tests never showed it). The parser records
+    the line of each `if` whose (2) or rule 12m plan is such a refusal
+    (`legacy_relational_refusal.rs`, `note_refused_test`, hooked after the
+    plan in `legacy_c.rs`'s `if` arm), marks that line's hand-on table
+    (`LineHandOns::refused_test`, `carry` before the CFG is built), and a
+    refused node on a marked line reads both tables (`handed_sites`). The
+    row is `Unknown` with the refusal as its leaf. The rule only adds
+    unresolved effects, so it withdraws and never discharges; a refused node
+    reads at least what it read before; a violation that does not rest on
+    the call's effect stays (a second release after the test, another
+    object's leak, a leak on a path that does not pass the refused call,
+    measured also where it rejoins it). (2)'s statement refusals and (10)'s
+    refused declaration already read the statement table that names the
+    call and are unchanged. **Do not** let a refused test's actuals keep a
+    status an exit accuses, or read a refused test's line by its text alone.
+    [Report](../reports/relational-refusal-provisional-leak/README.md);
+    `QCore.RelationalRefusalLeak` (`reads_at_least_before`,
+    `refused_edges_carry_no_leak`, `withdraws_at_least_before`,
+    `a_refused_row_is_at_least_unknown`, `the_old_reading_accuses`,
+    `refusal_vectors_hold`).
+
 <a id="constraint-11s"></a>
 
 11s. **Bounds is a separately selected property: every access is
@@ -6258,6 +6293,18 @@ own anchor here.
     `handoff_admitted_test_agrees`, `refused_objects_are_refused`,
     `stored_edge_is_returned_edge`, `a_stored_split_is_sound_per_class`,
     `handoff_vectors_hold`, `shared_admissions_are_kept`).
+
+    **Amendment (RELATIONAL-REFUSAL-PROVISIONAL-LEAK, user decision
+    2026-12-03):** the direct-call reading's `if` plan shares rule 11r(12):
+    a refused hand-off test (the stored-object refusal, an edge reaching
+    results the guard splits, a refused class call) marks its line, so the
+    refused hand-on rule reads its condition and the object it handed the
+    callee is not accused of a leak on the refused edges; the row is
+    `Unknown`. Before it, a refused stored hand-off result on its own line
+    read provisional `Unsafe` (the probe's multi-line rows; the 1,386 rows
+    above put the release on the test's line and never showed it).
+    `QCore.RelationalRefusalLeak` (`refusal_vectors_hold`, the `handoff-*`
+    rows).
 
 <a id="constraint-12n"></a>
 

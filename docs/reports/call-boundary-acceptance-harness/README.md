@@ -83,6 +83,12 @@ committed from it, before the semantic commit.
 
 ## Recorded run
 
+> **Re-recorded** by [RELATIONAL-REFUSAL-PROVISIONAL-LEAK](../relational-refusal-provisional-leak/README.md)
+> (2026-12-03): `run/` now holds that card's tip `654ec70aa` as the tip side
+> (base unchanged); 12 case-2 rows move `Unsafe -> Unknown` and the
+> abstentions read 8 of 8. The figures below are this card's own run at
+> `7e918a07e`, kept as recorded.
+
 Each side from its own `git archive` tree and its own release
 `quirin-audit` ([binaries](run/binaries.sha256); the two differ in bytes,
 built in different directories from the same analyser source): base

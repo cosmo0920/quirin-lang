@@ -1,0 +1,384 @@
+{
+ "schema": "relational-refusal-provisional-leak-probe/1",
+ "base": "28c7684c6 merged with bbe816e84 (debug build; analyser source identical to 28c7684c6)",
+ "fixtures_route": "quirin-audit contracts over contract/acceptance/call-boundary, case 2 rows",
+ "fixture_rows": [
+  {
+   "row": "case2/assigned.c",
+   "status": "Safe",
+   "leaves": []
+  },
+  {
+   "row": "case2/cleanup_removed.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/cleanup_removed.c:7"
+   ]
+  },
+  {
+   "row": "case2/connective.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: unmodeled call, aggregate or indirect access in branch condition"
+   ]
+  },
+  {
+   "row": "case2/contract_absent.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to uncontracted function `rp_take_undeclared` in branch condition"
+   ]
+  },
+  {
+   "row": "case2/declared.c",
+   "status": "Safe",
+   "leaves": []
+  },
+  {
+   "row": "case2/direct.c",
+   "status": "Safe",
+   "leaves": []
+  },
+  {
+   "row": "case2/disjoint_work.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/equal_size_leak.c",
+   "status": "Unsafe",
+   "leaves": [
+    "double_release: repeated release of acquisition at fixtures/case2/equal_size_leak.c:9",
+    "leak: live obligation acquired at fixtures/case2/equal_size_leak.c:8"
+   ]
+  },
+  {
+   "row": "case2/guard_spanning.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/guard_spanning.c:7",
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/guard_spanning_direct.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/guard_spanning_direct.c:7",
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/long_long_assigned.c",
+   "status": "Safe",
+   "leaves": []
+  },
+  {
+   "row": "case2/lost_correlation.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_bool.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_bool.c:8",
+    "unsupported: call to `rp_take` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_bool_release.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_bool_release.c:8",
+    "unsupported: call to `rp_release_on_error` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_char.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_char.c:8",
+    "unsupported: call to `rp_take` is tested through `rc` of type `char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_char_declared.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_short.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_short.c:8",
+    "unsupported: call to `rp_take` is tested through `rc` of type `short`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_signed_char.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_signed_char.c:8",
+    "unsupported: call to `rp_take` is tested through `rc` of type `signed char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_unsigned.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_unsigned.c:9",
+    "unsupported: call to `rp_take` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_unsigned_char.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_unsigned_char.c:8",
+    "unsupported: call to `rp_take` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_unsigned_char_release.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_unsigned_char_release.c:8",
+    "unsupported: call to `rp_release_on_error` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_unsigned_release.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_unsigned_release.c:8",
+    "unsupported: call to `rp_release_on_error` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/object_unsigned_short.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/object_unsigned_short.c:8",
+    "unsupported: call to `rp_take` is tested through `rc` of type `unsigned short`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/reassigned.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/reassigned_in_test.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/test_removed.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  },
+  {
+   "row": "case2/transfer_reversed.c",
+   "status": "Unsafe",
+   "leaves": [
+    "leak: live obligation acquired at fixtures/case2/transfer_reversed.c:7",
+    "release_after_escape: release after transfer of acquisition at fixtures/case2/transfer_reversed.c:7"
+   ]
+  },
+  {
+   "row": "case2/typedef_declared.c",
+   "status": "Unknown",
+   "leaves": [
+    "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+   ]
+  }
+ ],
+ "gateway_probe": [
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nchar rc;\nrc = rp_take(p);\nif (rc != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nunsigned rc;\nrc = rp_take(p);\nif (rc != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\n_Bool rc;\nrc = rp_take(p);\nif (rc != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nunsigned rc;\nif ((rc = rp_take(p)) != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Unsupported",
+    "Leak"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nunsigned rc;\nrc = rp_release_on_error(p);\nif (rc < 0)\nreturn;\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nint rc;\nrc = rp_take(p);\nif (rc >= 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nif (rp_take(p) >= 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nif (\nrp_take(\np)\n>= 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Unsupported",
+    "DoubleRelease"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nif (rp_take(p) >= 0)\nq_free(p);\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nvoid *x = q_alloc();\nunsigned rc;\nrc = rp_take(p);\nif (rc != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unknown",
+   "leaves": [
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nchar rc = rp_take(p);\nif (rc != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unknown",
+   "leaves": [
+    "Unsupported"
+   ],
+   "source": "  void subject(void) {\nvoid *p = q_alloc();\nint rc = rp_take(p);\nrc = 0;\nif (rc != 0)\nq_free(p);\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unsafe",
+   "leaves": [
+    "Unsupported",
+    "Leak"
+   ],
+   "source": "  int subject(int k) {\nvoid *p = q_alloc();\nif (k)\nreturn rp_take(p);\nreturn -1;\n}"
+  },
+  {
+   "route": "11r",
+   "status": "Unknown",
+   "leaves": [
+    "Unsupported"
+   ],
+   "source": "  int subject(void) {\nvoid *p = q_alloc();\nreturn rp_take(p);\n}"
+  },
+  {
+   "route": "12m",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void *q) {\nvoid *op = q_alloc();\nunsigned char rc;\nrc = hx_poll(q, op);\nif (rc == HX_PASS)\nq_free(op);\n}"
+  },
+  {
+   "route": "12m",
+   "status": "Unsafe",
+   "leaves": [
+    "Unsupported",
+    "Leak"
+   ],
+   "source": "  void subject(void *q) {\nvoid *op = q_alloc();\nunsigned char rc;\nrc = hx_poll(q, op);\nif (rc != 0)\nreturn;\nq_free(op);\n}"
+  },
+  {
+   "route": "12m",
+   "status": "Unsafe",
+   "leaves": [
+    "Leak",
+    "Unsupported"
+   ],
+   "source": "  void subject(void *q) {\nvoid *op = q_alloc();\nint rc;\nrc = hx_poll(q, op);\nif (rc == HX_PASS)\nq_free(op);\n}"
+  },
+  {
+   "route": "12m",
+   "status": "Unknown",
+   "leaves": [
+    "Unsupported"
+   ],
+   "source": "  void subject(void *q) {\nvoid *op = q_alloc();\nhx_res_t rc;\nrc = hx_poll(q, op);\nif (rc >= 0)\nq_free(op);\n}"
+  },
+  {
+   "route": "12m",
+   "status": "Unknown",
+   "leaves": [
+    "Unsupported"
+   ],
+   "source": "  void subject(void *q) {\nvoid *op = q_alloc();\nif (hx_poll(q, op) >= 0)\nq_free(op);\n}"
+  },
+  {
+   "route": "12m",
+   "status": "Safe",
+   "leaves": [],
+   "source": "  void subject(void *q) {\nvoid *op = q_alloc();\nhx_res_t rc;\nrc = hx_poll(q, op);\nif (rc == HX_PASS)\nq_free(op);\n}"
+  }
+ ]
+}

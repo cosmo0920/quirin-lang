@@ -91,6 +91,10 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     // Card JUMPED-SHADOW-FORMAL-READINGS: only ever set; a probe that set
     // it and was discarded leaves a refusal, never an admission.
     ("shadow_guard_refused", FieldClass::MonotoneFact),
+    // Card RELATIONAL-REFUSAL-PROVISIONAL-LEAK: only ever grows; a probe
+    // that added a line and was discarded leaves a withdrawal, never an
+    // accusation or an admission.
+    ("refused_tests", FieldClass::MonotoneFact),
     ("cursor", FieldClass::ProbeState),
     ("contracts", FieldClass::FunctionFact),
     ("next_site", FieldClass::ProbeState),
@@ -203,6 +207,7 @@ impl Parser<'_> {
             declared_no_return: _,
             call_graph_components: _,
             shadow_guard_refused: _,
+            refused_tests: _,
             cursor,
             contracts: _,
             next_site,
