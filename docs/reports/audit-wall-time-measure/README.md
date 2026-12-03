@@ -407,7 +407,34 @@ from 39 to about 18 minutes), then the two critical units.
 
 ## Gate
 
-PENDING-GATE
+Scoped card gate, `python3 scripts/gate_scope.py --base 95fca963b --out
+private/gate` at `736cc8ffc` (the last code-bearing commit; later commits
+add only this report and scripts under it), [gate.json](gate.json), logs in
+`private/gate/`: submodules 0, fmt 0, Clippy (three steps) 0, Rust suite 0
+(221 units, 224 summaries, 2,782 passed, 0 failed, 9 ignored; packages
+qcore-audit, qcore-compiler, qcorec, quirin-audit-plugin-libcurl,
+quirin-audit-plugin-openssl plus eight test targets; 10,462 s, nearly all of
+it waiting for the audit queue to drain), both reevaluation examples 0,
+Lean none selected, provider gate not selected. **Python 1**: 861 tests, one
+failure, `test_report_hygiene.test_real_repository_passes_hygiene_and_index_checks`
+(stale `docs/reports/INDEX.md`, this card's: the new report directory was not
+yet indexed). Fixed by `python3 scripts/build_docs_index.py` in `b1a23031f`;
+the rerun `QUIRIN_CARD_GATE_BASE=95fca963b python3 -m unittest discover -s
+scripts/tests` exits 0 (861 tests, OK; `private/aw/logs/python-rerun.log`).
+The whole gate was not rerun: its Rust suite would again wait hours for the
+shared audit queue, and nothing it covers changed.
+
+Beside it: Windows-target Clippy (`CARGO_TARGET_DIR=private/win-target cargo
+clippy --workspace --all-targets --target x86_64-pc-windows-msvc
+--keep-going -- -D warnings`, a `build` slot) exit 0, no warning;
+`llp64_fixture_scan.py` on the changed tests: no test file changed (empty
+list; the scan run on `prepare.rs` itself reports 0 counted, 0 found, exit
+0); the Windows QCORE_CLANG simulation does not apply (no gateway test
+touched); `check_report_hygiene.py` passes; `apply_amendments.py --check
+--profiles-base 95fca963b` exits 0; `gen_rule_docs.py` and `gen_lean_roots.py`
+write nothing. Targeted unit tests before the commit: `cargo test -p
+qcore-audit --lib prepare::` 6 passed. Pinned routes (`quirin-audit measure
+--declared`) cannot run on this host; nothing is claimed for them.
 
 ## Files likely to conflict
 
