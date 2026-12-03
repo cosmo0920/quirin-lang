@@ -47,6 +47,14 @@ if [ "${ALLOW_NO_SASL:-0}" != 1 ] && ! pkg-config --exists libsasl2; then
   echo "refusing: pkg-config finds no libsasl2 (install libsasl2-dev); ALLOW_NO_SASL=1 overrides"
   exit 7
 fi
+# librdkafka's own CMake finds CURL and ZSTD quietly (find_package QUIET):
+# without them rdhttp.c, rdkafka_sasl_oauthbearer_oidc.c and rdkafka_zstd.c
+# drop out, 3 entries per database. The originals have all three.
+if [ "${ALLOW_NO_CURL_ZSTD:-0}" != 1 ] && \
+   { ! pkg-config --exists libcurl || ! pkg-config --exists libzstd; }; then
+  echo "refusing: pkg-config finds no libcurl or libzstd (install libcurl4-openssl-dev and libzstd-dev); ALLOW_NO_CURL_ZSTD=1 overrides"
+  exit 8
+fi
 
 run() { # name command...
   name="$1"; shift

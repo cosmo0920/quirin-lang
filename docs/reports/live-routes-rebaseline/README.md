@@ -3,11 +3,11 @@
 Card LIVE-ROUTES-REBASELINE (user decision 2026-12-03, "option 2": start a new
 landing-baseline chain on this host). Base main `28c7684c6` (r121).
 
-**State: stopped at the brief's fidelity condition.** The inputs cannot be
-reproduced faithfully on this host as it is configured: every original compile
-database was configured with Cyrus SASL found, and this host has no
-`libsasl2-dev` (and, for the corpus database's compiler spelling, no
-`/usr/bin/clang`). Nothing is re-pinned and no route was smoke-run. The
+**State: stopped at the brief's fidelity condition (second time).** Every
+original compile database was configured with Cyrus SASL, libcurl and libzstd
+found. The user installed `libsasl2-dev` and `clang` (§2b); `libcurl` and
+`libzstd` development files are still absent, so each database stays three
+librdkafka units short. Nothing is re-pinned and no route was smoke-run. The
 chain-break records (§4) are done and independent of the inputs.
 
 ## 1. How each input was originally prepared
@@ -65,16 +65,48 @@ and every unit configured after `kafka.cmake` loses the SASL definitions. This
 also matches the 179-unit corpus (185 originally) CG22-CALLBACK-CANDIDATE-LINK-PREMISE
 measured on this host.
 
+### 2b. Second preparation (user installed `libsasl2-dev` and `clang`)
+
+User decision 2026-12-03 took option A. With `libsasl2` 2.1.28 and
+`/usr/bin/clang` → `clang-21` (Ubuntu clang 21.1.8), the first preparation's
+`build/` and `private/` trees were deleted and `prepare-inputs.sh corpus
+providers system slice` rerun (all steps exit 0; its log moved the first
+run's commands to `logs/commands-first-sasl-off.txt`). The SASL definitions
+are back (the slice database carries `FLB_HAVE_KAFKA_SASL` on 1,080 entries)
+and the corpus `cJSON.c` command now equals the original exactly, compiler
+`/usr/bin/clang` included. Each database is still **3 entries short**:
+
+| Route | Original | Second preparation |
+| --- | --- | --- |
+| corpus | 1,415 | 1,412 |
+| system | 1,419 | 1,416 |
+| slice | 1,421 | 1,418 |
+
+The corpus census ([census.py](scripts/census.py), the shape of
+`remaining-g01/compile-database-ambiguity.json`) locates them: 1,241 files
+against 1,244, and `lib/librdkafka-2.15.0/src` 91 C files against the recorded
+94. The missing three are `rdhttp.c` (`WITH_CURL`),
+`rdkafka_sasl_oauthbearer_oidc.c` (`WITH_SSL AND WITH_CURL`) and
+`rdkafka_zstd.c` (`WITH_ZSTD`). librdkafka's CMake sets both defaults from
+`find_package(CURL QUIET)` and `find_package(ZSTD QUIET)`, so nothing in the
+configure log says so; this host has neither `libcurl*-dev` nor `libzstd-dev`
+(no `curl/curl.h`, no `zstd.h`). The system and slice databases are short by
+the same three units. `prepare-inputs.sh` now also refuses without
+`pkg-config libcurl` and `libzstd`. Which libcurl flavour the original host
+had (OpenSSL or GnuTLS) is not recorded; the header path is the same.
+
 ## 3. Pins (not applied)
 
-| Input | Pinned (original host) | First fresh preparation (SASL off; not adopted) |
-| --- | --- | --- |
-| corpus Fluent Bit database | `5e6868d9…` | `ef5dc68e…` |
-| corpus Monkey database | `85cc9967…` | `7f65a461…` |
-| system database | `2475e637…` | `76a9106d…` |
-| system `prepare.json` | `22b5156a…` | `5cc868c9…` |
-| slice database | `faf44675…` | `d80ee330…` |
-| slice `prepare.json` | `cb80a291…` | `da122879…` |
+| Input | Pinned (original host) | First preparation (SASL off) | Second (no CURL/ZSTD) |
+| --- | --- | --- | --- |
+| corpus Fluent Bit database | `5e6868d9…` | `ef5dc68e…` | `2642fec2…` |
+| corpus Monkey database | `85cc9967…` | `7f65a461…` | `79bc95b7…` |
+| system database | `2475e637…` | `76a9106d…` | `5e78c3ed…` |
+| system `prepare.json` | `22b5156a…` | `5cc868c9…` | `d289b444…` |
+| slice database | `faf44675…` | `d80ee330…` | `e2a5f1a0…` |
+| slice `prepare.json` | `cb80a291…` | `da122879…` | `3ea40202…` |
+
+Neither fresh column is adopted.
 
 Even a faithful preparation differs from the pins in absolute paths (the
 originals spell `/home/cosmo/Documents/GitHub/qcore-c/...`) and, for the slice,
