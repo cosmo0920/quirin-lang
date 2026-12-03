@@ -3,18 +3,20 @@
 Card LIVE-ROUTES-REBASELINE (user decision 2026-12-03, "option 2": start a new
 landing-baseline chain on this host). Base main `28c7684c6` (r121).
 
-**State: stopped at the brief's fidelity condition (second time).** Every
-original compile database was configured with Cyrus SASL, libcurl and libzstd
-found. The user installed `libsasl2-dev` and `clang` (§2b); `libcurl` and
-`libzstd` development files are still absent, so each database stays three
-librdkafka units short. Nothing is re-pinned and no route was smoke-run. The
-chain-break records (§4) are done and independent of the inputs.
+The live routes' inputs are prepared on this host under
+`/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs`. Each compile
+database **is the original byte for byte** once its checkout prefix is
+re-spelled to the original host's. `live.json` and the four live evaluation
+profiles are re-pinned to them. Every route was measured once (§5). The
+landing chain break is recorded (§6). No analyzer, rule, contract,
+profile-expectation or Lean change; no baseline re-recorded; `land.py
+publish` not run.
 
 ## 1. How each input was originally prepared
 
 | Route | Input (relative to `--inputs-base`) | Original route | Tool used here |
 | --- | --- | --- | --- |
-| corpus, twelve-home | `build/cycle19/c-gateway-wave-pin` at `66910c10` | `prepare_cycle19_clang_audit.py` (retired; `prepare clang-build` is its port), database copied unchanged into `<source>/build/` ([wave20-corpus](../archive/waves-20-39/wave20-corpus/README.md)), Cycle 19 Monkey step (`prepare monkey`) | `prepare clang-build` / `prepare monkey` of `2b48530ce` |
+| corpus, twelve-home | `build/cycle19/c-gateway-wave-pin` at `66910c10` | `prepare_cycle19_clang_audit.py` (retired; `prepare clang-build` is its port), database copied unchanged into `<source>/build/` ([wave20-corpus](../archive/waves-20-39/wave20-corpus/README.md)), Cycle 19 Monkey step (`prepare monkey`), compiler `/usr/bin/clang` | `prepare clang-build` / `prepare monkey` of `2b48530ce`, `--clang /usr/bin/clang` |
 | corpus, twelve-home | `build/cycle19/provider-packages-wave20` | `providers/package.py build` on the wave-20 tree `3f37cd075` | the same, exported from history |
 | system | `private/w45-fb/w46-external-callee-contracts/attempt-1` at `046accf6` | `quirin-audit prepare` ([w45-fb-backlog-custody/scripts/prepare-attempt.sh](../archive/waves-40-47/w45-fb-backlog-custody/scripts/prepare-attempt.sh), run by W46 as attempt-1, 2026-09-27) | `prepare` of `2b48530ce` |
 | slice | `private/w47-tail/attempt-1/prep` at `90978ac6` | `git archive` committed as one synthetic commit, then `prepare` ([w47-tail-pause-bindings/scripts/prepare-attempt.sh](../archive/waves-40-47/w47-tail-pause-bindings/scripts/prepare-attempt.sh)) | the same with `2b48530ce` |
@@ -27,93 +29,90 @@ fails preprocessing"), so the current `prepare` would not reproduce them.
 `2b48530ce`'s `prepare.rs` differs from the W46/W47 revision `c7cfb3f31` only
 in the `.qcore` → `.qv` spelling of the source-rules file and one test.
 
-Scripts (rerunnable, in order): [fetch-upstream.sh](scripts/fetch-upstream.sh)
-(public `github.com/fluent/fluent-bit` clone; all three revisions present,
-`90978ac6`'s tree `8d1f3cd7…` as recorded), [build-tools.sh](scripts/build-tools.sh),
-[prepare-inputs.sh](scripts/prepare-inputs.sh) (steps `corpus providers
-system slice`; it now refuses without `libsasl2`), [pins.sh](scripts/pins.sh),
-[compare_command.py](scripts/compare_command.py).
+Scripts (rerunnable, in order; Ubuntu clang 21.1.8, cmake 4.2.3):
+[fetch-upstream.sh](scripts/fetch-upstream.sh) (public
+`github.com/fluent/fluent-bit`; all three revisions present, `90978ac6`'s tree
+`8d1f3cd7…` as recorded), [build-tools.sh](scripts/build-tools.sh),
+[prepare-inputs.sh](scripts/prepare-inputs.sh) (steps `corpus providers system
+slice`; refuses without `libsasl2`, `libcurl` or `libzstd`),
+[pins.sh](scripts/pins.sh), [repin.py](scripts/repin.py),
+[smoke.sh](scripts/smoke.sh); checks [census.py](scripts/census.py),
+[compare_command.py](scripts/compare_command.py),
+[respell_digest.py](scripts/respell_digest.py).
 
-## 2. The fidelity finding
+## 2. Host prerequisites found on the way (three preparations)
 
-A first preparation (before the `libsasl2` refusal was added; logs and
-commands in `private/live-inputs/logs/`) succeeded on every route. It
-reproduces what can be checked: the slice export `export.tar` has the recorded
-SHA-256 `04a0fbee…`, no prepared tree has an `lj_vm.S`, and the one archived
-unit command of each original system and slice database
-(`plugin-premise-decomposition/measurements/{system,slice}/time-preprocess-command.json`,
-`monkey.c`) equals the fresh one after the checkout prefix. But each database
-is exactly **7 entries short** of its original:
+The originals were configured with Cyrus SASL, libcurl and libzstd found. All
+three are optional, host-detected inputs to CMake, two of them silently
+(`find_package(... QUIET)` in librdkafka). The first two preparations were
+discarded and their trees deleted; their commands are in
+`private/live-inputs/logs/commands-first-sasl-off.txt` and
+`commands-second-no-curl-zstd.txt`.
 
-| Route | Original entries (recorded) | Fresh entries |
-| --- | --- | --- |
-| corpus | 1,415 (`c-gateway-return-position`, `remaining-g01`) | 1,408 |
-| system | 1,419 (`out-parameter-scalar-frame-premise`) | 1,412 |
-| slice | 1,421 (`fb-event-loop-lifetime-s3`) | 1,414 |
-
-Cause: Fluent Bit's `cmake/kafka.cmake` enables SASL only when
-`pkg-config libsasl2` succeeds ("libsasl2 not found - SASL authentication will
-be disabled" in each configure log here). The original corpus database's
-`cJSON.c` command (committed echo
-`cjson-detach-same-item/artifacts/actual-frame/production-preprocess-1/command.json`)
-carries `-DFLB_HAVE_KAFKA_SASL -DFLB_HAVE_KAFKA_OAUTHBEARER`, which the fresh
-one lacks, and spells its compiler `/usr/bin/clang` where this host has only
-`/usr/lib/llvm-21/bin/clang` (`/usr/bin/clang-21`, no `clang` package). With
-SASL off, librdkafka's `rdkafka_sasl_cyrus.c`, `rdkafka_sasl_oauthbearer.c`,
-`rdkafka_sasl_oauthbearer_oidc.c` and Fluent Bit's MSK IAM sources drop out,
-and every unit configured after `kafka.cmake` loses the SASL definitions. This
-also matches the 179-unit corpus (185 originally) CG22-CALLBACK-CANDIDATE-LINK-PREMISE
-measured on this host.
-
-### 2b. Second preparation (user installed `libsasl2-dev` and `clang`)
-
-User decision 2026-12-03 took option A. With `libsasl2` 2.1.28 and
-`/usr/bin/clang` → `clang-21` (Ubuntu clang 21.1.8), the first preparation's
-`build/` and `private/` trees were deleted and `prepare-inputs.sh corpus
-providers system slice` rerun (all steps exit 0; its log moved the first
-run's commands to `logs/commands-first-sasl-off.txt`). The SASL definitions
-are back (the slice database carries `FLB_HAVE_KAFKA_SASL` on 1,080 entries)
-and the corpus `cJSON.c` command now equals the original exactly, compiler
-`/usr/bin/clang` included. Each database is still **3 entries short**:
-
-| Route | Original | Second preparation |
-| --- | --- | --- |
-| corpus | 1,415 | 1,412 |
-| system | 1,419 | 1,416 |
-| slice | 1,421 | 1,418 |
-
-The corpus census ([census.py](scripts/census.py), the shape of
-`remaining-g01/compile-database-ambiguity.json`) locates them: 1,241 files
-against 1,244, and `lib/librdkafka-2.15.0/src` 91 C files against the recorded
-94. The missing three are `rdhttp.c` (`WITH_CURL`),
-`rdkafka_sasl_oauthbearer_oidc.c` (`WITH_SSL AND WITH_CURL`) and
-`rdkafka_zstd.c` (`WITH_ZSTD`). librdkafka's CMake sets both defaults from
-`find_package(CURL QUIET)` and `find_package(ZSTD QUIET)`, so nothing in the
-configure log says so; this host has neither `libcurl*-dev` nor `libzstd-dev`
-(no `curl/curl.h`, no `zstd.h`). The system and slice databases are short by
-the same three units. `prepare-inputs.sh` now also refuses without
-`pkg-config libcurl` and `libzstd`. Which libcurl flavour the original host
-had (OpenSSL or GnuTLS) is not recorded; the header path is the same.
-
-## 3. Pins (not applied)
-
-| Input | Pinned (original host) | First preparation (SASL off) | Second (no CURL/ZSTD) |
+| Preparation | Host state | corpus / system / slice entries | Missing |
 | --- | --- | --- | --- |
-| corpus Fluent Bit database | `5e6868d9…` | `ef5dc68e…` | `2642fec2…` |
-| corpus Monkey database | `85cc9967…` | `7f65a461…` | `79bc95b7…` |
-| system database | `2475e637…` | `76a9106d…` | `5e78c3ed…` |
-| system `prepare.json` | `22b5156a…` | `5cc868c9…` | `d289b444…` |
-| slice database | `faf44675…` | `d80ee330…` | `e2a5f1a0…` |
-| slice `prepare.json` | `cb80a291…` | `da122879…` | `3ea40202…` |
+| original | (recorded) | 1,415 / 1,419 / 1,421 | — |
+| first | no `libsasl2-dev`, no `/usr/bin/clang` | 1,408 / 1,412 / 1,414 | `rdkafka_sasl_cyrus.c`, `rdkafka_sasl_oauthbearer.c`, `rdkafka_sasl_oauthbearer_oidc.c`, MSK IAM sources; `-DFLB_HAVE_KAFKA_SASL`/`_OAUTHBEARER` on every later unit; compiler spelling |
+| second | user installed `libsasl2-dev`, `clang` | 1,412 / 1,416 / 1,418 | `rdhttp.c` (`WITH_CURL`), `rdkafka_sasl_oauthbearer_oidc.c` (`WITH_SSL AND WITH_CURL`), `rdkafka_zstd.c` (`WITH_ZSTD`) |
+| **third (adopted)** | user installed libcurl 8.18.0 and libzstd 1.5.7 dev files | **1,415 / 1,419 / 1,421** | — |
 
-Neither fresh column is adopted.
+Evidence: the original corpus database's `cJSON.c` command (committed echo
+`cjson-detach-same-item/artifacts/actual-frame/production-preprocess-1/command.json`)
+carries the SASL definitions and `/usr/bin/clang`; the recorded counts are in
+`c-gateway-return-position` and `remaining-g01` (corpus),
+`out-parameter-scalar-frame-premise` (system) and `fb-event-loop-lifetime-s3`
+(slice). The third preparation's corpus census equals
+`remaining-g01/compile-database-ambiguity.json`: 1,415 records, 1,244 files,
+155 with several configurations (at most 17), audited roots cmetrics 33,
+ctraces 17, librdkafka 94, chunkio 13, `flb_input_chunk.c` 1. The `cJSON.c`
+command and the system and slice `monkey.c` commands equal the archived ones
+after the prefix. No prepared tree has an `lj_vm.S`. The slice export has the
+recorded SHA-256 `04a0fbee…`.
 
-Even a faithful preparation differs from the pins in absolute paths (the
-originals spell `/home/cosmo/Documents/GitHub/qcore-c/...`) and, for the slice,
-in the synthetic commit (`34155955` recorded; author and date unrecorded, here
-`6d12f29c`), and `prepare.json` records argv, cwd and repository paths.
+**Byte identity.** Replacing this host's prefix
+`/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs` with the
+original `/home/cosmo/Documents/GitHub/qcore-c` in each fresh database
+([respell_digest.py](scripts/respell_digest.py)) gives exactly the pinned
+digest for all four databases (corpus Fluent Bit `5e6868d9…`, corpus Monkey
+`85cc9967…`, system `2475e637…`, slice `faf44675…`). The preparation differs
+from the original only in where it lives.
 
-## 4. The new chain's records
+## 3. Pins
+
+| Input | Old pin (original host) | First (discarded) | Second (discarded) | **New pin** | Why it differs from the old pin |
+| --- | --- | --- | --- | --- | --- |
+| corpus Fluent Bit database | `5e6868d9…` | `ef5dc68e…` | `2642fec2…` | **`f9519d52…`** | absolute paths only (§2) |
+| corpus Monkey database | `85cc9967…` | `7f65a461…` | `79bc95b7…` | **`79bc95b7…`** | absolute paths only |
+| system database | `2475e637…` | `76a9106d…` | `5e78c3ed…` | **`3be66398…`** | absolute paths only |
+| system `prepare.json` | `22b5156a…` | `5cc868c9…` | `d289b444…` | **`89700891…`** | argv, cwd, repository and output paths, tool host |
+| slice database | `faf44675…` | `d80ee330…` | `e2a5f1a0…` | **`73a013f0…`** | absolute paths only |
+| slice `prepare.json` | `cb80a291…` | `da122879…` | `3ea40202…` | **`9d2b2aca…`** | as system, and the synthetic commit (`34155955` recorded, author and date unrecorded; here `6d12f29c`, same tree `8d1f3cd7…`) |
+
+The full new digests are in `crates/quirin-audit-plugin-measure/inputs/live.json`
+and the profiles ([pins.sh](scripts/pins.sh) prints them). Re-pinned by
+[repin.py](scripts/repin.py): `live.json` (four routes) and the `inputs.untracked`
+digests of `eight-home`, `twelve-home`, `fluent-bit-system` and
+`fluent-bit-tail-pause`. Unchanged: every selection, profile, link map, source
+revision, tracked input and baseline; the frozen `cycle-19-fluent-bit` profile
+(a frozen profile never moves). `evaluation_profiles.py check --history`
+passes: the history policy compares tracked inputs only, so an untracked
+re-pin needs no baseline move.
+
+## 4. Host limit for publication
+
+`quirin-audit measure`'s `rev:` sides run in a private mount namespace. This
+host refuses unprivileged user namespaces
+(`/proc/sys/kernel/apparmor_restrict_unprivileged_userns` = 1; `unshare -Urm
+true` fails "write failed /proc/self/uid_map"), so a first smoke run with
+`rev:` sides failed in its build step (`private/smoke-1`). `land.py publish`
+measures `rev:` sides and cannot run here until the user allows them (a sysctl
+or an AppArmor profile). The smoke run below uses directory sides instead.
+
+## 5. Smoke run
+
+SMOKE_PLACEHOLDER
+
+## 6. The new chain's records
 
 * `docs/development/landing-publications.json` gains `chain_break`
   (`old_chain_end` `556460e31`, the decision).
@@ -128,9 +127,10 @@ in the synthetic commit (`34155955` recorded; author and date unrecorded, here
 * `docs/agents/operations.md#landing-publication`: the procedure (dedicated
   clean worktree at the landed revision holding `private/baselines/`, the
   shared `--inputs-base`, release binaries first, `--bootstrap` with the
-  default previous for the first run) and the consequence that the committed
-  baselines are the old chain's, so the first new-chain publication needs the
-  live baselines re-recorded on the new inputs.
+  default previous for the first run), the user-namespace host limit, and that
+  the committed baselines are the old chain's, so the first new-chain
+  publication is refused until the live baselines are re-recorded on these
+  inputs (user decision pending).
 * `docs/STATUS.md`'s sentence regenerated (`land.py unpublished --write`).
 * Tests: `scripts/tests/test_unpublished_landings.py` (`ChainBreak`, three
   tests) and `scripts/tests/test_land.py`

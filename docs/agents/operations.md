@@ -216,6 +216,13 @@ are not comparable.
   the primary checkout. It holds `private/baselines/` (and
   `private/measure/`), so keep it for the next publication: the default
   previous revision is the nearest first-parent ancestor with a baseline there.
+- **Host.** `land.py publish` measures `rev:` sides, which the measure plugin
+  runs in a private mount namespace (`unshare`). The landing host refuses
+  unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns`
+  is 1, so `unshare -Urm true` fails), and every `rev:` side then fails its
+  build ("write failed /proc/self/uid_map"). Allowing them on this host is a
+  user decision (a sysctl or an AppArmor profile); until then publication
+  cannot run here.
 - **Binaries.** In that root build the release host and plugin first:
   `cargo build --release -p qcore-audit -p quirin-audit-plugin-measure`.
 - **First publication of the new chain.** `--bootstrap` with the default
