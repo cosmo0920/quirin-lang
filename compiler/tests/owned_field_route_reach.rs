@@ -509,10 +509,11 @@ fn a_record_in_a_task_module_refuses_by_its_own_name() {
 
 /// **The census's collision, pinned.** `source.socket.v1`'s creation form
 /// `let listener = tcp;` is token for token the copy bind's shape, and the
-/// card's census counts 29 of them across the tree. The two are separated by
-/// route selection and by nothing else — the copy bind is deliberately not a
-/// `buffer_use`, so it moves neither route selection nor the composed string
-/// route's reader.
+/// card's census counts 29 of them across the tree. The copy bind is
+/// deliberately not a `buffer_use`, so it moves neither route selection nor
+/// the composed string route's reader; since card
+/// `COPY-BIND-SOCKET-SHAPE-COLLISION` the two are also told apart by the
+/// token (the family after this one).
 #[test]
 fn the_socket_routes_creation_form_is_untouched() {
     const SOCKET: &str = concat!(
@@ -561,6 +562,89 @@ fn the_composed_string_route_keeps_its_own_refusal() {
         message.contains("`source.string.v1` binds"),
         "that route's own words: {message}"
     );
+}
+
+// --- Card `COPY-BIND-SOCKET-SHAPE-COLLISION`: the two shapes told apart by
+// the token, whatever route the module reaches. ---
+
+/// The same collision on every reader that resolved it wrongly at the base:
+/// a module that binds a transport word and spells `let NAME = tcp;` had the
+/// statement classified as a creation by the import gate and **admitted as a
+/// copy** of the binding by the buffer, task and scalar-call routes. It is now
+/// refused before any route reads it, at the other spelling, at `Q020`.
+#[test]
+fn a_created_transport_word_spelled_elsewhere_is_refused_on_every_route() {
+    const BUFFER: &str = concat!(
+        "#import std.buffer;\n#import std.socket;\n\n",
+        "fn main() -> unit effects { alloc, mut } {\n",
+        "    let tcp = 5;\n    let b = bytes(1);\n    let c = tcp;\n    drop b;\n",
+        "    return;\n}\n",
+    );
+    const TASKS: &str = concat!(
+        "#import std.concurrency;\n#import std.fmt;\n#import std.io;\n#import std.socket;\n",
+        "concurrency checked;\ntype P { x: i32, y: i32 }\n",
+        "fn work(a: i32) -> i32 {\n    return a;\n}\n",
+        "fn main() -> i32 effects { throws<SpawnError>, spawn, join, may_block, io } {\n",
+        "    let p = P { x: 1, y: 2 };\n    let tcp = p;\n    let q = tcp;\n    let a = 1;\n",
+        "    thread scope s {\n        let h = spawn s work(copy a)?;\n",
+        "        let r = join move h?;\n        print dec r;\n        return 0;\n    }\n}\n",
+    );
+    const SCALAR_CALLS: &str = concat!(
+        "#import std.fmt;\n#import std.io;\n#import std.socket;\n",
+        "type P { x: i32, y: i32 }\n",
+        "fn twice(v: i32) -> i32 {\n    return v * 2;\n}\n",
+        "fn main() -> unit effects { io } {\n",
+        "    let p = P { x: 1, y: 2 };\n    let tcp = p;\n    let q = tcp;\n",
+        "    let t = twice(3);\n    print dec t;\n    return;\n}\n",
+    );
+    const PARAMETER: &str = concat!(
+        "#import std.fmt;\n#import std.io;\n#import std.socket;\n",
+        "type P { x: i32, y: i32 }\n",
+        "fn twice(tcp: i32) -> i32 {\n    let v = tcp;\n    return v * 2;\n}\n",
+        "fn main() -> unit effects { io } {\n",
+        "    let t = twice(3);\n    print dec t;\n    return;\n}\n",
+    );
+    // Each control is the same module with the transport word renamed: it is
+    // admitted, so the refusal is attributable to the word and nothing else.
+    for (label, source) in [
+        ("buffer", BUFFER),
+        ("tasks", TASKS),
+        ("scalar calls", SCALAR_CALLS),
+        ("parameter", PARAMETER),
+    ] {
+        let (codes, message) = refusal(source);
+        assert_eq!(codes, vec!["Q020"], "{label}: {message}");
+        assert!(
+            message.contains("`let NAME = tcp;` is `source.socket.v1`'s creation form")
+                && message.contains("refused rather than routed"),
+            "{label}: {message}"
+        );
+        let control = source
+            .replace("tcp", "held")
+            .replace("#import std.socket;\n", "");
+        compile(&control).unwrap_or_else(|d| panic!("{label} control is admitted: {d:?}"));
+    }
+}
+
+/// The buffer route's own half: a transport word is never the copy bind's
+/// source, so a buffer module that creates a socket is refused **by the
+/// creation form's name** at `Q051`, not read as a copy of an unbound name.
+#[test]
+fn the_buffer_route_never_reads_a_transport_word_as_a_copy() {
+    for word in ["tcp", "udp"] {
+        let source = format!(
+            "#import std.buffer;\n#import std.socket;\n\nfn main() -> unit effects {{ alloc, mut, io }} \
+             {{\n    let b = bytes(1);\n    let s = {word};\n    drop b;\n    return;\n}}\n"
+        );
+        let (codes, message) = refusal(&source);
+        assert_eq!(codes, vec!["Q051"], "{message}");
+        assert!(
+            message.contains(&format!(
+                "`let NAME = {word};` is `source.socket.v1`'s creation form"
+            )),
+            "{message}"
+        );
+    }
 }
 
 /// A copy bind whose binding shadows a live name is refused **before** this

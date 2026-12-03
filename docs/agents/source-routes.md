@@ -228,12 +228,26 @@ things the lexer already produces — and its census is the one that **found a
 collision and kept it**. The claimed token shape occurs **29 times** across the
 535 `.qcore`/`.qc` files of the tree, every occurrence `source.socket.v1`'s
 creation form (`let listener = tcp;`, `let client = udp;`) in the socket, HTTP,
-event and CT42 families. The two constructs are separated by **route selection
-and by nothing else**, so the card deliberately did *not* add the shape to
+event and CT42 families. The card deliberately did *not* add the shape to
 `source_std_buffer::buffer_use` — the function route selection and the composed
 string route both read this route's statements through — and pinned a socket
-program's admission and the composed route's `Q068` rather than arguing them
-(`COPY-BIND-SOCKET-SHAPE-COLLISION`). `: string` at a field type and a
+program's admission and the composed route's `Q068` rather than arguing them.
+Card `COPY-BIND-SOCKET-SHAPE-COLLISION` re-ran the census (**42** occurrences in
+814 `.qr`/`.qv` files: the 29 creation forms, six record-survey copies on
+several routes, six bit-field layout bindings and one quant-variant alias)
+and measured that the
+separation was not dispatch order alone but a live collision: a module that
+bound a transport word had `let c = tcp;` classified as a creation by the `Q015`
+gate and admitted as a copy of the binding by the buffer, task and scalar-call
+routes. The two are now told apart by the **token**, whatever route a module
+reaches: a module that spells the creation form for a transport word and spells
+that word anywhere else refuses at `Q020` before any route lowers it
+(`copy_bind_shape::created_word_spelled_elsewhere`, beside
+`ambiguous_selector_use`), and the buffer route's copy bind never reads a
+transport word as its source (`Q051`, naming the creation form). No word is
+reserved; every tracked program keeps its route, verdict and emitted C byte for
+byte ([report](../reports/copy-bind-socket-shape-collision/README.md); Lean
+`QCore.CopyBindSocketShape`). `: string` at a field type and a
 record-typed field are censused at **zero** each, which is why giving those two
 spellings their own by-name refusals changes no program's verdict.
 
@@ -348,7 +362,10 @@ card's rule for every token-stream selector; and a `module contract;` module
 that any source-only route would select is refused (`Q020`, naming the route);
 since ROUTE-SELECTION-ORDER-RESTATED that guard reads the driver's one route
 table (rule 15v), and the completeness check after routing it was paired with
-is deleted, unreachable by construction. The census
+is deleted, unreachable by construction. A third arm sits beside them since
+`COPY-BIND-SOCKET-SHAPE-COLLISION`: a module spelling `source.socket.v1`'s
+creation form for a transport word and that word anywhere else refuses at
+`Q020` (the census entry of `OWNED-FIELD-ROUTE-REACH` above). The census
 (`compiler/tests/qr_lexical_selector_census.rs`: 62 selector words × three
 modes × two bases × seven declaration positions, each against a control named
 `flb_noop`) moved **321** selections on the base; after, **0** in the five
