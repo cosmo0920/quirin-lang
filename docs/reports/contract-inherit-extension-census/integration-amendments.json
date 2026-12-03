@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONTRACT-INHERIT-EXTENSION-CENSUS",
+ "base": "6912ac342",
+ "measured_tip": "6912ac342",
+ "profiles": [],
+ "increment_paragraph": "**CONTRACT-INHERIT-EXTENSION-CENSUS** (USER DECISION 2026-12-03, records only; [report](../../reports/contract-inherit-extension-census/README.md)). A census of every declared contract on main 6912ac342 finds no contract that a sound extension of `contract inherit PARENT` would admit: 11 inherits, all name-linked libc-wrapper inherits; of 20 name-linked wrapper pairs declared in full, none is its parent's contract plus premises only and none is identical to its parent; no extra-clause set is made of `resource_literal_argument` premises. Extensions stay refused (QI002); the census script is kept for re-checking.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONTRACT-INHERIT-EXTENSION-CLAUSES",
+   "operation": "retire",
+   "source": "docs/reports/contract-inherit-extension-census/README.md",
+   "why": "RETIRED (CONTRACT-INHERIT-EXTENSION-CENSUS, USER DECISION 2026-12-03 'record the decision'): the entry's own discharge 'record a decision that extensions stay refused' is taken on a measured ground. On main 6912ac342 no declared contract is its name-linked parent's contract plus premises only (0 of 20 name-linked wrapper pairs declared in full; 11 existing inherits, all exact), and no extra-clause set is made of resource_literal_argument premises, so a strengthening rule would admit nothing. Reopen when the census script (docs/reports/contract-inherit-extension-census/scripts/census.py) reports a nonzero 'parent + extra premises only' figure."
+  }
+ ]
+}

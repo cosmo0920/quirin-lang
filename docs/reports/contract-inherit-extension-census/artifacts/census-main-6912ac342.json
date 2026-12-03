@@ -1,0 +1,17 @@
+{
+ "contract_inherit_uses": 11,
+ "declared_contracts": 1344,
+ "name_linked_wrapper_pairs": {
+  "different clauses": 5,
+  "signature differs": 15
+ },
+ "structural_extra_clause_families": {
+  "resource_body_checked": 14,
+  "resource_library_version": 166,
+  "resource_literal_argument": 1,
+  "resource_premise": 282,
+  "resource_revision": 524,
+  "resource_thread_sync": 73
+ },
+ "structural_premise_extension_pairs": 811
+}

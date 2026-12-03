@@ -325,6 +325,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [contract-inherit-adoption](archive/contracts-and-premises/contract-inherit-adoption/README.md) | CONTRACT-INHERIT-ADOPTION: contract inclusion and inheritance in the real provider crates |
 
+| [contract-inherit-extension-census](contract-inherit-extension-census/README.md) | CONTRACT-INHERIT extensions: census and decision (records only) |
+
 | [contract-inherit-qcore-provider-naming](archive/contracts-and-premises/contract-inherit-qcore-provider-naming/README.md) | CONTRACT-INHERIT-QCORE-PROVIDER-NAMING: the executable provider crates on the contract load path |
 
 | [contract-lifecycle-symbols](contract-lifecycle-symbols/README.md) | CONTRACT-LIFECYCLE-SYMBOLS |
