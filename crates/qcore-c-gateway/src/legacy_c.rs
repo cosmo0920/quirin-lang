@@ -70,6 +70,10 @@ pub mod declared_abi;
 // projection, read from Clang over the analysed unit.
 #[path = "legacy_enum_projection.rs"]
 pub(crate) mod enum_projection;
+// Card W43-LIBC-ABI-READER-SHAPES (rule 12u, amended): a transparent union
+// of object pointers, read from Clang over the analysed unit.
+#[path = "legacy_transparent_union.rs"]
+pub(crate) mod transparent_union;
 // Card CG30-DIALECTS-FLAGS-TYPES (rule 11y): route G's dialect and extension hooks.
 #[path = "legacy_dialect_hook.rs"]
 mod dialect_hook;

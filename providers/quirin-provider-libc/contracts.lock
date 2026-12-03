@@ -32,6 +32,18 @@
       "pinned_at": "2026-11-04T16:14:29Z"
     },
     {
+      "function": "accept",
+      "module": "libc/socket.qv",
+      "contract_sha256": "d3e93498132e18ca469a29f8bb7168d196f73d596d37bc607bebac1ae7a57bfa",
+      "pinned_at": "2026-12-03T04:20:07Z"
+    },
+    {
+      "function": "accept4",
+      "module": "libc/socket.qv",
+      "contract_sha256": "09cce78f25a02bfab28b4162148393f241c9dcf5321e6287d88e8ce211b073b6",
+      "pinned_at": "2026-12-03T04:20:07Z"
+    },
+    {
       "function": "access",
       "module": "libc/unistd.qv",
       "contract_sha256": "7dbf0fd618d56492ff935165e2183baea34e2b1bd91bd575e41d77845d18b59d",
@@ -54,6 +66,12 @@
       "module": "libc/stdlib.qv",
       "contract_sha256": "cd9017ff3986d1ae689b974d0e15d6bc3311cd321ac057dccd09b16da846fd5f",
       "pinned_at": "2026-11-30T04:15:59Z"
+    },
+    {
+      "function": "bind",
+      "module": "libc/socket.qv",
+      "contract_sha256": "d914ef7089b106eb0096813e8bff851625eee4ce40946f586d2a634eb6272a9c",
+      "pinned_at": "2026-12-03T04:20:07Z"
     },
     {
       "function": "bsearch",
@@ -138,6 +156,12 @@
       "module": "libc/threads.qv",
       "contract_sha256": "45cbcf47880c9b0b5c7c6b0444f93bea623624579627a9decd618dcb6595e8ab",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "connect",
+      "module": "libc/socket.qv",
+      "contract_sha256": "45a8583022dc14d8f3beafd6da6937a9276ef3c0beca99eb49125976c6e9ed1b",
+      "pinned_at": "2026-12-03T04:20:07Z"
     },
     {
       "function": "dlclose",
@@ -318,6 +342,12 @@
       "module": "libc/process.qv",
       "contract_sha256": "aa6460a242004d164159ddf8f029936376fdfaffd7b0ea46db113564d22a171d",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "getsockname",
+      "module": "libc/socket.qv",
+      "contract_sha256": "b9db896784e7f80c8d97bb49dcf6b9b974a731df5e375ba50770c601fd7ea97d",
+      "pinned_at": "2026-12-03T04:20:07Z"
     },
     {
       "function": "getsockopt",
@@ -680,6 +710,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "recvfrom",
+      "module": "libc/socket.qv",
+      "contract_sha256": "405d80e1c74a5fc58b2cbfae3f1d3f68a13fa7baa895e432a9de96b1b667a8d4",
+      "pinned_at": "2026-12-03T04:20:07Z"
+    },
+    {
       "function": "regcomp",
       "module": "libc/regex.qv",
       "contract_sha256": "5b497930ca65984d7a152b0686d07639020a1160e1e0b1903acf13d8422e2f99",
@@ -726,6 +762,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "4813ed9c87bb65620b0de1cf1e83a002bcb5dc881692846d6c17f72664c1a168",
       "pinned_at": "2026-11-04T16:14:29Z"
+    },
+    {
+      "function": "sendto",
+      "module": "libc/socket.qv",
+      "contract_sha256": "e09764793e4b5d53a53a770bb74121204e41b75fd0d8c9af7dc02fafd36d06be",
+      "pinned_at": "2026-12-03T04:20:07Z"
     },
     {
       "function": "setegid",

@@ -335,6 +335,11 @@ fn the_module_index_names_exactly_the_cards_declarations() {
                 .split("// # Card W44-CALLEE-NO-CORPUS-BODY")
                 .next()
                 .unwrap_or_default()
+                // Card W43-LIBC-ABI-READER-SHAPES appends its own section
+                // after this card's in `socket.qv`.
+                .split(READER_SHAPES_SECTION)
+                .next()
+                .unwrap_or_default()
         })
         .flat_map(|section| {
             section
@@ -465,4 +470,123 @@ void base_released(void) {
     assert_ne!(alias.status, AnalysisStatus::Safe, "{alias:?}");
     let base = &rows["base_released"];
     assert!(base.safe(), "{base:?}");
+}
+
+// Card W43-LIBC-ABI-READER-SHAPES: the address-taking socket calls, read
+// through glibc's `_GNU_SOURCE` transparent unions (gateway rule 12u,
+// amended), and `strtoll`/`strtoull` through their leading `__extension__`.
+
+/// The section marker of card W43-LIBC-ABI-READER-SHAPES in `socket.qv`.
+const READER_SHAPES_SECTION: &str = "// ## Card W43-LIBC-ABI-READER-SHAPES";
+
+/// The names that section declares.
+const READER_SHAPES_DECLARED: [&str; 7] = [
+    "accept",
+    "accept4",
+    "bind",
+    "connect",
+    "getsockname",
+    "recvfrom",
+    "sendto",
+];
+
+/// One caller per newly readable or newly declared call. `getpeername` was
+/// declared before the card and withdrawn in every `_GNU_SOURCE` unit;
+/// `strtoll` and `strtoull` were declared and withdrawn in every unit.
+const READER_SHAPES_CALLERS: &str = "\
+int c_bind(int fd, const struct sockaddr *a, socklen_t l) { return bind(fd, a, l); }
+int c_connect(int fd, const struct sockaddr *a, socklen_t l) { return connect(fd, a, l); }
+ssize_t c_sendto(int fd, const void *b, size_t n, const struct sockaddr *a, socklen_t l) {
+    return sendto(fd, b, n, 0, a, l);
+}
+ssize_t c_recvfrom(int fd, void *b, size_t n, struct sockaddr *a, socklen_t *l) {
+    return recvfrom(fd, b, n, 0, a, l);
+}
+int c_getsockname(int fd, struct sockaddr *a, socklen_t *l) { return getsockname(fd, a, l); }
+int c_getpeername(int fd, struct sockaddr *a, socklen_t *l) { return getpeername(fd, a, l); }
+void c_accept(int fd) { int c = accept(fd, NULL, NULL); if (c < 0) return; close(c); }
+void c_accept4(int fd) {
+    int c = accept4(fd, NULL, NULL, SOCK_CLOEXEC);
+    if (c < 0) return;
+    close(c);
+}
+long long c_strtoll(const char *s) { return strtoll(s, NULL, 10); }
+unsigned long long c_strtoull(const char *s) { return strtoull(s, NULL, 10); }
+";
+
+#[test]
+fn the_reader_shapes_section_declares_exactly_its_seven_names() {
+    let socket = MODULES
+        .iter()
+        .find(|(name, _)| *name == "libc/socket.qv")
+        .map(|(_, text)| *text)
+        .expect("socket module");
+    let section = &socket[socket.find(READER_SHAPES_SECTION).expect("the section")..];
+    let mut names = section
+        .lines()
+        .filter_map(|line| line.strip_prefix("extern fn "))
+        .map(|rest| rest.split('(').next().unwrap_or_default())
+        .collect::<Vec<_>>();
+    names.sort_unstable();
+    assert_eq!(names, READER_SHAPES_DECLARED);
+}
+
+#[test]
+fn every_address_taking_call_agrees_under_gnu_source_and_admits_its_caller() {
+    if !clang_available() {
+        return;
+    }
+    let rows = rows(READER_SHAPES_CALLERS, &contracts(true));
+    for name in READER_SHAPES_DECLARED
+        .iter()
+        .copied()
+        .chain(["getpeername", "strtoll", "strtoull"])
+    {
+        let row = &rows[&caller_of(name)];
+        assert!(row.safe(), "{name}: {row:?}");
+    }
+}
+
+#[test]
+fn without_the_section_the_new_calls_stay_uncontracted() {
+    if !clang_available() {
+        return;
+    }
+    // `contracts(false)` cuts `socket.qv` at the earlier card's section,
+    // which this card's follows.
+    let rows = rows(READER_SHAPES_CALLERS, &contracts(false));
+    for name in READER_SHAPES_DECLARED {
+        let row = &rows[&caller_of(name)];
+        assert_eq!(row.status, AnalysisStatus::Unknown, "{name}: {row:?}");
+        assert!(
+            row.has(&format!("call to uncontracted function `{name}`")),
+            "{name}: {row:?}"
+        );
+    }
+}
+
+#[test]
+fn an_accepted_descriptor_is_owned_by_its_caller() {
+    if !clang_available() {
+        return;
+    }
+    let source = "\
+void accept_leaked(int fd) { int c = accept(fd, NULL, NULL); if (c < 0) return; }
+void accept4_leaked(int fd) { int c = accept4(fd, NULL, NULL, 0); if (c < 0) return; }
+void accept_used_after_close(int fd, const void *b) {
+    int c = accept(fd, NULL, NULL);
+    if (c < 0) return;
+    close(c);
+    send(c, b, 1, 0);
+}
+";
+    let rows = rows(source, &contracts(true));
+    for name in ["accept_leaked", "accept4_leaked"] {
+        let row = &rows[name];
+        assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {row:?}");
+        assert!(!row.has("call to uncontracted"), "{name}: {row:?}");
+    }
+    let used = &rows["accept_used_after_close"];
+    assert_eq!(used.status, AnalysisStatus::Unsafe, "{used:?}");
+    assert!(used.has("UseAfterClose"), "{used:?}");
 }
