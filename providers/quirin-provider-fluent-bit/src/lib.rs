@@ -40,6 +40,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
     (
+        "fluent_bit/cf_env_kv_parser.qv",
+        include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
+    ),
+    (
         "fluent_bit/engine_blockers.qv",
         include_str!("../contracts/fluent_bit/engine_blockers.qv"),
     ),
@@ -96,6 +100,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/input_instance.qv"),
     ),
     (
+        "fluent_bit/io_hash_metrics_fstore.qv",
+        include_str!("../contracts/fluent_bit/io_hash_metrics_fstore.qv"),
+    ),
+    (
+        "fluent_bit/json_mut.qv",
+        include_str!("../contracts/fluent_bit/json_mut.qv"),
+    ),
+    (
         "fluent_bit/lib_engine_thread.qv",
         include_str!("../contracts/fluent_bit/lib_engine_thread.qv"),
     ),
@@ -114,6 +126,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/memory.qv",
         include_str!("../contracts/fluent_bit/memory.qv"),
+    ),
+    (
+        "fluent_bit/mp_cobj_json_time.qv",
+        include_str!("../contracts/fluent_bit/mp_cobj_json_time.qv"),
     ),
     (
         "fluent_bit/mp_pack_aws_sqldb.qv",

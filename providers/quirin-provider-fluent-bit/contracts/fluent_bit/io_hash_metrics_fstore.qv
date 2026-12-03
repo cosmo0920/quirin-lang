@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit network I/O, hashing, legacy metrics, SQLDB locking, fstore file
+// deletion, condition teardown, and throttle clock — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_io_net_write` (`src/flb_io.c:794`): writes `data[0..len]` to
+//   `connection` and stores written byte count in `*out_len`; borrows all args.
+// - `flb_hash_simple` (`src/flb_hash.c:193-211`): hashes `data` into
+//   `digest_buffer`; borrows all arguments.
+// - `flb_metrics_add` (`src/flb_metrics.c:125`): appends a metric entry owned
+//   by `metrics`; borrows all arguments.
+// - `flb_sqldb_lock` (`src/flb_sqldb.c:173-178`): acquires `db->lock`; borrows
+//   `db`.
+// - `flb_sqldb_unlock` (`src/flb_sqldb.c:180-185`): releases `db->lock`;
+//   borrows `db`.
+// - `flb_fstore_file_delete` (`src/flb_fstore.c:259-277`): closes chunk ref,
+//   unlinks and frees `fsf` unconditionally; `fs` is borrowed.
+// - `flb_condition_destroy` (`src/flb_conditionals.c:261-278`): leading null
+//   guard `if (!cond) return;`, frees rules and `cond`.
+// - `flb_output_throttle_now_ms` (`src/flb_output_throttle.c:9-28`): returns
+//   monotonic millisecond timestamp.
+
+extern fn flb_io_net_write(connection: ptr<mut, u8>,
+                           data: ptr<const, u8>,
+                           len: usize,
+                           out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_simple(hash_type: i32,
+                          data: ptr<mut, u8>,
+                          data_length: usize,
+                          digest_buffer: ptr<mut, u8>,
+                          digest_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash_type);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_borrowed(digest_buffer);
+    ensures normal resource_borrowed(digest_buffer_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_metrics_add(id: i32,
+                          title: ptr<const, u8>,
+                          metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(title);
+    ensures normal resource_borrowed(metrics);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_lock(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_unlock(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_fstore_file_delete(fs: ptr<mut, u8>, fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_condition_destroy(cond: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cond, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_now_ms() -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

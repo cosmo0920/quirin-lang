@@ -113,9 +113,9 @@ fn every_registered_relation_holds_on_the_corpus() {
     // `cio_stream_destroy`, `cmt_map_destroy`); CFL/Fluent Bit projections +4
     // (`cfl_arena_destroy`, `flb_input_chunk_release_lock`, `flb_realloc`,
     // `flb_realloc_z`); CMetrics setter resource views +2 (`cmt_counter_set`,
-    // `cmt_gauge_set`).
-    assert_eq!(report.census.len(), 40);
-    assert_eq!(report.relations.len(), 42);
+    // `cmt_gauge_set`); Fluent Bit `flb_output_set_property` beside null-deref +1.
+    assert_eq!(report.census.len(), 41);
+    assert_eq!(report.relations.len(), 43);
     let kinds: BTreeMap<&str, usize> =
         report
             .relations
@@ -128,7 +128,7 @@ fn every_registered_relation_holds_on_the_corpus() {
         kinds,
         BTreeMap::from([
             ("lifecycle_profiles", 5),
-            ("null_deref_beside", 20),
+            ("null_deref_beside", 21),
             ("projection", 11),
             ("renamed_equivalent", 1),
             ("source_shape", 5),

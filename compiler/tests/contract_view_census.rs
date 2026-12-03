@@ -162,6 +162,10 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
         &["fluent_bit/null_deref.qv", "fluent_bit/retry_lifecycle.qv"],
     ),
     (
+        "flb_output_set_property",
+        &["fluent_bit/cf_env_kv_parser.qv", "fluent_bit/null_deref.qv"],
+    ),
+    (
         "flb_realloc",
         &["fluent_bit/memory.qv", "fluent_bit/resource_memory.qv"],
     ),
@@ -315,10 +319,11 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
     // `cmt_map_destroy`, `flb_input_chunk_release_lock`, `flb_realloc`,
     // `flb_realloc_z`): thirty-eight functions, forty pairs; 4589e7f0f
     // `cmt_counter_set` and `cmt_gauge_set`: forty functions, forty-two
-    // pairs).
-    assert_eq!(census_pairs(&report.census).len(), 42);
-    assert_eq!(REGISTERED_RELATIONS.len(), 42);
-    assert_eq!(report.relations.len(), 42);
+    // pairs; `flb_output_set_property` beside null-deref: forty-one functions,
+    // forty-three pairs).
+    assert_eq!(census_pairs(&report.census).len(), 43);
+    assert_eq!(REGISTERED_RELATIONS.len(), 43);
+    assert_eq!(report.relations.len(), 43);
 }
 
 /// The library's own corpus reader and this test's discovery agree module for
