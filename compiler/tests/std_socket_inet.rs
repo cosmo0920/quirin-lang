@@ -795,6 +795,16 @@ fn this_card_reserves_no_word_and_its_address_rule_collides_with_nothing() {
         };
         let borrowed: Vec<&Token> = tokens.iter().collect();
         for start in 0..borrowed.len() {
+            // Card W43-LIBC-ABI-READER-SHAPES: a word right after `fn` names
+            // a declared function (`extern fn bind(fd: i32, …)` in
+            // `libc/socket.qv`), never a statement head, so that window is
+            // not statement-shaped.
+            let declared_name = start > 0
+                && matches!(&borrowed[start - 1].kind,
+                    qcore_frontend::lexer::TokenKind::Word(word) if word == "fn");
+            if declared_name {
+                continue;
+            }
             if address_host_span(&borrowed[start..]).is_some() {
                 hits.push(path.to_owned());
             }
