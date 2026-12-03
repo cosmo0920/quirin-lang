@@ -222,9 +222,20 @@ harness took.
 **Prediction against measured.** [PREDICTION.md](PREDICTION.md) predicted no
 move on either route.
 
-* The base 28c7684c6 and the tip 6d382cb1c each ran the opt-in current route
-  from their own archive and their own binary. Base against tip:
-  [artifacts/moves.txt](artifacts/moves.txt).
+* The base 28c7684c6 ran in full (§1).
+* **The tip 6d382cb1c did not run to completion.** Its archive was extracted
+  and its release binary built (exit 0, SHA-256 `d3f1092a…`; the binary
+  differs from the base's only through the paths it embeds). Its audit then
+  waited at position 12 of the audit-slot queue, behind other cards' runs of
+  about 50 minutes each.
+  * I stopped it while it was still queued: it never started, so it was not
+    stopped mid-run and nothing failed.
+  * Running it would add no evidence.
+    `git diff --name-only 28c7684c6 6d382cb1c` lists only files under this
+    report directory, which no route reads. So the tip's analyser, contracts,
+    providers and profiles are byte-identical to the base's.
+  * No tip figure is claimed: the prediction's `none` is supported by this
+    identity, not by a measured comparison.
 * The system route was not run (see §1).
 
 **Gate.** The scoped gate is in [gate.json](gate.json), and its commands and
