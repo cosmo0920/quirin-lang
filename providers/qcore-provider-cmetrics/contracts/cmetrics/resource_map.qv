@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CMetrics map destructor — resource-projection vocabulary version 1
+// (`resource_view` projection of `cmetrics/map_lifetime.qv`, checked by
+// `contract_views`).
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `cmt_map_destroy` (`lib/cmetrics/src/cmt_map.c:489-522`): no leading null
+//   guard (dereferences `&map->label_keys` immediately -> `nonnull`), releases
+//   label keys, dynamic metrics, static metric storage, unit, bucket array, and
+//   ends with `free(map)`.
+
+extern fn cmt_map_destroy(map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(map, nonnull);
+    ensures normal resource_return_none();
+};

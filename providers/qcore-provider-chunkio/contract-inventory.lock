@@ -845,6 +845,47 @@
       "premises": {},
       "sha256": "92eecbdcc97238208f63be327f7e0eabc085c3549737bc84e594a15fa0a6d49d"
     },
+    "chunkio/resource_destructor.qv": {
+      "clause_count": 6,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "cio_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_stream_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "39a237673b5b308f334458f340f96774d5a72254ca57a6d7e93dda64c086ef9b"
+    },
     "chunkio/resource_open_close.qv": {
       "clause_count": 12,
       "declaration_count": 2,
@@ -1009,6 +1050,7 @@
     "chunkio/chunk_residency.qv",
     "chunkio/chunk_sizes.qv",
     "chunkio/logging.qv",
+    "chunkio/resource_destructor.qv",
     "chunkio/resource_open_close.qv"
   ],
   "schema_version": 2

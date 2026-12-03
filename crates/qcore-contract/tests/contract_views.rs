@@ -109,9 +109,10 @@ fn every_registered_relation_holds_on_the_corpus() {
     // +4 (the four OpenTelemetry unpacks' `wellformed_result` beside their
     // custody declarations); RUST-SIDE-CONTRACT-MIGRATION phase 3 +1
     // (`__errno_location`'s flexible non-null result beside its custody
-    // declaration).
-    assert_eq!(report.census.len(), 31);
-    assert_eq!(report.relations.len(), 33);
+    // declaration); resource-view destructor projections +3 (`cio_destroy`,
+    // `cio_stream_destroy`, `cmt_map_destroy`).
+    assert_eq!(report.census.len(), 34);
+    assert_eq!(report.relations.len(), 36);
     let kinds: BTreeMap<&str, usize> =
         report
             .relations
@@ -125,7 +126,7 @@ fn every_registered_relation_holds_on_the_corpus() {
         BTreeMap::from([
             ("lifecycle_profiles", 2),
             ("null_deref_beside", 20),
-            ("projection", 5),
+            ("projection", 8),
             ("renamed_equivalent", 1),
             ("source_shape", 5),
         ])

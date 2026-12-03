@@ -692,6 +692,32 @@
       "premises": {},
       "sha256": "37d28c8cccf4e9fab87ab3d13eeb780dd8b6dce98a5c1a59a035e7d6c5fd945e"
     },
+    "cmetrics/resource_map.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "cmt_map_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a8bdad2c35d10ef231d7203a28056a2de20408c5c54377ec5fa48cb4cf6ef06c"
+    },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,
       "declaration_count": 6,
@@ -748,7 +774,8 @@
     "cmetrics/metric_values.qv",
     "cmetrics/mpack_string_out.qv",
     "cmetrics/mpack_utils.qv",
-    "cmetrics/prometheus_remote_write.qv"
+    "cmetrics/prometheus_remote_write.qv",
+    "cmetrics/resource_map.qv"
   ],
   "schema_version": 2
 }

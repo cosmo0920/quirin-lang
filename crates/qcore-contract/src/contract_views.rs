@@ -1270,6 +1270,66 @@ pub const CHUNK_CLOSE_LANGUAGE_BRIDGE: Bridge = Bridge {
     ],
 };
 
+/// `chunkio/context_destructor.qv`'s language lifecycle projected into
+/// `chunkio/resource_destructor.qv`.
+pub const CHUNK_CONTEXT_DESTRUCTOR_BRIDGE: Bridge = Bridge {
+    name: "chunk-context-destructor",
+    domains: &[],
+    rules: &[
+        MARKER,
+        SCALAR_BORROWED,
+        RETURN_NONE,
+        BridgeRule {
+            view_clause: "resource_released($*,nullable)",
+            meaning: RuleMeaning::Custody {
+                premise: "true",
+                obligation: "context_is_discharged",
+                shape: Some(ParameterShape::OwnedConsumed),
+            },
+        },
+    ],
+};
+
+/// `chunkio/stream_destructor.qv`'s language lifecycle projected into
+/// `chunkio/resource_destructor.qv`.
+pub const CHUNK_STREAM_DESTRUCTOR_BRIDGE: Bridge = Bridge {
+    name: "chunk-stream-destructor",
+    domains: &[],
+    rules: &[
+        MARKER,
+        SCALAR_BORROWED,
+        RETURN_NONE,
+        BridgeRule {
+            view_clause: "resource_released($*,nullable)",
+            meaning: RuleMeaning::Custody {
+                premise: "true",
+                obligation: "stream_is_discharged",
+                shape: Some(ParameterShape::OwnedConsumed),
+            },
+        },
+    ],
+};
+
+/// `cmetrics/map_lifetime.qv`'s destructor model projected into
+/// `cmetrics/resource_map.qv`.
+pub const CMETRICS_MAP_DESTRUCTOR_BRIDGE: Bridge = Bridge {
+    name: "cmetrics-map-destructor",
+    domains: &[],
+    rules: &[
+        MARKER,
+        SCALAR_BORROWED,
+        RETURN_NONE,
+        BridgeRule {
+            view_clause: "resource_released($*,nonnull)",
+            meaning: RuleMeaning::Custody {
+                premise: "true",
+                obligation: "map_root_is_released_exactly_once",
+                shape: Some(ParameterShape::Pointer),
+            },
+        },
+    ],
+};
+
 // ---------------------------------------------------------------------------
 // The registry
 // ---------------------------------------------------------------------------
@@ -1455,6 +1515,73 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         check: RelationCheck::LifecycleProfiles,
         assumed_premises: &[],
         finding: None,
+    },
+    RegisteredRelation {
+        function: "cio_destroy",
+        detailed: "chunkio/context_destructor.qv",
+        view: "chunkio/resource_destructor.qv",
+        check: RelationCheck::Projection {
+            bridge: &CHUNK_CONTEXT_DESTRUCTOR_BRIDGE,
+        },
+        assumed_premises: &[
+            (
+                "quant-condition-entry:r060:467eba9c6459308fc11aaad5931d50f3d59d6ecc6eca0467f0f392afcff47ceb",
+                PremiseClass::Environment,
+            ),
+            (
+                "quant-condition-entry:r192:5cf636fa7d16ad7d0db74d39465b8386ca19f06ceb74ede82a71692899fc8887",
+                PremiseClass::Environment,
+            ),
+        ],
+        finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
+    },
+    RegisteredRelation {
+        function: "cio_stream_destroy",
+        detailed: "chunkio/stream_destructor.qv",
+        view: "chunkio/resource_destructor.qv",
+        check: RelationCheck::Projection {
+            bridge: &CHUNK_STREAM_DESTRUCTOR_BRIDGE,
+        },
+        assumed_premises: &[(
+            "quant-condition-entry:r177:1eb42ae4d43a7a4340e5a462f36eb8c84f421752d28bc909fd128d7c3265dbe7",
+            PremiseClass::Environment,
+        )],
+        finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
+    },
+    RegisteredRelation {
+        function: "cmt_map_destroy",
+        detailed: "cmetrics/map_lifetime.qv",
+        view: "cmetrics/resource_map.qv",
+        check: RelationCheck::Projection {
+            bridge: &CMETRICS_MAP_DESTRUCTOR_BRIDGE,
+        },
+        assumed_premises: &[
+            (
+                "quant-condition-entry:map_teardown:72af4f8e59b7fdb46a09e06b3cea3a7c679a759d7ef907a6f8d4fc413f34a529",
+                PremiseClass::Environment,
+            ),
+            (
+                "quant-condition-entry:map_representation:52488455fce9d9e8259d3109c16b6c97e5ff745d9790607675bfd33bdc8863d8",
+                PremiseClass::Environment,
+            ),
+            (
+                "quant-condition-entry:unique_child_owners:039caad4f73ba6db9e0f156d093ccdd9492c7f68058e8d7e6d5c36b622c53b0d",
+                PremiseClass::Environment,
+            ),
+            (
+                "quant-condition-entry:static_ownership:93b0cbdbc72696a665ef77ca414680aa4a37811ed8ce27ad2f37d2dffb2225fa",
+                PremiseClass::Environment,
+            ),
+            (
+                "quant-condition-entry:static_labels:e2ad790e15a517ca8afaaf0c8a513a4b643afb43fdf6abc8fbb453ae207bdc30",
+                PremiseClass::Environment,
+            ),
+            (
+                "quant-condition-entry:map_user_exclusion:fbfbb461d2a67a26ad2b8ac0d0c14f63a9525348eb71ef9a0df37fe516d46c7c",
+                PremiseClass::Environment,
+            ),
+        ],
+        finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
     },
     // Card W45-FB-RETRY-LIFETIME: Monkey's list unlink, as the ChunkIO frame
     // contract states its link-cell writes and the resource-v1 view states the

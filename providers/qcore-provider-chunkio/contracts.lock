@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "_cio_file_up",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "0fc4c09af6b3a86e76c8b4336cd0ad4fd8d26c91511e99af2fb8fb482f0168d2",
-      "pinned_at": "2026-11-29T15:12:53Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -32,9 +32,9 @@
     },
     {
       "function": "cio_chunk_close",
-      "module": "chunkio/resource_open_close.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\resource_open_close.qv",
       "contract_sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -65,9 +65,9 @@
     },
     {
       "function": "cio_chunk_down",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "77bd6f3c09d8eb104d87d0941f009ec0b94d855eb42455dd019c8663caa8a894",
-      "pinned_at": "2026-11-29T15:12:53Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -94,9 +94,9 @@
     },
     {
       "function": "cio_chunk_get_content_size",
-      "module": "chunkio/chunk_sizes.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_sizes.qv",
       "contract_sha256": "72654b936718cfdc4da1bf83f5b6ef0e9be6b25da1f6d4817baa27d5e8d350d9",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -127,9 +127,9 @@
     },
     {
       "function": "cio_chunk_get_real_size",
-      "module": "chunkio/chunk_sizes.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_sizes.qv",
       "contract_sha256": "9f0b8fd1145bc634d12db465788f911296e625062dbd5ecbc9adb5c6acdc7c25",
-      "pinned_at": "2026-11-28T23:51:56Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -156,9 +156,9 @@
     },
     {
       "function": "cio_chunk_is_up",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "cb3491ca510c7fff7f42e40c911e9e93ad583d96d96427e3c704f430840432c6",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -189,9 +189,9 @@
     },
     {
       "function": "cio_chunk_lock",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "88a857be8f10d062decb164690d587873957e76a5f8ca5be7bc55c08d07f7924",
-      "pinned_at": "2026-11-29T15:12:53Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -218,9 +218,9 @@
     },
     {
       "function": "cio_chunk_open",
-      "module": "chunkio/resource_open_close.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\resource_open_close.qv",
       "contract_sha256": "a0d15039f2e8e7ad37c1c26fed6f61e8b9ab4264845ae0ba3b9a2f2ee6f849a6",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -251,9 +251,9 @@
     },
     {
       "function": "cio_chunk_up_force",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "8a41ff1e6197d860db669df055aee823a956111e0dd943da5824eaa5dd3c0fee",
-      "pinned_at": "2026-11-29T15:12:53Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -279,10 +279,39 @@
       ]
     },
     {
+      "function": "cio_destroy",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\resource_destructor.qv",
+      "contract_sha256": "f5fe7f9cdeb3a4b502ae8538650ca2e2d31daa30787b476a860f4504953e6b3e",
+      "pinned_at": "2026-12-03T10:49:26Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/chunkio.h",
+              "kind": "declaration",
+              "declaration_sha256": "36bc70c754e5dd7c38e7974060f200de4f501c769ff228315e8af3ffa3e51404"
+            },
+            {
+              "path": "lib/chunkio/src/chunkio.c",
+              "kind": "definition",
+              "declaration_sha256": "36bc70c754e5dd7c38e7974060f200de4f501c769ff228315e8af3ffa3e51404",
+              "body_sha256": "708b3687b8e727bcac2a683785268d60075b5cb622d63c39ff4482fbcb61abb3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_errno_print",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "0afa7cb0ba4ce7657d11fd0849a8d33597580cfc6df29f0ecdfe1944b9ea9b3c",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -313,9 +342,9 @@
     },
     {
       "function": "cio_error_get",
-      "module": "chunkio/chunk_residency.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_residency.qv",
       "contract_sha256": "d22e76b07b663fc02b25f2b272b3726561471c4ef884ccacff39dac92597a913",
-      "pinned_at": "2026-11-28T23:51:56Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -342,9 +371,9 @@
     },
     {
       "function": "cio_file_native_get_size",
-      "module": "chunkio/chunk_sizes.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_sizes.qv",
       "contract_sha256": "9dbc57dd640362c445cd70a723d5327688920c6cadc51f5f5f860969a3be2212",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -381,9 +410,9 @@
     },
     {
       "function": "cio_log_print",
-      "module": "chunkio/logging.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\logging.qv",
       "contract_sha256": "43ff2b900bd21a2c5103b4cddc022e1c8d363482f0dd0eff0a2ca4fcb24a8216",
-      "pinned_at": "2026-11-04T20:17:12Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
@@ -413,10 +442,39 @@
       ]
     },
     {
+      "function": "cio_stream_destroy",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\resource_destructor.qv",
+      "contract_sha256": "bd141054bd9cc719e528d13a3c8ec73e2d1f0074ca1b77a313a9d2d6a9b7c34a",
+      "pinned_at": "2026-12-03T10:49:26Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_stream.h",
+              "kind": "declaration",
+              "declaration_sha256": "841619ca359b18bb057d8423a2ba13d11985eba6349637b2acdd256f2393e693"
+            },
+            {
+              "path": "lib/chunkio/src/cio_stream.c",
+              "kind": "definition",
+              "declaration_sha256": "841619ca359b18bb057d8423a2ba13d11985eba6349637b2acdd256f2393e693",
+              "body_sha256": "4ac1a24b30a74cfbf5b8d9542caa1e119d6395b45d9a92f55234c54f8e8ee22f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_stream_size_chunks_up",
-      "module": "chunkio/chunk_sizes.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-chunkio\\contracts\\chunkio\\chunk_sizes.qv",
       "contract_sha256": "e2312d911b12a290e0f22fba6a664c31bb6aad96359a45cc00121e5c9bc03c78",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T10:49:26Z",
       "identities": [
         {
           "reviewed_at": [
