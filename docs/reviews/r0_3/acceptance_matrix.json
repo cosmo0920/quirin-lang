@@ -195,7 +195,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1159
+  "named_followups": 1158
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6928,7 +6928,7 @@
   "workspace_tests": 10780,
   "provider_tests": 190,
   "python_evidence_validator_tests": 861,
-  "lean_audits": 581,
+  "lean_audits": 582,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7352,6 +7352,7 @@
    "AuditRelationalForwarding.lean",
    "AuditRelationalInitDeclarator.lean",
    "AuditRelationalPost.lean",
+   "AuditRelationalRefusalLeak.lean",
    "AuditRelationalStoredReturnObjectType.lean",
    "AuditRemovedSelection.lean",
    "AuditRemovedSelectionSwitch.lean",
@@ -7518,7 +7519,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate: every step exits 0; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r115 landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/w45-mk-http-error-fd-leak/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -15537,13 +15538,6 @@
    "why": "Registered by CI-WHOLE-APPEND-MEMORY (integrate/r118). USER DECISION 2026-12-02 (\"the testing group should be divided like e2e testing group\"; \"register the split\"). The tests that analyse pinned Fluent Bit 046accf6 text (the whole append, set_limits/protect, the loop sites, the ledger route's pinned readings) are the gateway library binary's slowest and heaviest units and run in its parallel phase. Discharge: a separate test group, beside the e2e contract crate or as a feature-gated target, run as its own CI step with its own timeout-minutes, its cost measured after APPEND-REGION-MEMORY. They reach gateway-internal APIs through the library's #[path] unit tests, so the split must expose the region import and readers or keep them crate-internal behind a feature; no test may be dropped from the landing gate. Measured by APPEND-REGION-MEMORY (debug test binary, each test alone): the seven pre-existing append_region tests peak at 0.03-0.37 GiB and take 0.0-59.6 s (the mutated whole append 59.6 s, the row-for-row whole append 27.9 s, the node budget 26.3 s); all eight (with the new visitor equivalence test) at --test-threads=4 peak at 0.90 GiB in 60.7 s. Memory no longer motivates the split; wall time still does.",
    "source": "docs/reports/ci-whole-append-memory/README.md, docs/reports/append-region-memory/README.md",
    "recorded_by": "CI-WHOLE-APPEND-MEMORY"
-  },
-  {
-   "id": "RELATIONAL-REFUSAL-PROVISIONAL-LEAK",
-   "title": "A rule 11r(11) object-type refusal still feeds a leak leaf, so valid code reads provisional Unsafe",
-   "why": "Registered by CALL-BOUNDARY-ACCEPTANCE-HARNESS (fixtures case2/object_unsigned.c and object_bool.c). `unsigned rc; rc = rp_take(p); if (rc != 0) q_free(p);` and its `_Bool` form are valid under rp_take's declaration (the conversion keeps zero and nonzero apart). Rule 11r(11) refuses the stored return (relational-untested, naming the object's type), and the refused call then leaves p owned on the rc == 0 path, so the row also carries `leak: live obligation acquired at ...` and reads provisional Unsafe, not Unknown. Every assignment-form row rule 11r(11) refuses in the fixtures reads Unsafe this way (10 rows); rule 11r(2)'s refusals (test removed, reassigned, disjoint work) and rule 11r(10)'s declaration-form refusal read Unknown with no leak. Not a soundness defect (no Safe), a precision and verdict-contract one: Unsafe is for a validated reachable violation, and this leaf rests on an assumed effect of a refused call. DISCHARGE: an 11r(11) refusal withholds the call's custody effect the way 11r(2)'s does (the row reads Unknown), or the leaf is validated against both classes of the declaration; a test over the fixtures' object_* rows; the harness run re-recorded (the two abstentions become correct).",
-   "source": "docs/reports/call-boundary-acceptance-harness/README.md",
-   "recorded_by": "CALL-BOUNDARY-ACCEPTANCE-HARNESS"
   },
   {
    "id": "STD-MODULES-C11-THRD-JOIN",
