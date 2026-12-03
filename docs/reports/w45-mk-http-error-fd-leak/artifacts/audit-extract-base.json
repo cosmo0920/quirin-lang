@@ -1,0 +1,381 @@
+{
+ "schema": "w45-mk-http-error-fd-leak-extract/1",
+ "report": "resource-diagnostics.json",
+ "report_sha256": "03197e389ffefa0d8cf2fe676ad5680a6282fc9ecb1d06b7d32ee708951e8e1c",
+ "console_sha256": "fd547474d294835c946be4ec9a5abbc817526f66e5cbc82c8500c6cdc004c7ab",
+ "fluent_bit_revision": "046accf6aded7906f66a1baf0202da349e521736",
+ "units": [
+  {
+   "file": "lib/monkey/mk_server/mk_http.c",
+   "library": "monkey",
+   "status": "Unsafe",
+   "diagnostic_counts": {
+    "leak": 1,
+    "unknown_alias": 131,
+    "unsupported": 227
+   },
+   "raw_source_sha256": "7e2a84eb42fdebfebdf7e4d2c1afe003d15b030b70d73dd38e30474f0afedb46",
+   "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+   "compile_directory": "/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/monkey/mk_server",
+   "compile_arguments": [
+    "/usr/lib/llvm-21/bin/clang",
+    "-DFLB_EVENT_LOOP_AUTO_DISCOVERY",
+    "-DFLB_HAVE_CHUNK_TRACE",
+    "-DFLB_HAVE_DEV",
+    "-DFLB_HAVE_HTTP_CLIENT_DEBUG",
+    "-DFLB_HAVE_IN_STORAGE_BACKLOG",
+    "-DFLB_HAVE_PARSER",
+    "-DFLB_HAVE_RECORD_ACCESSOR",
+    "-DFLB_HAVE_SIMD",
+    "-DFLB_HAVE_STREAM_PROCESSOR",
+    "-DFLB_HAVE_SYS_WAIT_H",
+    "-DFLB_HAVE_UNICODE_ENCODER",
+    "-DFLB_HAVE_YYJSON",
+    "-DFLB_SYSTEM_LINUX",
+    "-DFLB_TRACE=1",
+    "-DJSMN_PARENT_LINKS",
+    "-DJSMN_STRICT",
+    "-DMK_HAVE_ACCEPT4",
+    "-DMK_HAVE_BACKTRACE",
+    "-DMK_HAVE_TLS",
+    "-DMK_HAVE_VALGRIND",
+    "-DMPACK_EXTENSIONS=1",
+    "-DMSGPACK_EMBED_STACK_SIZE=64",
+    "-DNGHTTP2_STATICLIB",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/monkey/include/monkey",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/monkey/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/include/monkey",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/deps/regex",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/deps/flb_libco",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/deps/rbtree",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/.",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/generated/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/fluent-otel-proto/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/fluent-otel-proto/proto_c",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/cfl/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/cfl/lib/xxhash",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/flb_libco",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/rbtree",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/chunkio/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/chunkio/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/mpack-amalgamation-1.1.1/src",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/miniz",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/snappy-fef67ac",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/cmetrics/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/ctraces/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/cprofiles/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/lwrb/lwrb/src/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/jansson-e23f558/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/cmetrics",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/cprofiles/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/tutf8e/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/msgpack-c/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/zstd-1.5.7/lib",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/nghttp2-1.65.0/lib/includes",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/nghttp2",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/nghttp2/lib/includes",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/c-ares-1.34.6/include",
+    "-I/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/lib/c-ares-1.34.6",
+    "-std=gnu17",
+    "-Wall",
+    "-D__FLB_FILENAME__=__FILE__",
+    "-std=gnu99",
+    "-Wall",
+    "-Wextra",
+    "-D__FILENAME__=\"$$(subst /home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/,,$$(abspath $$<))\"",
+    "-g",
+    "-std=gnu17",
+    "-fPIC",
+    "-Wa,--noexecstack",
+    "-o",
+    "CMakeFiles/monkey-core-static.dir/mk_http.c.o",
+    "-c",
+    "/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/monkey/mk_server/mk_http.c"
+   ],
+   "mk_http_error_rows": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "mk_mem_free",
+       "open"
+      ],
+      "hypothesis_dependencies": {}
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_header_set_http_status`",
+       "line": 6433,
+       "origin": "lib/monkey/mk_server/mk_http.c:1276"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_ptr_reset`",
+       "line": 6434,
+       "origin": "lib/monkey/mk_server/mk_http.c:1277"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6438,
+       "origin": "lib/monkey/mk_server/mk_http.c:1288"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_file_get_info`",
+       "line": 6443,
+       "origin": "lib/monkey/mk_server/mk_http.c:1295"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6451,
+       "origin": "lib/monkey/mk_server/mk_http.c:1308"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6452,
+       "origin": "lib/monkey/mk_server/mk_http.c:1309"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_header_prepare`",
+       "line": 6453,
+       "origin": "lib/monkey/mk_server/mk_http.c:1310"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_stream_in_file`",
+       "line": 6454,
+       "origin": "lib/monkey/mk_server/mk_http.c:1313"
+      },
+      {
+       "category": "leak",
+       "description": "live obligation acquired at lib/monkey/mk_server/mk_http.c:1301",
+       "line": 6456,
+       "origin": "lib/monkey/mk_server/mk_http.c:1315"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_ptr_reset`",
+       "line": 6459,
+       "origin": "lib/monkey/mk_server/mk_http.c:1319"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6462,
+       "origin": "lib/monkey/mk_server/mk_http.c:1323"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6468,
+       "origin": "lib/monkey/mk_server/mk_http.c:1329"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6470,
+       "origin": "lib/monkey/mk_server/mk_http.c:1331"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_ptr_free`",
+       "line": 6474,
+       "origin": "lib/monkey/mk_server/mk_http.c:1335"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6477,
+       "origin": "lib/monkey/mk_server/mk_http.c:1338"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6479,
+       "origin": "lib/monkey/mk_server/mk_http.c:1340"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_ptr_free`",
+       "line": 6483,
+       "origin": "lib/monkey/mk_server/mk_http.c:1344"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6486,
+       "origin": "lib/monkey/mk_server/mk_http.c:1347"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6492,
+       "origin": "lib/monkey/mk_server/mk_http.c:1353"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6498,
+       "origin": "lib/monkey/mk_server/mk_http.c:1359"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6505,
+       "origin": "lib/monkey/mk_server/mk_http.c:1367"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6508,
+       "origin": "lib/monkey/mk_server/mk_http.c:1370"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6510,
+       "origin": "lib/monkey/mk_server/mk_http.c:1373"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6511,
+       "origin": "lib/monkey/mk_server/mk_http.c:1374"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6512,
+       "origin": "lib/monkey/mk_server/mk_http.c:1375"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6513,
+       "origin": "lib/monkey/mk_server/mk_http.c:1376"
+      },
+      {
+       "category": "unsupported",
+       "description": "unmodeled call, aggregate or indirect access in branch condition",
+       "line": 6514,
+       "origin": "lib/monkey/mk_server/mk_http.c:1378"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6515,
+       "origin": "lib/monkey/mk_server/mk_http.c:1379"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6518,
+       "origin": "lib/monkey/mk_server/mk_http.c:1382"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_header_prepare`",
+       "line": 6520,
+       "origin": "lib/monkey/mk_server/mk_http.c:1385"
+      },
+      {
+       "category": "unsupported",
+       "description": "unmodeled call, aggregate or indirect access in branch condition",
+       "line": 6521,
+       "origin": "lib/monkey/mk_server/mk_http.c:1386"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6523,
+       "origin": "lib/monkey/mk_server/mk_http.c:1388"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6524,
+       "origin": "lib/monkey/mk_server/mk_http.c:1389"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6525,
+       "origin": "lib/monkey/mk_server/mk_http.c:1390"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6528,
+       "origin": "lib/monkey/mk_server/mk_http.c:1393"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `sr`",
+       "line": 6529,
+       "origin": "lib/monkey/mk_server/mk_http.c:1394"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6531,
+       "origin": "lib/monkey/mk_server/mk_http.c:1396"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "line": 6534,
+       "origin": "lib/monkey/mk_server/mk_http.c:1399"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_channel_write`",
+       "line": 6537,
+       "origin": "lib/monkey/mk_server/mk_http.c:1403"
+      },
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_http_request_end`",
+       "line": 6538,
+       "origin": "lib/monkey/mk_server/mk_http.c:1404"
+      }
+     ],
+     "function": "mk_http_error",
+     "hypothesis_context": {
+      "artifact": "monkey/lib/monkey/mk_server/mk_http.c#mk_http_error",
+      "assumptions": "c230d1c03aaf08647ca741c0508cf973bdac75818a21bbf16bf42c22cb947a62",
+      "bounds": "existing gateway budgets; no new hypothesis discharge",
+      "build_identity": "94661483b1ff0a538a9cdbf93811e8568c1b5c2940128af0c49f7d039c4e70bc",
+      "evidence_version": "contract-hypothesis-graph.v1:28c7684c6e06927ea3bd669f421405e7ba3f6c55",
+      "property": "resource-custody.v1",
+      "scope": "[\"cb_stream_page_finished\",\"mk_http_cb_file_on_consume\",\"mk_http_directory_redirect_check\",\"mk_http_error\",\"mk_http_error_page\",\"mk_http_handler_read\",\"mk_http_header_get\",\"mk_http_index_lookup\",\"mk_http_init\",\"mk_http_keepalive_check\",\"mk_http_point_header\",\"mk_http_range_parse\",\"mk_http_range_set\",\"mk_http_request_end\",\"mk_http_request_free\",\"mk_http_request_free_list\",\"mk_http_request_init\",\"mk_http_request_ka_next\",\"mk_http_request_prepare\",\"mk_http_sched_close\",\"mk_http_sched_done\",\"mk_http_sched_read\",\"mk_http_session_init\",\"mk_http_session_lookup\",\"mk_http_session_remove\",\"mk_request_premature_close\"]",
+      "semantic_profile": "37309028f4fa1d50682829be2cbca880931a1a65d57b47d1fccb78a9b74965f3",
+      "source_identity": "acdd3d3c02e8e13cbf763fd4d57529f1d497705f4a250435d958dfd45201615c"
+     },
+     "status": "Unsafe"
+    }
+   ]
+  }
+ ],
+ "console_lines": [
+  {
+   "line": 904,
+   "text": "  monkey/lib/monkey/mk_server/mk_http.c: Unsafe (26/26)"
+  },
+  {
+   "line": 905,
+   "text": "    resource diagnostics: leak=1, unknown_alias=131, unsupported=227"
+  },
+  {
+   "line": 1009,
+   "text": "current revision: 180 source file(s), 181 configuration(s): 9 Safe / 0 Pending / 7 provisional Unsafe / 161 Unknown / 4 data-only / 0 gateway failures"
+  }
+ ]
+}

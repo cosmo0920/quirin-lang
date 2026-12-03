@@ -1,0 +1,336 @@
+{
+ "schema": "quirin-gate-scope/1",
+ "source": "git diff",
+ "base": "28c7684c6e06927ea3bd669f421405e7ba3f6c55",
+ "head": "d274e21d9366d9a7f5528e678c3ee9afd86f5ebc",
+ "committed": [
+  "docs/reports/INDEX.md",
+  "docs/reports/README.md",
+  "docs/reports/w45-mk-http-error-fd-leak/PREDICTION.md",
+  "docs/reports/w45-mk-http-error-fd-leak/README.md",
+  "docs/reports/w45-mk-http-error-fd-leak/artifacts/audit-extract-base.json",
+  "docs/reports/w45-mk-http-error-fd-leak/artifacts/native-results.txt",
+  "docs/reports/w45-mk-http-error-fd-leak/harness/build_harness.py",
+  "docs/reports/w45-mk-http-error-fd-leak/harness/build_monkey.py",
+  "docs/reports/w45-mk-http-error-fd-leak/harness/fd_harness.c",
+  "docs/reports/w45-mk-http-error-fd-leak/harness/native.sh",
+  "docs/reports/w45-mk-http-error-fd-leak/integration-amendments.json",
+  "docs/reports/w45-mk-http-error-fd-leak/scripts/extract.py",
+  "docs/reports/w45-mk-http-error-fd-leak/scripts/opt-in-current.sh",
+  "docs/reports/w45-mk-http-error-fd-leak/scripts/run.sh"
+ ],
+ "uncommitted": [],
+ "scope": {
+  "paths": [
+   "docs/reports/INDEX.md",
+   "docs/reports/README.md",
+   "docs/reports/w45-mk-http-error-fd-leak/PREDICTION.md",
+   "docs/reports/w45-mk-http-error-fd-leak/README.md",
+   "docs/reports/w45-mk-http-error-fd-leak/artifacts/audit-extract-base.json",
+   "docs/reports/w45-mk-http-error-fd-leak/artifacts/native-results.txt",
+   "docs/reports/w45-mk-http-error-fd-leak/harness/build_harness.py",
+   "docs/reports/w45-mk-http-error-fd-leak/harness/build_monkey.py",
+   "docs/reports/w45-mk-http-error-fd-leak/harness/fd_harness.c",
+   "docs/reports/w45-mk-http-error-fd-leak/harness/native.sh",
+   "docs/reports/w45-mk-http-error-fd-leak/integration-amendments.json",
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/extract.py",
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/opt-in-current.sh",
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/run.sh"
+  ],
+  "attribution": {
+   "docs/reports/INDEX.md": [
+    "class prose"
+   ],
+   "docs/reports/README.md": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/PREDICTION.md": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/README.md": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/artifacts/audit-extract-base.json": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/artifacts/native-results.txt": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/harness/build_harness.py": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/harness/build_monkey.py": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/harness/fd_harness.c": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/harness/native.sh": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/integration-amendments.json": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/extract.py": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/opt-in-current.sh": [
+    "class prose"
+   ],
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/run.sh": [
+    "class prose"
+   ]
+  },
+  "affected": {},
+  "targets": {},
+  "mode": "scoped",
+  "full_reasons": [],
+  "rust_packages": [],
+  "rust_targets": [],
+  "probes": false,
+  "lean": {
+   "mode": "none",
+   "reasons": [],
+   "modules": [],
+   "audits": []
+  },
+  "python_reasons": [
+   "docs/reports/w45-mk-http-error-fd-leak/harness/build_harness.py: Python",
+   "docs/reports/w45-mk-http-error-fd-leak/harness/build_monkey.py: Python",
+   "docs/reports/w45-mk-http-error-fd-leak/scripts/extract.py: Python"
+  ],
+  "provider_gate": false,
+  "provider_reasons": [],
+  "provider_lock_check": false,
+  "provider_lock_reasons": [],
+  "provider_members_reached_without_providers_change": [],
+  "unresolved_includes": [
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:629",
+    "literal": "include_str!(PATH)\").is_err());",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:634",
+    "literal": "include_str!(concat!(\"a\", \"b\"))\"#",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:651",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:652",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */ still include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH) \\\\\\\" include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH) \\\" include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:656",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH) \\\"# include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:677",
+    "literal": "include_str!(PATH);\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:682",
+    "literal": "include_str!(\\\"../data/x.qv\\\");\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:753",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/embedded.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:757",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/a.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:835",
+    "literal": "include_str!(PATH);\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8083",
+    "literal": "include_str!(\\\"fixtures/ct/{id}/case.qr\\\")\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   }
+  ],
+  "undeclared_directory_literals": [],
+  "stale_walkers": []
+ },
+ "planned_steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "slot": null,
+   "slot_args": []
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "slot": null,
+   "slot_args": []
+  }
+ ],
+ "slots": true,
+ "landing": false,
+ "card_base": "28c7684c6e06927ea3bd669f421405e7ba3f6c55",
+ "started": "20261203T024521Z",
+ "ran": true,
+ "steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec/private/gate2/submodules.log",
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec/private/gate2/slots/fmt.json",
+    "--",
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "exit": 0,
+   "seconds": 5.6,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec/private/gate2/fmt.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec/private/gate2/slots/fmt.json"
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "exit": 0,
+   "seconds": 133.4,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec/private/gate2/python.log",
+   "counts": {
+    "tests": 844,
+    "skipped": 0,
+    "ok": true
+   },
+   "env": {
+    "QUIRIN_CARD_GATE_BASE": "28c7684c6e06927ea3bd669f421405e7ba3f6c55"
+   }
+  }
+ ],
+ "ok": true,
+ "finished": "20261203T024740Z"
+}
