@@ -23,6 +23,11 @@ cd "$TREE" || exit 2
 sh "$ENV" python3 providers/package.py checkers > "$OUT/checkers.log" 2>&1
 echo $? > "$OUT/checkers.exit"
 python3 docs/reports/archive/contracts-and-premises/openssl-provider-plugin/evidence/opt_in_providers.py "$TREE" > "$OUT/providers.args"
+# NO_SYNC=1: measurement device only (drop_sync_modules.py); the 10p/10q
+# sync pre-pass then does not run, and the run's verdicts are not the route's.
+if [ "${NO_SYNC:-}" = 1 ]; then
+  python3 "$S/drop_sync_modules.py" "$OUT/providers.args" || exit 2
+fi
 EXTRA=$(printf '%s\n' "$@")
 set --
 while IFS= read -r line; do set -- "$@" "$line"; done < "$OUT/providers.args"
