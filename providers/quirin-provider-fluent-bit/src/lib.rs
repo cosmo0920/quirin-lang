@@ -48,6 +48,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
     (
+        "fluent_bit/http_response_props_time.qv",
+        include_str!("../contracts/fluent_bit/http_response_props_time.qv"),
+    ),
+    (
         "fluent_bit/http_upstream_slist.qv",
         include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
     ),
@@ -110,6 +114,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/memory.qv",
         include_str!("../contracts/fluent_bit/memory.qv"),
+    ),
+    (
+        "fluent_bit/mp_pack_aws_sqldb.qv",
+        include_str!("../contracts/fluent_bit/mp_pack_aws_sqldb.qv"),
     ),
     (
         "fluent_bit/null_deref.qv",
