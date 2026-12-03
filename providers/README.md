@@ -72,10 +72,10 @@ checker binds.
 2026-11-17) is the second user crate, on the same terms: libcurl's six
 contracts card W48-LIBCURL-CONTRACT-PLUGIN established, each `since` the
 version the official manual page's AVAILABILITY section names, its checker
-`checkers/libcurl-check`, and its version read from `curl/curlver.h`. Name
-the crates to `quirin-plugin load-path` in sorted order, as above (the order
-in which `contracts.py check` expects their bindings), and pin one crate with
-`--crate NAME`. The version probe needs the headers: on a host where
+`checkers/libcurl-check`, and its version read from `curl/curlver.h`.
+`quirin-plugin load-path` sorts crates and their bindings by crate name
+regardless of argument order (matching `contracts.py check`), and you can pin
+one crate with `--crate NAME`. The version probe needs the headers: on a host where
 libcurl's development headers are not on Clang's default search path, set
 `QCORE_LIBRARY_VERSION_COMPILE_DATABASE` to a database whose every command
 passes them, or each libcurl call is held `Unknown`.

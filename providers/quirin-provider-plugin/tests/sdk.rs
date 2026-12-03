@@ -86,6 +86,62 @@ fn the_example_crate_reads_and_generates_its_user_load_path() {
 }
 
 #[test]
+fn unsorted_crate_arguments_emit_sorted_checkers_and_overrides() {
+    let root = scratch("unsorted-load-path");
+    let zeta_dir = root.join("quirin-provider-zeta");
+    let alpha_dir = root.join("quirin-provider-alpha");
+    template::instantiate(&zeta_dir, "quirin-provider-zeta").unwrap();
+    template::instantiate(&alpha_dir, "quirin-provider-alpha").unwrap();
+    for (dir, ns) in [(&zeta_dir, "zeta"), (&alpha_dir, "alpha")] {
+        fs::write(
+            dir.join("quirin-plugin.json"),
+            serde_json::json!({
+                "schema_version": 1,
+                "checkers": [{
+                    "module": format!("{ns}/example.qv"),
+                    "functions": [format!("{ns}_release")],
+                    "package": format!("checkers/{ns}-check"),
+                }],
+                "overrides": [],
+            })
+            .to_string(),
+        )
+        .unwrap();
+    }
+    let zeta = UserCrate::read(&zeta_dir).unwrap();
+    let alpha = UserCrate::read(&alpha_dir).unwrap();
+    let from_unsorted = load_path::user_load_path(
+        "contract-load-path.json",
+        &root,
+        &[zeta.clone(), alpha.clone()],
+    )
+    .unwrap();
+    let from_sorted =
+        load_path::user_load_path("contract-load-path.json", &root, &[alpha, zeta]).unwrap();
+    assert_eq!(from_unsorted, from_sorted);
+    let crate_names: Vec<&str> = from_unsorted["crates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        crate_names,
+        vec!["quirin-provider-alpha", "quirin-provider-zeta"]
+    );
+    let checker_crates: Vec<&str> = from_unsorted["checkers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["crate"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        checker_crates,
+        vec!["quirin-provider-alpha", "quirin-provider-zeta"]
+    );
+}
+
+#[test]
 fn a_crate_outside_the_load_path_directory_or_malformed_is_refused() {
     let krate = UserCrate::read(&example().join("quirin-provider-acme")).unwrap();
     let elsewhere = scratch("elsewhere");

@@ -79,11 +79,13 @@ fn relative(base: &Path, directory: &Path) -> Result<String, String> {
 /// contract crate that is neither another user crate nor (by name) a shipped
 /// one the core will resolve.
 pub fn user_load_path(extends: &str, base: &Path, crates: &[UserCrate]) -> Result<Value, String> {
+    let mut sorted_crates: Vec<&UserCrate> = crates.iter().collect();
+    sorted_crates.sort_by(|left, right| left.name.cmp(&right.name));
     let mut records = Vec::new();
     let mut checkers = Vec::new();
     let mut overrides = Vec::new();
     let mut names = std::collections::BTreeSet::new();
-    for krate in crates {
+    for krate in sorted_crates {
         if !names.insert(krate.name.clone()) {
             return Err(format!("crate `{}` is listed twice", krate.name));
         }
@@ -116,7 +118,6 @@ pub fn user_load_path(extends: &str, base: &Path, crates: &[UserCrate]) -> Resul
             }));
         }
     }
-    records.sort_by(|left, right| left["name"].as_str().cmp(&right["name"].as_str()));
     Ok(json!({
         "schema_version": LOAD_PATH_SCHEMA,
         "extends": extends,
