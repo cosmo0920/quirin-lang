@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-30-HTTP-CLIENT-EXT",
+ "base": "53a2ad246",
+ "measured_tip": "2ed06ab73",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-30-HTTP-CLIENT-EXT** (queue row #30; [report](../../reports/missing-contracts-30-http-client-ext/README.md)). New module `fluent_bit/http_client_ext.qv` in `quirin-provider-fluent-bit` declares all six row #30 candidates in resource contract v1, each read from its body at Fluent Bit `1a9b0d532ff37`. `flb_http_retry_after_parse_headers`, `flb_http_bearer_auth` and `flb_http_allow_duplicated_headers` borrow every argument and return a status. `flb_http_server_get_config_map` (via `flb_config_map_create`) and `flb_http_server_convert_string_to_lowercase` (an `flb_calloc` copy) return owned nullable results. `flb_http_client_debug` stores `cb_ctx` in `c->cb_ctx` through the static inline `flb_http_client_debug_enable`, so it is declared `resource_retained_by(cb_ctx, c)` (C04.14) and withheld from the plain function map. No candidate is omitted. Pinned 308 / 0 flexible for the crate; `providers/contracts.py sync` and `check` exit 0; the pinned expected-value tests pass unchanged, because the counts come from the locks. Not measured: on the prepared `1a9b0d532` inputs, the fluent-bit-system route ran single-threaded with no I/O after its member-facts pre-pass until the 2 h stall bound stopped it. That stall blocks the route for every card in the batch and is not caused by this change; at the integrator's instruction the measurement was stopped. No moved row and no Unknown -> Safe is claimed. Statically, the route's only call site of a candidate is `src/flb_output.c:1951` (`flb_http_server_get_config_map` in `flb_output_http_server_property_check`), and the prediction is no status move.",
+ "status_edits": [],
+ "ledger": []
+}
