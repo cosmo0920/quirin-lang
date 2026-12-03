@@ -1804,6 +1804,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w45-memo-memory](archive/waves-40-47/w45-memo-memory/README.md) | W45-MEMO-MEMORY: the member-release memo is removed |
 
+| [w45-mk-http-error-fd-leak](w45-mk-http-error-fd-leak/README.md) | W45-MK-HTTP-ERROR-FD-LEAK: native observation of `mk_http_error`'s audited leak |
+
 | [w45-parenthesised-callee](archive/waves-40-47/w45-parenthesised-callee/README.md) | W45-PARENTHESISED-CALLEE: a callee that is not spelled `NAME (` |
 
 | [w45-refuted-contract-withdrawal](archive/waves-40-47/w45-refuted-contract-withdrawal/README.md) | W45-REFUTED-CONTRACT-WITHDRAWAL: a contract the audit refutes does not serve its callers |
