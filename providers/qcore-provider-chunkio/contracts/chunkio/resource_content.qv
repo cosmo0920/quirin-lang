@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// ChunkIO chunk content accessors and writers — resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `cio_chunk_write_at` (`lib/chunkio/src/cio_chunk.c:184-209`): adjusts
+//   content length to `offset` (`off_t`, `i64` on LP64) and delegates to
+//   `cio_chunk_write(ch, buf, count)`; borrows all arguments, does not free
+//   `ch` or `buf`.
+// - `cio_chunk_get_content` (`lib/chunkio/src/cio_chunk.c:244-272`): writes a
+//   chunk-owned content pointer (`mf->buf_data` or `cio_file_st_get_content`)
+//   into `*buf` and its byte length into `*size` on `CIO_OK`. `*buf` is
+//   derived from `ch` (not caller-owned).
+
+extern fn cio_chunk_write_at(ch: ptr<mut, u8>,
+                             offset: i64,
+                             buf: ptr<const, u8>,
+                             count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_get_content(ch: ptr<mut, u8>,
+                                buf: ptr<mut, ptr<mut, u8>>,
+                                size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_out_derived(buf, ch, nullable);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CMetrics counter and gauge constructors and setters — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `cmt_counter_create` (`lib/cmetrics/src/cmt_counter.c:26-81`): allocates
+//   `struct cmt_counter`, copies strings, links `&counter->_head` into
+//   `&cmt->counters` (freed by `cmt_destroy(cmt)`), and returns the borrowed
+//   handle or `NULL` on failure.
+// - `cmt_gauge_create` (`lib/cmetrics/src/cmt_gauge.c:27-81`): allocates
+//   `struct cmt_gauge`, copies strings, links `&gauge->_head` into
+//   `&cmt->gauges` (freed by `cmt_destroy(cmt)`), and returns the borrowed
+//   handle or `NULL` on failure.
+// - `cmt_counter_set` (`lib/cmetrics/src/cmt_counter.c:138-167`): borrows
+//   `counter` and `label_vals` for the call, updates scalar storage, returns
+//   `0` or `-1` (`resource_view` companion to `cmetrics/typed_setters.qv`,
+//   checked by `contract_views`).
+// - `cmt_gauge_set` (`lib/cmetrics/src/cmt_gauge.c:94-117`): borrows `gauge`
+//   and `label_vals` for the call, updates scalar storage, returns `0` or `-1`
+//   (`resource_view` companion to `cmetrics/typed_setters.qv`, checked by
+//   `contract_views`).
+
+extern fn cmt_counter_create(cmt: ptr<mut, u8>,
+                             ns: ptr<mut, u8>,
+                             subsystem: ptr<mut, u8>,
+                             name: ptr<mut, u8>,
+                             help: ptr<mut, u8>,
+                             label_count: i32,
+                             label_keys: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ns);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(help);
+    ensures normal resource_borrowed(label_count);
+    ensures normal resource_borrowed(label_keys);
+    ensures normal resource_return_borrowed_from(cmt, nullable);
+};
+
+extern fn cmt_gauge_create(cmt: ptr<mut, u8>,
+                           ns: ptr<mut, u8>,
+                           subsystem: ptr<mut, u8>,
+                           name: ptr<mut, u8>,
+                           help: ptr<mut, u8>,
+                           label_count: i32,
+                           label_keys: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ns);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(help);
+    ensures normal resource_borrowed(label_count);
+    ensures normal resource_borrowed(label_keys);
+    ensures normal resource_return_borrowed_from(cmt, nullable);
+};
+
+extern fn cmt_counter_set(counter: ptr<mut, u8>,
+                          timestamp: u64,
+                          val: f64,
+                          labels_count: i32,
+                          label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_gauge_set(gauge: ptr<mut, u8>,
+                        timestamp: u64,
+                        val: f64,
+                        labels_count: i32,
+                        label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};

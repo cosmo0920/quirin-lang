@@ -40,6 +40,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
     (
+        "fluent_bit/engine_blockers.qv",
+        include_str!("../contracts/fluent_bit/engine_blockers.qv"),
+    ),
+    (
         "fluent_bit/hash_table_publication.qv",
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),

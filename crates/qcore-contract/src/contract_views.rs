@@ -1671,6 +1671,22 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         ],
         finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
     },
+    RegisteredRelation {
+        function: "cmt_counter_set",
+        detailed: "cmetrics/typed_setters.qv",
+        view: "cmetrics/resource_metrics.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "cmt_gauge_set",
+        detailed: "cmetrics/typed_setters.qv",
+        view: "cmetrics/resource_metrics.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
     // Card W45-FB-RETRY-LIFETIME: Monkey's list unlink, as the ChunkIO frame
     // contract states its link-cell writes and the resource-v1 view states the
     // retired publication (§C04.8). Different vocabularies; neither entails

@@ -23,6 +23,104 @@
       "premises": {},
       "sha256": "d5312a86007525cb81fe9dd85ff4cf0efcbe80fdb98720e653fdf6e196f495cf"
     },
+    "fluent_bit/engine_blockers.qv": {
+      "clause_count": 34,
+      "declaration_count": 8,
+      "declarations": [
+        {
+          "clauses": 8,
+          "name": "flb_hash_table_get",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_input_chunk_output_size_subtract",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_input_chunk_get_tag",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_input_chunk_down",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_input_chunk_update_output_instances",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_router_chunk_context_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_config_map_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sched_timer_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "90fd074ae7362148cfcedc345c442a3b1edbfb51b002d379871cd9dde563580f"
+    },
     "fluent_bit/hash_table_publication.qv": {
       "clause_count": 12,
       "declaration_count": 2,
@@ -2340,6 +2438,7 @@
   ],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
+    "fluent_bit/engine_blockers.qv",
     "fluent_bit/hash_table_publication.qv",
     "fluent_bit/http_upstream_slist.qv",
     "fluent_bit/input_chunk_destroy.qv",

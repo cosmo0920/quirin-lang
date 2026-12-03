@@ -718,6 +718,95 @@
       "premises": {},
       "sha256": "a8bdad2c35d10ef231d7203a28056a2de20408c5c54377ec5fa48cb4cf6ef06c"
     },
+    "cmetrics/resource_metrics.qv": {
+      "clause_count": 32,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 9,
+          "name": "cmt_counter_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 9,
+          "name": "cmt_gauge_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cmt_counter_set",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cmt_gauge_set",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "889b8b7d9d42def22061940123b616cd8d7988f4639a1a7df9ebb6eb8dcdc774"
+    },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,
       "declaration_count": 6,
@@ -775,7 +864,8 @@
     "cmetrics/mpack_string_out.qv",
     "cmetrics/mpack_utils.qv",
     "cmetrics/prometheus_remote_write.qv",
-    "cmetrics/resource_map.qv"
+    "cmetrics/resource_map.qv",
+    "cmetrics/resource_metrics.qv"
   ],
   "schema_version": 2
 }

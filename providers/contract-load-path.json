@@ -49,6 +49,7 @@
         "chunkio/nested_cleanup.qv",
         "chunkio/nested_memory_teardown.qv",
         "chunkio/parent_teardown.qv",
+        "chunkio/resource_content.qv",
         "chunkio/resource_destructor.qv",
         "chunkio/resource_open_close.qv",
         "chunkio/stream_destructor.qv",
@@ -63,6 +64,7 @@
         "chunkio/chunk_residency.qv",
         "chunkio/chunk_sizes.qv",
         "chunkio/logging.qv",
+        "chunkio/resource_content.qv",
         "chunkio/resource_destructor.qv",
         "chunkio/resource_open_close.qv"
       ],
@@ -93,6 +95,7 @@
         "cmetrics/opts_lifetime.qv",
         "cmetrics/prometheus_remote_write.qv",
         "cmetrics/resource_map.qv",
+        "cmetrics/resource_metrics.qv",
         "cmetrics/typed_setters.qv"
       ],
       "published": {},
@@ -103,7 +106,8 @@
         "cmetrics/mpack_string_out.qv",
         "cmetrics/mpack_utils.qv",
         "cmetrics/prometheus_remote_write.qv",
-        "cmetrics/resource_map.qv"
+        "cmetrics/resource_map.qv",
+        "cmetrics/resource_metrics.qv"
       ],
       "bounds_view": [
         "cmetrics/null_deref.qv"
@@ -394,6 +398,7 @@
       ],
       "modules": [
         "fluent_bit/busy_state.qv",
+        "fluent_bit/engine_blockers.qv",
         "fluent_bit/hash_table_publication.qv",
         "fluent_bit/http_upstream_slist.qv",
         "fluent_bit/input_chunk_destroy.qv",
@@ -784,6 +789,7 @@
         }
       ],
       "resource_view": [
+        "fluent_bit/engine_blockers.qv",
         "fluent_bit/hash_table_publication.qv",
         "fluent_bit/http_upstream_slist.qv",
         "fluent_bit/input_chunk_destroy.qv",
