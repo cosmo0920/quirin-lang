@@ -719,8 +719,8 @@
       "sha256": "a8bdad2c35d10ef231d7203a28056a2de20408c5c54377ec5fa48cb4cf6ef06c"
     },
     "cmetrics/resource_metrics.qv": {
-      "clause_count": 47,
-      "declaration_count": 7,
+      "clause_count": 51,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 9,
@@ -841,13 +841,25 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cmt_cat",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "cfbe3dccb96bdc7e6c050fec4551249cf757739dfe59f213d3e368657b24f759"
+      "sha256": "008bfc6debc78fb9940505b487e2e58a0777809561be919f5706fa98587bf7da"
     },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,

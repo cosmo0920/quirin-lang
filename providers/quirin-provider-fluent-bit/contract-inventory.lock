@@ -277,6 +277,173 @@
       "premises": {},
       "sha256": "bf6cde6427c5a14690277126adf1ea7173e13b2057991225d6195f514ea5f336"
     },
+    "fluent_bit/event_decoder_metrics_env.qv": {
+      "clause_count": 47,
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_claim_internal_buffer_ownership",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_log_event_encoder_emit_raw_record",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_decoder_get_last_result",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_log_event_decoder_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_log_event_decoder_read_groups",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_input_metrics_append",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_env_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_hash_table_get_ptr",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_routes_mask_get_bit",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_connection_get_remote_address",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": false,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_task_route_unqueue",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "d535e4ad54355434741828b0740e6ca1b1aad102017a626da3f9528de2b5fb22"
+    },
     "fluent_bit/hash_table_publication.qv": {
       "clause_count": 12,
       "declaration_count": 2,
@@ -2140,6 +2307,161 @@
       },
       "sha256": "486820d59ff4a03c18f01dc50d2756bb20533b8e898da085aa4c6d2a28cd0d35"
     },
+    "fluent_bit/plugin_ctx_slist_upstream.qv": {
+      "clause_count": 42,
+      "declaration_count": 10,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_filter_name",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_slist_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_slist_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_upstream_conn_recycle",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_upstream_create_url",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_upstream_ha_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_upstream_node_get_property",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_http_basic_auth",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_hs_response_set_payload",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_server_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "466bc827d597eace1f474268202e2965cb7867522b03057739798d977efc5363"
+    },
     "fluent_bit/ra_decoder_regex.qv": {
       "clause_count": 59,
       "declaration_count": 15,
@@ -3658,6 +3980,146 @@
       "premises": {},
       "sha256": "2e8f644446ea81881d177969ad457378963dd39f4c5b3ea11f11987028debe2e"
     },
+    "fluent_bit/teardown_oauth_pipe_net.qv": {
+      "clause_count": 38,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_ml_parser_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_output_dispatch_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_oauth2_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_oauth2_payload_append",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_decompression_context_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_base64_decode",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_lock_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_json_mut_obj_add_strncpy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "flb_sts_session_name",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "e7471ea089c98f0cc5a2073a80dd56f4af1d50d1e6c49df67a32cee4d5dbb885"
+    },
     "fluent_bit/time.qv": {
       "clause_count": 5,
       "declaration_count": 2,
@@ -3697,6 +4159,7 @@
   "resource_view": [
     "fluent_bit/cf_env_kv_parser.qv",
     "fluent_bit/engine_blockers.qv",
+    "fluent_bit/event_decoder_metrics_env.qv",
     "fluent_bit/hash_table_publication.qv",
     "fluent_bit/http_response_props_time.qv",
     "fluent_bit/http_upstream_slist.qv",
@@ -3720,6 +4183,7 @@
     "fluent_bit/mp_pack_aws_sqldb.qv",
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
+    "fluent_bit/plugin_ctx_slist_upstream.qv",
     "fluent_bit/ra_decoder_regex.qv",
     "fluent_bit/resource_busy_state.qv",
     "fluent_bit/resource_memory.qv",
@@ -3732,6 +4196,7 @@
     "fluent_bit/task_route_queries.qv",
     "fluent_bit/task_users.qv",
     "fluent_bit/teardown_destroy.qv",
+    "fluent_bit/teardown_oauth_pipe_net.qv",
     "fluent_bit/time.qv"
   ],
   "schema_version": 2

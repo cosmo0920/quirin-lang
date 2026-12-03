@@ -172,8 +172,8 @@
       "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
     },
     "cfl/resource_object.qv": {
-      "clause_count": 6,
-      "declaration_count": 2,
+      "clause_count": 13,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 3,
@@ -200,13 +200,40 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kvpair_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_kvlist_remove",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e63791f0e6dfc72e54318cc2a218bb5838a45aae6098015633848c35bf4ea1f1"
+      "sha256": "676d7d7adf49ef04cb04e6e1d917197e4def6eefcb5732dd5caf3eaa82fd26e7"
     },
     "cfl/sds_lifetime.qv": {
       "clause_count": 179,

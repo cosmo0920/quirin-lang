@@ -36,3 +36,23 @@ contract {
     ensures normal resource_released(o, nullable);
     ensures normal resource_return_none();
 };
+
+// - `cfl_kvpair_destroy` (`lib/cfl/src/cfl_kvlist.c:830-853`): leading null
+//   guard `if (pair != NULL)`, unlinks, destroys key/val, frees `pair`.
+// - `cfl_kvlist_remove` (`lib/cfl/src/cfl_kvlist.c:794-798`): removes matching
+//   entries from `kvlist` without freeing `kvlist`; borrows both arguments.
+
+extern fn cfl_kvpair_destroy(pair: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(pair, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kvlist_remove(kvlist: ptr<mut, u8>, name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};

@@ -144,3 +144,14 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_none();
 };
+
+// - `cmt_cat` (`lib/cmetrics/src/cmt_cat.c:1582`): copies metrics from `src`
+//   into `dst`; borrows both contexts.
+
+extern fn cmt_cat(dst: ptr<mut, u8>, src: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};

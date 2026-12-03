@@ -48,6 +48,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/engine_blockers.qv"),
     ),
     (
+        "fluent_bit/event_decoder_metrics_env.qv",
+        include_str!("../contracts/fluent_bit/event_decoder_metrics_env.qv"),
+    ),
+    (
         "fluent_bit/hash_table_publication.qv",
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
@@ -152,6 +156,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
     ),
     (
+        "fluent_bit/plugin_ctx_slist_upstream.qv",
+        include_str!("../contracts/fluent_bit/plugin_ctx_slist_upstream.qv"),
+    ),
+    (
         "fluent_bit/ra_decoder_regex.qv",
         include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
     ),
@@ -202,6 +210,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/teardown_destroy.qv",
         include_str!("../contracts/fluent_bit/teardown_destroy.qv"),
+    ),
+    (
+        "fluent_bit/teardown_oauth_pipe_net.qv",
+        include_str!("../contracts/fluent_bit/teardown_oauth_pipe_net.qv"),
     ),
     (
         "fluent_bit/time.qv",

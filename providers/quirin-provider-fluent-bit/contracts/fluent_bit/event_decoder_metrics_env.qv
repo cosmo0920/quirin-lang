@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit log-event encoder/decoder extended helpers, input metrics append,
+// env/hash-table lookup, routes mask, connection address, and task unqueue —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_log_event_encoder_claim_internal_buffer_ownership` (`src/flb_log_event_encoder.c:154-160`):
+//   detaches `&context->buffer` without freeing `context`; borrows `context`.
+// - `flb_log_event_encoder_emit_raw_record` (`src/flb_log_event_encoder.c:162-181`):
+//   appends raw msgpack bytes into `context`; borrows all arguments.
+// - `flb_log_event_decoder_get_last_result` (`src/flb_log_event_decoder.c:330-338`):
+//   reads/normalizes `context->last_result`; borrows `context`.
+// - `flb_log_event_decoder_reset` (`src/flb_log_event_decoder.c:70-87`):
+//   resets internal state of `context` for `input_buffer`; borrows all args.
+// - `flb_log_event_decoder_read_groups` (`src/flb_log_event_decoder.c:89-101`):
+//   sets `context->read_groups`; borrows both arguments.
+// - `flb_input_metrics_append` (`src/flb_input_metric.c:169-177`): encodes and
+//   appends `cmt` metrics to `ins`; borrows all arguments.
+// - `flb_env_get` (`src/flb_env.c:242`): searches `env->vars`, returning a
+//   borrowed string from `env` or `NULL`.
+// - `flb_hash_table_get_ptr` (`src/flb_hash_table.c:591-603`): looks up `key`
+//   in `ht`, returning `entry->val` borrowed from `ht` or `NULL`.
+// - `flb_routes_mask_get_bit` (`src/flb_routes_mask.c:154-173`): tests bit in
+//   `routes_mask`; borrows all arguments.
+// - `flb_connection_get_remote_address` (`src/flb_connection.c:148-208`):
+//   returns `connection->user_friendly_remote_host` borrowed from `connection`.
+// - `flb_task_route_unqueue` (`src/flb_task.c:1156-1171`): updates dispatch
+//   state on `task` and `ins`; borrows both arguments.
+
+extern fn flb_log_event_encoder_claim_internal_buffer_ownership(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_emit_raw_record(context: ptr<mut, u8>,
+                                                buffer: ptr<const, u8>,
+                                                length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_get_last_result(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_reset(context: ptr<mut, u8>,
+                                      input_buffer: ptr<mut, u8>,
+                                      input_length: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_read_groups(context: ptr<mut, u8>,
+                                            read_groups: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(read_groups);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_metrics_append(ins: ptr<mut, u8>,
+                                   tag: ptr<const, u8>,
+                                   tag_len: usize,
+                                   cmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_env_get(env: ptr<mut, u8>, key: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(env, nullable);
+};
+
+extern fn flb_hash_table_get_ptr(ht: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_borrowed_from(ht, nullable);
+};
+
+extern fn flb_routes_mask_get_bit(routes_mask: ptr<mut, u8>,
+                                  value: i32,
+                                  router: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(routes_mask);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(router);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_get_remote_address(connection: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_borrowed_from(connection, nonnull);
+};
+
+extern fn flb_task_route_unqueue(task: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

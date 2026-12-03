@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit multiline parser, output dispatch, OAuth2, decompression,
+// base64 decode, lock, JSON strncpy, and STS session name helpers —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_ml_parser_destroy` (`src/multiline/flb_ml_parser.c:348-383`): leading
+//   null guard `if (!ml_parser) return 0;`, destroys fields/rules, unlinks, and
+//   calls `flb_free(ml_parser)`.
+// - `flb_output_dispatch_destroy` (`src/flb_output.c:927-931`): dereferences
+//   `dispatch->magic` unconditionally and calls `flb_free(dispatch)`.
+// - `flb_oauth2_destroy` (`src/flb_oauth2.c:1279-1306`): leading null guard
+//   `if (!ctx) return;`, destroys sub-objects and calls `flb_free(ctx)`.
+// - `flb_oauth2_payload_append` (`src/flb_oauth2.c:1320`): appends key/value
+//   to `ctx->payload`; borrows all arguments.
+// - `flb_decompression_context_destroy` (`src/flb_compression.c:135-163`):
+//   leading null guard `if (context != NULL)`, frees buffers and `context`.
+// - `flb_base64_decode` (`src/flb_base64.c:155`): decodes `src[0..slen]` into
+//   caller-owned `dst[0..dlen]` and writes output length to `*olen`.
+// - `flb_lock_destroy` (`src/flb_lock.c:19-30`): destroys mutex in-place
+//   without freeing `lock`; borrows `lock`.
+// - `flb_json_mut_obj_add_strncpy` (`src/flb_json.c:1788-1808`): copies
+//   `value[0..length]` into `document` and links into `object`; borrows all.
+// - `flb_sts_session_name` (`src/aws/flb_aws_credentials_sts.c:672-696`):
+//   allocates an owned `char *` via `flb_calloc` (freed by `flb_free`) or `NULL`.
+
+extern fn flb_ml_parser_destroy(ml_parser: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ml_parser, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_dispatch_destroy(dispatch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(dispatch, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_payload_append(ctx: ptr<mut, u8>,
+                                    key_str: ptr<const, u8>,
+                                    key_len: i32,
+                                    val_str: ptr<const, u8>,
+                                    val_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(key_str);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(val_str);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_decompression_context_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_base64_decode(dst: ptr<mut, u8>,
+                            dlen: usize,
+                            olen: ptr<mut, u8>,
+                            src: ptr<const, u8>,
+                            slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(dlen);
+    ensures normal resource_borrowed(olen);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lock_destroy(lock: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_strncpy(document: ptr<mut, u8>,
+                                       object: ptr<mut, u8>,
+                                       key: ptr<const, u8>,
+                                       value: ptr<const, u8>,
+                                       length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sts_session_name() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

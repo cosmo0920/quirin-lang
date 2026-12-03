@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit filter name, slist constructors, upstream HA/URL/recycle, and
+// HTTP client/server helpers — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_filter_name` (`src/flb_filter.c:533-540`): returns `ins->alias` or
+//   `ins->name`, borrowed from `ins`.
+// - `flb_slist_create` (`src/flb_slist.c:27-31`): initializes caller-owned
+//   `list`; borrows `list`.
+// - `flb_slist_add` (`src/flb_slist.c:70-84`): copies `str` into a new entry
+//   appended to `head`; borrows both arguments.
+// - `flb_upstream_conn_recycle` (`src/flb_upstream.c:833-841`): updates
+//   `conn->recycle`; borrows both arguments.
+// - `flb_upstream_create_url` (`src/flb_upstream.c:525`): parses `url` and
+//   allocates an owned `struct flb_upstream *` (freed by `flb_upstream_destroy`)
+//   or `NULL`.
+// - `flb_upstream_ha_destroy` (`src/flb_upstream_ha.c:63-78`): dereferences
+//   `&ctx->nodes` unconditionally, destroys nodes/name, and calls `flb_free(ctx)`.
+// - `flb_upstream_node_get_property` (`src/flb_upstream_node.c:183-199`):
+//   looks up `prop` in `node->ht`, returning a borrowed pointer from `node` or
+//   `NULL`.
+// - `flb_http_basic_auth` (`src/flb_http_client.c:1828-1832`): adds auth header
+//   to `c`; borrows all arguments.
+// - `flb_hs_response_set_payload` (`src/http_server/flb_hs_utils.c:78-101`):
+//   sets status/content-type/body and commits `response`; borrows all arguments.
+// - `flb_http_server_destroy` (`src/http_server/flb_http_server.c:1645-1656`):
+//   stops `server` and destroys `server->downstream` without freeing `server`
+//   itself; borrows `server`.
+//
+// Fail-closed omissions:
+// - `flb_input_set_context`, `flb_output_set_context`, `flb_filter_set_context`:
+//   transfer `context` into `ins->context` for deferred release in `cb_exit`;
+//   omitted rather than claiming `resource_borrowed(context)`.
+
+extern fn flb_filter_name(ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+extern fn flb_slist_create(list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_add(head: ptr<mut, u8>, str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_conn_recycle(conn: ptr<mut, u8>, val: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_create_url(config: ptr<mut, u8>,
+                                  url: ptr<const, u8>,
+                                  flags: i32,
+                                  tls: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(url);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_upstream_ha_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_node_get_property(prop: ptr<const, u8>,
+                                         node: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(prop);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_borrowed_from(node, nullable);
+};
+
+extern fn flb_http_basic_auth(c: ptr<mut, u8>,
+                              user: ptr<const, u8>,
+                              passwd: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(user);
+    ensures normal resource_borrowed(passwd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_response_set_payload(response: ptr<mut, u8>,
+                                      status: i32,
+                                      content_type: i32,
+                                      payload: ptr<const, u8>,
+                                      payload_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_destroy(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

@@ -251,6 +251,35 @@
       ]
     },
     {
+      "function": "cmt_cat",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "9d194c27fe63b364baf4dba5b413629beb07516a0151a5356b76cbd180d89e83",
+      "pinned_at": "2026-12-03T15:36:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_cat.h",
+              "kind": "declaration",
+              "declaration_sha256": "2f6e05a9e9a20ef8ccad6336d543f70111c9b50eb2762fb12f6124af64669600"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_cat.c",
+              "kind": "definition",
+              "declaration_sha256": "2f6e05a9e9a20ef8ccad6336d543f70111c9b50eb2762fb12f6124af64669600",
+              "body_sha256": "9ac02a1da3884abc0eb3b7f82bfa4de78f880496bdde57900b1ac8a43c5f3542"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_counter_add",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "133e58745d1f81c4807092dc96d2072b95d964422dd6e6a65350363cbbce669d",

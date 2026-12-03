@@ -1009,6 +1009,64 @@
       ]
     },
     {
+      "function": "cfl_kvlist_remove",
+      "module": "cfl/resource_object.qv",
+      "contract_sha256": "228596274385c2674883667ab9aaf52349af42b5b31099f3fa9c910f38110322",
+      "pinned_at": "2026-12-03T15:36:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "6d5c5203cb4fd515d41efc5e869dce58a29c9d4efc72da27d4b2257c4c3a6fb1"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "6d5c5203cb4fd515d41efc5e869dce58a29c9d4efc72da27d4b2257c4c3a6fb1",
+              "body_sha256": "0c06b70d8fe18828f2e6984a8c27793fbd0e6f476078b90d5ae9dca9a3d69b78"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_kvpair_destroy",
+      "module": "cfl/resource_object.qv",
+      "contract_sha256": "5b740a9e9afed3df58340fcfe9e3ac8012ac4ece9db851ab9a01d06006894f19",
+      "pinned_at": "2026-12-03T15:36:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "17fe3da5dd6c328e919c147059a42639dd94a80497302354076ac6fdea5ce9ed"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "17fe3da5dd6c328e919c147059a42639dd94a80497302354076ac6fdea5ce9ed",
+              "body_sha256": "21ae4b4d1d53a8dd9d31bab1f121339cbcfe097c4056cb2b03bef361e89218bf"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_list_size",
       "module": "cfl/sds_lifetime.qv",
       "contract_sha256": "c65ed775ff578e6d6b8104f582ced8bc2a9769f33ccaaede9f32d4ff3fd5bf0e",
