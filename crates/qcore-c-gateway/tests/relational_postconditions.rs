@@ -74,6 +74,8 @@ struct Outcome {
     status: AnalysisStatus,
     diagnostics: Vec<String>,
     unsupported: Vec<String>,
+    /// Each leaf with its analysed line.
+    located: Vec<(String, usize)>,
 }
 
 impl Outcome {
@@ -119,6 +121,11 @@ fn run(source: &str) -> Outcome {
             .diagnostics
             .iter()
             .map(|d| format!("{:?}", d.kind))
+            .collect(),
+        located: result
+            .diagnostics
+            .iter()
+            .map(|d| (format!("{:?}", d.kind), d.line))
             .collect(),
         unsupported: result
             .diagnostics
@@ -735,6 +742,11 @@ fn run_handoff(source: &str) -> Outcome {
             .iter()
             .map(|d| format!("{:?}", d.kind))
             .collect(),
+        located: result
+            .diagnostics
+            .iter()
+            .map(|d| (format!("{:?}", d.kind), d.line))
+            .collect(),
         unsupported: result
             .diagnostics
             .iter()
@@ -896,4 +908,237 @@ fn a_stored_handoff_result_is_read_only_through_an_object_of_its_type() {
         }
     }
     assert_eq!(rows, 1_386);
+}
+
+// ---------------------------------------------------------------------------
+// Card RELATIONAL-REFUSAL-PROVISIONAL-LEAK (gateway rule 11r(12), rule 12m
+// amended): a refused test withholds the call's custody effect
+// ---------------------------------------------------------------------------
+
+/// The route a vector runs on: rule 11r's `rp_*` declarations or rule 12m's
+/// hand-off declarations.
+#[derive(Clone, Copy, Debug)]
+enum Route {
+    Relational,
+    HandOff,
+}
+
+/// `(label, route, source, status, leak acquisitions)`: every statement on
+/// its own line, as the acceptance fixtures write them (a one-line body put
+/// the brace-less `q_free(p)` on the test's line, where the refused hand-on
+/// rule already read it). A leak is named by its acquisition's marker
+/// comment and compared by its distance from the refusal's line (`T`),
+/// never by a written line number. Row for row the
+/// `refusalVectors` of `QCore.RelationalRefusalLeak`.
+const REFUSAL_VECTORS: [(&str, Route, &str, AnalysisStatus, &[&str]); 19] = [
+    (
+        "char-stored",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n char rc;\n rc = rp_take(p);\n if (rc != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "unsigned-stored",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n unsigned rc;\n rc = rp_take(p);\n if (rc != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "bool-stored",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n _Bool rc;\n rc = rp_take(p);\n if (rc != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "unsigned-written",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n unsigned rc;\n if ((rc = rp_take(p)) != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "unsigned-release-on-error",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n unsigned rc;\n rc = rp_release_on_error(p);\n if (rc < 0)\n return;\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "spanning-stored",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n int rc;\n rc = rp_take(p);\n if (rc >= 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "spanning-direct",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n if (rp_take(p) >= 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "spanning-direct-split-lines",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n if (\n rp_take(\n p)\n >= 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "double-release-after",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n if (rp_take(p) >= 0)\n q_free(p);\n q_free(p);\n}",
+        AnalysisStatus::Unsafe,
+        &[],
+    ),
+    (
+        "other-object-leaks",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n void *x = q_alloc(); /* X */\n unsigned rc;\n rc = rp_take(p); /* T */\n if (rc != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unsafe,
+        &["X"],
+    ),
+    (
+        "char-declared",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n char rc = rp_take(p);\n if (rc != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "reassigned",
+        Route::Relational,
+        "void subject(void) {\n void *p = q_alloc(); /* P */\n int rc = rp_take(p);\n rc = 0;\n if (rc != 0)\n q_free(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "untested-return-beside-a-leak",
+        Route::Relational,
+        "int subject(int k) {\n void *p = q_alloc(); /* P */\n if (k)\n return rp_take(p); /* T */\n return -1;\n}",
+        AnalysisStatus::Unsafe,
+        &["P"],
+    ),
+    (
+        "untested-return",
+        Route::Relational,
+        "int subject(void) {\n void *p = q_alloc(); /* P */\n return rp_take(p);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "clean-path-rejoining-keeps-its-leak",
+        Route::Relational,
+        "void subject(int k) {\n void *p = q_alloc(); /* P */\n if (k) {\n if (rp_take(p) >= 0) /* T */\n q_free(p);\n }\n}",
+        AnalysisStatus::Unsafe,
+        &["P"],
+    ),
+    (
+        "handoff-unsigned-char-stored",
+        Route::HandOff,
+        "void subject(void *q) {\n void *op = q_alloc(); /* P */\n unsigned char rc;\n rc = hx_poll(q, op);\n if (rc == HX_PASS)\n q_free(op);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "handoff-unsigned-char-kept-on-return",
+        Route::HandOff,
+        "void subject(void *q) {\n void *op = q_alloc(); /* P */\n unsigned char rc;\n rc = hx_poll(q, op);\n if (rc != 0)\n return;\n q_free(op);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "handoff-int-stored",
+        Route::HandOff,
+        "void subject(void *q) {\n void *op = q_alloc(); /* P */\n int rc;\n rc = hx_poll(q, op);\n if (rc == HX_PASS)\n q_free(op);\n}",
+        AnalysisStatus::Unknown,
+        &[],
+    ),
+    (
+        "handoff-own-type",
+        Route::HandOff,
+        "void subject(void *q) {\n void *op = q_alloc(); /* P */\n hx_res_t rc;\n rc = hx_poll(q, op);\n if (rc == HX_PASS)\n q_free(op);\n}",
+        AnalysisStatus::Safe,
+        &[],
+    ),
+];
+
+/// The analysed line of `marker`'s comment in the vector's whole unit.
+fn marked_line(unit: &str, marker: &str) -> usize {
+    let needle = format!("/* {marker} */");
+    unit.lines()
+        .position(|line| line.contains(&needle))
+        .map(|index| index + 1)
+        .unwrap_or_else(|| panic!("no marker {needle}"))
+}
+
+/// Rule 11r(12) and rule 12m (amended). Before the card every refused
+/// rule 11r or 12m test with a line of its own (the acceptance fixtures'
+/// layout) left the call's actuals live past a call of unknown effect, and
+/// the row read provisional `Unsafe` with a `leak` leaf on the refused edges:
+/// the ten refused assignment-form `object_*` fixtures, both spanning guards,
+/// and the hand-off rows whose stored object rule 12m refuses (the probe;
+/// the one-line sources above in this file never showed it). Now such a
+/// row is `Unknown` with the refusal as its leaf. A violation that does not
+/// rest on the refused call's effect stays: a second release after the
+/// test, another object's leak, and a leak on a path that never reaches the
+/// refused call, here one that rejoins the refused path before the exit
+/// (`clean-path-rejoining-keeps-its-leak`). The admitted reading is
+/// unchanged (`handoff-own-type` stays `Safe`), and every refused row keeps
+/// its refusal.
+#[test]
+fn a_refused_test_withholds_the_calls_custody_effect() {
+    if !clang_available() {
+        return;
+    }
+    for (label, route, source, status, leaks) in REFUSAL_VECTORS {
+        let (outcome, unit) = match route {
+            Route::Relational => (run(source), format!("{DECLARATIONS}\n{source}\n")),
+            Route::HandOff => (
+                run_handoff(source),
+                format!("{HANDOFF_DECLARATIONS}\n{source}\n"),
+            ),
+        };
+        assert_eq!(outcome.status, status, "{label}: {outcome:?}");
+        // The leak lines, measured from the refusal's own line (`T`): the
+        // analyser numbers the preprocessed unit, so only differences are
+        // compared, and never a written line number.
+        let refusal_line = outcome
+            .located
+            .iter()
+            .find(|(kind, _)| kind.starts_with("Unsupported "))
+            .map(|(_, line)| *line);
+        let mut found = outcome
+            .diagnostics
+            .iter()
+            .filter_map(|d| {
+                let line = d
+                    .strip_prefix("Leak { acquisition_line: ")?
+                    .strip_suffix(" }")?
+                    .parse::<isize>()
+                    .ok()?;
+                let anchor = refusal_line.expect("a leak beside a refusal") as isize;
+                Some(line - anchor)
+            })
+            .collect::<Vec<_>>();
+        found.sort_unstable();
+        let mut expected = leaks
+            .iter()
+            .map(|marker| marked_line(&unit, marker) as isize - marked_line(&unit, "T") as isize)
+            .collect::<Vec<_>>();
+        expected.sort_unstable();
+        assert_eq!(found, expected, "{label}: {outcome:?}");
+        if status != AnalysisStatus::Safe {
+            assert!(
+                outcome.refused_with(UNTESTED) || outcome.refused_with("callback-handoff-direct"),
+                "{label}: {outcome:?}"
+            );
+        }
+        if label == "double-release-after" {
+            assert!(outcome.has("DoubleRelease"), "{label}: {outcome:?}");
+        }
+    }
 }

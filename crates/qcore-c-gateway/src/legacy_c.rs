@@ -486,6 +486,10 @@ mod relational_route;
 // stored-return rewrite, the `if` plan and the refusal of every other call).
 #[path = "legacy_handoff_direct.rs"]
 mod handoff_direct_route;
+// Card RELATIONAL-REFUSAL-PROVISIONAL-LEAK (rules 11r(12), 12m): a refused
+// rule 11r or 12m test is a condition's refusal for the refused hand-on rule.
+#[path = "legacy_relational_refusal.rs"]
+mod relational_refusal;
 // Card RELATIONAL-REWRITE-LINE-ORDER (rule 11r amended): the line order of
 // the stream the parser reads.
 #[path = "legacy_stream_line_order.rs"]
@@ -4401,6 +4405,7 @@ fn build_function_cfg_unscoped(
         declared_no_return: std::cell::OnceCell::new(),
         call_graph_components: std::cell::OnceCell::new(),
         shadow_guard_refused: std::cell::Cell::new(false),
+        refused_tests: std::cell::RefCell::default(),
     };
     // Card W47-TYPED-ROOT-DECLARATION-READER: parity runs only.
     parser.record_typed_root_parity();
@@ -4450,6 +4455,7 @@ fn build_function_cfg_unscoped(
             ),
         );
     }
+    let publications = relational_refusal::carry(publications, &parser.refused_tests.borrow());
     let mut cfg = CfgBuilder::build(function, &statements, publications);
     // Card CG25-RESOURCE-KINDS (rule 11v): no in-place effect is dropped by a
     // route that lowered its call without the object's place.
@@ -5233,6 +5239,10 @@ struct Parser<'a> {
     /// Card JUMPED-SHADOW-FORMAL-READINGS (rule 86): whether the classifier's
     /// lexical shadow guard refused a declaration of this body.
     shadow_guard_refused: std::cell::Cell<bool>,
+    /// Card RELATIONAL-REFUSAL-PROVISIONAL-LEAK (rules 11r(12), 12m): the
+    /// lines of the `if` statements whose rule 11r or 12m test plan is its
+    /// named refusal (`relational_refusal`).
+    refused_tests: std::cell::RefCell<BTreeSet<usize>>,
     cursor: usize,
     contracts: &'a ResourceContracts,
     next_site: usize,
@@ -5568,6 +5578,7 @@ impl Parser<'_> {
                             .or_else(|| self.handoff_condition_plan(&condition))
                     })
                     .flatten();
+                self.note_refused_test(line, relational_plan.as_deref());
                 let condition_call = (!condition_supported && relational_plan.is_none())
                     .then(|| self.condition_call_instruction(&condition))
                     .flatten()
