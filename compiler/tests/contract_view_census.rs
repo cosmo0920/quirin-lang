@@ -62,6 +62,12 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
         "cb_wait_2_timeout",
         &["monkey/composition.qv", "monkey/wait_source_policy.qv"],
     ),
+    // Resource-view projections beside the observation and lifetime
+    // contracts (commits 9a5371cfb and cbcdac230, pinned at 046accf6).
+    (
+        "cfl_arena_destroy",
+        &["cfl/lifetime/arena_lifetime.qv", "cfl/resource_arena.qv"],
+    ),
     (
         "cfl_list_size",
         &["cfl/null_deref.qv", "cfl/sds_lifetime.qv"],
@@ -75,14 +81,42 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "cio_destroy",
+        &[
+            "chunkio/context_destructor.qv",
+            "chunkio/resource_destructor.qv",
+        ],
+    ),
+    (
         "cio_error_reset",
         &["chunkio/error_frame.qv", "chunkio/error_state.qv"],
+    ),
+    (
+        "cio_stream_destroy",
+        &[
+            "chunkio/resource_destructor.qv",
+            "chunkio/stream_destructor.qv",
+        ],
+    ),
+    // Commit 4589e7f0f: the CMetrics resource-view projections beside the
+    // typed setters.
+    (
+        "cmt_counter_set",
+        &["cmetrics/resource_metrics.qv", "cmetrics/typed_setters.qv"],
     ),
     // Card NULL-SAFETY-PROPERTY: `quant null-deref` checks (bounds contract
     // v1) beside the resource-v1 declarations (relation `null_deref_beside`).
     (
         "cmt_destroy",
         &["cmetrics/context_lifetime.qv", "cmetrics/null_deref.qv"],
+    ),
+    (
+        "cmt_gauge_set",
+        &["cmetrics/resource_metrics.qv", "cmetrics/typed_setters.qv"],
+    ),
+    (
+        "cmt_map_destroy",
+        &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
     ),
     (
         "flb_calloc",
@@ -95,6 +129,13 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
     (
         "flb_input_chunk_get_name",
         &["fluent_bit/input_chunk_name.qv", "fluent_bit/null_deref.qv"],
+    ),
+    (
+        "flb_input_chunk_release_lock",
+        &[
+            "fluent_bit/busy_state.qv",
+            "fluent_bit/resource_busy_state.qv",
+        ],
     ),
     // Card FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE: the stable plugin descriptor's
     // host beside its resource-v1 declaration (`null_deref_beside`).
@@ -119,6 +160,14 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
     (
         "flb_output_name",
         &["fluent_bit/null_deref.qv", "fluent_bit/retry_lifecycle.qv"],
+    ),
+    (
+        "flb_realloc",
+        &["fluent_bit/memory.qv", "fluent_bit/resource_memory.qv"],
+    ),
+    (
+        "flb_realloc_z",
+        &["fluent_bit/memory.qv", "fluent_bit/resource_memory.qv"],
     ),
     // Card CELL-GUARD-RESULT-RANGE-CHECKED: the channel creator's derived
     // result range beside its resource-v1 declaration.
@@ -260,10 +309,16 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
     // twenty-eight pairs; OTEL-PROTO-NULL-CONDITIONAL-READING the four
     // OpenTelemetry unpacks' `wellformed_result`: thirty functions,
     // thirty-two pairs; RUST-SIDE-CONTRACT-MIGRATION phase 3 `__errno_location`'s
-    // flexible non-null result: thirty-one functions, thirty-three pairs).
-    assert_eq!(census_pairs(&report.census).len(), 33);
-    assert_eq!(REGISTERED_RELATIONS.len(), 33);
-    assert_eq!(report.relations.len(), 33);
+    // flexible non-null result: thirty-one functions, thirty-three pairs;
+    // the resource-view projections of 9a5371cfb and cbcdac230
+    // (`cfl_arena_destroy`, `cio_destroy`, `cio_stream_destroy`,
+    // `cmt_map_destroy`, `flb_input_chunk_release_lock`, `flb_realloc`,
+    // `flb_realloc_z`): thirty-eight functions, forty pairs; 4589e7f0f
+    // `cmt_counter_set` and `cmt_gauge_set`: forty functions, forty-two
+    // pairs).
+    assert_eq!(census_pairs(&report.census).len(), 42);
+    assert_eq!(REGISTERED_RELATIONS.len(), 42);
+    assert_eq!(report.relations.len(), 42);
 }
 
 /// The library's own corpus reader and this test's discovery agree module for
