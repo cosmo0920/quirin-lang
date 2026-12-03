@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LIVE-ROUTES-REBASELINE",
+ "base": "28c7684c6",
+ "measured_tip": "28c7684c6",
+ "profiles": [],
+ "increment_paragraph": "**LIVE-ROUTES-REBASELINE** (user decision 2026-12-03, option 2: a new landing-baseline chain on the landing host; [report](../../reports/live-routes-rebaseline/README.md)). The live routes' inputs are prepared under `private/live-inputs` from the public Fluent Bit repository with the recorded routes (`prepare clang-build`/`monkey` at 66910c10 into `build/cycle19/c-gateway-wave-pin`, `providers/package.py` of the wave-20 tree into `provider-packages-wave20`, `prepare` at 046accf6 for the system route and of a `git archive` of 90978ac6 for the slice), using `quirin-audit prepare` of 2b48530ce, the last revision before CURRENT-RUN-DEFECTS made it build the generated inputs the frozen preparations lack. Two preparations were discarded: the originals were configured with Cyrus SASL, libcurl and libzstd found and the compiler spelled `/usr/bin/clang`, and each missing host package silently dropped librdkafka units (1,408 then 1,412 corpus entries); with the user's `libsasl2-dev`, `clang`, libcurl and libzstd the third gives 1,415 / 1,419 / 1,421 entries and the recorded corpus census, and every compile database equals its pinned original byte for byte once the checkout prefix is re-spelled. `live.json` and the four live profiles' untracked digests are re-pinned (old and new side by side in the report); no selection, profile, link map, source revision, tracked input or baseline changes, and the frozen cycle-19-fluent-bit profile keeps its pins. The host refuses unprivileged user namespaces, so `rev:` measurement sides (and `land.py publish`) cannot run here; directory sides do. Measured on these inputs, 556460e31 reproduces the committed system and slice baselines exactly, every digest included; 28c7684c6 moves system 103 -> 128 and slice 58 -> 71 Safe rows (analyzer changes of the landings since, no unit or null move). Corpus and twelve-home were stopped unfinished at the r123 freeze, and the live baselines are not yet re-recorded (decision 2 allows it at the publishing revision). `docs/development/landing-publications.json` records the chain break at 556460e31; `scripts/unpublished_landings.py` names both chains and the 118 landings never published between them, `land.py` records bootstrap publications, and `docs/agents/operations.md#landing-publication` gives the procedure. Python tests 31 (4 new), `land.py check` 0. No analyzer, rule, contract, profile-expectation or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "UNPUBLISHED-LANDINGS-HAND-LIST-OMISSIONS",
+   "operation": "retire",
+   "source": "docs/reports/live-routes-rebaseline/README.md",
+   "why": "User decision 2026-12-03 (LIVE-ROUTES-REBASELINE): the landings after 556460e31, the four this entry names included, were never published and will not be; landing-publications.json records the chain break at 556460e31 and the generated sentence lists them as never published between the two chains."
+  },
+  {
+   "id": "MEASURE-TOOL-LANDING-PUBLISH",
+   "operation": "amend",
+   "source": "docs/reports/live-routes-rebaseline/README.md",
+   "text": "AMENDED by LIVE-ROUTES-REBASELINE (user decision 2026-12-03): the old chain is closed at 556460e31 and a new chain starts at the first `land.py publish --bootstrap` on the landing host, whose live inputs are now prepared under private/live-inputs and re-pinned (byte-identical to the originals after the path). Two blockers remain before that publication: the host refuses unprivileged user namespaces, so the measure plugin's rev: sides fail (a user decision: sysctl or AppArmor profile); and the four live baselines must be re-recorded on these inputs at the publishing revision (decision 2 allows it; not yet done, the card was frozen with corpus and twelve-home unmeasured)."
+  }
+ ]
+}

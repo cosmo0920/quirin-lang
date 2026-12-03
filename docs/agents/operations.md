@@ -237,13 +237,18 @@ are not comparable.
   `python3 scripts/land.py unpublished --write` and commit
   `docs/development/landing-publications.json` with STATUS to main (step 9
   of the sequence; the integrator's commit).
-- **Baselines.** The profile policy still applies: a live profile whose landed
-  figures differ from the baseline committed in the landing refuses
-  publication and keeps the measurement. The committed baselines are the old
-  chain's (original host and inputs), so the new chain's first publication
-  needs each live profile's baseline re-recorded from a measurement on these
-  inputs (`evaluation_profiles.py record`, with the reason "new landing chain")
-  in a landing commit before it can publish.
+- **Baselines.** The profile policy applies to every publication: a live
+  profile whose landed figures differ from the baseline committed in the
+  landing refuses publication and keeps the measurement. User decision
+  2026-12-03 (decision 2) has the four live baselines re-recorded on these
+  inputs at the revision that publishes them. LIVE-ROUTES-REBASELINE was
+  frozen before doing it, so until that re-record lands the committed
+  baselines are the old chain's and the first new-chain publication is
+  refused; after it, the first publication passes when the landed revision
+  reproduces them. A landing
+  that moves a live figure records its new baseline and reason in the
+  landing, as always. The old chain's baselines stay in each profile's
+  `baseline_history` and are not comparable with the new ones.
 
 ## Maintenance cadence
 

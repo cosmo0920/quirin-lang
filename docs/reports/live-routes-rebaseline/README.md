@@ -110,7 +110,42 @@ or an AppArmor profile). The smoke run below uses directory sides instead.
 
 ## 5. Smoke run
 
-SMOKE_PLACEHOLDER
+**UNFINISHED (frozen for integration at r123).** [smoke.sh](scripts/smoke.sh)
+measures two directory sides built from `git archive` trees (libevent a git
+clone at `d82464a2`): `end` = `556460e31` (the old chain's end) and `main` =
+`28c7684c6` (this card's original base), all four routes, over the re-pinned
+inputs. Outputs stay in the worktree's `private/`.
+
+* `private/smoke-1`: `rev:` sides; failed in the build (user namespaces, §4).
+* `private/smoke-2`: `end` an archive whose libevent was not a git checkout
+  (the route's submodule pin check read the enclosing worktree's `HEAD`:
+  corpus and twelve-home exit 1), `main` the live worktree in place (its
+  corpus and twelve-home exit 101 because `docs/agents/operations.md` changed
+  during the 3 h 20 min run). System and slice finished on both sides.
+* `private/smoke-3`: the corrected sides. **System and slice finished on both
+  sides; corpus and twelve-home were stopped (exit 143) at the r123 freeze
+  and have no figures.** [smoke-3-figures.json](smoke-3-figures.json)
+  ([figures.py](scripts/figures.py), `evaluation_profiles.summarize` per route):
+
+| Route (profile) | Side (revision) | Units S / U / Unsafe | Rows Safe / Pending / Unknown / Unsafe | Null Safe / Unknown | Against the committed baseline |
+| --- | --- | --- | --- | --- | --- |
+| system (fluent-bit-system) | end (`556460e31`) | 0 / 13 / 2 | 103 / 0 / 341 / 4 | 211 / 243 | **equal**, every digest |
+| system | main (`28c7684c6`) | 0 / 13 / 2 | 128 / 0 / 316 / 4 | 211 / 243 | rows and digests differ |
+| slice (fluent-bit-tail-pause) | end (`556460e31`) | 0 / 15 / 1 | 58 / 4 / 341 / 1 | 190 / 216 | **equal**, every digest |
+| slice | main (`28c7684c6`) | 0 / 15 / 1 | 71 / 4 / 328 / 1 | 190 / 216 | rows and digests differ |
+| corpus, twelve-home | both | — | — | — | not finished |
+
+Reading: the old chain's analyzer on these inputs reproduces its committed
+system and slice baselines exactly, row and null verdict digests included,
+so the inputs and host contribute nothing on these routes. The `main` moves
+(system +25 Safe rows, slice +13, all from Unknown; no unit status and no null
+verdict moves) are analyzer changes of the landings between `556460e31` and
+`28c7684c6`, not of the inputs. Rows were not attributed per landing.
+
+**Not done:** corpus and twelve-home figures; the rebase onto the newest
+origin/main and a smoke run there; re-recording the four live baselines
+(user decision 2 allows it, at the rebased base); hence `land.py publish
+--bootstrap` would still be refused by the profile policy today.
 
 ## 6. The new chain's records
 
@@ -127,10 +162,9 @@ SMOKE_PLACEHOLDER
 * `docs/agents/operations.md#landing-publication`: the procedure (dedicated
   clean worktree at the landed revision holding `private/baselines/`, the
   shared `--inputs-base`, release binaries first, `--bootstrap` with the
-  default previous for the first run), the user-namespace host limit, and that
-  the committed baselines are the old chain's, so the first new-chain
-  publication is refused until the live baselines are re-recorded on these
-  inputs (user decision pending).
+  default previous for the first run), the user-namespace host limit, and the
+  baselines paragraph for user decision 2: the re-record is allowed but not
+  yet done (§5), so the first publication is refused until it lands.
 * `docs/STATUS.md`'s sentence regenerated (`land.py unpublished --write`).
 * Tests: `scripts/tests/test_unpublished_landings.py` (`ChainBreak`, three
   tests) and `scripts/tests/test_land.py`
