@@ -867,6 +867,27 @@ pub(crate) fn appended_declarations(suffix: &str, filter: &str) -> Option<Vec<Va
     })
 }
 
+/// Card **W43-LIBC-ABI-READER-SHAPES** (rule 12u, amended): Clang's
+/// declarations of the analysed translation unit itself named by `filter`
+/// (its substring name filter), nothing appended. The caller matches the
+/// exact name and shape it reads. `None` outside an analysed source and on
+/// any Clang or JSON failure.
+pub(crate) fn analysed_unit_declarations(filter: &str) -> Option<Vec<Value>> {
+    ANALYSED_SOURCE.with(|cell| {
+        let borrow = cell.borrow();
+        let context = borrow.as_ref()?;
+        let unit = C11TranslationUnit {
+            source: &context.source,
+            include_paths: context.request.include_paths.clone(),
+            definitions: context.request.definitions.clone(),
+            preprocessor_options: context.request.preprocessor_options.clone(),
+            dialect: context.dialect,
+            ..C11TranslationUnit::default()
+        };
+        crate::typed_c_ast::unit_declarations(&context.source, &unit, filter).ok()
+    })
+}
+
 /// Card CG13-UNION-AND-BITFIELD-PLACES (rule 10w): Clang's record layout
 /// dump of the analysed translation unit, with the frontend request the AST
 /// was read with. `None` outside an analysed source or on any Clang failure.

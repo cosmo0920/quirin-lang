@@ -67,6 +67,8 @@ module contract;
 //   `bind`/`connect` take `__CONST_SOCKADDR_ARG`, a transparent union under
 //   `_GNU_SOURCE`, which the reader does not read in the units that call them
 //   (measured withdrawn at every call site), so they are not shipped either.
+//   (Superseded: card W43-LIBC-ABI-READER-SHAPES reads the union and declares
+//   both at the end of this module.)
 //
 // ## What no declaration here says
 //
@@ -175,7 +177,8 @@ contract {
 // (`abi-unreadable-declaration`; card W43-LIBC-RESTRICT-PROTOTYPES measured 12
 // agreeing units and 93 withdrawing, including the one pinned call site's
 // `mk_socket.c`). Reading the union is `W43-LIBC-ABI-READER-SHAPES`, with
-// `bind`/`connect`. Nothing here says anything about connection state,
+// `bind`/`connect` (done: that card reads the union and declares the
+// address-taking calls at the end of this module). Nothing here says anything about connection state,
 // option semantics, truncation or `errno`.
 
 extern fn getsockopt(fd: i32, level: i32, optname: i32, optval: ptr<mut, u8>, optlen: ptr<mut, u8>) -> i32
@@ -218,7 +221,8 @@ contract {
 //   `accept4` takes `__SOCKADDR_ARG`, a transparent union under
 //   `_GNU_SOURCE`: the declared-ABI census withdraws it in all 93 units that
 //   declare it (`abi-unreadable-declaration`), so it decides nothing.
-//   `accept` likewise. `getaddrinfo`'s list is valid exactly when the call
+//   `accept` likewise. (Superseded for both: card W43-LIBC-ABI-READER-SHAPES,
+//   at the end of this module.) `getaddrinfo`'s list is valid exactly when the call
 //   returns `0`, which needs a status witness bound to the out slot; a
 //   `nullable` out slot would misstate the failure arm, and `freeaddrinfo`
 //   without its acquisition decides nothing. `socketpair` writes an `int[2]`.
@@ -268,7 +272,7 @@ contract {
 // declaration here could state, and a neutral one would erase their
 // obligation. `accept`, `accept4` and the two address-taking calls above
 // stay undeclared for the transparent-union reader gap
-// (W43-LIBC-GETPEERNAME-SOCKADDR-UNION).
+// (W43-LIBC-GETPEERNAME-SOCKADDR-UNION; superseded by the next section).
 
 extern fn shutdown(fd: i32, how: i32) -> i32
 contract {
@@ -297,4 +301,140 @@ contract {
     ensures normal resource_borrowed(nfds);
     ensures normal resource_borrowed(timeout);
     ensures normal resource_return_none();
+};
+
+// ## Card W43-LIBC-ABI-READER-SHAPES: the address-taking calls
+//
+// TRUSTED ASSUMPTIONS (trust boundary 28), read from the prototypes on the
+// audited host (`/usr/include/x86_64-linux-gnu/sys/socket.h`, glibc 2.x):
+//
+//   extern int bind (int __fd, __CONST_SOCKADDR_ARG __addr, socklen_t __len)
+//        __THROW;
+//   extern int getsockname (int __fd, __SOCKADDR_ARG __addr,
+//                           socklen_t *__restrict __len) __THROW;
+//   extern int connect (int __fd, __CONST_SOCKADDR_ARG __addr, socklen_t __len);
+//   extern ssize_t sendto (int __fd, const void *__buf, size_t __n,
+//                          int __flags, __CONST_SOCKADDR_ARG __addr,
+//                          socklen_t __addr_len);
+//   extern ssize_t recvfrom (int __fd, void *__restrict __buf, size_t __n,
+//                            int __flags, __SOCKADDR_ARG __addr,
+//                            socklen_t *__restrict __addr_len);
+//   extern int accept (int __fd, __SOCKADDR_ARG __addr,
+//                      socklen_t *__restrict __addr_len);
+//   extern int accept4 (int __fd, __SOCKADDR_ARG __addr,
+//                       socklen_t *__restrict __addr_len, int __flags);
+//
+// Under `__USE_GNU` the two address types are GNU transparent unions of
+// `[const] struct sockaddr_* *__restrict` members; without it they are
+// `const struct sockaddr *__restrict` and `struct sockaddr *__restrict`. The
+// declared-ABI reader reads both forms as the same pointer (gateway rule 12u,
+// amended by this card: `ptr<const, u8>` for `__CONST_SOCKADDR_ARG`,
+// `ptr<mut, u8>` for `__SOCKADDR_ARG`, from Clang's AST for the unit), which
+// is what un-withdraws `getpeername` above in `_GNU_SOURCE` units too.
+// `socklen_t` is `unsigned int` (`u32`), `ssize_t` is `long` (`isize`).
+//
+// * `bind` assigns the address `addr` (`len` bytes) to the socket `fd`;
+//   `connect` connects `fd` to the peer at `addr` (POSIX bind(), connect()).
+//   The kernel copies the address and retains no caller pointer.
+// * `sendto` sends `n` bytes of `buf` to `addr`; `recvfrom` receives at most
+//   `n` bytes into `buf` and, when `addr` is not NULL, writes the sender's
+//   address into it and its length into `*addr_len` (POSIX sendto(),
+//   recvfrom()). Copies only, as `send`/`recv` above.
+// * `getsockname` writes the socket's bound address into `addr` and its
+//   length into `*len` (POSIX getsockname()), as `getpeername` above.
+// * `accept` and `accept4` take the first pending connection on the
+//   listening socket `fd` and CREATE a new descriptor for it: they return it,
+//   or `-1` on failure and create none (POSIX accept(); Linux accept4(2),
+//   whose `flags` set `SOCK_NONBLOCK`/`SOCK_CLOEXEC` on the new descriptor
+//   and change nothing about who owns it). That is `socket`'s statement
+//   above: `resource_return_owned(sentinel)` of the `descriptor` kind, which
+//   `close` (in `libc/unistd.qcore`) releases. When `addr` is not NULL the
+//   peer's address is written into it and its length into `*addr_len`.
+//
+// Every listening, bound or connected `fd` is USED, never closed or
+// retained, so it is `resource_borrowed`, a use of a tracked descriptor. The
+// address and length out-parameters are caller storage the kernel writes
+// scalar and record bytes into: no custody moves, so they are
+// `resource_borrowed` too. NOT CLAIMED: how many bytes are written through
+// `addr` (at most the caller's `*addr_len`, truncated silently), that
+// `*addr_len` is read before it is written, connection state, partial
+// transfers, `errno` and signals.
+
+extern fn bind(fd: i32, addr: ptr<const, u8>, len: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn connect(fd: i32, addr: ptr<const, u8>, len: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn sendto(fd: i32, buf: ptr<const, u8>, n: usize, flags: i32, addr: ptr<const, u8>, addr_len: u32) -> isize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addr_len);
+    ensures normal resource_return_none();
+};
+
+extern fn recvfrom(fd: i32, buf: ptr<mut, u8>, n: usize, flags: i32, addr: ptr<mut, u8>, addr_len: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addr_len);
+    ensures normal resource_return_none();
+};
+
+extern fn getsockname(fd: i32, addr: ptr<mut, u8>, len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn accept(fd: i32, addr: ptr<mut, u8>, addr_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addr_len);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn accept4(fd: i32, addr: ptr<mut, u8>, addr_len: ptr<mut, u8>, flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addr_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
 };

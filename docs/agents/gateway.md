@@ -7648,6 +7648,43 @@ own anchor here.
     `tests/abi_enum_const_pp.rs`, `tests/loader_abi.rs`;
     [report](../reports/archive/waves-40-47/w43-abi-enum-and-const-pp/README.md).
 
+    **Amended by card W43-LIBC-ABI-READER-SHAPES (contract specification
+    C04.1 items 3-5): the same two phases read a transparent union, from
+    Clang.** A typedef `typedef union { … } NAME
+    __attribute__((__transparent_union__));` with no tag is nominated
+    lexically (`TypedefTarget::TransparentUnion`) and, at a **parameter**
+    only, asked of Clang by its own name over the analysed unit
+    (`legacy_transparent_union.rs`; shared item
+    `typed_access_path::analysed_unit_declarations`): the `TypedefDecl` named
+    exactly `NAME`, the one untagged complete `RecordDecl` it owns, exactly
+    one `TransparentUnionAttr` on it, and every `FieldDecl`'s printed type
+    exactly `[const ](struct|union) TAG *[restrict]` (a bare tag declaration
+    a member introduces is stepped over). It projects to `ptr<const, u8>`
+    when every member's pointee is `const` and to `ptr<mut, u8>` when none
+    is, because the argument is passed as its first member (GCC,
+    `transparent_union`) and glibc spells the same parameter as that pointer
+    without `_GNU_SOURCE`. No member, a non-pointer, `void`, character,
+    function or multi-level pointer member, a `volatile` pointee, mixed
+    pointee qualification, a member spelled through a typedef name, no
+    attribute, a second record or attribute, a typedef Clang does not show
+    exactly once, a failed launch, a further typedef name for the union, a
+    pointer to it and every result refuse (`abi-unreadable-declaration`),
+    as before the card. One `__extension__` as the first word of a
+    declaration that starts the unit or follows `;`, `{` or `}` is dropped
+    from its specifiers (glibc's `strtoll`, `strtoull`, `atoll`); anywhere
+    else, or twice, it stays unread. **`va_list` stays as W44-LIBC-RESIDUALS
+    left it** (decision recorded with the card): a parameter of the builtin
+    reads `va_list`; a result, a pointer or array of it and a name typedef'd
+    twice to different words (`ABI-DUPLICATE-TYPEDEF-READING`) refuse, since
+    its lowering is target-dependent and no custody is written on it. **Do
+    not** read the union from its typedef's name or token text alone, admit
+    it at a result, or drop an interior `__extension__`. Premises stated, not
+    proved: faithful extraction of Clang's AST (trust boundary 28) and GCC's
+    first-member calling convention for a transparent union.
+    `QCore.TransparentUnionReader`; tests `legacy_transparent_union.rs`,
+    `tests/abi_enum_const_pp.rs`, `tests/libc_gap_declarations.rs`;
+    [report](../reports/w43-libc-abi-reader-shapes/README.md).
+
 <a id="constraint-12v"></a>
 
 12v. **A pointer to a pointer to const is `ptr<mut, ptr<const, u8>>`, and a
