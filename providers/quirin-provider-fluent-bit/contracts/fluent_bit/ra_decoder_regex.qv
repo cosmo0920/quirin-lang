@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit record accessor, log-event decoder/encoder core, input-log append,
+// split-list teardown, regex, and msgpack-to-JSON helpers — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_ra_create` (`src/flb_record_accessor.c:271`): allocates an owned
+//   `struct flb_record_accessor *` (freed by `flb_ra_destroy`) or `NULL`.
+// - `flb_ra_destroy` (`src/flb_record_accessor.c:232-248`): dereferences
+//   `&ra->list` unconditionally, frees parser items, `ra->pattern`, and `ra`.
+// - `flb_ra_key_value_destroy` (`src/flb_ra_key.c:842-851`): dereferences
+//   `v->type` unconditionally, frees copied sds if `FLB_RA_COPY`, and `v`.
+// - `flb_log_event_decoder_init` (`src/flb_log_event_decoder.c:103-120`):
+//   initializes caller-owned `context` (`dynamically_allocated = FLB_FALSE`),
+//   borrows all arguments.
+// - `flb_log_event_decoder_next` (`src/flb_log_event_decoder.c:340`): decodes
+//   the next event into caller-owned `event`, borrows `context` and `event`.
+// - `flb_log_event_encoder_init` (`src/flb_log_event_encoder.c:62-94`):
+//   initializes caller-owned `context` (`dynamically_allocated = FLB_FALSE`),
+//   borrows all arguments.
+// - `flb_log_event_encoder_reset` (`src/flb_log_event_encoder.c:51-60`): resets
+//   internal buffers without freeing `context`.
+// - `flb_log_event_encoder_set_timestamp` (`src/flb_log_event_encoder.c:345-363`):
+//   copies `timestamp` into `context->timestamp`; borrows both arguments.
+// - `flb_log_event_encoder_set_current_timestamp` (`src/flb_log_event_encoder.c:365-368`):
+//   delegates to `flb_log_event_encoder_set_timestamp(context, NULL)`.
+// - `flb_input_log_append` (`src/flb_input_log.c:1599-1609`): copies/enqueues
+//   `buf` into chunk storage for `ins`; borrows all arguments.
+// - `flb_utils_split_free` (`src/flb_utils.c:477-489`): dereferences `list`
+//   unconditionally, frees all entries, and calls `flb_free(list)`.
+// - `flb_regex_create` (`src/flb_regex.c:160-179`): allocates an owned
+//   `struct flb_regex *` (freed by `flb_regex_destroy`) or `NULL`.
+// - `flb_regex_destroy` (`src/flb_regex.c:315-320`): dereferences `r->regex`
+//   unconditionally, calls `onig_free(r->regex)` and `flb_free(r)`.
+// - `flb_regex_match` (`src/flb_regex.c:270-291`): runs `onig_search` on
+//   borrowed `r` and `str`.
+// - `flb_msgpack_raw_to_json_sds` (`src/flb_pack.c:1318`): allocates an owned
+//   `flb_sds_t` JSON string (freed by `flb_sds_destroy`) or `NULL`.
+
+extern fn flb_ra_create(str: ptr<mut, u8>, translate_env: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(translate_env);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_destroy(ra: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ra, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_key_value_destroy(v: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(v, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_init(context: ptr<mut, u8>,
+                                     input_buffer: ptr<mut, u8>,
+                                     input_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_next(context: ptr<mut, u8>,
+                                     event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_init(context: ptr<mut, u8>, format: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_reset(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_set_timestamp(context: ptr<mut, u8>,
+                                              timestamp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_set_current_timestamp(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_log_append(ins: ptr<mut, u8>,
+                               tag: ptr<const, u8>,
+                               tag_len: usize,
+                               buf: ptr<const, u8>,
+                               buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_split_free(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_regex_create(pattern: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pattern);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_regex_destroy(r: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(r, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_regex_match(r: ptr<mut, u8>,
+                          str: ptr<mut, u8>,
+                          slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(r);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_msgpack_raw_to_json_sds(in_buf: ptr<const, u8>,
+                                      in_size: usize,
+                                      escape_unicode: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_owned(nullable);
+};

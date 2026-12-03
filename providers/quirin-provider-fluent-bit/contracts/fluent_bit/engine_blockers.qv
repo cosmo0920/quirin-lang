@@ -35,8 +35,8 @@ module contract;
 //   delegating to `flb_router_chunk_context_reset` at lines 165-185): destroys
 //   and NULLs internal fields (`chunk_cobj`, `log_decoder`, `log_encoder`)
 //   without freeing `context` itself; `context` is borrowed.
-// - `flb_config_map_destroy` (`src/flb_config_map.c:405`): frees entries on
-//   `list` without freeing `list` itself; `list` is borrowed.
+// - `flb_config_map_destroy` (`src/flb_config_map.c:405-437`): dereferences
+//   `list` unconditionally, frees entries, and ends with `flb_free(list)`.
 // - `flb_sched_timer_create` (`src/flb_scheduler.c:869-892`): allocates
 //   `struct flb_sched_timer`, links `&timer->_head` into `&sched->timers`
 //   (owned and freed by `flb_sched_destroy(sched)`), returns the borrowed
@@ -112,7 +112,7 @@ contract {
 extern fn flb_config_map_destroy(list: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
-    ensures normal resource_borrowed(list);
+    ensures normal resource_released(list, nonnull);
     ensures normal resource_return_none();
 };
 

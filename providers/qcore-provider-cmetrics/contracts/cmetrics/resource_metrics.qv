@@ -102,3 +102,45 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_create` (`lib/cmetrics/src/cmetrics.c:43`): allocates an owned
+//   `struct cmt *` (freed by `cmt_destroy`) or `NULL`.
+// - `cmt_counter_add` (`lib/cmetrics/src/cmt_counter.c:119-135`): borrows all
+//   arguments, updates scalar storage, returns `0` or `-1`.
+// - `cmt_counter_inc` (`lib/cmetrics/src/cmt_counter.c:100-117`): borrows all
+//   arguments, increments scalar storage, returns `0` or `-1`.
+
+extern fn cmt_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_counter_add(counter: ptr<mut, u8>,
+                          timestamp: u64,
+                          val: f64,
+                          labels_count: i32,
+                          label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_counter_inc(counter: ptr<mut, u8>,
+                          timestamp: u64,
+                          labels_count: i32,
+                          label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};

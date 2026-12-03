@@ -719,8 +719,8 @@
       "sha256": "a8bdad2c35d10ef231d7203a28056a2de20408c5c54377ec5fa48cb4cf6ef06c"
     },
     "cmetrics/resource_metrics.qv": {
-      "clause_count": 32,
-      "declaration_count": 4,
+      "clause_count": 47,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 9,
@@ -799,13 +799,55 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cmt_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cmt_counter_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "cmt_counter_inc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "889b8b7d9d42def22061940123b616cd8d7988f4639a1a7df9ebb6eb8dcdc774"
+      "sha256": "cfbe3dccb96bdc7e6c050fec4551249cf757739dfe59f213d3e368657b24f759"
     },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,

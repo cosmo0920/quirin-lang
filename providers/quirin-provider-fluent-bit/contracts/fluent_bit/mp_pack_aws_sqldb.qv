@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit msgpack header helpers, config-format/AWS/SQLDB destructors,
+// encoder/decoder/pack-state helpers, base64, and config-map constructor —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_map_header_init` (`src/flb_mp.c:1664-1676`): initializes borrowed
+//   `mh` and packs placeholder map header into `mp_pck`.
+// - `flb_mp_map_header_append` (`src/flb_mp.c:1693-1697`): increments
+//   `mh->entries`; borrows `mh`.
+// - `flb_mp_map_header_end` (`src/flb_mp.c:1705-1713`): writes final entry
+//   count into `mh->data`; borrows `mh`.
+// - `flb_mp_count_log_records` (`src/flb_mp.c:770-796`): scans `data[0..bytes]`
+//   and returns record count; borrows all arguments.
+// - `flb_cf_destroy` (`src/config_format/flb_config_format.c:151-174`):
+//   dereferences `&cf->env` unconditionally, destroys sections, and calls
+//   `flb_free(cf)`.
+// - `flb_aws_provider_destroy` (`src/aws/flb_aws_credentials.c:776-798`):
+//   leading null guard `if (provider)`, destroys sub-objects and `provider`.
+// - `flb_aws_credentials_destroy` (`src/aws/flb_aws_credentials.c:759-774`):
+//   leading null guard `if (creds)`, destroys sds fields and `creds`.
+// - `flb_sqldb_close` (`src/flb_sqldb.c:129-149`): dereferences `db->shared`
+//   unconditionally, closes handle, unlinks, and calls `flb_free(db)`.
+// - `flb_log_event_encoder_create` (`src/flb_log_event_encoder.c:112-133`):
+//   allocates an owned `struct flb_log_event_encoder *` or `NULL`.
+// - `flb_log_event_decoder_get_record_type` (`src/flb_log_event_decoder.c:500-520`):
+//   inspects `event->timestamp` and writes record type to `*record_type`.
+// - `flb_pack_state_init` (`src/flb_pack.c:724-753`): initializes caller-owned
+//   `s`; borrows `s`.
+// - `flb_pack_state_reset` (`src/flb_pack.c:755-765`): frees `s->tokens` and
+//   `s->buf_data` without freeing `s`; borrows `s`.
+// - `flb_base64_encode` (`src/flb_base64.c:88`): encodes `src[0..slen]` into
+//   caller-owned `dst[0..dlen]` and writes output length to `*olen`.
+// - `flb_config_map_create` (`src/flb_config_map.c:273`): allocates an owned
+//   `struct mk_list *` (freed by `flb_config_map_destroy`) or `NULL`.
+//
+// Fail-closed omission:
+// - `flb_sqldb_query` (`src/flb_sqldb.c:151-166`): invokes caller-supplied
+//   callback with `data`; omitted because callback effects are unproven under
+//   `resource_contract_v1` without callback effect clauses.
+
+extern fn flb_mp_map_header_init(mh: ptr<mut, u8>, mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_map_header_append(mh: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_map_header_end(mh: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_count_log_records(data: ptr<const, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_destroy(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_provider_destroy(provider: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(provider, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_credentials_destroy(creds: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(creds, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_close(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(db, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_create(format: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_log_event_decoder_get_record_type(event: ptr<mut, u8>,
+                                                record_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(record_type);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_state_init(s: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_state_reset(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_base64_encode(dst: ptr<mut, u8>,
+                            dlen: usize,
+                            olen: ptr<mut, u8>,
+                            src: ptr<const, u8>,
+                            slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(dlen);
+    ensures normal resource_borrowed(olen);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_create(config: ptr<mut, u8>,
+                                map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_owned(nullable);
+};

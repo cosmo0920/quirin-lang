@@ -40,6 +40,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
     (
+        "fluent_bit/cf_env_kv_parser.qv",
+        include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
+    ),
+    (
         "fluent_bit/engine_blockers.qv",
         include_str!("../contracts/fluent_bit/engine_blockers.qv"),
     ),
@@ -48,8 +52,16 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
     (
+        "fluent_bit/http_response_props_time.qv",
+        include_str!("../contracts/fluent_bit/http_response_props_time.qv"),
+    ),
+    (
         "fluent_bit/http_upstream_slist.qv",
         include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
+    ),
+    (
+        "fluent_bit/http_upstream_tls_ht.qv",
+        include_str!("../contracts/fluent_bit/http_upstream_tls_ht.qv"),
     ),
     (
         "fluent_bit/input_chunk_destroy.qv",
@@ -88,6 +100,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/input_instance.qv"),
     ),
     (
+        "fluent_bit/io_hash_metrics_fstore.qv",
+        include_str!("../contracts/fluent_bit/io_hash_metrics_fstore.qv"),
+    ),
+    (
+        "fluent_bit/json_mut.qv",
+        include_str!("../contracts/fluent_bit/json_mut.qv"),
+    ),
+    (
         "fluent_bit/lib_engine_thread.qv",
         include_str!("../contracts/fluent_bit/lib_engine_thread.qv"),
     ),
@@ -108,6 +128,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/memory.qv"),
     ),
     (
+        "fluent_bit/mp_cobj_json_time.qv",
+        include_str!("../contracts/fluent_bit/mp_cobj_json_time.qv"),
+    ),
+    (
+        "fluent_bit/mp_pack_aws_sqldb.qv",
+        include_str!("../contracts/fluent_bit/mp_pack_aws_sqldb.qv"),
+    ),
+    (
         "fluent_bit/null_deref.qv",
         include_str!("../contracts/fluent_bit/null_deref.qv"),
     ),
@@ -122,6 +150,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/output_singleplex.qv",
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
+    ),
+    (
+        "fluent_bit/ra_decoder_regex.qv",
+        include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
     ),
     (
         "fluent_bit/resource_busy_state.qv",

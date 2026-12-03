@@ -1730,6 +1730,14 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         assumed_premises: &[],
         finding: None,
     },
+    RegisteredRelation {
+        function: "flb_output_set_property",
+        detailed: "fluent_bit/null_deref.qv",
+        view: "fluent_bit/cf_env_kv_parser.qv",
+        check: RelationCheck::NullDerefBeside,
+        assumed_premises: &[],
+        finding: None,
+    },
     // Card FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE (rule 14x): the input
     // constructor hosts the stable plugin descriptor beside its resource-v1
     // declaration.
