@@ -4,8 +4,8 @@ Base `95fca963b` (r125). Fluent Bit `1a9b0d532ff372562f215e69d83555599bbaa06e`
 (the revision main's contracts are pinned to, commit `0259b3bb8`), cloned
 read-only from the local checkout. User decision 2026-12-04: "launch the
 measurement card with the -j2 change". Commits: probe `1d21b1abe`, prediction
-`cbc3ec753`, the change `8f64ad9fe`, measurement scripts `291e05905` and
-`736cc8ffc`, this report.
+`cbc3ec753`, the change `8f64ad9fe`, measurement scripts `291e05905`,
+`736cc8ffc` and `4947dbb5b`, this report.
 
 **Headline.** The audit, not the prepare, is the cost, and at this base one
 phase dominates it: the 10p/10q **sync pre-pass** (`sync_prepass::run_for_entries`,
@@ -217,7 +217,19 @@ same 187 measured durations finishes the unit phase in 863 s at 8, 16, 24 or
 32 jobs (greedy LPT; the bound `max(longest, sum/jobs)`), so the window costs
 about 1,270 s, 54 % of the run.
 
-PENDING-J8
+**Job scaling: modelled, not measured.** The planned 8- and 24-job runs did
+not run. The full route cannot finish under the slot defaults, and an 8-job
+device run waited 70 minutes in the shared slot queue, behind other agents'
+provider-workspace suites, before it was withdrawn so the card could close
+(its private directory `run-ns-j8` holds only the queue log). From the
+measured 16-job run: the sync pre-pass is one thread, so `--jobs` cannot move
+it. The unit phase is bounded below by the window-serialised pair (1,719 s)
+at every job count where the window holds both of them, and its mean
+occupancy was 2.83 workers. So 8 jobs would lose little against 16, and 24
+or 32 nothing; only the member pre-pass scales. W44-AUDIT-PARALLEL-UNITS's
+measured contention (each unit about 2.35x slower at 16 jobs than alone)
+means fewer jobs could even shorten the two critical units. These are
+expectations from the measured durations, not measurements.
 
 ### Checkpoint reuse
 
@@ -359,7 +371,8 @@ Expect more than two hours for that phase alone, on one core, whatever
 2. **Use `--jobs 8`; more buys nothing today.** The unit phase is bounded by
    the window-serialised pair `rdkafka_admin.c` → `rdkafka_mock_handlers.c`
    (1,719 s at 16 jobs, average 2.8 busy workers); the member pre-pass is
-   the only other parallel phase. 16 jobs peaked at 11.1 GiB. PENDING-J8-HOWTO
+   the only other parallel phase. 16 jobs peaked at 11.1 GiB. (8 jobs is
+   modelled from the 16-job unit durations, not measured; see above.)
 3. **Under `gate_slot.py`, lift the stall deadline** for an opt-in `current`
    run (`--stall-timeout 8h`, or `QUIRIN_GATE_STALL_TIMEOUT=8h`): the default
    2 h stops it inside the sync pre-pass. Run directly (not in a slot) there
@@ -397,13 +410,18 @@ from 39 to about 18 minutes), then the two critical units.
   unit time).
 * **Slowest unit at least 20 % of the run: as predicted** (36 %); the
   window's serialisation of the two heaviest units was not predicted.
-  PENDING-J8-PREDICTION
+  The 16 → 24 (under 10 %) and 8 → 16 (under 35 %) predictions were not
+  measured; the model from the measured durations gives about 0 % for both
+  on the unit phase.
 * **Resume under 10 % of a fresh run: wrong.** It repays setup and both
   pre-passes (70 % of the fresh run at small size; at least about 78 % at full
   size).
 * **Artifacts identical across checkpointed and fresh runs: wrong** (the
   `.components.json` and `lifetime_protocols` finding above).
-  PENDING-J8-IDENTITY
+* **Artifacts identical across job counts: not measured** (no second job
+  count ran; W44-AUDIT-PARALLEL-UNITS's byte-identity tests remain the
+  evidence for that property). The device run's artifact digests are in
+  `artifacts/artifact-digests.json` for a later comparison.
 
 ## Gate
 
