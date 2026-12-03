@@ -44,6 +44,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
     ),
     (
+        "fluent_bit/downstream_tls_session.qv",
+        include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
+    ),
+    (
         "fluent_bit/engine_blockers.qv",
         include_str!("../contracts/fluent_bit/engine_blockers.qv"),
     ),
