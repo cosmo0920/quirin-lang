@@ -112,6 +112,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
     ),
     (
+        "fluent_bit/resource_busy_state.qv",
+        include_str!("../contracts/fluent_bit/resource_busy_state.qv"),
+    ),
+    (
         "fluent_bit/resource_memory.qv",
         include_str!("../contracts/fluent_bit/resource_memory.qv"),
     ),

@@ -33,12 +33,8 @@ pub const PUBLISHED: &[&str] = &[];
 
 /// Every contract module this crate owns, as `(logical path, source text)`,
 /// sorted by logical path. The logical path is relative to `contracts/`, which
-/// is the name `contract/corpus.json` resolves (for example `cfl/arena_lifetime.qv`).
+/// is the name `contract/corpus.json` resolves (for example `cfl/lifetime/arena_lifetime.qv`).
 pub const CONTRACTS: &[(&str, &str)] = &[
-    (
-        "cfl/arena_lifetime.qv",
-        include_str!("../contracts/cfl/arena_lifetime.qv"),
-    ),
     // Card LANDING-REPAIR: quant-contract-hypotheses (6ecb5498d) added this
     // conditional own-event model to the tree and to the load path but not
     // to this index.
@@ -52,8 +48,16 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/cfl/intrusive_list.qv"),
     ),
     (
+        "cfl/lifetime/arena_lifetime.qv",
+        include_str!("../contracts/cfl/lifetime/arena_lifetime.qv"),
+    ),
+    (
         "cfl/null_deref.qv",
         include_str!("../contracts/cfl/null_deref.qv"),
+    ),
+    (
+        "cfl/resource_arena.qv",
+        include_str!("../contracts/cfl/resource_arena.qv"),
     ),
     (
         "cfl/sds_lifetime.qv",

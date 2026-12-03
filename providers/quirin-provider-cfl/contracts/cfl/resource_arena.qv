@@ -15,7 +15,7 @@
 module contract;
 
 // CFL arena destructor — resource-projection vocabulary version 1
-// (`resource_view` projection of `cfl/arena_lifetime.qv`, checked by
+// (`resource_view` projection of `cfl/lifetime/arena_lifetime.qv`, checked by
 // `contract_views`).
 //
 // Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:

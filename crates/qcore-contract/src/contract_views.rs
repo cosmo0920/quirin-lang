@@ -1551,7 +1551,7 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
     },
     RegisteredRelation {
         function: "cfl_arena_destroy",
-        detailed: "cfl/arena_lifetime.qv",
+        detailed: "cfl/lifetime/arena_lifetime.qv",
         view: "cfl/resource_arena.qv",
         check: RelationCheck::Projection {
             bridge: &CFL_ARENA_DESTRUCTOR_BRIDGE,

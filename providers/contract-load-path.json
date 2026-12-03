@@ -364,10 +364,10 @@
       "contracts": "quirin-provider-cfl/contracts",
       "dependencies": [],
       "modules": [
-        "cfl/arena_lifetime.qv",
         "cfl/atomic.qv",
         "cfl/hash_state.qv",
         "cfl/intrusive_list.qv",
+        "cfl/lifetime/arena_lifetime.qv",
         "cfl/null_deref.qv",
         "cfl/resource_arena.qv",
         "cfl/sds_lifetime.qv",
