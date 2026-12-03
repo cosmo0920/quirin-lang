@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/r124 (USER DECISIONS 2026-12-03: \"go with option A, then land r123 and r124\", \"record the decision\", and \"go with option B, then land r124 and r125\"). Contents, in merge order: W45-MK-HTTP-ERROR-FD-LEAK 8b512d709 (a native observation of mk_http_error's provisional Unsafe from W45-FB-BACKLOG-CUSTODY, citing only the lines Quirin's own audit output reports: classified a validated reachable violation in Fluent Bit 046accf6's lib/monkey/mk_server/mk_http.c as built from the prepared tree and driven by the card's harness; no analyser, rule, contract, provider or Lean change; nothing raised upstream, and not an upstream defect claim); the CONTRACT-INHERIT extension census and the user's recorded decision (de1b758a8); the two cards' integration amendments (cf41d439a), with the acceptance matrix regenerated after they retired two follow-ups. Main was merged in at abaa762fe, which re-pins the provider-derived test expectations (cycle19-resource-contracts.json at 90 modules, the contract-view census at 42 pairs, the inheritance baseline's flb_realloc/flb_realloc_z, the cmetrics-counter inventory digest) after the other session's resource_view contract commits 9a5371cfb, cbcdac230, 478f22f79, ec2becf4d and 4589e7f0f. Full landing gate on d1c9331a0 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 777 summaries, 10780 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python (861 tests) exit 0. The gate selected no Lean or provider step (no proof/ or providers/ path changed against main), so 581 audits and the provider figure are carried from the r123 landing gate. The first run of this gate failed only the Python stale named_followups dimension (1161 against 1159), cleared by regenerating the matrix before this run. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
+  "workspace_tests": 10780,
+  "provider_tests": 190,
+  "python_evidence_validator_tests": 861,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate: every step exits 0; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r115 landing gate",
+  "lean_audits": 581,
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)"
+}
