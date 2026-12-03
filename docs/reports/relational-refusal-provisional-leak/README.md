@@ -189,7 +189,39 @@ them through the re-recorded tip.
 
 ## 5. Gate
 
-GATE_TEXT
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 28c7684c6
+--out private/gate`, on `1d4e2760d` (the measurement records and the report
+index came after; Python re-read them): **exit 1**, from one test that fails
+at the base too. Submodules, fmt, Clippy, both reevaluation probes exit 0;
+Lean exit 0 (575 audits; scope "all": a proof root changed); Python exit 0
+(852 tests). Rust suite exit 101: 731 units, 10,740 passed, **1 failed**, 25
+ignored, 152 filtered ([gate.json](gate/gate.json), logs `private/gate/`).
+The failure is `qcore-audit::test::libcurl_user_crate_versions`,
+`the_libcurl_ranges_follow_the_audited_curlver_header` (line 335: with the
+fixture's `curl/curlver.h` removed it expects `Unknown`, reads `Safe`, every
+record `audited_version 8.18.0`): it fails identically in the base archive
+tree `28c7684c6` (`private/libcurl-base.log`) and this host has
+`/usr/include/x86_64-linux-gnu/curl/curlver.h` (libcurl 8.18.0), which the
+fixture's "unreadable" case can reach. Not this card's; not fixed here.
+`relational_postconditions` (19 passed), the gateway unit suite (1,679) and
+`no_build_cli` (9, the live fixture check against the re-recorded tip) pass.
+
+Also run: Windows-target Clippy (`CARGO_TARGET_DIR=private/win-target cargo
+clippy --workspace --all-targets --target x86_64-pc-windows-msvc
+--keep-going -- -D warnings`, through `gate_slot.py build`) **exit 0**
+(`private/win-clippy.log`; on the tree before the rustfmt reflow); the
+Windows simulation ([winsim.sh](scripts/winsim.sh): `QCORE_CLANG` adding
+`--target=x86_64-pc-windows-msvc`, `Model::HOST` forced to `Llp64` as an
+uncommitted mutation, bytes restored and checked) over
+`relational_postconditions`: **19 passed**, exit 0, file restored; the
+fixture record under the same Clang wrapper: 44 rows equal LP64's. LLP64
+fixture scan over the changed tests: exit 0 (0 counted, 9 found).
+`check_report_hygiene.py` passed; `gen_rule_docs.py`, `gen_lean_roots.py`
+committed; `lake build QCore.RelationalRefusalLeak` exit 0, no warnings.
+`apply_amendments.py --check --profiles-base 28c7684c6`: exit 1, refused
+only because RELATIONAL-REFUSAL-PROVISIONAL-LEAK is registered by the
+harness's amendments, which apply at r123. No provider change, so no
+provider gate.
 
 ## 6. Files likely to conflict
 
