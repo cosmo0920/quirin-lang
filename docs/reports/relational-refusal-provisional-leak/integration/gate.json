@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/r125 (USER DECISION 2026-12-03: \"go with option B, then land r124 and r125\"). Contents: RELATIONAL-REFUSAL-PROVISIONAL-LEAK 3ffc61b67 (gateway rule 11r amended as (12), rule 12m amended: a refused rule 11r or 12m test now withholds the call's custody effect, so a row whose leak rested only on that refused call reads Unknown with the refusal as its leaf instead of a provisional Unsafe; the rule only withdraws, nothing becomes Safe; QCore.RelationalRefusalLeak with the 19 Rust vectors row for row; the call-boundary harness re-recorded: 12 case-2 rows Unsafe -> Unknown, abstentions 8 of 8, 0 false Safe; corpus as predicted, no row of opt-in current or fluent-bit-system moves), and its integration amendments (the entry retired). The merge's one conflict, the report index's generated directory count, was regenerated. Main was merged in twice: at 6747e0cbd (the r124 record) and at 2306729c8, which carries the other session's resource_view contract commits 0259b3bb8, e923e7f4d and 2306729c8 with their own updated test expectations. Full landing gate on 9879ed459 via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 777 summaries, 10783 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0, 582 audits; Python (861 tests) exit 0. The gate selected no provider step (no providers/ path changed against main), so the provider figure is carried from the r123 landing gate. An earlier run of this gate on the tip before the second main merge passed every step with the same counts. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
+  "workspace_tests": 10783,
+  "provider_tests": 190,
+  "python_evidence_validator_tests": 861,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate: every step exits 0; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r115 landing gate",
+  "lean_audits": 582,
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)"
+}
