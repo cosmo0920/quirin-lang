@@ -42,9 +42,11 @@
 //! replay. No production counterexample checker exists, so no plugin `Unsafe`
 //! is validated today; every one is `Pending`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use qcore_schemas::plugin::{PluginId, ProposedEvidence, Reproducibility};
 use qcore_schemas::reason::ReasonCategory;
+use qcore_schemas::sha256_hex;
 use qcore_schemas::verdict::{PendingReason, ReasonedVerdict};
 
 use super::{
@@ -366,4 +368,111 @@ fn check_envelope(
         ));
     }
     Ok(())
+}
+
+/// Trusted-core certificate checker for an external `quirin-audit` subcommand
+/// claim (`W45-SUBCOMMAND-CERTIFICATE-ROUTE`).
+///
+/// Implementations live in trusted-core crates only. A checker replays the
+/// certificate artifact bytes against the core-derived `VerificationTask`, the
+/// executed plugin's SHA-256 and the exact request digest, returning the set of
+/// discharged obligation identifiers on success.
+pub trait SubcommandCertificateChecker {
+    /// Versioned schema string of the certificate artifact this checker replays.
+    fn schema(&self) -> &'static str;
+
+    /// Replay `certificate_bytes` and return the discharged obligation IDs.
+    ///
+    /// # Errors
+    ///
+    /// Any unbound, malformed, or refuted certificate returns an error reason.
+    fn verify(
+        &self,
+        task: &VerificationTask,
+        plugin_sha256: &str,
+        request_sha256: &str,
+        certificate_sha256: &str,
+        certificate_bytes: &[u8],
+    ) -> Result<BTreeSet<String>, String>;
+}
+
+/// Certify a subcommand plugin's `Safe` claim through a trusted-core
+/// [`SubcommandCertificateChecker`], issuing an unforgeable [`CoreCertificate`]
+/// only when the digest binds, replay succeeds, and every obligation of `task`
+/// is discharged.
+///
+/// Fail-closed: any empty obligation set, digest mismatch, replay refusal, or
+/// incomplete obligation coverage returns `PluginClaim::Failure` (`QP009` ->
+/// `Unknown`), never `Safe` and never `Pending`.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn certify_subcommand_claim(
+    plugin_id: &PluginId,
+    capability: VerifierCapability,
+    task: &VerificationTask,
+    plugin_sha256: &str,
+    request_sha256: &str,
+    certificate_sha256: &str,
+    certificate_bytes: &[u8],
+    checker: &dyn SubcommandCertificateChecker,
+) -> PluginClaim {
+    let fail = |reason: String| PluginClaim::Failure {
+        code: "QP009".into(),
+        reason,
+    };
+    if task.obligations.is_empty() {
+        return fail("subcommand verification task carries no obligations".into());
+    }
+    if sha256_hex(certificate_bytes) != certificate_sha256 {
+        return fail("certificate artifact bytes do not match the declared SHA-256".into());
+    }
+    let discharged = match checker.verify(
+        task,
+        plugin_sha256,
+        request_sha256,
+        certificate_sha256,
+        certificate_bytes,
+    ) {
+        Ok(discharged) => discharged,
+        Err(reason) => return fail(reason),
+    };
+    let expected: BTreeSet<String> = task
+        .obligations
+        .iter()
+        .map(|obligation| obligation.obligation_id.clone())
+        .collect();
+    if discharged != expected {
+        return fail(format!(
+            "certificate discharged {} obligation(s), expected exact cover of {}",
+            discharged.len(),
+            expected.len()
+        ));
+    }
+    let obligation_bounds: BTreeMap<_, _> = task
+        .obligations
+        .iter()
+        .map(|obligation| (obligation.obligation_id.clone(), obligation.bounds.clone()))
+        .collect();
+    PluginClaim::CertifiedSafe(Box::new(CoreCertificate {
+        plugin_id: plugin_id.clone(),
+        capability,
+        unit: task.unit.clone(),
+        evidence: ProposedEvidence {
+            evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            unit: task.unit.clone(),
+            capability,
+            claims: Vec::new(),
+            coverage: discharged,
+            assumptions_used: task.assumptions.clone(),
+            reproducibility: Reproducibility {
+                provider_version: checker.schema().to_owned(),
+                package_digest: plugin_sha256.to_owned(),
+                deterministic: true,
+            },
+        },
+        witness: None,
+        obligation_bounds,
+        task_digest: Some(request_sha256.to_owned()),
+        task: Some(task.clone()),
+    }))
 }

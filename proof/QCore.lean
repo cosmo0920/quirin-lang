@@ -579,6 +579,7 @@ import QCore.StorageDuration
 import QCore.StringConcat
 import QCore.StringSliceIo
 import QCore.SubObjectStore
+import QCore.SubcommandCertificateRoute
 import QCore.SubcommandPlugins
 import QCore.SummaryValidationPremises
 import QCore.SymbolicClassAdmission
