@@ -1,0 +1,27 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION",
+  "base": "53a2ad246",
+  "measured_tip": "53acd1a67",
+  "profiles": [],
+  "increment_paragraph": "INCREMENT",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "DOWNSTREAM-CONN-CALLBACK-EFFECTS",
+      "operation": "register",
+      "title": "Downstream connection release, resume and parent calls run plugin callbacks",
+      "text": "Card MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION left flb_downstream_conn_release, flb_downstream_conn_event_resume and flb_downstream_conn_event_call_parent undeclared at Fluent Bit 1a9b0d532 (src/flb_downstream.c:674-709, :994-1032, :967-992). flb_downstream_conn_release ends the caller's hold on the connection on both arms (resource_consumed(connection, nonnull) would state that), but its immediate arm runs the plugin-registered drop_notification_callback (src/flb_downstream.c:374-376; plugins/in_forward/fw_conn.c:309-328 frees the plugin wrapper fw_conn_del holds) and its thread-safe arm resumes the event coroutine; resume and call_parent run event and parent callbacks. A contract naming only the connection would hide effects on other caller identities. Discharge with a callback-effect premise (which callbacks a connection can carry and what each may release) or by declaring the plugin wrappers' drop callbacks, then declare the three functions.",
+      "source": "docs/reports/missing-contracts-27-downstream-tls-session/README.md",
+      "recorded_by": "MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION"
+    },
+    {
+      "id": "DOWNSTREAM-TLS-CONDITIONAL-MODES",
+      "operation": "register",
+      "title": "Downstream destroy, TLS session destroy and downstream connection get have conditional custody modes",
+      "text": "Card MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION left three Fluent Bit 1a9b0d532 functions undeclared because resource_contract_v1 cannot state their mode on every path: flb_downstream_destroy frees the stream only under base.dynamically_allocated (src/flb_downstream.c:668-670; every downstream in the tree comes from flb_downstream_create, which sets it, a whole-tree invariant no declaration states), flb_tls_session_destroy frees the session only when session->ptr is set and the backend destroy does not return -1 (src/tls/flb_tls.c:1345-1353), and flb_downstream_conn_get returns the same stream-retained dgram_connection on datagram transports but a fresh connection otherwise (src/flb_downstream.c:523-594). Discharge with a reviewed constructor-flag premise, a state-conditional release form, or a transport-indexed result mode.",
+      "source": "docs/reports/missing-contracts-27-downstream-tls-session/README.md",
+      "recorded_by": "MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION"
+    }
+  ]
+}

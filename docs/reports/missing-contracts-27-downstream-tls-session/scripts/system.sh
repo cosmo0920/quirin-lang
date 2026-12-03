@@ -3,10 +3,11 @@
 # --selection system-selection.json`, the eight-home link map, null and outer
 # projections on), as docs/reports/fb-retry-or6-element-identity/scripts/system.sh
 # runs it, with one change: the inputs are this host's 1a9b0d532 preparation
-# (private/fb-1a9b0d532, the contracts' pin revision) instead of 046accf6.
+# (private/fb-1a9b0d532, the contracts' pin revision) instead of 046accf6;
+# PREP=<preparation> selects another (the 046accf6 fallback run).
 TREE=$(cd "$1" && pwd)
 OUT=$2
-P=/home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532
+P=${PREP:-/home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532}
 ENV=/home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
