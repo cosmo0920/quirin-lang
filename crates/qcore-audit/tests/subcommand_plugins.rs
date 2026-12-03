@@ -650,12 +650,17 @@ fn audit_report(directory: &Path, status: &str) -> PathBuf {
     } else {
         Value::Null
     };
+    let body = json!({"units": [{"library": "l", "file": "unit.c", "status": status,
+                                 "reason": if status == "Unsafe" { "a leak" } else { "" },
+                                 "reason_code": reason_code}]})
+    .to_string();
+    std::fs::write(&path, &body).unwrap();
+    // Bind the report to a matching sibling invocation record
+    // (`W45-SUBCOMMAND-HOST-REPORT-TRUST`).
+    let invocation = path.with_extension("invocation.json");
     std::fs::write(
-        &path,
-        json!({"units": [{"library": "l", "file": "unit.c", "status": status,
-                          "reason": if status == "Unsafe" { "a leak" } else { "" },
-                          "reason_code": reason_code}]})
-        .to_string(),
+        &invocation,
+        json!({"report_sha256": qcore_schemas::sha256_hex(body.as_bytes())}).to_string(),
     )
     .unwrap();
     path

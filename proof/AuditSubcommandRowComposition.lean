@@ -1,0 +1,10 @@
+-- SPDX-License-Identifier: Apache-2.0
+import QCore.SubcommandRowComposition
+
+#print axioms QCore.SubcommandRowComposition.composeFunctionRow_monotone
+#print axioms QCore.SubcommandRowComposition.composeUnitRow_monotone
+#print axioms QCore.SubcommandRowComposition.matched_non_safe_claim_prevents_safe
+#print axioms QCore.SubcommandRowComposition.failed_run_prevents_safe_on_linked_function
+#print axioms QCore.SubcommandRowComposition.untrusted_host_report_prevents_safe_function
+#print axioms QCore.SubcommandRowComposition.unmatched_claims_leave_bound_function_unchanged
+#print axioms QCore.SubcommandRowComposition.certified_safe_preserves_safe

@@ -75,7 +75,7 @@
 //! The route writes no `.qo`; a `--qo` checkpoint is an input, verified whole
 //! and passed by content digest.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 #[cfg(unix)]
@@ -85,10 +85,17 @@ use std::process::ExitCode;
 #[cfg(unix)]
 use std::time::{Duration, Instant};
 
+use qcore_schemas::obligation::{
+    Obligation, ObligationProperty, ObligationScope, ObligationSubject, TaskBounds,
+    VerificationTask,
+};
+use qcore_schemas::plugin::{PluginId, TargetProfile, UnitIdentity, VerifierCapability};
 use qcore_schemas::reason::ReasonCategory;
 use qcore_schemas::sha256_hex;
 use qcore_schemas::verdict::{PendingReason, ReasonedVerdict};
-use qcore_verifier_host::{PluginClaim, PluginDiagnostic};
+use qcore_verifier_host::{
+    PluginClaim, PluginDiagnostic, SubcommandCertificateChecker, certify_subcommand_claim,
+};
 
 use crate::plugin_verdicts::{Answer, Contribution, Source, SourceKind, claim_kind, compose};
 use quirin_audit_plugin::{
@@ -446,6 +453,11 @@ pub struct Prepared {
     pub stderr_log: PathBuf,
     pub environment: Vec<(String, OsString)>,
     pub host: BTreeMap<String, ReasonedVerdict>,
+    /// Provenance trust verification of `--audit-report` (`W45-SUBCOMMAND-HOST-REPORT-TRUST`).
+    pub host_report_trust: Option<HostReportTrust>,
+    /// Parsed `--audit-report` JSON for function/unit row composition
+    /// (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+    pub host_report_document: Option<Value>,
     /// The most declared slot-wait time the wall-time quota excludes.
     pub slot_wait_limit_ms: u64,
     /// The overall wall bound: the run is stopped when it has lasted this
@@ -553,21 +565,9 @@ pub fn prepare(
         }
     };
 
-    let (host, audit_report) = match &options.audit_report {
-        None => (BTreeMap::new(), None),
-        Some(path) => {
-            let path = cwd.join(path);
-            let identity = identity_of(&path)?;
-            let document: Value = serde_json::from_slice(&read(&path)?)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            let host =
-                host_verdicts(&document).map_err(|error| format!("{}: {error}", path.display()))?;
-            (host, Some(identity))
-        }
-    };
-
     let mut identity = AuditIdentity::default();
     let mut checkpoints = Vec::new();
+    let mut verified_checkpoints: Vec<(String, AuditIdentity)> = Vec::new();
     for path in &options.checkpoints {
         let path = cwd.join(path);
         let mut reader = crate::checkpoint::CheckpointReader::open(&path)?;
@@ -582,22 +582,48 @@ pub fn prepare(
             refuted_table_sha256: Some(section.run.contracts.refuted_table_sha256.clone()),
         };
         if checkpoints.is_empty() {
-            identity = this;
+            identity = this.clone();
         } else if identity != this {
             return Err(format!(
                 "{} belongs to another run (revision, contract set or refutation table differs)",
                 path.display()
             ));
         }
+        let sha256 = reader.content_sha256()?;
+        verified_checkpoints.push((sha256.clone(), this));
         checkpoints.push(FileIdentity {
             path: path
                 .canonicalize()
                 .map_err(|error| error.to_string())?
                 .display()
                 .to_string(),
-            sha256: reader.content_sha256()?,
+            sha256,
         });
     }
+
+    let (host, audit_report, host_report_trust, host_report_document) = match &options.audit_report
+    {
+        None => (BTreeMap::new(), None, None, None),
+        Some(path) => {
+            let path = cwd.join(path);
+            let canonical = path
+                .canonicalize()
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+            let bytes = read(&canonical)?;
+            let file_identity = FileIdentity {
+                sha256: sha256_hex(&bytes),
+                path: canonical.display().to_string(),
+            };
+            let document: Value = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("{}: {error}", canonical.display()))?;
+            let parsed_host = host_verdicts(&document)
+                .map_err(|error| format!("{}: {error}", canonical.display()))?;
+            let trust =
+                verify_host_report_trust(&canonical, &bytes, &document, &verified_checkpoints);
+            let host = apply_host_report_trust(parsed_host, &trust);
+            (host, Some(file_identity), Some(trust), Some(document))
+        }
+    };
 
     let executable = executable
         .canonicalize()
@@ -643,6 +669,8 @@ pub fn prepare(
         stderr_log,
         environment,
         host,
+        host_report_trust,
+        host_report_document,
         slot_wait_limit_ms,
         wall_limit_ms,
     })
@@ -717,24 +745,381 @@ pub fn host_verdicts(report: &Value) -> Result<BTreeMap<String, ReasonedVerdict>
     Ok(host)
 }
 
+/// Provenance trust verdict for an `--audit-report` input
+/// (`W45-SUBCOMMAND-HOST-REPORT-TRUST`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum HostReportTrust {
+    /// Bound to a matching sibling `<report>.invocation.json` digest chain.
+    BoundByInvocation { invocation_sha256: String },
+    /// Bound to a cryptographically verified `.qo` checkpoint identity.
+    BoundByCheckpoint { checkpoint_sha256: String },
+    /// No verified provenance record binds this report.
+    Unbound { reason: String },
+    /// A provenance record exists, but its digest or identity disagrees with the report.
+    Tampered { reason: String },
+}
+
+impl HostReportTrust {
+    /// Whether the report is cryptographically bound to a trusted audit identity.
+    #[must_use]
+    pub fn is_bound(&self) -> bool {
+        matches!(
+            self,
+            Self::BoundByInvocation { .. } | Self::BoundByCheckpoint { .. }
+        )
+    }
+}
+
+/// Verify that `--audit-report` is bound to a verified audit identity
+/// (matching sibling `<report>.invocation.json` digest chain or a verified `.qo`
+/// checkpoint identity). Unbound or tampered reports fail closed.
+#[must_use]
+pub fn verify_host_report_trust(
+    report_path: &Path,
+    report_bytes: &[u8],
+    document: &Value,
+    verified_checkpoints: &[(String, AuditIdentity)],
+) -> HostReportTrust {
+    let actual_sha256 = sha256_hex(report_bytes);
+    let invocation_path = report_path.with_extension("invocation.json");
+    if invocation_path.exists() {
+        let Ok(inv_bytes) = fs::read(&invocation_path) else {
+            return HostReportTrust::Tampered {
+                reason: format!(
+                    "unreadable sibling invocation record {}",
+                    invocation_path.display()
+                ),
+            };
+        };
+        let Ok(inv_json) = serde_json::from_slice::<Value>(&inv_bytes) else {
+            return HostReportTrust::Tampered {
+                reason: format!(
+                    "malformed sibling invocation record {}",
+                    invocation_path.display()
+                ),
+            };
+        };
+        if let Some(recorded) = inv_json
+            .get("report_sha256")
+            .and_then(Value::as_str)
+            .or_else(|| inv_json.get("output_report_sha256").and_then(Value::as_str))
+        {
+            if recorded == actual_sha256 {
+                return HostReportTrust::BoundByInvocation {
+                    invocation_sha256: sha256_hex(&inv_bytes),
+                };
+            }
+            return HostReportTrust::Tampered {
+                reason: format!(
+                    "report SHA-256 {actual_sha256} does not match sibling invocation record {recorded}"
+                ),
+            };
+        }
+        return HostReportTrust::Unbound {
+            reason: format!(
+                "sibling invocation record {} carries no `report_sha256` binding",
+                invocation_path.display()
+            ),
+        };
+    }
+
+    if !verified_checkpoints.is_empty() {
+        let report_rev = document.get("source_revision").and_then(Value::as_str);
+        for (ckpt_sha, ckpt_id) in verified_checkpoints {
+            if let (Some(rep_rev), Some(expected_rev)) = (report_rev, ckpt_id.revision.as_deref()) {
+                if rep_rev == expected_rev {
+                    return HostReportTrust::BoundByCheckpoint {
+                        checkpoint_sha256: ckpt_sha.clone(),
+                    };
+                }
+                return HostReportTrust::Tampered {
+                    reason: format!(
+                        "report source_revision `{rep_rev}` disagrees with verified checkpoint `{expected_rev}`"
+                    ),
+                };
+            }
+        }
+    }
+
+    HostReportTrust::Unbound {
+        reason: "no matching sibling `<report>.invocation.json` digest chain or verified `.qo` checkpoint binds this `--audit-report`".into(),
+    }
+}
+
+/// Apply [`HostReportTrust`] to parsed host verdicts: a bound report keeps its
+/// verdicts; an unbound or tampered report joins every host row with `Unknown`
+/// (`host-report-unbound` / `host-report-tampered`) so no forged `Safe` can stand.
+#[must_use]
+pub fn apply_host_report_trust(
+    host: BTreeMap<String, ReasonedVerdict>,
+    trust: &HostReportTrust,
+) -> BTreeMap<String, ReasonedVerdict> {
+    let downgrade = match trust {
+        HostReportTrust::BoundByInvocation { .. } | HostReportTrust::BoundByCheckpoint { .. } => {
+            return host;
+        }
+        HostReportTrust::Unbound { reason } => ReasonedVerdict::unknown(
+            ReasonCategory::ProviderFailure,
+            format!("host-report-unbound: {reason}"),
+        )
+        .expect("provider failure is an analyser category"),
+        HostReportTrust::Tampered { reason } => ReasonedVerdict::unknown(
+            ReasonCategory::ProviderFailure,
+            format!("host-report-tampered: {reason}"),
+        )
+        .expect("provider failure is an analyser category"),
+    };
+    host.into_iter()
+        .map(|(file, verdict)| (file, verdict.join(downgrade.clone())))
+        .collect()
+}
+
+/// Versioned trusted-core certificate checker for subcommand check records
+/// (`W45-SUBCOMMAND-CERTIFICATE-ROUTE`, schema `quirin-subcommand-check-record/1`).
+pub struct QuirinCheckRecordChecker;
+
+impl QuirinCheckRecordChecker {
+    pub const SCHEMA: &'static str = "quirin-subcommand-check-record/1";
+}
+
+impl SubcommandCertificateChecker for QuirinCheckRecordChecker {
+    fn schema(&self) -> &'static str {
+        Self::SCHEMA
+    }
+
+    fn verify(
+        &self,
+        task: &VerificationTask,
+        plugin_sha256: &str,
+        request_sha256: &str,
+        _certificate_sha256: &str,
+        certificate_bytes: &[u8],
+    ) -> Result<BTreeSet<String>, String> {
+        let doc: Value = serde_json::from_slice(certificate_bytes)
+            .map_err(|error| format!("malformed certificate JSON: {error}"))?;
+        let schema = doc
+            .get("schema")
+            .and_then(Value::as_str)
+            .ok_or("certificate missing `schema`")?;
+        if schema != Self::SCHEMA {
+            return Err(format!("unexpected certificate schema `{schema}`"));
+        }
+        let rec_plugin = doc
+            .get("plugin_sha256")
+            .and_then(Value::as_str)
+            .ok_or("certificate missing `plugin_sha256`")?;
+        if rec_plugin != plugin_sha256 {
+            return Err("certificate `plugin_sha256` does not bind to executed plugin".into());
+        }
+        let rec_request = doc
+            .get("request_sha256")
+            .and_then(Value::as_str)
+            .ok_or("certificate missing `request_sha256`")?;
+        if rec_request != request_sha256 {
+            return Err("certificate `request_sha256` does not bind to this request".into());
+        }
+        let rec_artifact = doc
+            .get("artifact")
+            .and_then(Value::as_str)
+            .ok_or("certificate missing `artifact`")?;
+        if rec_artifact != task.unit.translation_unit {
+            return Err(format!(
+                "certificate artifact `{rec_artifact}` does not match claim `{}`",
+                task.unit.translation_unit
+            ));
+        }
+        let status = doc
+            .get("status")
+            .and_then(Value::as_str)
+            .ok_or("certificate missing `status`")?;
+        if status != "Safe" {
+            return Err(format!("certificate status `{status}` is not `Safe`"));
+        }
+        let obligations = doc
+            .get("obligations_discharged")
+            .and_then(Value::as_array)
+            .ok_or("certificate missing `obligations_discharged` array")?;
+        let mut discharged = BTreeSet::new();
+        for item in obligations {
+            let id = item
+                .as_str()
+                .ok_or("certificate `obligations_discharged` entry must be a string")?;
+            discharged.insert(id.to_owned());
+        }
+        Ok(discharged)
+    }
+}
+
+/// Derive a core [`VerificationTask`] from a subcommand claim tuple.
+#[must_use]
+pub fn task_for_subcommand_claim(
+    claim: &VerdictClaim,
+    plugin_sha256: &str,
+    request_sha256: &str,
+) -> VerificationTask {
+    let unit = UnitIdentity {
+        translation_unit: claim.artifact.clone(),
+        source_digest: request_sha256.to_owned(),
+        build_digest: plugin_sha256.to_owned(),
+    };
+    let target = TargetProfile {
+        library: claim.property.clone(),
+        revision: "subcommand".into(),
+        profile: claim.scope.clone(),
+        dialect: "c11".into(),
+        platform: std::env::consts::OS.into(),
+        backend: "subcommand-plugin".into(),
+    };
+    let obligation_id = format!("{}::{}", claim.artifact, claim.property);
+    VerificationTask {
+        task_version: 1,
+        unit,
+        target,
+        semantic_profile: claim.property.clone(),
+        contract_sources: BTreeMap::new(),
+        bounds: TaskBounds::single_path(),
+        assumptions: BTreeMap::new(),
+        evidence_version: 2,
+        obligations: vec![Obligation {
+            obligation_id,
+            capability: VerifierCapability::ResourceContracts,
+            property: ObligationProperty::CustodyDischarged,
+            subject: ObligationSubject::Unit,
+            scope: ObligationScope::WholeUnit,
+            bounds: TaskBounds::single_path(),
+            assumptions: BTreeMap::new(),
+            evidence_version: 2,
+        }],
+        derivation_incomplete: Vec::new(),
+    }
+}
+
 /// A claim, classified as the firewall classifies a checker plugin's answer.
-/// The command line has no trusted checker for a subcommand plugin's
-/// certificate or witness, so no claim is certified or validated here.
+/// Delegates to [`classify_claim_with_checkers`] with no registered checkers.
 #[must_use]
 pub fn classify_claim(claim: &VerdictClaim) -> PluginClaim {
+    classify_claim_with_checkers(claim, &[], "subcommand", "", "", &[])
+}
+
+/// Classify a subcommand claim using trusted-core [`SubcommandCertificateChecker`]s
+/// (`W45-SUBCOMMAND-CERTIFICATE-ROUTE`).
+///
+/// - `Safe` with no certificates -> `UncertifiedSafe (QP008)` -> `Pending`.
+/// - `Safe` with certificates whose schema matches no registered checker -> `UncertifiedSafe (QP016)` -> `Pending`.
+/// - `Safe` with a certificate missing from verified artifacts, unreadable, unbound, or refuted -> `Failure (QP009)` -> `Unknown`.
+/// - `Safe` with a certificate replayed by a matching trusted-core checker -> `CertifiedSafe(CoreCertificate)` -> `Safe`.
+#[must_use]
+pub fn classify_claim_with_checkers(
+    claim: &VerdictClaim,
+    artifacts: &[VerifiedArtifact],
+    plugin_name: &str,
+    plugin_sha256: &str,
+    request_sha256: &str,
+    checkers: &[&dyn SubcommandCertificateChecker],
+) -> PluginClaim {
     match claim.verdict {
         ProposedVerdict::Safe if claim.certificates.is_empty() => PluginClaim::UncertifiedSafe {
             code: "QP008".into(),
             reason: "the claim offers no certificate".into(),
         },
-        ProposedVerdict::Safe => PluginClaim::UncertifiedSafe {
-            code: "QP016".into(),
-            reason: format!(
-                "the claim offers {} certificate reference(s), and no trusted-core checker \
-                 accepts a subcommand plugin's certificate",
-                claim.certificates.len()
-            ),
-        },
+        ProposedVerdict::Safe => {
+            if checkers.is_empty() {
+                return PluginClaim::UncertifiedSafe {
+                    code: "QP016".into(),
+                    reason: format!(
+                        "the claim offers {} certificate reference(s), and no trusted-core checker \
+                         accepts a subcommand plugin's certificate",
+                        claim.certificates.len()
+                    ),
+                };
+            }
+            let task = task_for_subcommand_claim(claim, plugin_sha256, request_sha256);
+            let sanitized_name: String = plugin_name
+                .chars()
+                .map(|ch| {
+                    if ch.is_ascii_alphanumeric() {
+                        ch.to_ascii_lowercase()
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            let plugin_id = PluginId::new(format!("quirin.subcommand.{sanitized_name}"))
+                .unwrap_or_else(|_| {
+                    PluginId::new("quirin.subcommand.plugin").expect("static plugin id")
+                });
+            let mut saw_unrecognized_schema = false;
+            for cert_ref in &claim.certificates {
+                let kind_checker = checkers
+                    .iter()
+                    .find(|checker| checker.schema() == cert_ref.kind);
+                let Some(artifact) = artifacts.iter().find(|artifact| {
+                    (artifact.path == cert_ref.path || artifact.relative == cert_ref.path)
+                        && artifact.sha256 == cert_ref.sha256
+                }) else {
+                    if kind_checker.is_some() {
+                        return PluginClaim::Failure {
+                            code: "QP009".into(),
+                            reason: format!(
+                                "referenced certificate `{}` (sha256 `{}`) is not a verified output artifact",
+                                cert_ref.path, cert_ref.sha256
+                            ),
+                        };
+                    }
+                    saw_unrecognized_schema = true;
+                    continue;
+                };
+                let bytes = match fs::read(&artifact.path) {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        return PluginClaim::Failure {
+                            code: "QP009".into(),
+                            reason: format!(
+                                "referenced certificate `{}` could not be read: {error}",
+                                artifact.path
+                            ),
+                        };
+                    }
+                };
+                let schema = serde_json::from_slice::<Value>(&bytes)
+                    .ok()
+                    .and_then(|doc| doc.get("schema").and_then(Value::as_str).map(str::to_owned));
+                let checker = schema
+                    .as_deref()
+                    .and_then(|schema| checkers.iter().find(|checker| checker.schema() == schema))
+                    .or(kind_checker);
+                let Some(checker) = checker else {
+                    saw_unrecognized_schema = true;
+                    continue;
+                };
+                return certify_subcommand_claim(
+                    &plugin_id,
+                    VerifierCapability::ResourceContracts,
+                    &task,
+                    plugin_sha256,
+                    request_sha256,
+                    &artifact.sha256,
+                    &bytes,
+                    *checker,
+                );
+            }
+            if saw_unrecognized_schema {
+                PluginClaim::UncertifiedSafe {
+                    code: "QP016".into(),
+                    reason: format!(
+                        "the claim offers {} certificate reference(s), and no trusted-core checker \
+                         matches their schema",
+                        claim.certificates.len()
+                    ),
+                }
+            } else {
+                PluginClaim::UncertifiedSafe {
+                    code: "QP008".into(),
+                    reason: "the claim offers no certificate".into(),
+                }
+            }
+        }
         ProposedVerdict::Unsafe => PluginClaim::UnvalidatedUnsafe {
             code: "QP010".into(),
             reason: "unverified provider allegation: no trusted-core counterexample checker \
@@ -814,6 +1199,219 @@ pub fn compose_rows(
     let aggregate = ReasonedVerdict::fold(rows.values().map(|records| compose(records)))
         .join(run.verdict.clone());
     (rows, Some(aggregate))
+}
+
+/// Extract the bound C callee symbol from a subcommand claim's `artifact`
+/// identifier (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+///
+/// Supports `openssl@3.0.15::SSL_CTX_new` (`::`-delimited), `libcurl:curl_easy_init`
+/// (`:`-delimited), and bare symbol names (`SSL_CTX_new`).
+#[must_use]
+pub fn claim_callee_symbol(artifact: &str) -> &str {
+    if let Some((_, symbol)) = artifact.rsplit_once("::") {
+        symbol
+    } else if let Some((_, symbol)) = artifact.rsplit_once(':') {
+        symbol
+    } else {
+        artifact
+    }
+}
+
+/// A classified subcommand claim bound to a C callee symbol for composing into
+/// audit report function and unit rows (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+#[derive(Clone, Debug)]
+pub struct BoundSubcommandClaim {
+    pub artifact: String,
+    pub property: String,
+    pub contribution: Contribution,
+}
+
+/// Compose subcommand plugin claims into an `--audit-report`'s function and
+/// unit rows keyed by applied contracts (`contract_dependencies.declarations`),
+/// preserving every record per contract specification §C11.3
+/// (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+///
+/// - Monotonic join (`Safe < Pending < Unknown < Unsafe`): never lowers a host
+///   function or unit verdict.
+/// - Preserves `host_status` on linked functions and `host_verdict` on linked
+///   or trust-downgraded units, appending full C11.3 entries to `plugin_links`.
+/// - When `host_trust` is `Unbound` or `Tampered`, joins every unit and
+///   function status with `Unknown` before returning.
+#[must_use]
+pub fn compose_audit_report_rows(
+    audit_report: &Value,
+    host_trust: Option<&HostReportTrust>,
+    plugin_label: &str,
+    run: &Contribution,
+    claims: &[BoundSubcommandClaim],
+) -> Value {
+    use qcore_schemas::verdict::Verdict;
+
+    let mut by_symbol: BTreeMap<&str, Vec<&BoundSubcommandClaim>> = BTreeMap::new();
+    for claim in claims {
+        let symbol = claim_callee_symbol(&claim.artifact);
+        if !symbol.is_empty() {
+            by_symbol.entry(symbol).or_default().push(claim);
+        }
+    }
+
+    let trust_downgrade = match host_trust {
+        Some(HostReportTrust::Unbound { reason }) => Some(format!("host-report-unbound: {reason}")),
+        Some(HostReportTrust::Tampered { reason }) => {
+            Some(format!("host-report-tampered: {reason}"))
+        }
+        _ => None,
+    };
+
+    let run_verdict = run.verdict.verdict();
+    let mut composed_units = Vec::new();
+    let mut composed_unit_count = 0usize;
+    let mut composed_function_count = 0usize;
+    let mut counts = BTreeMap::<&'static str, u64>::new();
+    for verdict in Verdict::ALL {
+        counts.insert(verdict.as_str(), 0);
+    }
+
+    for unit in audit_report["units"].as_array().into_iter().flatten() {
+        let mut row = unit.clone();
+        let Some(unit_verdict) = row["status"]
+            .as_str()
+            .and_then(|status| status.parse::<Verdict>().ok())
+        else {
+            composed_units.push(row);
+            continue;
+        };
+        let mut joined_unit = unit_verdict;
+        let mut unit_linked = false;
+        let mut link_reasons: Vec<(Verdict, String, Option<String>)> = Vec::new();
+
+        if let Some(reason) = &trust_downgrade {
+            if row.get("host_verdict").is_none() {
+                row["host_verdict"] = json!({
+                    "status": unit_verdict.as_str(),
+                    "reason": row["reason"].clone(),
+                    "reason_code": row["reason_code"].clone(),
+                });
+            }
+            joined_unit = joined_unit.join(Verdict::Unknown);
+            link_reasons.push((
+                Verdict::Unknown,
+                reason.clone(),
+                Some("provider-failure".into()),
+            ));
+        }
+
+        for function_row in row["functions"].as_array_mut().into_iter().flatten() {
+            let Some(own) = function_row["status"]
+                .as_str()
+                .and_then(|status| status.parse::<Verdict>().ok())
+            else {
+                continue;
+            };
+            let mut folded = own;
+            if trust_downgrade.is_some() {
+                if function_row.get("host_status").is_none() {
+                    function_row["host_status"] = json!(own.as_str());
+                }
+                folded = folded.join(Verdict::Unknown);
+            }
+            let declarations: BTreeSet<String> =
+                function_row["contract_dependencies"]["declarations"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
+            let matched: Vec<(&str, &BoundSubcommandClaim)> = declarations
+                .iter()
+                .filter_map(|callee| {
+                    by_symbol
+                        .get(callee.as_str())
+                        .map(|entries| (callee.as_str(), entries))
+                })
+                .flat_map(|(callee, entries)| entries.iter().map(move |entry| (callee, *entry)))
+                .collect();
+            if !matched.is_empty() {
+                unit_linked = true;
+                composed_function_count += 1;
+                if function_row.get("host_status").is_none() {
+                    function_row["host_status"] = json!(own.as_str());
+                }
+                folded = folded.join(run_verdict);
+                let mut entries = function_row["plugin_links"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                for (callee, bound) in &matched {
+                    let claim_verdict = bound.contribution.verdict.verdict();
+                    folded = folded.join(claim_verdict);
+                    entries.push(json!({
+                        "callee": callee,
+                        "plugin": plugin_label,
+                        "artifact": bound.artifact,
+                        "property": bound.property,
+                        "verdict": claim_verdict.as_str(),
+                        "reasons": bound.contribution.verdict.reasons(),
+                        "answer": bound.contribution.answer,
+                    }));
+                    if let Some(reason) = bound.contribution.verdict.reasons().first() {
+                        link_reasons.push((
+                            claim_verdict,
+                            reason.detail.clone(),
+                            Some(reason.code.clone()),
+                        ));
+                    }
+                }
+                if !run_verdict.is_safe()
+                    && let Some(reason) = run.verdict.reasons().first()
+                {
+                    link_reasons.push((
+                        run_verdict,
+                        reason.detail.clone(),
+                        Some(reason.code.clone()),
+                    ));
+                }
+                function_row["plugin_links"] = entries.into();
+            }
+            if folded != own {
+                function_row["status"] = json!(folded.as_str());
+            }
+            joined_unit = joined_unit.join(folded);
+        }
+
+        if unit_linked {
+            composed_unit_count += 1;
+            if row.get("host_verdict").is_none() {
+                row["host_verdict"] = json!({
+                    "status": unit_verdict.as_str(),
+                    "reason": row["reason"].clone(),
+                    "reason_code": row["reason_code"].clone(),
+                });
+            }
+        }
+        if joined_unit != unit_verdict {
+            row["status"] = json!(joined_unit.as_str());
+            if let Some((_, detail, code)) = link_reasons
+                .iter()
+                .find(|(verdict, _, _)| *verdict == joined_unit)
+            {
+                row["reason"] = json!(detail);
+                row["reason_code"] =
+                    crate::report::reason_code_value(code.as_deref().and_then(|c| c.parse().ok()));
+            }
+        }
+        *counts.entry(joined_unit.as_str()).or_default() += 1;
+        composed_units.push(row);
+    }
+
+    json!({
+        "schema_version": 1,
+        "composed_units": composed_unit_count,
+        "composed_functions": composed_function_count,
+        "counts": counts,
+        "units": composed_units,
+    })
 }
 
 /// Why a supervised run stopped short.
@@ -1262,10 +1860,20 @@ pub fn execute(
         answer: None,
         verdict: run_verdict,
     };
+    let request_sha256 = sha256_hex(&request_bytes);
+    let cert_checkers: [&dyn SubcommandCertificateChecker; 1] = [&QuirinCheckRecordChecker];
     let mut claim_rows = Vec::new();
     let mut joined_claims = Vec::new();
+    let mut bound_claims = Vec::new();
     for claim in response.iter().flat_map(|response| &response.claims) {
-        let classified = classify_claim(claim);
+        let classified = classify_claim_with_checkers(
+            claim,
+            &artifacts,
+            &prepared.name,
+            &prepared.executable_sha256,
+            &request_sha256,
+            &cert_checkers,
+        );
         let verdict = classified.verdict(&label);
         claim_rows.push(json!({
             "claim": claim,
@@ -1286,16 +1894,28 @@ pub fn execute(
                 ProposedVerdict::Unsafe => "Unsafe",
                 ProposedVerdict::Unknown => "Unknown",
             };
-            joined_claims.push((
-                claim.artifact.clone(),
-                Contribution {
-                    source: Source::new(SourceKind::Plugin, label.clone()),
-                    answer: Some(Answer::of_claim(proposed, &claim.reason, &classified)),
-                    verdict,
-                },
-            ));
+            let contribution = Contribution {
+                source: Source::new(SourceKind::Plugin, label.clone()),
+                answer: Some(Answer::of_claim(proposed, &claim.reason, &classified)),
+                verdict,
+            };
+            bound_claims.push(BoundSubcommandClaim {
+                artifact: claim.artifact.clone(),
+                property: claim.property.clone(),
+                contribution: contribution.clone(),
+            });
+            joined_claims.push((claim.artifact.clone(), contribution));
         }
     }
+    let composed_audit_rows = prepared.host_report_document.as_ref().map(|document| {
+        compose_audit_report_rows(
+            document,
+            prepared.host_report_trust.as_ref(),
+            &label,
+            &run,
+            &bound_claims,
+        )
+    });
     let (rows, aggregate) = compose_rows(&prepared.host, &run, &joined_claims);
     let run = run.verdict;
     let rows = rows
@@ -1340,16 +1960,19 @@ pub fn execute(
         "protocol_version": PROTOCOL_VERSION,
         "response_protocol_version": protocol_version,
         "request": prepared.request,
+        "host_report_trust": prepared.host_report_trust,
         "run": run_record,
         "artifacts": artifacts,
         "diagnostics": response.as_ref().map(|response| response.diagnostics.clone()),
         "claims": claim_rows,
         "rows": rows,
+        "composed_audit_rows": composed_audit_rows,
         "verdict": aggregate.as_ref().map(ReasonedVerdict::verdict),
         "reasons": aggregate.as_ref().map(ReasonedVerdict::reasons),
     });
     let mut bytes = serde_json::to_vec_pretty(&report).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
+    let report_sha256 = sha256_hex(&bytes);
     fs::write(&prepared.report, bytes)
         .map_err(|error| format!("{}: {error}", prepared.report.display()))?;
     let invocation = json!({
@@ -1377,7 +2000,9 @@ pub fn execute(
         "wall_limit_ms": prepared.wall_limit_ms,
         "output": prepared.request.output,
         "stderr_log": prepared.stderr_log.display().to_string(),
-        "request_sha256": sha256_hex(&request_bytes),
+        "request_sha256": request_sha256,
+        "report_sha256": report_sha256,
+        "host_report_trust": prepared.host_report_trust,
         "outcome": if completed { "completed" } else { "failed" },
         "verdict": aggregate.as_ref().map(ReasonedVerdict::verdict),
     });
@@ -1585,5 +2210,377 @@ mod tests {
         assert_eq!(host["f.c"].verdict(), Verdict::Unknown);
         assert!(host_verdicts(&json!({"units": [{"file": "x", "status": "Maybe"}]})).is_err());
         assert!(host_verdicts(&json!({})).is_err());
+    }
+
+    #[test]
+    fn host_report_trust_distinguishes_bound_unbound_and_tampered() {
+        use qcore_schemas::verdict::Verdict;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!("qcore-host-report-trust-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let report_path = dir.join("audit.json");
+        let body = json!({"units": [{"file": "a.c", "status": "Safe"}]}).to_string();
+        fs::write(&report_path, &body).unwrap();
+        let bytes = body.as_bytes();
+        let doc: Value = serde_json::from_slice(bytes).unwrap();
+        let base_host = host_verdicts(&doc).unwrap();
+        assert_eq!(base_host["a.c"].verdict(), Verdict::Safe);
+
+        // 1. Unbound (no sibling invocation.json, no checkpoint) -> Unknown.
+        let unbound = verify_host_report_trust(&report_path, bytes, &doc, &[]);
+        assert!(matches!(unbound, HostReportTrust::Unbound { .. }));
+        let downgraded = apply_host_report_trust(base_host.clone(), &unbound);
+        assert_eq!(downgraded["a.c"].verdict(), Verdict::Unknown);
+
+        // 2. Bound by matching sibling invocation.json -> Safe preserved.
+        let inv_path = report_path.with_extension("invocation.json");
+        fs::write(
+            &inv_path,
+            json!({"report_sha256": sha256_hex(bytes)}).to_string(),
+        )
+        .unwrap();
+        let bound = verify_host_report_trust(&report_path, bytes, &doc, &[]);
+        assert!(matches!(bound, HostReportTrust::BoundByInvocation { .. }));
+        let preserved = apply_host_report_trust(base_host.clone(), &bound);
+        assert_eq!(preserved["a.c"].verdict(), Verdict::Safe);
+
+        // 3. Tampered (invocation.json digest disagrees) -> Unknown.
+        fs::write(
+            &inv_path,
+            json!({"report_sha256": "0".repeat(64)}).to_string(),
+        )
+        .unwrap();
+        let tampered = verify_host_report_trust(&report_path, bytes, &doc, &[]);
+        assert!(matches!(tampered, HostReportTrust::Tampered { .. }));
+        let rejected = apply_host_report_trust(base_host, &tampered);
+        assert_eq!(rejected["a.c"].verdict(), Verdict::Unknown);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn subcommand_certificate_route_certifies_bound_and_rejects_unbound_or_refuted() {
+        use qcore_schemas::verdict::Verdict;
+        use quirin_audit_plugin::CertificateReference;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp")
+            .join(format!(
+                "qcore-subcommand-cert-route-{}",
+                std::process::id()
+            ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let plugin_sha = "a".repeat(64);
+        let request_sha = "b".repeat(64);
+        let checkers: [&dyn SubcommandCertificateChecker; 1] = [&QuirinCheckRecordChecker];
+
+        let write_cert = |name: &str, payload: Value| -> (VerdictClaim, Vec<VerifiedArtifact>) {
+            let path = dir.join(name);
+            let bytes = serde_json::to_vec(&payload).unwrap();
+            let sha = sha256_hex(&bytes);
+            fs::write(&path, &bytes).unwrap();
+            let path_str = path.display().to_string();
+            let c = VerdictClaim {
+                artifact: "unit.c".into(),
+                property: "custody".into(),
+                semantic_profile: "c11-custody".into(),
+                scope: "unit".into(),
+                bounds: "single-path".into(),
+                assumptions: BTreeMap::new(),
+                evidence_version: 2,
+                verdict: ProposedVerdict::Safe,
+                reason: "checked".into(),
+                certificates: vec![CertificateReference {
+                    kind: "check-record".into(),
+                    path: name.to_owned(),
+                    sha256: sha.clone(),
+                }],
+            };
+            let artifacts = vec![VerifiedArtifact {
+                path: path_str,
+                relative: name.to_owned(),
+                sha256: sha,
+                bytes: bytes.len() as u64,
+                kind: "check-record".into(),
+            }];
+            (c, artifacts)
+        };
+
+        // 1. Valid, bound certificate -> CertifiedSafe -> Safe.
+        let (c, artifacts) = write_cert(
+            "valid.json",
+            json!({
+                "schema": QuirinCheckRecordChecker::SCHEMA,
+                "plugin_sha256": plugin_sha,
+                "request_sha256": request_sha,
+                "artifact": "unit.c",
+                "status": "Safe",
+                "obligations_discharged": ["unit.c::custody"],
+            }),
+        );
+        let classified = classify_claim_with_checkers(
+            &c,
+            &artifacts,
+            "demo",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert!(matches!(classified, PluginClaim::CertifiedSafe(_)));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Safe);
+
+        // 2. Unbound plugin SHA-256 -> Failure (QP009) -> Unknown.
+        let (c, artifacts) = write_cert(
+            "wrong-plugin.json",
+            json!({
+                "schema": QuirinCheckRecordChecker::SCHEMA,
+                "plugin_sha256": "c".repeat(64),
+                "request_sha256": request_sha,
+                "artifact": "unit.c",
+                "status": "Safe",
+                "obligations_discharged": ["unit.c::custody"],
+            }),
+        );
+        let classified = classify_claim_with_checkers(
+            &c,
+            &artifacts,
+            "demo",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP009"));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Unknown);
+
+        // 3. Refuted (incomplete obligations) -> Failure (QP009) -> Unknown.
+        let (c, artifacts) = write_cert(
+            "incomplete.json",
+            json!({
+                "schema": QuirinCheckRecordChecker::SCHEMA,
+                "plugin_sha256": plugin_sha,
+                "request_sha256": request_sha,
+                "artifact": "unit.c",
+                "status": "Safe",
+                "obligations_discharged": [],
+            }),
+        );
+        let classified = classify_claim_with_checkers(
+            &c,
+            &artifacts,
+            "demo",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP009"));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Unknown);
+
+        // 4. Unrecognized schema -> UncertifiedSafe (QP016) -> Pending.
+        let (c, artifacts) = write_cert(
+            "other-schema.json",
+            json!({
+                "schema": "other-plugin-record/1",
+                "status": "Safe",
+            }),
+        );
+        let classified = classify_claim_with_checkers(
+            &c,
+            &artifacts,
+            "demo",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP016"));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Pending);
+
+        // 5. Missing artifact for a known checker kind -> Failure (QP009) -> Unknown.
+        let missing_known = VerdictClaim {
+            certificates: vec![CertificateReference {
+                kind: QuirinCheckRecordChecker::SCHEMA.into(),
+                path: "missing.json".into(),
+                sha256: "0".repeat(64),
+            }],
+            ..c.clone()
+        };
+        let classified = classify_claim_with_checkers(
+            &missing_known,
+            &[],
+            "demo",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP009"));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Unknown);
+
+        // 6. Missing artifact for an unknown certificate kind -> UncertifiedSafe (QP016) -> Pending.
+        let missing_unknown = VerdictClaim {
+            certificates: vec![CertificateReference {
+                kind: "witness".into(),
+                path: "w".into(),
+                sha256: "0".repeat(64),
+            }],
+            ..c
+        };
+        let classified = classify_claim_with_checkers(
+            &missing_unknown,
+            &[],
+            "demo",
+            &plugin_sha,
+            &request_sha,
+            &checkers,
+        );
+        assert_eq!(classified.code(), Some("QP016"));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Pending);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn compose_audit_report_rows_joins_by_applied_contract_and_preserves_records() {
+        use qcore_schemas::verdict::PendingReason;
+        assert_eq!(
+            claim_callee_symbol("openssl@3.0.15::SSL_CTX_new"),
+            "SSL_CTX_new"
+        );
+        assert_eq!(
+            claim_callee_symbol("libcurl:curl_easy_init"),
+            "curl_easy_init"
+        );
+        assert_eq!(claim_callee_symbol("bare_fn"), "bare_fn");
+
+        let report = json!({
+            "units": [
+                {
+                    "file": "tls.c",
+                    "status": "Safe",
+                    "reason": "",
+                    "reason_code": null,
+                    "functions": [
+                        {
+                            "name": "init_tls",
+                            "status": "Safe",
+                            "contract_dependencies": { "declarations": ["SSL_CTX_new"] }
+                        },
+                        {
+                            "name": "helper_only",
+                            "status": "Safe",
+                            "contract_dependencies": { "declarations": ["unrelated_fn"] }
+                        }
+                    ]
+                },
+                {
+                    "file": "http.c",
+                    "status": "Safe",
+                    "reason": "",
+                    "reason_code": null,
+                    "functions": [
+                        {
+                            "name": "fetch_http",
+                            "status": "Safe",
+                            "contract_dependencies": { "declarations": ["curl_easy_init"] }
+                        }
+                    ]
+                },
+                {
+                    "file": "bug.c",
+                    "status": "Unsafe",
+                    "reason": "a leak",
+                    "reason_code": "residual-custody",
+                    "functions": [
+                        {
+                            "name": "leaky_tls",
+                            "status": "Unsafe",
+                            "contract_dependencies": { "declarations": ["SSL_CTX_new"] }
+                        }
+                    ]
+                }
+            ]
+        });
+        let run_safe = Contribution {
+            source: Source::new(SourceKind::Run, "quirin-audit-demo@1"),
+            answer: None,
+            verdict: ReasonedVerdict::safe(),
+        };
+        let claims = vec![
+            BoundSubcommandClaim {
+                artifact: "openssl@3.0.15::SSL_CTX_new".into(),
+                property: "openssl-contract/constructor".into(),
+                contribution: Contribution {
+                    source: Source::new(SourceKind::Plugin, "quirin-audit-demo@1"),
+                    answer: None,
+                    verdict: ReasonedVerdict::safe(),
+                },
+            },
+            BoundSubcommandClaim {
+                artifact: "libcurl:curl_easy_init".into(),
+                property: "libcurl-contract".into(),
+                contribution: Contribution {
+                    source: Source::new(SourceKind::Plugin, "quirin-audit-demo@1"),
+                    answer: None,
+                    verdict: ReasonedVerdict::pending(
+                        PendingReason::PluginClaimUncertified,
+                        "uncertified libcurl claim",
+                    ),
+                },
+            },
+        ];
+        let bound_trust = HostReportTrust::BoundByInvocation {
+            invocation_sha256: "a".repeat(64),
+        };
+        let composed = compose_audit_report_rows(
+            &report,
+            Some(&bound_trust),
+            "quirin-audit-demo@1",
+            &run_safe,
+            &claims,
+        );
+        assert_eq!(composed["composed_units"], 3);
+        assert_eq!(composed["composed_functions"], 3);
+        assert_eq!(composed["counts"]["Safe"], 1);
+        assert_eq!(composed["counts"]["Pending"], 1);
+        assert_eq!(composed["counts"]["Unsafe"], 1);
+
+        // tls.c: certified Safe keeps Safe, records host_status + plugin_links; helper_only untouched.
+        let tls = &composed["units"][0];
+        assert_eq!(tls["status"], "Safe");
+        assert_eq!(tls["functions"][0]["status"], "Safe");
+        assert_eq!(tls["functions"][0]["host_status"], "Safe");
+        assert_eq!(
+            tls["functions"][0]["plugin_links"][0]["callee"],
+            "SSL_CTX_new"
+        );
+        assert!(tls["functions"][1].get("plugin_links").is_none());
+
+        // http.c: uncertified Pending raises Safe -> Pending and preserves host_status / host_verdict.
+        let http = &composed["units"][1];
+        assert_eq!(http["status"], "Pending");
+        assert_eq!(http["host_verdict"]["status"], "Safe");
+        assert_eq!(http["functions"][0]["status"], "Pending");
+        assert_eq!(http["functions"][0]["host_status"], "Safe");
+
+        // bug.c: certified Safe never lowers Unsafe.
+        let bug = &composed["units"][2];
+        assert_eq!(bug["status"], "Unsafe");
+        assert_eq!(bug["functions"][0]["status"], "Unsafe");
+
+        // Unbound host report trust downgrades Safe -> Unknown even with certified Safe claims.
+        let unbound_trust = HostReportTrust::Unbound {
+            reason: "no invocation record".into(),
+        };
+        let downgraded = compose_audit_report_rows(
+            &report,
+            Some(&unbound_trust),
+            "quirin-audit-demo@1",
+            &run_safe,
+            &claims,
+        );
+        assert_eq!(downgraded["units"][0]["status"], "Unknown");
+        assert_eq!(downgraded["units"][0]["host_verdict"]["status"], "Safe");
+        assert_eq!(downgraded["units"][1]["status"], "Unknown");
+        assert_eq!(downgraded["units"][2]["status"], "Unsafe");
     }
 }
