@@ -173,3 +173,14 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_none();
 };
+
+// - `cmt_metric_exp_hist_snapshot_destroy` (`lib/cmetrics/src/cmt_metric.c:373-388`):
+//   frees internal bucket arrays without freeing `snapshot` itself; borrows
+//   `snapshot`.
+
+extern fn cmt_metric_exp_hist_snapshot_destroy(snapshot: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_return_none();
+};

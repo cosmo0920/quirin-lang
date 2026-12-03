@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit input ingress/listener, filter property, task route lookup,
+// SQLDB open, lock acquire, upstream node teardown, and HTTP debug callback
+// setup — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_input_ingress_enable` (`src/flb_input_ingest.c:574`): configures
+//   ingress queue on `ins`; borrows `ins`.
+// - `flb_input_net_default_listener` (`src/flb_input.c:327-337`): sets default
+//   `ins->host.listen` and `ins->host.port`; borrows all arguments.
+// - `flb_filter_set_property` (`src/flb_filter.c:338`): translates/copies `v`
+//   and sets property on `ins`; borrows all arguments.
+// - `flb_task_route_get` (`src/flb_task.c:1026-1040`): searches `&task->routes`,
+//   returning a borrowed `struct flb_task_route *` from `task` or `NULL`.
+// - `flb_sqldb_open` (`src/flb_sqldb.c:29`): allocates an owned
+//   `struct flb_sqldb *` (freed by `flb_sqldb_close`) or `NULL`.
+// - `flb_lock_acquire` (`src/flb_lock.c:32`): acquires `lock`; borrows all args.
+// - `flb_upstream_node_destroy` (`src/flb_upstream_node.c:201-225`):
+//   dereferences `node` unconditionally, frees fields/ht/upstream/tls, and
+//   calls `flb_free(node)`.
+// - `flb_output_set_http_debug_callbacks` (`src/flb_output.c:2704-2711`):
+//   configures debug callbacks on `ins`; borrows `ins`.
+
+extern fn flb_input_ingress_enable(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_net_default_listener(listen: ptr<const, u8>,
+                                         port: i32,
+                                         ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(listen);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_filter_set_property(ins: ptr<mut, u8>,
+                                  k: ptr<const, u8>,
+                                  v: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_route_get(task: ptr<mut, u8>,
+                             ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(task, nullable);
+};
+
+extern fn flb_sqldb_open(path: ptr<const, u8>,
+                         desc: ptr<const, u8>,
+                         config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(desc);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_lock_acquire(lock: ptr<mut, u8>,
+                           retry_limit: usize,
+                           retry_delay: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_borrowed(retry_limit);
+    ensures normal resource_borrowed(retry_delay);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_node_destroy(node: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(node, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_set_http_debug_callbacks(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

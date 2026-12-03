@@ -716,6 +716,35 @@
       ]
     },
     {
+      "function": "cmt_metric_exp_hist_snapshot_destroy",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "030e36d9f9d0ff1dc08236577cdb099d3290a1e28409f023b448a649231011b4",
+      "pinned_at": "2026-12-03T16:50:34Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_metric.h",
+              "kind": "declaration",
+              "declaration_sha256": "e1f423dd253f7c30298c547bc3d975d87fb7cc01471eb49d8ba91991b01bfa89"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_metric.c",
+              "kind": "definition",
+              "declaration_sha256": "e1f423dd253f7c30298c547bc3d975d87fb7cc01471eb49d8ba91991b01bfa89",
+              "body_sha256": "79f128ac8c9ede8c6e216053a57ca270564f7bce6cfe5fff6a4d852585df7b83"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_metric_get_int64_value",
       "module": "cmetrics/metric_values.qv",
       "contract_sha256": "a92629732ebb19b17f90571cefb8cb3ce381e4fb61121b7a9308f1165814685c",

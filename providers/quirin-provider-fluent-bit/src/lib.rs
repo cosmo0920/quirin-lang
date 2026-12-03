@@ -64,12 +64,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/http_response_props_time.qv"),
     ),
     (
+        "fluent_bit/http_srv_aws_otel_ml.qv",
+        include_str!("../contracts/fluent_bit/http_srv_aws_otel_ml.qv"),
+    ),
+    (
         "fluent_bit/http_upstream_slist.qv",
         include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
     ),
     (
         "fluent_bit/http_upstream_tls_ht.qv",
         include_str!("../contracts/fluent_bit/http_upstream_tls_ht.qv"),
+    ),
+    (
+        "fluent_bit/ingest_filter_task_sqldb.qv",
+        include_str!("../contracts/fluent_bit/ingest_filter_task_sqldb.qv"),
     ),
     (
         "fluent_bit/input_chunk_destroy.qv",
@@ -142,6 +150,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/mp_array_json_regex.qv",
         include_str!("../contracts/fluent_bit/mp_array_json_regex.qv"),
+    ),
+    (
+        "fluent_bit/mp_chunk_record_pack.qv",
+        include_str!("../contracts/fluent_bit/mp_chunk_record_pack.qv"),
     ),
     (
         "fluent_bit/mp_cobj_json_time.qv",

@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit msgpack chunk-cobj record iteration/creation, JSON format
+// conversion, time pop, and Lua-to-msgpack packing — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_chunk_cobj_record_next` (`src/flb_mp.c:2915`): advances `chunk_cobj`
+//   and writes a borrowed record pointer (owned by `chunk_cobj`) into
+//   `*out_record`.
+// - `flb_mp_chunk_record_create` (`src/flb_mp.c:2506`): allocates a record
+//   from `chunk_cobj->record_pool` (freed by `flb_mp_chunk_cobj_destroy`),
+//   returning a borrowed pointer from `chunk_cobj` or `NULL`.
+// - `flb_pack_msgpack_to_json_format` (`src/flb_pack.c:1472`): allocates an
+//   owned `flb_sds_t` JSON string (freed by `flb_sds_destroy`) or `NULL`.
+// - `flb_time_pop_from_msgpack` (`src/flb_time.c:636-660`): unpacks timestamp
+//   into `time` and writes `*map = &upk->data.via.array.ptr[1]`, derived from
+//   `upk`.
+// - `flb_lua_tomsgpack` (`src/flb_lua.c:810`): packs Lua value from `l` into
+//   `pck`; borrows all arguments.
+
+extern fn flb_mp_chunk_cobj_record_next(chunk_cobj: ptr<mut, u8>,
+                                        out_record: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_borrowed(out_record);
+    ensures normal resource_out_derived(out_record, chunk_cobj, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_record_create(chunk_cobj: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_borrowed_from(chunk_cobj, nullable);
+};
+
+extern fn flb_pack_msgpack_to_json_format(data: ptr<const, u8>,
+                                          bytes: u64,
+                                          json_format: i32,
+                                          date_format: i32,
+                                          date_key: ptr<mut, u8>,
+                                          escape_unicode: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(json_format);
+    ensures normal resource_borrowed(date_format);
+    ensures normal resource_borrowed(date_key);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_time_pop_from_msgpack(tm: ptr<mut, u8>,
+                                    upk: ptr<mut, u8>,
+                                    map: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(upk);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_out_derived(map, upk, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_tomsgpack(l: ptr<mut, u8>,
+                            pck: ptr<mut, u8>,
+                            index: i32,
+                            l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};

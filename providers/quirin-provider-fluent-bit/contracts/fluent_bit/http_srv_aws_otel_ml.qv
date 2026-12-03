@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit HTTP server init/start, AWS standard chain provider, OTel hex
+// decoding, multiline group flush, and stream-processor command key teardown —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_http_server_init_with_options` (`src/http_server/flb_http_server.c:1399`):
+//   initializes caller-owned `session` from `options`; borrows both arguments.
+// - `flb_http_server_start` (`src/http_server/flb_http_server.c:1446`): starts
+//   borrowed `session`.
+// - `flb_standard_chain_provider_create` (`src/aws/flb_aws_credentials.c:269`):
+//   allocates an owned `struct flb_aws_provider *` (freed by
+//   `flb_aws_provider_destroy`) or `NULL`.
+// - `flb_otel_utils_hex_to_id` (`src/opentelemetry/flb_opentelemetry_utils.c:731-756`):
+//   decodes hex `str[0..len]` into caller-owned `out_buf[0..out_size]`; borrows
+//   all arguments.
+// - `flb_ml_flush_stream_group` (`src/multiline/flb_ml.c:1626`): flushes
+//   multiline `group` on `mst`/`ml_parser`; borrows all arguments.
+// - `flb_sp_cmd_key_del` (`src/stream_processor/parser/flb_sp_parser.c:99-112`):
+//   dereferences `key` unconditionally, frees name/alias/subkeys, and calls
+//   `flb_free(key)`.
+
+extern fn flb_http_server_init_with_options(session: ptr<mut, u8>,
+                                            options: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_start(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_standard_chain_provider_create(config: ptr<mut, u8>,
+                                             tls: ptr<mut, u8>,
+                                             region: ptr<mut, u8>,
+                                             sts_endpoint: ptr<mut, u8>,
+                                             proxy: ptr<mut, u8>,
+                                             generator: ptr<mut, u8>,
+                                             profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(region);
+    ensures normal resource_borrowed(sts_endpoint);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(generator);
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_otel_utils_hex_to_id(str: ptr<const, u8>,
+                                   len: i32,
+                                   out_buf: ptr<mut, u8>,
+                                   out_size: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_stream_group(ml_parser: ptr<mut, u8>,
+                                    mst: ptr<mut, u8>,
+                                    group: ptr<mut, u8>,
+                                    forced_flush: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(forced_flush);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_key_del(key: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(key, nonnull);
+    ensures normal resource_return_none();
+};
