@@ -581,6 +581,7 @@ import QCore.StringSliceIo
 import QCore.SubObjectStore
 import QCore.SubcommandCertificateRoute
 import QCore.SubcommandPlugins
+import QCore.SubcommandRowComposition
 import QCore.SummaryValidationPremises
 import QCore.SymbolicClassAdmission
 import QCore.SymbolicOverlapAdmission

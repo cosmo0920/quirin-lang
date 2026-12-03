@@ -455,6 +455,9 @@ pub struct Prepared {
     pub host: BTreeMap<String, ReasonedVerdict>,
     /// Provenance trust verification of `--audit-report` (`W45-SUBCOMMAND-HOST-REPORT-TRUST`).
     pub host_report_trust: Option<HostReportTrust>,
+    /// Parsed `--audit-report` JSON for function/unit row composition
+    /// (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+    pub host_report_document: Option<Value>,
     /// The most declared slot-wait time the wall-time quota excludes.
     pub slot_wait_limit_ms: u64,
     /// The overall wall bound: the run is stopped when it has lasted this
@@ -598,8 +601,9 @@ pub fn prepare(
         });
     }
 
-    let (host, audit_report, host_report_trust) = match &options.audit_report {
-        None => (BTreeMap::new(), None, None),
+    let (host, audit_report, host_report_trust, host_report_document) = match &options.audit_report
+    {
+        None => (BTreeMap::new(), None, None, None),
         Some(path) => {
             let path = cwd.join(path);
             let canonical = path
@@ -617,7 +621,7 @@ pub fn prepare(
             let trust =
                 verify_host_report_trust(&canonical, &bytes, &document, &verified_checkpoints);
             let host = apply_host_report_trust(parsed_host, &trust);
-            (host, Some(file_identity), Some(trust))
+            (host, Some(file_identity), Some(trust), Some(document))
         }
     };
 
@@ -666,6 +670,7 @@ pub fn prepare(
         environment,
         host,
         host_report_trust,
+        host_report_document,
         slot_wait_limit_ms,
         wall_limit_ms,
     })
@@ -1196,6 +1201,219 @@ pub fn compose_rows(
     (rows, Some(aggregate))
 }
 
+/// Extract the bound C callee symbol from a subcommand claim's `artifact`
+/// identifier (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+///
+/// Supports `openssl@3.0.15::SSL_CTX_new` (`::`-delimited), `libcurl:curl_easy_init`
+/// (`:`-delimited), and bare symbol names (`SSL_CTX_new`).
+#[must_use]
+pub fn claim_callee_symbol(artifact: &str) -> &str {
+    if let Some((_, symbol)) = artifact.rsplit_once("::") {
+        symbol
+    } else if let Some((_, symbol)) = artifact.rsplit_once(':') {
+        symbol
+    } else {
+        artifact
+    }
+}
+
+/// A classified subcommand claim bound to a C callee symbol for composing into
+/// audit report function and unit rows (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+#[derive(Clone, Debug)]
+pub struct BoundSubcommandClaim {
+    pub artifact: String,
+    pub property: String,
+    pub contribution: Contribution,
+}
+
+/// Compose subcommand plugin claims into an `--audit-report`'s function and
+/// unit rows keyed by applied contracts (`contract_dependencies.declarations`),
+/// preserving every record per contract specification §C11.3
+/// (`SUBCOMMAND-CLAIMS-INTO-AUDIT-ROWS`).
+///
+/// - Monotonic join (`Safe < Pending < Unknown < Unsafe`): never lowers a host
+///   function or unit verdict.
+/// - Preserves `host_status` on linked functions and `host_verdict` on linked
+///   or trust-downgraded units, appending full C11.3 entries to `plugin_links`.
+/// - When `host_trust` is `Unbound` or `Tampered`, joins every unit and
+///   function status with `Unknown` before returning.
+#[must_use]
+pub fn compose_audit_report_rows(
+    audit_report: &Value,
+    host_trust: Option<&HostReportTrust>,
+    plugin_label: &str,
+    run: &Contribution,
+    claims: &[BoundSubcommandClaim],
+) -> Value {
+    use qcore_schemas::verdict::Verdict;
+
+    let mut by_symbol: BTreeMap<&str, Vec<&BoundSubcommandClaim>> = BTreeMap::new();
+    for claim in claims {
+        let symbol = claim_callee_symbol(&claim.artifact);
+        if !symbol.is_empty() {
+            by_symbol.entry(symbol).or_default().push(claim);
+        }
+    }
+
+    let trust_downgrade = match host_trust {
+        Some(HostReportTrust::Unbound { reason }) => Some(format!("host-report-unbound: {reason}")),
+        Some(HostReportTrust::Tampered { reason }) => {
+            Some(format!("host-report-tampered: {reason}"))
+        }
+        _ => None,
+    };
+
+    let run_verdict = run.verdict.verdict();
+    let mut composed_units = Vec::new();
+    let mut composed_unit_count = 0usize;
+    let mut composed_function_count = 0usize;
+    let mut counts = BTreeMap::<&'static str, u64>::new();
+    for verdict in Verdict::ALL {
+        counts.insert(verdict.as_str(), 0);
+    }
+
+    for unit in audit_report["units"].as_array().into_iter().flatten() {
+        let mut row = unit.clone();
+        let Some(unit_verdict) = row["status"]
+            .as_str()
+            .and_then(|status| status.parse::<Verdict>().ok())
+        else {
+            composed_units.push(row);
+            continue;
+        };
+        let mut joined_unit = unit_verdict;
+        let mut unit_linked = false;
+        let mut link_reasons: Vec<(Verdict, String, Option<String>)> = Vec::new();
+
+        if let Some(reason) = &trust_downgrade {
+            if row.get("host_verdict").is_none() {
+                row["host_verdict"] = json!({
+                    "status": unit_verdict.as_str(),
+                    "reason": row["reason"].clone(),
+                    "reason_code": row["reason_code"].clone(),
+                });
+            }
+            joined_unit = joined_unit.join(Verdict::Unknown);
+            link_reasons.push((
+                Verdict::Unknown,
+                reason.clone(),
+                Some("provider-failure".into()),
+            ));
+        }
+
+        for function_row in row["functions"].as_array_mut().into_iter().flatten() {
+            let Some(own) = function_row["status"]
+                .as_str()
+                .and_then(|status| status.parse::<Verdict>().ok())
+            else {
+                continue;
+            };
+            let mut folded = own;
+            if trust_downgrade.is_some() {
+                if function_row.get("host_status").is_none() {
+                    function_row["host_status"] = json!(own.as_str());
+                }
+                folded = folded.join(Verdict::Unknown);
+            }
+            let declarations: BTreeSet<String> =
+                function_row["contract_dependencies"]["declarations"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
+            let matched: Vec<(&str, &BoundSubcommandClaim)> = declarations
+                .iter()
+                .filter_map(|callee| {
+                    by_symbol
+                        .get(callee.as_str())
+                        .map(|entries| (callee.as_str(), entries))
+                })
+                .flat_map(|(callee, entries)| entries.iter().map(move |entry| (callee, *entry)))
+                .collect();
+            if !matched.is_empty() {
+                unit_linked = true;
+                composed_function_count += 1;
+                if function_row.get("host_status").is_none() {
+                    function_row["host_status"] = json!(own.as_str());
+                }
+                folded = folded.join(run_verdict);
+                let mut entries = function_row["plugin_links"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                for (callee, bound) in &matched {
+                    let claim_verdict = bound.contribution.verdict.verdict();
+                    folded = folded.join(claim_verdict);
+                    entries.push(json!({
+                        "callee": callee,
+                        "plugin": plugin_label,
+                        "artifact": bound.artifact,
+                        "property": bound.property,
+                        "verdict": claim_verdict.as_str(),
+                        "reasons": bound.contribution.verdict.reasons(),
+                        "answer": bound.contribution.answer,
+                    }));
+                    if let Some(reason) = bound.contribution.verdict.reasons().first() {
+                        link_reasons.push((
+                            claim_verdict,
+                            reason.detail.clone(),
+                            Some(reason.code.clone()),
+                        ));
+                    }
+                }
+                if !run_verdict.is_safe()
+                    && let Some(reason) = run.verdict.reasons().first()
+                {
+                    link_reasons.push((
+                        run_verdict,
+                        reason.detail.clone(),
+                        Some(reason.code.clone()),
+                    ));
+                }
+                function_row["plugin_links"] = entries.into();
+            }
+            if folded != own {
+                function_row["status"] = json!(folded.as_str());
+            }
+            joined_unit = joined_unit.join(folded);
+        }
+
+        if unit_linked {
+            composed_unit_count += 1;
+            if row.get("host_verdict").is_none() {
+                row["host_verdict"] = json!({
+                    "status": unit_verdict.as_str(),
+                    "reason": row["reason"].clone(),
+                    "reason_code": row["reason_code"].clone(),
+                });
+            }
+        }
+        if joined_unit != unit_verdict {
+            row["status"] = json!(joined_unit.as_str());
+            if let Some((_, detail, code)) = link_reasons
+                .iter()
+                .find(|(verdict, _, _)| *verdict == joined_unit)
+            {
+                row["reason"] = json!(detail);
+                row["reason_code"] =
+                    crate::report::reason_code_value(code.as_deref().and_then(|c| c.parse().ok()));
+            }
+        }
+        *counts.entry(joined_unit.as_str()).or_default() += 1;
+        composed_units.push(row);
+    }
+
+    json!({
+        "schema_version": 1,
+        "composed_units": composed_unit_count,
+        "composed_functions": composed_function_count,
+        "counts": counts,
+        "units": composed_units,
+    })
+}
+
 /// Why a supervised run stopped short.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
@@ -1646,6 +1864,7 @@ pub fn execute(
     let cert_checkers: [&dyn SubcommandCertificateChecker; 1] = [&QuirinCheckRecordChecker];
     let mut claim_rows = Vec::new();
     let mut joined_claims = Vec::new();
+    let mut bound_claims = Vec::new();
     for claim in response.iter().flat_map(|response| &response.claims) {
         let classified = classify_claim_with_checkers(
             claim,
@@ -1675,16 +1894,28 @@ pub fn execute(
                 ProposedVerdict::Unsafe => "Unsafe",
                 ProposedVerdict::Unknown => "Unknown",
             };
-            joined_claims.push((
-                claim.artifact.clone(),
-                Contribution {
-                    source: Source::new(SourceKind::Plugin, label.clone()),
-                    answer: Some(Answer::of_claim(proposed, &claim.reason, &classified)),
-                    verdict,
-                },
-            ));
+            let contribution = Contribution {
+                source: Source::new(SourceKind::Plugin, label.clone()),
+                answer: Some(Answer::of_claim(proposed, &claim.reason, &classified)),
+                verdict,
+            };
+            bound_claims.push(BoundSubcommandClaim {
+                artifact: claim.artifact.clone(),
+                property: claim.property.clone(),
+                contribution: contribution.clone(),
+            });
+            joined_claims.push((claim.artifact.clone(), contribution));
         }
     }
+    let composed_audit_rows = prepared.host_report_document.as_ref().map(|document| {
+        compose_audit_report_rows(
+            document,
+            prepared.host_report_trust.as_ref(),
+            &label,
+            &run,
+            &bound_claims,
+        )
+    });
     let (rows, aggregate) = compose_rows(&prepared.host, &run, &joined_claims);
     let run = run.verdict;
     let rows = rows
@@ -1735,6 +1966,7 @@ pub fn execute(
         "diagnostics": response.as_ref().map(|response| response.diagnostics.clone()),
         "claims": claim_rows,
         "rows": rows,
+        "composed_audit_rows": composed_audit_rows,
         "verdict": aggregate.as_ref().map(ReasonedVerdict::verdict),
         "reasons": aggregate.as_ref().map(ReasonedVerdict::reasons),
     });
@@ -2205,5 +2437,150 @@ mod tests {
         assert_eq!(classified.verdict("demo").verdict(), Verdict::Pending);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn compose_audit_report_rows_joins_by_applied_contract_and_preserves_records() {
+        use qcore_schemas::verdict::PendingReason;
+        assert_eq!(
+            claim_callee_symbol("openssl@3.0.15::SSL_CTX_new"),
+            "SSL_CTX_new"
+        );
+        assert_eq!(
+            claim_callee_symbol("libcurl:curl_easy_init"),
+            "curl_easy_init"
+        );
+        assert_eq!(claim_callee_symbol("bare_fn"), "bare_fn");
+
+        let report = json!({
+            "units": [
+                {
+                    "file": "tls.c",
+                    "status": "Safe",
+                    "reason": "",
+                    "reason_code": null,
+                    "functions": [
+                        {
+                            "name": "init_tls",
+                            "status": "Safe",
+                            "contract_dependencies": { "declarations": ["SSL_CTX_new"] }
+                        },
+                        {
+                            "name": "helper_only",
+                            "status": "Safe",
+                            "contract_dependencies": { "declarations": ["unrelated_fn"] }
+                        }
+                    ]
+                },
+                {
+                    "file": "http.c",
+                    "status": "Safe",
+                    "reason": "",
+                    "reason_code": null,
+                    "functions": [
+                        {
+                            "name": "fetch_http",
+                            "status": "Safe",
+                            "contract_dependencies": { "declarations": ["curl_easy_init"] }
+                        }
+                    ]
+                },
+                {
+                    "file": "bug.c",
+                    "status": "Unsafe",
+                    "reason": "a leak",
+                    "reason_code": "residual-custody",
+                    "functions": [
+                        {
+                            "name": "leaky_tls",
+                            "status": "Unsafe",
+                            "contract_dependencies": { "declarations": ["SSL_CTX_new"] }
+                        }
+                    ]
+                }
+            ]
+        });
+        let run_safe = Contribution {
+            source: Source::new(SourceKind::Run, "quirin-audit-demo@1"),
+            answer: None,
+            verdict: ReasonedVerdict::safe(),
+        };
+        let claims = vec![
+            BoundSubcommandClaim {
+                artifact: "openssl@3.0.15::SSL_CTX_new".into(),
+                property: "openssl-contract/constructor".into(),
+                contribution: Contribution {
+                    source: Source::new(SourceKind::Plugin, "quirin-audit-demo@1"),
+                    answer: None,
+                    verdict: ReasonedVerdict::safe(),
+                },
+            },
+            BoundSubcommandClaim {
+                artifact: "libcurl:curl_easy_init".into(),
+                property: "libcurl-contract".into(),
+                contribution: Contribution {
+                    source: Source::new(SourceKind::Plugin, "quirin-audit-demo@1"),
+                    answer: None,
+                    verdict: ReasonedVerdict::pending(
+                        PendingReason::PluginClaimUncertified,
+                        "uncertified libcurl claim",
+                    ),
+                },
+            },
+        ];
+        let bound_trust = HostReportTrust::BoundByInvocation {
+            invocation_sha256: "a".repeat(64),
+        };
+        let composed = compose_audit_report_rows(
+            &report,
+            Some(&bound_trust),
+            "quirin-audit-demo@1",
+            &run_safe,
+            &claims,
+        );
+        assert_eq!(composed["composed_units"], 3);
+        assert_eq!(composed["composed_functions"], 3);
+        assert_eq!(composed["counts"]["Safe"], 1);
+        assert_eq!(composed["counts"]["Pending"], 1);
+        assert_eq!(composed["counts"]["Unsafe"], 1);
+
+        // tls.c: certified Safe keeps Safe, records host_status + plugin_links; helper_only untouched.
+        let tls = &composed["units"][0];
+        assert_eq!(tls["status"], "Safe");
+        assert_eq!(tls["functions"][0]["status"], "Safe");
+        assert_eq!(tls["functions"][0]["host_status"], "Safe");
+        assert_eq!(
+            tls["functions"][0]["plugin_links"][0]["callee"],
+            "SSL_CTX_new"
+        );
+        assert!(tls["functions"][1].get("plugin_links").is_none());
+
+        // http.c: uncertified Pending raises Safe -> Pending and preserves host_status / host_verdict.
+        let http = &composed["units"][1];
+        assert_eq!(http["status"], "Pending");
+        assert_eq!(http["host_verdict"]["status"], "Safe");
+        assert_eq!(http["functions"][0]["status"], "Pending");
+        assert_eq!(http["functions"][0]["host_status"], "Safe");
+
+        // bug.c: certified Safe never lowers Unsafe.
+        let bug = &composed["units"][2];
+        assert_eq!(bug["status"], "Unsafe");
+        assert_eq!(bug["functions"][0]["status"], "Unsafe");
+
+        // Unbound host report trust downgrades Safe -> Unknown even with certified Safe claims.
+        let unbound_trust = HostReportTrust::Unbound {
+            reason: "no invocation record".into(),
+        };
+        let downgraded = compose_audit_report_rows(
+            &report,
+            Some(&unbound_trust),
+            "quirin-audit-demo@1",
+            &run_safe,
+            &claims,
+        );
+        assert_eq!(downgraded["units"][0]["status"], "Unknown");
+        assert_eq!(downgraded["units"][0]["host_verdict"]["status"], "Safe");
+        assert_eq!(downgraded["units"][1]["status"], "Unknown");
+        assert_eq!(downgraded["units"][2]["status"], "Unsafe");
     }
 }
