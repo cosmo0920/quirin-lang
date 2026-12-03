@@ -45,7 +45,17 @@ fn audit_report(directory: &Path, rows: &[(&str, &str, Option<&str>)]) -> PathBu
                    "reason": format!("host says {status}"), "reason_code": code})
         })
         .collect::<Vec<_>>();
-    std::fs::write(&path, json!({ "units": units }).to_string()).unwrap();
+    let body = json!({ "units": units }).to_string();
+    std::fs::write(&path, &body).unwrap();
+    // Bind the report to a matching sibling invocation record, as
+    // `subcommand_plugins.rs`'s own helper does: an unbound `--audit-report`
+    // joins every host row with Unknown (`W45-SUBCOMMAND-HOST-REPORT-TRUST`),
+    // and these rows test the composition of a trusted host value.
+    std::fs::write(
+        path.with_extension("invocation.json"),
+        json!({"report_sha256": qcore_schemas::sha256_hex(body.as_bytes())}).to_string(),
+    )
+    .unwrap();
     path
 }
 
