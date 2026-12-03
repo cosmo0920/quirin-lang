@@ -1813,6 +1813,35 @@
       ]
     },
     {
+      "function": "cfl_variant_create_from_uint64",
+      "module": "cfl/resource_object.qv",
+      "contract_sha256": "3a44d4ade85bdd57286281c2ad9971b23d5e67e5f410ca6e44502201140f92c8",
+      "pinned_at": "2026-12-03T16:23:36Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_variant.h",
+              "kind": "declaration",
+              "declaration_sha256": "734d8ff67bb9212b907e89234a4caca5ced9773716dee334dc79e93e3bac3917"
+            },
+            {
+              "path": "lib/cfl/src/cfl_variant.c",
+              "kind": "definition",
+              "declaration_sha256": "734d8ff67bb9212b907e89234a4caca5ced9773716dee334dc79e93e3bac3917",
+              "body_sha256": "bf0f2407895b4e544a6fa831c7fec5492135ef21828ea5f1b1361c06aabb9d41"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_variant_destroy",
       "module": "cfl/sds_lifetime.qv",
       "contract_sha256": "e6c7a40d8504e8d64cc4d5b6ef0aa05f5f1e9319858ed3709cca48c52d7e4863",

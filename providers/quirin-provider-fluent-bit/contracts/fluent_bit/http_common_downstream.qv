@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit HTTP common request/response helpers, gzip content-encoding,
+// input downstream setup, and network read — resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_http_request_set_header` (`src/flb_http_common.c:300`): validates and
+//   stores header on `request`; borrows all arguments.
+// - `flb_http_request_get_header` (`src/flb_http_common.c:213-239`): looks up
+//   header in `request->headers`, returning a borrowed pointer from `request`
+//   or `NULL`.
+// - `flb_http_response_set_body` (`src/flb_http_common.c:1352-1366`): copies
+//   `body[0..body_length]` into `response->body`; borrows all arguments.
+// - `flb_http_server_strncasecmp` (`src/flb_http_common.c:1654`): compares two
+//   buffers; borrows all arguments.
+// - `flb_http_set_content_encoding_gzip` (`src/flb_http_client.c:1506-1515`):
+//   delegates to `flb_http_add_header`; borrows `c`.
+// - `flb_input_downstream_set` (`src/flb_input.c:3442-3460`): enables thread
+//   safety and links `stream` into `&ins->downstreams`; borrows both arguments.
+// - `flb_io_net_read` (`src/flb_io.c:846`): reads up to `len` bytes from
+//   `connection` into `buf`; borrows all arguments.
+
+extern fn flb_http_request_set_header(request: ptr<mut, u8>,
+                                      name: ptr<mut, u8>,
+                                      name_length: usize,
+                                      value: ptr<mut, u8>,
+                                      value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_get_header(request: ptr<mut, u8>,
+                                      name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(request, nullable);
+};
+
+extern fn flb_http_response_set_body(response: ptr<mut, u8>,
+                                     body: ptr<mut, u8>,
+                                     body_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_strncasecmp(first_buffer: ptr<const, u8>,
+                                      first_length: usize,
+                                      second_buffer: ptr<const, u8>,
+                                      second_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(first_buffer);
+    ensures normal resource_borrowed(first_length);
+    ensures normal resource_borrowed(second_buffer);
+    ensures normal resource_borrowed(second_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_content_encoding_gzip(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_downstream_set(stream: ptr<mut, u8>,
+                                   ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_io_net_read(connection: ptr<mut, u8>,
+                          buf: ptr<mut, u8>,
+                          len: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

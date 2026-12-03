@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit KV helpers, config-map validation, fstore/oauth2 teardown, lock
+// release, engine exit, and direct-route matching — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_kv_get_key_value` (`src/flb_kv.c:135-162`): searches `list`, returning
+//   `kv->val` borrowed from `list` or `NULL`.
+// - `flb_kv_item_create_len` (`src/flb_kv.c:30-59`): links a new `struct flb_kv`
+//   into `list` (freed by `flb_kv_release(list)`), returning a borrowed pointer
+//   from `list` or `NULL`.
+// - `flb_kv_item_destroy` (`src/flb_kv.c:109-121`): dereferences `kv`
+//   unconditionally, destroys key/val, unlinks, and calls `flb_free(kv)`.
+// - `flb_config_map_properties_check` (`src/flb_config_map.c:476`): validates
+//   `in_properties` against `map`; borrows all arguments.
+// - `flb_fstore_destroy` (`src/flb_fstore.c:527-564`): dereferences `&fs->streams`
+//   unconditionally, destroys streams and `fs->cio`, and calls `flb_free(fs)`.
+// - `flb_oauth2_config_destroy` (`src/flb_oauth2.c:331-365`): frees sds fields
+//   of `cfg` without freeing `cfg` itself; borrows `cfg`.
+// - `flb_lock_release` (`src/flb_lock.c:67`): unlocks `lock`; borrows all args.
+// - `flb_engine_exit` (`src/flb_engine.c:2038-2046`): writes stop event to
+//   `config->ch_manager[1]`; borrows `config`.
+// - `flb_chunk_route_plugin_matches` (`src/flb_input_chunk.c:376`): compares
+//   route plugin name against `o_ins->p->name`; borrows both arguments.
+
+extern fn flb_kv_get_key_value(key: ptr<const, u8>,
+                               list: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn flb_kv_item_create_len(list: ptr<mut, u8>,
+                                 k_buf: ptr<mut, u8>,
+                                 k_len: usize,
+                                 v_buf: ptr<mut, u8>,
+                                 v_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(k_buf);
+    ensures normal resource_borrowed(k_len);
+    ensures normal resource_borrowed(v_buf);
+    ensures normal resource_borrowed(v_len);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn flb_kv_item_destroy(kv: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(kv, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_properties_check(context_name: ptr<mut, u8>,
+                                          in_properties: ptr<mut, u8>,
+                                          map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context_name);
+    ensures normal resource_borrowed(in_properties);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_fstore_destroy(fs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fs, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_config_destroy(cfg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lock_release(lock: ptr<mut, u8>,
+                           retry_limit: usize,
+                           retry_delay: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_borrowed(retry_limit);
+    ensures normal resource_borrowed(retry_delay);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_exit(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_route_plugin_matches(o_ins: ptr<mut, u8>,
+                                         route: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};

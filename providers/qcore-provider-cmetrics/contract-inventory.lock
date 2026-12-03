@@ -719,8 +719,8 @@
       "sha256": "a8bdad2c35d10ef231d7203a28056a2de20408c5c54377ec5fa48cb4cf6ef06c"
     },
     "cmetrics/resource_metrics.qv": {
-      "clause_count": 51,
-      "declaration_count": 8,
+      "clause_count": 58,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 9,
@@ -853,13 +853,28 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cmt_histogram_observe",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "008bfc6debc78fb9940505b487e2e58a0777809561be919f5706fa98587bf7da"
+      "sha256": "f9d36a4abe2097c2cdca8ef480f302cc26532cfedf4a68474730204e32efd8ac"
     },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,

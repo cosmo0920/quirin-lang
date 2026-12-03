@@ -56,3 +56,14 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_none();
 };
+
+// - `cfl_variant_create_from_uint64` (`lib/cfl/src/cfl_variant.c:316-327`):
+//   allocates an owned `struct cfl_variant *` (freed by `cfl_variant_destroy`)
+//   or `NULL`.
+
+extern fn cfl_variant_create_from_uint64(value: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};

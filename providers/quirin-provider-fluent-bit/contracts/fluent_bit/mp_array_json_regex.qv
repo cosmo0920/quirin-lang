@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit msgpack array header helpers, JSON array/real/value helpers,
+// regex execution, dynamic field reset, and output throttle wakeup —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_array_header_init` (`src/flb_mp.c:1678-1690`): initializes `mh`
+//   and packs placeholder array header into `mp_pck`; borrows both arguments.
+// - `flb_mp_array_header_append` (`src/flb_mp.c:1699-1703`): increments
+//   `mh->entries`; borrows `mh`.
+// - `flb_mp_array_header_end` (`src/flb_mp.c:1715-1723`): writes final entry
+//   count into `mh->data`; borrows `mh`.
+// - `flb_json_mut_arr_size` (`src/flb_json.c:1686-1693`): returns array entry
+//   count; borrows `array`.
+// - `flb_json_mut_obj_add_real` (`src/flb_json.c:1737-1756`): allocates a real
+//   value in `document` and links into `object`; borrows all arguments.
+// - `flb_json_get_val` (`src/aws/flb_aws_util.c:742-810`): allocates an owned
+//   `flb_sds_t` copy of the matched JSON value (freed by `flb_sds_destroy`) or
+//   `NULL`.
+// - `flb_regex_do` (`src/flb_regex.c:182`): runs regex search on `str[0..slen]`
+//   and writes match state into `result`; borrows all arguments.
+// - `flb_log_event_encoder_dynamic_field_reset` (`src/flb_log_event_encoder_dynamic_field.c:235-246`):
+//   clears buffer and scopes of `field` without freeing `field`; borrows `field`.
+// - `flb_output_throttle_wakeup_schedule` (`src/flb_output.c:187`): schedules
+//   throttle wakeup timer for `ins`; borrows `ins`.
+
+extern fn flb_mp_array_header_init(mh: ptr<mut, u8>, mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_array_header_append(mh: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_array_header_end(mh: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_arr_size(array: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_real(document: ptr<mut, u8>,
+                                    object: ptr<mut, u8>,
+                                    key: ptr<const, u8>,
+                                    value: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_get_val(response: ptr<mut, u8>,
+                           response_len: usize,
+                           key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_regex_do(r: ptr<mut, u8>,
+                       str: ptr<const, u8>,
+                       slen: usize,
+                       result: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(r);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_reset(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_wakeup_schedule(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
