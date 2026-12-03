@@ -52,6 +52,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
     ),
     (
+        "fluent_bit/http_upstream_tls_ht.qv",
+        include_str!("../contracts/fluent_bit/http_upstream_tls_ht.qv"),
+    ),
+    (
         "fluent_bit/input_chunk_destroy.qv",
         include_str!("../contracts/fluent_bit/input_chunk_destroy.qv"),
     ),
@@ -122,6 +126,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/output_singleplex.qv",
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
+    ),
+    (
+        "fluent_bit/ra_decoder_regex.qv",
+        include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
     ),
     (
         "fluent_bit/resource_busy_state.qv",

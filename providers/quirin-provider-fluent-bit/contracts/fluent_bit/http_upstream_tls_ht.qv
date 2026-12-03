@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit HTTP client, upstream, TLS, hash-table, KV, slist, and config-map
+// lifecycle — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_upstream_create` (`src/flb_upstream.c:290-370`): allocates
+//   `struct flb_upstream` with `flb_calloc`, borrows `config`/`host`/`tls`
+//   (`flb_upstream_destroy` does not free `u->base.tls`), returns owned handle
+//   or `NULL`.
+// - `flb_upstream_destroy` (`src/flb_upstream.c:777-830`): dereferences `u`
+//   unconditionally, drains connection queues, frees owned fields and `u`.
+// - `flb_upstream_conn_get` (`src/flb_upstream.c:801`): acquires an active
+//   `struct flb_connection *` (or `NULL`) released by `flb_upstream_conn_release`.
+// - `flb_http_client` (`src/flb_http_client.c:1107-1152`): allocates an owned
+//   `struct flb_http_client *` (freed by `flb_http_client_destroy`) or `NULL`.
+// - `flb_http_do` (`src/flb_http_client.c:2080`): performs request/response on
+//   borrowed `c` and writes byte count into `*bytes`.
+// - `flb_output_upstream_set` (`src/flb_output.c:1960`): configures flags and
+//   metrics on borrowed `u` from borrowed `ins`.
+// - `flb_hash_table_create` (`src/flb_hash_table.c:99-137`): allocates an owned
+//   `struct flb_hash_table *` (freed by `flb_hash_table_destroy`) or `NULL`.
+// - `flb_hash_table_destroy` (`src/flb_hash_table.c:197-215`): dereferences
+//   `ht->size` unconditionally, frees entries, `ht->table`, and `ht`.
+// - `flb_tls_create` (`src/tls/flb_tls.c:372`): allocates an owned
+//   `struct flb_tls *` (freed by `flb_tls_destroy`) or `NULL`.
+// - `flb_tls_destroy` (`src/tls/flb_tls.c:532-599`): dereferences `tls->ctx`
+//   unconditionally, destroys backend/strings/mutex, and calls `flb_free(tls)`.
+// - `flb_kv_release` (`src/flb_kv.c:123-133`): destroys entries on `list`
+//   without freeing `list` itself.
+// - `flb_slist_split_string` (`src/flb_slist.c:223`): splits `str` into entries
+//   appended to `list`; borrows all arguments.
+// - `flb_slist_entry_get` (`src/flb_slist.c:342-361`): returns borrowed entry
+//   pointer from `list` or `NULL`.
+// - `flb_config_map_set` (`src/flb_config_map.c:611`): populates `context` from
+//   `properties` and `map` (called by `flb_input_config_map_set` and
+//   `flb_output_config_map_set`); borrows all arguments.
+
+extern fn flb_upstream_create(config: ptr<mut, u8>,
+                              host: ptr<const, u8>,
+                              port: i32,
+                              flags: i32,
+                              tls: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_upstream_destroy(u: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(u, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_conn_get(u: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_client(u_conn: ptr<mut, u8>,
+                          method: i32,
+                          uri: ptr<const, u8>,
+                          body: ptr<const, u8>,
+                          body_len: usize,
+                          host: ptr<const, u8>,
+                          port: i32,
+                          proxy: ptr<const, u8>,
+                          flags: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_borrowed(method);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_len);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_do(c: ptr<mut, u8>, bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_upstream_set(u: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_table_create(evict_mode: i32,
+                                size: usize,
+                                max_entries: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evict_mode);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(max_entries);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_hash_table_destroy(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ht, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_create(mode: i32,
+                         verify: i32,
+                         debug: i32,
+                         vhost: ptr<const, u8>,
+                         ca_path: ptr<const, u8>,
+                         ca_file: ptr<const, u8>,
+                         crt_file: ptr<const, u8>,
+                         key_file: ptr<const, u8>,
+                         key_passwd: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(verify);
+    ensures normal resource_borrowed(debug);
+    ensures normal resource_borrowed(vhost);
+    ensures normal resource_borrowed(ca_path);
+    ensures normal resource_borrowed(ca_file);
+    ensures normal resource_borrowed(crt_file);
+    ensures normal resource_borrowed(key_file);
+    ensures normal resource_borrowed(key_passwd);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_tls_destroy(tls: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(tls, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kv_release(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_split_string(list: ptr<mut, u8>,
+                                 str: ptr<const, u8>,
+                                 separator: i32,
+                                 max_split: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(max_split);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_entry_get(list: ptr<mut, u8>, n: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn flb_config_map_set(config: ptr<mut, u8>,
+                             properties: ptr<mut, u8>,
+                             map: ptr<mut, u8>,
+                             context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
