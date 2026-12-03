@@ -56,6 +56,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
     (
+        "fluent_bit/http_client_ext.qv",
+        include_str!("../contracts/fluent_bit/http_client_ext.qv"),
+    ),
+    (
         "fluent_bit/http_common_downstream.qv",
         include_str!("../contracts/fluent_bit/http_common_downstream.qv"),
     ),

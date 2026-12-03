@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit HTTP client bearer auth, duplicated-header switch, Retry-After
+// header parsing, HTTP server config map, header-name lowercasing, and the
+// debug-callback retention —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_http_retry_after_parse_headers` (`src/flb_http_retry_after.c:365-446`):
+//   scans `headers[0..length]` for `Retry-After` lines and writes scalars
+//   through `delay_ms` and `invalid_count`; no allocation (the file's helpers,
+//   lines 29-363, are pure parsing); borrows all arguments.
+// - `flb_http_bearer_auth` (`src/flb_http_client.c:1840-1875`): formats
+//   `Bearer <token>` into a local sds, which `flb_http_add_header`
+//   (`src/flb_http_client.c:1280-1318`) copies into `c->headers`, then
+//   destroys the local sds; borrows both arguments.
+// - `flb_http_allow_duplicated_headers` (`src/flb_http_client.c:112-120`):
+//   sets the `c->allow_dup_headers` flag; borrows both arguments.
+// - `flb_http_server_get_config_map`
+//   (`src/http_server/flb_http_server_config_map.c:128-131`): delegates to
+//   `flb_config_map_create` (`src/flb_config_map.c:273`), returning an owned
+//   `struct mk_list *` (freed by `flb_config_map_destroy`) or `NULL`; borrows
+//   `config`.
+// - `flb_http_server_convert_string_to_lowercase`
+//   (`src/flb_http_common.c:1635-1651`): returns an owned `flb_calloc` copy of
+//   `input_buffer[0..length]` lowercased (freed by `flb_free`) or `NULL`;
+//   borrows both arguments.
+//
+// NOT CLAIMED: that `delay_ms` is written (it is not on the ABSENT/INVALID
+// paths), the bounds of `headers` or `input_buffer` against `length`, or that
+// any result is non-NULL.
+//
+// Retention (contract spec C04.14, shape (b)):
+// - `flb_http_client_debug` (`src/flb_http_client.c:63-70`): with
+//   `FLB_HAVE_HTTP_CLIENT_DEBUG` (defined in the production compile database)
+//   and a non-NULL `cb_ctx`, calls the static inline
+//   `flb_http_client_debug_enable`
+//   (`include/fluent-bit/flb_http_client_debug.h:26-30`), whose whole body is
+//   `c->cb_ctx = cb_ctx;`. Nothing is freed and no custody moves: the caller
+//   keeps `cb_ctx` and `c` holds an unowned pointer to it, so
+//   `resource_retained_by(cb_ctx, c)`. A NULL `cb_ctx` stores nothing, which
+//   the clause states exactly (a null actual designates no object); a
+//   possibly-NULL variable is recorded as retained, the stricter reading. The
+//   declaration is withheld from the plain function map; a caller that cannot
+//   show `cb_ctx` outlives `c` is refused `retention-undecided` (Unknown,
+//   never Safe). Every measured caller passes `ctx->ins->callback`.
+//
+// No candidate of queue row #30 is omitted.
+
+extern fn flb_http_retry_after_parse_headers(headers: ptr<const, u8>,
+                                             length: usize,
+                                             received_wall_time_ms: i64,
+                                             delay_ms: ptr<mut, u8>,
+                                             invalid_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(headers);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(received_wall_time_ms);
+    ensures normal resource_borrowed(delay_ms);
+    ensures normal resource_borrowed(invalid_count);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_bearer_auth(c: ptr<mut, u8>, token: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(token);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_allow_duplicated_headers(c: ptr<mut, u8>, allow: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(allow);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_get_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_server_convert_string_to_lowercase(input_buffer: ptr<mut, u8>,
+                                                      length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_client_debug(c: ptr<mut, u8>, cb_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(cb_ctx);
+    ensures normal resource_retained_by(cb_ctx, c);
+    ensures normal resource_return_none();
+};
