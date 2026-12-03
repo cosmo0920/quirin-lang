@@ -195,7 +195,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1163
+  "named_followups": 1161
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6626,7 +6626,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 167,
+  "contract_modules": 171,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6924,11 +6924,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r122 (base main 28c7684c6; USER DECISION 2026-12-03 \"launch #1 and #2 cards after r121 lands\" (#1: CROSS-UNIT-RELATIONAL-IMPORT with CROSS-UNIT-DISPOSITION-CARRY as one card) and \"land r122 and r123, clean up, and launch the leak card\"). Contents: CROSS-UNIT-RELATIONAL-IMPORT 65e32bb50 (base 28c7684c6), discharging CROSS-UNIT-RELATIONAL-IMPORT and CROSS-UNIT-DISPOSITION-CARRY (ATS2 review acceptance case 3). Probe (crates/qcore-c-gateway/tests/cross_unit_summary/relational_import.rs, one environment and one set of build inputs): three relational homes (case 3's rule 12s forwarding ctr_span_set_attribute_array, a rule 11r exit-specific home, a rule 11r(7) premised out slot) were Safe with no W4 record, so nothing exported; local callers Safe (the unchecked case-3 caller Unknown at the wrapper's nonnull requirement), cross-unit callers Unknown. Rule 4c amended in place (reserved id 135 unused; the previous paragraph's stale \"still does not cross\" line corrected): new cross_unit_relational.rs; the export carries every class with its entry requirements, the standing in the home's environment of each declaration the home row calls, and the premises (the row's and the frame-attributed rule 11r(7) premise) through the obligation slot; the caller holds the import in an additive ResourceContracts::cross_unit_relational_imports table (absent when empty) and installs it as an in-force disposition unless the caller declares the name, classes copied verbatim so a nonnull input is never widened; certificate issue and check replay the home and compare the whole record, refusing on a different link identity, a stale home, a second hop, a caller declaration, a record differing from the replay, a different refutation table, a refuted home body, a refuted base, a base held differently, or a premise neither replayed nor carried; LinkMap::select skips a home whose name has a declared disposition. QCore.CrossUnitRelationalImport new (23 theorems: an_imported_relation_is_the_replay and its edge-selection corollary, a withdrawal per mismatch, no_carried_premise_is_dropped; exportVectors 8 and checkVectors 11 rows matched to the Rust tests). At tip each cross-unit caller decides exactly as the local one, the premised home's caller is Safe and lists the premise, each mismatch withdraws the import. Census (off-by-default relational-home-census feature): 9 exportable relational homes on opt-in current (cJSON_AddItemToArray, cJSON_ReplaceItemInObject(CaseSensitive), the four ctr_span* attribute setters, and cio_utils_read_file and cio_memfs_content_copy carrying 11r:effective-type:), 1 withheld on fluent-bit-system (flb_output_task_queue_enqueue, internal linkage). Merge clean, generated files regenerated. Amendments applied with --profiles-base origin/main (retire both entries). Before the gate: cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --keep-going -D warnings exits 0; the card's Windows simulation passed every test of its own (one known false positive, r115's Linux/glibc-only premised-home test). Full landing gate on fefbac260 (raw record private/integrate-r122/gate/gate.json, kept out of the tree by the report-hygiene rule) via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh: Rust 731 units / 777 summaries, 10745 passed, 0 failed, 25 ignored; fmt, Clippy, the provider lock and both reevaluation examples exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 575 audits (private/integrate-r122/lean.log). The gate scope did not select the provider gate; provider_tests 188 (1 ignored) is carried from the integrate/r115 landing gate. Python (844 tests) exit 1 only on the stale matrix Lean-audit count (574 against 575) and the stale named_followups dimension (1163 against 1165 after the two retirements), cleared by regenerating from this record; the rerun after the records commit exits 0. Measurement is the card's own (base 28c7684c6 vs tip 090f05406, each from its own git archive tree and release binary): opt-in current 1,223/2/3,571/8 (no link map) and fluent-bit-system 128/0/316/4 (eight-home map, no linked home defined in its units) on both sides, no row moved and no rule_obligations change, as predicted; no measured link map exports a relational home, so the fixture comparison is the evidence. Pinned-route parity (quirin-audit measure --declared) was not run: this host holds no build/cycle19 inputs or baselines. No profile baseline is changed and land.py publish is owed.",
-  "workspace_tests": 10745,
-  "provider_tests": 188,
-  "python_evidence_validator_tests": 844,
-  "lean_audits": 575,
+  "note": "Landing integrate/r123 as one batch (USER DECISION 2026-12-03: \"land r122 and r123, clean up\", \"go with option A, then land r123 and r124\", and \"merge five of the cards implementations into the tip and run the gate for them. This gate should be insisted as r123\"; then \"We needed to reevaluate with the current revision of configured remote's main\"). integrate/r123 (fb7fc6023) was merged into main as 0265dedcf, and this record is the re-evaluation of main at 2c555901f, which holds it. Contents, in merge order: CALL-BOUNDARY-ACCEPTANCE-HARNESS bbe816e84 (44 C fixtures and a manifest for the ATS2 review's cases 1 and 2 under contract/acceptance/call-boundary/, corpus manifests, the comparison script's record/extract modes, a live Rust check in no_build_cli.rs and Python re-read tests; no analyser change; 0 false Safe among 24 invalid controls), with an integration fix making the libcurl version test's unreadable steps independent of host headers (76928689d: a curlver.h stating no version shadows any host header; the no-header step runs only where Clang's default search path resolves no curl/curlver.h, since the landing host gained libcurl 8.18.0 headers); W43-LIBC-ABI-READER-SHAPES f73b5f1ad (rule 12u amended in place: glibc's __SOCKADDR_ARG/__CONST_SOCKADDR_ARG transparent unions read as pointers from Clang's AST, a leading __extension__ read as no part of the type, the va_list decision recorded in contract spec C04.1; bind, connect, sendto, recvfrom, getsockname, accept and accept4 declared, getpeername no longer withdrawn; QCore.TransparentUnionReader); STD-MODULES-LIBC-CONTRACTS c7ce6e5ba (fwrite, htons, pthread_equal, sched_yield, thrd_equal, thrd_yield declared for the standard modules' emitted C; socketpair, atexit, pthread_create, thrd_create, the mutex init/destroy pairs and thrd_join left undeclared with their reasons); COPY-BIND-SOCKET-SHAPE-COLLISION cf7bc75bd (a module writing `let NAME = tcp|udp;` and that word elsewhere refuses at Q020, and the buffer route's copy bind never takes tcp/udp, at Q051; QCore.CopyBindSocketShape; all 814 tracked source files compile byte-identically base vs tip at 6912ac342); ACCESS-PATH-RESIDUAL-CENSUS cf3438bf3 (the residual census script with corrected classifiers; fluent-bit-system census at 6912ac342 only: no leaf admissible by a reader cause on that route; opt-in current not measured); LIVE-ROUTES-REBASELINE a3d3f9529 (a faithful preparation of every live route's inputs under private/live-inputs, byte-identical to the originals once the host path prefix is respelled, re-pinned in live.json and the four live profiles; system and slice smoke runs at 556460e31 equal the committed baselines exactly; the chain-break records and the regenerated unpublished-landings sentence; corpus and twelve-home smoke runs, the rebase and the baseline re-record not done). The five cards were frozen mid-work at the user's direction: no card's own route measurement finished at the landed base, and the reports mark each unfinished item; this gate verifies the combination builds and passes, not route figures. Merge resolutions: quirin-provider-libc's contract-inventory.lock regenerated by providers/contracts.py sync (both libc cards declare into socket.qv; providers/contracts.py check exits 0); docs/STATUS.md's generated sentence regenerated by land.py unpublished --write. Amendments applied: retired W43-LIBC-ABI-READER-SHAPES, W43-LIBC-GETPEERNAME-SOCKADDR-UNION, COPY-BIND-SOCKET-SHAPE-COLLISION, UNPUBLISHED-LANDINGS-HAND-LIST-OMISSIONS, CALL-BOUNDARY-ACCEPTANCE-HARNESS; registered STD-MODULES-C11-THRD-JOIN, STD-MODULES-WINDOWS-API-CONTRACTS, RELATIONAL-REFUSAL-PROVISIONAL-LEAK; amended the rest. Full landing gate on 2c555901f (main after 0265dedcf, with e2c24e3da, 61f968a52 and 2c555901f from another session; raw record private/eval-main-2c555901f/gate/gate.json) via scripts/gate_scope.py --base 129cd0eb9 --full --landing through private/toolchain/env.sh: Rust 731 units / 775 summaries, 10776 passed, 1 failed, 25 ignored; the one failure is qcore-audit::test::subcommand_plugins's subcommand_route::every_row_keeps_and_recovers_its_contributors (safe.c Unknown, expected Pending), caused by 8eac80eab's fail-closed host-report trust and a test helper it did not bind, and fixed on main by 5a354c2f2 (cargo test -p qcore-audit --test subcommand_plugins: 18 passed); fmt, Clippy, both reevaluation examples and Windows-target Clippy exit 0; the provider gate was selected and package build, verify-all, verify, provider tests (190 passed, 1 ignored), provider fmt and provider Clippy exit 0; Lean exit 0 and scripts/check_lean_audits.py over all modules exit 0, 581 audits. Python (861 tests) exit 1 only on the stale matrix Lean-audit count (575 against 581) and the stale named_followups dimension, cleared by regenerating from this record; the rerun after the records commit is the landing check. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish cannot run on this host until unprivileged user namespaces are allowed (kernel.apparmor_restrict_unprivileged_userns=1); it is owed.",
+  "workspace_tests": 10776,
+  "provider_tests": 190,
+  "python_evidence_validator_tests": 861,
+  "lean_audits": 581,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7043,6 +7043,7 @@
    "AuditContractSupersession.lean",
    "AuditContractTipMode.lean",
    "AuditContractViewProjection.lean",
+   "AuditCopyBindSocketShape.lean",
    "AuditCountedLoopMeasure.lean",
    "AuditCountedUsers.lean",
    "AuditCrossUnitElementRelease.lean",
@@ -7450,10 +7451,13 @@
    "AuditStringConcat.lean",
    "AuditStringSliceIo.lean",
    "AuditSubObjectStore.lean",
+   "AuditSubcommandCertificateRoute.lean",
    "AuditSubcommandPlugins.lean",
+   "AuditSubcommandRowComposition.lean",
    "AuditSummaryValidationPremises.lean",
    "AuditSymbolicClassAdmission.lean",
    "AuditSymbolicOverlapAdmission.lean",
+   "AuditSyncRunFacts.lean",
    "AuditTaskExecution.lean",
    "AuditTaskRecordCaptures.lean",
    "AuditTaskTraceFixedOutcomes.lean",
@@ -7467,6 +7471,7 @@
    "AuditTrackedSelfInit.lean",
    "AuditTrackedSelfInitDisjointFrame.lean",
    "AuditTransferability.lean",
+   "AuditTransparentUnionReader.lean",
    "AuditTwoDerivationAdmission.lean",
    "AuditTypeGroupQualifiedPointer.lean",
    "AuditTypeQueryPositions.lean",
@@ -7491,6 +7496,7 @@
    "AuditUnionArmLayout.lean",
    "AuditUnionBitfieldPlace.lean",
    "AuditUsableRecords.lean",
+   "AuditUserContractWitnessReplay.lean",
    "AuditValueConnectives.lean",
    "AuditVariadicConditions.lean",
    "AuditVariadicNested.lean",
@@ -7510,9 +7516,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate not selected (no providers/ change), provider count (188 passed / 1 ignored) carried from the integrate/r115 landing gate",
+  "standing_gate": "full landing gate: every step exits 0 except the Python suite's stale-matrix check, cleared by regenerating the matrix from this record; provider gate selected and every provider step exits 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/cross-unit-relational-import/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/call-boundary-acceptance-harness/integration/gate.json)"
  },
  "named_followups": [
   {
