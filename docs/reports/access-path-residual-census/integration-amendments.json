@@ -1,0 +1,35 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "ACCESS-PATH-RESIDUAL-CENSUS",
+ "base": "894306418",
+ "measured_tip": "6912ac342",
+ "profiles": [],
+ "increment_paragraph": "**ACCESS-PATH-RESIDUAL-CENSUS** (measurement only, frozen incomplete at the r123 freeze; [report](../../reports/access-path-residual-census/README.md)). A census script re-sizes the access-path residual families from a `quirin-audit current` report alone, keyed on the presented origin, with W46's construct walker over Clang's typed AST of each unit's build command (W46's `T *const` misreading corrected) under the corrected classifiers (a declarator with an initializer is not a place; a condition chain is one path), and splits every leaf into deliberately refused, already closed, admissible by a reader cause, or shape-admitted but held by a premise. Measured on the fluent-bit-system route at `6912ac342` only (128/0/316/4): 798 leaves in 171 of 316 Unknown functions, all bound; no leaf is admissible by a reader cause (pointer actuals 238, rule 10v pointer stores 169, call-held 96, rule 35 already closes 38). The opt-in current route and the rebased bases (`894306418`, `129cd0eb9`) were not measured; no entry is retired.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W43-INDIRECT-UNTYPED-SINGLE-ACCESS",
+   "operation": "amend",
+   "source": "docs/reports/access-path-residual-census/README.md",
+   "text": "AMENDED (ACCESS-PATH-RESIDUAL-CENSUS, frozen incomplete; fluent-bit-system route only, base 6912ac342, 128/0/316/4; Clang typed AST of each unit's build command under the corrected declarator and condition classifiers; leaves / Unknown functions / sole-blocked): 568 / 141 / 12 single-access leaves; rule 35 closes 34; deliberate 209 (rule 10v pointer stores 159, member calls 20, addresses 16, T ** pointees 10, calls 4); shape-admitted 325 (pointer actuals 162, call-held 86, both 19, null-store owner premise 40, flow or root premise 18); none admissible by a reader cause. The opt-in current route is not yet measured."
+  },
+  {
+   "id": "W44-CHAIN-NESTED-AGGREGATE",
+   "operation": "amend",
+   "source": "docs/reports/access-path-residual-census/README.md",
+   "text": "AMENDED (ACCESS-PATH-RESIDUAL-CENSUS, frozen incomplete; fluent-bit-system route only, base 6912ac342, 128/0/316/4; Clang typed AST of each unit's build command under the corrected declarator and condition classifiers; leaves / Unknown functions / sole-blocked): 62 / 24 / 4 dot-link leaves; deliberate 14 (pointer stores 10, casts 4); shape-admitted 48 (pointer actuals 20, null-store owner premise 14, call plus actual 8, flow 2, pointer value read 2, call 2); none outside rule 10t's reach on its own. The opt-in current route is not yet measured."
+  },
+  {
+   "id": "W44-CHAIN-TYPEDEF-ROOT",
+   "operation": "amend",
+   "source": "docs/reports/access-path-residual-census/README.md",
+   "text": "AMENDED (ACCESS-PATH-RESIDUAL-CENSUS, frozen incomplete; fluent-bit-system route only, base 6912ac342, 128/0/316/4; Clang typed AST of each unit's build command under the corrected declarator and condition classifiers; leaves / Unknown functions / sole-blocked): 0 leaves: no chain on this route has a typedef'd record root. The opt-in current route, where such roots occur, is not yet measured."
+  },
+  {
+   "id": "W44-CHAIN-CLASS-NOT-A-CHAIN",
+   "operation": "amend",
+   "source": "docs/reports/access-path-residual-census/README.md",
+   "text": "AMENDED (ACCESS-PATH-RESIDUAL-CENSUS, frozen incomplete; fluent-bit-system route only, base 6912ac342, 128/0/316/4; Clang typed AST of each unit's build command under the corrected declarator and condition classifiers; leaves / Unknown functions / sole-blocked): 53 / 25 / 2 leaves the pre-correction reading calls chains; all 53 re-home to single accesses (conditions with separate arrows), all shape-admitted (call- or actual-held). Retirement waits for the opt-in current route."
+  }
+ ]
+}

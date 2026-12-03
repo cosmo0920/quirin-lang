@@ -1,0 +1,52 @@
+{
+  "schema": "quirin-call-boundary-acceptance/1",
+  "profile": "opt-in-current",
+  "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+  "cases": [
+    {
+      "id": "ctr_span_set_attribute_array",
+      "case": "3",
+      "kind": "positive",
+      "row": {"file": "lib/ctraces/src/ctr_span.c", "function": "ctr_span_set_attribute_array", "occurrence": 1}
+    },
+    {
+      "id": "ctr_span_set_attribute_kvlist",
+      "case": "3",
+      "kind": "positive",
+      "row": {"file": "lib/ctraces/src/ctr_span.c", "function": "ctr_span_set_attribute_kvlist", "occurrence": 1}
+    },
+    {
+      "id": "ctr_span_event_set_attribute_array",
+      "case": "3",
+      "kind": "positive",
+      "row": {"file": "lib/ctraces/src/ctr_span.c", "function": "ctr_span_event_set_attribute_array", "occurrence": 1}
+    },
+    {
+      "id": "ctr_span_event_set_attribute_kvlist",
+      "case": "3",
+      "kind": "positive",
+      "row": {"file": "lib/ctraces/src/ctr_span.c", "function": "ctr_span_event_set_attribute_kvlist", "occurrence": 1}
+    },
+    {
+      "id": "ctr_attributes_set_array",
+      "case": "3",
+      "kind": "positive",
+      "row": {"file": "lib/ctraces/src/ctr_attributes.c", "function": "ctr_attributes_set_array", "occurrence": 1}
+    },
+    {
+      "id": "ctr_attributes_set_kvlist",
+      "case": "3",
+      "kind": "positive",
+      "row": {"file": "lib/ctraces/src/ctr_attributes.c", "function": "ctr_attributes_set_kvlist", "occurrence": 1}
+    }
+  ],
+  "equivalence_groups": [
+    {
+      "id": "case3-array-wrapper-and-span-setter",
+      "members": [
+        {"case": "ctr_attributes_set_array", "callee": "cfl_kvlist_insert_array", "formal_map": {"value": "V"}},
+        {"case": "ctr_span_set_attribute_array", "callee": "ctr_attributes_set_array", "formal_map": {"value": "V"}}
+      ]
+    }
+  ]
+}

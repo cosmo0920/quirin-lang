@@ -529,13 +529,23 @@ impl AbiAgreement {
         // every enumeration type a contracted declaration names; Clang is
         // asked about them once, over the analysed unit, and the reading is
         // repeated with its answers. No enumeration, no launch.
-        let (read, enumerations) =
-            super::enum_projection::collecting(|| read_c_declarations(&texts, &names));
-        let read = if enumerations.is_empty() {
+        // Card W43-LIBC-ABI-READER-SHAPES: the same two phases nominate every
+        // transparent union a contracted parameter names.
+        let ((read, enumerations), unions) = super::transparent_union::collecting(|| {
+            super::enum_projection::collecting(|| read_c_declarations(&texts, &names))
+        });
+        let read = if enumerations.is_empty() && unions.is_empty() {
             read
         } else {
-            let answers = super::enum_projection::query(&enumerations);
-            super::enum_projection::answering(answers, || read_c_declarations(&texts, &names))
+            let answers = if enumerations.is_empty() {
+                std::collections::BTreeMap::new()
+            } else {
+                super::enum_projection::query(&enumerations)
+            };
+            let union_answers = super::transparent_union::query(&unions);
+            super::transparent_union::answering(union_answers, || {
+                super::enum_projection::answering(answers, || read_c_declarations(&texts, &names))
+            })
         };
         let mut agreement = Self::default();
         for name in names {
@@ -831,6 +841,10 @@ const QUALIFIERS: &[&str] = &[
     "__restrict__",
 ];
 
+/// GNU's `__extension__`, dropped only as a declaration's first word
+/// (card W43-LIBC-ABI-READER-SHAPES).
+const EXTENSION_KEYWORD: &str = "__extension__";
+
 /// Declaration suffixes this reader steps over: they carry no type.
 const SUFFIX_INTRODUCERS: &[&str] = &["__attribute__", "__attribute", "__asm__", "asm", "__asm"];
 
@@ -867,6 +881,14 @@ enum TypedefTarget {
     /// projection Clang states for it ([`super::enum_projection`]); under a
     /// pointer it is the object type [`TypedefTarget::Aggregate`] reads.
     UntaggedEnum,
+    /// Card **W43-LIBC-ABI-READER-SHAPES** (rule 12u, amended): a `union`
+    /// defined by this typedef with **no tag**, no pointer level and exactly
+    /// the attribute `__attribute__((__transparent_union__))` —
+    /// glibc's `__CONST_SOCKADDR_ARG`. A *candidate* only: as a parameter
+    /// it is the pointer projection Clang's AST establishes for it
+    /// ([`super::transparent_union`]); as a result, under a pointer and
+    /// through a further typedef it stays unread, as it was before.
+    TransparentUnion,
     /// A pointer to function, at exactly one pointer level —
     /// `typedef int (*msgpack_packer_write)(void *, const char *, size_t);`.
     FunctionPointer,
@@ -1068,6 +1090,24 @@ fn read_aggregate_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTarg
     };
     let close = matching_close(slice, brace)?;
     let rest = &slice[close + 1..];
+    // Card W43-LIBC-ABI-READER-SHAPES: an untagged union named with exactly
+    // the transparent-union attribute is nominated, never admitted, here.
+    if kind == "union"
+        && tag.is_none()
+        && let [
+            name,
+            "__attribute__" | "__attribute",
+            "(",
+            "(",
+            attribute,
+            ")",
+            ")",
+        ] = rest
+        && matches!(*attribute, "__transparent_union__" | "transparent_union")
+        && is_c_identifier(name)
+    {
+        return Some((name, TypedefTarget::TransparentUnion));
+    }
     let stars = rest.iter().take_while(|text| **text == "*").count();
     let [name] = &rest[stars..] else {
         return None;
@@ -1132,9 +1172,21 @@ fn read_declaration(
     if start == index {
         return None;
     }
-    let prefix = &texts[start..index];
+    let mut prefix = &texts[start..index];
     if prefix.contains(&"typedef") {
         return None;
+    }
+    // Card W43-LIBC-ABI-READER-SHAPES: GNU `__extension__` before a
+    // declaration only suppresses pedantic diagnostics for it and is no part
+    // of its type (GCC manual, Alternate Keywords); glibc writes it before
+    // `strtoll`, `strtoull` and `atoll`. Exactly one, as the first word of a
+    // declaration that starts the unit or follows `;`, `{` or `}`, is
+    // dropped; anywhere else it stays a word the reader does not read.
+    if let [EXTENSION_KEYWORD, rest @ ..] = prefix
+        && !rest.is_empty()
+        && (start == 0 || matches!(texts[start - 1], ";" | "{" | "}"))
+    {
+        prefix = rest;
     }
     let cdecl_count = prefix.iter().filter(|word| **word == "__cdecl").count();
     if cdecl_count > 1 {
@@ -1611,6 +1663,9 @@ fn project_declarator(
                         return Some(BTreeSet::from([FUNCTION_POINTER_ABI_TYPE]));
                     }
                     Some(TypedefTarget::Function) => return None,
+                    // Card W43-LIBC-ABI-READER-SHAPES: a pointer to a
+                    // transparent union stays unread, as before the card.
+                    Some(TypedefTarget::TransparentUnion) => return None,
                     Some(TypedefTarget::Unresolved) | None => false,
                 }
             }
@@ -1656,7 +1711,7 @@ fn project_declarator_resolved(
         // the tag nor the pointee's own shape.
         [name] if !ARITHMETIC_WORDS.contains(name) => !matches!(
             resolve_typedef(name, typedefs, 0),
-            None | Some(TypedefTarget::Unresolved)
+            None | Some(TypedefTarget::Unresolved | TypedefTarget::TransparentUnion)
         ),
         rest => rest.iter().all(|word| ARITHMETIC_WORDS.contains(word)),
     };
@@ -1688,6 +1743,7 @@ fn resolve_typedef(
             return Some(TypedefTarget::Aggregate { stars: *stars });
         }
         TypedefTarget::UntaggedEnum => return Some(TypedefTarget::UntaggedEnum),
+        TypedefTarget::TransparentUnion => return Some(TypedefTarget::TransparentUnion),
         TypedefTarget::Declarator { specifiers, stars } => (specifiers, *stars),
     };
     let core = specifiers
@@ -1739,6 +1795,10 @@ fn resolve_typedef(
                 return Some(TypedefTarget::FunctionPointer);
             }
             Some(TypedefTarget::Function) => return None,
+            // Card W43-LIBC-ABI-READER-SHAPES: Clang is asked about the
+            // union's own typedef name only, so a further name for it (or a
+            // pointer to it) stays unread, as before the card.
+            Some(TypedefTarget::TransparentUnion) => return None,
             Some(TypedefTarget::Unresolved) | None => {}
         }
     }
@@ -1940,6 +2000,15 @@ fn project_scalar(
                 TypedefTarget::UntaggedEnum => {
                     super::enum_projection::project(name).map(|spelling| BTreeSet::from([spelling]))
                 }
+                // Card W43-LIBC-ABI-READER-SHAPES (rule 12u, amended): a
+                // parameter of a transparent union of object pointers is
+                // passed as its first member, so it is the pointer Clang's
+                // AST establishes; a result is the union itself and refuses.
+                TypedefTarget::TransparentUnion if !result => {
+                    super::transparent_union::project(name)
+                        .map(|spelling| BTreeSet::from([spelling]))
+                }
+                TypedefTarget::TransparentUnion => None,
                 TypedefTarget::Aggregate { stars } => {
                     let projection = pointer_projection(stars, false);
                     (!projection.is_empty()).then_some(projection)

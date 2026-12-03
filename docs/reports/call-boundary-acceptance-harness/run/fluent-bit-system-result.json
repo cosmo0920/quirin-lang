@@ -1,0 +1,68 @@
+{
+  "abstentions": {
+    "correct": 0,
+    "incorrect": []
+  },
+  "accounts": "unavailable: no row of either report carries `call_boundaries`; no analyser route writes it until CALL-BOUNDARY-ACCOUNT-RECORD, so postconditions and wrapper equivalence are not measured, never matched",
+  "assumptions": {},
+  "cases": [
+    {
+      "case": "1",
+      "id": "flb_task_running_print#1",
+      "kind": "positive",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "flb_task_running_print#2",
+      "kind": "positive",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    }
+  ],
+  "equivalence": [],
+  "failures": [],
+  "invalid_controls": {
+    "false_safe": [],
+    "total": 0
+  },
+  "positives": {
+    "not_safe": [
+      "flb_task_running_print#1",
+      "flb_task_running_print#2"
+    ],
+    "safe": 0
+  },
+  "postconditions": {},
+  "profile": "fluent-bit-system",
+  "schema": "quirin-call-boundary-acceptance-result/1",
+  "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+  "transitions": {
+    "Unknown -> Unknown": 2
+  },
+  "unresolved": [
+    {
+      "id": "flb_task_running_print#1",
+      "kind": "positive",
+      "reasons": [
+        "unknown_alias: unresolved resource identity `routes`",
+        "unknown_alias: unresolved resource identity `tmp`",
+        "unsupported: call to uncontracted function `mk_list_size`",
+        "unsupported: indirect memory access is outside the resource projection"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "flb_task_running_print#2",
+      "kind": "positive",
+      "reasons": [
+        "unknown_alias: unresolved resource identity `routes`",
+        "unknown_alias: unresolved resource identity `tmp`",
+        "unsupported: call to uncontracted function `mk_list_size`",
+        "unsupported: indirect memory access is outside the resource projection"
+      ],
+      "status": "Unknown"
+    }
+  ]
+}

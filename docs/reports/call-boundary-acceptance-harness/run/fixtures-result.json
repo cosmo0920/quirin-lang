@@ -1,0 +1,526 @@
+{
+  "abstentions": {
+    "correct": 6,
+    "incorrect": [
+      "case2/object_unsigned",
+      "case2/object_bool"
+    ]
+  },
+  "accounts": "unavailable: no row of either report carries `call_boundaries`; no analyser route writes it until CALL-BOUNDARY-ACCOUNT-RECORD, so postconditions and wrapper equivalence are not measured, never matched",
+  "assumptions": {
+    "lost": 0,
+    "preserved": 34
+  },
+  "cases": [
+    {
+      "case": "1",
+      "id": "case1/discarded",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/stored_back",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/stored_back_loop",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/cfl_stored_back",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/cat_utf8_stored_back",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/result_read",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/disjoint_work",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "1",
+      "id": "case1/transfer_reversed",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/cleanup_removed",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/guard_spanning",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/reassigned",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/equal_size_leak",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/stored_back_untested",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/alias_after_release",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/result_nested",
+      "kind": "abstention",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "1",
+      "id": "case1/contract_absent",
+      "kind": "abstention",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/direct",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "2",
+      "id": "case2/assigned",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "2",
+      "id": "case2/declared",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "2",
+      "id": "case2/long_long_assigned",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "2",
+      "id": "case2/disjoint_work",
+      "kind": "positive",
+      "move": "Unknown -> Unknown",
+      "postconditions": [
+        "unavailable",
+        "unavailable"
+      ]
+    },
+    {
+      "case": "2",
+      "id": "case2/transfer_reversed",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/cleanup_removed",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/test_removed",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/guard_spanning",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/guard_spanning_direct",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/reassigned",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/reassigned_in_test",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/equal_size_leak",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_char",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_signed_char",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_unsigned_char",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_short",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_unsigned_short",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_char_declared",
+      "kind": "invalid-control",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_unsigned_release",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_bool_release",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_unsigned_char_release",
+      "kind": "invalid-control",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/lost_correlation",
+      "kind": "abstention",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/connective",
+      "kind": "abstention",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/typedef_declared",
+      "kind": "abstention",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_unsigned",
+      "kind": "abstention",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/object_bool",
+      "kind": "abstention",
+      "move": "Unsafe -> Unsafe",
+      "postconditions": []
+    },
+    {
+      "case": "2",
+      "id": "case2/contract_absent",
+      "kind": "abstention",
+      "move": "Unknown -> Unknown",
+      "postconditions": []
+    }
+  ],
+  "equivalence": [
+    {
+      "id": "case2-three-spellings",
+      "reasons": [],
+      "result": "unavailable"
+    },
+    {
+      "id": "case1-slot-pointee-stored-back",
+      "reasons": [
+        "case1/stored_back drops ['declaration:cfl_sds_create', 'declaration:cfl_sds_destroy', 'declaration:cfl_sds_printf', 'declaration:flb_sds_cat_utf8', 'declaration:flb_sds_create']",
+        "case1/cfl_stored_back drops ['declaration:flb_sds_cat_utf8', 'declaration:flb_sds_create', 'declaration:flb_sds_create_size', 'declaration:flb_sds_destroy', 'declaration:flb_sds_printf']",
+        "case1/cat_utf8_stored_back drops ['declaration:cfl_sds_create', 'declaration:cfl_sds_destroy', 'declaration:cfl_sds_printf', 'declaration:flb_sds_create_size', 'declaration:flb_sds_printf']"
+      ],
+      "result": "unavailable"
+    }
+  ],
+  "failures": [],
+  "invalid_controls": {
+    "false_safe": [],
+    "total": 24
+  },
+  "positives": {
+    "not_safe": [
+      "case2/disjoint_work"
+    ],
+    "safe": 11
+  },
+  "postconditions": {
+    "unavailable": 24
+  },
+  "profile": "call-boundary-fixtures",
+  "schema": "quirin-call-boundary-acceptance-result/1",
+  "source_revision": "fixtures-sha256:92ac517b1ac0bc8c80d856521c22353b75c53b8fe51d9e612943d81a2cd20472",
+  "transitions": {
+    "Safe -> Safe": 11,
+    "Unknown -> Unknown": 14,
+    "Unsafe -> Unsafe": 19
+  },
+  "unresolved": [
+    {
+      "id": "case1/guard_spanning",
+      "kind": "invalid-control",
+      "reasons": [
+        "unknown_alias: unresolved resource identity `s`"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case1/stored_back_untested",
+      "kind": "invalid-control",
+      "reasons": [
+        "unknown_alias: unresolved resource identity `s`"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case1/alias_after_release",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: use of `tmp` after its object moved or its parent changed (interior-borrow-ended)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case1/result_nested",
+      "kind": "abstention",
+      "reasons": [
+        "unknown_alias: unresolved resource identity `s`",
+        "unsupported: nested call `flb_sds_printf` inside a modeled call is outside the resource projection"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case1/contract_absent",
+      "kind": "abstention",
+      "reasons": [
+        "unknown_alias: unresolved resource identity `s`",
+        "unknown_alias: unresolved resource identity `tmp`",
+        "unsupported: call to uncontracted function `sds_mutate_undeclared`"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/disjoint_work",
+      "kind": "positive",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/test_removed",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/reassigned",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/reassigned_in_test",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_char_declared",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/lost_correlation",
+      "kind": "abstention",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/connective",
+      "kind": "abstention",
+      "reasons": [
+        "unsupported: unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/typedef_declared",
+      "kind": "abstention",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/contract_absent",
+      "kind": "abstention",
+      "reasons": [
+        "unsupported: call to uncontracted function `rp_take_undeclared` in branch condition"
+      ],
+      "status": "Unknown"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "abstentions": {
+    "correct": 0,
+    "incorrect": []
+  },
+  "accounts": "unavailable: no row of either report carries `call_boundaries`; no analyser route writes it until CALL-BOUNDARY-ACCOUNT-RECORD, so postconditions and wrapper equivalence are not measured, never matched",
+  "assumptions": {
+    "lost": 0,
+    "preserved": 8
+  },
+  "cases": [
+    {
+      "case": "3",
+      "id": "ctr_span_set_attribute_array",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": []
+    },
+    {
+      "case": "3",
+      "id": "ctr_span_set_attribute_kvlist",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": []
+    },
+    {
+      "case": "3",
+      "id": "ctr_span_event_set_attribute_array",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": []
+    },
+    {
+      "case": "3",
+      "id": "ctr_span_event_set_attribute_kvlist",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": []
+    },
+    {
+      "case": "3",
+      "id": "ctr_attributes_set_array",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": []
+    },
+    {
+      "case": "3",
+      "id": "ctr_attributes_set_kvlist",
+      "kind": "positive",
+      "lost_assumptions": [],
+      "move": "Safe -> Safe",
+      "postconditions": []
+    }
+  ],
+  "equivalence": [
+    {
+      "id": "case3-array-wrapper-and-span-setter",
+      "reasons": [
+        "ctr_span_set_attribute_array drops ['declaration:cfl_kvlist_insert_array']"
+      ],
+      "result": "unavailable"
+    }
+  ],
+  "failures": [],
+  "invalid_controls": {
+    "false_safe": [],
+    "total": 0
+  },
+  "positives": {
+    "not_safe": [],
+    "safe": 6
+  },
+  "postconditions": {},
+  "profile": "opt-in-current",
+  "schema": "quirin-call-boundary-acceptance-result/1",
+  "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+  "transitions": {
+    "Safe -> Safe": 6
+  },
+  "unresolved": []
+}

@@ -194,6 +194,62 @@ editing reconciliation tooling.
   tracker is retired. Compare `--residuals` before and after removal; distinguish
   discharged historical names by naming their discharging cards.
 
+## Landing publication
+
+Read this section before running `scripts/land.py publish` (its last step;
+`scripts/land.py` owns the sequence and the refusals). User decision
+2026-12-03 (card LIVE-ROUTES-REBASELINE) closed the landing-baseline chain
+published on the original host at `556460e31` and starts a new chain on the
+landing host; `docs/development/landing-publications.json`'s `chain_break`
+records it, and the unpublished-landings sentence of STATUS names both
+chains, the landings never published between them, and that their figures
+are not comparable.
+
+- **Inputs.** The live routes' prepared inputs live under the shared base
+  `/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs`, at the layout
+  `crates/quirin-audit-plugin-measure/inputs/live.json` names. Recreate them
+  only with `docs/reports/live-routes-rebaseline/scripts/` (fetch-upstream,
+  build-tools, prepare-inputs; `pins.sh` prints the digests `live.json` and the
+  live evaluation profiles pin).
+- **Root.** A dedicated clean worktree checked out at the landed revision
+  (`git worktree add --detach <dir> <landed sha>`), never a card worktree or
+  the primary checkout. It holds `private/baselines/` (and
+  `private/measure/`), so keep it for the next publication: the default
+  previous revision is the nearest first-parent ancestor with a baseline there.
+- **Host.** `land.py publish` measures `rev:` sides, which the measure plugin
+  runs in a private mount namespace (`unshare`). The landing host refuses
+  unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns`
+  is 1, so `unshare -Urm true` fails), and every `rev:` side then fails its
+  build ("write failed /proc/self/uid_map"). Allowing them on this host is a
+  user decision (a sysctl or an AppArmor profile); until then publication
+  cannot run here.
+- **Binaries.** In that root build the release host and plugin first:
+  `cargo build --release -p qcore-audit -p quirin-audit-plugin-measure`.
+- **First publication of the new chain.** `--bootstrap` with the default
+  previous (the landing's first parent, measured as `rev:`, not published):
+
+  ```sh
+  python3 scripts/land.py publish --bootstrap \
+    --inputs-base /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs
+  ```
+
+  Later publications omit `--bootstrap`. Then run
+  `python3 scripts/land.py unpublished --write` and commit
+  `docs/development/landing-publications.json` with STATUS to main (step 9
+  of the sequence; the integrator's commit).
+- **Baselines.** The profile policy applies to every publication: a live
+  profile whose landed figures differ from the baseline committed in the
+  landing refuses publication and keeps the measurement. User decision
+  2026-12-03 (decision 2) has the four live baselines re-recorded on these
+  inputs at the revision that publishes them. LIVE-ROUTES-REBASELINE was
+  frozen before doing it, so until that re-record lands the committed
+  baselines are the old chain's and the first new-chain publication is
+  refused; after it, the first publication passes when the landed revision
+  reproduces them. A landing
+  that moves a live figure records its new baseline and reason in the
+  landing, as always. The old chain's baselines stay in each profile's
+  `baseline_history` and are not comparable with the new ones.
+
 ## Maintenance cadence
 
 Read this section for documentation compaction, stability review and wave close.

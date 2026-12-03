@@ -1,0 +1,464 @@
+{
+ "by_family": {
+  "COND:if": {
+   "functions": 82,
+   "leaves": 143
+  },
+  "COND:while": {
+   "functions": 3,
+   "leaves": 3
+  },
+  "IND": {
+   "functions": 143,
+   "leaves": 610
+  },
+  "RET": {
+   "functions": 4,
+   "leaves": 6
+  },
+  "STMT:increment": {
+   "functions": 4,
+   "leaves": 12
+  },
+  "STMT:store-through": {
+   "functions": 10,
+   "leaves": 16
+  },
+  "STMT:unrecognized-destination": {
+   "functions": 2,
+   "leaves": 4
+  },
+  "STMT:unsupported-assignment": {
+   "functions": 4,
+   "leaves": 4
+  }
+ },
+ "by_group": {
+  "closed": {
+   "functions": 14,
+   "leaves": 38
+  },
+  "deliberate": {
+   "functions": 90,
+   "leaves": 266
+  },
+  "no-typed-access": {
+   "functions": 10,
+   "leaves": 10
+  },
+  "shape-admitted": {
+   "functions": 134,
+   "leaves": 484
+  }
+ },
+ "by_group_cause": {
+  "closed / decayed-scalar-array-member": {
+   "functions": 14,
+   "leaves": 38
+  },
+  "deliberate / address-value": {
+   "functions": 12,
+   "leaves": 16
+  },
+  "deliberate / call": {
+   "functions": 4,
+   "leaves": 4
+  },
+  "deliberate / cast": {
+   "functions": 6,
+   "leaves": 8
+  },
+  "deliberate / deep-pointer-load": {
+   "functions": 12,
+   "leaves": 21
+  },
+  "deliberate / indirect-call": {
+   "functions": 14,
+   "leaves": 24
+  },
+  "deliberate / pointer-pointee": {
+   "functions": 10,
+   "leaves": 10
+  },
+  "deliberate / pointer-valued-store": {
+   "functions": 59,
+   "leaves": 169
+  },
+  "deliberate / record-object-hop": {
+   "functions": 2,
+   "leaves": 10
+  },
+  "deliberate / several:pointer-pointee+pointer-valued-store": {
+   "functions": 2,
+   "leaves": 2
+  },
+  "deliberate / statement-expression": {
+   "functions": 2,
+   "leaves": 2
+  },
+  "no-typed-access / no-typed-access": {
+   "functions": 10,
+   "leaves": 10
+  },
+  "shape-admitted / call-in-construct": {
+   "functions": 43,
+   "leaves": 96
+  },
+  "shape-admitted / flow-premise": {
+   "functions": 12,
+   "leaves": 16
+  },
+  "shape-admitted / null-store-owner-premise": {
+   "functions": 14,
+   "leaves": 62
+  },
+  "shape-admitted / pointer-actual": {
+   "functions": 83,
+   "leaves": 238
+  },
+  "shape-admitted / pointer-value-read": {
+   "functions": 4,
+   "leaves": 4
+  },
+  "shape-admitted / root-premise": {
+   "functions": 4,
+   "leaves": 4
+  },
+  "shape-admitted / several:call-in-construct+pointer-actual": {
+   "functions": 45,
+   "leaves": 60
+  },
+  "shape-admitted / several:flow-premise+pointer-value-read": {
+   "functions": 2,
+   "leaves": 2
+  },
+  "shape-admitted / several:pointer-value-read+root-premise": {
+   "functions": 2,
+   "leaves": 2
+  }
+ },
+ "by_shape": {
+  "chain": {
+   "functions": 81,
+   "leaves": 220
+  },
+  "no-typed-access": {
+   "functions": 10,
+   "leaves": 10
+  },
+  "single": {
+   "functions": 141,
+   "leaves": 568
+  }
+ },
+ "deliberate_sole": {
+  "address-value": 2,
+  "call": 0,
+  "cast": 0,
+  "deep-pointer-load": 4,
+  "indirect-call": 0,
+  "pointer-pointee": 0,
+  "pointer-valued-store": 2,
+  "record-object-hop": 0,
+  "several:pointer-pointee+pointer-valued-store": 0,
+  "statement-expression": 0
+ },
+ "entries": {
+  "W43-INDIRECT-UNTYPED-SINGLE-ACCESS": {
+   "by_family": {
+    "COND": {
+     "functions": 63,
+     "leaves": 101
+    },
+    "IND": {
+     "functions": 117,
+     "leaves": 435
+    },
+    "RET": {
+     "functions": 4,
+     "leaves": 4
+    },
+    "STMT": {
+     "functions": 10,
+     "leaves": 28
+    }
+   },
+   "by_group": {
+    "closed": {
+     "functions": 12,
+     "leaves": 34
+    },
+    "deliberate": {
+     "functions": 75,
+     "leaves": 209
+    },
+    "shape-admitted": {
+     "functions": 112,
+     "leaves": 325
+    }
+   },
+   "by_group_cause": {
+    "closed / decayed-scalar-array-member": {
+     "functions": 12,
+     "leaves": 34
+    },
+    "deliberate / address-value": {
+     "functions": 12,
+     "leaves": 16
+    },
+    "deliberate / call": {
+     "functions": 4,
+     "leaves": 4
+    },
+    "deliberate / indirect-call": {
+     "functions": 14,
+     "leaves": 20
+    },
+    "deliberate / pointer-pointee": {
+     "functions": 8,
+     "leaves": 8
+    },
+    "deliberate / pointer-valued-store": {
+     "functions": 57,
+     "leaves": 159
+    },
+    "deliberate / several:pointer-pointee+pointer-valued-store": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "shape-admitted / call-in-construct": {
+     "functions": 38,
+     "leaves": 86
+    },
+    "shape-admitted / flow-premise": {
+     "functions": 8,
+     "leaves": 10
+    },
+    "shape-admitted / null-store-owner-premise": {
+     "functions": 10,
+     "leaves": 40
+    },
+    "shape-admitted / pointer-actual": {
+     "functions": 63,
+     "leaves": 162
+    },
+    "shape-admitted / root-premise": {
+     "functions": 4,
+     "leaves": 4
+    },
+    "shape-admitted / several:call-in-construct+pointer-actual": {
+     "functions": 19,
+     "leaves": 19
+    },
+    "shape-admitted / several:flow-premise+pointer-value-read": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "shape-admitted / several:pointer-value-read+root-premise": {
+     "functions": 2,
+     "leaves": 2
+    }
+   },
+   "by_position": {
+    "call-argument": {
+     "functions": 99,
+     "leaves": 290
+    },
+    "call-argument+condition": {
+     "functions": 11,
+     "leaves": 11
+    },
+    "call-argument+statement": {
+     "functions": 20,
+     "leaves": 30
+    },
+    "condition": {
+     "functions": 12,
+     "leaves": 14
+    },
+    "return": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "statement": {
+     "functions": 65,
+     "leaves": 221
+    }
+   },
+   "facts": {
+    "decayed-array-member": 60,
+    "pointer-pointee": 32,
+    "root-address-taken": 38,
+    "typedef-record-root": 2
+   },
+   "family_sole": 12,
+   "functions": 141,
+   "leaves": 568
+  },
+  "W44-CHAIN-CLASS-NOT-A-CHAIN": {
+   "by_family": {
+    "COND": {
+     "functions": 25,
+     "leaves": 53
+    }
+   },
+   "by_group": {
+    "shape-admitted": {
+     "functions": 25,
+     "leaves": 53
+    }
+   },
+   "by_group_cause": {
+    "shape-admitted / call-in-construct": {
+     "functions": 10,
+     "leaves": 34
+    },
+    "shape-admitted / pointer-actual": {
+     "functions": 2,
+     "leaves": 4
+    },
+    "shape-admitted / root-premise": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "shape-admitted / several:call-in-construct+pointer-actual": {
+     "functions": 11,
+     "leaves": 11
+    },
+    "shape-admitted / several:flow-premise+pointer-value-read": {
+     "functions": 2,
+     "leaves": 2
+    }
+   },
+   "by_position": {
+    "call-argument": {
+     "functions": 12,
+     "leaves": 38
+    },
+    "call-argument+condition": {
+     "functions": 11,
+     "leaves": 11
+    },
+    "condition": {
+     "functions": 4,
+     "leaves": 4
+    }
+   },
+   "facts": {
+    "root-address-taken": 4
+   },
+   "family_sole": 2,
+   "functions": 25,
+   "leaves": 53,
+   "rehomed": {
+    "single": {
+     "functions": 25,
+     "leaves": 53
+    }
+   }
+  },
+  "W44-CHAIN-NESTED-AGGREGATE": {
+   "by_family": {
+    "COND": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "IND": {
+     "functions": 22,
+     "leaves": 56
+    },
+    "STMT": {
+     "functions": 2,
+     "leaves": 4
+    }
+   },
+   "by_group": {
+    "deliberate": {
+     "functions": 6,
+     "leaves": 14
+    },
+    "shape-admitted": {
+     "functions": 22,
+     "leaves": 48
+    }
+   },
+   "by_group_cause": {
+    "deliberate / cast": {
+     "functions": 2,
+     "leaves": 4
+    },
+    "deliberate / pointer-valued-store": {
+     "functions": 6,
+     "leaves": 10
+    },
+    "shape-admitted / call-in-construct": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "shape-admitted / flow-premise": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "shape-admitted / null-store-owner-premise": {
+     "functions": 4,
+     "leaves": 14
+    },
+    "shape-admitted / pointer-actual": {
+     "functions": 10,
+     "leaves": 20
+    },
+    "shape-admitted / pointer-value-read": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "shape-admitted / several:call-in-construct+pointer-actual": {
+     "functions": 4,
+     "leaves": 8
+    }
+   },
+   "by_position": {
+    "call-argument": {
+     "functions": 14,
+     "leaves": 26
+    },
+    "call-argument+statement": {
+     "functions": 4,
+     "leaves": 8
+    },
+    "condition": {
+     "functions": 2,
+     "leaves": 2
+    },
+    "statement": {
+     "functions": 8,
+     "leaves": 26
+    }
+   },
+   "facts": {
+    "deep-pointer-load": 4,
+    "dot-link": 62,
+    "root-address-taken": 10
+   },
+   "family_sole": 4,
+   "functions": 24,
+   "leaves": 62
+  },
+  "W44-CHAIN-TYPEDEF-ROOT": {
+   "by_family": {},
+   "by_group": {},
+   "by_group_cause": {},
+   "by_position": {},
+   "facts": {},
+   "family_sole": 0,
+   "functions": 0,
+   "leaves": 0
+  }
+ },
+ "functions_with_leaves": 171,
+ "leaves": 798,
+ "ranking": [],
+ "route": "fluent-bit-system",
+ "schema": "qcore.access-path-residual-census.v1",
+ "unbound": {},
+ "unknown_functions": 316
+}

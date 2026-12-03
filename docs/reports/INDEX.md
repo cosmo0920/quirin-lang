@@ -13,6 +13,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [access-path-residual-census](access-path-residual-census/README.md) | ACCESS-PATH-RESIDUAL-CENSUS: the access-path residual families, re-measured (INCOMPLETE) |
+
 | [ag1-indirect-member-access](archive/gateway-and-clang/ag1-indirect-member-access/README.md) | AG1-INDIRECT-MEMBER-ACCESS: the access refusal, by sub-shape; rule 61 |
 
 | [ag2-unresolved-alias](archive/gateway-and-clang/ag2-unresolved-alias/README.md) | AG2-UNRESOLVED-ALIAS: copy sources that carry no resource identity |
@@ -110,6 +112,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [c-gateway-wave](archive/gateway-and-clang/c-gateway-wave/README.md) | C gateway refinements after the worktree sweep |
 
 | [c-identity-sites-after-unbalanced-body](c-identity-sites-after-unbalanced-body/README.md) | C-IDENTITY-SITES-AFTER-UNBALANCED-BODY |
+
+| [call-boundary-acceptance-harness](call-boundary-acceptance-harness/README.md) | CALL-BOUNDARY-ACCEPTANCE-HARNESS: fixtures and a recorded run |
 
 | [call-boundary-relation-design](call-boundary-relation-design/README.md) | CALL-BOUNDARY-RELATION-DESIGN: specification and gap map |
 
@@ -336,6 +340,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [contract-view-projection-check](contract-view-projection-check/README.md) | CONTRACT-VIEW-PROJECTION-CHECK: checked relations between the views of one function |
 
 | [contribution-ledgers](contribution-ledgers/README.md) | CONTRIBUTION-LEDGERS: per-rule contribution ledgers |
+
+| [copy-bind-socket-shape-collision](copy-bind-socket-shape-collision/README.md) | `COPY-BIND-SOCKET-SHAPE-COLLISION` — the copy bind and the socket creation form told apart by the token |
 
 | [core-concurrency-prelude](archive/language-and-tooling/core-concurrency-prelude/README.md) | Core concurrency prelude — 2026-09-08 |
 
@@ -840,6 +846,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [link-standing-selection-two-configuration-keys](archive/language-and-tooling/link-standing-selection-two-configuration-keys/README.md) | LINK-STANDING-SELECTION-TWO-CONFIGURATION-KEYS |
 
 | [list-entry-release-identity](archive/language-and-tooling/list-entry-release-identity/README.md) | LIST-ENTRY-RELEASE-IDENTITY: the released list element and its summary |
+
+| [live-routes-rebaseline](live-routes-rebaseline/README.md) | LIVE-ROUTES-REBASELINE: live-route inputs on the landing host and the new landing chain |
 
 | [log-print-body-contracts](archive/language-and-tooling/log-print-body-contracts/README.md) | LOG-PRINT-BODY-CONTRACTS |
 
@@ -1552,6 +1560,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [status-regrowth-by-prepend](status-regrowth-by-prepend/README.md) | `STATUS-REGROWTH-BY-PREPEND`: STATUS can no longer regrow by prepending |
 
+| [std-modules-libc-contracts](std-modules-libc-contracts/README.md) | STD-MODULES-LIBC-CONTRACTS |
+
 | [string-concat](archive/language-and-tooling/string-concat/README.md) | STRING-CONCAT — computed text, and the dependency that dissolved (wave 25) |
 
 | [string-slice](archive/language-and-tooling/string-slice/README.md) | Card `STRING-SLICE` — `source.string.v1`, immutable UTF-8 string views |
@@ -1709,6 +1719,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [w43-indexed-resource-collections](archive/waves-40-47/w43-indexed-resource-collections/README.md) | W43-INDEXED-RESOURCE-COLLECTIONS: arrays whose elements are owned resources |
 
 | [w43-indirect-access-general](archive/waves-40-47/w43-indirect-access-general/README.md) | W43-INDIRECT-ACCESS-GENERAL: typed scalar accesses through pointers |
+
+| [w43-libc-abi-reader-shapes](w43-libc-abi-reader-shapes/README.md) | W43-LIBC-ABI-READER-SHAPES (remaining discharge) |
 
 | [w43-libc-contracts](w43-libc-contracts/README.md) | W43-LIBC-CONTRACTS: trusted libc/POSIX contracts, measured first and placed only in the libc crate |
 

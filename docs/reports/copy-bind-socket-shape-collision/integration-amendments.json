@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "COPY-BIND-SOCKET-SHAPE-COLLISION",
+ "base": "6912ac342",
+ "measured_tip": "9043a8dae",
+ "profiles": [],
+ "increment_paragraph": "**COPY-BIND-SOCKET-SHAPE-COLLISION** (r123; discharge (a), a structural guard; Lean `QCore.CopyBindSocketShape`; [report](../../reports/copy-bind-socket-shape-collision/README.md)). `let NAME = tcp;` was both `source.socket.v1`'s creation form and the copy bind's shape, told apart only by the route a module reached, and probes at the base found the collision live: a module binding a transport word had `let c = tcp;` classified as a creation by the `Q015` gate and admitted as a copy of the binding by the buffer, task and scalar-call routes. New module `qcore_frontend::copy_bind_shape`: `created_word_spelled_elsewhere`, called by the driver beside `ambiguous_selector_use` before any route lowers the module, refuses a module that spells the creation form for `tcp`/`udp` and spells that word anywhere else (`Q020`, the route-selection condition extended); the buffer copy bind never reads a transport word as its source (`Q051`, naming the creation form). No word reserved, no code allocated. The OWNED-FIELD-ROUTE-REACH census re-run counts 42 occurrences in 27 of 814 files (the entry's 29 are the creation forms). All 814 tracked `.qr`/`.qv` programs keep selected profile, diagnostics and emitted C byte for byte (library and CLI, base `6912ac342` against `9043a8dae`, each from its own archive). Scoped gate at `9043a8dae`: fmt, clippy, probes 0; Lean 576 audits 0; Rust 9,220 passed, 1 failed (the base failure `libcurl_user_crate_versions`, host libcurl headers); Python 844 OK after the docs index regeneration. Windows-target Clippy 0. Opt-in `current` tip 1,223 / 2 / 3,571 / 8; base run unfinished at the r123 freeze, so no row comparison is claimed.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "COPY-BIND-SOCKET-SHAPE-COLLISION",
+   "operation": "retire",
+   "why": "DISCHARGED by discharge (a), a structural guard (card COPY-BIND-SOCKET-SHAPE-COLLISION). The collision was live: a module binding a transport word had `let c = tcp;` classified as a creation by the Q015 gate and admitted as a copy by the buffer, task and scalar-call routes. qcore_frontend::copy_bind_shape::created_word_spelled_elsewhere now refuses, before any route lowers the module, a module that spells the creation form for tcp/udp and spells that word anywhere else (Q020); the buffer copy bind never reads a transport word as its source (Q051). Lean QCore.CopyBindSocketShape proves no reader on any route resolves a created word in a guarded module. Census: 42 occurrences in 27 of 814 files; every tracked program keeps profile, diagnostics and emitted C byte for byte.",
+   "source": "docs/reports/copy-bind-socket-shape-collision/README.md"
+  }
+ ]
+}

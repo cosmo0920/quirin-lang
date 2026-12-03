@@ -376,3 +376,37 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// ## Card STD-MODULES-LIBC-CONTRACTS: `fwrite`
+//
+// A TRUSTED ASSUMPTION (trust boundary 28), read from `/usr/include/stdio.h:739-740`
+// on the audited host:
+//
+//   extern size_t fwrite (const void *__restrict __ptr, size_t __size,
+//                         size_t __n, FILE *__restrict __s) __nonnull((4));
+//
+// The standard modules' emitted C calls it for the length-bounded text line
+// (`crates/qcore-core/src/io_emit.rs`, gateway constraint 15e). `fwrite` writes
+// up to `__n` elements of `__size` bytes from the caller's buffer to the stream
+// and returns how many it wrote (C11 7.21.8.2). It is `fread`'s statement above
+// mirrored: the stream is USED, neither opened nor closed, and the buffer is
+// read, not retained. A stream (`stream` kind, `fopen` above) handed to it is a
+// use, so a use after its `fclose` is a `use_after_release` candidate (contract
+// specification C04.6 rule 6). Every parameter is `resource_borrowed` and the
+// `size_t` result is `resource_return_none()`.
+//
+// NOT CLAIMED: short writes, the error indicator, `errno`, buffering, or that
+// the result is checked. The result is a count, not a status that decides any
+// custody, so no return-code disposition (C04.13) is stated: an ignored short
+// write changes no caller obligation and is not this declaration's to refuse.
+
+extern fn fwrite(ptr: ptr<const, u8>, size: usize, n: usize, stream: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(ptr);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

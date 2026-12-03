@@ -39,6 +39,19 @@ never counts, and a gate record written but not yet staged does):
   publish` appends every publication, so a publication that moved no
   baseline is recorded too.
 
+Card LIVE-ROUTES-REBASELINE (user decision 2026-12-03): the publication
+record may carry a `chain_break` `{"old_chain_end": <40-hex>, "decision":
+<text>}`. The landing-baseline chain that ended at `old_chain_end` on the
+original host is closed. The new chain is every publication that strictly
+descends from `old_chain_end`; it starts at the one the others descend from
+(normally `land.py publish --bootstrap` on the landing host). The landings
+between the two chains, those in the tree of the new chain's first
+revision's first parent and in no old-chain publication, were never
+published and never will be; the sentence says so and that the two chains'
+figures are not comparable. Before the new chain's first publication no
+later landing has a publication, and the first one publishes only the
+landing it measures.
+
 A landing is published when one of its gate records is in the tree of a
 published revision (`git cat-file -e REV:path`): a landing commits its gate
 record, so every later landing's record is absent from an earlier
@@ -78,6 +91,11 @@ DECISION = (
     "that holds the prepared inputs (`land.py publish --previous {previous}`).")
 
 
+CHAIN_DECISION = (
+    "The two chains' figures are not comparable: they were measured on different hosts, "
+    "prepared inputs and tool versions, so no figure of one is a baseline for the other.")
+
+
 class LandingError(Exception):
     """The records cannot be read; the sentence is not generated."""
 
@@ -111,6 +129,16 @@ class Git:
             raise LandingError(f"published revision {revision} is not in this checkout's "
                                "object store (a shallow clone?)")
         return self._run("cat-file", "-e", f"{revision}:{path}").returncode == 0
+
+    def first_parent_contains(self, revision, path):
+        """Whether `path` is in the tree of `revision`'s first parent."""
+        self.contains(revision, path)  # refuses a revision outside the object store
+        return self._run("cat-file", "-e", f"{revision}^1:{path}").returncode == 0
+
+    def is_ancestor(self, ancestor, revision):
+        """Whether `ancestor` is `revision` or one of its ancestors."""
+        self.contains(revision, ".")  # refuses a revision outside the object store
+        return self._run("merge-base", "--is-ancestor", ancestor, revision).returncode == 0
 
     def time(self, revision):
         result = self._run("show", "-s", "--format=%ct", f"{revision}^{{commit}}")
@@ -250,7 +278,30 @@ def read_publications(root):
             pub_source = PUBLICATIONS.as_posix()
             if pub_source not in found[revision]["sources"]:
                 found[revision]["sources"].append(pub_source)
+            if entry.get("bootstrap") is True:
+                found[revision]["bootstrap"] = True
     return found
+
+
+def read_chain_break(root):
+    """The publication record's `chain_break` (module doc), or None."""
+    ledger = Path(root) / PUBLICATIONS
+    if not ledger.is_file():
+        return None
+    try:
+        document = json.loads(ledger.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise LandingError(f"{PUBLICATIONS}: cannot read JSON ({error})") from error
+    chain = document.get("chain_break") if isinstance(document, dict) else None
+    if chain is None:
+        return None
+    if (not isinstance(chain, dict) or set(chain) != {"old_chain_end", "decision"}
+            or not isinstance(chain["old_chain_end"], str)
+            or not re.fullmatch(r"[0-9a-f]{40}", chain["old_chain_end"])
+            or not isinstance(chain["decision"], str) or not chain["decision"].strip()):
+        raise LandingError(f"{PUBLICATIONS}: chain_break must be "
+                           '{"old_chain_end": <40-hex revision>, "decision": <text>}')
+    return chain
 
 
 def _join(items, conjunction="and"):
@@ -269,46 +320,70 @@ def _link(source):
 
 
 def state(root, git=None):
-    """(landings, unpublished landings, newest publication or None, problems)."""
+    """(landings, unpublished landings, newest publication or None, problems,
+    chain or None). With a chain break (module doc), `chain` is `{"old_end":
+    the old chain's newest publication, "start": the new chain's first
+    publication or None, "never": the landings between the chains}`, and the
+    unpublished landings are those awaiting a new-chain publication."""
     git = git or Git(root)
     landings, problems = read_landings(root, git)
     publications = read_publications(root)
-    newest = None
-    if publications:
-        revision = max(publications, key=lambda rev: (git.time(rev), rev))
-        newest = dict(publications[revision], revision=revision)
-    unpublished = [landing for landing in landings
-                   if not any(_published_contains(git, revision, path) for revision in publications
-                              for path in landing["records"])]
-    return landings, unpublished, newest, problems
+    chain_break = read_chain_break(root)
+
+    def newest_of(revisions):
+        if not revisions:
+            return None
+        revision = max(revisions, key=lambda rev: (git.time(rev), rev))
+        return dict(publications[revision], revision=revision)
+
+    def in_any(landing, revisions):
+        return any(_published_contains(git, revision, path) for revision in revisions
+                   for path in landing["records"])
+
+    newest = newest_of(list(publications))
+    if chain_break is None:
+        unpublished = [landing for landing in landings if not in_any(landing, publications)]
+        return landings, unpublished, newest, problems, None
+    end = chain_break["old_chain_end"]
+    if end not in publications:
+        raise LandingError(f"{PUBLICATIONS}: chain_break.old_chain_end {end[:9]} is not a "
+                           "recorded publication")
+    new = [rev for rev in publications if rev != end and git.is_ancestor(end, rev)]
+    old = [rev for rev in publications if rev not in new]
+    # The new chain's first publication: the one every other descends from
+    # (the earliest by committer time when none does).
+    start = next((rev for rev in sorted(new, key=lambda rev: (git.time(rev), rev))
+                  if all(git.is_ancestor(rev, other) for other in new)),
+                 min(new, key=lambda rev: (git.time(rev), rev)) if new else None)
+    never, unpublished = [], []
+    for landing in landings:
+        if in_any(landing, old):
+            continue
+        if start is None or any(git.first_parent_contains(start, path)
+                                for path in landing["records"]):
+            never.append(landing)
+        elif not in_any(landing, new):
+            unpublished.append(landing)
+    chain = {"old_end": newest_of(old), "start": newest_of([start]) if start else None,
+             "newest": newest_of(new), "never": never}
+    return landings, unpublished, newest, problems, chain
 
 
-def render_sentence(unpublished, newest):
-    """The one-line sentence between the markers."""
-    if newest is None:
-        head = ("Unpublished landings (user decision 2026-11-16): no committed record of a "
-                "published landing exists")
-        previous = "<previous landing>"
+def _described(publication):
+    """`short` (profiles or "no baseline moved", [record](...)...)."""
+    what = []
+    if publication["profiles"]:
+        what.append(_join(sorted(set(publication["profiles"]))))
     else:
-        short = newest["revision"][:9]
-        what = []
-        if newest["profiles"]:
-            what.append(_join(sorted(set(newest["profiles"]))))
-        else:
-            what.append("no baseline moved")
-        what += [f"[record]({_link(source)})" for source in newest["sources"]]
-        head = (f"Unpublished landings (user decision 2026-11-16): the newest committed landing "
-                f"baseline record is `{short}` ({', '.join(what)})")
-        previous = short
-    if not unpublished and newest is None:
-        return ("Unpublished landings: none; no landing gate record "
-                "(`docs/reports/*/integration/gate.json`) exists.")
-    if not unpublished:
-        return (head + "; every landing gate record (`docs/reports/*/integration/gate.json`) "
-                "is in a published landing, so no landing is unpublished.")
-    numbered = [landing for landing in unpublished if landing["number"] is not None]
-    named = [landing for landing in unpublished if landing["number"] is None]
-    count = len(unpublished)
+        what.append("no baseline moved")
+    what += [f"[record]({_link(source)})" for source in publication["sources"]]
+    return f"`{publication['revision'][:9]}` ({', '.join(what)})"
+
+
+def _spans(landings):
+    """(count text, spans text, gaps clause) of a landing list."""
+    numbered = [landing for landing in landings if landing["number"] is not None]
+    named = [landing for landing in landings if landing["number"] is None]
     spans, gaps = [], []
     if numbered:
         first, last = numbered[0], numbered[-1]
@@ -319,12 +394,71 @@ def render_sentence(unpublished, newest):
         gaps = [f"r{n}" for n in range(first["number"], last["number"] + 1) if n not in present]
         spans.append(span)
     spans += [_named(landing, "integrate/") for landing in named]
-    subject = "1 landing" if count == 1 else f"{count} landings"
+    subject = "1 landing" if len(landings) == 1 else f"{len(landings)} landings"
+    gap = (f"; {_join(gaps)} {'has' if len(gaps) == 1 else 'have'} no unpublished landing "
+           "gate record" if gaps else "")
+    return subject, _join(spans), gap
+
+
+def render_chain_sentence(unpublished, chain, decision):
+    """The sentence under a chain break (module doc)."""
+    head = (f"Landing chains ({decision}): the old landing-baseline chain ends at "
+            f"{_described(chain['old_end'])}, published on the original host")
+    never = chain["never"]
+    if chain["start"] is None:
+        text = (head + "; the new chain starts at the first `land.py publish --bootstrap` on "
+                "the landing host, which has not run yet")
+    else:
+        kind = "bootstrap publication" if chain["start"].get("bootstrap") else "publication"
+        text = (head + f"; the new chain starts at {_described(chain['start'])}, its first "
+                f"{kind} on the landing host")
+    if never and chain["start"] is None:
+        subject, spans, gap = _spans(never)
+        text += (f". {subject} since the old chain completed steps 1–7 of `scripts/land.py` "
+                 f"(records, full landing gate, merge) but have no publication: {spans}{gap}. "
+                 "The new chain's first publication publishes only the landing it measures "
+                 "(its previous revision is measured as `rev:`, not published), so every "
+                 "earlier landing is never published")
+    elif never:
+        subject, spans, gap = _spans(never)
+        verb = "was" if len(never) == 1 else "were"
+        text += (f". {subject} between the two chains completed steps 1–7 of "
+                 f"`scripts/land.py` (records, full landing gate, merge) but {verb} never "
+                 f"published: {spans}{gap}")
+    if chain["start"] is not None:
+        if unpublished:
+            subject, spans, gap = _spans(unpublished)
+            text += (f". In the new chain, the newest publication is "
+                     f"`{chain['newest']['revision'][:9]}`, and {subject} "
+                     f"{'awaits' if len(unpublished) == 1 else 'await'} step 8: {spans}{gap}")
+        else:
+            text += ". Every landing of the new chain is in a published landing"
+    return (text + ". " + CHAIN_DECISION + " `python3 scripts/land.py unpublished` lists each "
+            "landing with its cards, read from the landing gate records "
+            "(`docs/reports/*/integration/gate.json`); docs/agents/operations.md#landing-"
+            "publication gives the publication command.")
+
+
+def render_sentence(unpublished, newest):
+    """The one-line sentence between the markers."""
+    if newest is None:
+        head = ("Unpublished landings (user decision 2026-11-16): no committed record of a "
+                "published landing exists")
+        previous = "<previous landing>"
+    else:
+        head = (f"Unpublished landings (user decision 2026-11-16): the newest committed landing "
+                f"baseline record is {_described(newest)}")
+        previous = newest["revision"][:9]
+    if not unpublished and newest is None:
+        return ("Unpublished landings: none; no landing gate record "
+                "(`docs/reports/*/integration/gate.json`) exists.")
+    if not unpublished:
+        return (head + "; every landing gate record (`docs/reports/*/integration/gate.json`) "
+                "is in a published landing, so no landing is unpublished.")
+    subject, spans, gap = _spans(unpublished)
     return (f"{head}; no later landing has one, so {subject} completed steps 1–7 of "
             "`scripts/land.py` (records, full landing gate, merge) but not step 8: "
-            f"{_join(spans)}"
-            + (f"; {_join(gaps)} {'has' if len(gaps) == 1 else 'have'} no unpublished landing "
-               "gate record" if gaps else "")
+            f"{spans}{gap}"
             + ". `python3 scripts/land.py unpublished` lists each with its cards, "
             "read from the landing gate records (`docs/reports/*/integration/gate.json`). "
             + DECISION.format(previous=previous))
@@ -354,19 +488,31 @@ def generated_status(root, git=None):
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         raise LandingError(f"{STATUS} cannot be read ({error})") from error
-    _, unpublished, newest, problems = state(root, git)
-    return text, regenerate(text, render_sentence(unpublished, newest)), problems
+    _, unpublished, newest, problems, chain = state(root, git)
+    if chain is None:
+        sentence = render_sentence(unpublished, newest)
+    else:
+        sentence = render_chain_sentence(unpublished, chain, read_chain_break(root)["decision"])
+    return text, regenerate(text, sentence), problems
 
 
 def listing(root, git=None):
     """Lines describing every landing, for `land.py unpublished`."""
-    landings, unpublished, newest, problems = state(root, git)
+    landings, unpublished, newest, problems, chain = state(root, git)
     waiting = {id(landing) for landing in unpublished}
+    never = {id(landing) for landing in (chain or {}).get("never", [])}
     lines = [f"newest publication: {newest['revision'] if newest else 'none'}"]
+    if chain is not None:
+        start = chain["start"]["revision"] if chain["start"] else "none yet"
+        lines.append(f"old chain ends: {chain['old_end']['revision']}; new chain starts: {start}")
     for landing in landings:
-        mark = "unpublished" if id(landing) in waiting else "published"
+        mark = ("never published (between chains)" if id(landing) in never
+                else "unpublished" if id(landing) in waiting else "published")
         lines.append(f"integrate/{landing['label']}: {mark}: {_join(landing['cards'])} "
                      f"[{', '.join(landing['records'])}]")
+    if chain is not None:
+        lines.append(f"{len(never)} of {len(landings)} landings between the chains, never "
+                     "published")
     lines.append(f"{len(unpublished)} of {len(landings)} landings unpublished")
     lines += [f"problem: {problem}" for problem in problems]
     return lines

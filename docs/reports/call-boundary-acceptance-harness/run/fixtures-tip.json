@@ -1,0 +1,1066 @@
+{
+ "acceptance_root": "contract/acceptance/call-boundary",
+ "analyser": {
+  "binary_sha256": "e559b3a805a0d69ae87e6fcc66a408c44d668c3d472096518cf796613bf5a2a9",
+  "evidence_versions": [
+   "contract-hypothesis-graph.v1:7e918a07e05d88345d8b4ce882a31c53868a94b6"
+  ],
+  "route": "quirin-audit contracts (no build)",
+  "routes": {
+   "fixtures/case1": {
+    "contract_manifest": "contracts.json"
+   },
+   "fixtures/case2": {
+    "contract_manifest": "contracts.json"
+   }
+  }
+ },
+ "profile": "call-boundary-fixtures",
+ "schema": "quirin-call-boundary-acceptance-report/1",
+ "source_revision": "fixtures-sha256:92ac517b1ac0bc8c80d856521c22353b75c53b8fe51d9e612943d81a2cd20472",
+ "units": [
+  {
+   "file": "fixtures/case1/alias_after_release.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_len",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "use of `tmp` after its object moved or its parent changed (interior-borrow-ended)",
+       "origin": "fixtures/case1/alias_after_release.c:18"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/cat_utf8_stored_back.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_cat_utf8",
+       "flb_sds_create",
+       "flb_sds_destroy"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/cfl_stored_back.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "cfl_sds_create",
+       "cfl_sds_destroy",
+       "cfl_sds_printf"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/cleanup_removed.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case1/cleanup_removed.c:8",
+       "origin": "fixtures/case1/cleanup_removed.c:14"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/contract_absent.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `sds_mutate_undeclared`",
+       "origin": "fixtures/case1/contract_absent.c:11"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `s`",
+       "origin": "fixtures/case1/contract_absent.c:13"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `tmp`",
+       "origin": "fixtures/case1/contract_absent.c:16"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `s`",
+       "origin": "fixtures/case1/contract_absent.c:17"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/discarded.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/disjoint_work.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/equal_size_leak.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create",
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "double_release",
+       "description": "repeated release of acquisition at fixtures/case1/equal_size_leak.c:13",
+       "origin": "fixtures/case1/equal_size_leak.c:21"
+      },
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case1/equal_size_leak.c:8",
+       "origin": "fixtures/case1/equal_size_leak.c:22"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/guard_spanning.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `s`",
+       "origin": "fixtures/case1/guard_spanning.c:16"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/reassigned.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create",
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case1/reassigned.c:8",
+       "origin": "fixtures/case1/reassigned.c:20"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/result_nested.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf",
+       "sds_peek"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "nested call `flb_sds_printf` inside a modeled call is outside the resource projection",
+       "origin": "fixtures/case1/result_nested.c:12"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `s`",
+       "origin": "fixtures/case1/result_nested.c:13"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/result_read.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf",
+       "sds_peek"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/stored_back.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/stored_back_loop.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/stored_back_untested.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `s`",
+       "origin": "fixtures/case1/stored_back_untested.c:14"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case1/transfer_reversed.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case1/transfer_reversed.c:8",
+       "origin": "fixtures/case1/transfer_reversed.c:15"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/assigned.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/cleanup_removed.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/cleanup_removed.c:7",
+       "origin": "fixtures/case2/cleanup_removed.c:9"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/connective.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "unmodeled call, aggregate or indirect access in branch condition",
+       "origin": "fixtures/case2/connective.c:8"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/contract_absent.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `rp_take_undeclared` in branch condition",
+       "origin": "fixtures/case2/contract_absent.c:8"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/declared.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/direct.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/disjoint_work.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/disjoint_work.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/equal_size_leak.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/equal_size_leak.c:8",
+       "origin": null
+      },
+      {
+       "category": "double_release",
+       "description": "repeated release of acquisition at fixtures/case2/equal_size_leak.c:9",
+       "origin": "fixtures/case2/equal_size_leak.c:12"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/guard_spanning.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/guard_spanning.c:7",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/guard_spanning.c:8"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/guard_spanning_direct.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/guard_spanning_direct.c:7",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/guard_spanning_direct.c:8"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/long_long_assigned.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [],
+     "function": "caller",
+     "status": "Safe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/lost_correlation.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/lost_correlation.c:9"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_bool.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_bool.c:8",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_bool.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_bool_release.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_release_on_error"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_release_on_error` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_bool_release.c:10"
+      },
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_bool_release.c:8",
+       "origin": "fixtures/case2/object_bool_release.c:12"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_char.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_char.c:8",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_char.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_char_declared.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/object_char_declared.c:9"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_short.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_short.c:8",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `short`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_short.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_signed_char.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_signed_char.c:8",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `signed char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_signed_char.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_unsigned.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_unsigned.c:9",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_unsigned.c:11"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_unsigned_char.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_unsigned_char.c:8",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_unsigned_char.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_unsigned_char_release.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_release_on_error"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_release_on_error` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_unsigned_char_release.c:10"
+      },
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_unsigned_char_release.c:8",
+       "origin": "fixtures/case2/object_unsigned_char_release.c:12"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_unsigned_release.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_release_on_error"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_release_on_error` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_unsigned_release.c:10"
+      },
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_unsigned_release.c:8",
+       "origin": "fixtures/case2/object_unsigned_release.c:12"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/object_unsigned_short.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/object_unsigned_short.c:8",
+       "origin": null
+      },
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` is tested through `rc` of type `unsigned short`, which does not hold every value of its return type `int` unchanged (relational-untested)",
+       "origin": "fixtures/case2/object_unsigned_short.c:10"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/reassigned.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/reassigned.c:9"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/reassigned_in_test.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/reassigned_in_test.c:9"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/test_removed.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/test_removed.c:8"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/transfer_reversed.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "leak",
+       "description": "live obligation acquired at fixtures/case2/transfer_reversed.c:7",
+       "origin": null
+      },
+      {
+       "category": "release_after_escape",
+       "description": "release after transfer of acquisition at fixtures/case2/transfer_reversed.c:7",
+       "origin": "fixtures/case2/transfer_reversed.c:9"
+      }
+     ],
+     "function": "caller",
+     "status": "Unsafe"
+    }
+   ]
+  },
+  {
+   "file": "fixtures/case2/typedef_declared.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "q_alloc",
+       "q_free",
+       "rp_take"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
+       "origin": "fixtures/case2/typedef_declared.c:11"
+      }
+     ],
+     "function": "caller",
+     "status": "Unknown"
+    }
+   ]
+  }
+ ]
+}

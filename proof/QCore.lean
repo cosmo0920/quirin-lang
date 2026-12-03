@@ -144,6 +144,7 @@ import QCore.ContractSupersession
 import QCore.ContractTipMode
 import QCore.ContractViewProjection
 import QCore.ControlFlow
+import QCore.CopyBindSocketShape
 import QCore.CountedLoopMeasure
 import QCore.CountedUsers
 import QCore.CounterSource
@@ -602,6 +603,7 @@ import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame
 import QCore.Transferability
 import QCore.TranslationValidation
+import QCore.TransparentUnionReader
 import QCore.TwoDerivationAdmission
 import QCore.TypeGroupQualifiedPointer
 import QCore.TypeQueryPositions

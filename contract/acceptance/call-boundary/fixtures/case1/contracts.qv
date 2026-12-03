@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card CALL-BOUNDARY-ACCEPTANCE-HARNESS, acceptance case 1 (ATS2 review): the
+// declarations under test, copied clause for clause from the production
+// modules (quirin-provider-cfl `cfl/sds_lifetime.qv`, quirin-provider-fluent-bit
+// `fluent_bit/sds_lifetime.qv` and `fluent_bit/resource_memory.qv`) with one
+// clause added to each, `requires resource_revision(flexible)`: the
+// production locks pin these declarations to the Fluent Bit 046accf6 bodies,
+// and a fixture is not that source, so loaded as published every call here
+// is held `contract-pin-mismatch` (fail-closed). Bound by name instead, the
+// fixtures measure the declarations themselves. scripts/tests/
+// test_call_boundary_acceptance.py checks each copy against its production
+// text, so a production change fails the gate until this file follows it.
+// `sds_mutate_undeclared` is deliberately absent. `sds_peek`, last, is the
+// one synthetic declaration (a trusted test assumption, not a library fact).
+
+extern fn cfl_sds_create(str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cfl_sds_destroy(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_released(s, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_sds_printf(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_slot_moved(sds, nullable);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
+};
+
+extern fn flb_sds_create(str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_sds_create_size(size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_sds_destroy(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_released(ptr, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sds_printf(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_slot_moved(sds, nonnull);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
+};
+
+extern fn flb_sds_cat_utf8(sds: ptr<mut, ptr<mut, u8>>, str: ptr<const, u8>, str_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_slot_moved(sds, nonnull);
+    ensures normal resource_return_slot_pointee(sds);
+};
+
+extern fn flb_sds_len(s: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Synthetic: a reader that borrows its argument for the call and accepts
+// NULL (it reads nothing then), so passing a result that may be NULL is
+// valid under this declaration.
+extern fn sds_peek(s: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

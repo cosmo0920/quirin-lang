@@ -329,19 +329,71 @@ fn the_libcurl_ranges_follow_the_audited_curlver_header() {
         records["curl_global_init"]["reason"],
         "library-version-out-of-range"
     );
-    // No curl/curlver.h at all: unreadable, every call held Unknown.
-    fs::remove_file(tree.0.join("include/curl/curlver.h")).unwrap();
-    let (statuses, records) = tree.audit("unreadable.json");
+    // A curl/curlver.h that states no version: unreadable, every call held
+    // Unknown. The fixture's `-isystem include` is searched before Clang's
+    // default path, so this header shadows any curlver.h the host provides
+    // and the step reads the same on every host.
+    fs::write(
+        tree.0.join("include/curl/curlver.h"),
+        "#ifndef CURLINC_CURLVER_H\n#define CURLINC_CURLVER_H\n#endif\n",
+    )
+    .unwrap();
+    let (statuses, records) = tree.audit("unversioned.json");
     assert_eq!(statuses["init_once"], "Unknown", "{records}");
     assert_eq!(statuses["url_cycle"], "Unknown", "{records}");
     assert_eq!(
         records["curl_global_init"]["reason"],
         "library-version-unreadable"
     );
+    // No curl/curlver.h at all: unreadable, every call held Unknown. Only
+    // where Clang's default search path holds no curl/curlver.h either: on a
+    // host with libcurl's development headers installed the probe resolves
+    // the host's header, exactly as the compile would (integrate/r123: the
+    // landing host gained libcurl 8.18.0 headers), so this step would read
+    // the host's libcurl rather than the reader's refusal.
+    fs::remove_file(tree.0.join("include/curl/curlver.h")).unwrap();
+    if host_resolves("curl/curlver.h") {
+        eprintln!(
+            "skipped: Clang's default search path resolves curl/curlver.h on this host; \
+             the shadowing step above covers the unreadable reading"
+        );
+    } else {
+        let (statuses, records) = tree.audit("unreadable.json");
+        assert_eq!(statuses["init_once"], "Unknown", "{records}");
+        assert_eq!(statuses["url_cycle"], "Unknown", "{records}");
+        assert_eq!(
+            records["curl_global_init"]["reason"],
+            "library-version-unreadable"
+        );
+    }
     // Back to the pinned headers: in force again.
     tree.header(8, 18, 0);
     let (_, records) = tree.audit("restored.json");
     assert_eq!(records["curl_url"]["in_force"], true, "{records}");
+}
+
+/// Whether `#include <HEADER>` preprocesses under Clang's default search path
+/// alone (the Clang `QCORE_CLANG` names, else `clang` on `PATH`).
+fn host_resolves(header: &str) -> bool {
+    let clang = std::env::var_os("QCORE_CLANG").unwrap_or_else(|| "clang".into());
+    let mut child = match Command::new(clang)
+        .args(["-E", "-x", "c", "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(_) => return false,
+    };
+    use std::io::Write as _;
+    let written = child
+        .stdin
+        .take()
+        .expect("piped")
+        .write_all(format!("#include <{header}>\n").as_bytes())
+        .is_ok();
+    child.wait().is_ok_and(|status| status.success()) && written
 }
 
 /// Rule 53: the crate is listed on the generated user load path, never on the

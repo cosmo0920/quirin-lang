@@ -1,4 +1,8 @@
 {
  "schema": "quirin-landing-publications/1",
+ "chain_break": {
+  "old_chain_end": "556460e31f4b0fe00cfa477855771ed50f209236",
+  "decision": "user decision 2026-12-03, card LIVE-ROUTES-REBASELINE"
+ },
  "publications": []
 }

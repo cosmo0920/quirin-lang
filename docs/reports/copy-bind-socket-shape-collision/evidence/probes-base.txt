@@ -1,0 +1,102 @@
+== p1-buffer-socket-create
+exit 1
+stdout: 
+stderr: p1-buffer-socket-create.qr:6:5: Q052: `tcp` is not a check-time-constant integer this entry bound; `source.buffer.v1` indexes and stores with an integer literal or a name bound to one, so that every access is decided before emission
+    let s = tcp;
+    ^
+
+== p2-bind-reserved
+exit 0
+stdout: checked 1 function(s); entry `main`
+stderr: 
+
+== p2b-bind-reserved-copy
+exit 0
+stdout: checked 1 function(s); entry `main`
+stderr: 
+
+== p3-record-socket
+exit 1
+stdout: 
+stderr: p3-record-socket.qr:9:5: Q051: `close` is not a statement `source.buffer.v1` models
+    close s;
+    ^
+
+== p3b-record-socket-copy-only
+exit 1
+stdout: 
+stderr: p3b-record-socket-copy-only.qr:9:5: Q052: `tcp` is not a check-time-constant integer this entry bound; `source.buffer.v1` indexes and stores with an integer literal or a name bound to one, so that every access is decided before emission
+    let s = tcp;
+    ^
+
+== p4-scalar-calls-tcp
+exit 1
+stdout: 
+stderr: p4-scalar-calls-tcp.qr:8:1: Q020: source.scalar-calls.v1: unbound scalar local
+fn main() -> unit effects { io } {
+^
+
+== p5-buffer-noimport
+exit 1
+stdout: 
+stderr: p5-buffer-noimport.qr:5:5: Q015: the checked socket vocabulary requires an explicit `#import std.socket;` in this source file
+    let s = tcp;
+    ^
+
+== p6-socket-copy
+exit 1
+stdout: 
+stderr: p6-socket-copy.qr:5:5: Q080: `source.socket.v1` binds an integer literal, `tcp`, `udp`, `accept NAME`, `recv NAME` or `recvfrom NAME`; nothing else
+    let t = s;
+    ^
+
+== p7-udp-buffer
+exit 1
+stdout: 
+stderr: p7-udp-buffer.qr:6:5: Q052: `udp` is not a check-time-constant integer this entry bound; `source.buffer.v1` indexes and stores with an integer literal or a name bound to one, so that every access is decided before emission
+    let s = udp;
+    ^
+
+== p8-record-copy
+exit 0
+stdout: checked 1 function(s); entry `main`
+stderr: 
+
+== p9-socket-scalar-copy
+exit 1
+stdout: 
+stderr: p9-socket-scalar-copy.qr:5:5: Q080: `source.socket.v1` binds an integer literal, `tcp`, `udp`, `accept NAME`, `recv NAME` or `recvfrom NAME`; nothing else
+    let m = n;
+    ^
+
+== p10-task-bound-copy
+exit 0
+stdout: checked 2 function(s); entry `main`; scoped tasks composed with rendered lines in the parent and in spawned workers (Linux/macOS/Windows threads)
+stderr: 
+
+== p11-scalar-calls-bound-copy
+exit 0
+stdout: checked 2 function(s); entry `main`; source.scalar-calls.v1: fixed-width scalar calls; checked arithmetic; explicit conversions; std.fmt/std.io/std.logger lines; closed entry observation
+stderr: 
+
+== p12-scalar-calls-param
+exit 0
+stdout: checked 2 function(s); entry `main`; source.scalar-calls.v1: fixed-width scalar calls; checked arithmetic; explicit conversions; std.fmt/std.io/std.logger lines; closed entry observation
+stderr: 
+
+== p13-task-unbound
+exit 1
+stdout: 
+stderr: p13-task-unbound.qr:10:5: Q013: value is not a live local or parameter in this task function
+    let q = tcp;
+    ^
+
+== p14-record-named-tcp
+exit 0
+stdout: checked 1 function(s); entry `main`
+stderr: 
+
+== p15-socket-print-word
+exit 0
+stdout: checked 1 function(s); entry `main`
+stderr: 

@@ -1,0 +1,116 @@
+{
+ "end": {
+  "corpus": "not finished",
+  "twelve-home": "not finished",
+  "system": {
+   "figures": {
+    "units": 15,
+    "unit_statuses": {
+     "Unknown": 13,
+     "Unsafe": 2
+    },
+    "unit_verdicts_sha256": "d326464ed189bac74776761057f9be31bd5197eea46563b8991137944ed2a01f",
+    "rows": 448,
+    "row_statuses": {
+     "Safe": 103,
+     "Unknown": 341,
+     "Unsafe": 4
+    },
+    "row_verdicts_sha256": "92ab9acd3c1764e43240b148983c3e8b06246affa8d018561e8b037104ead3fe",
+    "null_rows": 454,
+    "null_verdicts": {
+     "Safe": 211,
+     "Unknown": 243
+    },
+    "null_verdicts_sha256": "62eff3de112879c09f4f1e344c3f1f3f9d5939ecca2b3468c211ad1ce40f0d14"
+   },
+   "against_committed_baseline": "equal"
+  },
+  "slice": {
+   "figures": {
+    "units": 16,
+    "unit_statuses": {
+     "Unknown": 15,
+     "Unsafe": 1
+    },
+    "unit_verdicts_sha256": "54e95d5f88252a15b9dd02fb3878b6286b16eeea24a5a4cfd4fde8a08af830e5",
+    "rows": 404,
+    "row_statuses": {
+     "Pending": 4,
+     "Safe": 58,
+     "Unknown": 341,
+     "Unsafe": 1
+    },
+    "row_verdicts_sha256": "b14be6fa5c1528f6d276a7899d68e2969dc0bc2855ea3ca2c6625edbad94df6d",
+    "null_rows": 406,
+    "null_verdicts": {
+     "Safe": 190,
+     "Unknown": 216
+    },
+    "null_verdicts_sha256": "6ead33bb236929dcf74982bfff7f590d081783cee6b129e092247594a8c188b7"
+   },
+   "against_committed_baseline": "equal"
+  }
+ },
+ "main": {
+  "corpus": "not finished",
+  "twelve-home": "not finished",
+  "system": {
+   "figures": {
+    "units": 15,
+    "unit_statuses": {
+     "Unknown": 13,
+     "Unsafe": 2
+    },
+    "unit_verdicts_sha256": "d326464ed189bac74776761057f9be31bd5197eea46563b8991137944ed2a01f",
+    "rows": 448,
+    "row_statuses": {
+     "Safe": 128,
+     "Unknown": 316,
+     "Unsafe": 4
+    },
+    "row_verdicts_sha256": "893007e4e3503a64b45b1baa551f6f66339934bfe0ed7ed9bdee3269a0a930d6",
+    "null_rows": 454,
+    "null_verdicts": {
+     "Safe": 211,
+     "Unknown": 243
+    },
+    "null_verdicts_sha256": "3b0f069aba1eca60426ffbded7558d4f2348fa47d16711f4e5f2139443f169d1"
+   },
+   "against_committed_baseline": [
+    "null_verdicts_sha256",
+    "row_statuses",
+    "row_verdicts_sha256"
+   ]
+  },
+  "slice": {
+   "figures": {
+    "units": 16,
+    "unit_statuses": {
+     "Unknown": 15,
+     "Unsafe": 1
+    },
+    "unit_verdicts_sha256": "54e95d5f88252a15b9dd02fb3878b6286b16eeea24a5a4cfd4fde8a08af830e5",
+    "rows": 404,
+    "row_statuses": {
+     "Pending": 4,
+     "Safe": 71,
+     "Unknown": 328,
+     "Unsafe": 1
+    },
+    "row_verdicts_sha256": "00dc455c2ecdc786dc0ab1e1bcb7d3e58496e656fdf17207a6cebdea0def66ad",
+    "null_rows": 406,
+    "null_verdicts": {
+     "Safe": 190,
+     "Unknown": 216
+    },
+    "null_verdicts_sha256": "072ac1455b571020a1994e8b4a12d88ab521c521f308cf016a817e4bf779106e"
+   },
+   "against_committed_baseline": [
+    "null_verdicts_sha256",
+    "row_statuses",
+    "row_verdicts_sha256"
+   ]
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "W43-LIBC-ABI-READER-SHAPES",
+ "base": "6912ac342",
+ "measured_tip": "e37b94c3c",
+ "profiles": [],
+ "increment_paragraph": "**W43-LIBC-ABI-READER-SHAPES** (USER DECISION 2026-12-03; gateway rule 12u amended in place; contract specification C04.1 items 3-5; Lean `QCore.TransparentUnionReader`; [report](../../reports/w43-libc-abi-reader-shapes/README.md)). The declared-ABI reader reads a GNU transparent union at a parameter from Clang's AST for the analysed unit: an untagged `typedef union { … } NAME __attribute__((__transparent_union__))` is nominated lexically, and admitted when Clang shows the owned union record, exactly one `TransparentUnionAttr` and members that are all `[const] struct|union TAG *` of one pointee constness, as `ptr<const, u8>` or `ptr<mut, u8>` (glibc's `__CONST_SOCKADDR_ARG` / `__SOCKADDR_ARG` under `_GNU_SOURCE`). Every other union shape, a result, a pointer to the union and a further typedef name refuse as before. One `__extension__` as a declaration's first word is dropped, so glibc's `strtoll`/`strtoull` are read. `va_list` stays as W44-LIBC-RESIDUALS left it (decision recorded: no result, pointer, array or duplicate-typedef reading). `quirin-provider-libc` declares `bind`, `connect`, `sendto`, `recvfrom`, `getsockname`, `accept` and `accept4` (the last two return an owned descriptor or -1); `getpeername` is no longer withdrawn under `_GNU_SOURCE`. Measurement unfinished at the r123 freeze: base `6912ac342` opt-in 1,223 / 8 / 3,571 / 2 Pending with 8 rows naming the card's callees, two of them (`mk_socket_accept`, `mk_socket_bind`) by that leaf alone; the tip was not measured. Retires W43-LIBC-ABI-READER-SHAPES and W43-LIBC-GETPEERNAME-SOCKADDR-UNION; amends NATIVE-HEADER-ABI-ENUM-CONST-PP.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W43-LIBC-ABI-READER-SHAPES",
+   "operation": "retire",
+   "why": "DISCHARGED (W43-LIBC-ABI-READER-SHAPES, base 6912ac342, gateway rule 12u amended in place, contract spec C04.1 items 3-5, Lean QCore.TransparentUnionReader). (1) Transparent unions: a parameter typed by an untagged union typedef with __attribute__((__transparent_union__)) is read from Clang's AST for the analysed unit (the owned union record, exactly one TransparentUnionAttr, every member a [const] struct|union TAG * of one pointee constness) as ptr<const, u8> or ptr<mut, u8>; every other union shape, a result, a pointer to the union and a further typedef name still refuse. bind, connect, sendto, recvfrom, getsockname, accept and accept4 are declared in quirin-provider-libc (accept/accept4 return an owned descriptor or -1, as socket), and getpeername is no longer withdrawn under _GNU_SOURCE. (2) The enum-typedef shape was discharged by W43-ABI-ENUM-AND-CONST-PP. (3) va_list: the entry's claim that v1 has no spelling was stale (W44-LIBC-RESIDUALS added the parameter-only va_list spelling and declared vprintf/vsnprintf). DECISION recorded in C04.1 item 3 and rule 12u: a va_list result, a pointer or array of one, and a name typedef'd twice to different words stay refused (target-dependent lowering, no custody); the remaining measured blocker (rd_kafka_error_new_v, rd_kafka_metadata_new_topic_mockv_internal) is ABI-DUPLICATE-TYPEDEF-READING's. (4) A leading __extension__ is no part of a declaration's type, so strtoll/strtoull are read. Measurement unfinished at the r123 freeze: base 6912ac342 opt-in 1,223/8/3,571/2 Pending, 8 rows name these callees (mk_socket_accept and mk_socket_bind by that leaf alone); the tip was not measured (report).",
+   "source": "docs/reports/w43-libc-abi-reader-shapes/README.md"
+  },
+  {
+   "id": "W43-LIBC-GETPEERNAME-SOCKADDR-UNION",
+   "operation": "retire",
+   "why": "DISCHARGED (W43-LIBC-ABI-READER-SHAPES): the declared-ABI reader reads the __SOCKADDR_ARG and __CONST_SOCKADDR_ARG transparent unions from Clang's AST as ptr<mut, u8> / ptr<const, u8> (rule 12u amended, QCore.TransparentUnionReader), so getpeername agrees under _GNU_SOURCE, and connect, bind, accept and accept4 are declared. Measurement unfinished at the r123 freeze: base 6912ac342 opt-in 1,223/8/3,571/2 Pending, 8 rows name these callees (mk_socket_accept and mk_socket_bind by that leaf alone); the tip was not measured (report).",
+   "source": "docs/reports/w43-libc-abi-reader-shapes/README.md"
+  },
+  {
+   "id": "NATIVE-HEADER-ABI-ENUM-CONST-PP",
+   "operation": "amend",
+   "text": "AMENDED (W43-LIBC-ABI-READER-SHAPES): the native-library header reader also keeps refusing a GNU transparent-union parameter (transparent_union is deliberately absent from its ERASABLE_ATTRIBUTES, and it has no Clang AST to read the members from) and does not drop a leading __extension__; the C gateway reads both (rule 12u amended). No manifest binds such a symbol. The same DISCHARGE applies: widen with Clang's facts, or record that the header level stays narrower.",
+   "source": "docs/reports/w43-libc-abi-reader-shapes/README.md"
+  }
+ ]
+}
