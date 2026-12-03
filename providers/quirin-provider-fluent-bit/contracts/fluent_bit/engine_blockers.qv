@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Core Fluent Bit engine, input-chunk, router, config-map, hash-table, and
+// scheduler helpers — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `flb_hash_table_get` (`src/flb_hash_table.c:496-522`): looks up `(key,
+//   key_len)` in `ht`; on hit writes table-owned `entry->val` into `*out_buf`
+//   and `entry->val_size` into `*out_size`. `*out_buf` is derived from `ht`.
+// - `flb_input_chunk_output_size_subtract` (`src/flb_input_chunk.c:66-78`):
+//   updates `o_ins->fs_chunks_size`; borrows all arguments.
+// - `flb_input_chunk_get_tag` (`src/flb_input_chunk.c:3956-3973`): writes
+//   chunk-owned `view.tag` (or `NULL` on `-1`) into `*tag_buf` and length into
+//   `*tag_len`. `*tag_buf` is derived from `ic`.
+// - `flb_input_chunk_down` (`src/flb_input_chunk.c:3173-3180`): transitions
+//   `ic->chunk` down via `cio_chunk_down`; does not free `ic`.
+// - `flb_input_chunk_update_output_instances` (`src/flb_input_chunk.c:3979-4025`):
+//   updates output `fs_chunks_size` accounting across `ic->in->config->outputs`;
+//   borrows `ic` and `chunk_size`.
+// - `flb_router_chunk_context_destroy` (`src/flb_router_condition.c:187-190`,
+//   delegating to `flb_router_chunk_context_reset` at lines 165-185): destroys
+//   and NULLs internal fields (`chunk_cobj`, `log_decoder`, `log_encoder`)
+//   without freeing `context` itself; `context` is borrowed.
+// - `flb_config_map_destroy` (`src/flb_config_map.c:405`): frees entries on
+//   `list` without freeing `list` itself; `list` is borrowed.
+// - `flb_sched_timer_create` (`src/flb_scheduler.c:869-892`): allocates
+//   `struct flb_sched_timer`, links `&timer->_head` into `&sched->timers`
+//   (owned and freed by `flb_sched_destroy(sched)`), returns the borrowed
+//   handle or `NULL`.
+//
+// Fail-closed omission:
+// - `flb_hash_table_del_ptr` (`src/flb_hash_table.c:154-194`): calls
+//   `flb_hash_table_entry_free`, which conditionally calls `flb_free(entry->val)`
+//   when `entry->val == ptr` and `entry->val_size > 0`. Cannot be represented
+//   as unconditional `resource_borrowed(ptr)` or `resource_released(ptr)` under
+//   `resource_contract_v1`.
+
+extern fn flb_hash_table_get(ht: ptr<mut, u8>,
+                             key: ptr<const, u8>,
+                             key_len: i32,
+                             out_buf: ptr<mut, ptr<mut, u8>>,
+                             out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_out_derived(out_buf, ht, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_output_size_subtract(o_ins: ptr<mut, u8>,
+                                               bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_get_tag(ic: ptr<mut, u8>,
+                                  tag_buf: ptr<mut, ptr<const, u8>>,
+                                  tag_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(tag_buf);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_out_derived(tag_buf, ic, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_down(ic: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_update_output_instances(ic: ptr<mut, u8>,
+                                                  chunk_size: isize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_chunk_context_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_destroy(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sched_timer_create(sched: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_return_borrowed_from(sched, nullable);
+};

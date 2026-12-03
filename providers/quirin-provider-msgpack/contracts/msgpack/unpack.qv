@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// msgpack-c streaming unpacker lifecycle — resource-projection vocabulary
+// version 1.
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736
+// (`lib/msgpack-c/include/msgpack/unpack.h:252-264`, `src/unpack.c:657-680`):
+// - `msgpack_unpacked_init`: zeroes caller-owned `*result`; borrows `result`.
+// - `msgpack_unpacked_destroy`: frees `result->zone` if non-null and zeroes
+//   `result->data`; does not free `result` itself, so borrows `result`.
+// - `msgpack_unpack_next`: borrows `result`, `data`, `len`, and `off`,
+//   returning a `msgpack_unpack_return` signed enum (`i32`).
+
+extern fn msgpack_unpacked_init(result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacked_destroy(result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpack_next(
+    result: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    len: usize,
+    off: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_return_none();
+};

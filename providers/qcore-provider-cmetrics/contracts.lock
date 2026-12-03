@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "cmt_atomic_compare_exchange",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "356bd15567a2d01291eba3d2de1f8ef16d44a9d71a5f403346d63683afc6d456",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -65,9 +65,9 @@
     },
     {
       "function": "cmt_atomic_initialize",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\context_lifetime.qv",
+      "module": "cmetrics/context_lifetime.qv",
       "contract_sha256": "768c776c2954d435fcf744bfa0991dfe8d5e17ed948a41b5eb12ffe884d5b9cb",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -122,9 +122,9 @@
     },
     {
       "function": "cmt_atomic_load",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "f4d2a0186eefe1c1b3c62ce518258737a9f10a7f3c4476c6d4e9a0c03e909bb2",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -179,9 +179,9 @@
     },
     {
       "function": "cmt_atomic_store",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "eb517cc572a0085763f695a4169af44065faf0df7d8bad248cfe0c69093e70e6",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -235,10 +235,68 @@
       ]
     },
     {
+      "function": "cmt_counter_create",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "8daa39cd71bfb24875ddaf78e89952aa2b08a8d0a194f3078f5c50c5e1c30908",
+      "pinned_at": "2026-12-03T14:07:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_counter.h",
+              "kind": "declaration",
+              "declaration_sha256": "78b5b9ea4868e64b44aa5b4ca2a93d6bcfc5522573e0bd3ec58294d2d97d93ad"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_counter.c",
+              "kind": "definition",
+              "declaration_sha256": "78b5b9ea4868e64b44aa5b4ca2a93d6bcfc5522573e0bd3ec58294d2d97d93ad",
+              "body_sha256": "3ac94a2fc90f0518969804c287e4121ec5adb3487c217f349694b8ac2e3eb4f8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_counter_set",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "0be39f7e1ec0282c5240b3260f27dd61df7534acf27ccf775fead1dbf2d7f93f",
+      "pinned_at": "2026-12-03T14:07:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_counter.h",
+              "kind": "declaration",
+              "declaration_sha256": "97f1dc9408f4746449f66740d801e325bb850dac15f113f768bd48ee03131464"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_counter.c",
+              "kind": "definition",
+              "declaration_sha256": "97f1dc9408f4746449f66740d801e325bb850dac15f113f768bd48ee03131464",
+              "body_sha256": "a8e023504299374e9dd9549ed7f17f6052e24585222bda1134e9e5407c9634f6"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\context_lifetime.qv",
+      "module": "cmetrics/context_lifetime.qv",
       "contract_sha256": "78afe929cbda4c4e30f9b70d537943e41cba9ee4ddf2e99231968df25a6cd54d",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -268,10 +326,68 @@
       ]
     },
     {
+      "function": "cmt_gauge_create",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "4159eb81fa94b8b5732c1062f8c3ba5b410924f9d0fc3e94aa9ad7b4e2704351",
+      "pinned_at": "2026-12-03T14:07:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_gauge.h",
+              "kind": "declaration",
+              "declaration_sha256": "3ba48a1f064d10dca08f10f70c54ceffe58378fb9fbe7aa6e6d430bbc08ba204"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_gauge.c",
+              "kind": "definition",
+              "declaration_sha256": "3ba48a1f064d10dca08f10f70c54ceffe58378fb9fbe7aa6e6d430bbc08ba204",
+              "body_sha256": "f8c6ca8c0283293a73d02474c7f14117ba8bd0dc43ad23151ce896a80c8832af"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_gauge_set",
+      "module": "cmetrics/resource_metrics.qv",
+      "contract_sha256": "028993ed4963150dfc0933dbfe7cebd904eba402ef20e75d88cb082b89afe765",
+      "pinned_at": "2026-12-03T14:07:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_gauge.h",
+              "kind": "declaration",
+              "declaration_sha256": "66c35b21216bb4e7d1fc03307e68daa99be26615f50baae40afa49291d06b8be"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_gauge.c",
+              "kind": "definition",
+              "declaration_sha256": "66c35b21216bb4e7d1fc03307e68daa99be26615f50baae40afa49291d06b8be",
+              "body_sha256": "b105b3cdfa5ce77b664b6007ed86d4e98542cea2c448f1b11281ed7091033a59"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_log_print",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\logging.qv",
+      "module": "cmetrics/logging.qv",
       "contract_sha256": "395972047733006e8cbcea797f225b0ce6fa951423752e6f6e89165a08595ad6",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -302,9 +418,9 @@
     },
     {
       "function": "cmt_map_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\resource_map.qv",
+      "module": "cmetrics/resource_map.qv",
       "contract_sha256": "61293e0a5fb88a876057839dadec4325f04ffe32c2222f48dc5bb814e24a3128",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -331,9 +447,9 @@
     },
     {
       "function": "cmt_math_d64_to_uint64",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "012e9bdec13ae5165ea01426561c123960063e08798207093ce54d1447d20c3b",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -359,9 +475,9 @@
     },
     {
       "function": "cmt_math_uint64_to_d64",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "0df776642f2edf29a4e9baa48b03d48d29e35e4c57bdce0ddcc5d1761f36e0ec",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -387,9 +503,9 @@
     },
     {
       "function": "cmt_metric_get_int64_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "a92629732ebb19b17f90571cefb8cb3ce381e4fb61121b7a9308f1165814685c",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -420,9 +536,9 @@
     },
     {
       "function": "cmt_metric_get_start_timestamp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "19b610efee0b480ed550c10257f9cda63cccb3378657029c7752f3bc5a9a38c0",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -453,9 +569,9 @@
     },
     {
       "function": "cmt_metric_get_timestamp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "c16d9afe2bf781c995ce956cd79a5b7d08ec678c93e9cec602e4c876095175a8",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -486,9 +602,9 @@
     },
     {
       "function": "cmt_metric_get_uint64_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "f619636f4a6453b7136a8d865c531cfef3da5a583a7109d54d1fcecdc07a84ef",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -519,9 +635,9 @@
     },
     {
       "function": "cmt_metric_get_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "d2d47f887bdc50251b42dc2fe74c402aa1feb6d554c26afeb34d53d554584b3d",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -552,9 +668,9 @@
     },
     {
       "function": "cmt_metric_get_value_type",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "127a8627ccdf887e73a6252dbc33204d3761074bdcdc7b3007017c28ce337b80",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -585,9 +701,9 @@
     },
     {
       "function": "cmt_metric_has_start_timestamp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "4d42c6ee1f1e9659cdecfc65610c1b02393c756bb63d593e37af625af96ccb8a",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -618,9 +734,9 @@
     },
     {
       "function": "cmt_metric_hist_get_count_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "5d87eec9b7af60a6492ef442f1e9a99213a3498ede130fdcd3dbe84dbc1f1cf7",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -651,9 +767,9 @@
     },
     {
       "function": "cmt_metric_hist_get_sum_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "093dc62f98c7985fc8f6779ecd88cd025c32648242d7c41f32db0941e484cd21",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -684,9 +800,9 @@
     },
     {
       "function": "cmt_metric_hist_get_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "d3cb55bd1329d5d191678ef44f61d53d59096e40c993d34cb6b215f4905b535d",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -717,9 +833,9 @@
     },
     {
       "function": "cmt_metric_set_double",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "c133101889e7af1a6b0438cc116ddf630172fa377ab39f792321557fa835eb93",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -750,9 +866,9 @@
     },
     {
       "function": "cmt_metric_set_int64",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "1da9ebd338f903938fd9f17f9e5ca29453ef1d992507169672b52d2522853939",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -783,9 +899,9 @@
     },
     {
       "function": "cmt_metric_set_start_timestamp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "082c50091404853c2759574d2d009ea3b1b2f8cb664c36b86a8fe667339c9205",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -816,9 +932,9 @@
     },
     {
       "function": "cmt_metric_set_timestamp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "bc8310d399b6ff9ca6182f91915ddcd3e5972ee4c858fdd7d0f38e6967c5277f",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -849,9 +965,9 @@
     },
     {
       "function": "cmt_metric_set_uint64",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "3d30c3453a93b281a482fd7d83ffc0278da2dce9e7905f43580fbe2fc39e06b5",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -882,9 +998,9 @@
     },
     {
       "function": "cmt_metric_unset_start_timestamp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "60641d2dbfafd0979a39c93373c93e1cffc27b84a01ccd44d3093479e38bf6ec",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -915,9 +1031,9 @@
     },
     {
       "function": "cmt_mpack_consume_string_tag",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\mpack_string_out.qv",
+      "module": "cmetrics/mpack_string_out.qv",
       "contract_sha256": "167ef9697fdfb24e0dff2351e3e1c6ac04e44270faba514aa504ce90797f3d05",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -948,9 +1064,9 @@
     },
     {
       "function": "cmt_mpack_consume_uint_tag",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\mpack_utils.qv",
+      "module": "cmetrics/mpack_utils.qv",
       "contract_sha256": "c8e103f43550166d1d15955cf35847a7c97db1c937990c4aca234e59a18ebbed",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -981,9 +1097,9 @@
     },
     {
       "function": "cmt_mpack_unpack_array",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\mpack_utils.qv",
+      "module": "cmetrics/mpack_utils.qv",
       "contract_sha256": "b611fcbd7b9f7c9ba0e4a20e4bf01ec85e7690a9b6a5e4fcf2f4db090b13fa03",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1014,9 +1130,9 @@
     },
     {
       "function": "cmt_mpack_unpack_map",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\mpack_utils.qv",
+      "module": "cmetrics/mpack_utils.qv",
       "contract_sha256": "eaac54384063747dec4d7edee97355ca7192cdc90ef5a69da7846e09e79f505b",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1064,9 +1180,9 @@
     },
     {
       "function": "cmt_summary_get_count_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "f2863da0a79d44e02e623da446430aec487168e04006ef73ea6180e348e30d44",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1097,9 +1213,9 @@
     },
     {
       "function": "cmt_summary_get_sum_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "85cc509d2da362a6d70f599ecff5569f15c2a4c077db02de4476b420f2aca318",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1130,9 +1246,9 @@
     },
     {
       "function": "cmt_summary_quantile_get_value",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\metric_values.qv",
+      "module": "cmetrics/metric_values.qv",
       "contract_sha256": "7f806f831c775dabcb42423192ea62022a12a2cc01e8ad7a6a2fc4fcf6e63f45",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1163,9 +1279,9 @@
     },
     {
       "function": "prometheus__label__init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "33e75e34c2d5422cdb8179d8cee5591f97a01476453915fe547c4a0d99321196",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1192,9 +1308,9 @@
     },
     {
       "function": "prometheus__metric_metadata__init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "ff9c9438e8b3f5c785f16524c2f516dac64c019a6b997491be0a587ed7049469",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1221,9 +1337,9 @@
     },
     {
       "function": "prometheus__sample__init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "9d1116060093857b197bc8814a08ca6aef038f3544894093ea6d6da16324718a",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1250,9 +1366,9 @@
     },
     {
       "function": "prometheus__time_series__init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "fbbf94dfe48ec91d8b968bf8f2257b4b33a7db1311f10382a2f64667f5bb71ab",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1279,9 +1395,9 @@
     },
     {
       "function": "prometheus__write_request__free_unpacked",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "a56286e09dabd36594a5e1c9c6422d2cd0d56e04cca0ab2c1ef94650d4d7a024",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1308,9 +1424,9 @@
     },
     {
       "function": "prometheus__write_request__get_packed_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "ffccd1287b6b84e5fd6a0510f203aefe2a5a375f14b25fcc5572f3b389e1cb14",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1337,9 +1453,9 @@
     },
     {
       "function": "prometheus__write_request__init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "84879b68e6c7cd6c3674b7323d81b0e34309f0eee06b1e0df2da0caf115dc8f3",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1366,9 +1482,9 @@
     },
     {
       "function": "prometheus__write_request__pack",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "4189eaa803121d4adf6f092dee59d0c955e8962ec1771e1b28b682c02fdc4f00",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1395,9 +1511,9 @@
     },
     {
       "function": "prometheus__write_request__unpack",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\qcore-provider-cmetrics\\contracts\\cmetrics\\prometheus_remote_write.qv",
+      "module": "cmetrics/prometheus_remote_write.qv",
       "contract_sha256": "c2886f57aa15131af2aa170dda1fb7553d63da336e23e6e84d4e4b406b187da2",
-      "pinned_at": "2026-12-03T10:49:26Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [

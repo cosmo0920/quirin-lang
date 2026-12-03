@@ -40,8 +40,16 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
     (
+        "fluent_bit/engine_blockers.qv",
+        include_str!("../contracts/fluent_bit/engine_blockers.qv"),
+    ),
+    (
         "fluent_bit/hash_table_publication.qv",
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
+    ),
+    (
+        "fluent_bit/http_upstream_slist.qv",
+        include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
     ),
     (
         "fluent_bit/input_chunk_destroy.qv",
@@ -84,6 +92,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/lib_engine_thread.qv"),
     ),
     (
+        "fluent_bit/log_event_encoder.qv",
+        include_str!("../contracts/fluent_bit/log_event_encoder.qv"),
+    ),
+    (
         "fluent_bit/logging.qv",
         include_str!("../contracts/fluent_bit/logging.qv"),
     ),
@@ -110,6 +122,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/output_singleplex.qv",
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
+    ),
+    (
+        "fluent_bit/resource_busy_state.qv",
+        include_str!("../contracts/fluent_bit/resource_busy_state.qv"),
     ),
     (
         "fluent_bit/resource_memory.qv",

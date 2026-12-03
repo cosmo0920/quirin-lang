@@ -49,6 +49,7 @@
         "chunkio/nested_cleanup.qv",
         "chunkio/nested_memory_teardown.qv",
         "chunkio/parent_teardown.qv",
+        "chunkio/resource_content.qv",
         "chunkio/resource_destructor.qv",
         "chunkio/resource_open_close.qv",
         "chunkio/stream_destructor.qv",
@@ -63,6 +64,7 @@
         "chunkio/chunk_residency.qv",
         "chunkio/chunk_sizes.qv",
         "chunkio/logging.qv",
+        "chunkio/resource_content.qv",
         "chunkio/resource_destructor.qv",
         "chunkio/resource_open_close.qv"
       ],
@@ -93,6 +95,7 @@
         "cmetrics/opts_lifetime.qv",
         "cmetrics/prometheus_remote_write.qv",
         "cmetrics/resource_map.qv",
+        "cmetrics/resource_metrics.qv",
         "cmetrics/typed_setters.qv"
       ],
       "published": {},
@@ -103,7 +106,8 @@
         "cmetrics/mpack_string_out.qv",
         "cmetrics/mpack_utils.qv",
         "cmetrics/prometheus_remote_write.qv",
-        "cmetrics/resource_map.qv"
+        "cmetrics/resource_map.qv",
+        "cmetrics/resource_metrics.qv"
       ],
       "bounds_view": [
         "cmetrics/null_deref.qv"
@@ -364,10 +368,10 @@
       "contracts": "quirin-provider-cfl/contracts",
       "dependencies": [],
       "modules": [
-        "cfl/arena_lifetime.qv",
         "cfl/atomic.qv",
         "cfl/hash_state.qv",
         "cfl/intrusive_list.qv",
+        "cfl/lifetime/arena_lifetime.qv",
         "cfl/null_deref.qv",
         "cfl/resource_arena.qv",
         "cfl/sds_lifetime.qv",
@@ -394,7 +398,9 @@
       ],
       "modules": [
         "fluent_bit/busy_state.qv",
+        "fluent_bit/engine_blockers.qv",
         "fluent_bit/hash_table_publication.qv",
+        "fluent_bit/http_upstream_slist.qv",
         "fluent_bit/input_chunk_destroy.qv",
         "fluent_bit/input_chunk_destroy_direct_routes.qv",
         "fluent_bit/input_chunk_helpers.qv",
@@ -405,6 +411,7 @@
         "fluent_bit/input_collector_registration.qv",
         "fluent_bit/input_instance.qv",
         "fluent_bit/lib_engine_thread.qv",
+        "fluent_bit/log_event_encoder.qv",
         "fluent_bit/logging.qv",
         "fluent_bit/loop_owner.qv",
         "fluent_bit/memory.qv",
@@ -782,7 +789,9 @@
         }
       ],
       "resource_view": [
+        "fluent_bit/engine_blockers.qv",
         "fluent_bit/hash_table_publication.qv",
+        "fluent_bit/http_upstream_slist.qv",
         "fluent_bit/input_chunk_destroy.qv",
         "fluent_bit/input_chunk_destroy_direct_routes.qv",
         "fluent_bit/input_chunk_helpers.qv",
@@ -793,6 +802,7 @@
         "fluent_bit/input_collector_registration.qv",
         "fluent_bit/input_instance.qv",
         "fluent_bit/lib_engine_thread.qv",
+        "fluent_bit/log_event_encoder.qv",
         "fluent_bit/logging.qv",
         "fluent_bit/loop_owner.qv",
         "fluent_bit/output_flush_id.qv",
@@ -922,11 +932,15 @@
       "contracts": "quirin-provider-msgpack/contracts",
       "dependencies": [],
       "modules": [
-        "msgpack/packer.qv"
+        "msgpack/packer.qv",
+        "msgpack/sbuffer.qv",
+        "msgpack/unpack.qv"
       ],
       "published": {},
       "resource_view": [
-        "msgpack/packer.qv"
+        "msgpack/packer.qv",
+        "msgpack/sbuffer.qv",
+        "msgpack/unpack.qv"
       ],
       "bounds_view": [],
       "outer_view": []

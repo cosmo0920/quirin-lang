@@ -905,20 +905,25 @@ fn module_targets(directory: &Path) -> Result<Vec<Target>, String> {
 /// The module name a lock records: the crate-relative module path, or the
 /// key as retained.
 fn module_name(key: &str) -> String {
-    if let Some((_, module)) = key.split_once(':').filter(|_| !key.starts_with('/')) {
+    if let Some((prefix, module)) = key.split_once(':')
+        && !key.starts_with('/')
+        && !key.starts_with('\\')
+        && !module.starts_with('/')
+        && !module.starts_with('\\')
+        && prefix.len() > 1
+    {
         return module.to_owned();
     }
-    let path = Path::new(key);
-    let components = path
-        .components()
-        .map(|part| part.as_os_str().to_string_lossy().into_owned())
-        .collect::<Vec<_>>();
-    match components.iter().rposition(|part| part == "contracts") {
-        Some(position) => components[position + 1..].join("/"),
-        None => path.file_name().map_or_else(
-            || key.to_owned(),
-            |name| name.to_string_lossy().into_owned(),
-        ),
+    let normalized = key.replace('\\', "/");
+    let parts: Vec<&str> = normalized
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    match parts.iter().rposition(|part| *part == "contracts") {
+        Some(position) => parts[position + 1..].join("/"),
+        None => parts
+            .last()
+            .map_or_else(|| key.to_owned(), |name| (*name).to_owned()),
     }
 }
 
@@ -2562,6 +2567,32 @@ mod stamp_tests {
         assert_eq!(
             clock.replacing("f", Some("2026-10-26T00:00:00Z")).unwrap(),
             "2026-10-26T00:00:01Z"
+        );
+    }
+
+    #[test]
+    fn module_name_handles_crate_keys_unix_and_windows_paths() {
+        assert_eq!(
+            super::module_name("quirin-provider-fluent-bit:fluent_bit/http_upstream_slist.qv"),
+            "fluent_bit/http_upstream_slist.qv"
+        );
+        assert_eq!(
+            super::module_name(
+                "/home/runner/providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_upstream_slist.qv"
+            ),
+            "fluent_bit/http_upstream_slist.qv"
+        );
+        assert_eq!(
+            super::module_name(
+                r"C:\Users\quirin-dev\quirin-lang\providers\quirin-provider-fluent-bit\contracts\fluent_bit\http_upstream_slist.qv"
+            ),
+            "fluent_bit/http_upstream_slist.qv"
+        );
+        assert_eq!(
+            super::module_name(
+                r"\\?\C:\Users\quirin-dev\quirin-lang\providers\quirin-provider-cfl\contracts\cfl\lifetime\arena_lifetime.qv"
+            ),
+            "cfl/lifetime/arena_lifetime.qv"
         );
     }
 }

@@ -5,32 +5,6 @@
   "contracts": "quirin-provider-cfl/contracts",
   "crate": "quirin-provider-cfl",
   "files": {
-    "cfl/arena_lifetime.qv": {
-      "clause_count": 10,
-      "declaration_count": 2,
-      "declarations": [
-        {
-          "clauses": 5,
-          "name": "cfl_arena_create_with_options",
-          "resource_mode": null,
-          "resource_table": null
-        },
-        {
-          "clauses": 5,
-          "name": "cfl_arena_destroy",
-          "resource_mode": null,
-          "resource_table": null
-        }
-      ],
-      "inherits": [],
-      "other_declarations": [
-        "ArenaCreateError",
-        "CflArena"
-      ],
-      "premise_bindings": [],
-      "premises": {},
-      "sha256": "a787d530f530e98ff458d9edcff4bb85e0b15c38339d5dbe92486b3505edd412"
-    },
     "cfl/atomic.qv": {
       "clause_count": 12,
       "declaration_count": 4,
@@ -128,6 +102,32 @@
       "premises": {},
       "sha256": "6d2ec725fd372cb5b5c01b70b958ee82a0fcf707dd7c7b72ccf1257f63cf8596"
     },
+    "cfl/lifetime/arena_lifetime.qv": {
+      "clause_count": 10,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "cfl_arena_create_with_options",
+          "resource_mode": null,
+          "resource_table": null
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_arena_destroy",
+          "resource_mode": null,
+          "resource_table": null
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [
+        "ArenaCreateError",
+        "CflArena"
+      ],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a787d530f530e98ff458d9edcff4bb85e0b15c38339d5dbe92486b3505edd412"
+    },
     "cfl/null_deref.qv": {
       "clause_count": 2,
       "declaration_count": 1,
@@ -169,7 +169,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "be4bf327898b17d38161da32d26edb8981c4c8b278971d46ce0bd04aee9ceb63"
+      "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
     },
     "cfl/sds_lifetime.qv": {
       "clause_count": 179,

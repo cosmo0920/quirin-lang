@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit HTTP client, upstream connection release, and slist teardown —
+// resource-projection vocabulary version 1.
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `flb_http_client_destroy` (`src/flb_http_client.c:2259-2268`): no leading
+//   null guard, unbinds connection, destroys headers and buffers, frees `c`.
+// - `flb_upstream_conn_release` (`src/flb_upstream.c:952`): no leading null
+//   guard (`conn->upstream`), hands connection back to upstream keepalive pool
+//   or destroys it, releasing caller custody of `conn`.
+// - `flb_slist_destroy` (`src/flb_slist.c:327-339`): frees every list entry
+//   and its SDS string, leaving the caller-owned `struct mk_list` head intact.
+
+extern fn flb_http_client_destroy(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(c, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_conn_release(conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(conn, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_destroy(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `flb_http_add_header` (`src/flb_http_client.c:1256`): borrows `c`, `key`,
+//   `key_len`, `val`, `val_len` (copies into internal `flb_kv`), returns `i32`.
+// - `flb_output_get_property` (`src/flb_output.c:1330`): borrows `key` and
+//   `ins`, returns nullable pointer borrowed from `ins->properties`.
+
+extern fn flb_http_add_header(
+    c: ptr<mut, u8>,
+    key: ptr<const, u8>,
+    key_len: usize,
+    val: ptr<const, u8>,
+    val_len: usize
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_get_property(key: ptr<const, u8>, ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
