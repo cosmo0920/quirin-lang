@@ -65,7 +65,15 @@ mechanism.
 **Census** ([census.py](scripts/census.py): every row whose leaves hold a
 relational refusal, `relational-untested`, `relational-withdrawn` or
 `callback-handoff-direct`, and also a violation leaf), over the base reports
-of §4: CENSUS_TEXT
+of §4: fluent-bit-system has no row with a relational refusal; opt-in
+current has 9 ([refused-opt-in-base.jsonl](run/refused-opt-in-base.jsonl):
+five CTraces `unpack_*` rows refusing `ctr_mpack_consume_string_or_nil_tag`,
+three librdkafka cJSON rows refusing `add_item_to_array`, and
+`rd_kafka_push_telemetry_payload_compress` refusing the three compressors),
+all `Unknown`, none with a violation leaf ([census](run/census-opt-in-base.jsonl),
+[system](run/census-system-base.jsonl)). The harness census holds on both
+routes: no corpus row carries the defect. The probe's
+[PREDICTION](PREDICTION.md) (`39da781fd`) was written from it.
 
 ## 2. The change: rule 11r(12), rule 12m amended
 
@@ -122,3 +130,93 @@ header.
 `refusal_vectors_hold` / `refusal_vectors_before` / `refusal_vector_count`:
 the 19 Rust vectors label for label, with verdict and leaked sites after the
 card, and the probe's verdict before it. No `sorry`, no project axiom.
+
+## 4. Measurement
+
+Commits: probe `2f20e15e9`, prediction `39da781fd`, semantic `654ec70aa`
+(measured tip), rustfmt `bf8df9124` (one signature reflowed), records after.
+Each side from its own `git archive` tree and its own release
+`quirin-audit` ([sha256](run/sha256.txt)): base `28c7684c6`; tip from the
+temporary commit `a9bdd060c`, whose `crates/`, `proof/` and `docs/agents/`
+trees equal `654ec70aa`'s (`git diff a9bdd060c 654ec70aa -- crates proof
+docs/agents` is empty), so the measured analyser is the semantic commit's.
+The merged base `bbe816e84` changes no analyser source (only a qcore-audit
+test), so its analyser is `28c7684c6`'s and the base run stands for it.
+Scripts: [scripts/](scripts/) (the harness's and fb-retry-or6-element-identity's
+with this worktree's paths). Fluent Bit `046accf6`, prepared inputs
+read-only.
+
+| Route | Base | Tip | Moved | Changed leaves |
+|---|---|---|---|---|
+| opt-in current (`current --monkey-linked`) | 1,223 / 2 / 3,571 / 8 | 1,223 / 2 / 3,571 / 8 | 0 | 0 |
+| fluent-bit-system | 128 / 0 / 316 / 4 | 128 / 0 / 316 / 4 | 0 | 0 |
+
+(Safe / Pending / Unknown / Unsafe; [moved](run/opt-in-moved.jsonl),
+[totals](run/opt-in-totals-tip.json), [system moved](run/system-moved.jsonl);
+`changed_rows.py` empty on both.) The nine refused opt-in rows are byte-for-byte
+the same at the tip. **Prediction against measured: none / none predicted,
+none / none measured.** No Unsafe → Unknown move happened in the corpus; the
+only moves are the fixtures'. The pinned routes (`quirin-audit measure
+--declared`) cannot run on this host; nothing is recorded for them.
+
+**Harness re-record** (the harness's `run/`, its README notes it):
+`fixtures-tip.json` recorded with the tip binary; `fixtures-base.json` kept
+(recorded at the same `28c7684c6` analyser; a fresh base record here has
+identical units). Comparison exit 0:
+
+| Measure | Harness tip `7e918a07e` | This tip |
+|---|---|---|
+| Invalid controls | 24, 0 false Safe | 24, 0 false Safe |
+| Positives | 11 Safe, `case2/disjoint_work` below | the same |
+| Abstentions | 6 correct, 2 incorrect | **8 correct**, 0 incorrect |
+| Transitions | Safe→Safe 11, Unknown→Unknown 14, Unsafe→Unsafe 19 | Safe→Safe 11, Unknown→Unknown 14, **Unsafe→Unknown 12**, Unsafe→Unsafe 7 |
+
+The 12 moved rows: `object_char`, `object_signed_char`,
+`object_unsigned_char`, `object_short`, `object_unsigned_short`,
+`object_unsigned`, `object_bool`, `object_unsigned_release`,
+`object_bool_release`, `object_unsigned_char_release`, `guard_spanning`,
+`guard_spanning_direct`; each loses its `leak` leaf and keeps its refusal.
+The 7 that stay `Unsafe` carry violations that do not rest on a refused call
+(`cleanup_removed`, `transfer_reversed` and `equal_size_leak` in both cases,
+and case 1's `reassigned`). Recorded with
+Clang targeting `x86_64-pc-windows-msvc`, all 44 rows equal LP64's. The
+corpus extracts (`fluent-bit-system-*`, `opt-in-current-*`) were re-extracted
+from these runs: no row moves. The manifest needed no edit: it already
+states `object_unsigned` and `object_bool` as abstentions (reason
+`relational-untested`) and the narrow objects as invalid controls; the
+Python records test and the live `no_build_cli` check now pin `Unknown` for
+them through the re-recorded tip.
+
+## 5. Gate
+
+GATE_TEXT
+
+## 6. Files likely to conflict
+
+Hook points, each small:
+
+* `crates/qcore-c-gateway/src/legacy_c.rs`: the module declaration after
+  `handoff_direct_route`; the `refused_tests` parser field (after
+  `shadow_guard_refused`) and its initialiser; one line after the
+  `relational_plan` computation in `parse_statement`'s `if` arm
+  (`self.note_refused_test(line, …)`); one line before `CfgBuilder::build`
+  (`relational_refusal::carry`).
+* `crates/qcore-c-gateway/src/legacy_refused_operands.rs`:
+  `LineHandOns::refused_test`, `absorb`, one arm in `handed_sites`.
+* `crates/qcore-c-gateway/src/legacy_probe_state.rs` and
+  `tests/unit/legacy_probe_state.rs`: the field's class and pin.
+* `crates/qcore-c-gateway/tests/relational_postconditions.rs`: `Outcome::located`
+  and a section appended at the end.
+* `docs/agents/rules/11r.md`, `12m.md` (appended amendments); generated
+  `docs/agents/gateway.md`, `proof/QCore.lean`, `docs/reports/{INDEX,README}.md`.
+* The harness's `run/` files and README note (r123's).
+
+## 7. Follow-ups
+
+[integration-amendments.json](integration-amendments.json) retires
+RELATIONAL-REFUSAL-PROVISIONAL-LEAK. Its `apply_amendments.py --check`
+refuses only because that id is registered by the harness's own amendments,
+which apply at r123. Observed, not registered: other branching refusals whose
+text names no condition read the statement table too (rule 12c's `va_arg`
+condition plan, "a `va_arg` in a controlling expression"); none was seen
+holding a leak, and this card keeps to rules 11r and 12m.
