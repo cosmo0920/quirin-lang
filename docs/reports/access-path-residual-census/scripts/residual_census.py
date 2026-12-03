@@ -199,6 +199,18 @@ def raw_chain(top):
     return {"steps": steps, "root": root}
 
 
+_original_kind_of = w46.Unit.kind_of
+
+
+def _kind_of(self, text):
+    """W46's kind_of splits on whitespace, so Clang's `char *const` keeps
+    `*const` as one word and reads as a scalar; separate a qualifier after a
+    `*` first (a correction of W46's reader, not of its classes)."""
+    return _original_kind_of(self, re.sub(r"\*(?=(?:const|volatile|restrict|__restrict|_Atomic)\b)", "* ", text))
+
+
+w46.Unit.kind_of = _kind_of
+
 _original_decompose = w46.Walker.decompose
 
 
