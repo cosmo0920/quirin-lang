@@ -47,6 +47,10 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+// Card STD-MODULES-LIBC-CONTRACTS: the standard modules' libc calls.
+#[path = "libc_gap_declarations/std_modules_libc.rs"]
+mod std_modules_libc;
+
 const MODULES: &[(&str, &str)] = &[
     (
         "libc/math.qv",

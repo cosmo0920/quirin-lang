@@ -692,8 +692,8 @@
       "sha256": "4a43e3071b5dac23b89965cca00794f529b5640237ee05f14ca5651786ca9d19"
     },
     "libc/socket.qv": {
-      "clause_count": 84,
-      "declaration_count": 14,
+      "clause_count": 88,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 8,
@@ -778,6 +778,17 @@
         {
           "clauses": 4,
           "name": "ntohl",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "htons",
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -886,11 +897,11 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7aebfb289e74172d5ccc3670e9b280b9b9690ba4ff8d5e8e541d77003a12b226"
+      "sha256": "26f62fcf78c14d99ea5b611b1e446835ba3db32cccee56926fb360f79274e590"
     },
     "libc/stdio.qv": {
-      "clause_count": 74,
-      "declaration_count": 14,
+      "clause_count": 81,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 4,
@@ -1069,13 +1080,27 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "fwrite",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3e25c01428421e68353228d4e4b043e0f1fdd23b548048ab2c11dbca0cf8b860"
+      "sha256": "7687c8293076edac8edd1598ce4941b92dfd47b0b244e089c6a0c5533a442d12"
     },
     "libc/stdlib.qv": {
       "clause_count": 132,
@@ -1337,7 +1362,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "924cb673b20975c7cf84e23e71a80de8fa4330f90c1d07d40de4702c6a7bbc4b"
+      "sha256": "5855bab95868432e091a47d9090891d05a84be2009860d452867d054600c809c"
     },
     "libc/string.qv": {
       "clause_count": 107,
@@ -1765,8 +1790,8 @@
       "sha256": "32e26f8ea85eb34337760ba2b0f5350ce7fdc683c9551425faffd4e3cd81940f"
     },
     "libc/threads.qv": {
-      "clause_count": 128,
-      "declaration_count": 27,
+      "clause_count": 144,
+      "declaration_count": 31,
       "declarations": [
         {
           "clauses": 4,
@@ -2074,13 +2099,55 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "pthread_equal",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "sched_yield",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "thrd_equal",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "thrd_yield",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "557955c2ef598f319955391335bb463df6641b33e3c28db2ad2c167ae907a6f7"
+      "sha256": "577424fcab220cf83114e9c24ee97cbcf2d444ad0f0b1fe8ddee9b9d7719985a"
     },
     "libc/time.qv": {
       "clause_count": 41,

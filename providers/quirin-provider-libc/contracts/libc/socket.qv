@@ -143,6 +143,42 @@ contract {
     ensures normal resource_return_none();
 };
 
+// ## Card STD-MODULES-LIBC-CONTRACTS: `htons`
+//
+// A TRUSTED ASSUMPTION (trust boundary 28), read from
+// `/usr/include/netinet/in.h:406-407` on the audited host:
+//
+//   extern uint16_t htons (uint16_t __hostshort)
+//        __THROW __attribute__ ((__const__));
+//
+// `uint16_t` is `unsigned short` (`u16`). The standard modules' socket compat
+// header (`crates/qcore-core/src/qcore_socket_compat.h`) passes the port
+// through it. Under `__OPTIMIZE__` glibc replaces the name by a macro
+// (`in.h:415-431`: `__bswap_16 (x)` on a little-endian host, a `static
+// __inline` header body over `__builtin_bswap16`), so at `-O1` and above no
+// call reaches this declaration; at `-O0`, which the emitted programs' native
+// tests use, and in every unit that does not define `__OPTIMIZE__`, the call
+// is to this external function. It is `htonl`'s statement above: one scalar in,
+// one scalar out, nothing allocated, freed or retained.
+//
+// NOT CLAIMED: the byte order of the result.
+//
+// Deliberately NOT declared (card STD-MODULES-LIBC-CONTRACTS): `socketpair`,
+// which the event-poll compat header calls, delivers two descriptors through
+// an `int[2]`; contract specification C04.6 places multi-descriptor array
+// out parameters (`pipe`, `socketpair`) outside the vocabulary, and a
+// descriptor slot cell (C04.6.2) names one `int` pointee. `bind`, `connect`,
+// `accept`, `sendto`, `recvfrom` and `getsockname` are card
+// W43-LIBC-ABI-READER-SHAPES' (the transparent-union `sockaddr` arguments).
+
+extern fn htons(hostshort: u16) -> u16
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(hostshort);
+    ensures normal resource_return_none();
+};
+
 extern fn gai_strerror(ecode: i32) -> ptr<const, u8>
 contract {
     requires resource_contract_v1;
