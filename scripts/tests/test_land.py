@@ -391,6 +391,21 @@ else:
         with self.assertRaisesRegex(ValueError, "is not a quirin-landing-publications/1"):
             land.record_publication(self.root, "c" * 40, "b" * 40, "stamp")
 
+    def test_a_bootstrap_publication_keeps_the_chain_break(self):
+        """Card LIVE-ROUTES-REBASELINE: the entry says it was a bootstrap and
+        the ledger's chain_break survives the append."""
+        path = self.root / "docs/development/landing-publications.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        chain = {"old_chain_end": "d" * 40, "decision": "user decision 2026-12-03"}
+        path.write_text(json.dumps({"schema": "quirin-landing-publications/1",
+                                    "chain_break": chain, "publications": []}))
+        land.record_publication(self.root, "a" * 40, "b" * 40, "stamp", bootstrap=True)
+        land.record_publication(self.root, "c" * 40, "a" * 40, "stamp")
+        ledger = json.loads(path.read_text())
+        self.assertEqual(ledger["chain_break"], chain)
+        self.assertIs(ledger["publications"][0]["bootstrap"], True)
+        self.assertNotIn("bootstrap", ledger["publications"][1])
+
     def test_an_unreadable_matrix_is_refused(self):
         (self.root / land.MATRIX).write_text("{")
         self.assertEqual(run("check", "--root", str(self.root))[0], 1)

@@ -41,12 +41,12 @@
     "untracked": [
       {
         "path": "private/w47-tail/attempt-1/prep/fluent-bit-clang-production/compile_commands.json",
-        "sha256": "faf446759b31f892c9ffe03c76719875e9910682515cdd9acc908dc5142f8157",
+        "sha256": "73a013f0e31302fe02205f0f360058d45f5b10c157c31063b95ae9a9345f9a36",
         "role": "prepared Fluent Bit compile database"
       },
       {
         "path": "private/w47-tail/attempt-1/prep/prepare.json",
-        "sha256": "cb80a291f85fd0b985d6512cfacaebb52fb505462642a9910d12629e12c6ac74",
+        "sha256": "9d2b2aca0e09c8709ddc71e4ccb974834207901af6e12c0db6655865d7dd490f",
         "role": "quirin-audit prepare provenance"
       },
       {
