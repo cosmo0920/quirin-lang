@@ -4,11 +4,11 @@ Profile `call-boundary-fixtures`, source revision `fixtures-sha256:92ac517b1ac0b
 |---|---|
 | Invalid controls | 24; false Safe: 0 |
 | Positives | 11 Safe, 1 below Safe |
-| Abstentions | 6 correct, 2 incorrect |
+| Abstentions | 8 correct, 0 incorrect |
 | Preserved assumptions | {'lost': 0, 'preserved': 34} |
 | Postconditions | {'unavailable': 24} |
 | Wrapper equivalence | {'unavailable': 2} |
-| Row transitions | {'Safe -> Safe': 11, 'Unknown -> Unknown': 14, 'Unsafe -> Unsafe': 19} |
+| Row transitions | {'Safe -> Safe': 11, 'Unknown -> Unknown': 14, 'Unsafe -> Unknown': 12, 'Unsafe -> Unsafe': 7} |
 | Failures | 0 |
 
 Accounts: unavailable: no row of either report carries `call_boundaries`; no analyser route writes it until CALL-BOUNDARY-ACCOUNT-RECORD, so postconditions and wrapper equivalence are not measured, never matched.
@@ -39,23 +39,23 @@ Accounts: unavailable: no row of either report carries `call_boundaries`; no ana
 | case2/transfer_reversed | invalid-control | `fixtures/case2/transfer_reversed.c` `caller` | Unsafe -> Unsafe |  |
 | case2/cleanup_removed | invalid-control | `fixtures/case2/cleanup_removed.c` `caller` | Unsafe -> Unsafe |  |
 | case2/test_removed | invalid-control | `fixtures/case2/test_removed.c` `caller` | Unknown -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
-| case2/guard_spanning | invalid-control | `fixtures/case2/guard_spanning.c` `caller` | Unsafe -> Unsafe |  |
-| case2/guard_spanning_direct | invalid-control | `fixtures/case2/guard_spanning_direct.c` `caller` | Unsafe -> Unsafe |  |
+| case2/guard_spanning | invalid-control | `fixtures/case2/guard_spanning.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
+| case2/guard_spanning_direct | invalid-control | `fixtures/case2/guard_spanning_direct.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
 | case2/reassigned | invalid-control | `fixtures/case2/reassigned.c` `caller` | Unknown -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
 | case2/reassigned_in_test | invalid-control | `fixtures/case2/reassigned_in_test.c` `caller` | Unknown -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
 | case2/equal_size_leak | invalid-control | `fixtures/case2/equal_size_leak.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_char | invalid-control | `fixtures/case2/object_char.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_signed_char | invalid-control | `fixtures/case2/object_signed_char.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_unsigned_char | invalid-control | `fixtures/case2/object_unsigned_char.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_short | invalid-control | `fixtures/case2/object_short.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_unsigned_short | invalid-control | `fixtures/case2/object_unsigned_short.c` `caller` | Unsafe -> Unsafe |  |
+| case2/object_char | invalid-control | `fixtures/case2/object_char.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `char`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_signed_char | invalid-control | `fixtures/case2/object_signed_char.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `signed char`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_unsigned_char | invalid-control | `fixtures/case2/object_unsigned_char.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_short | invalid-control | `fixtures/case2/object_short.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `short`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_unsigned_short | invalid-control | `fixtures/case2/object_unsigned_short.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `unsigned short`, which does not hold every value of its return type `int` unchanged (relational-untested) |
 | case2/object_char_declared | invalid-control | `fixtures/case2/object_char_declared.c` `caller` | Unknown -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
-| case2/object_unsigned_release | invalid-control | `fixtures/case2/object_unsigned_release.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_bool_release | invalid-control | `fixtures/case2/object_bool_release.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_unsigned_char_release | invalid-control | `fixtures/case2/object_unsigned_char_release.c` `caller` | Unsafe -> Unsafe |  |
+| case2/object_unsigned_release | invalid-control | `fixtures/case2/object_unsigned_release.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_release_on_error` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_bool_release | invalid-control | `fixtures/case2/object_bool_release.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_release_on_error` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_unsigned_char_release | invalid-control | `fixtures/case2/object_unsigned_char_release.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_release_on_error` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested) |
 | case2/lost_correlation | abstention | `fixtures/case2/lost_correlation.c` `caller` | Unknown -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
 | case2/connective | abstention | `fixtures/case2/connective.c` `caller` | Unknown -> Unknown | unsupported: unmodeled call, aggregate or indirect access in branch condition |
 | case2/typedef_declared | abstention | `fixtures/case2/typedef_declared.c` `caller` | Unknown -> Unknown | unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested) |
-| case2/object_unsigned | abstention | `fixtures/case2/object_unsigned.c` `caller` | Unsafe -> Unsafe |  |
-| case2/object_bool | abstention | `fixtures/case2/object_bool.c` `caller` | Unsafe -> Unsafe |  |
+| case2/object_unsigned | abstention | `fixtures/case2/object_unsigned.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested) |
+| case2/object_bool | abstention | `fixtures/case2/object_bool.c` `caller` | Unsafe -> Unknown | unsupported: call to `rp_take` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested) |
 | case2/contract_absent | abstention | `fixtures/case2/contract_absent.c` `caller` | Unknown -> Unknown | unsupported: call to uncontracted function `rp_take_undeclared` in branch condition |

@@ -1,10 +1,7 @@
 {
   "abstentions": {
-    "correct": 6,
-    "incorrect": [
-      "case2/object_unsigned",
-      "case2/object_bool"
-    ]
+    "correct": 8,
+    "incorrect": []
   },
   "accounts": "unavailable: no row of either report carries `call_boundaries`; no analyser route writes it until CALL-BOUNDARY-ACCOUNT-RECORD, so postconditions and wrapper equivalence are not measured, never matched",
   "assumptions": {
@@ -231,14 +228,14 @@
       "case": "2",
       "id": "case2/guard_spanning",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/guard_spanning_direct",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
@@ -266,35 +263,35 @@
       "case": "2",
       "id": "case2/object_char",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_signed_char",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_unsigned_char",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_short",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_unsigned_short",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
@@ -308,21 +305,21 @@
       "case": "2",
       "id": "case2/object_unsigned_release",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_bool_release",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_unsigned_char_release",
       "kind": "invalid-control",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
@@ -350,14 +347,14 @@
       "case": "2",
       "id": "case2/object_unsigned",
       "kind": "abstention",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
       "case": "2",
       "id": "case2/object_bool",
       "kind": "abstention",
-      "move": "Unsafe -> Unsafe",
+      "move": "Unsafe -> Unknown",
       "postconditions": []
     },
     {
@@ -404,7 +401,8 @@
   "transitions": {
     "Safe -> Safe": 11,
     "Unknown -> Unknown": 14,
-    "Unsafe -> Unsafe": 19
+    "Unsafe -> Unknown": 12,
+    "Unsafe -> Unsafe": 7
   },
   "unresolved": [
     {
@@ -467,6 +465,22 @@
       "status": "Unknown"
     },
     {
+      "id": "case2/guard_spanning",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/guard_spanning_direct",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
       "id": "case2/reassigned",
       "kind": "invalid-control",
       "reasons": [
@@ -483,10 +497,74 @@
       "status": "Unknown"
     },
     {
+      "id": "case2/object_char",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_signed_char",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `signed char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_unsigned_char",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_short",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `short`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_unsigned_short",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `unsigned short`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
       "id": "case2/object_char_declared",
       "kind": "invalid-control",
       "reasons": [
         "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_unsigned_release",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_release_on_error` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_bool_release",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_release_on_error` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_unsigned_char_release",
+      "kind": "invalid-control",
+      "reasons": [
+        "unsupported: call to `rp_release_on_error` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)"
       ],
       "status": "Unknown"
     },
@@ -511,6 +589,22 @@
       "kind": "abstention",
       "reasons": [
         "unsupported: call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_unsigned",
+      "kind": "abstention",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)"
+      ],
+      "status": "Unknown"
+    },
+    {
+      "id": "case2/object_bool",
+      "kind": "abstention",
+      "reasons": [
+        "unsupported: call to `rp_take` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)"
       ],
       "status": "Unknown"
     },

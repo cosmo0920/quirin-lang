@@ -1,9 +1,9 @@
 {
  "acceptance_root": "contract/acceptance/call-boundary",
  "analyser": {
-  "binary_sha256": "e559b3a805a0d69ae87e6fcc66a408c44d668c3d472096518cf796613bf5a2a9",
+  "binary_sha256": "d6a77273230ce04109c20126f9be1c72fdbdc0d795e473d0fbd53a9fe92eac17",
   "evidence_versions": [
-   "contract-hypothesis-graph.v1:7e918a07e05d88345d8b4ce882a31c53868a94b6"
+   "contract-hypothesis-graph.v1:2f20e15e9f5e9a4efc7c76335eee615f3022615c"
   ],
   "route": "quirin-audit contracts (no build)",
   "routes": {
@@ -556,18 +556,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/guard_spanning.c:7",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
        "origin": "fixtures/case2/guard_spanning.c:8"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -584,18 +579,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/guard_spanning_direct.c:7",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)",
        "origin": "fixtures/case2/guard_spanning_direct.c:8"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -652,18 +642,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_bool.c:8",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_bool.c:10"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -683,15 +668,10 @@
        "category": "unsupported",
        "description": "call to `rp_release_on_error` is tested through `rc` of type `_Bool`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_bool_release.c:10"
-      },
-      {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_bool_release.c:8",
-       "origin": "fixtures/case2/object_bool_release.c:12"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -708,18 +688,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_char.c:8",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_char.c:10"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -759,18 +734,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_short.c:8",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `short`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_short.c:10"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -787,18 +757,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_signed_char.c:8",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `signed char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_signed_char.c:10"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -815,18 +780,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_unsigned.c:9",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_unsigned.c:11"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -843,18 +803,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_unsigned_char.c:8",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_unsigned_char.c:10"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -874,15 +829,10 @@
        "category": "unsupported",
        "description": "call to `rp_release_on_error` is tested through `rc` of type `unsigned char`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_unsigned_char_release.c:10"
-      },
-      {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_unsigned_char_release.c:8",
-       "origin": "fixtures/case2/object_unsigned_char_release.c:12"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -902,15 +852,10 @@
        "category": "unsupported",
        "description": "call to `rp_release_on_error` is tested through `rc` of type `unsigned int`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_unsigned_release.c:10"
-      },
-      {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_unsigned_release.c:8",
-       "origin": "fixtures/case2/object_unsigned_release.c:12"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
@@ -927,18 +872,13 @@
      },
      "diagnostics": [
       {
-       "category": "leak",
-       "description": "live obligation acquired at fixtures/case2/object_unsigned_short.c:8",
-       "origin": null
-      },
-      {
        "category": "unsupported",
        "description": "call to `rp_take` is tested through `rc` of type `unsigned short`, which does not hold every value of its return type `int` unchanged (relational-untested)",
        "origin": "fixtures/case2/object_unsigned_short.c:10"
       }
      ],
      "function": "caller",
-     "status": "Unsafe"
+     "status": "Unknown"
     }
    ]
   },
