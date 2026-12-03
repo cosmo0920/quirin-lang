@@ -1,0 +1,44 @@
+flb_oauth2_jwt_destroy 8/1
+src/flb_oauth2_jwt.c:689:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:698:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:705:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:712:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:721:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:729:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:736:        flb_oauth2_jwt_destroy(jwt);
+src/flb_oauth2_jwt.c:1558:    flb_oauth2_jwt_destroy(&jwt);
+flb_oauth2_token_get 7/7
+src/flb_oauth2.c:1433:    return flb_oauth2_token_get(ctx);
+plugins/out_azure_logs_ingestion/azure_logs_ingestion.c:212:        token = flb_oauth2_token_get(ctx->u_auth);
+plugins/out_azure_kusto/azure_kusto.c:125:    char *token = flb_oauth2_token_get(ctx->o);
+plugins/out_chronicle/chronicle.c:249:    token = flb_oauth2_token_get(ctx->o);
+plugins/out_stackdriver/stackdriver.c:450:    token = flb_oauth2_token_get(ctx->o);
+plugins/out_gcs/gcs.c:771:    if (ret == -1 || !flb_oauth2_token_get(ctx->o)) {
+plugins/out_bigquery/bigquery.c:278:    token = flb_oauth2_token_get(ctx->o);
+flb_oauth2_create 6/6
+plugins/out_azure_logs_ingestion/azure_logs_ingestion_conf.c:193:    ctx->u_auth = flb_oauth2_create(ins, ctx->auth_url,
+plugins/out_azure_kusto/azure_kusto.c:1049:        flb_oauth2_create(ins, ctx->oauth_url, FLB_AZURE_KUSTO_TOKEN_REFRESH)
+plugins/out_chronicle/chronicle.c:508:    ctx->o = flb_oauth2_create(ins, FLB_CHRONICLE_AUTH_URL, 3000);
+plugins/out_stackdriver/stackdriver.c:1400:    ctx->o = flb_oauth2_create(ins, FLB_STD_AUTH_URL, 3000);
+plugins/out_gcs/gcs.c:1970:        ctx->o = flb_oauth2_create(ins, FLB_GCS_AUTH_URL, FLB_GCS_TOKEN_REFRESH);
+plugins/out_bigquery/bigquery.c:861:    ctx->o = flb_oauth2_create(ins, FLB_BIGQUERY_AUTH_URL, 3000);
+flb_oauth2_payload_clear 6/6
+plugins/out_azure_logs_ingestion/azure_logs_ingestion.c:182:        flb_oauth2_payload_clear(ctx->u_auth);
+plugins/out_azure_kusto/azure_kusto.c:99:    flb_oauth2_payload_clear(ctx->o);
+plugins/out_chronicle/chronicle.c:200:    flb_oauth2_payload_clear(ctx->o);
+plugins/out_stackdriver/stackdriver.c:402:    flb_oauth2_payload_clear(ctx->o);
+plugins/out_gcs/gcs.c:744:    flb_oauth2_payload_clear(ctx->o);
+plugins/out_bigquery/bigquery.c:233:    flb_oauth2_payload_clear(ctx->o);
+flb_oauth2_token_expired 6/6
+plugins/out_azure_logs_ingestion/azure_logs_ingestion.c:179:    if (flb_oauth2_token_expired(ctx->u_auth) == FLB_TRUE) {
+plugins/out_azure_kusto/azure_kusto.c:157:    if (flb_oauth2_token_expired(ctx->o) == FLB_TRUE) {
+plugins/out_chronicle/chronicle.c:268:    if (flb_oauth2_token_expired(ctx->o) == FLB_TRUE) {
+plugins/out_stackdriver/stackdriver.c:498:    if (flb_oauth2_token_expired(ctx->o) == FLB_TRUE) {
+plugins/out_gcs/gcs.c:1125:        if (flb_oauth2_token_expired(ctx->o) == FLB_TRUE) {
+plugins/out_bigquery/bigquery.c:667:    if (flb_oauth2_token_expired(ctx->o) == FLB_TRUE) {
+flb_oauth2_parse_json_response 5/4
+src/flb_oauth2.c:1130:        ret = flb_oauth2_parse_json_response(c->resp.payload,
+plugins/out_azure_kusto/azure_msiauth.c:92:         ret = flb_oauth2_parse_json_response(c->resp.payload,
+plugins/out_azure_kusto/azure_msiauth.c:293:        ret = flb_oauth2_parse_json_response(c->resp.payload,
+plugins/out_stackdriver/gce_metadata.c:177:    ret = flb_oauth2_parse_json_response(payload, flb_sds_len(payload), ctx->
+plugins/out_gcs/gcs.c:721:        ret = flb_oauth2_parse_json_response(payload, flb_sds_len(payload),
