@@ -56,6 +56,10 @@ jobs:
     # the landing host), still under GitHub's 360-minute default, so a
     # hang fails in bounded time without cancelling a slow healthy run.
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Card TEST-STORAGE-BUDGET: a CI build is fresh, so incremental state is
     # disk nothing reads again; this equals the test configuration's
     # build.incremental=false, so steps with and without it share their units.
@@ -82,27 +86,31 @@ jobs:
             ${{ runner.os }}-cargo-registry-
 
       # Card W44-TEST-SUITE-WALL-TIME & TEST-STORAGE-BUDGET. Run the root
-      # workspace test binaries in parallel (with EXCLUSIVE load-sensitive
-      # targets isolated afterwards and fail-closed verification) using the
-      # Linux dylib test-build configuration from scripts/test_link_config.py.
-      # Cap libtest threads at 2 alongside --jobs 2 so the 4-vCPU runner stays
+      # workspace test binaries in parallel across 4 weight-balanced shards
+      # (with EXCLUSIVE load-sensitive targets isolated afterwards and
+      # fail-closed verification) using the Linux dylib test-build
+      # configuration from scripts/test_link_config.py.
+      # Cap libtest threads at 2 alongside --jobs 2 so each 4-vCPU runner stays
       # at 4 concurrent test threads without CPU/memory oversubscription.
-      - name: Test, including the pinned Libevent audit
+      - name: Test, including the pinned Libevent audit (shard ${{ matrix.shard }}/4)
         env:
           RUST_TEST_THREADS: "2"
-        run: python3 -u scripts/run_test_binaries.py --jobs 2
+        run: python3 -u scripts/run_test_binaries.py --jobs 2 --shard "${{ matrix.shard }}/4"
 
       - name: Test the gateway with the indirect-access census compiled in
+        if: matrix.shard == 1
         run: |
           mapfile -t test_config < <(python3 scripts/test_link_config.py)
           cargo test "${test_config[@]}" -p qcore-c-gateway --features indirect-census --lib
 
       - name: Check the six reevaluation regressions and controls
+        if: matrix.shard == 2
         run: |
           mapfile -t test_config < <(python3 scripts/test_link_config.py)
           cargo run "${test_config[@]}" -p qcore-compiler --example reevaluation_probe
 
       - name: Check the reevaluation follow-up regressions and controls
+        if: matrix.shard == 3
         run: |
           mapfile -t test_config < <(python3 scripts/test_link_config.py)
           cargo run "${test_config[@]}" -p qcore-compiler --example reevaluation_followup
@@ -116,6 +124,7 @@ jobs:
       # workspace's feature selection, so this reuses the test step's build;
       # `-p qcore-verifier-host` rebuilt four crates with that crate's features.
       - name: Execute the confinement refusal grounds and the per-execution quota
+        if: matrix.shard == 4
         run: |
           mapfile -t test_config < <(python3 scripts/test_link_config.py)
           cargo test "${test_config[@]}" --workspace --test execution_quota -- \

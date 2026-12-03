@@ -448,5 +448,32 @@ class FailureAnnotations(unittest.TestCase):
         self.assertEqual(commands, ["::error title=failed test units (1/1)::== a%0Ap1%0A== b%0Ap2"])
 
 
+class ShardTests(unittest.TestCase):
+    def test_parse_shard_accepts_valid_and_rejects_invalid(self):
+        self.assertEqual(runner_mod.parse_shard("1/4"), (1, 4))
+        self.assertEqual(runner_mod.parse_shard("4/4"), (4, 4))
+        for bad in ("0/4", "5/4", "1/0", "1", "a/b", "1/2/3"):
+            with self.assertRaises(Exception):
+                runner_mod.parse_shard(bad)
+
+    def test_shard_units_forms_exact_disjoint_weight_balanced_partition(self):
+        units = [
+            runner_mod.Unit(uid=f"p{i}", argv=[], cwd=".", env={}, weight=w, exclusive=False)
+            for i, w in enumerate([100.0, 90.0, 80.0, 50.0, 40.0, 30.0, 10.0, 5.0])
+        ] + [
+            runner_mod.Unit(uid=f"e{i}", argv=[], cwd=".", env={}, weight=w, exclusive=True)
+            for i, w in enumerate([12.0, 6.0, 3.0, 1.0])
+        ]
+        shards = [runner_mod.shard_units(units, idx, 4) for idx in range(1, 5)]
+        seen = [u.uid for shard in shards for u in shard]
+        self.assertEqual(sorted(seen), sorted(u.uid for u in units))
+        self.assertEqual(len(seen), len(set(seen)))
+        # Every shard gets balanced parallel load and one exclusive unit.
+        parallel_loads = [sum(u.weight for u in shard if not u.exclusive) for shard in shards]
+        self.assertLessEqual(max(parallel_loads) - min(parallel_loads), 25.0)
+        exclusive_counts = [sum(1 for u in shard if u.exclusive) for shard in shards]
+        self.assertEqual(exclusive_counts, [1, 1, 1, 1])
+
+
 if __name__ == "__main__":
     unittest.main()
