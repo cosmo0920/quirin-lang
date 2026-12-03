@@ -5,8 +5,10 @@ on the current audit outputs, under corrected classifiers, and split every
 leaf into deliberately refused / already closed / admissible by cause.
 
 usage:
-  residual_census.py extract REPORT.json OUT_DIR --db COMPILE_DB [--db ...] [--jobs N]
-  residual_census.py classify REPORT.json OUT_DIR --route NAME
+  residual_census.py extract REPORT.json|- UNITS_DIR --db COMPILE_DB [--db ...] --checkout ROOT [...] [--jobs N]
+  residual_census.py classify REPORT.json OUT_DIR --route NAME --units UNITS_DIR --checkout ROOT [...]
+
+`extract -` extracts every C unit of the databases under a checkout root.
 
 `REPORT.json` is a `quirin-audit current` report (`resource-diagnostics.json`).
 Nothing else of the run is read: the leaves are its Unknown rows'
@@ -47,6 +49,7 @@ paths, was a `chain` there.
 
 import collections
 import gzip
+import hashlib
 import importlib.util
 import json
 import multiprocessing
@@ -265,7 +268,7 @@ def extract_unit(arguments):
     w46.collect_tables(unit, tu)
     definitions = {}
     for decl in w46.children(tu):
-        if decl.get("kind") != "FunctionDecl" or decl.get("name") not in functions:
+        if decl.get("kind") != "FunctionDecl" or (functions is not None and decl.get("name") not in functions):
             continue
         if not any(c.get("kind") == "CompoundStmt" for c in w46.children(decl)):
             continue
@@ -313,7 +316,7 @@ def unit_path(document_file, checkout_roots):
 
 
 def extract(argv):
-    report = load_report(argv[0])
+    report = load_report(argv[0]) if argv[0] != "-" else None
     out = pathlib.Path(argv[1])
     dbs = [argv[i + 1] for i, a in enumerate(argv) if a == "--db"]
     roots = [argv[i + 1] for i, a in enumerate(argv) if a == "--checkout"]
@@ -326,21 +329,27 @@ def extract(argv):
                 path = os.path.normpath(os.path.join(entry["directory"], path))
                 entry = dict(entry, file=path)
             entries.setdefault(path, entry)
-    wanted = leaf_functions(report)
+    if report is not None:
+        wanted = {unit_path(file, roots) or file: sorted(names)
+                  for file, names in leaf_functions(report).items()}
+    else:
+        # Every C unit of the databases under a checkout root, every function.
+        wanted = {path: None for path, entry in entries.items()
+                  if path.endswith(".c") and any(path.startswith(str(root).rstrip("/") + "/") for root in roots)}
     (out / "units").mkdir(parents=True, exist_ok=True)
     tasks, missing = [], []
     index = {}
-    for n, (file, functions) in enumerate(sorted(wanted.items())):
-        path = unit_path(file, roots)
-        entry = entries.get(path) if path else None
+    for path, functions in sorted(wanted.items()):
+        entry = entries.get(path)
         if entry is None:
-            missing.append(file)
+            missing.append(path)
             continue
-        target = out / "units" / f"u{n:04d}.json.gz"
-        index[file] = target.name
+
+        target = out / "units" / (hashlib.sha256(path.encode()).hexdigest()[:16] + ".json.gz")
+        index[path] = target.name
         if target.exists():
             continue
-        tasks.append((file, entry, sorted(functions), str(target)))
+        tasks.append((path, entry, functions, str(target)))
     with multiprocessing.Pool(jobs) as pool:
         results = dict(pool.imap_unordered(extract_unit, tasks, chunksize=1))
     errors = {file: value["error"] for file, value in results.items() if "error" in value}
@@ -376,6 +385,7 @@ DELIBERATE = [
     ("pointer-step", "W43-INDEX-TRAVERSAL's route owns pointer stepping"),
     ("pointer-field-step", "rule 10t: a pointer member stepped in place changes a link"),
     ("address-of-base", "W46 keeps an address-of base refused"),
+    ("address-value", "rule 10n(1): an address is read only as a pointer-comparison operand or a Borrowed/data-tail actual"),
     ("bitfield", "rule 10w reads bit-fields; a bit-field outside it refuses"),
     ("incomplete-record", "a member selection needs a complete record"),
 ]
@@ -513,7 +523,14 @@ def classify_path(path, typedefs, premises, calls=()):
         return "closed", "decayed-scalar-array-member", facts
     # The shape is one a landed route reads; what holds the leaf is a premise.
     if path["call_argument"] and path["value"] in ("pointer", "address"):
-        return "shape-admitted", "custody-position-actual", facts
+        return "shape-admitted", "pointer-actual", facts
+    if path["access"] == "null-store":
+        # Rule 10v admits a null store only into an untracked owner.
+        return "shape-admitted", "null-store-owner-premise", facts
+    if path["value"] == "address" and not path["call_argument"]:
+        # Rule 10n(1) reads an address only as a pointer-comparison operand
+        # or a Borrowed/data-tail actual.
+        return "deliberate", "address-value", facts
     if calls:
         # The statement holds a call: the call's own route (its contract,
         # rule 12k's naming of an uncontracted callee) decides it.
@@ -563,25 +580,40 @@ def construct_matches(construct, fam, sub):
     return w46.construct_matches(construct, fam, sub)
 
 
+def origin_line(leaf, source):
+    """The presented original line of a leaf (`origin` = `FILE:LINE`, rule
+    12a), when FILE is the unit's own source; the report's `line` is the
+    internal preprocessed coordinate and is never used here."""
+    origin = leaf.get("origin") or ""
+    file, _, line = origin.rpartition(":")
+    if not file or not line.isdigit() or not source.endswith("/" + file.lstrip("/")):
+        return None
+    return int(line)
+
+
 def classify(argv):
     report = load_report(argv[0])
     out = pathlib.Path(argv[1])
     route = argv[argv.index("--route") + 1]
-    index = json.loads((out / "extract.json").read_text())
+    roots = [argv[i + 1] for i, a in enumerate(argv) if a == "--checkout"]
+    units = pathlib.Path(argv[argv.index("--units") + 1]) if "--units" in argv else out
+    index = json.loads((units / "extract.json").read_text())
     rows = []
     unbound = collections.Counter()
     unbound_rows = []
     functions = {}
-    for document in report["units"]:
-        name = index["units"].get(document["file"])
+    for unit_index, document in enumerate(report["units"]):
+        source = (document.get("compile_configuration") or {}).get("file") \
+            or unit_path(document["file"], roots) or document["file"]
+        name = index["units"].get(source)
         data = None
         if name:
-            with gzip.open(out / "units" / name, "rt") as handle:
+            with gzip.open(units / "units" / name, "rt") as handle:
                 data = json.load(handle)
         for function in document["functions"]:
             if function["status"] != "Unknown":
                 continue
-            key = (document["file"], function["function"])
+            key = (f"{document['file']}#{unit_index}", function["function"])
             leaves = [d for d in function["diagnostics"] if family(d["description"])[0]]
             functions[key] = {"diagnostics": len(function["diagnostics"]), "leaves": len(leaves),
                               "library": document.get("library")}
@@ -591,7 +623,7 @@ def classify(argv):
             groups = collections.defaultdict(list)
             for leaf in leaves:
                 fam, sub = family(leaf["description"])
-                groups[(fam, sub if fam != "STMT" else None, leaf.get("line"))].append((sub, leaf))
+                groups[(fam, sub if fam != "STMT" else None, origin_line(leaf, source))].append((sub, leaf))
             for (fam, sub, line), members in groups.items():
                 if definition is None:
                     reason = "no-unit" if data is None else "no-definition"
@@ -599,7 +631,7 @@ def classify(argv):
                     unbound_rows.append({"file": key[0], "function": key[1], "line": line, "family": fam,
                                          "reason": reason, "count": len(members)})
                     continue
-                at_line = [c for c in definition["constructs"] if line in c["lines"]]
+                at_line = [c for c in definition["constructs"] if line is not None and line in c["lines"]]
                 constructs = [c for c in at_line if construct_matches(c, fam, sub)]
                 if not constructs and fam in ("IND", "STMT"):
                     constructs = ([c for c in at_line if c["kind"] == "return" and c["paths"]]
