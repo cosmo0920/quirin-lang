@@ -448,5 +448,65 @@ class FailureAnnotations(unittest.TestCase):
         self.assertEqual(commands, ["::error title=failed test units (1/1)::== a%0Ap1%0A== b%0Ap2"])
 
 
+class ShardTests(unittest.TestCase):
+    def test_parse_shard_accepts_valid_and_rejects_invalid(self):
+        self.assertEqual(runner_mod.parse_shard("1/4"), (1, 4))
+        self.assertEqual(runner_mod.parse_shard("4/4"), (4, 4))
+        for bad in ("0/4", "5/4", "1/0", "1", "a/b", "1/2/3"):
+            with self.assertRaises(Exception):
+                runner_mod.parse_shard(bad)
+
+    def test_shard_units_forms_exact_disjoint_weight_balanced_partition(self):
+        units = [
+            runner_mod.Unit(uid=f"p{i}", argv=[], cwd=".", env={}, weight=w, exclusive=False)
+            for i, w in enumerate([100.0, 90.0, 80.0, 50.0, 40.0, 30.0, 10.0, 5.0])
+        ] + [
+            runner_mod.Unit(uid=f"e{i}", argv=[], cwd=".", env={}, weight=w, exclusive=True)
+            for i, w in enumerate([12.0, 6.0, 3.0, 1.0])
+        ]
+        shards = [runner_mod.shard_units(units, idx, 4) for idx in range(1, 5)]
+        seen = [u.uid for shard in shards for u in shard]
+        self.assertEqual(sorted(seen), sorted(u.uid for u in units))
+        self.assertEqual(len(seen), len(set(seen)))
+        # Every shard gets balanced parallel load and one exclusive unit.
+        parallel_loads = [sum(u.weight for u in shard if not u.exclusive) for shard in shards]
+        self.assertLessEqual(max(parallel_loads) - min(parallel_loads), 25.0)
+        exclusive_counts = [sum(1 for u in shard if u.exclusive) for shard in shards]
+        self.assertEqual(exclusive_counts, [1, 1, 1, 1])
+
+    def test_shard_batch_targets_forms_exact_disjoint_cover(self):
+        meta = {
+            "packages": [
+                {
+                    "name": "pkg_a",
+                    "targets": [
+                        {"kind": ["lib"], "name": "pkg_a", "test": True},
+                        {"kind": ["test"], "name": "t1", "test": True},
+                        {"kind": ["test"], "name": "t2", "test": True},
+                        {"kind": ["test"], "name": "t3", "test": True},
+                        {"kind": ["example"], "name": "ex1", "test": False},
+                        {"kind": ["example"], "name": "ex2", "test": False},
+                    ],
+                },
+                {
+                    "name": "pkg_b",
+                    "targets": [
+                        {"kind": ["lib"], "name": "pkg_b", "test": False},
+                        {"kind": ["test"], "name": "t4", "test": True},
+                    ],
+                },
+            ]
+        }
+        full_filters, full_expected, full_examples = runner_mod.test_targets(meta, ["pkg_a", "pkg_b"])
+        s1_f, s1_e, all1, s1_ex = runner_mod.shard_batch_targets(meta, ["pkg_a", "pkg_b"], 1, 2)
+        s2_f, s2_e, all2, s2_ex = runner_mod.shard_batch_targets(meta, ["pkg_a", "pkg_b"], 2, 2)
+        self.assertEqual(all1, full_expected)
+        self.assertEqual(all2, full_expected)
+        self.assertEqual(s1_e & s2_e, set())
+        self.assertEqual(s1_e | s2_e, full_expected)
+        self.assertEqual(sorted(s1_f + s2_f), sorted(full_filters))
+        self.assertEqual(sorted(s1_ex + s2_ex), sorted(full_examples))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,7 @@ use qcore_compiler::verifier_plugins::chunkio::{
 };
 use qcore_verification::file_close_composition::FileCloseDeletionEvidence;
 use qcore_verification::memory_close_composition::MemoryCloseDependencies;
+use std::sync::OnceLock;
 
 fn tu(source: &str) -> C11TranslationUnit<'_> {
     C11TranslationUnit {
@@ -120,14 +121,28 @@ fn summary(
     }
 }
 
+fn cached_default_backend() -> Result<&'static FileCloseDeletionEvidence, String> {
+    static EVIDENCE: OnceLock<Result<FileCloseDeletionEvidence, String>> = OnceLock::new();
+    match EVIDENCE.get_or_init(|| in_process_backend(backend::SOURCE)) {
+        Ok(evidence) => Ok(evidence),
+        Err(error) => Err(error.clone()),
+    }
+}
+
 /// The retained in-process reading, over the same two committed fixtures.
 fn retained(chunk_source: &str, file_source: &str) -> Result<String, String> {
-    let backend_evidence = in_process_backend(file_source)?;
+    let owned_backend;
+    let backend_evidence = if file_source == backend::SOURCE {
+        cached_default_backend()?
+    } else {
+        owned_backend = in_process_backend(file_source)?;
+        &owned_backend
+    };
     let filesystem = filesystem_chunk_close::check_filesystem_chunk_close_source(
         &tu(chunk_source),
         PINNED_FLUENT_BIT_REVISION,
         &in_process_dependencies(chunk_source),
-        &backend_evidence,
+        backend_evidence,
     )?;
     let evidence = unsupported_close::check_unsupported_close_source(&filesystem)?;
     serde_json::to_string(&evidence).map_err(|error| error.to_string())

@@ -19,6 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use qcore_contract::chunk_contract::{
     evaluate_boolean_frame_contract, evaluate_chunk_frame_contract,
@@ -30,8 +31,14 @@ use qcore_contract::contract_views::{
 use qcore_schemas::chunk_summary::ChunkFrameSummaryRecord;
 
 fn modules() -> BTreeMap<String, String> {
-    let index = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../contract/corpus.json");
-    read_corpus(&index).expect("the corpus reads")
+    static CORPUS: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    CORPUS
+        .get_or_init(|| {
+            let index =
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../contract/corpus.json");
+            read_corpus(&index).expect("the corpus reads")
+        })
+        .clone()
 }
 
 /// Replace exactly the first occurrence of `from` in `module`, asserting it

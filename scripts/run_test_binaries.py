@@ -832,6 +832,56 @@ def test_targets(document: dict, selected: Iterable[str]) -> tuple[list[list[str
     return ordered, expected, sorted(examples)
 
 
+def shard_batch_targets(
+    document: dict, selected: Iterable[str], index: int, total: int
+) -> tuple[list[list[str]], set[str], set[str], list[str]]:
+    """Deterministically partition ``test_targets`` for ``--batch-size`` + ``--shard I/N``.
+
+    Returns ``(shard_filters, shard_expected, all_expected, shard_examples)`` where
+    the union across ``1..=total`` is an exact disjoint cover of every filter,
+    expected unit and example.
+    """
+    if total < 1 or index < 1 or index > total:
+        raise ValueError(f"invalid shard {index}/{total}")
+    chosen = set(selected)
+    by_filter: dict[tuple[str, str], tuple[list[str], set[str]]] = {}
+    lib_units: set[str] = set()
+    untested_libs: set[str] = set()
+    examples: set[str] = set()
+    for package in document["packages"]:
+        if package["name"] not in chosen:
+            continue
+        for target in package["targets"]:
+            kinds = set(target["kind"])
+            name = target["name"]
+            runs = bool(target.get("test"))
+            if kinds & LIBRARY_KINDS:
+                if runs:
+                    lib_units.add(unit_id(package["name"], target))
+                else:
+                    untested_libs.add(unit_id(package["name"], target))
+                continue
+            kind = next((k for k in ("bin", "test", "bench", "example") if k in kinds), None)
+            if kind is None:
+                continue
+            if runs:
+                entry = by_filter.setdefault((kind, name), ([f"--{kind}", name], set()))
+                entry[1].add(unit_id(package["name"], target))
+            elif kind == "example":
+                examples.add(name)
+    ordered_entries: list[tuple[list[str], set[str]]] = []
+    if lib_units:
+        ordered_entries.append((["--lib"], lib_units | untested_libs))
+    for key in sorted(by_filter):
+        ordered_entries.append(by_filter[key])
+    all_expected = set().union(*(uids for _, uids in ordered_entries)) if ordered_entries else set()
+    shard_entries = [entry for pos, entry in enumerate(ordered_entries) if pos % total == (index - 1)]
+    shard_filters = [flt for flt, _ in shard_entries]
+    shard_expected = set().union(*(uids for _, uids in shard_entries)) if shard_entries else set()
+    shard_examples = [ex for pos, ex in enumerate(sorted(examples)) if pos % total == (index - 1)]
+    return shard_filters, shard_expected, all_expected, shard_examples
+
+
 def chunks(items: Sequence, size: int) -> list[list]:
     return [list(items[start:start + size]) for start in range(0, len(items), size)]
 
@@ -912,6 +962,7 @@ def write_summary(
     link: Optional[dict] = None,
     batches: Optional[list[dict]] = None,
     targets: Optional[Sequence[str]] = None,
+    shard: Optional[dict] = None,
 ) -> dict:
     total = totals(results)
     failed_units = sorted(r.uid for r in results if not r.ok)
@@ -928,6 +979,8 @@ def write_summary(
         # None: no --targets; a list: integration-test targets run beside the
         # whole members of "packages" (the scoped gate's test-only selection).
         "targets": list(targets) if targets is not None else None,
+        # None: unsharded run; a dict: {"index", "total", "total_units"} for --shard I/N.
+        "shard": shard,
         "phases_seconds": phases,
         # Card GATE-SLOT-BUILDS-UNSLOTTED: the gate's build closure around each
         # EXCLUSIVE phase; null when the run was not under a rust-suite slot
@@ -978,6 +1031,46 @@ def positive_int(text: str) -> int:
     return value
 
 
+def parse_shard(text: str) -> tuple[int, int]:
+    """Parse ``I/N`` (1-based shard index and positive shard count)."""
+    parts = text.split("/")
+    if len(parts) != 2:
+        raise argparse.ArgumentTypeError("expected I/N (e.g. 1/4)")
+    try:
+        index = int(parts[0])
+        total = int(parts[1])
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected integer I/N (e.g. 1/4)") from error
+    if total < 1 or index < 1 or index > total:
+        raise argparse.ArgumentTypeError(f"shard {index}/{total} out of range (need 1 <= I <= N)")
+    return (index, total)
+
+
+def shard_units(units: Sequence[Unit], index: int, total: int) -> list[Unit]:
+    """Deterministically partition ``units`` into ``total`` weight-balanced shards
+    using longest-processing-time-first bin packing, returning 1-based shard ``index``.
+
+    Parallel and exclusive units are partitioned separately so every shard gets
+    balanced parallel and exclusive work, and the union across ``1..=total`` is
+    always an exact disjoint partition of ``units``.
+    """
+    if total < 1 or index < 1 or index > total:
+        raise ValueError(f"invalid shard {index}/{total}")
+
+    def pack(subset: Sequence[Unit]) -> list[Unit]:
+        bins: list[list[Unit]] = [[] for _ in range(total)]
+        loads: list[float] = [0.0] * total
+        for unit in sorted(subset, key=lambda u: (-u.weight, u.uid)):
+            target = min(range(total), key=lambda i: (loads[i], len(bins[i]), i))
+            bins[target].append(unit)
+            loads[target] += unit.weight
+        return bins[index - 1]
+
+    parallel = [u for u in units if not u.exclusive]
+    exclusive = [u for u in units if u.exclusive]
+    return pack(parallel) + pack(exclusive)
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Parallel, fail-closed equivalent of `cargo test --workspace --no-fail-fast`.",
@@ -1010,6 +1103,9 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
                         help="build, run and then delete the test executables N target names "
                              "at a time, so the disk holds one batch, not the suite "
                              "(card TEST-STORAGE-BUDGET; for platforms without --link dynamic)")
+    parser.add_argument("--shard", type=parse_shard, metavar="I/N",
+                        help="run only 1-based shard I of N (deterministic weight-balanced "
+                             "partition across parallel CI runners; full plan checks still run)")
     parser.add_argument("cargo_args", nargs="*",
                         help="extra cargo arguments after `--`, e.g. --locked --offline")
     return parser.parse_args(argv)
@@ -1149,9 +1245,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                       targets=target_uids)
         print("error: the test plan is not trustworthy; nothing was run", file=sys.stderr)
         return 101
+    shard_record: Optional[dict] = None
+    if args.shard is not None:
+        shard_index, shard_total = args.shard
+        total_units = len(units)
+        units = shard_units(units, shard_index, shard_total)
+        shard_record = {
+            "index": shard_index,
+            "total": shard_total,
+            "total_units": total_units,
+        }
     exclusive_count = sum(1 for unit in units if unit.exclusive)
+    shard_prefix = (
+        f"shard {shard_record['index']}/{shard_record['total']} "
+        f"({len(units)} of {shard_record['total_units']} units): "
+        if shard_record is not None
+        else ""
+    )
     print(
-        f"running {len(units)} units ({len(units) - exclusive_count} parallel with "
+        f"{shard_prefix}running {len(units)} units ({len(units) - exclusive_count} parallel with "
         f"--jobs {args.jobs}, then {exclusive_count} exclusive)",
         flush=True,
     )
@@ -1182,7 +1294,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             signal.signal(signal.SIGTERM, prev_sigterm)
     phases["run"] = round(time.monotonic() - t0, 3)
     document = write_summary(log_dir, results, problems, phases, args.jobs, runner, packages, link,
-                             targets=target_uids if targets is not None else None)
+                             targets=target_uids if targets is not None else None,
+                             shard=shard_record)
     return report(args, document, results, phases, log_dir)
 
 
@@ -1223,9 +1336,29 @@ def run_batched(args: argparse.Namespace, cargo: str, extra: Sequence[str], log_
     (fail-closed, exit 101); a failing test does not.
     """
     weights = load_weights(args.weights)
-    filters, expected, examples = test_targets(document_meta, selected)
+    shard_record: Optional[dict] = None
+    if args.shard is not None:
+        shard_index, shard_total = args.shard
+        filters, expected, all_expected, examples = shard_batch_targets(
+            document_meta, selected, shard_index, shard_total
+        )
+        if shard_index != 1:
+            doc_unit = None
+        shard_record = {
+            "index": shard_index,
+            "total": shard_total,
+            "total_units": len(all_expected) + (1 if not args.no_doc else 0),
+        }
+    else:
+        filters, expected, examples = test_targets(document_meta, selected)
+        all_expected = expected
     groups = chunks(filters, args.batch_size)
-    print(f"batches: {len(groups)} of up to {args.batch_size} target names "
+    shard_prefix = (
+        f"shard {shard_record['index']}/{shard_record['total']}: "
+        if shard_record is not None
+        else ""
+    )
+    print(f"{shard_prefix}batches: {len(groups)} of up to {args.batch_size} target names "
           f"({len(expected)} test executables), then {len(examples)} examples to compile",
           flush=True)
     runner = Runner(log_dir, args.jobs, build_closure=args.build_closure)
@@ -1283,7 +1416,7 @@ def run_batched(args: argparse.Namespace, cargo: str, extra: Sequence[str], log_
             problems += [f"test target never built: {uid}" for uid in sorted(expected - present)]
             problems += [f"built a unit no test target names: {uid}"
                          for uid in sorted(present - expected)]
-            problems += stale_exclusive(selected, present)
+            problems += stale_exclusive(selected, all_expected)
         if not problems and doc_unit is not None:
             doc_unit.weight = weights.get(doc_unit.uid, doc_unit.weight)
             t0 = time.monotonic()
@@ -1296,7 +1429,7 @@ def run_batched(args: argparse.Namespace, cargo: str, extra: Sequence[str], log_
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
     document = write_summary(log_dir, results, problems, phases, args.jobs, runner, packages, link,
-                             batches)
+                             batches, shard=shard_record)
     return report(args, document, results, phases, log_dir)
 
 

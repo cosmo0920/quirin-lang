@@ -320,11 +320,18 @@ pub struct CensusEntry {
 
 /// Every function declared in more than one module.
 pub fn census(modules: &BTreeMap<String, String>) -> Result<Vec<CensusEntry>, String> {
-    Ok(collect_declarations(modules)?
-        .into_iter()
+    let declarations = collect_declarations(modules)?;
+    Ok(census_from_declarations(&declarations))
+}
+
+fn census_from_declarations(
+    declarations: &BTreeMap<String, Vec<ViewDeclaration>>,
+) -> Vec<CensusEntry> {
+    declarations
+        .iter()
         .filter(|(_, declarations)| declarations.len() > 1)
         .map(|(function, declarations)| CensusEntry {
-            function,
+            function: function.clone(),
             declarations: declarations
                 .iter()
                 .map(|declaration| (declaration.module.clone(), vocabulary(declaration)))
@@ -333,7 +340,7 @@ pub fn census(modules: &BTreeMap<String, String>) -> Result<Vec<CensusEntry>, St
                 .windows(2)
                 .all(|pair| pair[0].tokens == pair[1].tokens),
         })
-        .collect())
+        .collect()
 }
 
 /// Every unordered pair of modules declaring the same function, as
@@ -1771,8 +1778,16 @@ pub fn check_relation(
     modules: &BTreeMap<String, String>,
 ) -> Result<RelationEvidence, String> {
     let declarations = collect_declarations(modules)?;
-    let detailed = find_declaration(&declarations, relation.function, relation.detailed)?;
-    let view = find_declaration(&declarations, relation.function, relation.view)?;
+    check_relation_with_declarations(relation, modules, &declarations)
+}
+
+fn check_relation_with_declarations(
+    relation: &RegisteredRelation,
+    modules: &BTreeMap<String, String>,
+    declarations: &BTreeMap<String, Vec<ViewDeclaration>>,
+) -> Result<RelationEvidence, String> {
+    let detailed = find_declaration(declarations, relation.function, relation.detailed)?;
+    let view = find_declaration(declarations, relation.function, relation.view)?;
     let context = |error: String| {
         format!(
             "{} ({} / {}): {error}",
@@ -1814,7 +1829,7 @@ pub fn check_relation(
             nominals,
         } => {
             let metadata = find_declaration(
-                &declarations,
+                declarations,
                 &format!("contract_{}", relation.function),
                 relation.detailed,
             )?;
@@ -2440,7 +2455,8 @@ pub fn check_registry(
     modules: &BTreeMap<String, String>,
     registry: &[RegisteredRelation],
 ) -> Result<RegistryReport, Vec<String>> {
-    let census = census(modules).map_err(|error| vec![error])?;
+    let declarations = collect_declarations(modules).map_err(|error| vec![error])?;
+    let census = census_from_declarations(&declarations);
     let pairs = census_pairs(&census);
     let mut registered = BTreeSet::new();
     let mut errors = Vec::new();
@@ -2490,7 +2506,7 @@ pub fn check_registry(
     }
     let mut relations = Vec::new();
     for relation in registry {
-        match check_relation(relation, modules) {
+        match check_relation_with_declarations(relation, modules, &declarations) {
             Ok(evidence) => relations.push(evidence),
             Err(error) => errors.push(error),
         }
