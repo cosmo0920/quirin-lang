@@ -527,6 +527,11 @@ pub fn run_current_route_with_checkpoints(
         )?);
         audit.set_member_prepass(prepass);
     }
+    if let Some(sync_prepass) =
+        crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts())
+    {
+        audit.set_sync_prepass(sync_prepass);
+    }
     drop(prepass_entries);
     // Card W44-AUDIT-PARALLEL-UNITS: every selected configuration is one task,
     // in exactly the order the sequential loops visited them. Tasks may be

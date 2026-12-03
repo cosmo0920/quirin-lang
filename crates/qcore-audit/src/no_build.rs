@@ -632,6 +632,7 @@ pub struct NoBuildAudit {
     /// facts the pre-pass read over the selected units, installed on every
     /// analysing thread, with its evidence section.
     member_prepass: Option<crate::member_prepass::Prepass>,
+    sync_prepass: Option<crate::sync_prepass::SyncPrepass>,
 }
 
 /// One unit's console lines and, unless it failed, its products.
@@ -803,6 +804,7 @@ impl NoBuildAudit {
             reasons: BTreeMap::new(),
             files: Vec::new(),
             member_prepass: None,
+            sync_prepass: None,
         })
     }
 
@@ -833,6 +835,7 @@ impl NoBuildAudit {
             crate::member_prepass::announce(&prepass, &self.contracts)?;
             self.member_prepass = Some(prepass);
         }
+        self.sync_prepass = crate::sync_prepass::run_for_entries(&entries, &self.contracts);
         Ok(())
     }
 
@@ -900,8 +903,14 @@ impl NoBuildAudit {
             .member_prepass
             .as_ref()
             .map(|prepass| prepass.facts.clone());
+        let sync_facts = self
+            .sync_prepass
+            .as_ref()
+            .map(|prepass| prepass.facts.clone());
         let result = qcore_c_gateway::member_run_facts::scoped(facts, || {
-            self.evaluate_into(unit, &mut output)
+            qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
+                self.evaluate_into(unit, &mut output)
+            })
         });
         UnitOutcome { output, result }
     }

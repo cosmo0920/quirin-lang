@@ -375,7 +375,8 @@ fn evaluate_function(
         return None;
     }
     let premises = literal_premise::LiteralPremises::read(contracts);
-    let restricted = literal_premise::restrict_to_declared_literals(tokens, contracts, &premises);
+    let restricted =
+        literal_premise::restrict_to_declared_literals(tokens, function, contracts, &premises);
     let tokens = restricted.as_deref().unwrap_or(tokens);
     let unit = Unit {
         tokens,
