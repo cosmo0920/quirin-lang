@@ -873,9 +873,31 @@
       },
       "sha256": "486820d59ff4a03c18f01dc50d2756bb20533b8e898da085aa4c6d2a28cd0d35"
     },
+    "fluent_bit/resource_busy_state.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_input_chunk_release_lock",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f421f930f83c8f95606ae83c325902341b71ea0c11bd1587d072eaaf7964ba04"
+    },
     "fluent_bit/resource_memory.qv": {
-      "clause_count": 17,
-      "declaration_count": 5,
+      "clause_count": 26,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 3,
@@ -920,6 +942,49 @@
               }
             ],
             "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_realloc",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_realloc_z",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": true
+                }
+              },
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
           },
           "resource_table": "functions"
         },
@@ -972,7 +1037,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f2737cf7f74615b25e8ada00087160f408e794a043dc5529f155581b9391035e"
+      "sha256": "131ca1401931fc2926157484a65c723ee878c4fcb9ba5c60d74c59f872225faa"
     },
     "fluent_bit/resource_string.qv": {
       "clause_count": 7,
@@ -2160,6 +2225,7 @@
     "fluent_bit/loop_owner.qv",
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
+    "fluent_bit/resource_busy_state.qv",
     "fluent_bit/resource_memory.qv",
     "fluent_bit/resource_string.qv",
     "fluent_bit/retry_lifecycle.qv",

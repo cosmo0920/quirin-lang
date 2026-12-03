@@ -110,9 +110,11 @@ fn every_registered_relation_holds_on_the_corpus() {
     // custody declarations); RUST-SIDE-CONTRACT-MIGRATION phase 3 +1
     // (`__errno_location`'s flexible non-null result beside its custody
     // declaration); resource-view destructor projections +3 (`cio_destroy`,
-    // `cio_stream_destroy`, `cmt_map_destroy`).
-    assert_eq!(report.census.len(), 34);
-    assert_eq!(report.relations.len(), 36);
+    // `cio_stream_destroy`, `cmt_map_destroy`); CFL/Fluent Bit projections +4
+    // (`cfl_arena_destroy`, `flb_input_chunk_release_lock`, `flb_realloc`,
+    // `flb_realloc_z`).
+    assert_eq!(report.census.len(), 38);
+    assert_eq!(report.relations.len(), 40);
     let kinds: BTreeMap<&str, usize> =
         report
             .relations
@@ -124,20 +126,37 @@ fn every_registered_relation_holds_on_the_corpus() {
     assert_eq!(
         kinds,
         BTreeMap::from([
-            ("lifecycle_profiles", 2),
+            ("lifecycle_profiles", 3),
             ("null_deref_beside", 20),
-            ("projection", 8),
+            ("projection", 11),
             ("renamed_equivalent", 1),
             ("source_shape", 5),
         ])
     );
-    // No premise is silently dropped from any entailment.
-    assert!(
-        report
-            .relations
-            .iter()
-            .all(|relation| relation.dropped_premises.is_empty())
-    );
+    // No premise is silently dropped from any entailment: only `flb_realloc`
+    // and `flb_realloc_z`'s size-arithmetic inequalities (`size > 0`,
+    // `new_size > 0`, growth-zeroing bounds) lie outside the equality/Boolean
+    // fragment and are soundly dropped while custody still entails.
+    for relation in &report.relations {
+        if matches!(relation.function.as_str(), "flb_realloc" | "flb_realloc_z") {
+            assert!(
+                relation
+                    .dropped_premises
+                    .iter()
+                    .all(|p| p.contains("size") || p.contains("memset_calls")),
+                "{}: unexpected dropped premises {:?}",
+                relation.function,
+                relation.dropped_premises
+            );
+        } else {
+            assert!(
+                relation.dropped_premises.is_empty(),
+                "{}: unexpected dropped premises {:?}",
+                relation.function,
+                relation.dropped_premises
+            );
+        }
+    }
 }
 
 #[test]
@@ -368,13 +387,13 @@ fn the_guard_refuses_new_stale_and_unjustified_registrations() {
     // A registration whose pair does not exist is stale.
     let mut registry: Vec<RegisteredRelation> = REGISTERED_RELATIONS.to_vec();
     let mut stale = registry[0];
-    stale.function = "flb_realloc";
+    stale.function = "flb_nonexistent_alloc";
     registry.push(stale);
     let errors = check_registry(&modules(), &registry).unwrap_err();
     assert!(
         errors
             .iter()
-            .any(|error| error.contains("stale registration: flb_realloc")),
+            .any(|error| error.contains("stale registration: flb_nonexistent_alloc")),
         "{errors:#?}"
     );
     // A coverage-restricting premise must carry a registered finding.

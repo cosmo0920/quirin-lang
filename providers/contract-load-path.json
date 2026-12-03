@@ -369,11 +369,13 @@
         "cfl/hash_state.qv",
         "cfl/intrusive_list.qv",
         "cfl/null_deref.qv",
+        "cfl/resource_arena.qv",
         "cfl/sds_lifetime.qv",
         "cfl/time.qv"
       ],
       "published": {},
       "resource_view": [
+        "cfl/resource_arena.qv",
         "cfl/sds_lifetime.qv",
         "cfl/time.qv"
       ],
@@ -410,6 +412,7 @@
         "fluent_bit/outer.qv",
         "fluent_bit/output_flush_id.qv",
         "fluent_bit/output_singleplex.qv",
+        "fluent_bit/resource_busy_state.qv",
         "fluent_bit/resource_memory.qv",
         "fluent_bit/resource_string.qv",
         "fluent_bit/result_range.qv",
@@ -794,6 +797,7 @@
         "fluent_bit/loop_owner.qv",
         "fluent_bit/output_flush_id.qv",
         "fluent_bit/output_singleplex.qv",
+        "fluent_bit/resource_busy_state.qv",
         "fluent_bit/resource_memory.qv",
         "fluent_bit/resource_string.qv",
         "fluent_bit/retry_lifecycle.qv",

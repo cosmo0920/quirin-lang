@@ -38,6 +38,28 @@ extern fn flb_calloc(count: usize, size: usize) -> ptr<mut, u8> contract inherit
 
 extern fn flb_free(ptr: ptr<mut, u8>) -> unit contract inherit libc::free;
 
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `flb_realloc` (`include/fluent-bit/flb_mem.h:99-109`): forwards to
+//   `realloc(ptr, size)`.
+// - `flb_realloc_z` (`include/fluent-bit/flb_mem.h:112-130`): calls
+//   `flb_realloc(ptr, new_size)` and zeroes any growth `[old_size..new_size]`.
+extern fn flb_realloc(ptr: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(ptr, nullable);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_reallocated(ptr, nullable);
+};
+
+extern fn flb_realloc_z(ptr: ptr<mut, u8>, old_size: usize, new_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(ptr, nullable);
+    ensures normal resource_borrowed(old_size);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_reallocated(ptr, nullable);
+};
+
 // Card LOADER-ABI: `len` is `int`, not a size. Upstream declares
 // `flb_sds_t flb_sds_create_len(const char *str, int len);`
 // (`include/fluent-bit/flb_sds.h:99` at the pinned revision) and defines it with

@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "cfl_arena_calloc",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "0e2ac02cb6cf2e4ac11a95a08d66cd1d08a501a0037739b087c0dac3e15400cc",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -40,10 +40,39 @@
       ]
     },
     {
+      "function": "cfl_arena_destroy",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\resource_arena.qv",
+      "contract_sha256": "489c5878174dc35d8e78d5831f7455710b22da33a753c98ae86c12cd8673eeb7",
+      "pinned_at": "2026-12-03T11:23:54Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_arena.h",
+              "kind": "declaration",
+              "declaration_sha256": "ec151b2f4e5376c9f51b9844c52f2a5a697b388fdcc154254f80a1e0664c69e1"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "ec151b2f4e5376c9f51b9844c52f2a5a697b388fdcc154254f80a1e0664c69e1",
+              "body_sha256": "bac6a1c75464dd7ab48eeabb93b69826f053fff774708a6eb6548be08657d8e9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_array_append",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "7a3ce56f2e4d337c861d5647827d78e5d1c2bbb9b4e344e78f2d37d0624a3580",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -78,9 +107,9 @@
     },
     {
       "function": "cfl_array_append_array",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "c99f6c37a9daa848261c9ca36596c844caedde2cb75a7a041e02484eedcc3e87",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -115,9 +144,9 @@
     },
     {
       "function": "cfl_array_append_bool",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "fc1154f3cac0b8545585dcbf8252e472d3821ca1d1700db392f0b7ec3020b082",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -152,9 +181,9 @@
     },
     {
       "function": "cfl_array_append_bytes",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "a468f20781aecbf155ee3827038b73b07d41873b6e44979a7ccbb34c3b9765e6",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -189,9 +218,9 @@
     },
     {
       "function": "cfl_array_append_double",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "88e9f051491e881c71f13a56162e3100d35d94822b738bcb761284b020804fa3",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -226,9 +255,9 @@
     },
     {
       "function": "cfl_array_append_int64",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "148d2f258d4fb6171ebe2470950d922c56c0c5565073f123ba170c500712f2f7",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -263,9 +292,9 @@
     },
     {
       "function": "cfl_array_append_kvlist",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "6130bef99c8a1edc6cbddf3bee9f5ae2dc23c9b6e247563c22db8887194d88ae",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -300,9 +329,9 @@
     },
     {
       "function": "cfl_array_append_string",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "decd820928ebc9c51fa51a9a19923865083a8596c9d1dbdc529b7a0e4a7efb13",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -337,9 +366,9 @@
     },
     {
       "function": "cfl_array_create",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "5359548a3383e621f3c688442e9a15fbb72af1c40fb0487984c231cea806c176",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -374,9 +403,9 @@
     },
     {
       "function": "cfl_array_destroy",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "f5634ac4ed73660a9b43fe234028c1b83dd08bae666e1bc86c58202bb92381cd",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -411,9 +440,9 @@
     },
     {
       "function": "cfl_kvlist_count",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "9ff5af34f51bbc0732f4f044c1557f393afca2170c5aa2903ebe25fc1a62a62f",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -444,9 +473,9 @@
     },
     {
       "function": "cfl_kvlist_create",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "56dbc2686543989388bdcbb0c917abdf6c5b409a06ddc7d0c3d9b9153db24ec7",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -481,9 +510,9 @@
     },
     {
       "function": "cfl_kvlist_destroy",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "012b4cbc36db8cd74be5fccbae1ba59b4a607826ca3c3efe3f048a6836e6daa2",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -518,9 +547,9 @@
     },
     {
       "function": "cfl_kvlist_fetch",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "e3736f78e1c2d3edf3b1e3c048be3ed8f383b69aafe78f8c9a0f8f74325680e4",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -555,9 +584,9 @@
     },
     {
       "function": "cfl_kvlist_insert",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "467a6e3ec9da7a04ba0fdcead19b8267f218340490dd36a6bba450eac42a0527",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -592,9 +621,9 @@
     },
     {
       "function": "cfl_kvlist_insert_array",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "987b7b16a54e40264197ac5a5307f5b04186385a665b4a61b4e0936289f00094",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -625,9 +654,9 @@
     },
     {
       "function": "cfl_kvlist_insert_bool",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "adaadfcc2ea1d1c205ebcf0ff83cc5cec15a7c05a50ae081cfdd44d492f3c8d4",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -658,9 +687,9 @@
     },
     {
       "function": "cfl_kvlist_insert_bytes",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "d1aadb0ec4e12a1a19f857482e946c47d7cbce5553c4ba10f0a8e6bfe3e0d684",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -695,9 +724,9 @@
     },
     {
       "function": "cfl_kvlist_insert_double",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "14560ac3c0f5824e184baf0c2a65f2be6a1e1a1e285063ee199e02522add786c",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -728,9 +757,9 @@
     },
     {
       "function": "cfl_kvlist_insert_int64",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "9b0d192d745798487454631e03eb20c9638c2878d6dfa1a3cdc4e6dfc8fc830b",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -761,9 +790,9 @@
     },
     {
       "function": "cfl_kvlist_insert_kvlist",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "b0edc624a64270f2f0ff698c64e1f004b5027c3ef772dcd8165ffc7008b0edaa",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -794,9 +823,9 @@
     },
     {
       "function": "cfl_kvlist_insert_string",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "b044b4672faad57bea7e781c5264779594df6c23d8fe6b0277fb3888e9b4206b",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -827,9 +856,9 @@
     },
     {
       "function": "cfl_kvlist_insert_uint64",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "d5e7ab0e6d022456bda76291eb0402757560378dc4da1cb8e188663cdd6cf816",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -864,9 +893,9 @@
     },
     {
       "function": "cfl_list_size",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "c65ed775ff578e6d6b8104f582ced8bc2a9769f33ccaaede9f32d4ff3fd5bf0e",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -892,9 +921,9 @@
     },
     {
       "function": "cfl_sds_cat",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "266f6fc94e50a542cc0a89301c1c42e82ef76caa826a4dfe0a7229d5f9d92e1e",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -929,9 +958,9 @@
     },
     {
       "function": "cfl_sds_cat_safe",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "e99dd5240e3a294d2925c9784b0ae8bd05ad06464b6e66c3e2fdc9a7cd190a73",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -962,9 +991,9 @@
     },
     {
       "function": "cfl_sds_create",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "505f80db575fcecb3b66d41ae04c8da112c6b25be66744c45ff7dca81fc83660",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -999,9 +1028,9 @@
     },
     {
       "function": "cfl_sds_create_len",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "038c183f65c7e715201f0db85aebe3f1d62a473430b8e9a876d839879ef1bb85",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1036,9 +1065,9 @@
     },
     {
       "function": "cfl_sds_create_size",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "46209b0a449e30b0241226d01769fddb758408c706c659c3b6a13c6518b75e91",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1073,9 +1102,9 @@
     },
     {
       "function": "cfl_sds_destroy",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "35529034b5141fb407fda784094208c87f4295ba829e14e0066d6de5fb44814e",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1106,9 +1135,9 @@
     },
     {
       "function": "cfl_sds_len",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "8cb934c5b6d2d63ffcc58ce03989d5d76c333552869f68cbb747c9ff04c0067c",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1139,9 +1168,9 @@
     },
     {
       "function": "cfl_sds_len_set",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "f9e3ccfc1216c67352e9152fd730a53ce1493bcf05a0dfc17ad73082cf86c59e",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1171,9 +1200,9 @@
     },
     {
       "function": "cfl_sds_printf",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "639b2ce25ed3d3e1778b3c1d7c6b0297943a15058f770677a3b2ed896cdee262",
-      "pinned_at": "2026-11-29T16:14:19Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1200,9 +1229,9 @@
     },
     {
       "function": "cfl_sds_set_len",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "cc3d494d38c2d35059f1ef4a012266768c8f8c18cd8b92ff8c9b534d13dcad67",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1237,9 +1266,9 @@
     },
     {
       "function": "cfl_time_now",
-      "module": "cfl/time.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\time.qv",
       "contract_sha256": "6f320509501456d9b499e641f0b8ec8e7c905ad4c9e2ef0e2264c81c6d9f8466",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1270,9 +1299,9 @@
     },
     {
       "function": "cfl_utils_split",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "f1ef410110deacf219aaae79c53a22c8d3eefd4bd4555d6328587058d5fccec5",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1307,9 +1336,9 @@
     },
     {
       "function": "cfl_utils_split_free",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "86bd61277b883f1ed1a49ea35a85d45426c63489abb0788d1b27a39a68aa46d9",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1344,9 +1373,9 @@
     },
     {
       "function": "cfl_variant_create_from_bool",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "71d5c12818e2aacf7bbe2cf958da553643fb27185eac2fb421fb6d05ae7d1600",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1381,9 +1410,9 @@
     },
     {
       "function": "cfl_variant_create_from_double",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "38d062d0130ab28b07f491777829a4dd61b438e1596c8b5c08b7f17acad2d7ba",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1418,9 +1447,9 @@
     },
     {
       "function": "cfl_variant_create_from_int64",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "5602da85fabe67d279b3128bf2c207b2c30481deb8999d196425b9cc508c3a22",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1455,9 +1484,9 @@
     },
     {
       "function": "cfl_variant_create_from_string",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "40cdaf375f57562e47e9e54524342f5059c348cce36733f715fd888f1ee3a7e4",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1492,9 +1521,9 @@
     },
     {
       "function": "cfl_variant_destroy",
-      "module": "cfl/sds_lifetime.qv",
+      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-cfl\\contracts\\cfl\\sds_lifetime.qv",
       "contract_sha256": "e6c7a40d8504e8d64cc4d5b6ef0aa05f5f1e9319858ed3709cca48c52d7e4863",
-      "pinned_at": "2026-11-04T16:38:57Z",
+      "pinned_at": "2026-12-03T11:23:54Z",
       "identities": [
         {
           "reviewed_at": [

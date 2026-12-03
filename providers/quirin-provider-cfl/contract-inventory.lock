@@ -145,6 +145,32 @@
       "premises": {},
       "sha256": "6b4156c7b048fae8159a8b1485c9a3767db9ba4d99e61b2ea5eb45cba99ca249"
     },
+    "cfl/resource_arena.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "cfl_arena_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "be4bf327898b17d38161da32d26edb8981c4c8b278971d46ce0bd04aee9ceb63"
+    },
     "cfl/sds_lifetime.qv": {
       "clause_count": 179,
       "declaration_count": 42,
@@ -714,6 +740,7 @@
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
+    "cfl/resource_arena.qv",
     "cfl/sds_lifetime.qv",
     "cfl/time.qv"
   ],

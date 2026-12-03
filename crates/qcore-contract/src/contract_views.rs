@@ -1224,6 +1224,27 @@ pub const ALLOCATOR_OBSERVATION_BRIDGE: Bridge = Bridge {
                 shape: Some(ParameterShape::Pointer),
             },
         },
+        BridgeRule {
+            // Reallocation consumes a nullable owned allocation (valid input
+            // extent) and forwards it to the backend allocator.
+            view_clause: "resource_owned($*,nullable)",
+            meaning: RuleMeaning::Custody {
+                premise: "valid_input_extent == 1",
+                obligation: "forwarded_input == 1",
+                shape: Some(ParameterShape::Pointer),
+            },
+        },
+        BridgeRule {
+            // Reallocation returns NULL leaving input_live unchanged, or
+            // returns a non-null backend allocation with live_after == 1.
+            view_clause: "resource_return_reallocated($*,nullable)",
+            meaning: RuleMeaning::Custody {
+                premise: "true",
+                obligation: "(result_null == 1 and live_after == input_live) or \
+                             (result_null == 0 and live_after == 1 and result_is_backend == 1)",
+                shape: None,
+            },
+        },
     ],
 };
 
@@ -1325,6 +1346,26 @@ pub const CMETRICS_MAP_DESTRUCTOR_BRIDGE: Bridge = Bridge {
                 premise: "true",
                 obligation: "map_root_is_released_exactly_once",
                 shape: Some(ParameterShape::Pointer),
+            },
+        },
+    ],
+};
+
+/// `cfl/arena_lifetime.qv`'s destructor model projected into
+/// `cfl/resource_arena.qv`.
+pub const CFL_ARENA_DESTRUCTOR_BRIDGE: Bridge = Bridge {
+    name: "cfl-arena-destructor",
+    domains: &[],
+    rules: &[
+        MARKER,
+        SCALAR_BORROWED,
+        RETURN_NONE,
+        BridgeRule {
+            view_clause: "resource_released($*,nullable)",
+            meaning: RuleMeaning::Custody {
+                premise: "true",
+                obligation: "arena_is_discharged",
+                shape: Some(ParameterShape::OwnedConsumed),
             },
         },
     ],
@@ -1474,6 +1515,53 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         assumed_premises: &[("ordinary_allocator_profile == 1", PremiseClass::Profile)],
         finding: None,
     },
+    RegisteredRelation {
+        function: "flb_realloc",
+        detailed: "fluent_bit/memory.qv",
+        view: "fluent_bit/resource_memory.qv",
+        check: RelationCheck::Projection {
+            bridge: &ALLOCATOR_OBSERVATION_BRIDGE,
+        },
+        assumed_premises: &[
+            ("ordinary_allocator_profile == 1", PremiseClass::Profile),
+            ("size > 0", PremiseClass::Environment),
+        ],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "flb_realloc_z",
+        detailed: "fluent_bit/memory.qv",
+        view: "fluent_bit/resource_memory.qv",
+        check: RelationCheck::Projection {
+            bridge: &ALLOCATOR_OBSERVATION_BRIDGE,
+        },
+        assumed_premises: &[
+            ("ordinary_allocator_profile == 1", PremiseClass::Profile),
+            ("new_size > 0", PremiseClass::Environment),
+        ],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "flb_input_chunk_release_lock",
+        detailed: "fluent_bit/busy_state.qv",
+        view: "fluent_bit/resource_busy_state.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "cfl_arena_destroy",
+        detailed: "cfl/arena_lifetime.qv",
+        view: "cfl/resource_arena.qv",
+        check: RelationCheck::Projection {
+            bridge: &CFL_ARENA_DESTRUCTOR_BRIDGE,
+        },
+        assumed_premises: &[(
+            "quant-condition-entry:r004:bcf683613f56b64bf713ce550431449b05e2cc6f132e2024e8666ec13b1fe0c2",
+            PremiseClass::Environment,
+        )],
+        finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
+    },
     // ChunkIO close: two lifecycle profiles and the resource-v1 view.
     RegisteredRelation {
         function: "cio_chunk_close",
@@ -1557,27 +1645,27 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         },
         assumed_premises: &[
             (
-                "quant-condition-entry:map_teardown:72af4f8e59b7fdb46a09e06b3cea3a7c679a759d7ef907a6f8d4fc413f34a529",
+                "quant-condition-entry:map_teardown:3346eefaa386188d55ab235d8b39e7e90e2d0befbeb5c8c96fdc57a856f7c6fd",
                 PremiseClass::Environment,
             ),
             (
-                "quant-condition-entry:map_representation:52488455fce9d9e8259d3109c16b6c97e5ff745d9790607675bfd33bdc8863d8",
+                "quant-condition-entry:map_representation:459341ea174b5897641817ca78ac40663bc649eaf4b16d930310b8b6739383a2",
                 PremiseClass::Environment,
             ),
             (
-                "quant-condition-entry:unique_child_owners:039caad4f73ba6db9e0f156d093ccdd9492c7f68058e8d7e6d5c36b622c53b0d",
+                "quant-condition-entry:unique_child_owners:dfa9d8feaa6034dd82354f9e5262147b9c0c515789d43ef506544ce67195c1aa",
                 PremiseClass::Environment,
             ),
             (
-                "quant-condition-entry:static_ownership:93b0cbdbc72696a665ef77ca414680aa4a37811ed8ce27ad2f37d2dffb2225fa",
+                "quant-condition-entry:static_ownership:7320ad861349895c8ba9b113087531f497a45038f462748d222a3f82756f5106",
                 PremiseClass::Environment,
             ),
             (
-                "quant-condition-entry:static_labels:e2ad790e15a517ca8afaaf0c8a513a4b643afb43fdf6abc8fbb453ae207bdc30",
+                "quant-condition-entry:static_labels:c10760c09c22a6576cb2764354703ec9dae41827a1799a56fdcaf596010e849c",
                 PremiseClass::Environment,
             ),
             (
-                "quant-condition-entry:map_user_exclusion:fbfbb461d2a67a26ad2b8ac0d0c14f63a9525348eb71ef9a0df37fe516d46c7c",
+                "quant-condition-entry:map_user_exclusion:ec5ad543cbe8c1a607f1798b656a65a60acbb5ba37e531e6b373630aab4ddb69",
                 PremiseClass::Environment,
             ),
         ],
