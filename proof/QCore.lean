@@ -632,6 +632,7 @@ import QCore.UnsupportedClose
 import QCore.UsableRecords
 import QCore.Usage
 import QCore.UsageDemand
+import QCore.UserContractWitnessReplay
 import QCore.ValueConnectives
 import QCore.VariadicConditions
 import QCore.VariadicNested

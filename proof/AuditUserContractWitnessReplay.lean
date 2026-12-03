@@ -1,0 +1,11 @@
+-- SPDX-License-Identifier: Apache-2.0
+import QCore.UserContractWitnessReplay
+
+#print axioms QCore.UserContractWitnessReplay.missing_evidence_is_pending
+#print axioms QCore.UserContractWitnessReplay.unrecognized_witness_kind_is_pending
+#print axioms QCore.UserContractWitnessReplay.bad_task_digest_is_unknown
+#print axioms QCore.UserContractWitnessReplay.bad_module_digest_is_unknown
+#print axioms QCore.UserContractWitnessReplay.incomplete_cover_is_unknown
+#print axioms QCore.UserContractWitnessReplay.unknown_function_is_unknown
+#print axioms QCore.UserContractWitnessReplay.certified_safe_requires_full_binding
+#print axioms QCore.UserContractWitnessReplay.accepted_case_reachable

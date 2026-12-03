@@ -53,7 +53,7 @@ pub use qcore_schemas::plugin::{
 pub use qcore_schemas::witness::{
     BoundOperation, ChunkBackendRecord, ChunkLifecycleWitness, ChunkOperationRecord,
     ChunkResidencyRecord, ContractObservationRecord, ContractObservationWitness, NativeRunBinding,
-    ObservedRun, PLUGIN_EVIDENCE_VERSION_V2, SemanticWitness, SourceSite,
+    ObservedRun, PLUGIN_EVIDENCE_VERSION_V2, SemanticWitness, SourceSite, UserContractCheckWitness,
 };
 
 pub mod confinement;
@@ -67,7 +67,7 @@ pub use execution_policy::{EXECUTION_POLICY_VERSION, ExecutionPolicy, ExecutionP
 pub mod plugin_firewall;
 pub use plugin_firewall::{
     CounterexampleChecker, PluginAnswer, PluginClaim, SubcommandCertificateChecker,
-    certify_subcommand_claim,
+    UserContractWitnessChecker, certify_subcommand_claim,
 };
 
 pub mod process_quota;
@@ -89,6 +89,13 @@ mod request_consumption;
 pub trait WitnessChecker {
     /// The capability this checker replays witnesses for.
     fn capability(&self) -> VerifierCapability;
+
+    /// Whether this checker recognizes `witness`'s variant. A witness variant
+    /// this checker does not recognize yields `QP016` (no core witness checker)
+    /// rather than `QP009` (refuted evidence).
+    fn accepts_witness(&self, _witness: &SemanticWitness) -> bool {
+        true
+    }
 
     /// Replays `witness` against core-derived inputs held by the checker and
     /// returns the identifiers of the obligations the replay discharged.
@@ -2616,8 +2623,9 @@ impl VerifierRegistry {
                 "the witness is bound to a different verification task".into(),
             ));
         }
-        let Some(checker) = checker.filter(|checker| checker.capability() == request.capability)
-        else {
+        let Some(checker) = checker.filter(|checker| {
+            checker.capability() == request.capability && checker.accepts_witness(&evidence.witness)
+        }) else {
             return Err(reject(
                 "QP016",
                 format!(

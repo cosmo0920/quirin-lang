@@ -65,9 +65,9 @@ use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
 use qcore_verifier_host::{
     CounterexampleChecker, Obligation, ObligationProperty, ObligationScope, ObligationSubject,
     PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION, PluginAnswer, PluginClaim,
-    ProcessProvider, TargetProfile, TaskBounds, UnitIdentity, VERIFICATION_TASK_VERSION,
-    VerificationRequestV2, VerificationTask, VerifierCapability, VerifierProvider,
-    VerifierRegistry, WitnessChecker,
+    ProcessProvider, TargetProfile, TaskBounds, UnitIdentity, UserContractWitnessChecker,
+    VERIFICATION_TASK_VERSION, VerificationRequestV2, VerificationTask, VerifierCapability,
+    VerifierProvider, VerifierRegistry, WitnessChecker,
 };
 use serde_json::{Value, json};
 
@@ -205,13 +205,40 @@ pub fn check_overrides(
     }))
 }
 
-/// The trusted-core checkers a run may certify with. The command line has
-/// none, so every plugin `Safe` and `Unsafe` it sees is `Pending`; a library
-/// caller supplies the ones it trusts.
-#[derive(Default, Clone, Copy)]
+static USER_CONTRACT_WITNESS_CHECKER: UserContractWitnessChecker = UserContractWitnessChecker;
+
+/// The trusted-core checkers a run may certify with.
+///
+/// [`Default`] installs the trusted-core [`UserContractWitnessChecker`] for
+/// `quirin.user-contract-check.v1` witnesses (`SemanticWitness::UserContractCheck`),
+/// so user-crate checkers (OpenSSL, libcurl, onigmo) that return bound
+/// witnesses can certify `Safe`, while claims-only or unrecognized witnesses
+/// remain `Pending` (`QP008`/`QP016`). Use [`Self::none`] to disable witness
+/// replay explicitly.
+#[derive(Clone, Copy)]
 pub struct PluginCheckers<'a> {
     pub witness: Option<&'a (dyn WitnessChecker + Sync)>,
     pub counterexample: Option<&'a (dyn CounterexampleChecker + Sync)>,
+}
+
+impl Default for PluginCheckers<'_> {
+    fn default() -> Self {
+        Self {
+            witness: Some(&USER_CONTRACT_WITNESS_CHECKER),
+            counterexample: None,
+        }
+    }
+}
+
+impl PluginCheckers<'_> {
+    /// No witness or counterexample checker.
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            witness: None,
+            counterexample: None,
+        }
+    }
 }
 
 /// One checker's verdict on one bound function's contract.

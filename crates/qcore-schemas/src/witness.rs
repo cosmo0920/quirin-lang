@@ -24,7 +24,7 @@
 //! the trusted core (`qcore-compiler`, `qcore-contract`); the firewall trait
 //! they implement lives in the verifier host.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -310,6 +310,20 @@ pub struct ContractObservationWitness {
     pub runs: Vec<ObservedRun>,
 }
 
+/// A bound witness for a user-contract checker plugin
+/// (`quirin.user-contract-check.v1`).
+///
+/// Binds the checker's discharge claim to the core-derived `task_digest`,
+/// contract `module_sha256`, `semantic_profile`, and the exact set of
+/// `discharged_functions` replayed by `UserContractWitnessChecker`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserContractCheckWitness {
+    pub task_digest: String,
+    pub module_sha256: String,
+    pub semantic_profile: String,
+    pub discharged_functions: BTreeSet<String>,
+}
+
 /// The witness carried by an evidence-v2 proposal. Adding a kind is an
 /// additive schema change; changing a kind's meaning needs a version bump.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -349,6 +363,8 @@ pub enum SemanticWitness {
     /// still re-establishes every prerequisite and runs its own unedited
     /// composition itself.
     Composition(Box<crate::composition_summary::CompositionWitness>),
+    /// A bound user-contract checker witness (`quirin.user-contract-check.v1`).
+    UserContractCheck(UserContractCheckWitness),
 }
 
 impl SemanticWitness {
@@ -367,6 +383,7 @@ impl SemanticWitness {
             Self::CallResultUse(witness) => &witness.task_digest,
             Self::CleanupReplay(witness) => &witness.task_digest,
             Self::Composition(witness) => &witness.task_digest,
+            Self::UserContractCheck(witness) => &witness.task_digest,
         }
     }
 
@@ -382,6 +399,7 @@ impl SemanticWitness {
             Self::CallResultUse(_) => "call_result_use",
             Self::CleanupReplay(_) => "cleanup_replay",
             Self::Composition(_) => "composition",
+            Self::UserContractCheck(_) => "user_contract_check",
         }
     }
 }

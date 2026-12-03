@@ -50,9 +50,10 @@ use qcore_schemas::sha256_hex;
 use qcore_schemas::verdict::{PendingReason, ReasonedVerdict};
 
 use super::{
-    CoreCertificate, EvidenceRejection, PLUGIN_EVIDENCE_VERSION_V2, PluginDiagnostic,
-    PluginManifest, ProposedEvidenceV2, ProposedVerdict, SemanticWitness, VerificationRequestV2,
-    VerificationTask, VerifierCapability, VerifierRegistry, WitnessChecker,
+    CoreCertificate, EvidenceRejection, ObligationProperty, ObligationSubject,
+    PLUGIN_EVIDENCE_VERSION_V2, PluginDiagnostic, PluginManifest, ProposedEvidenceV2,
+    ProposedVerdict, SemanticWitness, VerificationRequestV2, VerificationTask, VerifierCapability,
+    VerifierRegistry, WitnessChecker,
 };
 
 /// The trusted-core counterpart of [`WitnessChecker`] for a violation claim.
@@ -475,4 +476,352 @@ pub fn certify_subcommand_claim(
         task_digest: Some(request_sha256.to_owned()),
         task: Some(task.clone()),
     }))
+}
+
+/// Trusted-core [`WitnessChecker`] for user-contract checker plugins
+/// (`quirin.user-contract-check.v1`).
+///
+/// Accepts only [`SemanticWitness::UserContractCheck`] witnesses (other
+/// witness variants fall through to `QP016` / `Pending` via
+/// [`WitnessChecker::accepts_witness`]), and discharges obligations only when:
+/// 1. `task.semantic_profile == "quirin.user-contract-check.v1"`,
+/// 2. `witness.task_digest == task.task_digest()`,
+/// 3. `witness.semantic_profile == task.semantic_profile`,
+/// 4. `witness.module_sha256 == task.unit.source_digest` and matches a
+///    core-recorded `task.contract_sources` digest,
+/// 5. every obligation in `task.obligations` is `ParameterModeRespected` over
+///    a named function, and
+/// 6. `witness.discharged_functions` names only functions in `task.obligations`
+///    (exact cover is enforced by `VerifierRegistry::check_evidence_v2`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct UserContractWitnessChecker;
+
+impl UserContractWitnessChecker {
+    pub const SEMANTIC_PROFILE: &'static str = "quirin.user-contract-check.v1";
+}
+
+impl WitnessChecker for UserContractWitnessChecker {
+    fn capability(&self) -> VerifierCapability {
+        VerifierCapability::ResourceContracts
+    }
+
+    fn accepts_witness(&self, witness: &SemanticWitness) -> bool {
+        matches!(witness, SemanticWitness::UserContractCheck(_))
+    }
+
+    fn check(
+        &self,
+        task: &VerificationTask,
+        witness: &SemanticWitness,
+    ) -> Result<BTreeSet<String>, String> {
+        let SemanticWitness::UserContractCheck(witness) = witness else {
+            return Err("expected a user-contract check witness".into());
+        };
+        if task.semantic_profile != Self::SEMANTIC_PROFILE {
+            return Err(format!(
+                "unexpected semantic profile `{}` (expected `{}`)",
+                task.semantic_profile,
+                Self::SEMANTIC_PROFILE
+            ));
+        }
+        if witness.task_digest != task.task_digest() {
+            return Err("user-contract witness `task_digest` does not match the core task".into());
+        }
+        if witness.semantic_profile != task.semantic_profile {
+            return Err(format!(
+                "user-contract witness semantic profile `{}` does not match `{}`",
+                witness.semantic_profile, task.semantic_profile
+            ));
+        }
+        if witness.module_sha256 != task.unit.source_digest {
+            return Err(
+                "user-contract witness `module_sha256` does not match the bound module digest"
+                    .into(),
+            );
+        }
+        if !task
+            .contract_sources
+            .values()
+            .any(|digest| digest == &witness.module_sha256)
+        {
+            return Err(
+                "user-contract witness `module_sha256` is not in the core task's contract_sources"
+                    .into(),
+            );
+        }
+        let mut expected_by_symbol: BTreeMap<&str, &str> = BTreeMap::new();
+        for obligation in &task.obligations {
+            if obligation.capability != VerifierCapability::ResourceContracts
+                || obligation.property != ObligationProperty::ParameterModeRespected
+            {
+                return Err(format!(
+                    "obligation `{}` is not a ResourceContracts/ParameterModeRespected obligation",
+                    obligation.obligation_id
+                ));
+            }
+            let ObligationSubject::Function { symbol, .. } = &obligation.subject else {
+                return Err(format!(
+                    "obligation `{}` does not target a function subject",
+                    obligation.obligation_id
+                ));
+            };
+            expected_by_symbol.insert(symbol.as_str(), obligation.obligation_id.as_str());
+        }
+        if expected_by_symbol.is_empty() {
+            return Err("user-contract verification task carries no function obligations".into());
+        }
+        let mut discharged = BTreeSet::new();
+        for symbol in &witness.discharged_functions {
+            let Some(obligation_id) = expected_by_symbol.get(symbol.as_str()) else {
+                return Err(format!(
+                    "user-contract witness names unknown function `{symbol}` not in core task"
+                ));
+            };
+            discharged.insert((*obligation_id).to_owned());
+        }
+        Ok(discharged)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::{
+        ContractObservationWitness, Obligation, ObligationScope, PLUGIN_PROTOCOL_VERSION,
+        PluginEntrypoint, PluginLimits, PluginTrustClass, ProviderFailure, SupportedTarget,
+        TargetProfile, TaskBounds, UnitIdentity, UserContractCheckWitness,
+        VERIFICATION_TASK_VERSION, VerificationRequest, VerificationResponse,
+        VerificationResponseV2, VerifierProvider,
+    };
+    use qcore_schemas::verdict::Verdict;
+
+    struct StaticProvider {
+        manifest: PluginManifest,
+        response: VerificationResponseV2,
+    }
+
+    impl VerifierProvider for StaticProvider {
+        fn manifest(&self) -> &PluginManifest {
+            &self.manifest
+        }
+
+        fn verify(
+            &self,
+            _request: &VerificationRequest,
+        ) -> Result<VerificationResponse, ProviderFailure> {
+            Err(ProviderFailure::Protocol("v1 unused".into()))
+        }
+
+        fn verify_v2(
+            &self,
+            _request: &VerificationRequestV2,
+        ) -> Result<VerificationResponseV2, ProviderFailure> {
+            Ok(self.response.clone())
+        }
+    }
+
+    fn sample_task(module_sha: &str) -> VerificationTask {
+        let tu = "quirin-provider-openssl:openssl/ssl.qv".to_owned();
+        let mut task = VerificationTask {
+            task_version: VERIFICATION_TASK_VERSION,
+            unit: UnitIdentity {
+                source_digest: module_sha.to_owned(),
+                build_digest: "b".repeat(64),
+                translation_unit: tu.clone(),
+            },
+            target: TargetProfile {
+                library: "openssl".into(),
+                revision: "0.1.0".into(),
+                profile: "user-contract".into(),
+                dialect: "qcore-resource-v1".into(),
+                platform: "any".into(),
+                backend: "quirin-audit".into(),
+            },
+            semantic_profile: UserContractWitnessChecker::SEMANTIC_PROFILE.into(),
+            contract_sources: BTreeMap::from([(tu.clone(), module_sha.to_owned())]),
+            bounds: TaskBounds::single_path(),
+            assumptions: BTreeMap::new(),
+            evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            obligations: Vec::new(),
+            derivation_incomplete: Vec::new(),
+        };
+        for symbol in ["SSL_CTX_new", "SSL_CTX_free"] {
+            let subject = ObligationSubject::Function {
+                symbol: symbol.into(),
+                translation_unit: tu.clone(),
+            };
+            let id = task.obligation_id(
+                VerifierCapability::ResourceContracts,
+                ObligationProperty::ParameterModeRespected,
+                &subject,
+            );
+            task.obligations.push(Obligation {
+                obligation_id: id,
+                capability: VerifierCapability::ResourceContracts,
+                property: ObligationProperty::ParameterModeRespected,
+                subject,
+                scope: ObligationScope::Functions {
+                    symbols: BTreeSet::from([symbol.into()]),
+                },
+                bounds: TaskBounds::single_path(),
+                assumptions: BTreeMap::new(),
+                evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            });
+        }
+        task.obligations.sort();
+        task
+    }
+
+    fn run_with_witness(task: &VerificationTask, witness: Option<SemanticWitness>) -> PluginClaim {
+        let plugin_id = PluginId::new("openssl.contract_check").unwrap();
+        let manifest = PluginManifest {
+            plugin_id: plugin_id.clone(),
+            package_version: "0.1.0".into(),
+            protocol_versions: BTreeSet::from([PLUGIN_PROTOCOL_VERSION]),
+            evidence_versions: BTreeSet::from([PLUGIN_EVIDENCE_VERSION_V2]),
+            entrypoint: PluginEntrypoint::BuiltIn,
+            package_digest: format!("builtin:{plugin_id}"),
+            targets: vec![SupportedTarget {
+                library: "openssl".into(),
+                revisions: BTreeSet::from(["0.1.0".into()]),
+                profiles: BTreeSet::from(["user-contract".into()]),
+                dialects: BTreeSet::from(["qcore-resource-v1".into()]),
+                platforms: BTreeSet::from(["*".into()]),
+                backends: BTreeSet::from(["quirin-audit".into()]),
+            }],
+            capabilities: BTreeSet::from([VerifierCapability::ResourceContracts]),
+            required_foreign_summaries: BTreeSet::new(),
+            required_observation_hooks: BTreeSet::new(),
+            filesystem_inputs: BTreeSet::new(),
+            network_access: false,
+            limits: PluginLimits::default(),
+            trust_class: PluginTrustClass::ThirdParty,
+            certificate_checker: "openssl.contract_check".into(),
+            lean_theorem_family: "QCore.UserContractWitnessReplay".into(),
+        };
+        let digest = task.task_digest();
+        let request = VerificationRequestV2 {
+            protocol_version: PLUGIN_PROTOCOL_VERSION,
+            evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            request_id: "req-1".into(),
+            plugin_id: plugin_id.clone(),
+            capability: VerifierCapability::ResourceContracts,
+            target: task.target.clone(),
+            unit: task.unit.clone(),
+            facts: Vec::new(),
+            assumptions: task.assumptions.clone(),
+            task_digest: digest.clone(),
+            obligations: task.obligations.clone(),
+            source_effect: None,
+            counter_effect: None,
+            reactor_program: None,
+            teardown_source: None,
+            call_use_source: None,
+            cleanup_replay_source: None,
+            composition_source: None,
+        };
+        let evidence = witness.map(|witness| ProposedEvidenceV2 {
+            evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
+            unit: task.unit.clone(),
+            capability: VerifierCapability::ResourceContracts,
+            coverage: task
+                .obligations
+                .iter()
+                .map(|o| o.obligation_id.clone())
+                .collect(),
+            assumptions_used: task.assumptions.clone(),
+            reproducibility: Reproducibility {
+                provider_version: manifest.package_version.clone(),
+                package_digest: manifest.package_digest.clone(),
+                deterministic: true,
+            },
+            witness,
+        });
+        let response = VerificationResponseV2 {
+            protocol_version: PLUGIN_PROTOCOL_VERSION,
+            request_id: "req-1".into(),
+            plugin_id,
+            verdict: ProposedVerdict::Safe,
+            evidence,
+            diagnostics: Vec::new(),
+        };
+        let mut registry = VerifierRegistry::default();
+        registry
+            .register(Arc::new(StaticProvider { manifest, response }))
+            .unwrap();
+        registry
+            .verify_plugin_answer(&request, task, Some(&UserContractWitnessChecker), None)
+            .claim
+    }
+
+    #[test]
+    fn user_contract_witness_checker_certifies_bound_and_rejects_mismatches() {
+        let module_sha = "a".repeat(64);
+        let task = sample_task(&module_sha);
+        let digest = task.task_digest();
+
+        // 1. Valid bound witness -> CertifiedSafe -> Safe.
+        let valid = SemanticWitness::UserContractCheck(UserContractCheckWitness {
+            task_digest: digest.clone(),
+            module_sha256: module_sha.clone(),
+            semantic_profile: UserContractWitnessChecker::SEMANTIC_PROFILE.into(),
+            discharged_functions: BTreeSet::from(["SSL_CTX_new".into(), "SSL_CTX_free".into()]),
+        });
+        let claim = run_with_witness(&task, Some(valid));
+        assert!(matches!(claim, PluginClaim::CertifiedSafe(_)));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Safe);
+
+        // 2. Wrong module_sha256 -> Failure (QP009) -> Unknown.
+        let bad_sha = SemanticWitness::UserContractCheck(UserContractCheckWitness {
+            task_digest: digest.clone(),
+            module_sha256: "f".repeat(64),
+            semantic_profile: UserContractWitnessChecker::SEMANTIC_PROFILE.into(),
+            discharged_functions: BTreeSet::from(["SSL_CTX_new".into(), "SSL_CTX_free".into()]),
+        });
+        let claim = run_with_witness(&task, Some(bad_sha));
+        assert_eq!(claim.code(), Some("QP009"));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Unknown);
+
+        // 3. Incomplete discharged_functions -> Failure (QP009) -> Unknown.
+        let incomplete = SemanticWitness::UserContractCheck(UserContractCheckWitness {
+            task_digest: digest.clone(),
+            module_sha256: module_sha.clone(),
+            semantic_profile: UserContractWitnessChecker::SEMANTIC_PROFILE.into(),
+            discharged_functions: BTreeSet::from(["SSL_CTX_new".into()]),
+        });
+        let claim = run_with_witness(&task, Some(incomplete));
+        assert_eq!(claim.code(), Some("QP009"));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Unknown);
+
+        // 4. Extra unknown function -> Failure (QP009) -> Unknown.
+        let extra = SemanticWitness::UserContractCheck(UserContractCheckWitness {
+            task_digest: digest.clone(),
+            module_sha256: module_sha,
+            semantic_profile: UserContractWitnessChecker::SEMANTIC_PROFILE.into(),
+            discharged_functions: BTreeSet::from([
+                "SSL_CTX_new".into(),
+                "SSL_CTX_free".into(),
+                "SSL_unknown".into(),
+            ]),
+        });
+        let claim = run_with_witness(&task, Some(extra));
+        assert_eq!(claim.code(), Some("QP009"));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Unknown);
+
+        // 5. Unrecognized witness variant (ContractObservation) -> UncertifiedSafe (QP016) -> Pending.
+        let other = SemanticWitness::ContractObservation(ContractObservationWitness {
+            task_digest: digest,
+            runs: Vec::new(),
+        });
+        let claim = run_with_witness(&task, Some(other));
+        assert_eq!(claim.code(), Some("QP016"));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Pending);
+
+        // 6. Missing evidence -> UncertifiedSafe (QP008) -> Pending.
+        let claim = run_with_witness(&task, None);
+        assert_eq!(claim.code(), Some("QP008"));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Pending);
+    }
 }

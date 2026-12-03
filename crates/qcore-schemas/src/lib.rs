@@ -105,7 +105,7 @@ pub use verdict::{
 pub use witness::{
     BoundOperation, ChunkBackendRecord, ChunkLifecycleWitness, ChunkOperationRecord,
     ChunkResidencyRecord, ContractObservationRecord, ContractObservationWitness, NativeRunBinding,
-    ObservedRun, PLUGIN_EVIDENCE_VERSION_V2, SemanticWitness, SourceSite,
+    ObservedRun, PLUGIN_EVIDENCE_VERSION_V2, SemanticWitness, SourceSite, UserContractCheckWitness,
 };
 
 pub mod call_use_summary;
