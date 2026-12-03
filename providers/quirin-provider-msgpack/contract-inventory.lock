@@ -19,12 +19,122 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "c22d3b1da4ec22151a1dac3a0ae686021a5c6782a8f76ec1e442da70fb80b63a"
+    },
+    "msgpack/sbuffer.qv": {
+      "clause_count": 11,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "msgpack_sbuffer_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_sbuffer_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "msgpack_sbuffer_new",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_sbuffer_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a1787799d619fe230caa582784a0b880c0ab6adb33fb3a25c21069e7ae82cadb"
+    },
+    "msgpack/unpack.qv": {
+      "clause_count": 12,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacked_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacked_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "msgpack_unpack_next",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "7aae709122a74e4ba406c3ca7fb344001a1fa9d37949de2d87e9d1b1e9f7a1a0"
     }
   },
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
-    "msgpack/packer.qv"
+    "msgpack/packer.qv",
+    "msgpack/sbuffer.qv",
+    "msgpack/unpack.qv"
   ],
   "schema_version": 2
 }

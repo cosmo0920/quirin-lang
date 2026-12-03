@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "append_to_ring_buffer",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_helpers.qv",
+      "module": "fluent_bit/input_chunk_helpers.qv",
       "contract_sha256": "138998d93a8021db21225eeaf614c83d15d0b163cee23320608e680e87d1463d",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -36,9 +36,9 @@
     },
     {
       "function": "cb_queue_chunks",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "b6647bbb8ea23e5a8a57edefc66cb05ec4120b60547a2cab41477e607e0757df",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -98,9 +98,9 @@
     },
     {
       "function": "flb_config_prop_get",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "4f9757a0d3c3be2f619cd5f3b7528218962f068a35e3867a8a9fd513c1ad323d",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -127,9 +127,9 @@
     },
     {
       "function": "flb_config_set_program_name",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "4f0e5ca430da4807a30755702fe0c231be64938c2f0376da94ffa2bd37863eab",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -164,9 +164,9 @@
     },
     {
       "function": "flb_config_set_property",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_instance.qv",
+      "module": "fluent_bit/input_instance.qv",
       "contract_sha256": "d5959834cc220ec1dda21c1d871a6839b34b3714a6a70789e0b4c446a4334746",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -201,9 +201,9 @@
     },
     {
       "function": "flb_coro_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "ad70b8920c8f1c4da9034b851aa563c5c7c1cd3a38201760793ff1aad24e091b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -233,9 +233,9 @@
     },
     {
       "function": "flb_create",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_instance.qv",
+      "module": "fluent_bit/input_instance.qv",
       "contract_sha256": "25ce56b62ea69f67cd81534b386eb2b0e4fb4980435bfb5d4fa6b362a3417e07",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -270,9 +270,9 @@
     },
     {
       "function": "flb_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\lib_engine_thread.qv",
+      "module": "fluent_bit/lib_engine_thread.qv",
       "contract_sha256": "3511e033ebd8f76a730f4e51f0d0f16a7b44fca86b04b6a32cbf7bbb9aceb269",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -307,9 +307,9 @@
     },
     {
       "function": "flb_downstream_worker_runtime_stop",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\lib_engine_thread.qv",
+      "module": "fluent_bit/lib_engine_thread.qv",
       "contract_sha256": "3c4324b4bc3f610a5bfb8c8ed413329f05d796024a7da43b45473c45b0daa559",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -344,9 +344,9 @@
     },
     {
       "function": "flb_errno_print",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\logging.qv",
+      "module": "fluent_bit/logging.qv",
       "contract_sha256": "e57e0d609096b8f951295e88c3c3e0e6d56f3672cdd97088a11cdd319aeae26e",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -377,9 +377,9 @@
     },
     {
       "function": "flb_event_chunk_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "1bac5fc9815d5df3462293938cb6e57d2b206bfbf51738b30bc5103153301efd",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -442,9 +442,9 @@
     },
     {
       "function": "flb_hash_table_add",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\hash_table_publication.qv",
+      "module": "fluent_bit/hash_table_publication.qv",
       "contract_sha256": "cc36eeb4be89d4656625eaaead16171b5023bd6f874a92f9f66dcacb04ea4b6c",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -475,9 +475,9 @@
     },
     {
       "function": "flb_hash_table_del",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\hash_table_publication.qv",
+      "module": "fluent_bit/hash_table_publication.qv",
       "contract_sha256": "5c4d1c8c679ba55ec2164fdb43f56bc0859fd28a391d1bb3d24f0b9216731c79",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -507,10 +507,68 @@
       ]
     },
     {
+      "function": "flb_http_add_header",
+      "module": "fluent_bit/http_upstream_slist.qv",
+      "contract_sha256": "277991e275f655ffab69f405672c7a3dec346a18ff3255b644c4d50691a052f8",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_http_client.h",
+              "kind": "declaration",
+              "declaration_sha256": "674679bb806691157af322fa6c96dfc02e35773e9599eac8cd25b2629992a3db"
+            },
+            {
+              "path": "src/flb_http_client.c",
+              "kind": "definition",
+              "declaration_sha256": "674679bb806691157af322fa6c96dfc02e35773e9599eac8cd25b2629992a3db",
+              "body_sha256": "f203f03040af4767ae2574a956e04f049c926e8f102c70b12a01b3a50acb870d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_http_client_destroy",
+      "module": "fluent_bit/http_upstream_slist.qv",
+      "contract_sha256": "6fc1b48e7d574ee2f9f9b06c783f8f7fb1b48d50d8c8db851a102c5e06795f9a",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_http_client.h",
+              "kind": "declaration",
+              "declaration_sha256": "0d33ebe8436cae46c569879faa649a1e6fb57c130ce0fa456e6fbe2e493201dd"
+            },
+            {
+              "path": "src/flb_http_client.c",
+              "kind": "definition",
+              "declaration_sha256": "0d33ebe8436cae46c569879faa649a1e6fb57c130ce0fa456e6fbe2e493201dd",
+              "body_sha256": "5b9da8503542bd982bc006600c42debc6b77936f19246829b2f6f89cd984cecb"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_http_server_property_is_allowed",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "be4f45773187b36240c6d3a3c7a3b60102e509782984c473481359e1609a26e2",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -537,9 +595,9 @@
     },
     {
       "function": "flb_input",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_instance.qv",
+      "module": "fluent_bit/input_instance.qv",
       "contract_sha256": "8e95d1e8e07a23c78eec5410c541f6c0888549a0b56f070b708259c2535833b2",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -574,9 +632,9 @@
     },
     {
       "function": "flb_input_chunk_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_destroy.qv",
+      "module": "fluent_bit/input_chunk_destroy.qv",
       "contract_sha256": "b808e13c30931bd67ca3e75f5ca370ebbcef16f35b2037118d13e9e3cf6b8793",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -607,9 +665,9 @@
     },
     {
       "function": "flb_input_chunk_destroy_direct_routes",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_destroy_direct_routes.qv",
+      "module": "fluent_bit/input_chunk_destroy_direct_routes.qv",
       "contract_sha256": "a13bbc5958e4ef6442b284e82ae98d43d3857cd78470882c598bda45ba154fa2",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -640,9 +698,9 @@
     },
     {
       "function": "flb_input_chunk_get_name",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_name.qv",
+      "module": "fluent_bit/input_chunk_name.qv",
       "contract_sha256": "54eb48cf3ea55f73e0044643855eae4e90fa8ad2cc4055a002687cdbfddded89",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -673,9 +731,9 @@
     },
     {
       "function": "flb_input_chunk_get_real_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_sizes.qv",
+      "module": "fluent_bit/input_chunk_sizes.qv",
       "contract_sha256": "cefdbb5fa8a0bbc2d4d7600fb8b8529809251988dbcaca71a0482f1379ce0d1b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -706,9 +764,9 @@
     },
     {
       "function": "flb_input_chunk_get_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_sizes.qv",
+      "module": "fluent_bit/input_chunk_sizes.qv",
       "contract_sha256": "1f50bfd70bb0e590227f44e07d86679ede77d058b06aef942ca9e3afe21c9d75",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -739,9 +797,9 @@
     },
     {
       "function": "flb_input_chunk_is_mem_overlimit",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_is_up.qv",
+      "module": "fluent_bit/input_chunk_is_up.qv",
       "contract_sha256": "29043a1929ff30aae30e49d7f177d4ff307be80607c32d9f06ac17f67fdf77fb",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -767,9 +825,9 @@
     },
     {
       "function": "flb_input_chunk_is_storage_overlimit",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_is_up.qv",
+      "module": "fluent_bit/input_chunk_is_up.qv",
       "contract_sha256": "c16780bab30058164f2b54d6a6c824fe5c40919a9650d4215d58d6e707fc2535",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -795,9 +853,9 @@
     },
     {
       "function": "flb_input_chunk_is_up",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_is_up.qv",
+      "module": "fluent_bit/input_chunk_is_up.qv",
       "contract_sha256": "07bc9f4b74fdb2de4ba33f4be0561459a73a083bab725c2af65bbc750589e123",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -828,9 +886,9 @@
     },
     {
       "function": "flb_input_chunk_release_lock",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\resource_busy_state.qv",
+      "module": "fluent_bit/resource_busy_state.qv",
       "contract_sha256": "2c5f373ccc7a38b0c9c86bb32d136963b51fa7ad33468839d2650cf46b2b8e72",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -857,9 +915,9 @@
     },
     {
       "function": "flb_input_chunk_release_route",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "a88ed4f52542f9b2751f3e4ad9fa074ae28b7ce58a7abcd7f12f62ba51bf7c98",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -894,9 +952,9 @@
     },
     {
       "function": "flb_input_chunk_total_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_total_size.qv",
+      "module": "fluent_bit/input_chunk_total_size.qv",
       "contract_sha256": "dde554289008ea4d237be5c4cdb949ae08642e5789a53570290d9159acf4f47b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -927,9 +985,9 @@
     },
     {
       "function": "flb_input_collector_delete",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\loop_owner.qv",
+      "module": "fluent_bit/loop_owner.qv",
       "contract_sha256": "13f6e69557deac8445566e6b074242e35964bb41185b029394260e6595020203",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -964,9 +1022,9 @@
     },
     {
       "function": "flb_input_collector_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "4c0bcc5a21a70e01b46ee5253dbc258399dd02c9a51a4a4ab42428d4b077ea07",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1001,9 +1059,9 @@
     },
     {
       "function": "flb_input_collector_pause",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\loop_owner.qv",
+      "module": "fluent_bit/loop_owner.qv",
       "contract_sha256": "a26a23bab549421566ada06c7afcf42763fbf4d9d9a5360fe865cea83f4b453e",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1038,9 +1096,9 @@
     },
     {
       "function": "flb_input_collector_resume",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\loop_owner.qv",
+      "module": "fluent_bit/loop_owner.qv",
       "contract_sha256": "62ed66880c9ba2ce6ec42603631c4d1bd4899b010e6be7273637598644b6868b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1075,9 +1133,9 @@
     },
     {
       "function": "flb_input_collector_running",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\loop_owner.qv",
+      "module": "fluent_bit/loop_owner.qv",
       "contract_sha256": "9d4978530ebaa8e82977f10c513448be7c84e056462c2b6ff5adcfde03108835",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1112,9 +1170,9 @@
     },
     {
       "function": "flb_input_coro_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "56f7a765674cbb692afa120524a2c35a3cda540e2dbfd925414cd1a2193f7335",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1144,9 +1202,9 @@
     },
     {
       "function": "flb_input_instance_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "ce55cddff7821b2a0babad1399ce500874dfdf73f640c95067cff40ab1b927a2",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1182,9 +1240,9 @@
     },
     {
       "function": "flb_input_name",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_name.qv",
+      "module": "fluent_bit/input_chunk_name.qv",
       "contract_sha256": "44271eadc06b08d4c8bc0f64247042d0257962f00cf34204e834ba8c70fdcfc1",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1211,9 +1269,9 @@
     },
     {
       "function": "flb_input_new",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_instance.qv",
+      "module": "fluent_bit/input_instance.qv",
       "contract_sha256": "a83b673aad72b7c83a855038111907b5aaceaa2a5955951f08b4fcbdcd341054",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1285,9 +1343,9 @@
     },
     {
       "function": "flb_input_set_collector_event",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_collector_registration.qv",
+      "module": "fluent_bit/input_collector_registration.qv",
       "contract_sha256": "c91af98cdfb58fa55a10905e286ae70d5b3e5abc9b295f773d99e23b1f0adff0",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1322,9 +1380,9 @@
     },
     {
       "function": "flb_input_set_collector_socket",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_collector_registration.qv",
+      "module": "fluent_bit/input_collector_registration.qv",
       "contract_sha256": "3d8310ab19d84df2acf3c8b640ef8c85e89bbcc4ded32dba5ec5dd2b5115660b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1359,9 +1417,9 @@
     },
     {
       "function": "flb_input_set_collector_time",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_collector_registration.qv",
+      "module": "fluent_bit/input_collector_registration.qv",
       "contract_sha256": "1d0099a4c0a4d818cebd8fdb4054894c910557d84afa86cfa1fc54306b855534",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1396,9 +1454,9 @@
     },
     {
       "function": "flb_input_thread_instance_exit",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\lib_engine_thread.qv",
+      "module": "fluent_bit/lib_engine_thread.qv",
       "contract_sha256": "3588cb3a99fa8c8ac1c39e138d9acf79883ccad12b11cf959bd3f84ee553629f",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1433,9 +1491,9 @@
     },
     {
       "function": "flb_kv_init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "2c09fde24d1649bf4082ea6198d470d3b95b95860339d8454df0c83df5ae5568",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1462,9 +1520,9 @@
     },
     {
       "function": "flb_log_check",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\logging.qv",
+      "module": "fluent_bit/logging.qv",
       "contract_sha256": "055cebefa1d4d696bf7b9a25983eaeca44d800d670b222bdfd6819a19f51ee62",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1489,10 +1547,97 @@
       ]
     },
     {
+      "function": "flb_log_event_encoder_begin_record",
+      "module": "fluent_bit/log_event_encoder.qv",
+      "contract_sha256": "34450530bfa6da64ac0094ad5a9104583b129f25fc898fbcbf2adfa24523b1ce",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_log_event_encoder.h",
+              "kind": "declaration",
+              "declaration_sha256": "d974f8a86a987aa5a31306a06507f682563182e64ce37817c8a1ee22a0f5f8a6"
+            },
+            {
+              "path": "src/flb_log_event_encoder.c",
+              "kind": "definition",
+              "declaration_sha256": "d974f8a86a987aa5a31306a06507f682563182e64ce37817c8a1ee22a0f5f8a6",
+              "body_sha256": "1bc061544b8e4c3172a5f636b67ecebc5e05f3d77b0f198ae5df35c0777ce661"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_log_event_encoder_commit_record",
+      "module": "fluent_bit/log_event_encoder.qv",
+      "contract_sha256": "63d60326fa7f62f454bc5b6355f3c31d5951796380a39e4105eba90a0ba26977",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_log_event_encoder.h",
+              "kind": "declaration",
+              "declaration_sha256": "1dc1cc0a9e6827b0d04182f4d93e3246009603d461da86d4f337330c0d8394ac"
+            },
+            {
+              "path": "src/flb_log_event_encoder.c",
+              "kind": "definition",
+              "declaration_sha256": "1dc1cc0a9e6827b0d04182f4d93e3246009603d461da86d4f337330c0d8394ac",
+              "body_sha256": "08d372ff1ed44089f1e70736578b0444a9c33fd73fbfa0ae053687247adb38e9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_log_event_encoder_rollback_record",
+      "module": "fluent_bit/log_event_encoder.qv",
+      "contract_sha256": "e2e32bfac2bccf333520169e2625500d643697f2a269a947f0c4043dfe72e373",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_log_event_encoder.h",
+              "kind": "declaration",
+              "declaration_sha256": "530125fb10f1973b5ae8725479743696676d4d75a78ee9175b6eac0570bdfe89"
+            },
+            {
+              "path": "src/flb_log_event_encoder.c",
+              "kind": "definition",
+              "declaration_sha256": "530125fb10f1973b5ae8725479743696676d4d75a78ee9175b6eac0570bdfe89",
+              "body_sha256": "11d4623bd5d44df138745cbe11fa8d785a6de1a8a933aae49c981affbd54f081"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_log_get_level_str",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "b6f98afceb741a36a7f857712b0eaad8e9bebaec0979dea7bf02be1f5d97adb8",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1519,9 +1664,9 @@
     },
     {
       "function": "flb_log_print",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\logging.qv",
+      "module": "fluent_bit/logging.qv",
       "contract_sha256": "3956a43708a52a21befa8a47e69b400e4ec304bf738b593d77bb14562299b32e",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1580,9 +1725,9 @@
     },
     {
       "function": "flb_metrics_sum",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "b6c6a58d394a4dff486fce0421ddd1a74e57d9ad5b4f5d45e41cdd9252c75555",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1609,9 +1754,9 @@
     },
     {
       "function": "flb_mp_count",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "673385a482bf4018b70fef22880174ee030d4d53048eff4e6c521d60714085a4",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1638,9 +1783,9 @@
     },
     {
       "function": "flb_net_ctx_init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "8aad6f35e1dfd8c7193cc187d36d272727a78abb632459bdbee689e77701722d",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1667,9 +1812,9 @@
     },
     {
       "function": "flb_net_setup_init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "1cc9edef8e4fa8bc74fbe8677d266f8db42dd85b3d58ffc0d6dcc45bdc1f8a12",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1696,9 +1841,9 @@
     },
     {
       "function": "flb_output_flush_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "6f02301a1c479ea960d127a62341a0a200fea679f1993cfb7eb3960cf75bc98c",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1728,9 +1873,9 @@
     },
     {
       "function": "flb_output_flush_id_get",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\output_flush_id.qv",
+      "module": "fluent_bit/output_flush_id.qv",
       "contract_sha256": "32ce25a90e71d44b47dd12aee51f240ccf068fcc7570e1516771fa05e71b189d",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1760,10 +1905,39 @@
       ]
     },
     {
+      "function": "flb_output_get_property",
+      "module": "fluent_bit/http_upstream_slist.qv",
+      "contract_sha256": "85819f81e51ba7743382837bb7bff1b827c8ad7e1fd4113955a6d44106ae8043",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_output.h",
+              "kind": "declaration",
+              "declaration_sha256": "8b7b3013b800d960b50c952582eb7530fd70e9c9b8fd3071894cdb4c653fab41"
+            },
+            {
+              "path": "src/flb_output.c",
+              "kind": "definition",
+              "declaration_sha256": "8b7b3013b800d960b50c952582eb7530fd70e9c9b8fd3071894cdb4c653fab41",
+              "body_sha256": "261faa9820bae78aad02e99d94a4e2a1d19d75a59f74612c5b498558dd5ed61d"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_output_instance_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "c20d39e6427ae9919a88c0ef44570f887ddb1e758b34e6d534cecd1df7013af5",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1794,9 +1968,9 @@
     },
     {
       "function": "flb_output_name",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "b0ed3cecc97cfc83c7757fc94edf9c9237ab067b4d298dc7afee9dbb0ffcde76",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1828,9 +2002,9 @@
     },
     {
       "function": "flb_output_task_flush",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\output_singleplex.qv",
+      "module": "fluent_bit/output_singleplex.qv",
       "contract_sha256": "9743f0cb604ebce81b45d8a972ec9604e6d4d0711892f4e8c32f7fe094ce6ea6",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1878,9 +2052,9 @@
     },
     {
       "function": "flb_output_task_singleplex_enqueue",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\output_singleplex.qv",
+      "module": "fluent_bit/output_singleplex.qv",
       "contract_sha256": "c57ba87cbe32a3dcd8da59f47fdcf1419cae9823d441e23dd57f622a925b1653",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1911,9 +2085,9 @@
     },
     {
       "function": "flb_output_thread_instance_get",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "b18598a8d19a6044000bc538248bf9a3f8bab47fe17a8c16968413f5b5871d25",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1940,9 +2114,9 @@
     },
     {
       "function": "flb_output_thread_pool_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\lib_engine_thread.qv",
+      "module": "fluent_bit/lib_engine_thread.qv",
       "contract_sha256": "77b4ba40611c243b8161b81b7382076ff1d2c9c3f7da625eecd4f0b0996026f0",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1977,9 +2151,9 @@
     },
     {
       "function": "flb_output_thread_pool_flush",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_users.qv",
+      "module": "fluent_bit/task_users.qv",
       "contract_sha256": "79cfab237a788987dca51074ad1a7b29ec1adf0ba9966f302c26674de771f1a2",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2010,9 +2184,9 @@
     },
     {
       "function": "flb_pack_init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "76e186ce454854f9bdbf58a5768546968f078ee728d5c27f8e33306b2754ed49",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2039,9 +2213,9 @@
     },
     {
       "function": "flb_plugin_alias_get",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "675a3eee9867042fe27a1cd91922cd783b9e6fe4b1f9b7fba22ea68c98be317a",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2068,9 +2242,9 @@
     },
     {
       "function": "flb_random_bytes",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "b5eb2e429cad0428797635ba5d58bbc37db244139f6a0964a56579373f27e46e",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2145,9 +2319,9 @@
     },
     {
       "function": "flb_ring_buffer_mark_flushed",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "06c43efa8bf6050cdd3c915fe28a33028e4b842268538380aa7da6e5e319db04",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2174,9 +2348,9 @@
     },
     {
       "function": "flb_router_chunk_context_init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "67943ce58de6c5865c3c80ed47be031ce954c8925738cff6204c09b8ecdef124",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2203,9 +2377,9 @@
     },
     {
       "function": "flb_routes_mask_get_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\routes_mask.qv",
+      "module": "fluent_bit/routes_mask.qv",
       "contract_sha256": "0992e1d46af0abf7c8b2d03e6d30c267ee1a8db1ecbe3674204db048f37a13b0",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2236,9 +2410,9 @@
     },
     {
       "function": "flb_routes_mask_get_slots",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\routes_mask.qv",
+      "module": "fluent_bit/routes_mask.qv",
       "contract_sha256": "afdfd4876dc6b4a913f0a228c5ecfddd8df5e19b6bce0db9394e5d3c85d00cbc",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2269,9 +2443,9 @@
     },
     {
       "function": "flb_routes_mask_is_empty",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\routes_mask.qv",
+      "module": "fluent_bit/routes_mask.qv",
       "contract_sha256": "abcf0840e0616ed4082a8af5d947558e2b93b81ecd58e82ad10ccb184e090172",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2302,9 +2476,9 @@
     },
     {
       "function": "flb_routes_mask_set_by_tag",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\routes_mask.qv",
+      "module": "fluent_bit/routes_mask.qv",
       "contract_sha256": "67d345215da3086b0958f2c11e20d55ce1891437eeac19e572226c8360271d55",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2335,9 +2509,9 @@
     },
     {
       "function": "flb_sched_ctx_init",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "aa820ced57c271d98e90d385bbb4fcae76e43102efd7bf1b27caf101fe48833b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2364,9 +2538,9 @@
     },
     {
       "function": "flb_sched_request_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "aca941b959105da15b36c2d77d57ac13c658e3480d16666c0229a97d643c4a60",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2401,9 +2575,9 @@
     },
     {
       "function": "flb_sched_timer_cb_disable",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "a8638d79f9b35daeaf4c2870a16387837635b96a974d4be9dc32de1f99c80a1a",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2430,9 +2604,9 @@
     },
     {
       "function": "flb_sched_timer_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "8bb771c12afcec7258355f179b376e05e0eb25a0d72c0e34ed8963af7ca90c7d",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2467,9 +2641,9 @@
     },
     {
       "function": "flb_sds_alloc",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "11bada1e40463cb9f54110cb70dc7311a801b9fd76eb9d3bd9040e8c92f6aa2c",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2491,9 +2665,9 @@
     },
     {
       "function": "flb_sds_avail",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "09e32fe5d7ac14f384486536bf26ea0bf350996e0b74a486a8cb679eb33f4853",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2515,9 +2689,9 @@
     },
     {
       "function": "flb_sds_casecmp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "03bbd1df4809f7d0f5a1725dd48ef8a498968e14bdeda12e912b66c65fb05ef6",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2539,9 +2713,9 @@
     },
     {
       "function": "flb_sds_cat",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "661f7b1baa0ddd44b8b877d2416a8c99521406b4e4a6e6cb3b16a830d1d4d2d9",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2568,9 +2742,9 @@
     },
     {
       "function": "flb_sds_cat_safe",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "ef29a3f1b3eb53896fb88954011e1bb04f2d1d0ab310cbaa85d9a84e7752dfdd",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2597,9 +2771,9 @@
     },
     {
       "function": "flb_sds_cat_utf8",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "61a94d9f63de18145fa7ea4e2afa0ed9ca3dfacfe1449f54ad29dc71bbe1ef08",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2626,9 +2800,9 @@
     },
     {
       "function": "flb_sds_cmp",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "bbf5f1aaa480e8c145682104e939a8bfdd6cd42efd7d300c60a7043ffe2d6937",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2650,9 +2824,9 @@
     },
     {
       "function": "flb_sds_copy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "25a5f2fb91efcc36543422d5b49dcb6afce2c3deffa16afb7d7eeecb7a040fe5",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2679,9 +2853,9 @@
     },
     {
       "function": "flb_sds_create",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "7bc022c050220cdde27fe03fa261d6711e2e17bba4e900942e0660b19f32d449",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2741,9 +2915,9 @@
     },
     {
       "function": "flb_sds_create_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "a37056f0a8e728e3f0eb63caf2a5ade78f384e26868932d3eda35c81616ce9ec",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2803,9 +2977,9 @@
     },
     {
       "function": "flb_sds_increase",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "8a4a3ded69e4985440ae1917f28e279782a670da6e72368efea6c69eb0fa1234",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2832,9 +3006,9 @@
     },
     {
       "function": "flb_sds_is_empty",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "8c9d7c17197abf1fcbd453a9aeebc179019bf00a363c5f539264ef53efa0e16e",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2856,9 +3030,9 @@
     },
     {
       "function": "flb_sds_len",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "d8f26ccc6e943ec5de52a39516de2db544fbda73cb2844bb0a3e078dbb702087",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2880,9 +3054,9 @@
     },
     {
       "function": "flb_sds_len_set",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "68a6d76eaf81e478823cdf3c855690afd13a2d31ae5aa78d9fd7ece844f8d826",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2904,9 +3078,9 @@
     },
     {
       "function": "flb_sds_printf",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "ed029208ea459a7df405782d4ac5bf6d1879ab54ac2b713e89bc15f9ac07a7d7",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2933,9 +3107,9 @@
     },
     {
       "function": "flb_sds_snprintf",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "04723e52ee58957c0c1d859b154bb22f5529514d9c018a0b9ea22597d27ab254",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2962,9 +3136,9 @@
     },
     {
       "function": "flb_sds_trim",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\sds_lifetime.qv",
+      "module": "fluent_bit/sds_lifetime.qv",
       "contract_sha256": "222ccf7f8583f13a7acc86e088cb7066c49445a710f4afe39f64cfd309c4ba04",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2991,9 +3165,9 @@
     },
     {
       "function": "flb_service_set",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_instance.qv",
+      "module": "fluent_bit/input_instance.qv",
       "contract_sha256": "f1dc994f2e360f0e6f43cc508499c8a5ab78ec2e2ba2a9806db5ae6fd5107f0c",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3027,10 +3201,39 @@
       ]
     },
     {
+      "function": "flb_slist_destroy",
+      "module": "fluent_bit/http_upstream_slist.qv",
+      "contract_sha256": "27af95df46452611ff7507144c5699345238d00f2e5ae9ed02006adee10b860b",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_slist.h",
+              "kind": "declaration",
+              "declaration_sha256": "e0b68ab52fa68f561ef4936fb4d3814b902c7bb3f8f5b8c552189101141f9981"
+            },
+            {
+              "path": "src/flb_slist.c",
+              "kind": "definition",
+              "declaration_sha256": "e0b68ab52fa68f561ef4936fb4d3814b902c7bb3f8f5b8c552189101141f9981",
+              "body_sha256": "5076532716776722c8201d90f27427eaf3be278de2c6374994980ec9c4700ea3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_start",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\lib_engine_thread.qv",
+      "module": "fluent_bit/lib_engine_thread.qv",
       "contract_sha256": "ebcddad54cdd362c0c8a17e714ca9941e5a29b1bea33d2ca5ed8b8c08645b1a5",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3065,9 +3268,9 @@
     },
     {
       "function": "flb_stop",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\lib_engine_thread.qv",
+      "module": "fluent_bit/lib_engine_thread.qv",
       "contract_sha256": "e0813580e091c1036c6b34c352e3a284eb280f476bb4716c80f38b96b5283ce5",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3158,9 +3361,9 @@
     },
     {
       "function": "flb_tail_config_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "5ada9dd4150dffbceb0404aa03534f9ffee34fdfe02503d841a7caa7330d4489",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3208,9 +3411,9 @@
     },
     {
       "function": "flb_tail_file_remove",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "88e83d2ec8c2a20a4c69fb8b4ca715aa79a58fa91ca4a36d8659f213f6c23893",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3258,9 +3461,9 @@
     },
     {
       "function": "flb_task_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "3a6428236af39e534e4fdaff5563b064ccbae1ccaa1b2c7f56ce9f890842bfff",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3295,9 +3498,9 @@
     },
     {
       "function": "flb_task_from_fs_storage",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "4034c1e1142e05195a03d5bff0d6e7be8d590ff172252c529158ca39e8ee6316",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3324,9 +3527,9 @@
     },
     {
       "function": "flb_task_get_route_status",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_route_queries.qv",
+      "module": "fluent_bit/task_route_queries.qv",
       "contract_sha256": "a550a297d0cd64ad0ce7b946f229144944a35b0a68de24e11c7ddea6830105a5",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3352,9 +3555,9 @@
     },
     {
       "function": "flb_task_queue_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\teardown_destroy.qv",
+      "module": "fluent_bit/teardown_destroy.qv",
       "contract_sha256": "31303d6c83b78a27600b3d17d535662efe6e87bca03a51170fac68eaf77beea9",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3389,9 +3592,9 @@
     },
     {
       "function": "flb_task_retry_count",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_route_queries.qv",
+      "module": "fluent_bit/task_route_queries.qv",
       "contract_sha256": "b3a70a50c492eaa0672943dbae8c3e5fe8e02117d2114e325b0e565ddff1f8ca",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3422,9 +3625,9 @@
     },
     {
       "function": "flb_task_retry_destroy",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_users.qv",
+      "module": "fluent_bit/task_users.qv",
       "contract_sha256": "ba2c105b8ac26a58c95aef45501e1af0ec887b16690b92ff9b8392c10fdf40ee",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3455,9 +3658,9 @@
     },
     {
       "function": "flb_task_running_count",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_route_queries.qv",
+      "module": "fluent_bit/task_route_queries.qv",
       "contract_sha256": "6fb4954e34bc36e0d5adf3af8a4457eb0df99ecff15c2ae8546475e83f806911",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3488,9 +3691,9 @@
     },
     {
       "function": "flb_task_set_route_status",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_route_queries.qv",
+      "module": "fluent_bit/task_route_queries.qv",
       "contract_sha256": "33d638ede574d3cfd63b6aa672a0bf8b9fffcf6adc8bac9383884331acc479f9",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3516,9 +3719,9 @@
     },
     {
       "function": "flb_task_users_dec",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_users.qv",
+      "module": "fluent_bit/task_users.qv",
       "contract_sha256": "535551ccaf9404e3952b47c630a4b7cb2386a9c3b97103483f748a840e17e538",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3544,9 +3747,9 @@
     },
     {
       "function": "flb_task_users_inc",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\task_users.qv",
+      "module": "fluent_bit/task_users.qv",
       "contract_sha256": "2c6086c0624fe127986f9a557f8d959de268bca7ad50b9f7327bd6d1dc7b87b2",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3572,9 +3775,9 @@
     },
     {
       "function": "flb_time_get",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\time.qv",
+      "module": "fluent_bit/time.qv",
       "contract_sha256": "faa8ab6eb63bcf3ca76900eb0e6e8c5c4894e82e79610700108f1f71b7862ead",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3601,9 +3804,9 @@
     },
     {
       "function": "flb_time_now",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\time.qv",
+      "module": "fluent_bit/time.qv",
       "contract_sha256": "4979b0c2d32b0e3a072bfb8a5a701d1123b7488af618f9c4ff69fa0f7400fca7",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3634,9 +3837,9 @@
     },
     {
       "function": "flb_tls_set_verify_hostname",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "be0a1b32b91c218d6174b356e59b3038c3dfe1f5d932bf9fffb4e354d1cedd17",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3662,10 +3865,39 @@
       ]
     },
     {
+      "function": "flb_upstream_conn_release",
+      "module": "fluent_bit/http_upstream_slist.qv",
+      "contract_sha256": "cc260c351edafb7c9627dfafd02515e977978226e8695d080397a67e5e225546",
+      "pinned_at": "2026-12-03T13:32:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_upstream_conn.h",
+              "kind": "declaration",
+              "declaration_sha256": "e96607a82ca47a3aeee44018b9f910e013bb92bba538e968a78232c7d447c2aa"
+            },
+            {
+              "path": "src/flb_upstream.c",
+              "kind": "definition",
+              "declaration_sha256": "087cc4872681e1af16b81e58c97ba16cd28db889235211e8a3685fb0027795f7",
+              "body_sha256": "42f8bdef8cc1cda934432e32c15aaa094d52ebafe3d3271b22044ef36e59178e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_utils_bool",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "fd7d16b0ccca64656cb16bd14f23f171a198c3456d53124da65a8ecd35daa0d0",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3692,9 +3924,9 @@
     },
     {
       "function": "flb_utils_bytes_to_human_readable_size",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "e8e32e0d865edeac5f1673aa29c4f7ba052a79abbecd60032ba8989346467e3f",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3721,9 +3953,9 @@
     },
     {
       "function": "flb_utils_size_to_bytes",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "d53d35c0735da3864dd714c59bc2af3e206e52098f52ee84f900518d625b6720",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3750,9 +3982,9 @@
     },
     {
       "function": "flb_utils_time_to_seconds",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\scalar_helpers.qv",
+      "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "498948c7ad55effcc37983ec7f3db0a87b93a6de5ad4a40533760b3f5a263888",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3779,9 +4011,9 @@
     },
     {
       "function": "generate_chunk_name",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_helpers.qv",
+      "module": "fluent_bit/input_chunk_helpers.qv",
       "contract_sha256": "41c12f61c53960bac2fb70dcf99a75c59409b73202fef5bd9f5fa95d73f96979",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3807,9 +4039,9 @@
     },
     {
       "function": "input_chunk_has_magic_bytes",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_is_up.qv",
+      "module": "fluent_bit/input_chunk_is_up.qv",
       "contract_sha256": "25a03a767543f2e6060862a0374c519df31d04fe10ccc704cc808cf164e34312",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3835,9 +4067,9 @@
     },
     {
       "function": "input_chunk_write_header",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\input_chunk_helpers.qv",
+      "module": "fluent_bit/input_chunk_helpers.qv",
       "contract_sha256": "756424bcff1f9779b1cea8687faf2a9e1b18c060503b772aa567df41d19c586b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3863,9 +4095,9 @@
     },
     {
       "function": "map_free_task_id",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\retry_lifecycle.qv",
+      "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "9f40b3c9eca03a3da39face790928ef7d7f3ede4af055991edfc83036bc0902f",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3887,9 +4119,9 @@
     },
     {
       "function": "sb_allocate_backlogs",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "6aeed91147d322bd4735c3b95fbf7321c43e8b3d09bc95faa105d40c4e17ea76",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3920,9 +4152,9 @@
     },
     {
       "function": "sb_allocate_chunk",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "a38e962421ae34edd8857eeeea4e4a6d06bfa708faca32f381341dc34201eb66",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3953,9 +4185,9 @@
     },
     {
       "function": "sb_append_chunk_to_segregated_backlog",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "ecec4aff03de01a6f248dbdcb0f5bd5a5e8cc471a501bc14819b58a4f160b0ed",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3986,9 +4218,9 @@
     },
     {
       "function": "sb_append_chunk_to_segregated_backlogs",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "87427f8e83c4e6098c39a1f6a7f117f298ceca0e5f05a0a74e8e704146e78e57",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4019,9 +4251,9 @@
     },
     {
       "function": "sb_destroy_backlog",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "e7f8bb4389bdd42ca39c7b1b8aaee161e34632401d3ea23c001c01fce1d5c357",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4052,9 +4284,9 @@
     },
     {
       "function": "sb_destroy_backlogs",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "d10ebc781fe8b0d086a20426d9b770280c3cf045eedb13d346181c8e8f24a050",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4085,9 +4317,9 @@
     },
     {
       "function": "sb_destroy_chunk",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "e0c87b2d070dd160eedf2237895dbce220266ab01b9aa45ccb14cc56d43134e0",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4118,9 +4350,9 @@
     },
     {
       "function": "sb_release_output_queue_space",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "e0698d3b48914f37b76f5e1398a1ce924386108ba48d76390e64007290caa78b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4162,9 +4394,9 @@
     },
     {
       "function": "sb_remove_chunk_from_segregated_backlog",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "8e54c843737ef66d04c29222974c0d8e1bed0edf4f9e8dceb12d19d1044a347b",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4195,9 +4427,9 @@
     },
     {
       "function": "sb_remove_chunk_from_segregated_backlogs",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "453aeb30c928efa32ca6d53e5cb9513155e85b5e5f2d9ff97b1b238cf40471bf",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4228,9 +4460,9 @@
     },
     {
       "function": "sb_segregate_chunks",
-      "module": "\\Users\\cosmo\\Documents\\GitHub\\quirin-lang\\providers\\quirin-provider-fluent-bit\\contracts\\fluent_bit\\storage_backlog.qv",
+      "module": "fluent_bit/storage_backlog.qv",
       "contract_sha256": "58a59bfce42c55aca4946850859afcc2a49fa3ef2d29af0255f394133d213e32",
-      "pinned_at": "2026-12-03T11:23:54Z",
+      "pinned_at": "2026-12-03T13:32:51Z",
       "identities": [
         {
           "reviewed_at": [

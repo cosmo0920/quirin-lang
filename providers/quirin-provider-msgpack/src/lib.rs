@@ -34,10 +34,20 @@ pub const PUBLISHED: &[&str] = &[];
 /// Every contract module this crate owns, as `(logical path, source text)`,
 /// sorted by logical path. The logical path is relative to `contracts/`, which
 /// is the name `contract/corpus.json` resolves (for example `msgpack/packer.qv`).
-pub const CONTRACTS: &[(&str, &str)] = &[(
-    "msgpack/packer.qv",
-    include_str!("../contracts/msgpack/packer.qv"),
-)];
+pub const CONTRACTS: &[(&str, &str)] = &[
+    (
+        "msgpack/packer.qv",
+        include_str!("../contracts/msgpack/packer.qv"),
+    ),
+    (
+        "msgpack/sbuffer.qv",
+        include_str!("../contracts/msgpack/sbuffer.qv"),
+    ),
+    (
+        "msgpack/unpack.qv",
+        include_str!("../contracts/msgpack/unpack.qv"),
+    ),
+];
 
 /// The source text of one owned module, by logical path.
 pub fn contract(path: &str) -> Option<&'static str> {

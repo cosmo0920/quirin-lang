@@ -395,6 +395,7 @@
       "modules": [
         "fluent_bit/busy_state.qv",
         "fluent_bit/hash_table_publication.qv",
+        "fluent_bit/http_upstream_slist.qv",
         "fluent_bit/input_chunk_destroy.qv",
         "fluent_bit/input_chunk_destroy_direct_routes.qv",
         "fluent_bit/input_chunk_helpers.qv",
@@ -405,6 +406,7 @@
         "fluent_bit/input_collector_registration.qv",
         "fluent_bit/input_instance.qv",
         "fluent_bit/lib_engine_thread.qv",
+        "fluent_bit/log_event_encoder.qv",
         "fluent_bit/logging.qv",
         "fluent_bit/loop_owner.qv",
         "fluent_bit/memory.qv",
@@ -783,6 +785,7 @@
       ],
       "resource_view": [
         "fluent_bit/hash_table_publication.qv",
+        "fluent_bit/http_upstream_slist.qv",
         "fluent_bit/input_chunk_destroy.qv",
         "fluent_bit/input_chunk_destroy_direct_routes.qv",
         "fluent_bit/input_chunk_helpers.qv",
@@ -793,6 +796,7 @@
         "fluent_bit/input_collector_registration.qv",
         "fluent_bit/input_instance.qv",
         "fluent_bit/lib_engine_thread.qv",
+        "fluent_bit/log_event_encoder.qv",
         "fluent_bit/logging.qv",
         "fluent_bit/loop_owner.qv",
         "fluent_bit/output_flush_id.qv",
@@ -922,11 +926,15 @@
       "contracts": "quirin-provider-msgpack/contracts",
       "dependencies": [],
       "modules": [
-        "msgpack/packer.qv"
+        "msgpack/packer.qv",
+        "msgpack/sbuffer.qv",
+        "msgpack/unpack.qv"
       ],
       "published": {},
       "resource_view": [
-        "msgpack/packer.qv"
+        "msgpack/packer.qv",
+        "msgpack/sbuffer.qv",
+        "msgpack/unpack.qv"
       ],
       "bounds_view": [],
       "outer_view": []

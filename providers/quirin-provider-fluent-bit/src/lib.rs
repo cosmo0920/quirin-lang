@@ -44,6 +44,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
     (
+        "fluent_bit/http_upstream_slist.qv",
+        include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
+    ),
+    (
         "fluent_bit/input_chunk_destroy.qv",
         include_str!("../contracts/fluent_bit/input_chunk_destroy.qv"),
     ),
@@ -82,6 +86,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/lib_engine_thread.qv",
         include_str!("../contracts/fluent_bit/lib_engine_thread.qv"),
+    ),
+    (
+        "fluent_bit/log_event_encoder.qv",
+        include_str!("../contracts/fluent_bit/log_event_encoder.qv"),
     ),
     (
         "fluent_bit/logging.qv",
