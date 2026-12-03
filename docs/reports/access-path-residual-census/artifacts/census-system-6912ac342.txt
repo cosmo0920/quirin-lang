@@ -1,0 +1,125 @@
+=== route system-6912ac342: 798 bound leaves in 171 of 316 Unknown functions; unbound {}
+-- by family: leaves functions
+  IND                                                               610   143
+  COND:if                                                           143    82
+  STMT:store-through                                                 16    10
+  STMT:increment                                                     12     4
+  RET                                                                 6     4
+  STMT:unrecognized-destination                                       4     2
+  STMT:unsupported-assignment                                         4     4
+  COND:while                                                          3     3
+-- by shape (corrected): leaves functions
+  single                                                            568   141
+  chain                                                             220    81
+  no-typed-access                                                    10    10
+-- by group: leaves functions
+  shape-admitted                                                    484   134
+  deliberate                                                        266    90
+  closed                                                             38    14
+  no-typed-access                                                    10    10
+-- by group / cause: leaves functions
+  shape-admitted / pointer-actual                                   238    83
+  deliberate / pointer-valued-store                                 169    59
+  shape-admitted / call-in-construct                                 96    43
+  shape-admitted / null-store-owner-premise                          62    14
+  shape-admitted / several:call-in-construct+pointer-actual          60    45
+  closed / decayed-scalar-array-member                               38    14
+  deliberate / indirect-call                                         24    14
+  deliberate / deep-pointer-load                                     21    12
+  deliberate / address-value                                         16    12
+  shape-admitted / flow-premise                                      16    12
+  deliberate / pointer-pointee                                       10    10
+  deliberate / record-object-hop                                     10     2
+  no-typed-access / no-typed-access                                  10    10
+  deliberate / cast                                                   8     6
+  deliberate / call                                                   4     4
+  shape-admitted / pointer-value-read                                 4     4
+  shape-admitted / root-premise                                       4     4
+  deliberate / several:pointer-pointee+pointer-valued-store           2     2
+  deliberate / statement-expression                                   2     2
+  shape-admitted / several:flow-premise+pointer-value-read            2     2
+  shape-admitted / several:pointer-value-read+root-premise            2     2
+-- W43-INDIRECT-UNTYPED-SINGLE-ACCESS: 568 leaves / 141 Unknown functions / 12 sole-blocked (every diagnostic a leaf of this class)
+   by family:
+    IND                                                               435   117
+    COND                                                              101    63
+    STMT                                                               28    10
+    RET                                                                 4     4
+   by group / cause:
+    shape-admitted / pointer-actual                                   162    63
+    deliberate / pointer-valued-store                                 159    57
+    shape-admitted / call-in-construct                                 86    38
+    shape-admitted / null-store-owner-premise                          40    10
+    closed / decayed-scalar-array-member                               34    12
+    deliberate / indirect-call                                         20    14
+    shape-admitted / several:call-in-construct+pointer-actual          19    19
+    deliberate / address-value                                         16    12
+    shape-admitted / flow-premise                                      10     8
+    deliberate / pointer-pointee                                        8     8
+    deliberate / call                                                   4     4
+    shape-admitted / root-premise                                       4     4
+    deliberate / several:pointer-pointee+pointer-valued-store           2     2
+    shape-admitted / several:flow-premise+pointer-value-read            2     2
+    shape-admitted / several:pointer-value-read+root-premise            2     2
+   by position:
+    call-argument                                                     290    99
+    statement                                                         221    65
+    call-argument+statement                                            30    20
+    condition                                                          14    12
+    call-argument+condition                                            11    11
+    return                                                              2     2
+   facts: decayed-array-member 60, root-address-taken 38, pointer-pointee 32, typedef-record-root 2
+-- W44-CHAIN-CLASS-NOT-A-CHAIN: 53 leaves / 25 Unknown functions / 2 sole-blocked (every diagnostic a leaf of this class)
+   by family:
+    COND                                                               53    25
+   by group / cause:
+    shape-admitted / call-in-construct                                 34    10
+    shape-admitted / several:call-in-construct+pointer-actual          11    11
+    shape-admitted / pointer-actual                                     4     2
+    shape-admitted / root-premise                                       2     2
+    shape-admitted / several:flow-premise+pointer-value-read            2     2
+   by position:
+    call-argument                                                      38    12
+    call-argument+condition                                            11    11
+    condition                                                           4     4
+   re-homed to (corrected shape):
+    single                                                             53    25
+   facts: root-address-taken 4
+-- W44-CHAIN-NESTED-AGGREGATE: 62 leaves / 24 Unknown functions / 4 sole-blocked (every diagnostic a leaf of this class)
+   by family:
+    IND                                                                56    22
+    STMT                                                                4     2
+    COND                                                                2     2
+   by group / cause:
+    shape-admitted / pointer-actual                                    20    10
+    shape-admitted / null-store-owner-premise                          14     4
+    deliberate / pointer-valued-store                                  10     6
+    shape-admitted / several:call-in-construct+pointer-actual           8     4
+    deliberate / cast                                                   4     2
+    shape-admitted / call-in-construct                                  2     2
+    shape-admitted / flow-premise                                       2     2
+    shape-admitted / pointer-value-read                                 2     2
+   by position:
+    call-argument                                                      26    14
+    statement                                                          26     8
+    call-argument+statement                                             8     4
+    condition                                                           2     2
+   facts: dot-link 62, root-address-taken 10, deep-pointer-load 4
+-- W44-CHAIN-TYPEDEF-ROOT: 0 leaves / 0 Unknown functions / 0 sole-blocked (every diagnostic a leaf of this class)
+   by family:
+   by group / cause:
+   by position:
+   facts: 
+-- admissible causes ranked (sole-blocked functions, leaves, functions):
+-- deliberate causes: functions blocked by that cause alone
+  deep-pointer-load                      4
+  address-value                          2
+  pointer-valued-store                   2
+  call                                   0
+  cast                                   0
+  indirect-call                          0
+  pointer-pointee                        0
+  record-object-hop                      0
+  several:pointer-pointee+pointer-valued-store     0
+  statement-expression                   0
+
