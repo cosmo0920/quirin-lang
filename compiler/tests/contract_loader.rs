@@ -70,7 +70,7 @@ fn production_contracts_preserve_the_previous_resource_modes() {
         contracts.source_assumptions().len(),
         lock_totals().resource_view_modules
     );
-    check_source_assumptions(&contracts).unwrap();
+    check_source_assumptions(contracts).unwrap();
     let mut old = ResourceContracts::default();
     for name in [
         "malloc",
@@ -1296,8 +1296,8 @@ fn production_contracts_preserve_the_previous_resource_modes() {
     // Their stronger result is a body-checked specification under the named
     // allocation premise; it must never become an unchecked non-null fact.
     let checked =
-        qcore_compiler::contract_loader::declared_checked_specifications(&contracts).unwrap();
-    let premises = qcore_compiler::contract_loader::declared_premises(&contracts).unwrap();
+        qcore_compiler::contract_loader::declared_checked_specifications(contracts).unwrap();
+    let premises = qcore_compiler::contract_loader::declared_premises(contracts).unwrap();
     for name in ["rd_calloc", "rd_strdup"] {
         assert!(checked.contains(name), "{name} must remain body-checked");
         assert!(
@@ -1494,7 +1494,7 @@ fn loaded_contract_changes_drive_custody_verdicts() {
         ),
     ] {
         assert_eq!(
-            analyze_legacy_c_translation_unit(source, "test", &contracts)
+            analyze_legacy_c_translation_unit(source, "test", contracts)
                 .unwrap()
                 .status,
             expected,
@@ -1703,7 +1703,7 @@ fn certificates_replay_exact_assumptions_and_reject_table_mutation() {
         ..C11TranslationUnit::default()
     };
     let Ok(UnrestrictedLegacyResult::Safe(mut certificate)) =
-        analyze_unrestricted_c11(&unit, "test", &contracts)
+        analyze_unrestricted_c11(&unit, "test", contracts)
     else {
         panic!("fixture did not produce a Safe certificate");
     };
