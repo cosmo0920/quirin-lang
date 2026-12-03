@@ -1,0 +1,55 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "STD-MODULES-LIBC-CONTRACTS",
+ "base": "129cd0eb9",
+ "measured_tip": "04b95b26c",
+ "profiles": [],
+ "increment_paragraph": "**STD-MODULES-LIBC-CONTRACTS** (USER DECISION 2026-12-03; no rule or Lean change; [report](../../reports/std-modules-libc-contracts/README.md)). The standard modules' emitted C (`*c_emit.rs`, `io_emit.rs`, the socket, event-poll and C11-threads compat headers) calls 47 libc/POSIX functions, 26 declared at base; the brief's 38 omitted the six `<threads.h>` calls the GNU/Linux arm makes. `quirin-provider-libc` now declares six more, each `revision flexible`, borrowed, `resource_return_none()`: `fwrite` (`fread` mirrored: a use of its stream), `htons` (`htonl`'s statement; a macro over `__bswap_16` only under `__OPTIMIZE__`), `pthread_equal`, `sched_yield`, `thrd_equal`, `thrd_yield` (the compat header calls the POSIX pair only on Apple and the C11 pair on GNU/Linux). Left undeclared, the reason in the modules: `socketpair` (C04.6 array out parameter), `atexit` (registration kept past the call), `pthread_create`/`thrd_create` (rules 10j/10q), `pthread_mutex_init`/`_destroy` and `mtx_init`/`_destroy` (in-place lifecycle), `thrd_join` (join obligation bound to `pthread_join` only); the six transparent-union socket calls are W43-LIBC-ABI-READER-SHAPES'. Fixtures in `libc_gap_declarations` decide each group (`Safe` on correct use; `UseAfterClose` or `Leak` on a misuse; uncontracted without the declarations). Measurement was frozen for the r123 landing gate: none of the card's runs finished, and its prediction (one opt-in current row Unknown -> Safe, nothing on the system route) is unmeasured.",
+ "status_edits": [
+  {
+   "section": "### Conformance, proof and corpus",
+   "old": "**154** modules (1,002 declarations, 8,801 clauses)",
+   "new": "**154** modules (1,008 declarations, 8,828 clauses)"
+  }
+ ],
+ "ledger": [
+  {
+   "id": "STD-MODULES-O",
+   "operation": "amend",
+   "source": "docs/reports/std-modules-libc-contracts/README.md",
+   "text": "STD-MODULES-LIBC-CONTRACTS (2026-12-03) measured the libc calls the standard modules' emitted C makes (47 functions, 26 declared at base) and declared six in quirin-provider-libc (fwrite, htons, pthread_equal, sched_yield, thrd_equal, thrd_yield); socketpair, atexit, pthread_create, thrd_create, pthread_mutex_init/destroy, mtx_init/destroy and thrd_join stay undeclared with their reasons (W43-DESCRIPTOR-REFUSED-SHAPES, LIBC-SIGACTION-ASYNC-HANDLER, rules 10j/10q, CG25-IN-PLACE-RESIDUAL-PAIRS, STD-MODULES-C11-THRD-JOIN); the transparent-union socket calls are W43-LIBC-ABI-READER-SHAPES'; the Windows-arm API calls are STD-MODULES-WINDOWS-API-CONTRACTS. The other residuals of this entry stand."
+  },
+  {
+   "id": "W43-DESCRIPTOR-REFUSED-SHAPES",
+   "operation": "amend",
+   "source": "docs/reports/std-modules-libc-contracts/README.md",
+   "text": "STD-MODULES-LIBC-CONTRACTS: the std.event compat header's socketpair(AF_UNIX, SOCK_STREAM, 0, pair) on its POSIX arms is the same array-out shape and stays undeclared."
+  },
+  {
+   "id": "CG25-IN-PLACE-RESIDUAL-PAIRS",
+   "operation": "amend",
+   "source": "docs/reports/std-modules-libc-contracts/README.md",
+   "text": "STD-MODULES-LIBC-CONTRACTS: the standard modules' emitted C adds two more sites of the shape: mtx_init/mtx_destroy on the GNU/Linux arm (mutex_c_emit.rs) and pthread_mutex_init/pthread_mutex_destroy on the Apple arm of c11_threads_compat.h; both stay undeclared."
+  },
+  {
+   "id": "LIBC-SIGACTION-ASYNC-HANDLER",
+   "operation": "amend",
+   "source": "docs/reports/std-modules-libc-contracts/README.md",
+   "text": "STD-MODULES-LIBC-CONTRACTS: atexit (called on the std.event compat header's Windows AF_UNIX arm) has the same kept-past-the-call registration shape and stays undeclared (libc/stdlib.qv records it)."
+  },
+  {
+   "id": "STD-MODULES-C11-THRD-JOIN",
+   "operation": "register",
+   "source": "docs/reports/std-modules-libc-contracts/README.md",
+   "title": "thrd_join on the standard modules' GNU/Linux arm stays undeclared",
+   "text": "Registered by STD-MODULES-LIBC-CONTRACTS. The emitted C (mutex_c_emit.rs) calls glibc's thrd_join(t, &result) on GNU/Linux. pthread_join's declaration carries the C04.10 join obligation, which the rule 10q census binds to the POSIX spelling only, and requires a null result pointer; a thrd_join declaration needs the census to bind the C11 spelling and a statement of the int result write. Discharge: extend the census binding and declare thrd_join under resource_thread_sync(thread, join), or record why not."
+  },
+  {
+   "id": "STD-MODULES-WINDOWS-API-CONTRACTS",
+   "operation": "register",
+   "source": "docs/reports/std-modules-libc-contracts/README.md",
+   "title": "Windows API calls on the standard modules' Windows arms have no provider",
+   "text": "Registered by STD-MODULES-LIBC-CONTRACTS. The compat headers' Windows arms call WSAStartup, WSAPoll, WSAGetLastError, closesocket, _beginthreadex, WaitForSingleObject, CloseHandle, SwitchToThread, InitializeSRWLock, AcquireSRWLockExclusive, ReleaseSRWLockExclusive, GetProcessHeap, HeapAlloc, HeapFree, GetLastError, GetTempPathW, GetTempFileNameW, DeleteFileW, WideCharToMultiByte and _stricmp; no Windows provider exists, so every such call is uncontracted. Discharge: a Windows API provider crate, or a recorded decision that the Windows arms stay outside the audit."
+  }
+ ]
+}
