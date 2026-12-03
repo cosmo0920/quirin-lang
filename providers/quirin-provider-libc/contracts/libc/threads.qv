@@ -507,3 +507,90 @@ contract {
     ensures normal resource_borrowed(cond);
     ensures normal resource_return_none();
 };
+
+// ## Card STD-MODULES-LIBC-CONTRACTS: thread identity comparison and yield
+//
+// TRUSTED ASSUMPTIONS (trust boundary 28), read from the audited host's
+// `/usr/include/pthread.h:276-277`, `/usr/include/sched.h:68` and
+// `/usr/include/threads.h:82` and `:119`:
+//
+//   extern int pthread_equal (pthread_t __thread1, pthread_t __thread2)
+//     __THROW __attribute__ ((__const__));
+//   extern int sched_yield (void) __THROW;
+//   extern int thrd_equal (thrd_t __lhs, thrd_t __rhs);
+//   extern void thrd_yield (void);
+//
+// `pthread_t` is `unsigned long int` and `thrd_t` is `__thrd_t`, `unsigned
+// long int` (`bits/thread-shared-types.h:107`): `u64` on this LP64 host, the
+// `pthread_self`/`thrd_current` reading above. The standard modules' C11
+// threads compat header (`crates/qcore-core/src/c11_threads_compat.h`) calls
+// `pthread_equal` and `sched_yield` on its Apple arm, where it maps
+// `thrd_equal`/`thrd_yield` onto them; on GNU/Linux it includes the system
+// `<threads.h>`, so the emitted program calls `thrd_equal` and `thrd_yield`
+// themselves. All four are declared so the operation is decided on either arm.
+//
+// `pthread_equal`/`thrd_equal` compare two thread identifiers and return
+// nonzero exactly when they are equal (POSIX pthread_equal(), C11 7.26.5.4);
+// under `__USE_EXTERN_INLINES` glibc also carries an `extern inline` body
+// (`pthread.h:1345`, `threads.h:124`), `return __thread1 == __thread2;`, which
+// is a header body, not an analysed function (rule 10j), and agrees with this
+// declaration. `sched_yield`/`thrd_yield` give up the processor (POSIX
+// sched_yield(), C11 7.26.5.8). Every parameter is a scalar and every result
+// a scalar or `void`; nothing is allocated, freed or retained, so each
+// parameter is `resource_borrowed` and each result `resource_return_none()`.
+// A thread identifier carries no custody here: rule 10q's census reads
+// `pthread_equal` as a use that does not keep its `pthread_self()` actual, and
+// this declaration does not change that reading.
+//
+// NOT CLAIMED: scheduling, ordering, fairness, that the identifiers name live
+// threads, or `sched_yield`'s status (it always succeeds on Linux; nothing
+// here relies on that).
+//
+// ## Deliberately NOT declared (card STD-MODULES-LIBC-CONTRACTS)
+//
+//   `pthread_create` and `thrd_create` retain `arg` and run the start routine
+//   on a new thread after the call returns (rules 10j, 10q; contract
+//   specification C04.10 names `pthread_create` among the intentionally
+//   undeclared APIs): a callback the callee keeps past the call, which no
+//   clause states. `pthread_mutex_init`/`pthread_mutex_destroy`, like
+//   `mtx_init`/`mtx_destroy` above, open and close an in-place lifecycle on a
+//   caller object; the in-place kinds are `regex` and `thread_key` only
+//   (C04.6.1) and C04.10's quiescent-phase operations name condition
+//   variables only, so a neutral declaration would erase the obligation.
+//   `thrd_join` writes the thread's result through a non-null `int *` and
+//   reclaims the thread; `pthread_join`'s declaration (libc/pthread_sync.qv)
+//   carries the join obligation, which the census binds to the POSIX
+//   spelling, so a `thrd_join` declaration is left to a card that extends
+//   that binding.
+
+extern fn pthread_equal(thread1: u64, thread2: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(thread1);
+    ensures normal resource_borrowed(thread2);
+    ensures normal resource_return_none();
+};
+
+extern fn sched_yield() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};
+
+extern fn thrd_equal(lhs: u64, rhs: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(lhs);
+    ensures normal resource_borrowed(rhs);
+    ensures normal resource_return_none();
+};
+
+extern fn thrd_yield() -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};

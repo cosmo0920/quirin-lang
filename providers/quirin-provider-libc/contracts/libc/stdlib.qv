@@ -466,3 +466,17 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// ## Card STD-MODULES-LIBC-CONTRACTS: `atexit` stays undeclared
+//
+//   extern int atexit (void (*__func) (void)) __THROW __nonnull ((1));
+//
+// (`/usr/include/stdlib.h` on the audited host.) The standard modules' event
+// compat header calls it on its Windows AF_UNIX arm only. `atexit` registers
+// `__func` to run when the program ends (C11 7.22.4.2): the callee keeps the
+// function past the call and invokes it after every frame of the caller has
+// returned. That is `sigaction`'s shape (rule 10j, LIBC-CALLBACK-DECLARATIONS),
+// not `resource_callback_invoked`'s, which states an invocation during the
+// call only; no clause states a registration that outlives the call, so no
+// declaration is exact and none is shipped. Its `0`/nonzero status decides no
+// custody either.

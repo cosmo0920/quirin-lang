@@ -1554,6 +1554,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [status-regrowth-by-prepend](status-regrowth-by-prepend/README.md) | `STATUS-REGROWTH-BY-PREPEND`: STATUS can no longer regrow by prepending |
 
+| [std-modules-libc-contracts](std-modules-libc-contracts/README.md) | STD-MODULES-LIBC-CONTRACTS |
+
 | [string-concat](archive/language-and-tooling/string-concat/README.md) | STRING-CONCAT — computed text, and the dependency that dissolved (wave 25) |
 
 | [string-slice](archive/language-and-tooling/string-slice/README.md) | Card `STRING-SLICE` — `source.string.v1`, immutable UTF-8 string views |
