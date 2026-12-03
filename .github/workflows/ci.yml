@@ -131,9 +131,9 @@ jobs:
             --nocapture --test-threads=1 2>&1 | tee quota.log
           grep -q 'P03F-GROUND4:' quota.log
 
-  providers:
+  providers-package:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 180
     env:
       CARGO_INCREMENTAL: "0"
     steps:
@@ -199,8 +199,44 @@ jobs:
       - name: Build and install the user crates' checker plugins and check the user load path
         run: python3 providers/package.py checkers --target-dir providers/target/packaging
 
-      - name: Run the provider workspace tests
-        run: cargo test --manifest-path providers/Cargo.toml --workspace
+  providers-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Check out pinned sources
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('Cargo.lock', 'providers/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
+
+      - name: Fetch locked Cargo dependencies
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path providers/Cargo.toml
+
+      # Each shard runs its disjoint slice of provider workspace targets
+      # serially so process-provider timeout conformance tests stay isolated.
+      - name: Run the provider workspace tests (shard ${{ matrix.shard }}/3)
+        run: python3 -u scripts/run_provider_tests.py --shard "${{ matrix.shard }}/3"
 
   lean:
     runs-on: ubuntu-latest
@@ -228,7 +264,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        toolchain: [msvc-core, msvc-clang-analysis]
+        toolchain: [msvc-core, msvc-clang-analysis-1, msvc-clang-analysis-2]
     env:
       CC: cl
       # Card TEST-STORAGE-BUDGET: as in the Linux job, and equal to the
@@ -306,8 +342,8 @@ jobs:
           cargo test --workspace --lib -- clang::tests:: frontend::tests:: driver::tests:: c_emit::tests:: native_concurrency::tests::
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Test full suite with MSVC and explicit Clang installation
-        if: matrix.toolchain == 'msvc-clang-analysis'
+      - name: Test full suite with MSVC and explicit Clang installation (shard 1/2)
+        if: matrix.toolchain == 'msvc-clang-analysis-1'
         shell: pwsh
         run: |
           # windows-2022 includes LLVM; use its full path, including spaces.
@@ -330,7 +366,7 @@ jobs:
           # deleted before the next (`--batch-size`). Within each batch,
           # non-exclusive executables run concurrently (`--jobs 2` on the
           # 4-vCPU runner) without increasing peak disk usage; EXCLUSIVE
-          # binaries still run alone.
+          # binaries still run alone. Sharded 2 ways across parallel runners.
           # Card WINDOWS-TEST-PORTABILITY: the dependency-closure tests run
           # `cargo metadata --locked --offline`, which reads every package of
           # the lockfile, and a Windows build never downloads the
@@ -338,17 +374,32 @@ jobs:
           cargo fetch --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:RUST_TEST_THREADS = '2'
-          python -u scripts/run_test_binaries.py --jobs 2 --batch-size 32
+          python -u scripts/run_test_binaries.py --jobs 2 --batch-size 32 --shard 1/2
           $suiteExit = $LASTEXITCODE
           Remove-Item Env:RUST_TEST_THREADS -ErrorAction SilentlyContinue
           if ($suiteExit -ne 0) { exit $suiteExit }
           cargo run -p qcore-compiler --example reevaluation_probe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test full suite with MSVC and explicit Clang installation (shard 2/2)
+        if: matrix.toolchain == 'msvc-clang-analysis-2'
+        shell: pwsh
+        run: |
+          $env:QCORE_CLANG = (Get-Item 'C:\Program Files\LLVM\bin\clang.exe' -ErrorAction Stop).FullName
+          & $env:QCORE_CLANG --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo fetch --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:RUST_TEST_THREADS = '2'
+          python -u scripts/run_test_binaries.py --jobs 2 --batch-size 32 --shard 2/2
+          $suiteExit = $LASTEXITCODE
+          Remove-Item Env:RUST_TEST_THREADS -ErrorAction SilentlyContinue
+          if ($suiteExit -ne 0) { exit $suiteExit }
           cargo run -p qcore-compiler --example reevaluation_followup
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify Visual Studio discovery without Clang on PATH
-        if: matrix.toolchain == 'msvc-clang-analysis'
+        if: matrix.toolchain == 'msvc-clang-analysis-2'
         shell: pwsh
         run: |
           Remove-Item Env:QCORE_CLANG -ErrorAction SilentlyContinue

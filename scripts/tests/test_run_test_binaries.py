@@ -474,6 +474,39 @@ class ShardTests(unittest.TestCase):
         exclusive_counts = [sum(1 for u in shard if u.exclusive) for shard in shards]
         self.assertEqual(exclusive_counts, [1, 1, 1, 1])
 
+    def test_shard_batch_targets_forms_exact_disjoint_cover(self):
+        meta = {
+            "packages": [
+                {
+                    "name": "pkg_a",
+                    "targets": [
+                        {"kind": ["lib"], "name": "pkg_a", "test": True},
+                        {"kind": ["test"], "name": "t1", "test": True},
+                        {"kind": ["test"], "name": "t2", "test": True},
+                        {"kind": ["test"], "name": "t3", "test": True},
+                        {"kind": ["example"], "name": "ex1", "test": False},
+                        {"kind": ["example"], "name": "ex2", "test": False},
+                    ],
+                },
+                {
+                    "name": "pkg_b",
+                    "targets": [
+                        {"kind": ["lib"], "name": "pkg_b", "test": False},
+                        {"kind": ["test"], "name": "t4", "test": True},
+                    ],
+                },
+            ]
+        }
+        full_filters, full_expected, full_examples = runner_mod.test_targets(meta, ["pkg_a", "pkg_b"])
+        s1_f, s1_e, all1, s1_ex = runner_mod.shard_batch_targets(meta, ["pkg_a", "pkg_b"], 1, 2)
+        s2_f, s2_e, all2, s2_ex = runner_mod.shard_batch_targets(meta, ["pkg_a", "pkg_b"], 2, 2)
+        self.assertEqual(all1, full_expected)
+        self.assertEqual(all2, full_expected)
+        self.assertEqual(s1_e & s2_e, set())
+        self.assertEqual(s1_e | s2_e, full_expected)
+        self.assertEqual(sorted(s1_f + s2_f), sorted(full_filters))
+        self.assertEqual(sorted(s1_ex + s2_ex), sorted(full_examples))
+
 
 if __name__ == "__main__":
     unittest.main()

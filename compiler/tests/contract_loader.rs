@@ -19,6 +19,7 @@ mod contract_locks;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use qcore_compiler::contract_loader::{
     FUNCTION_POINTER_ABI_TYPE, POINTER_ABI_TYPES, SCALAR_ABI_TYPES, VA_LIST_ABI_TYPE,
@@ -34,6 +35,11 @@ use qcore_compiler::{
 
 fn manifest() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../cycle19-resource-contracts.json")
+}
+
+fn production_contracts() -> &'static ResourceContracts {
+    static CONTRACTS: OnceLock<ResourceContracts> = OnceLock::new();
+    CONTRACTS.get_or_init(|| load_resource_contract_manifest(&manifest()).unwrap())
 }
 
 /// The aggregate counts the providers' inventory locks state (card
@@ -54,7 +60,7 @@ extern fn alloc() -> ptr<mut, u8> contract {
 
 #[test]
 fn production_contracts_preserve_the_previous_resource_modes() {
-    let contracts = load_resource_contract_manifest(&manifest()).unwrap();
+    let contracts = production_contracts();
     // Card CONTRACT-COUNT-PINS-FROM-LOCKS: the count is derived from the
     // providers' inventory locks (`tests/support/contract_locks.rs`), so a
     // contract card edits only its provider crate and lock. The former
@@ -1463,7 +1469,7 @@ fn production_contracts_preserve_the_previous_resource_modes() {
 
 #[test]
 fn loaded_contract_changes_drive_custody_verdicts() {
-    let contracts = load_resource_contract_manifest(&manifest()).unwrap();
+    let contracts = production_contracts();
     for (source, expected) in [
         (
             "void test(void) { void *p = malloc(8); if (p) free(p); }",
@@ -1686,7 +1692,7 @@ fn invalid_parameter_bindings_and_types_are_rejected() {
 
 #[test]
 fn certificates_replay_exact_assumptions_and_reject_table_mutation() {
-    let contracts = load_resource_contract_manifest(&manifest()).unwrap();
+    let contracts = production_contracts();
     let source = concat!(
         "void *malloc(__SIZE_TYPE__ size);\n",
         "void free(void *pointer);\n",
@@ -1944,7 +1950,7 @@ fn every_corpus_module_outside_the_v1_vocabulary_is_rejected_not_skipped() {
     // function map (contract spec C06.1): the map plus the held set is every
     // v1 declaration. Each table's size is the locks' count of declarations
     // in that table.
-    let loaded = load_resource_contract_manifest(&manifest()).unwrap();
+    let loaded = production_contracts();
     assert_eq!(loaded.pending_review().len(), totals.pending_review);
     // Card CALLEE-RETENTION-CLASS1: a return-code disposition (contract spec
     // C04.13) and a retaining declaration (C04.14) are loaded and withheld

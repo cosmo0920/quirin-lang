@@ -832,6 +832,56 @@ def test_targets(document: dict, selected: Iterable[str]) -> tuple[list[list[str
     return ordered, expected, sorted(examples)
 
 
+def shard_batch_targets(
+    document: dict, selected: Iterable[str], index: int, total: int
+) -> tuple[list[list[str]], set[str], set[str], list[str]]:
+    """Deterministically partition ``test_targets`` for ``--batch-size`` + ``--shard I/N``.
+
+    Returns ``(shard_filters, shard_expected, all_expected, shard_examples)`` where
+    the union across ``1..=total`` is an exact disjoint cover of every filter,
+    expected unit and example.
+    """
+    if total < 1 or index < 1 or index > total:
+        raise ValueError(f"invalid shard {index}/{total}")
+    chosen = set(selected)
+    by_filter: dict[tuple[str, str], tuple[list[str], set[str]]] = {}
+    lib_units: set[str] = set()
+    untested_libs: set[str] = set()
+    examples: set[str] = set()
+    for package in document["packages"]:
+        if package["name"] not in chosen:
+            continue
+        for target in package["targets"]:
+            kinds = set(target["kind"])
+            name = target["name"]
+            runs = bool(target.get("test"))
+            if kinds & LIBRARY_KINDS:
+                if runs:
+                    lib_units.add(unit_id(package["name"], target))
+                else:
+                    untested_libs.add(unit_id(package["name"], target))
+                continue
+            kind = next((k for k in ("bin", "test", "bench", "example") if k in kinds), None)
+            if kind is None:
+                continue
+            if runs:
+                entry = by_filter.setdefault((kind, name), ([f"--{kind}", name], set()))
+                entry[1].add(unit_id(package["name"], target))
+            elif kind == "example":
+                examples.add(name)
+    ordered_entries: list[tuple[list[str], set[str]]] = []
+    if lib_units:
+        ordered_entries.append((["--lib"], lib_units | untested_libs))
+    for key in sorted(by_filter):
+        ordered_entries.append(by_filter[key])
+    all_expected = set().union(*(uids for _, uids in ordered_entries)) if ordered_entries else set()
+    shard_entries = [entry for pos, entry in enumerate(ordered_entries) if pos % total == (index - 1)]
+    shard_filters = [flt for flt, _ in shard_entries]
+    shard_expected = set().union(*(uids for _, uids in shard_entries)) if shard_entries else set()
+    shard_examples = [ex for pos, ex in enumerate(sorted(examples)) if pos % total == (index - 1)]
+    return shard_filters, shard_expected, all_expected, shard_examples
+
+
 def chunks(items: Sequence, size: int) -> list[list]:
     return [list(items[start:start + size]) for start in range(0, len(items), size)]
 
@@ -1138,9 +1188,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     doc_unit = None if args.no_doc else make_doc_unit(cargo, extra, packages, selected,
                                                        document_meta)
     if args.batch_size:
-        if args.shard is not None:
-            print("error: --shard is not supported with --batch-size", file=sys.stderr)
-            return 2
         return run_batched(args, cargo, extra, log_dir, packages, selected, document_meta,
                            doc_unit, link)
 
@@ -1289,9 +1336,29 @@ def run_batched(args: argparse.Namespace, cargo: str, extra: Sequence[str], log_
     (fail-closed, exit 101); a failing test does not.
     """
     weights = load_weights(args.weights)
-    filters, expected, examples = test_targets(document_meta, selected)
+    shard_record: Optional[dict] = None
+    if args.shard is not None:
+        shard_index, shard_total = args.shard
+        filters, expected, all_expected, examples = shard_batch_targets(
+            document_meta, selected, shard_index, shard_total
+        )
+        if shard_index != 1:
+            doc_unit = None
+        shard_record = {
+            "index": shard_index,
+            "total": shard_total,
+            "total_units": len(all_expected) + (1 if not args.no_doc else 0),
+        }
+    else:
+        filters, expected, examples = test_targets(document_meta, selected)
+        all_expected = expected
     groups = chunks(filters, args.batch_size)
-    print(f"batches: {len(groups)} of up to {args.batch_size} target names "
+    shard_prefix = (
+        f"shard {shard_record['index']}/{shard_record['total']}: "
+        if shard_record is not None
+        else ""
+    )
+    print(f"{shard_prefix}batches: {len(groups)} of up to {args.batch_size} target names "
           f"({len(expected)} test executables), then {len(examples)} examples to compile",
           flush=True)
     runner = Runner(log_dir, args.jobs, build_closure=args.build_closure)
@@ -1349,7 +1416,7 @@ def run_batched(args: argparse.Namespace, cargo: str, extra: Sequence[str], log_
             problems += [f"test target never built: {uid}" for uid in sorted(expected - present)]
             problems += [f"built a unit no test target names: {uid}"
                          for uid in sorted(present - expected)]
-            problems += stale_exclusive(selected, present)
+            problems += stale_exclusive(selected, all_expected)
         if not problems and doc_unit is not None:
             doc_unit.weight = weights.get(doc_unit.uid, doc_unit.weight)
             t0 = time.monotonic()
@@ -1362,7 +1429,7 @@ def run_batched(args: argparse.Namespace, cargo: str, extra: Sequence[str], log_
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
     document = write_summary(log_dir, results, problems, phases, args.jobs, runner, packages, link,
-                             batches)
+                             batches, shard=shard_record)
     return report(args, document, results, phases, log_dir)
 
 
