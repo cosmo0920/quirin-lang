@@ -179,7 +179,14 @@ fn the_packaged_checker_answers_each_binding() {
             ProposedVerdict::Safe,
             "{function}: {response:?}"
         );
-        assert!(response.evidence.is_none(), "a claim, never a certificate");
+        assert!(
+            matches!(
+                response.evidence.as_ref().map(|evidence| &evidence.witness),
+                Some(qcore_schemas::witness::SemanticWitness::UserContractCheck(witness))
+                    if witness.discharged_functions.contains(function)
+            ),
+            "expected bound UserContractCheck witness for {function}: {response:?}"
+        );
         assert!(
             response
                 .diagnostics

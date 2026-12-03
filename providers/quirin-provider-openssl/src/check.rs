@@ -1431,6 +1431,7 @@ pub fn answer(
             && quirin_provider_plugin::sha256_hex(text.as_bytes()) == request.unit.source_digest
     });
     let mut notes = Vec::new();
+    let mut discharged = std::collections::BTreeSet::new();
     let mut verdict = ProposedVerdict::Safe;
     match module {
         None => {
@@ -1443,7 +1444,10 @@ pub fn answer(
         Some((path, text)) => {
             for function in functions {
                 match check_function(path, text, function) {
-                    Ok(note) => notes.push(note),
+                    Ok(note) => {
+                        notes.push(note);
+                        discharged.insert(function.to_owned());
+                    }
                     Err(failure) => {
                         verdict = ProposedVerdict::Unknown;
                         notes.push(failure);
@@ -1452,13 +1456,12 @@ pub fn answer(
             }
         }
     }
-    let mut response = quirin_provider_plugin::checker::respond(
+    let mut response = quirin_provider_plugin::checker::respond_with_user_contract_witness(
         request,
         manifest,
         verdict,
-        "OpenSSL contract check (prototype, version range, documented semantics); a claim, not a \
-         certificate",
-        None,
+        "OpenSSL contract check (prototype, version range, documented semantics)",
+        &discharged,
     );
     response
         .diagnostics
