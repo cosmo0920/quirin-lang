@@ -1,0 +1,349 @@
+{
+  "noise_floor_files": 33,
+  "noise_floor": [
+    "fluent-bit-clang-production/CMakeFiles/CMakeConfigureLog.yaml",
+    "fluent-bit-clang-production/CMakeFiles/CMakeRuleHashes.txt",
+    "fluent-bit-clang-production/backtrace-prefix/lib/libbacktrace.a",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/.libs/libbacktrace.a",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/atomic.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/backtrace.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/config.log",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/dwarf.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/mmap.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/posix.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/print.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/sort.o",
+    "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/state.o",
+    "fluent-bit-clang-production/bin/buildvm",
+    "fluent-bit-clang-production/bin/minilua",
+    "fluent-bit-clang-production/build-provenance.json",
+    "fluent-bit-clang-production/configure.log",
+    "fluent-bit-clang-production/generated-inputs-build.log",
+    "fluent-bit-clang-production/lib/cmetrics/cmt_decode_prometheus_parser.h",
+    "fluent-bit-clang-production/lib/luajit-cmake/host/buildvm/CMakeFiles/buildvm.dir/compiler_depend.make",
+    "fluent-bit-clang-production/lib/luajit-cmake/host/minilua/CMakeFiles/minilua.dir/compiler_depend.make",
+    "fluent-bit-clang-production/lib/onigmo/CMakeFiles/onigmo-static.dir/compiler_depend.make",
+    "fluent-bit-clang-production/native-build.log",
+    "fluent-bit-clang-production/plugins/processor_sql/parser/processor-sql_parser.h",
+    "fluent-bit-clang-production/src/record_accessor/ra_parser.h",
+    "fluent-bit-clang-production/src/stream_processor/parser/sql_parser.h",
+    "monkey/configure.log",
+    "monkey/monkey-build/CMakeFiles/CMakeConfigureLog.yaml",
+    "monkey/monkey-build/CMakeFiles/CMakeError.log",
+    "monkey/monkey-build/CMakeFiles/CMakeOutput.log",
+    "monkey/monkey-build/CMakeFiles/CMakeRuleHashes.txt",
+    "monkey/qcore-monkey-inputs.json",
+    "prepare.json"
+  ],
+  "pairs": {
+    "b1-b2": {
+      "identical": 18839,
+      "differing": 29,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": true
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.compile_database_sha256",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "b1-b3": {
+      "identical": 18838,
+      "differing": 30,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": true
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.compile_database_sha256",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "b2-b3": {
+      "identical": 18838,
+      "differing": 30,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": true
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.compile_database_sha256",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "t1-t2": {
+      "identical": 18837,
+      "differing": 31,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": true
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.compile_database_sha256",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "t1-t3": {
+      "identical": 18840,
+      "differing": 28,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": true
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.compile_database_sha256",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "t2-t3": {
+      "identical": 18839,
+      "differing": 29,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": true
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.compile_database_sha256",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "b1-t1": {
+      "identical": 18836,
+      "differing": 32,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": false
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [
+        "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/elf.o",
+        "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/fileline.o",
+        "fluent-bit-clang-production/cmetrics-audit.json.config"
+      ],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.build_jobs",
+          ".clang_build.compile_database_sha256",
+          ".cwd",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256",
+          ".repository"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "b2-t2": {
+      "identical": 18838,
+      "differing": 30,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": false
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [
+        "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/elf.o",
+        "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/fileline.o",
+        "fluent-bit-clang-production/cmetrics-audit.json.config"
+      ],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.build_jobs",
+          ".clang_build.compile_database_sha256",
+          ".cwd",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256",
+          ".repository"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    },
+    "b3-t3": {
+      "identical": 18836,
+      "differing": 32,
+      "only_left": [],
+      "only_right": [],
+      "named_identical": {
+        "fluent-bit-clang-production/compile_commands.json": true,
+        "monkey/monkey-build/compile_commands.json": true,
+        "fluent-bit-clang-production/cmetrics-audit.json.config": false
+      },
+      "records_equal_masked": {
+        "prepare.json": false,
+        "fluent-bit-clang-production/build-provenance.json": false,
+        "monkey/qcore-monkey-inputs.json": false
+      },
+      "beyond_noise_floor": [
+        "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/elf.o",
+        "fluent-bit-clang-production/backtrace-prefix/src/backtrace-build/fileline.o",
+        "fluent-bit-clang-production/cmetrics-audit.json.config"
+      ],
+      "record_differences": {
+        "prepare.json": [
+          ".clang_build.build_jobs",
+          ".clang_build.compile_database_sha256",
+          ".cwd",
+          ".monkey.compile_database_sha256",
+          ".monkey.marker_sha256",
+          ".repository"
+        ],
+        "fluent-bit-clang-production/build-provenance.json": [
+          ".cmake_cache_sha256",
+          ".compile_database_sha256",
+          ".static_library_sha256"
+        ],
+        "monkey/qcore-monkey-inputs.json": [
+          ".compile_database_sha256"
+        ]
+      }
+    }
+  }
+}
