@@ -5,8 +5,11 @@ Monkey's tree.
 
     python3 build_monkey.py COMPILE_DB OUT_DIR [--asan]
 
-Reads COMPILE_DB (the prepared tree's monkey-build/compile_commands.json,
-read only) and, for every entry of the static targets the server core links
+Reads COMPILE_DB (read only): the Fluent Bit production database
+(fluent-bit-clang-production/compile_commands.json, whose lib/monkey entries
+are the configuration the --monkey-linked audit analyses) or the standalone
+monkey-build/compile_commands.json. Only entries whose file lies in Monkey's
+tree (lib/monkey/ or monkey-source/) are taken, and of those every entry of the static targets the server core links
 (mk_server's monkey-core-static, mk_core, rbtree, regex, co, and
 the bundled libevent's event_static, mk_core's configured event backend), runs the
 recorded command unchanged except that `-o` points into OUT_DIR and, with
@@ -38,7 +41,10 @@ def main():
     entries = json.load(open(db))
     records, objects, failed = [], [], 0
     for e in entries:
-        if not any(e["output"].startswith(t + ".dir/") for t in TARGETS):
+        if not ("/lib/monkey/" in e["file"] or "/monkey-source/" in e["file"]):
+            continue
+        out_path = "/" + e["output"]
+        if not any("/" + t + ".dir/" in out_path for t in TARGETS):
             continue
         argv = shlex.split(e["command"])
         i = argv.index("-o")

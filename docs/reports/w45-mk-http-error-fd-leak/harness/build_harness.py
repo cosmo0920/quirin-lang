@@ -6,7 +6,8 @@ build_monkey.py produced.
     python3 build_harness.py COMPILE_DB OBJ_DIR OUT_BINARY [--asan]
 
 The -I, -D and -std flags are taken verbatim from mk_server/mk_http.c's
-entry in COMPILE_DB (read only), so the harness sees the same structure
+entry in COMPILE_DB (read only; the Fluent Bit production database's
+lib/monkey/mk_server/mk_http.c entry for the audited configuration), so the harness sees the same structure
 layouts as the audited translation unit.
 """
 import json
@@ -30,7 +31,7 @@ def main():
     if asan:
         cmd += ["-fsanitize=address", "-fno-omit-frame-pointer"]
     cmd += ["-o", out, os.path.join(HERE, "fd_harness.c"), *objects,
-            "-lpthread", "-ldl", "-lm"]
+            "-lssl", "-lcrypto", "-lpthread", "-ldl", "-lm"]
     print(shlex.join(cmd))
     return subprocess.run(cmd).returncode
 

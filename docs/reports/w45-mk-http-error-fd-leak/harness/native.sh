@@ -9,7 +9,10 @@
 # The prepared tree private/fb-046accf6 is only read.
 W=/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a4295ad8712de6cec
 H=$W/docs/reports/w45-mk-http-error-fd-leak/harness
-DB=/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/monkey/monkey-build/compile_commands.json
+# DB defaults to the Fluent Bit production database, whose lib/monkey entries
+# are the configuration the --monkey-linked audit analysed (the unit row's
+# compile_configuration); MONKEY_DB overrides it (the standalone monkey-build).
+DB=${MONKEY_DB:-/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-production/compile_commands.json}
 ENV=/home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh
 N=$1
 FLAG=$2

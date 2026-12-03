@@ -1,0 +1,47 @@
+# private/native/linked-asan-1: audited configuration (Fluent Bit production database, lib/monkey), ASan/LSan
+# fd_harness sha256 04f809a2cd2fe8a852cb5129546aa3fe3bb18282d11937195d05c93cb1ef206a; build-objects.exit 0; build-harness.exit 0; stderr bytes over the nine runs 0
+run=page-1 exit=0 mode=page workers=1 fds_before=11 fds_after=12 delta=1 ret=0 new=[11->private/native/linked-asan-1/work-page-1/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=12 delta_after_request_free=1
+run=page-2 exit=0 mode=page workers=1 fds_before=11 fds_after=12 delta=1 ret=0 new=[11->private/native/linked-asan-1/work-page-2/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=12 delta_after_request_free=1
+run=page-3 exit=0 mode=page workers=1 fds_before=11 fds_after=12 delta=1 ret=0 new=[11->private/native/linked-asan-1/work-page-3/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=12 delta_after_request_free=1
+run=page-absent-1 exit=0 mode=page-absent workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=page-absent-2 exit=0 mode=page-absent workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=page-absent-3 exit=0 mode=page-absent workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=no-page-1 exit=0 mode=no-page workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=no-page-2 exit=0 mode=no-page workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=no-page-3 exit=0 mode=no-page workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+
+# private/native/linked-plain-1: audited configuration, no sanitizer
+# fd_harness sha256 3cb0829c3a487e6507a11b964f22d63ce9a367722a12adc66a2b40886d6236f8; build-objects.exit 0; build-harness.exit 0; stderr bytes over the nine runs 0
+run=page-1 exit=0 mode=page workers=1 fds_before=11 fds_after=12 delta=1 ret=0 new=[11->private/native/linked-plain-1/work-page-1/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=12 delta_after_request_free=1
+run=page-2 exit=0 mode=page workers=1 fds_before=11 fds_after=12 delta=1 ret=0 new=[11->private/native/linked-plain-1/work-page-2/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=12 delta_after_request_free=1
+run=page-3 exit=0 mode=page workers=1 fds_before=11 fds_after=12 delta=1 ret=0 new=[11->private/native/linked-plain-1/work-page-3/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=12 delta_after_request_free=1
+run=page-absent-1 exit=0 mode=page-absent workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=page-absent-2 exit=0 mode=page-absent workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=page-absent-3 exit=0 mode=page-absent workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=no-page-1 exit=0 mode=no-page workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=no-page-2 exit=0 mode=no-page workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+run=no-page-3 exit=0 mode=no-page workers=1 fds_before=11 fds_after=11 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=11 delta_after_request_free=0
+
+# private/native/asan-3: supplementary: standalone monkey-build configuration, ASan/LSan
+# fd_harness sha256 3764180166bc067f730aa6e1449c8679984fc1babb08c6a8a9b699868c91c444; build-objects.exit 0; build-harness.exit 0; stderr bytes over the nine runs 0
+run=page-1 exit=0 mode=page workers=1 fds_before=15 fds_after=16 delta=1 ret=0 new=[15->private/native/asan-3/work-page-1/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=16 delta_after_request_free=1
+run=page-2 exit=0 mode=page workers=1 fds_before=15 fds_after=16 delta=1 ret=0 new=[15->private/native/asan-3/work-page-2/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=16 delta_after_request_free=1
+run=page-3 exit=0 mode=page workers=1 fds_before=15 fds_after=16 delta=1 ret=0 new=[15->private/native/asan-3/work-page-3/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=16 delta_after_request_free=1
+run=page-absent-1 exit=0 mode=page-absent workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=page-absent-2 exit=0 mode=page-absent workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=page-absent-3 exit=0 mode=page-absent workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=no-page-1 exit=0 mode=no-page workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=no-page-2 exit=0 mode=no-page workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=no-page-3 exit=0 mode=no-page workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+
+# private/native/plain-1: supplementary: standalone monkey-build configuration, no sanitizer
+# fd_harness sha256 0a9d19924923327bfe7fe23d6208b587b687e8659409fb404cdf5a5e2cc02d37; build-objects.exit 0; build-harness.exit 0; stderr bytes over the nine runs 0
+run=page-1 exit=0 mode=page workers=1 fds_before=15 fds_after=16 delta=1 ret=0 new=[15->private/native/plain-1/work-page-1/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=16 delta_after_request_free=1
+run=page-2 exit=0 mode=page workers=1 fds_before=15 fds_after=16 delta=1 ret=0 new=[15->private/native/plain-1/work-page-2/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=16 delta_after_request_free=1
+run=page-3 exit=0 mode=page workers=1 fds_before=15 fds_after=16 delta=1 ret=0 new=[15->private/native/plain-1/work-page-3/404.html ] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=16 delta_after_request_free=1
+run=page-absent-1 exit=0 mode=page-absent workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=page-absent-2 exit=0 mode=page-absent workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=page-absent-3 exit=0 mode=page-absent workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=no-page-1 exit=0 mode=no-page workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=no-page-2 exit=0 mode=no-page workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
+run=no-page-3 exit=0 mode=no-page workers=1 fds_before=15 fds_after=15 delta=0 ret=0 new=[] sr_file_fd=-1 sr_in_file_fd=-1 fds_after_request_free=15 delta_after_request_free=0
