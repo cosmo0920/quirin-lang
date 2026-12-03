@@ -1,0 +1,22 @@
+{
+  "schema": "quirin-call-boundary-acceptance/1",
+  "profile": "fluent-bit-system",
+  "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+  "cases": [
+    {
+      "id": "flb_task_running_print#1",
+      "case": "1",
+      "kind": "positive",
+      "row": {"file": "src/flb_task.c", "function": "flb_task_running_print", "occurrence": 1},
+      "assumptions": []
+    },
+    {
+      "id": "flb_task_running_print#2",
+      "case": "1",
+      "kind": "positive",
+      "row": {"file": "src/flb_task.c", "function": "flb_task_running_print", "occurrence": 2},
+      "assumptions": []
+    }
+  ],
+  "equivalence_groups": []
+}

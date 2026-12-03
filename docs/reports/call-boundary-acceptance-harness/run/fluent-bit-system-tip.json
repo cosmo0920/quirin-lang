@@ -1,0 +1,104 @@
+{
+ "full_report_sha256": "381d0f844546d0ae3023fc465dc6962af2b47de1531d9157247d56653214285e",
+ "profile": "fluent-bit-system",
+ "schema": "quirin-call-boundary-acceptance-report/1",
+ "source_revision": "046accf6aded7906f66a1baf0202da349e521736",
+ "units": [
+  {
+   "file": "src/flb_task.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_input_name",
+       "flb_log_check",
+       "flb_log_print",
+       "flb_output_name",
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_len_set",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_list_size`",
+       "origin": "src/flb_task.c:518"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "origin": "src/flb_task.c:526"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `routes`",
+       "origin": "src/flb_task.c:530"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `tmp`",
+       "origin": "src/flb_task.c:534"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `routes`",
+       "origin": "src/flb_task.c:542"
+      }
+     ],
+     "function": "flb_task_running_print",
+     "status": "Unknown"
+    }
+   ]
+  },
+  {
+   "file": "src/flb_task.c",
+   "functions": [
+    {
+     "contract_dependencies": {
+      "declarations": [
+       "flb_input_name",
+       "flb_log_check",
+       "flb_log_print",
+       "flb_output_name",
+       "flb_sds_create_size",
+       "flb_sds_destroy",
+       "flb_sds_len_set",
+       "flb_sds_printf"
+      ]
+     },
+     "diagnostics": [
+      {
+       "category": "unsupported",
+       "description": "call to uncontracted function `mk_list_size`",
+       "origin": "src/flb_task.c:518"
+      },
+      {
+       "category": "unsupported",
+       "description": "indirect memory access is outside the resource projection",
+       "origin": "src/flb_task.c:526"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `routes`",
+       "origin": "src/flb_task.c:530"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `tmp`",
+       "origin": "src/flb_task.c:534"
+      },
+      {
+       "category": "unknown_alias",
+       "description": "unresolved resource identity `routes`",
+       "origin": "src/flb_task.c:542"
+      }
+     ],
+     "function": "flb_task_running_print",
+     "status": "Unknown"
+    }
+   ]
+  }
+ ]
+}

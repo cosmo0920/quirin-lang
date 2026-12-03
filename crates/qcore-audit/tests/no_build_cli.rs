@@ -688,3 +688,102 @@ fn a_switch_list_is_recorded_in_every_component_or_refused_without_a_report() {
     succeeded(&run("", false));
     refused(&run("35,no-such-rule", true), "no-such-rule");
 }
+
+/// Card CALL-BOUNDARY-ACCEPTANCE-HARNESS: the call-boundary acceptance
+/// fixtures (`contract/acceptance/call-boundary/`, ATS2 review cases 1 and 2)
+/// rerun through this route, one call per case directory as
+/// `scripts/call_boundary_acceptance.py record` runs them, read exactly as the
+/// committed tip run records them (status per case row), and no invalid
+/// control is `Safe`. The Python suite re-reads the committed run; this test
+/// is the live half, so an analyser change that moves a case row fails here
+/// until the run is recorded again (the report's "Re-recording"). The
+/// committed run names the acceptance root (`acceptance_root`); the case
+/// directories are its manifest rows' (`fixtures/<case>/<variant>.c`), the
+/// route's source root is the acceptance root, and Windows' separators are
+/// read as `/`.
+#[test]
+fn the_call_boundary_acceptance_fixtures_read_as_recorded() {
+    let Some(_) = clang() else { return };
+    let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |path: PathBuf| -> Value {
+        serde_json::from_slice(&fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}")))
+            .unwrap()
+    };
+    let recorded = read(
+        repository.join("docs/reports/call-boundary-acceptance-harness/run/fixtures-tip.json"),
+    );
+    let root = repository.join(recorded["acceptance_root"].as_str().unwrap());
+    let manifest = read(root.join("manifest.json"));
+    let statuses = |report: &Value| {
+        let mut rows = std::collections::BTreeMap::new();
+        for unit in report["units"].as_array().unwrap() {
+            let file = unit["file"].as_str().unwrap().replace('\\', "/");
+            for function in unit["functions"].as_array().unwrap() {
+                let name = function["function"].as_str().unwrap().to_owned();
+                let status = function["status"].as_str().unwrap().to_owned();
+                assert!(
+                    rows.insert((file.clone(), name), status).is_none(),
+                    "{file}: one row per function"
+                );
+            }
+        }
+        rows
+    };
+    let cases = manifest["cases"].as_array().unwrap();
+    let directories = cases
+        .iter()
+        .map(|case| {
+            let file = case["row"]["file"].as_str().unwrap();
+            file.rsplit_once('/').unwrap().0.to_owned()
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    let out = std::env::temp_dir().join(format!(
+        "qcore-call-boundary-acceptance-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&out).unwrap();
+    let mut live = std::collections::BTreeMap::new();
+    for directory in &directories {
+        let route = read(root.join(directory).join("route.json"));
+        let report = out.join(format!("{}.json", directory.replace('/', "-")));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_quirin-audit"));
+        command
+            .current_dir(&repository)
+            .arg("contracts")
+            .arg("--source-root")
+            .arg(&root)
+            .arg(root.join(directory))
+            .arg("--report")
+            .arg(&report)
+            .args(["--jobs", "4"])
+            .env_remove("QCORE_GATEWAY_RULES_OFF");
+        for provider in route["providers"].as_array().into_iter().flatten() {
+            command.args(["--provider", provider.as_str().unwrap()]);
+        }
+        if let Some(manifest) = route["contract_manifest"].as_str() {
+            command
+                .arg("--contract-manifest")
+                .arg(root.join(directory).join(manifest));
+        }
+        succeeded(&command.output().unwrap());
+        live.extend(statuses(&read(report)));
+    }
+    let _ = fs::remove_dir_all(&out);
+    let recorded = statuses(&recorded);
+    let mut wrong = Vec::new();
+    for case in cases {
+        let key = (
+            case["row"]["file"].as_str().unwrap().to_owned(),
+            case["row"]["function"].as_str().unwrap().to_owned(),
+        );
+        let (now, then) = (live.get(&key), recorded.get(&key));
+        if now.is_none() || now != then {
+            wrong.push(format!("{}: live {now:?}, recorded {then:?}", case["id"]));
+        }
+        if case["kind"] == "invalid-control" && now.map(String::as_str) == Some("Safe") {
+            wrong.push(format!("{}: an invalid control is Safe", case["id"]));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
