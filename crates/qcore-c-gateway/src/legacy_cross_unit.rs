@@ -23,7 +23,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use qcore_schemas::contract::{
-    CrossUnitImportIdentity, CrossUnitObligation, ResourceContracts, ResourceFunctionContract,
+    CrossUnitImportIdentity, CrossUnitObligation, CrossUnitRelationalImport, ResourceContracts,
+    ResourceFunctionContract,
 };
 
 use super::{
@@ -58,6 +59,12 @@ pub struct CrossUnitExport {
     /// Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended): the home row's
     /// residual rule-package premises, which the import carries.
     pub obligations: BTreeSet<CrossUnitObligation>,
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): set when the
+    /// home's summary is a validated relational disposition rather than a W4
+    /// record. It is imported only as a disposition; `contract` then holds
+    /// its first class's contract and is never imported as an ordinary one
+    /// (the certificate check refuses such an import: no W4 record replays).
+    pub relational: Option<CrossUnitRelationalImport>,
 }
 
 impl CrossUnitHomeEvidence {
@@ -90,6 +97,7 @@ pub fn export_homes(
         || !environment.lifetime_imports().is_empty()
         || !environment.cross_unit_import_identities().is_empty()
         || !environment.cross_unit_import_obligations().is_empty()
+        || !environment.cross_unit_relational_imports().is_empty()
         || !sha256_spelling(link_resolution_sha256)
     {
         return Err(
@@ -129,6 +137,19 @@ pub fn export_homes(
     )
     .map_err(|error| error.to_string())?;
     let (tokens, _) = tokenize_with_conditionals(preprocessed);
+    let environment_sha256 = digest_environment(environment)?;
+    let evidence = |name: &String| CrossUnitHomeEvidence {
+        function: name.clone(),
+        preprocessed_source: preprocessed.to_owned(),
+        raw_source: prepared.raw_source().to_owned(),
+        line_marked_source: marked.to_owned(),
+        dialect: prepared.dialect(),
+        request: request.clone(),
+        environment: environment.clone(),
+        input_identity: scope.input_identity.clone(),
+        environment_sha256: environment_sha256.clone(),
+        link_resolution_sha256: link_resolution_sha256.to_owned(),
+    };
     let mut exports = Vec::new();
     for record in result.summaries {
         let name = &record.function;
@@ -152,18 +173,7 @@ pub fn export_homes(
             continue;
         };
         exports.push(CrossUnitExport {
-            home: CrossUnitHomeEvidence {
-                function: name.clone(),
-                preprocessed_source: preprocessed.to_owned(),
-                raw_source: prepared.raw_source().to_owned(),
-                line_marked_source: marked.to_owned(),
-                dialect: prepared.dialect(),
-                request: request.clone(),
-                environment: environment.clone(),
-                input_identity: scope.input_identity.clone(),
-                environment_sha256: digest_environment(environment)?,
-                link_resolution_sha256: link_resolution_sha256.to_owned(),
-            },
+            home: evidence(name),
             lifetime: if record.lifetime_effects.is_empty() && record.lifetime_removals.is_empty() {
                 None
             } else {
@@ -176,6 +186,38 @@ pub fn export_homes(
             },
             contract: record.contract,
             obligations,
+            relational: None,
+        });
+    }
+    // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): a home whose
+    // summary is a validated relational disposition crosses with it, its
+    // bases' standing and its premises (`cross_unit_relational::exported`).
+    for (name, inferred) in &result.relational {
+        if !requested.contains(name)
+            || !names.contains(name)
+            || exports.iter().any(|export| &export.home.function == name)
+            || callee_scope::has_internal_linkage(&tokens, name)
+            || linkage_sensitive_declaration(&tokens, name)
+        {
+            continue;
+        }
+        let Some((import, obligations)) = result
+            .summary
+            .functions
+            .get(name)
+            .and_then(|row| crate::cross_unit_relational::exported(environment, row, inferred))
+        else {
+            continue;
+        };
+        let Some(first) = import.contract.classes.first() else {
+            continue;
+        };
+        exports.push(CrossUnitExport {
+            home: evidence(name),
+            contract: first.contract.clone(),
+            lifetime: None,
+            obligations,
+            relational: Some(import),
         });
     }
     Ok(exports)
@@ -493,6 +535,14 @@ fn restrict_environment(
         .map(|(name, held)| (name.clone(), held.clone()))
         .collect();
     environment.set_cross_unit_import_obligations(obligations);
+    // Card CROSS-UNIT-RELATIONAL-IMPORT: likewise an imported disposition.
+    let relational = environment
+        .cross_unit_relational_imports()
+        .iter()
+        .filter(|(name, _)| held.contains(name.as_str()))
+        .map(|(name, import)| (name.clone(), import.clone()))
+        .collect();
+    environment.set_cross_unit_relational_imports(relational);
     environment
 }
 
@@ -636,6 +686,7 @@ pub(super) fn check_imports(
         && contracts.lifetime_imports().is_empty()
         && contracts.cross_unit_import_identities().is_empty()
         && contracts.cross_unit_import_obligations().is_empty()
+        && contracts.cross_unit_relational_imports().is_empty()
     {
         return Ok(());
     }
@@ -653,6 +704,8 @@ pub(super) fn check_imports(
     let mut validated_lifetimes = BTreeMap::new();
     let mut validated_identities = BTreeMap::<String, CrossUnitImportIdentity>::new();
     let mut validated_obligations = BTreeMap::<String, BTreeSet<CrossUnitObligation>>::new();
+    // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended).
+    let mut validated_relational = BTreeMap::<String, CrossUnitRelationalImport>::new();
     for home in homes {
         if !sha256_spelling(&home.link_resolution_sha256) {
             return Err(format!(
@@ -683,6 +736,7 @@ pub(super) fn check_imports(
             || !home.environment.lifetime_imports().is_empty()
             || !home.environment.cross_unit_import_identities().is_empty()
             || !home.environment.cross_unit_import_obligations().is_empty()
+            || !home.environment.cross_unit_relational_imports().is_empty()
         {
             return Err(format!(
                 "cross-unit `{}` home depends on another imported summary",
@@ -764,10 +818,38 @@ pub(super) fn check_imports(
                 removals,
                 obligations,
             }) => (record, removals, obligations),
+            // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): the
+            // replayed home's disposition, its bases and premises; the
+            // caller's standing is decided here, the record and premises are
+            // compared whole with every other import's below.
+            Some(Replayed::Relational {
+                import,
+                obligations,
+            }) => {
+                if validated.contains_key(&home.function)
+                    || validated_lifetimes.contains_key(&home.function)
+                    || validated_relational.contains_key(&home.function)
+                {
+                    return Err(format!("cross-unit `{}` has multiple homes", home.function));
+                }
+                crate::cross_unit_relational::standing(
+                    contracts,
+                    home,
+                    contracts
+                        .cross_unit_relational_imports()
+                        .get(&home.function),
+                    import,
+                )?;
+                validated_relational.insert(home.function.clone(), (**import).clone());
+                validated_identities.insert(home.function.clone(), home.import_identity());
+                validated_obligations.insert(home.function.clone(), obligations.clone());
+                continue;
+            }
         };
         let (record, removals, obligations) = record;
         if validated.contains_key(&home.function)
             || validated_lifetimes.contains_key(&home.function)
+            || validated_relational.contains_key(&home.function)
         {
             return Err(format!("cross-unit `{}` has multiple homes", home.function));
         }
@@ -806,6 +888,11 @@ pub(super) fn check_imports(
     if &validated != contracts.inferred_imports() {
         return Err("cross-unit imported contracts differ from replayed homes".into());
     }
+    if &validated_relational != contracts.cross_unit_relational_imports() {
+        return Err(
+            "cross-unit imported relational dispositions differ from replayed homes".into(),
+        );
+    }
     if &validated_identities != contracts.cross_unit_import_identities() {
         return Err("cross-unit imported home identities differ from replayed homes".into());
     }
@@ -833,6 +920,12 @@ enum Replayed {
         record: Box<qcore_schemas::contract::ResourceSummaryRecord>,
         removals: RemovalTrace,
         /// Card CROSS-UNIT-OBLIGATION-CARRY: the row's residual premises.
+        obligations: BTreeSet<CrossUnitObligation>,
+    },
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT: a `Safe` row whose summary is a
+    /// validated relational disposition, with its premises.
+    Relational {
+        import: Box<CrossUnitRelationalImport>,
         obligations: BTreeSet<CrossUnitObligation>,
     },
 }
@@ -918,7 +1011,21 @@ fn replayed(
                                 .iter()
                                 .find(|record| &record.function == name)
                             {
-                                None => Replayed::NoSummary,
+                                // Card CROSS-UNIT-RELATIONAL-IMPORT: no W4
+                                // record, but a validated disposition.
+                                None => match result.relational.get(name).and_then(|inferred| {
+                                    crate::cross_unit_relational::exported(
+                                        &home.environment,
+                                        row,
+                                        inferred,
+                                    )
+                                }) {
+                                    Some((import, obligations)) => Replayed::Relational {
+                                        import: Box::new(import),
+                                        obligations,
+                                    },
+                                    None => Replayed::NoSummary,
+                                },
                                 Some(record)
                                     if record
                                         .lifetime_effects

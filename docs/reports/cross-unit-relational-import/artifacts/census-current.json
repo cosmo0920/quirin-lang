@@ -1,0 +1,76 @@
+{
+ "by_route": {
+  "exit_specific": 2,
+  "forwarded": 7
+ },
+ "dispositions": 9,
+ "exportable": {
+  "exit_specific": [
+   {
+    "classes": 2,
+    "function": "cio_memfs_content_copy",
+    "premises": [
+     "11r:effective-type: a non-character integer or enumeration store through another out formal does not modify a pointer out slot (C11 6.5p7)"
+    ],
+    "unit_sha256": "a3bb69b34aa81cb9f4a9a0f4798806c749baabb9bba70df8311381a1ebd2799a"
+   },
+   {
+    "classes": 2,
+    "function": "cio_utils_read_file",
+    "premises": [
+     "11r:effective-type: a non-character integer or enumeration store through another out formal does not modify a pointer out slot (C11 6.5p7)"
+    ],
+    "unit_sha256": "4eba09a393926e043da2b04ee7dfa3f1ff14366a29b0058846012ee4351b54cc"
+   }
+  ],
+  "forwarded": [
+   {
+    "classes": 2,
+    "function": "cJSON_AddItemToArray",
+    "premises": [],
+    "unit_sha256": "6b08e1a928efe8cca7049921e2d2367fc5bdbd5a301f198ec659e924d41d0276"
+   },
+   {
+    "classes": 2,
+    "function": "cJSON_ReplaceItemInObject",
+    "premises": [],
+    "unit_sha256": "6b08e1a928efe8cca7049921e2d2367fc5bdbd5a301f198ec659e924d41d0276"
+   },
+   {
+    "classes": 2,
+    "function": "cJSON_ReplaceItemInObjectCaseSensitive",
+    "premises": [],
+    "unit_sha256": "6b08e1a928efe8cca7049921e2d2367fc5bdbd5a301f198ec659e924d41d0276"
+   },
+   {
+    "classes": 2,
+    "function": "ctr_span_event_set_attribute_array",
+    "premises": [],
+    "unit_sha256": "d9dbfdf27a4a210567420696ee509e7bda76d31d6c589006db618557795864a0"
+   },
+   {
+    "classes": 2,
+    "function": "ctr_span_event_set_attribute_kvlist",
+    "premises": [],
+    "unit_sha256": "d9dbfdf27a4a210567420696ee509e7bda76d31d6c589006db618557795864a0"
+   },
+   {
+    "classes": 2,
+    "function": "ctr_span_set_attribute_array",
+    "premises": [],
+    "unit_sha256": "d9dbfdf27a4a210567420696ee509e7bda76d31d6c589006db618557795864a0"
+   },
+   {
+    "classes": 2,
+    "function": "ctr_span_set_attribute_kvlist",
+    "premises": [],
+    "unit_sha256": "d9dbfdf27a4a210567420696ee509e7bda76d31d6c589006db618557795864a0"
+   }
+  ]
+ },
+ "exportable_count": {
+  "exit_specific": 2,
+  "forwarded": 7
+ },
+ "withheld": {}
+}

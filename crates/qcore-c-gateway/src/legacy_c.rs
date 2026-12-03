@@ -3444,6 +3444,9 @@ pub(crate) struct PartialTranslationUnitAnalysis {
     pub(crate) projection_failures: Vec<LegacyCError>,
     /// Validated interprocedural custody summaries used at call sites.
     pub(crate) summaries: Vec<ResourceSummaryRecord>,
+    /// Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c): the relational
+    /// dispositions this unit's derivation inferred and validated.
+    pub(crate) relational: crate::cross_unit_relational::Inferred,
 }
 
 // Card W44-CORPUS-CALLEE-SUMMARIES: which definitions W4 derives summaries for.
@@ -3534,6 +3537,10 @@ fn analyze_translation_unit_under_holds(
     typed_context: (CCompilerDialect, Option<&LegacyCertificateRequest>),
 ) -> Result<PartialTranslationUnitAnalysis, LegacyCError> {
     let (dialect, request) = typed_context;
+    // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): every held
+    // relational import in force under its own name (a declaration wins).
+    let imported_relational = crate::cross_unit_relational::in_force(contracts);
+    let contracts = imported_relational.as_ref().unwrap_or(contracts);
     // Card ARM-OBLIGATIONS: every rule package admission this analysis uses
     // carries its obligations here, and every row below carries them.
     let obligations = crate::arm_obligations::Frame::open();
@@ -3798,6 +3805,15 @@ fn analyze_translation_unit_under_holds(
             crate::arm_obligations::apply(summary, &row, line);
         }
     }
+    // Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c): the dispositions this
+    // derivation inferred, for a home's export and its replay.
+    let relational = crate::cross_unit_relational::inferred(
+        input,
+        derivation.environment(),
+        &carried.declarations,
+    );
+    #[cfg(feature = "relational-home-census")]
+    crate::cross_unit_relational::census(source, &tokens, &relational, &functions);
     // Card W45-USER-CONTRACT-PLUGINS: the fold of the verdict semigroup,
     // which is the three-way decision this replaced on every status it had.
     let status = verdict::unit_status(functions.values(), !projection_failures.is_empty());
@@ -3809,6 +3825,7 @@ fn analyze_translation_unit_under_holds(
         },
         projection_failures,
         summaries: derivation.records(),
+        relational,
     })
 }
 

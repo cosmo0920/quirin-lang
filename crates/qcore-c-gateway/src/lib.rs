@@ -297,6 +297,9 @@ pub mod arm_obligations;
 // Card CROSS-UNIT-OBLIGATION-CARRY (rule 4c, amended): a W4 home row's
 // residual obligations cross one import.
 mod cross_unit_carry;
+// Card CROSS-UNIT-RELATIONAL-IMPORT (rule 4c, amended): a home's relational
+// disposition crosses one import.
+mod cross_unit_relational;
 mod scalar_element_address;
 // Card CG10-COMMON-TYPED-PLACE (rule 10t): the common typed place.
 mod typed_place;
