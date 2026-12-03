@@ -82,7 +82,6 @@ pub mod library_version;
 pub mod declared_dependencies;
 pub mod link_resolution;
 pub mod member_prepass;
-pub mod sync_prepass;
 pub mod pin_window;
 pub mod prepare;
 mod prepare_json;
@@ -90,6 +89,7 @@ pub mod projection;
 pub mod providers;
 pub mod refuted_contracts;
 pub mod report;
+pub mod sync_prepass;
 // Card AUDIT-COMPOSITION: per-row components and the derived report rows.
 pub mod report_components;
 pub mod revision_compare;
