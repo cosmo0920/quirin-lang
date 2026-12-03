@@ -2850,6 +2850,98 @@
       "premises": {},
       "sha256": "4efd0c538f5a323e3aa7b0b2f179779313db515ebbaae69035554e7b8a92c37e"
     },
+    "fluent_bit/oauth2_lifecycle.qv": {
+      "clause_count": 22,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "flb_oauth2_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_oauth2_payload_clear",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_oauth2_token_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_oauth2_token_expired",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_oauth2_parse_json_response",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_oauth2_jwt_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "4b9b173be4f9ad8218df5e2133d4f13eea1acb6399d6dbd88f95a0e2c9cb21d8"
+    },
     "fluent_bit/outer.qv": {
       "clause_count": 88,
       "declaration_count": 2,
@@ -4856,6 +4948,7 @@
     "fluent_bit/mp_chunk_record_pack.qv",
     "fluent_bit/mp_cobj_json_time.qv",
     "fluent_bit/mp_pack_aws_sqldb.qv",
+    "fluent_bit/oauth2_lifecycle.qv",
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
