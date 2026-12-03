@@ -13,6 +13,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [access-path-residual-census](access-path-residual-census/README.md) | ACCESS-PATH-RESIDUAL-CENSUS: the access-path residual families, re-measured (INCOMPLETE) |
+
 | [ag1-indirect-member-access](archive/gateway-and-clang/ag1-indirect-member-access/README.md) | AG1-INDIRECT-MEMBER-ACCESS: the access refusal, by sub-shape; rule 61 |
 
 | [ag2-unresolved-alias](archive/gateway-and-clang/ag2-unresolved-alias/README.md) | AG2-UNRESOLVED-ALIAS: copy sources that carry no resource identity |
