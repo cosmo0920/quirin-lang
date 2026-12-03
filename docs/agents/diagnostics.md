@@ -232,6 +232,14 @@ live handle derives) and `Q667` (a punned view, an overlapping `memcpy`). One
 condition-extension instance on one band not counted in the carried ten; the
 historical tallies above keep their checkpoint scope. Canonical text: §L21.
 
+### COPY-BIND-SOCKET-SHAPE-COLLISION amendment
+
+Two condition extensions, no code: `Q020` refuses, before any route lowers it,
+a module that spells `source.socket.v1`'s creation form for a transport word
+and spells that word anywhere else (the route-selection condition of
+`ambiguous_selector_use`); `Q051` refuses a transport word at the buffer copy
+bind's source, naming the creation form. Canonical text: §L21.
+
 ### Contract inclusion namespace (`QI`)
 
 Card `CONTRACT-INHERIT` opens `QI001`–`QI020`, owned by the contract loader

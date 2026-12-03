@@ -344,8 +344,12 @@ Three things must survive refactors.
   so claiming the shape there would move both, and `let t = s;` on the composed
   route keeps its `Q068`. The census measured the identical token shape at
   **29 occurrences** in the tree, every one `source.socket.v1`'s
-  `let listener = tcp;`, separated from this statement by route selection and by
-  nothing else (`COPY-BIND-SOCKET-SHAPE-COLLISION`).
+  `let listener = tcp;`. Since `COPY-BIND-SOCKET-SHAPE-COLLISION` the two are
+  told apart by the token, not by route selection: a transport word is never
+  this statement's source (`copy_bind_shape::is_creation_word`; the statement
+  refuses at `Q051` naming the creation form), and a module that spells a
+  created transport word anywhere else refuses at `Q020` before any route reads
+  it.
 * The **value half says nothing** about a name the ledger holds: the custody
   refusals of a copy arrive from the IR exactly as a lend's do (15h), and a
   second report would be a second copy rule.

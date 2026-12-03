@@ -1745,6 +1745,11 @@ fn compile_elaborated_source(
     if let Some(refusal) = qcore_frontend::route_selection::ambiguous_selector_use(parsed) {
         return Err(vec![map_diagnostic(refusal, ranges)]);
     }
+    // Card `COPY-BIND-SOCKET-SHAPE-COLLISION`: a transport word a creation
+    // spells is spelled nowhere else, so no route can read it as a copy.
+    if let Some(refusal) = qcore_frontend::copy_bind_shape::created_word_spelled_elsewhere(parsed) {
+        return Err(vec![map_diagnostic(refusal, ranges)]);
+    }
     // The contract guard: a `module contract;` module declares contracts, and
     // every source-only route lowers bodies it would run, so it is refused
     // here, naming the route, before that route reads it. The guard reads the

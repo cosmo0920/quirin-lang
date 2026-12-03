@@ -64,9 +64,12 @@
 //! and is how the composed string/buffer route reads this route's statements,
 //! so claiming the shape there would move both. The card's census found the
 //! identical token shape **29 times** in the tree, every occurrence
-//! `source.socket.v1`'s `let listener = tcp;`, and the two constructs are told
-//! apart by route selection and by nothing else — pinned, not argued
-//! (`COPY-BIND-SOCKET-SHAPE-COLLISION`).
+//! `source.socket.v1`'s `let listener = tcp;`. Since card
+//! `COPY-BIND-SOCKET-SHAPE-COLLISION` the two are told apart by the **token**:
+//! a transport word is never this statement's source (it refuses here at
+//! `Q051`, naming the creation form), and a module that spells a created
+//! transport word anywhere else is refused before any route reads it
+//! ([`crate::copy_bind_shape`]).
 //!
 //! # Two reserved words, and one measured collision
 //!
@@ -740,6 +743,21 @@ fn lower_let(
         && symbol(window, 4, Symbol::Semicolon)
         && window.len() == 5
     {
+        // Card `COPY-BIND-SOCKET-SHAPE-COLLISION`: a transport word is
+        // `source.socket.v1`'s creation form and never this statement's
+        // source, decided by the token rather than by the route selected.
+        if crate::copy_bind_shape::is_creation_word(source) {
+            diagnostics.push(diagnostic(
+                "Q051",
+                span,
+                format!(
+                    "`let NAME = {source};` is `source.socket.v1`'s creation form, not a copy \
+                     bind: `{source}` is a transport word, never a name, and `source.buffer.v1` \
+                     models no socket"
+                ),
+            ));
+            return None;
+        }
         return Some(BufferEvent::CopyBind {
             binding: binding.to_owned(),
             source: source.to_owned(),

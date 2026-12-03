@@ -1,0 +1,58 @@
+files scanned: 814
+
+`let NAME = NAME;` (the claimed shape): 42
+  compiler/tests/fixtures/bitfield_concurrency/addressable.qr:15: let pair = Pair;
+  compiler/tests/fixtures/bitfield_concurrency/adjacent.qr:15: let flags = Flags;
+  compiler/tests/fixtures/bitfield_concurrency/distinct_units.qr:15: let flags = Flags;
+  compiler/tests/fixtures/ct/CT10/addressable.qr:15: let pair = Pair;
+  compiler/tests/fixtures/ct/CT10/case.qr:16: let flags = Flags;
+  compiler/tests/fixtures/ct/CT10/distinct_units.qr:15: let flags = Flags;
+  compiler/tests/fixtures/ct/CT42/case.qr:16: let listener = tcp;
+  compiler/tests/fixtures/ct/CT42/case.qr:20: let client = tcp;
+  compiler/tests/fixtures/ct/CT42/closed_custodian.qr:9: let listener = tcp;
+  compiler/tests/fixtures/ct/CT42/closed_custodian.qr:13: let client = tcp;
+  compiler/tests/fixtures/ct/CT42/datagram_pair.qr:12: let client = udp;
+  compiler/tests/fixtures/ct/CT42/datagram_pair.qr:13: let server = udp;
+  compiler/tests/fixtures/ct/CT42/listener_question.qr:8: let listener = tcp;
+  compiler/tests/fixtures/ct/CT42/listener_question.qr:12: let client = tcp;
+  compiler/tests/fixtures/ct/CT42/not_a_socket.qr:8: let listener = tcp;
+  compiler/tests/fixtures/ct/CT42/not_a_socket.qr:12: let client = tcp;
+  compiler/tests/fixtures/ct/CT42/two_connections.qr:8: let listener = tcp;
+  compiler/tests/fixtures/ct/CT42/two_connections.qr:12: let client_one = tcp;
+  compiler/tests/fixtures/ct/CT42/two_connections.qr:16: let client_two = tcp;
+  compiler/tests/fixtures/quant_variant/delayed.qr:21: let alias = p;
+  compiler/tests/fixtures/usable_records/survey/buffer_copy.qr:8: let q = p;
+  compiler/tests/fixtures/usable_records/survey/buffer_move.qr:10: let g = f;
+  compiler/tests/fixtures/usable_records/survey/extern_copy.qr:9: let q = p;
+  compiler/tests/fixtures/usable_records/survey/ffi_copy.qr:12: let q = r;
+  compiler/tests/fixtures/usable_records/survey/scalar_copy.qr:11: let q = p;
+  compiler/tests/fixtures/usable_records/survey/task_copy.qr:13: let q = p;
+  examples/events/socket_server.qr:50: let listener = tcp;
+  examples/events/socket_server.qr:57: let client = tcp;
+  examples/http/computed_length.qr:82: let listener = tcp;
+  examples/http/computed_length.qr:85: let client = tcp;
+  examples/http/exchange.qr:69: let listener = tcp;
+  examples/http/exchange.qr:72: let client = tcp;
+  examples/http/raw_request.qr:41: let listener = tcp;
+  examples/http/raw_request.qr:44: let client = tcp;
+  examples/sockets/inet_v4_echo.qr:42: let listener = tcp;
+  examples/sockets/inet_v4_echo.qr:50: let client = tcp;
+  examples/sockets/inet_v6_echo.qr:39: let listener = tcp;
+  examples/sockets/inet_v6_echo.qr:43: let client = tcp;
+  examples/sockets/tcp_echo.qr:35: let listener = tcp;
+  examples/sockets/tcp_echo.qr:42: let client = tcp;
+  examples/sockets/udp_echo.qr:37: let client = udp;
+  examples/sockets/udp_echo.qr:39: let server = udp;
+
+`: string` at a field type (AGGREGATE-VIEW-FIELD): 1
+  compiler/tests/fixtures/usable_records/survey/buffer_view_field.qr:5: : string
+
+a record-typed field (AGGREGATE-NESTED): 8
+  compiler/tests/fixtures/usable_records/survey/buffer_nested.qr:6: inner: I
+  compiler/tests/fixtures/usable_records/survey/extern_nested.qr:6: inner: I
+  compiler/tests/fixtures/usable_records/survey/scalar_nested.qr:6: inner: I
+  compiler/tests/fixtures/usable_records/survey/task_nested.qr:8: inner: I
+  examples/records/nested_writes.qr:42: span: Span
+  examples/scalar/record_calls.qr:27: lo: Point
+  examples/scalar/record_calls.qr:27: hi: Point
+  examples/threads/record_workers.qr:24: tag: Tag

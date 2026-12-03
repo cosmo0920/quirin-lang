@@ -1,0 +1,87 @@
+{
+ "admitted_profiles": {
+  "BitfieldConcurrencyV1": 4,
+  "CheckedMutexGuardsV1": 14,
+  "ComposedEpochTasksV1": 17,
+  "ComposedStdIoExternV1": 1,
+  "ComposedStdIoTasksV1": 22,
+  "EventV1": 3,
+  "ExternCallsV1": 1,
+  "FlatEpochBoundV1": 6,
+  "ResourceCallsV1": 3,
+  "ScalarCallsV1": 14,
+  "ScopedCopyTasksV1": 3,
+  "ScopedErrorPayloadV1": 2,
+  "ScopedOwnedTasksV1": 10,
+  "ScopedReadLoansV1": 1,
+  "ScopedReadSharesV1": 4,
+  "ScopedWriteLeasesV1": 2,
+  "SequentialCleanupV1": 338,
+  "StandardBufferV1": 23,
+  "StandardHttpV1": 2,
+  "StandardIoV1": 7,
+  "StandardSocketV1": 9,
+  "StandardStringV1": 15
+ },
+ "base": {
+  "cli_emit": {
+   "files": 187,
+   "sha256": "c136c6868cb0096fa6902b952312aa9414dddac91011ce86ec5658f9b162dec9"
+  },
+  "cli_jsonl_sha256": "984de3b796579e1b05a101e3b84c341e91fc310a1c85cf712b36b8ec14fc7484",
+  "library_c": {
+   "files": 187,
+   "sha256": "c136c6868cb0096fa6902b952312aa9414dddac91011ce86ec5658f9b162dec9"
+  },
+  "library_summary_sha256": "bcf8d3b1c7b6e322013952b77e1c731d5e61252cb6a14a2436250d195dbb53f1"
+ },
+ "census_occurrence_files": {
+  "compiler/tests/fixtures/bitfield_concurrency/addressable.qr": "BitfieldConcurrencyV1",
+  "compiler/tests/fixtures/bitfield_concurrency/adjacent.qr": "refused Q661",
+  "compiler/tests/fixtures/bitfield_concurrency/distinct_units.qr": "BitfieldConcurrencyV1",
+  "compiler/tests/fixtures/ct/CT10/addressable.qr": "BitfieldConcurrencyV1",
+  "compiler/tests/fixtures/ct/CT10/case.qr": "refused Q661",
+  "compiler/tests/fixtures/ct/CT10/distinct_units.qr": "BitfieldConcurrencyV1",
+  "compiler/tests/fixtures/ct/CT42/case.qr": "refused Q664",
+  "compiler/tests/fixtures/ct/CT42/closed_custodian.qr": "refused Q083",
+  "compiler/tests/fixtures/ct/CT42/datagram_pair.qr": "StandardSocketV1",
+  "compiler/tests/fixtures/ct/CT42/listener_question.qr": "StandardSocketV1",
+  "compiler/tests/fixtures/ct/CT42/not_a_socket.qr": "refused Q081",
+  "compiler/tests/fixtures/ct/CT42/two_connections.qr": "StandardSocketV1",
+  "compiler/tests/fixtures/quant_variant/delayed.qr": "refused Q023",
+  "compiler/tests/fixtures/usable_records/survey/buffer_copy.qr": "StandardBufferV1",
+  "compiler/tests/fixtures/usable_records/survey/buffer_move.qr": "refused Q054",
+  "compiler/tests/fixtures/usable_records/survey/extern_copy.qr": "refused Q023",
+  "compiler/tests/fixtures/usable_records/survey/ffi_copy.qr": "refused Q063",
+  "compiler/tests/fixtures/usable_records/survey/scalar_copy.qr": "ScalarCallsV1",
+  "compiler/tests/fixtures/usable_records/survey/task_copy.qr": "ComposedStdIoTasksV1",
+  "examples/events/socket_server.qr": "StandardSocketV1",
+  "examples/http/computed_length.qr": "StandardHttpV1",
+  "examples/http/exchange.qr": "StandardHttpV1",
+  "examples/http/raw_request.qr": "StandardSocketV1",
+  "examples/sockets/inet_v4_echo.qr": "StandardSocketV1",
+  "examples/sockets/inet_v6_echo.qr": "StandardSocketV1",
+  "examples/sockets/tcp_echo.qr": "StandardSocketV1",
+  "examples/sockets/udp_echo.qr": "StandardSocketV1"
+ },
+ "cli_check_exit0": 501,
+ "cli_emit_exit0": 187,
+ "files": 814,
+ "identical": true,
+ "library_status": {
+  "ERR": 313,
+  "OK": 501
+ },
+ "tip": {
+  "cli_emit": {
+   "files": 187,
+   "sha256": "c136c6868cb0096fa6902b952312aa9414dddac91011ce86ec5658f9b162dec9"
+  },
+  "cli_jsonl_sha256": "984de3b796579e1b05a101e3b84c341e91fc310a1c85cf712b36b8ec14fc7484",
+  "library_c": {
+   "files": 187,
+   "sha256": "c136c6868cb0096fa6902b952312aa9414dddac91011ce86ec5658f9b162dec9"
+  },
+  "library_summary_sha256": "bcf8d3b1c7b6e322013952b77e1c731d5e61252cb6a14a2436250d195dbb53f1"
+ }
+}
