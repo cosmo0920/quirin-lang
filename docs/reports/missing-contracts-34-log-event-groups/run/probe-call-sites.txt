@@ -1,0 +1,82 @@
+flb_log_event_encoder_get_error_description 14/3
+src/opentelemetry/flb_opentelemetry_logs_proto.c:579:                          flb_log_event_encoder_get_error_descripti
+src/opentelemetry/flb_opentelemetry_logs_proto.c:715:                          flb_log_event_encoder_get_error_descripti
+src/opentelemetry/flb_opentelemetry_logs_proto.c:754:                                  flb_log_event_encoder_get_error_d
+src/opentelemetry/flb_opentelemetry_logs_proto.c:778:                                  flb_log_event_encoder_get_error_d
+plugins/filter_sysinfo/sysinfo.c:81:                      flb_log_event_encoder_get_error_description(enc_ret));
+plugins/filter_sysinfo/sysinfo.c:132:                      flb_log_event_encoder_get_error_description(enc_ret));
+plugins/filter_sysinfo/sysinfo.c:139:                      flb_log_event_encoder_get_error_description(enc_ret));
+plugins/filter_sysinfo/sysinfo.c:158:                          flb_log_event_encoder_get_error_description(enc_ret));
+plugins/filter_sysinfo/sysinfo.c:167:                      flb_log_event_encoder_get_error_description(enc_ret));
+plugins/in_lib/in_lib.c:133:                          flb_log_event_encoder_get_error_description(enc_ret));
+plugins/in_lib/in_lib.c:144:                          flb_log_event_encoder_get_error_description(enc_ret));
+plugins/in_lib/in_lib.c:155:                          flb_log_event_encoder_get_error_description(enc_ret));
+plugins/in_lib/in_lib.c:166:                          flb_log_event_encoder_get_error_description(enc_ret));
+plugins/in_lib/in_lib.c:175:                          flb_log_event_encoder_get_error_description(enc_ret));
+flb_log_event_decoder_create 7/7
+src/flb_mp.c:1291:    log_decoder = flb_log_event_decoder_create((char *) in_buf, in_size);
+src/flb_processor.c:3302:    instance->log_decoder = flb_log_event_decoder_create(NULL, 0);
+src/flb_router_condition.c:222:        context->log_decoder = flb_log_event_decoder_create(NULL, 0);
+plugins/filter_alter_size/alter_size.c:50:    ctx->log_decoder = flb_log_event_decoder_create(NULL, 0);
+plugins/processor_fts/fts_logs.c:1508:    decoder = flb_log_event_decoder_create(NULL, 0);
+plugins/in_forward/fw_config.c:83:    config->log_decoder = flb_log_event_decoder_create(NULL, 0);
+plugins/out_opentelemetry/opentelemetry_logs.c:1262:    decoder = flb_log_event_decoder_create((char *) event_chunk->dat
+flb_log_event_encoder_reset_record 7/2
+src/flb_log_event_encoder.c:178:    flb_log_event_encoder_reset_record(context);
+src/flb_log_event_encoder.c:316:    flb_log_event_encoder_reset_record(context);
+src/flb_log_event_encoder.c:334:    return flb_log_event_encoder_reset_record(context);
+src/flb_log_event_encoder.c:339:    flb_log_event_encoder_reset_record(context);
+src/flb_log_event_encoder.c:361:        flb_log_event_encoder_reset_record(context);
+plugins/in_blob/blob.c:849:            flb_log_event_encoder_reset_record(context->log_encoder);
+plugins/in_blob/blob.c:962:            flb_log_event_encoder_reset_record(context->log_encoder);
+flb_log_event_encoder_dynamic_field_flush 7/3
+src/flb_log_event_encoder.c:279:                result = flb_log_event_encoder_dynamic_field_flush(&context->root);
+src/flb_log_event_encoder.c:351:    result = flb_log_event_encoder_dynamic_field_flush(&context->metadata);
+src/flb_log_event_encoder.c:354:        result = flb_log_event_encoder_dynamic_field_flush(&context->body);
+src/opentelemetry/flb_opentelemetry_logs.c:453:    result = flb_log_event_encoder_dynamic_field_flush(&encoder->body);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:712:            ret = flb_log_event_encoder_dynamic_field_flush(&encode
+src/opentelemetry/flb_opentelemetry_logs_proto.c:770:                        ret = flb_log_event_encoder_dynamic_field_f
+src/opentelemetry/flb_opentelemetry_logs_proto.c:815:                        ret = flb_log_event_encoder_dynamic_field_f
+flb_log_event_decoder_decode_timestamp 6/3
+src/flb_mp.c:706:            flb_log_event_decoder_decode_timestamp(&timestamp, &time) != 0) {
+src/flb_mp.c:888:            flb_log_event_decoder_decode_timestamp(&timestamp, &time) != 0) {
+src/flb_mp.c:951:                result = flb_log_event_decoder_decode_timestamp(&timestamp, &time) == 0 &&
+src/flb_mp.c:1044:            flb_log_event_decoder_decode_timestamp(&timestamp, &time) != 0) {
+src/flb_log_event_decoder.c:311:    result = flb_log_event_decoder_decode_timestamp(timestamp, &event->timestamp);
+plugins/in_forward/fw_prot.c:1165:    result = flb_log_event_decoder_decode_timestamp(ts, &timestamp);
+flb_log_event_decoder_get_error_description 5/3
+plugins/filter_sysinfo/sysinfo.c:73:                      flb_log_event_decoder_get_error_description(dec_ret));
+plugins/filter_sysinfo/sysinfo.c:108:                      flb_log_event_decoder_get_error_description(dec_ret));
+plugins/in_forward/fw_prot.c:1349:                     flb_log_event_decoder_get_error_description(ret));
+plugins/in_lib/in_lib.c:119:                      flb_log_event_decoder_get_error_description(dec_ret));
+plugins/in_lib/in_lib.c:192:                      flb_log_event_decoder_get_error_description(dec_ret));
+flb_log_event_encoder_group_init 5/5
+src/opentelemetry/flb_opentelemetry_logs.c:665:        flb_log_event_encoder_group_init(tmp_encoder);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:564:            flb_log_event_encoder_group_init(encoder);
+plugins/out_vivo_exporter/vivo.c:445:            if (flb_log_event_encoder_group_init(encoder) != 0 ||
+plugins/filter_lua/lua.c:279:    ret = flb_log_event_encoder_group_init(log_encoder);
+plugins/filter_rewrite_tag/rewrite_tag.c:476:    ret = flb_log_event_encoder_group_init(encoder);
+flb_log_event_encoder_group_header_end 5/5
+src/opentelemetry/flb_opentelemetry_logs.c:829:        ret = flb_log_event_encoder_group_header_end(tmp_encoder);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:719:            ret = flb_log_event_encoder_group_header_end(encoder);
+plugins/out_vivo_exporter/vivo.c:452:                flb_log_event_encoder_group_header_end(encoder) != 0) {
+plugins/filter_lua/lua.c:303:    ret = flb_log_event_encoder_group_header_end(log_encoder);
+plugins/filter_rewrite_tag/rewrite_tag.c:486:        ret = flb_log_event_encoder_group_header_end(encoder);
+flb_log_event_encoder_group_end 5/5
+src/opentelemetry/flb_opentelemetry_logs.c:859:            ret = flb_log_event_encoder_group_end(tmp_encoder);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:834:            ret = flb_log_event_encoder_group_end(encoder);
+plugins/out_vivo_exporter/vivo.c:461:            flb_log_event_encoder_group_end(encoder) != 0) {
+plugins/filter_lua/lua.c:317:    ret = flb_log_event_encoder_group_end(log_encoder);
+plugins/filter_rewrite_tag/rewrite_tag.c:492:        ret = flb_log_event_encoder_group_end(encoder);
+flb_log_event_encoder_dynamic_field_scope_leave 5/1
+src/flb_log_event_encoder_dynamic_field.c:135:    return flb_log_event_encoder_dynamic_field_scope_leave(field,
+src/flb_log_event_encoder_dynamic_field.c:147:    return flb_log_event_encoder_dynamic_field_scope_leave(field,
+src/flb_log_event_encoder_dynamic_field.c:159:    return flb_log_event_encoder_dynamic_field_scope_leave(field,
+src/flb_log_event_encoder_dynamic_field.c:171:    return flb_log_event_encoder_dynamic_field_scope_leave(field,
+src/flb_log_event_encoder_dynamic_field.c:210:            result = flb_log_event_encoder_dynamic_field_scope_leave(field
+flb_log_event_encoder_append_string 5/3
+src/flb_log_event_encoder_primitives.c:441:    return flb_log_event_encoder_append_string(
+src/opentelemetry/flb_opentelemetry_logs.c:329:        flb_log_event_encoder_append_string(encoder, FLB_LOG_EVENT_METADA
+src/opentelemetry/flb_opentelemetry_utils.c:324:            result = flb_log_event_encoder_append_string(
+src/opentelemetry/flb_opentelemetry_utils.c:332:            result = flb_log_event_encoder_append_string(
+src/opentelemetry/flb_opentelemetry_utils.c:681:                    result = flb_log_event_encoder_append_string(
