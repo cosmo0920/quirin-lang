@@ -437,6 +437,7 @@ int pure_add(int a, int b) {
         "alloc.c",
         &m1.unit_identity.raw_source_sha256,
         &m1.unit_identity.compile_task_sha256,
+        &contracts,
     );
     assert!(reused.is_some());
 
@@ -452,7 +453,8 @@ int pure_add(int a, int b) {
     assert_eq!(first.stats.cached_components, 0);
     assert_eq!(first.stats.total_fragment_loads, 2);
 
-    // 3. Adding an UNRELATED contract reuses 100% of SCCs without loading any `.qc` bodies!
+    // 3. Adding an UNRELATED contract reuses BOTH Stage 1 unit manifests and
+    // 100% of Stage 3 SCCs without loading any `.qc` bodies!
     let mut unrelated_contracts = contracts.clone();
     unrelated_contracts.insert_contract(
         "never_called_anywhere",
@@ -460,6 +462,26 @@ int pure_add(int a, int b) {
             parameters: vec![ResourceParameterMode::Borrowed],
             ..ResourceFunctionContract::default()
         },
+    );
+    assert!(
+        store
+            .find_reusable_manifest(
+                "alloc.c",
+                &m1.unit_identity.raw_source_sha256,
+                &m1.unit_identity.compile_task_sha256,
+                &unrelated_contracts,
+            )
+            .is_some()
+    );
+    assert!(
+        store
+            .find_reusable_manifest(
+                "pure.c",
+                &m2.unit_identity.raw_source_sha256,
+                &m2.unit_identity.compile_task_sha256,
+                &unrelated_contracts,
+            )
+            .is_some()
     );
     let second = link_audit(
         &store,
@@ -473,7 +495,8 @@ int pure_add(int a, int b) {
     assert_eq!(second.stats.cached_functions, 2);
     assert_eq!(second.stats.total_fragment_loads, 0);
 
-    // 4. Changing `malloc` invalidates ONLY `alloc_user`, while `pure_add` stays cached!
+    // 4. Changing `malloc` invalidates ONLY `alloc.c` / `alloc_user`, while
+    // `pure.c` / `pure_add` stays reusable in both Stage 1 and Stage 3!
     let mut changed_malloc = contracts.clone();
     changed_malloc.insert_contract(
         "malloc",
@@ -482,6 +505,26 @@ int pure_add(int a, int b) {
             result: ResourceReturnMode::None,
             ..ResourceFunctionContract::default()
         },
+    );
+    assert!(
+        store
+            .find_reusable_manifest(
+                "alloc.c",
+                &m1.unit_identity.raw_source_sha256,
+                &m1.unit_identity.compile_task_sha256,
+                &changed_malloc,
+            )
+            .is_none()
+    );
+    assert!(
+        store
+            .find_reusable_manifest(
+                "pure.c",
+                &m2.unit_identity.raw_source_sha256,
+                &m2.unit_identity.compile_task_sha256,
+                &changed_malloc,
+            )
+            .is_some()
     );
     let third = link_audit(
         &store,
@@ -502,6 +545,7 @@ int pure_add(int a, int b) {
                 "alloc.c",
                 &m1.unit_identity.raw_source_sha256,
                 &m1.unit_identity.compile_task_sha256,
+                &contracts,
             )
             .is_none()
     );

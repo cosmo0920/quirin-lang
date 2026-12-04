@@ -695,21 +695,25 @@ fn audit_single_component(
     stats.total_fragment_loads += loaded.len();
 
     // Fast path (full Clang-typed parity): when every loaded fragment carries a
-    // Stage 1 `TypedFunctionAudit` computed under the same contract set, no
-    // cross-unit callee import overrides it, and no symbol this SCC consults is
-    // in `refutation_table`, admit the Clang-typed per-function verdict directly
-    // (preserving full Clang `sizeof`/struct/typedef precision).
-    let base_digest = crate::function_fragment::contracts_digest(base_contracts);
+    // Stage 1 `TypedFunctionAudit` computed under matching symbol-scoped
+    // contracts, no cross-unit callee import overrides it, and no symbol this
+    // SCC consults is in `refutation_table`, admit the Clang-typed per-function
+    // verdict directly (preserving full Clang `sizeof`/struct/typedef precision).
     let any_consulted_refuted = consulted_symbols
         .iter()
         .any(|sym| refutation_table.contains_key(sym));
     if !has_cross_unit_import
         && !any_consulted_refuted
-        && loaded.iter().all(|(_, fragment)| {
+        && loaded.iter().all(|(planned, fragment)| {
+            let expected_digest = crate::function_fragment::function_contracts_digest(
+                &planned.function,
+                &planned.direct_callees,
+                base_contracts,
+            );
             fragment
                 .typed_audit
                 .as_ref()
-                .is_some_and(|audit| audit.contracts_digest == base_digest)
+                .is_some_and(|audit| audit.contracts_digest == expected_digest)
         })
     {
         let mut validated_summaries = Vec::new();
@@ -941,7 +945,7 @@ fn component_cache_key(
             )
         })
         .collect();
-    let encoded = serde_json::to_vec(&(2u32, member_ids, symbol_slice))
+    let encoded = serde_json::to_vec(&(3u32, member_ids, symbol_slice))
         .map_err(|e| format!("component cache key encode: {e}"))?;
     Ok(qcore_schemas::sha256_hex(&encoded))
 }

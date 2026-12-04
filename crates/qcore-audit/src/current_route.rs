@@ -1381,6 +1381,7 @@ fn run_function_linker_route(
                                     "{}: {error}",
                                     entry.file.display()
                                 )),
+                                unit_contracts_digest: String::new(),
                                 functions: Vec::new(),
                             };
                             let id = store.write_manifest(&manifest)?;
@@ -1398,23 +1399,20 @@ fn run_function_linker_route(
                     let opts = compiler_options(entry)?;
                     let spelled = entry.file.to_string_lossy().into_owned();
                     let raw_sha256 = qcore_schemas::sha256_hex(source.as_bytes());
-                    let contracts_hash =
-                        qcore_c_gateway::function_fragment::contracts_digest(contracts);
                     let task_digest = qcore_schemas::sha256_hex(
                         format!(
-                            "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{}",
+                            "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
                             spelled,
                             entry.directory.display(),
                             opts.dialect,
                             opts.include_paths,
                             opts.definitions,
                             opts.preprocessor_options,
-                            contracts_hash,
                         )
                         .as_bytes(),
                     );
                     if let Some((_manifest_id, manifest)) =
-                        store.find_reusable_manifest(&label, &raw_sha256, &task_digest)
+                        store.find_reusable_manifest(&label, &raw_sha256, &task_digest, contracts)
                     {
                         drop(source);
                         return Ok(ExtractedUnit {
@@ -1472,6 +1470,7 @@ fn run_function_linker_route(
                                     dialect: format!("{:?}", opts.dialect),
                                 },
                                 preprocessing_error: Some(reason.clone()),
+                                unit_contracts_digest: String::new(),
                                 functions: Vec::new(),
                             };
                             let id = store.write_manifest(&manifest)?;
@@ -1554,6 +1553,7 @@ fn run_function_linker_route(
                             dialect: "C11".into(),
                         },
                         preprocessing_error: Some("absent from compile database".into()),
+                        unit_contracts_digest: String::new(),
                         functions: Vec::new(),
                     };
                     let id = store.write_manifest(&manifest)?;
@@ -1578,6 +1578,7 @@ fn run_function_linker_route(
                             dialect: "C11".into(),
                         },
                         preprocessing_error: Some((*reason).to_owned()),
+                        unit_contracts_digest: String::new(),
                         functions: Vec::new(),
                     };
                     let id = store.write_manifest(&manifest)?;
@@ -1691,8 +1692,8 @@ fn run_function_linker_route(
 }
 
 /// Cap concurrent isolated Clang+analyzer worker processes based on available
-/// host memory (~1 GiB headroom per MainSourceDefinitions worker) so `--jobs 8`
-/// on an 8 GiB Linux machine utilizes multiple cores without swap thrashing.
+/// host memory (~2 GiB headroom per MainSourceDefinitions worker) so `--jobs 8`
+/// on an 8 GiB Linux machine runs 3-4 workers cleanly without swap thrashing.
 fn safe_isolated_worker_jobs(requested: usize) -> usize {
     let requested = requested.max(1);
     #[cfg(target_os = "linux")]
@@ -1706,7 +1707,7 @@ fn safe_isolated_worker_jobs(requested: usize) -> usize {
                         .and_then(|s| s.parse::<u64>().ok())
                 {
                     let mib = kb / 1024;
-                    let mem_cap = (mib / 1024).max(1) as usize;
+                    let mem_cap = (mib / 2048).max(1) as usize;
                     return requested.min(mem_cap);
                 }
             }

@@ -55,8 +55,9 @@ pub const BINARY_FORMAT_VERSION: u16 = 1;
 /// Guard bytes that text-mode transfers corrupt (matches `.qo` checkpoints).
 pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Schema version for `FunctionFragment` and `UnitFragmentManifest` payloads.
-/// Version 2 carries full Clang-typed per-function audit results from Stage 1.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 2;
+/// Version 3 uses symbol-scoped contract digests so unrelated contract edits
+/// reuse unchanged units while still preserving full Stage 1 Clang-typed parity.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 3;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -171,6 +172,9 @@ pub struct FunctionManifestEntry {
 pub struct UnitFragmentManifest {
     pub unit_identity: UnitIdentity,
     pub preprocessing_error: Option<String>,
+    /// SHA-256 of the contracts consulted by this unit's defined functions and
+    /// their direct callees when the manifest was extracted.
+    pub unit_contracts_digest: String,
     pub functions: Vec<FunctionManifestEntry>,
 }
 
@@ -412,14 +416,17 @@ impl BinaryFragmentStore {
     }
 
     /// Look up and fail-closed-verify an existing binary `.qc` manifest for
-    /// `(unit_label, raw_source_sha256, compile_task_sha256)`. Returns `None`
-    /// if absent or if the manifest or any referenced function `.qc` fails
-    /// digest/header verification.
+    /// `(unit_label, raw_source_sha256, compile_task_sha256)` whose
+    /// symbol-scoped contracts digest matches `contracts`. Returns `None` if
+    /// absent, if any contract consulted by this unit changed, or if the
+    /// manifest or any referenced function `.qc` fails digest/header
+    /// verification.
     pub fn find_reusable_manifest(
         &self,
         unit_label: &str,
         raw_source_sha256: &str,
         compile_task_sha256: &str,
+        contracts: &ResourceContracts,
     ) -> Option<(ObjectId, UnitFragmentManifest)> {
         if raw_source_sha256.is_empty() || compile_task_sha256.is_empty() {
             return None;
@@ -434,6 +441,12 @@ impl BinaryFragmentStore {
         if manifest.unit_identity.unit_label != unit_label
             || manifest.unit_identity.raw_source_sha256 != raw_source_sha256
             || manifest.unit_identity.compile_task_sha256 != compile_task_sha256
+        {
+            return None;
+        }
+        if manifest.preprocessing_error.is_none()
+            && manifest.unit_contracts_digest
+                != unit_contracts_digest(&manifest.functions, contracts)
         {
             return None;
         }
@@ -713,6 +726,7 @@ pub fn extract_prepared_unit(
             let manifest = UnitFragmentManifest {
                 unit_identity: identity,
                 preprocessing_error: Some(error.to_string()),
+                unit_contracts_digest: String::new(),
                 functions: Vec::new(),
             };
             let manifest_id = store.write_manifest(&manifest)?;
@@ -754,12 +768,55 @@ pub fn extract_source_unit(
     extract_source_with_identity(store, identity, source, None, contracts, &BTreeMap::new())
 }
 
-/// Stable SHA-256 of the contract set in force, used to verify that a Stage 1
-/// [`TypedFunctionAudit`] matches Stage 2/3's contracts before reusing it.
+/// Stable SHA-256 of the contract set in force, used when a caller needs a
+/// global contracts digest.
 pub fn contracts_digest(contracts: &ResourceContracts) -> String {
     serde_json::to_vec(contracts.functions())
         .map(|bytes| qcore_schemas::sha256_hex(&bytes))
         .unwrap_or_default()
+}
+
+/// Symbol-scoped SHA-256 over ONLY the contracts for `symbols`.
+fn symbols_contracts_digest(symbols: &BTreeSet<&str>, contracts: &ResourceContracts) -> String {
+    let slice: Vec<(&str, Option<&ResourceFunctionContract>)> = symbols
+        .iter()
+        .map(|&sym| (sym, contracts.functions().get(sym)))
+        .collect();
+    serde_json::to_vec(&slice)
+        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
+        .unwrap_or_default()
+}
+
+/// Symbol-scoped SHA-256 over ONLY the contracts for `function` and its
+/// `direct_callees`, used to validate Stage 1 [`TypedFunctionAudit`] reuse in
+/// Stage 3 without invalidating functions on unrelated contract edits.
+pub fn function_contracts_digest(
+    function: &str,
+    direct_callees: &[String],
+    contracts: &ResourceContracts,
+) -> String {
+    let mut symbols = BTreeSet::new();
+    symbols.insert(function);
+    for callee in direct_callees {
+        symbols.insert(callee.as_str());
+    }
+    symbols_contracts_digest(&symbols, contracts)
+}
+
+/// Symbol-scoped SHA-256 over ONLY the contracts consulted by a translation
+/// unit's defined functions and their direct callees.
+pub fn unit_contracts_digest(
+    functions: &[FunctionManifestEntry],
+    contracts: &ResourceContracts,
+) -> String {
+    let mut symbols = BTreeSet::new();
+    for entry in functions {
+        symbols.insert(entry.function.as_str());
+        for callee in &entry.direct_callees {
+            symbols.insert(callee.as_str());
+        }
+    }
+    symbols_contracts_digest(&symbols, contracts)
 }
 
 fn run_typed_unit_analysis(
@@ -867,8 +924,13 @@ fn extract_source_with_identity(
             .collect::<Vec<_>>();
 
         // When full Stage 1 Clang-typed analysis already produced a result for
-        // this function, skip redundant re-lowering via `build_function_cfg`.
-        let typed_audit = typed_results.get(&function).cloned();
+        // this function, stamp its symbol-scoped contract digest and skip
+        // redundant re-lowering via `build_function_cfg`.
+        let typed_audit = typed_results.get(&function).cloned().map(|mut audit| {
+            audit.contracts_digest =
+                function_contracts_digest(&function, &direct_callees, contracts);
+            audit
+        });
         let (cfg, cfg_refusal) = if typed_audit.is_some() {
             (None, None)
         } else {
@@ -904,9 +966,11 @@ fn extract_source_with_identity(
 
     let function_count = entries.len();
     let unit_label = unit_identity.unit_label.clone();
+    let unit_contracts_digest = unit_contracts_digest(&entries, contracts);
     let manifest = UnitFragmentManifest {
         unit_identity,
         preprocessing_error: None,
+        unit_contracts_digest,
         functions: entries,
     };
     let manifest_id = store.write_manifest(&manifest)?;
