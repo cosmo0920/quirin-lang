@@ -293,7 +293,7 @@ fn admit_phase(requested: usize, tasks: usize) -> usize {
 /// Release optional unit caches before asking the allocator to return free
 /// pages. Results and active Rc/Arc leases remain live and must stay valid.
 /// This is an allocation policy only: it cannot establish any audit result.
-fn scoped_work<R>(work: impl FnOnce() -> R) -> R {
+pub(crate) fn scoped_work<R>(work: impl FnOnce() -> R) -> R {
     struct ReclaimOnExit;
     impl Drop for ReclaimOnExit {
         fn drop(&mut self) {

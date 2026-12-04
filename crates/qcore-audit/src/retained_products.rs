@@ -22,6 +22,8 @@ use serde::{Serialize, de::DeserializeOwned};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 const MAX_BYTES: u64 = 1024 * 1024 * 1024;
+const MAGIC: [u8; 2] = *b"QS";
+const SCHEMA_VERSION: u32 = 1;
 
 /// Caller-held length and digest authenticate this process's own payload.
 /// No pathname or manifest read from disk establishes an expected identity.
@@ -33,7 +35,13 @@ pub(crate) struct Spool {
 
 impl Spool {
     pub(crate) fn write(value: &impl Serialize) -> Result<Self, String> {
-        let bytes = serde_json::to_vec(&(1u32, value)).map_err(|e| e.to_string())?;
+        let json_value = serde_json::to_value(value).map_err(|e| e.to_string())?;
+        let binary_value = crate::checkpoint::BinaryValue::from_json(&json_value)?;
+        let payload = postcard::to_stdvec(&(SCHEMA_VERSION, binary_value))
+            .map_err(|e| format!("retained report encode: {e}"))?;
+        let mut bytes = Vec::with_capacity(MAGIC.len() + payload.len());
+        bytes.extend_from_slice(&MAGIC);
+        bytes.extend_from_slice(&payload);
         if bytes.len() as u64 > MAX_BYTES {
             return Err("retained report exceeds the 1 GiB spool object limit".into());
         }
@@ -85,12 +93,20 @@ impl Spool {
         {
             return Err("retained report content mismatch".into());
         }
-        let (version, value): (u32, T) =
-            serde_json::from_slice(&bytes).map_err(|e| format!("retained report decode: {e}"))?;
-        if version != 1 {
+        if bytes.len() < MAGIC.len() || bytes[..MAGIC.len()] != MAGIC {
+            return Err("retained report binary header mismatch".into());
+        }
+        let ((version, binary_value), trailing): ((u32, crate::checkpoint::BinaryValue), &[u8]) =
+            postcard::take_from_bytes(&bytes[MAGIC.len()..])
+                .map_err(|e| format!("retained report decode: {e}"))?;
+        if !trailing.is_empty() {
+            return Err("retained report has trailing bytes".into());
+        }
+        if version != SCHEMA_VERSION {
             return Err("retained report schema mismatch".into());
         }
-        Ok(value)
+        let json_value = binary_value.to_json()?;
+        serde_json::from_value(json_value).map_err(|e| format!("retained report decode: {e}"))
     }
 }
 

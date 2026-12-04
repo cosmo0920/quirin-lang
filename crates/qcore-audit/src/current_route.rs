@@ -254,7 +254,7 @@ fn linked_monkey(
 
 /// Run the route; `Ok(true)` when any unit hit a gateway failure.
 pub fn run_current_route(route: &CurrentRoute<'_>) -> Result<bool, String> {
-    run_current_route_with_checkpoints(route, None)
+    run_current_route_with_options(route, None, None, false)
 }
 
 /// Card **W45-AUDIT-CHECKPOINTS**: run the route, or, with `checkpoints`,
@@ -266,6 +266,20 @@ pub fn run_current_route_with_checkpoints(
     route: &CurrentRoute<'_>,
     checkpoints: Option<&crate::checkpoint_run::CheckpointOptions>,
 ) -> Result<bool, String> {
+    run_current_route_with_options(route, checkpoints, None, false)
+}
+
+/// Run the configured current-revision route with optional `.qo` checkpoints
+/// or the binary `.qc` function-by-function linker (`function_linker_dir`).
+pub fn run_current_route_with_options(
+    route: &CurrentRoute<'_>,
+    checkpoints: Option<&crate::checkpoint_run::CheckpointOptions>,
+    function_linker_dir: Option<&Path>,
+    verbose: bool,
+) -> Result<bool, String> {
+    if checkpoints.is_some() && function_linker_dir.is_some() {
+        return Err("checkpoint mode and function-linker mode are exclusive; choose one".into());
+    }
     let stated_links = LinkMap::load_selected()?;
     // Card LINK-STANDING (rule 40): a supplied link-resolution artifact is
     // the run's resolution, derived instead of stated.
@@ -640,6 +654,17 @@ pub fn run_current_route_with_checkpoints(
             }
         },
     };
+    if let Some(fragments_dir) = function_linker_dir {
+        return run_function_linker_route(
+            route,
+            &audit,
+            &root,
+            &tasks,
+            cross_unit_links.as_ref(),
+            fragments_dir,
+            verbose,
+        );
+    }
     if let Some(options) = checkpoints {
         let unresolved = groups
             .iter()
@@ -1241,6 +1266,248 @@ pub(crate) fn retained_refutations<'a>(
         Default::default(),
         qcore_schemas::contract_refutation::union,
     )
+}
+
+/// Execute `quirin-audit current --function-linker DIR`:
+/// 1. Extract every selected TU one-by-one into compact `postcard` binary `.qc`
+///    function fragments and unit manifests, dropping Clang AST & TU buffers
+///    after each unit.
+/// 2. Link-audit one SCC at a time with bounded single-SCC residency and
+///    surgical caller-only relinking on refuted contracts.
+fn run_function_linker_route(
+    route: &CurrentRoute<'_>,
+    audit: &CurrentAudit,
+    root: &Path,
+    tasks: &[ConfiguredTask<'_>],
+    links: Option<&LinkMap>,
+    fragments_dir: &Path,
+    verbose: bool,
+) -> Result<bool, String> {
+    use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
+    use qcore_c_gateway::function_fragment::{
+        BinaryFragmentStore, UnitFragmentManifest, UnitIdentity, extract_prepared_unit,
+    };
+    use qcore_c_gateway::function_linker::{ExternalLinkPremise, link_audit};
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, CSourceInput, LegacyFunctionScope, prepare_translation_unit,
+    };
+    use std::time::Instant;
+
+    let started = Instant::now();
+    let store = BinaryFragmentStore::new(fragments_dir, MAX_OBJECT_BYTES)?;
+    let total_tasks = tasks.len();
+    if verbose {
+        eprintln!(
+            "[function-linker] starting extraction of {total_tasks} unit(s) into {}",
+            fragments_dir.display()
+        );
+    }
+
+    let mut manifests = Vec::with_capacity(total_tasks);
+    let mut total_functions = 0usize;
+    let mut total_bytes = 0u64;
+
+    for (index, task) in tasks.iter().enumerate() {
+        let unit_started = Instant::now();
+        let label = task_label(root, task);
+        match task.input {
+            TaskInput::Configured(entry) => {
+                let source = match fs::read_to_string(&entry.file) {
+                    Ok(text) => text,
+                    Err(error) => {
+                        let manifest = UnitFragmentManifest {
+                            unit_identity: UnitIdentity {
+                                unit_label: label.clone(),
+                                source_path: entry.file.to_string_lossy().into_owned(),
+                                raw_source_sha256: String::new(),
+                                preprocessed_sha256: None,
+                                compile_task_sha256: String::new(),
+                                dialect: "C11".into(),
+                            },
+                            preprocessing_error: Some(format!("{}: {error}", entry.file.display())),
+                            functions: Vec::new(),
+                        };
+                        let id = store.write_manifest(&manifest)?;
+                        manifests.push(store.read_manifest(&id)?);
+                        if verbose {
+                            eprintln!(
+                                "[function-linker] extract [{}/{}] {label}: read failed ({error})",
+                                index + 1,
+                                total_tasks
+                            );
+                        }
+                        continue;
+                    }
+                };
+                let opts = compiler_options(entry)?;
+                let spelled = entry.file.to_string_lossy().into_owned();
+                let task_digest = qcore_schemas::sha256_hex(
+                    format!(
+                        "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
+                        spelled,
+                        entry.directory.display(),
+                        opts.dialect,
+                        opts.include_paths,
+                        opts.definitions,
+                        opts.preprocessor_options,
+                    )
+                    .as_bytes(),
+                );
+                let unit = C11TranslationUnit {
+                    source: &source,
+                    include_paths: opts.include_paths,
+                    definitions: opts.definitions,
+                    preprocessor_options: opts.preprocessor_options,
+                    dialect: opts.dialect,
+                    input: CSourceInput::DeclaredFile {
+                        spelled,
+                        directory: entry.directory.clone(),
+                    },
+                    function_scope: LegacyFunctionScope::default(),
+                };
+                let receipt = crate::parallel::scoped_work(|| {
+                    let prepared = prepare_translation_unit(&unit);
+                    extract_prepared_unit(
+                        &store,
+                        prepared,
+                        label.clone(),
+                        task_digest,
+                        audit.contracts(),
+                    )
+                })?;
+                drop(source);
+                total_functions += receipt.function_count;
+                total_bytes = total_bytes.saturating_add(receipt.total_fragment_bytes);
+                if verbose {
+                    eprintln!(
+                        "[function-linker] extract [{}/{}] {label}: {} function(s), {} binary .qc byte(s) ({} ms)",
+                        index + 1,
+                        total_tasks,
+                        receipt.function_count,
+                        receipt.total_fragment_bytes,
+                        unit_started.elapsed().as_millis(),
+                    );
+                }
+                manifests.push(store.read_manifest(&receipt.manifest_id)?);
+            }
+            TaskInput::Absent(file) => {
+                let manifest = UnitFragmentManifest {
+                    unit_identity: UnitIdentity {
+                        unit_label: label.clone(),
+                        source_path: (*file).to_owned(),
+                        raw_source_sha256: String::new(),
+                        preprocessed_sha256: None,
+                        compile_task_sha256: String::new(),
+                        dialect: "C11".into(),
+                    },
+                    preprocessing_error: Some("absent from compile database".into()),
+                    functions: Vec::new(),
+                };
+                let id = store.write_manifest(&manifest)?;
+                manifests.push(store.read_manifest(&id)?);
+                if verbose {
+                    eprintln!(
+                        "[function-linker] extract [{}/{}] {label}: absent from compile database (Unknown)",
+                        index + 1,
+                        total_tasks
+                    );
+                }
+            }
+            TaskInput::NotLinked(file, reason) => {
+                let manifest = UnitFragmentManifest {
+                    unit_identity: UnitIdentity {
+                        unit_label: label.clone(),
+                        source_path: (*file).to_owned(),
+                        raw_source_sha256: String::new(),
+                        preprocessed_sha256: None,
+                        compile_task_sha256: String::new(),
+                        dialect: "C11".into(),
+                    },
+                    preprocessing_error: Some((*reason).to_owned()),
+                    functions: Vec::new(),
+                };
+                let id = store.write_manifest(&manifest)?;
+                manifests.push(store.read_manifest(&id)?);
+                if verbose {
+                    eprintln!(
+                        "[function-linker] extract [{}/{}] {label}: not linked ({reason})",
+                        index + 1,
+                        total_tasks
+                    );
+                }
+            }
+        }
+    }
+
+    if verbose {
+        eprintln!(
+            "[function-linker] extraction complete: {} unit(s), {total_functions} function(s), {total_bytes} binary .qc byte(s) in {} ms",
+            manifests.len(),
+            started.elapsed().as_millis(),
+        );
+    }
+
+    let premise = match links {
+        Some(map) => {
+            let mut homes = BTreeMap::new();
+            for symbol in map.requested() {
+                if let Some(home) = map.home_for(&symbol) {
+                    homes.insert(symbol, home.to_owned());
+                }
+            }
+            ExternalLinkPremise {
+                premise: map.premise.clone(),
+                homes,
+            }
+        }
+        None => ExternalLinkPremise::default(),
+    };
+
+    let link_started = Instant::now();
+    if verbose {
+        eprintln!(
+            "[function-linker] planning and auditing SCCs from {} binary manifest(s)...",
+            manifests.len()
+        );
+    }
+    let report = link_audit(&store, &manifests, audit.contracts(), &premise)?;
+    if verbose {
+        eprintln!(
+            "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
+            link_started.elapsed().as_millis(),
+            report.verdict,
+            report.stats.function_count,
+            report.stats.component_count,
+            report.stats.peak_loaded_fragments,
+            report.stats.total_fragment_loads,
+            report.stats.relinked_components,
+            report.stats.relinked_functions,
+            report.refuted_contracts.len(),
+        );
+    }
+
+    if let Some(report_path) = route.diagnostic_report {
+        if let Some(parent) = report_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        let mut bytes = serde_json::to_vec_pretty(&report).map_err(|error| error.to_string())?;
+        bytes.push(b'\n');
+        fs::write(report_path, bytes)
+            .map_err(|error| format!("{}: {error}", report_path.display()))?;
+    }
+
+    println!(
+        "function-linker: verdict={:?} units={} functions={} components={} peak_loaded_fragments={} relinked_functions={}",
+        report.verdict,
+        report.stats.unit_count,
+        report.stats.function_count,
+        report.stats.component_count,
+        report.stats.peak_loaded_fragments,
+        report.stats.relinked_functions,
+    );
+    Ok(false)
 }
 
 fn retained_bounds<'a>(

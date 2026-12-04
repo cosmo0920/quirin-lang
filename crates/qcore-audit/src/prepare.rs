@@ -72,11 +72,11 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--link [--build-jobs N]] [--run [--jobs N] [-- CURRENT-ARGUMENTS...]]
+[--link [--build-jobs N]] [--verbose] [--run [--jobs N] [--no-function-linker] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
-[--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--link [--build-jobs N]]
+[--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--link [--build-jobs N]] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
-[--clangxx PATH] [--cmake PATH] [--repository DIR]";
+[--clangxx PATH] [--cmake PATH] [--repository DIR] [--verbose]";
 
 /// Files Monkey's CMake configuration writes into its source directory.
 const GENERATED_SOURCE_FILES: [&str; 2] = ["include/monkey/mk_static_plugins.h", "monkey.service"];
@@ -147,6 +147,8 @@ struct Options {
     forwarded: Vec<String>,
     link: bool,
     build_jobs: Option<usize>,
+    verbose: bool,
+    no_function_linker: bool,
 }
 
 fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
@@ -176,6 +178,21 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
                 return Err("--link is given twice".into());
             }
             options.link = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--verbose" || flag == "-v" {
+            options.verbose = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--no-function-linker" {
+            if step != Step::All {
+                return Err(format!(
+                    "--no-function-linker applies to `prepare --run`\n{USAGE}"
+                ));
+            }
+            options.no_function_linker = true;
             index += 1;
             continue;
         }
@@ -242,6 +259,9 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     }
     if options.jobs.is_some() && !options.run {
         return Err("--jobs sets the chained audit's job count; it needs --run".into());
+    }
+    if options.no_function_linker && !options.run {
+        return Err("--no-function-linker controls the chained audit; it needs --run".into());
     }
     if step == Step::Monkey && options.fluent_bit.is_none() {
         return Err(format!(
@@ -954,6 +974,13 @@ fn prepare_all(
     } else {
         None
     };
+    let started = Instant::now();
+    if options.verbose {
+        eprintln!(
+            "[prepare] step 1/3: clang-build revision={pin} output={}",
+            output.display()
+        );
+    }
     let clang_build = prepare_clang_build(&ClangBuildRequest {
         repository,
         fluent_bit: &upstream,
@@ -964,17 +991,49 @@ fn prepare_all(
     if clang_build.pin != pin {
         return Err("the Fluent Bit revision moved during preparation".into());
     }
+    if options.verbose {
+        eprintln!(
+            "[prepare] step 1/3 complete ({} ms): database={}",
+            started.elapsed().as_millis(),
+            clang_build.database.display()
+        );
+    }
     println!("{}", clang_build.config_path.display());
     let monkey_output = clang_build.output.join("monkey");
+    let monkey_started = Instant::now();
+    if options.verbose {
+        eprintln!(
+            "[prepare] step 2/3: monkey inputs output={}",
+            monkey_output.display()
+        );
+    }
     let monkey = prepare_monkey(&MonkeyRequest {
         repository,
         fluent_bit: &clang_build.source,
         output: Some(&monkey_output),
         tools,
     })?;
+    if options.verbose {
+        eprintln!(
+            "[prepare] step 2/3 complete ({} ms): database={}",
+            monkey_started.elapsed().as_millis(),
+            monkey.database.display()
+        );
+    }
     println!("{}", monkey.database.display());
     let linked = if options.link {
+        let link_started = Instant::now();
+        if options.verbose {
+            eprintln!("[prepare] step 3/3: linking fluent-bit for link-resolution");
+        }
         let linked = link(&clang_build, repository, tools, options)?;
+        if options.verbose {
+            eprintln!(
+                "[prepare] step 3/3 complete ({} ms): artifact={}",
+                link_started.elapsed().as_millis(),
+                linked.artifact.display()
+            );
+        }
         println!("{}", linked.artifact.display());
         println!("{}", linked.candidate.display());
         Some(linked)
@@ -1005,7 +1064,29 @@ fn prepare_all(
     if let Some(jobs) = &options.jobs {
         current.extend(["--jobs".into(), jobs.clone()]);
     }
+    let forwarded_selects_mode = options
+        .forwarded
+        .iter()
+        .any(|arg| arg == "--checkpoint-dir" || arg == "--function-linker");
+    if !options.no_function_linker && !forwarded_selects_mode {
+        let fragments_dir = clang_build.output.join("function-fragments");
+        current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
+    }
+    if options.verbose
+        && !options
+            .forwarded
+            .iter()
+            .any(|arg| arg == "--verbose" || arg == "-v")
+    {
+        current.push("--verbose".into());
+    }
     current.extend(options.forwarded.iter().cloned());
+    if options.verbose && options.run {
+        eprintln!(
+            "[prepare] chaining into `quirin-audit {}`",
+            current.join(" ")
+        );
+    }
     let version = |program: &str| capture(program, &["--version"]);
     let sha = |path: &Path| digest(path);
     let record = json!({

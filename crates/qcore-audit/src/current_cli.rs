@@ -52,7 +52,7 @@ use serde_json::{Value, json};
 
 use crate::current_route::{
     CurrentRoute, historical_reference_revision, historical_reference_revision_of,
-    run_current_route_with_checkpoints,
+    run_current_route_with_options,
 };
 use crate::evidence::EvidenceMode;
 use crate::providers::{
@@ -66,7 +66,8 @@ pub const USAGE: &str = "usage: quirin-audit current [--config FILE] [--checkout
 [--profile-directory DIR] [--compile-database PATH] [--monkey-database PATH] [--monkey-linked] [--report PATH] \
 [--monkey-source-report PATH] [--binding-directory DIR] [--provider NAME[:MODULE]]... \
 [--load-path PATH] [--contract-manifest PATH] [--contracts-only] [--quirin-providers-only] \
-[--selection FILE] [--jobs N] [--memory-budget-mib N] [--checkpoint-dir DIR [--resume]]";
+[--selection FILE] [--jobs N] [--memory-budget-mib N] [--checkpoint-dir DIR [--resume]] \
+[--function-linker DIR] [--verbose]";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
@@ -125,6 +126,10 @@ struct CurrentConfig {
     checkpoint_dir: Option<PathBuf>,
     #[serde(default)]
     resume: Option<bool>,
+    /// Linker-like function-by-function audit mode backed by binary `.qc`
+    /// function fragments under this directory.
+    #[serde(default)]
+    function_linker_dir: Option<PathBuf>,
     /// Named only to be refused with a reason: this route admits no process
     /// package or source-contract evidence.
     #[serde(default)]
@@ -155,6 +160,8 @@ struct Settings {
     selection: Option<PathBuf>,
     checkpoint_dir: Option<PathBuf>,
     resume: Option<bool>,
+    function_linker_dir: Option<PathBuf>,
+    verbose: bool,
 }
 
 pub(crate) fn anchor(base: &Path, path: PathBuf) -> PathBuf {
@@ -207,6 +214,11 @@ fn parse_command_line(
             "--contract-manifest" => set_path(&mut settings.contract_manifest, flag, value)?,
             "--selection" => set_path(&mut settings.selection, flag, value)?,
             "--checkpoint-dir" => set_path(&mut settings.checkpoint_dir, flag, value)?,
+            "--function-linker" => set_path(&mut settings.function_linker_dir, flag, value)?,
+            "--verbose" | "-v" => {
+                settings.verbose = true;
+                takes_value = false;
+            }
             "--resume" => {
                 settings.resume = Some(true);
                 takes_value = false;
@@ -336,6 +348,8 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
             selection: anchor_all(config.selection),
             checkpoint_dir: anchor_all(config.checkpoint_dir),
             resume: config.resume,
+            function_linker_dir: anchor_all(config.function_linker_dir),
+            verbose: false,
         },
         bytes,
     ))
@@ -685,7 +699,17 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         (command_line.checkpoint_dir, configuration.checkpoint_dir),
         (command_line.resume, configuration.resume),
     )?;
-    let failures = run_current_route_with_checkpoints(
+    let function_linker_dir = one(
+        "function_linker_dir",
+        command_line.function_linker_dir,
+        configuration.function_linker_dir,
+    )?;
+    if checkpoints.is_some() && function_linker_dir.is_some() {
+        return Err(
+            "--checkpoint-dir and --function-linker are exclusive execution modes; give one".into(),
+        );
+    }
+    let failures = run_current_route_with_options(
         &CurrentRoute {
             checkout: &checkout,
             profile: &profile,
@@ -706,6 +730,8 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             plugin_checkers: crate::user_plugins::PluginCheckers::default(),
         },
         checkpoints.as_ref(),
+        function_linker_dir.as_deref(),
+        command_line.verbose,
     )?;
     if let Some(report) = &report {
         let digest = |path: &Option<PathBuf>| -> Result<Value, String> {
@@ -773,6 +799,11 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             invocation["checkpoints"] = json!({
                 "directory": options.directory, "resume": options.resume,
                 "run_record": options.directory.join(crate::checkpoint_run::RUN_RECORD),
+            });
+        }
+        if let Some(directory) = &function_linker_dir {
+            invocation["function_linker"] = json!({
+                "directory": directory,
             });
         }
         crate::current_route::write_invocation(report, &invocation)?;

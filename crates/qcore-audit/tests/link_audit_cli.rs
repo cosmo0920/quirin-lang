@@ -61,6 +61,7 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
     let extract = Command::new(bin)
         .args([
             "extract",
+            "--verbose",
             "--out-dir",
             fragments_dir.to_str().unwrap(),
             unit_a.to_str().unwrap(),
@@ -72,6 +73,11 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
         extract.status.success(),
         "extract failed: {}",
         String::from_utf8_lossy(&extract.stderr)
+    );
+    let extract_stderr = String::from_utf8_lossy(&extract.stderr);
+    assert!(
+        extract_stderr.contains("[extract]"),
+        "expected verbose extract log on stderr, got: {extract_stderr}"
     );
 
     // Every emitted `.qc` manifest and function object must use the binary QC header.
@@ -97,6 +103,7 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
     let link = Command::new(bin)
         .args([
             "link-audit",
+            "--verbose",
             "--fragments-dir",
             fragments_dir.to_str().unwrap(),
             "--report",
@@ -109,6 +116,11 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
         "link-audit failed: stdout={} stderr={}",
         String::from_utf8_lossy(&link.stdout),
         String::from_utf8_lossy(&link.stderr)
+    );
+    let link_stderr = String::from_utf8_lossy(&link.stderr);
+    assert!(
+        link_stderr.contains("[link-audit] audited 3 function(s)"),
+        "expected verbose link-audit log on stderr, got: {link_stderr}"
     );
 
     let report: LinkAuditReport = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();

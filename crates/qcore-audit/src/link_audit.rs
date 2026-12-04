@@ -44,9 +44,8 @@ use qcore_schemas::verdict::Verdict;
 
 use crate::compile_db::{compile_entries, compiler_options};
 
-pub const EXTRACT_USAGE: &str =
-    "quirin-audit extract --out-dir DIR [--compile-db PATH] [--contracts MANIFEST] [FILE.c...]";
-pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH]";
+pub const EXTRACT_USAGE: &str = "quirin-audit extract --out-dir DIR [--compile-db PATH] [--contracts MANIFEST] [--verbose] [FILE.c...]";
+pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH] [--verbose]";
 
 pub fn main_extract(args: Vec<String>) -> ExitCode {
     match run_extract(&args) {
@@ -78,6 +77,7 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
     let mut out_dir: Option<PathBuf> = None;
     let mut compile_db: Option<PathBuf> = None;
     let mut contracts_path: Option<PathBuf> = None;
+    let mut verbose = false;
     let mut files: Vec<PathBuf> = Vec::new();
 
     let mut i = 0;
@@ -100,6 +100,9 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
                 contracts_path = Some(PathBuf::from(
                     args.get(i).ok_or("--contracts requires a path")?,
                 ));
+            }
+            "--verbose" | "-v" => {
+                verbose = true;
             }
             flag if flag.starts_with('-') => {
                 return Err(format!("unknown option `{flag}`\nusage: {EXTRACT_USAGE}"));
@@ -158,8 +161,15 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
             };
             let prepared = prepare_translation_unit(&unit);
             // Consumes `prepared` and drops Clang AST/preprocessed source immediately.
-            let receipt =
-                extract_prepared_unit(&store, prepared, spelled, task_digest, &contracts)?;
+            let receipt = crate::parallel::scoped_work(|| {
+                extract_prepared_unit(&store, prepared, spelled.clone(), task_digest, &contracts)
+            })?;
+            if verbose {
+                eprintln!(
+                    "[extract] {spelled}: {} function(s), {} binary .qc byte(s)",
+                    receipt.function_count, receipt.total_fragment_bytes
+                );
+            }
             total_units += 1;
             total_functions += receipt.function_count;
             total_bytes = total_bytes.saturating_add(receipt.total_fragment_bytes);
@@ -173,11 +183,17 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
         let receipt = extract_source_unit(
             &store,
             label.clone(),
-            label,
+            label.clone(),
             &source,
             CCompilerDialect::C11,
             &contracts,
         )?;
+        if verbose {
+            eprintln!(
+                "[extract] {label}: {} function(s), {} binary .qc byte(s)",
+                receipt.function_count, receipt.total_fragment_bytes
+            );
+        }
         total_units += 1;
         total_functions += receipt.function_count;
         total_bytes = total_bytes.saturating_add(receipt.total_fragment_bytes);
@@ -196,6 +212,7 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
     let mut contracts_path: Option<PathBuf> = None;
     let mut link_map_path: Option<PathBuf> = None;
     let mut report_path: Option<PathBuf> = None;
+    let mut verbose = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -224,6 +241,9 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
                     args.get(i).ok_or("--report requires a path")?,
                 ));
             }
+            "--verbose" | "-v" => {
+                verbose = true;
+            }
             other => {
                 return Err(format!(
                     "unknown argument `{other}`\nusage: {LINK_AUDIT_USAGE}"
@@ -251,7 +271,26 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
 
     let contracts = load_contracts(contracts_path.as_deref())?;
     let premise = load_link_premise(link_map_path.as_deref())?;
+    if verbose {
+        eprintln!(
+            "[link-audit] loaded {} binary manifest(s) from {}",
+            manifests.len(),
+            fragments_dir.display()
+        );
+    }
     let report = link_audit(&store, &manifests, &contracts, &premise)?;
+    if verbose {
+        eprintln!(
+            "[link-audit] audited {} function(s) across {} SCC(s) (peak_loaded_fragments={}, total_loads={}, relinked_components={}, relinked_functions={}, refuted={})",
+            report.stats.function_count,
+            report.stats.component_count,
+            report.stats.peak_loaded_fragments,
+            report.stats.total_fragment_loads,
+            report.stats.relinked_components,
+            report.stats.relinked_functions,
+            report.refuted_contracts.len(),
+        );
+    }
 
     if let Some(path) = report_path {
         if let Some(parent) = path.parent()
