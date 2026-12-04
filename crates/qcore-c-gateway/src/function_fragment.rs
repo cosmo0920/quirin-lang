@@ -61,6 +61,8 @@ const PRELUDE_LEN: usize = 13;
 pub enum BinaryObjectKind {
     FunctionFragment = 1,
     UnitManifest = 2,
+    UnitIndex = 3,
+    ComponentVerdict = 4,
 }
 
 impl BinaryObjectKind {
@@ -68,6 +70,8 @@ impl BinaryObjectKind {
         match byte {
             1 => Ok(Self::FunctionFragment),
             2 => Ok(Self::UnitManifest),
+            3 => Ok(Self::UnitIndex),
+            4 => Ok(Self::ComponentVerdict),
             other => Err(format!("unsupported binary .qc object kind: {other}")),
         }
     }
@@ -345,14 +349,91 @@ impl BinaryFragmentStore {
         })
     }
 
-    /// Encode and atomically publish a [`UnitFragmentManifest`] as a binary `.qc`.
+    /// Encode and atomically publish a [`UnitFragmentManifest`] as a binary `.qc`,
+    /// and update the incremental unit index for fast reuse on matching inputs.
     pub fn write_manifest(&self, manifest: &UnitFragmentManifest) -> Result<ObjectId, String> {
         let bytes = self.encode_frame(BinaryObjectKind::UnitManifest, manifest)?;
         let id = ObjectId::try_from(qcore_schemas::sha256_hex(&bytes))?;
         let directory = self.root.join("manifests");
         fs::create_dir_all(&directory).map_err(io_error)?;
         self.publish(&directory.join(format!("{}.qc", id.as_str())), &bytes)?;
+        // Record incremental reuse index `(unit_label, raw_source_sha256, compile_task_sha256) -> manifest_id`.
+        if !manifest.unit_identity.raw_source_sha256.is_empty()
+            && !manifest.unit_identity.compile_task_sha256.is_empty()
+        {
+            let index_dir = self.root.join("unit-index");
+            fs::create_dir_all(&index_dir).map_err(io_error)?;
+            let key = unit_index_key(
+                &manifest.unit_identity.unit_label,
+                &manifest.unit_identity.raw_source_sha256,
+                &manifest.unit_identity.compile_task_sha256,
+            );
+            let index_bytes = self.encode_frame(BinaryObjectKind::UnitIndex, &id)?;
+            let index_path = index_dir.join(format!("{key}.qc"));
+            let _ = self.publish_overwrite(&index_path, &index_bytes);
+        }
         Ok(id)
+    }
+
+    /// Look up and fail-closed-verify an existing binary `.qc` manifest for
+    /// `(unit_label, raw_source_sha256, compile_task_sha256)`. Returns `None`
+    /// if absent or if the manifest or any referenced function `.qc` fails
+    /// digest/header verification.
+    pub fn find_reusable_manifest(
+        &self,
+        unit_label: &str,
+        raw_source_sha256: &str,
+        compile_task_sha256: &str,
+    ) -> Option<(ObjectId, UnitFragmentManifest)> {
+        if raw_source_sha256.is_empty() || compile_task_sha256.is_empty() {
+            return None;
+        }
+        let key = unit_index_key(unit_label, raw_source_sha256, compile_task_sha256);
+        let index_path = self.root.join("unit-index").join(format!("{key}.qc"));
+        let index_bytes = fs::read(&index_path).ok()?;
+        let manifest_id: ObjectId = self
+            .decode_frame(&index_bytes, BinaryObjectKind::UnitIndex)
+            .ok()?;
+        let manifest = self.read_manifest(&manifest_id).ok()?;
+        if manifest.unit_identity.unit_label != unit_label
+            || manifest.unit_identity.raw_source_sha256 != raw_source_sha256
+            || manifest.unit_identity.compile_task_sha256 != compile_task_sha256
+        {
+            return None;
+        }
+        // Fail-closed: verify every referenced function `.qc` fragment exists
+        // and matches its SHA-256 digest before admitting reuse.
+        for entry in &manifest.functions {
+            self.read_checked_bytes(&self.object_path(&entry.fragment_id), &entry.fragment_id)
+                .ok()?;
+        }
+        Some((manifest_id, manifest))
+    }
+
+    /// Write a cached binary `.qc` component verdict keyed by `cache_key` (SHA-256).
+    pub fn write_component_cache<T: Serialize>(
+        &self,
+        cache_key: &str,
+        value: &T,
+    ) -> Result<(), String> {
+        let json_value =
+            serde_json::to_value(value).map_err(|e| format!("binary .qc cache encode: {e}"))?;
+        let binary_value = BinaryValue::from_json(json_value)?;
+        let bytes = self.encode_frame(BinaryObjectKind::ComponentVerdict, &binary_value)?;
+        let dir = self.root.join("verdicts");
+        fs::create_dir_all(&dir).map_err(io_error)?;
+        self.publish_overwrite(&dir.join(format!("{cache_key}.qc")), &bytes)
+    }
+
+    /// Read and validate a cached binary `.qc` component verdict by `cache_key`.
+    pub fn read_component_cache<T: DeserializeOwned>(&self, cache_key: &str) -> Option<T> {
+        let path = self.root.join("verdicts").join(format!("{cache_key}.qc"));
+        let bytes = fs::read(&path).ok()?;
+        let binary_value: BinaryValue = self
+            .decode_frame(&bytes, BinaryObjectKind::ComponentVerdict)
+            .ok()?;
+        let json_value = binary_value.into_json().ok()?;
+        serde_json::from_value(json_value).ok()
     }
 
     /// Read and validate a [`UnitFragmentManifest`] from disk.
@@ -509,6 +590,37 @@ impl BinaryFragmentStore {
             Err(error) => Err(io_error(error)),
         }
     }
+
+    fn publish_overwrite(&self, destination: &Path, bytes: &[u8]) -> Result<(), String> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let temporary = destination.with_extension(format!(
+            "tmp-idx-{}-{}.qc",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
+        ));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+            .map_err(io_error)?;
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = fs::remove_file(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(temporary.clone());
+        file.write_all(bytes).map_err(io_error)?;
+        file.sync_all().map_err(io_error)?;
+        drop(file);
+        fs::rename(&temporary, destination).map_err(io_error)
+    }
+}
+
+fn unit_index_key(unit_label: &str, raw_source_sha256: &str, compile_task_sha256: &str) -> String {
+    qcore_schemas::sha256_hex(
+        format!("{unit_label}\0{raw_source_sha256}\0{compile_task_sha256}").as_bytes(),
+    )
 }
 
 fn io_error(error: std::io::Error) -> String {

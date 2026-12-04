@@ -293,13 +293,20 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
     }
 
     if let Some(path) = report_path {
+        use std::io::{BufWriter, Write};
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
         {
             fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
-        let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
-        fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))?;
+        let file = fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut writer = BufWriter::new(file);
+        serde_json::to_writer_pretty(&mut writer, &report)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        writer
+            .write_all(b"\n")
+            .and_then(|()| writer.flush())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
     }
 
     println!(

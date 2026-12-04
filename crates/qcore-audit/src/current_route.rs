@@ -513,40 +513,44 @@ pub fn run_current_route_with_options(
     // unit decides a member invocation over the run's set, as the pinned
     // route does. A selection chooses the units analysed, not the program:
     // the pre-pass reads the whole database.
-    let mut prepass_entries = entries.clone();
-    if let Some((_, monkey_entries, _)) = &monkey {
-        prepass_entries.extend(monkey_entries.iter().cloned());
-    }
-    let scope = crate::member_prepass::load_scope(profile.directory())?;
-    // Card OUTER-CONTRACT (rule 31): what each loader's binders reach.
-    crate::outer_selection::compute_reach(&prepass_entries)?;
-    let prepass_phase = crate::route_progress::Phase::begin(
-        "member facts pre-pass",
-        prepass_entries.len(),
-        route.jobs,
-    );
-    let prepass = crate::member_prepass::run(
-        &prepass_entries,
-        audit.contracts(),
-        &scope,
-        Some(&root),
-        route.jobs,
-    );
-    prepass_phase.end(if prepass.is_some() { "read" } else { "not run" });
-    if let Some(prepass) = prepass {
-        // The line joins the preamble a checkpoint composer prints.
-        preamble.push(crate::member_prepass::announce(
-            &prepass,
+    // In `--function-linker` mode we skip this whole-database prepass to avoid
+    // preprocessing every TU twice and spiking RAM on 8 GiB hosts.
+    if function_linker_dir.is_none() {
+        let mut prepass_entries = entries.clone();
+        if let Some((_, monkey_entries, _)) = &monkey {
+            prepass_entries.extend(monkey_entries.iter().cloned());
+        }
+        let scope = crate::member_prepass::load_scope(profile.directory())?;
+        // Card OUTER-CONTRACT (rule 31): what each loader's binders reach.
+        crate::outer_selection::compute_reach(&prepass_entries)?;
+        let prepass_phase = crate::route_progress::Phase::begin(
+            "member facts pre-pass",
+            prepass_entries.len(),
+            route.jobs,
+        );
+        let prepass = crate::member_prepass::run(
+            &prepass_entries,
             audit.contracts(),
-        )?);
-        audit.set_member_prepass(prepass);
+            &scope,
+            Some(&root),
+            route.jobs,
+        );
+        prepass_phase.end(if prepass.is_some() { "read" } else { "not run" });
+        if let Some(prepass) = prepass {
+            // The line joins the preamble a checkpoint composer prints.
+            preamble.push(crate::member_prepass::announce(
+                &prepass,
+                audit.contracts(),
+            )?);
+            audit.set_member_prepass(prepass);
+        }
+        if let Some(sync_prepass) =
+            crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts())
+        {
+            audit.set_sync_prepass(sync_prepass);
+        }
+        drop(prepass_entries);
     }
-    if let Some(sync_prepass) =
-        crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts())
-    {
-        audit.set_sync_prepass(sync_prepass);
-    }
-    drop(prepass_entries);
     // Card W44-AUDIT-PARALLEL-UNITS: every selected configuration is one task,
     // in exactly the order the sequential loops visited them. Tasks may be
     // analysed concurrently; their console lines, report rows and tallies are
@@ -1306,6 +1310,7 @@ fn run_function_linker_route(
     let mut manifests = Vec::with_capacity(total_tasks);
     let mut total_functions = 0usize;
     let mut total_bytes = 0u64;
+    let mut reused_units = 0usize;
 
     for (index, task) in tasks.iter().enumerate() {
         let unit_started = Instant::now();
@@ -1341,6 +1346,7 @@ fn run_function_linker_route(
                 };
                 let opts = compiler_options(entry)?;
                 let spelled = entry.file.to_string_lossy().into_owned();
+                let raw_sha256 = qcore_schemas::sha256_hex(source.as_bytes());
                 let task_digest = qcore_schemas::sha256_hex(
                     format!(
                         "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
@@ -1353,6 +1359,24 @@ fn run_function_linker_route(
                     )
                     .as_bytes(),
                 );
+                if let Some((_manifest_id, manifest)) =
+                    store.find_reusable_manifest(&label, &raw_sha256, &task_digest)
+                {
+                    drop(source);
+                    reused_units += 1;
+                    total_functions += manifest.functions.len();
+                    if verbose {
+                        eprintln!(
+                            "[function-linker] extract [{}/{}] {label}: reused binary .qc manifest ({} function(s), {} ms)",
+                            index + 1,
+                            total_tasks,
+                            manifest.functions.len(),
+                            unit_started.elapsed().as_millis(),
+                        );
+                    }
+                    manifests.push(manifest);
+                    continue;
+                }
                 let unit = C11TranslationUnit {
                     source: &source,
                     include_paths: opts.include_paths,
@@ -1441,7 +1465,7 @@ fn run_function_linker_route(
 
     if verbose {
         eprintln!(
-            "[function-linker] extraction complete: {} unit(s), {total_functions} function(s), {total_bytes} binary .qc byte(s) in {} ms",
+            "[function-linker] extraction complete: {} unit(s) ({reused_units} reused), {total_functions} function(s), {total_bytes} binary .qc byte(s) in {} ms",
             manifests.len(),
             started.elapsed().as_millis(),
         );
@@ -1473,11 +1497,12 @@ fn run_function_linker_route(
     let report = link_audit(&store, &manifests, audit.contracts(), &premise)?;
     if verbose {
         eprintln!(
-            "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
+            "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} cached_components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
             link_started.elapsed().as_millis(),
             report.verdict,
             report.stats.function_count,
             report.stats.component_count,
+            report.stats.cached_components,
             report.stats.peak_loaded_fragments,
             report.stats.total_fragment_loads,
             report.stats.relinked_components,
@@ -1487,23 +1512,53 @@ fn run_function_linker_route(
     }
 
     if let Some(report_path) = route.diagnostic_report {
+        use std::io::{BufWriter, Write};
         if let Some(parent) = report_path.parent()
             && !parent.as_os_str().is_empty()
         {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
-        let mut bytes = serde_json::to_vec_pretty(&report).map_err(|error| error.to_string())?;
-        bytes.push(b'\n');
-        fs::write(report_path, bytes)
+        // Stream report directly to disk without materializing a full JSON buffer in RAM.
+        let file = fs::File::create(report_path)
             .map_err(|error| format!("{}: {error}", report_path.display()))?;
+        let mut writer = BufWriter::new(file);
+        serde_json::to_writer_pretty(&mut writer, &report)
+            .map_err(|error| format!("{}: {error}", report_path.display()))?;
+        writer
+            .write_all(b"\n")
+            .and_then(|()| writer.flush())
+            .map_err(|error| format!("{}: {error}", report_path.display()))?;
+
+        // Emit `.contracts.json` sidecar for parity with the legacy current route.
+        let contracts_sidecar = report_path.with_extension("contracts.json");
+        let sidecar_value = serde_json::json!({
+            "schema_version": 1,
+            "mode": "function-linker",
+            "contracts_manifest_sha256": qcore_schemas::sha256_hex(route.contracts.manifest_text().as_bytes()),
+            "provider_selection": route.contracts.provider_record(),
+            "refuted_contracts": &report.refuted_contracts,
+            "reused_manifests": reused_units,
+            "stats": &report.stats,
+            "symbol_dependencies": &report.symbol_dependencies,
+        });
+        let sidecar_file = fs::File::create(&contracts_sidecar)
+            .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
+        let mut sidecar_writer = BufWriter::new(sidecar_file);
+        serde_json::to_writer_pretty(&mut sidecar_writer, &sidecar_value)
+            .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
+        sidecar_writer
+            .write_all(b"\n")
+            .and_then(|()| sidecar_writer.flush())
+            .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
     }
 
     println!(
-        "function-linker: verdict={:?} units={} functions={} components={} peak_loaded_fragments={} relinked_functions={}",
+        "function-linker: verdict={:?} units={} ({reused_units} reused) functions={} components={} ({} cached) peak_loaded_fragments={} relinked_functions={}",
         report.verdict,
         report.stats.unit_count,
         report.stats.function_count,
         report.stats.component_count,
+        report.stats.cached_components,
         report.stats.peak_loaded_fragments,
         report.stats.relinked_functions,
     );

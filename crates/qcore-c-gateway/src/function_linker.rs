@@ -278,6 +278,11 @@ pub struct LinkAuditStats {
     pub relinked_components: usize,
     /// Number of individual functions re-audited due to surgical relinking.
     pub relinked_functions: usize,
+    /// Number of SCC components reused from binary `.qc` symbol-level verdict cache
+    /// (without loading function bodies or running the analyzer).
+    pub cached_components: usize,
+    /// Number of individual functions reused from the binary `.qc` verdict cache.
+    pub cached_functions: usize,
 }
 
 /// Complete output of a linker-like function-by-function audit.
@@ -288,6 +293,9 @@ pub struct LinkAuditReport {
     pub units: Vec<LinkedUnitSummary>,
     pub functions: BTreeMap<String, LinkedFunctionVerdict>,
     pub refuted_contracts: Vec<String>,
+    /// Per-function consulted symbol set (own name + direct callees) used for
+    /// symbol-level restricted contract invalidation.
+    pub symbol_dependencies: BTreeMap<String, Vec<String>>,
 }
 
 /// Execute the SCC-ordered function-by-function linker audit over binary `.qc`
@@ -429,13 +437,34 @@ pub fn link_audit(
         });
     }
 
+    let symbol_dependencies = link_plan
+        .functions
+        .iter()
+        .map(|(qname, planned)| {
+            let mut deps = BTreeSet::new();
+            deps.insert(planned.function.clone());
+            for callee in &planned.direct_callees {
+                deps.insert(callee.clone());
+            }
+            (qname.clone(), deps.into_iter().collect())
+        })
+        .collect();
+
     Ok(LinkAuditReport {
         verdict: overall,
         stats,
         units,
         functions: results,
         refuted_contracts: refutation_table.keys().cloned().collect(),
+        symbol_dependencies,
     })
+}
+
+#[derive(Serialize, Deserialize)]
+struct CachedComponentVerdict {
+    verdicts: Vec<(String, LinkedFunctionVerdict)>,
+    validated_summaries: Vec<(String, ResourceFunctionContract)>,
+    refutations: Vec<(String, Vec<ContractRefutation>)>,
 }
 
 struct ComponentAuditOutcome {
@@ -458,8 +487,9 @@ fn audit_single_component(
     let component = &link_plan.audit_plan().components()[comp_idx];
     let members = component.members();
 
-    // Load ONLY this SCC's binary `.qc` fragments from disk.
-    let mut loaded: Vec<(&PlannedFunction, FunctionFragment)> = Vec::with_capacity(members.len());
+    // Resolve planned metadata and direct callee imports before touching disk.
+    let mut planned_members = Vec::with_capacity(members.len());
+    let mut consulted_symbols = BTreeSet::new();
     for &member in members {
         let qname = link_plan
             .audit_plan()
@@ -469,6 +499,57 @@ fn audit_single_component(
             .functions
             .get(qname)
             .ok_or_else(|| format!("link plan missing metadata for {qname}"))?;
+        consulted_symbols.insert(planned.function.clone());
+        for callee in &planned.direct_callees {
+            consulted_symbols.insert(callee.clone());
+        }
+        planned_members.push(planned);
+    }
+
+    let mut callee_imports = BTreeMap::new();
+    for &member in members {
+        if let Some(callees) = link_plan.audit_plan().callees(member) {
+            for &callee in callees {
+                if let Some(callee_qname) = link_plan.audit_plan().name(callee)
+                    && let Some(summary) = inferred_summaries.get(callee_qname)
+                    && let Some(planned_callee) = link_plan.functions.get(callee_qname)
+                    && !base_contracts
+                        .functions()
+                        .contains_key(&planned_callee.function)
+                {
+                    callee_imports.insert(planned_callee.function.clone(), summary.clone());
+                }
+            }
+        }
+    }
+
+    // Compute symbol-level restricted cache key over ONLY the symbols this SCC
+    // defines or directly calls: an unrelated contract edit leaves this key
+    // unchanged and reuses the binary `.qc` component verdict without loading
+    // function bodies.
+    let cache_key = component_cache_key(
+        &planned_members,
+        &consulted_symbols,
+        base_contracts,
+        refutation_table,
+        &callee_imports,
+    )?;
+    if let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&cache_key) {
+        for (qname, verdict) in cached.verdicts {
+            results.insert(qname, verdict);
+        }
+        stats.cached_components += 1;
+        stats.cached_functions += planned_members.len();
+        return Ok(ComponentAuditOutcome {
+            validated_summaries: cached.validated_summaries,
+            refutations: cached.refutations,
+        });
+    }
+
+    // Load ONLY this SCC's binary `.qc` fragments from disk.
+    let mut loaded: Vec<(&PlannedFunction, FunctionFragment)> =
+        Vec::with_capacity(planned_members.len());
+    for planned in planned_members {
         let fragment = store.read_function(&planned.fragment_id)?;
         // Fail-closed identity verification: fragment must match its manifest entry.
         if fragment.function != planned.function || fragment.unit_identity != planned.unit_identity
@@ -489,22 +570,6 @@ fn audit_single_component(
     // direct callees only.
     let mut local_contracts = base_contracts.clone();
     local_contracts.set_refuted_by_body(refutation_table);
-    let mut callee_imports = BTreeMap::new();
-    for &member in members {
-        if let Some(callees) = link_plan.audit_plan().callees(member) {
-            for &callee in callees {
-                if let Some(callee_qname) = link_plan.audit_plan().name(callee)
-                    && let Some(summary) = inferred_summaries.get(callee_qname)
-                    && let Some(planned_callee) = link_plan.functions.get(callee_qname)
-                    && !local_contracts
-                        .functions()
-                        .contains_key(&planned_callee.function)
-                {
-                    callee_imports.insert(planned_callee.function.clone(), summary.clone());
-                }
-            }
-        }
-    }
     if !callee_imports.is_empty() {
         local_contracts.set_inferred_imports(callee_imports);
     }
@@ -628,6 +693,24 @@ fn audit_single_component(
         }
     }
 
+    // Persist compact binary `.qc` component verdict for symbol-level reuse.
+    let component_verdicts = loaded
+        .iter()
+        .filter_map(|(planned, _)| {
+            results
+                .get(&planned.qualified_name)
+                .map(|v| (planned.qualified_name.clone(), v.clone()))
+        })
+        .collect();
+    let _ = store.write_component_cache(
+        &cache_key,
+        &CachedComponentVerdict {
+            verdicts: component_verdicts,
+            validated_summaries: validated_summaries.clone(),
+            refutations: refutations.clone(),
+        },
+    );
+
     // Explicitly drop loaded `.qc` fragments and temporary SCC source before
     // returning so peak memory stays bounded to one SCC at a time.
     drop(scc_source);
@@ -637,6 +720,33 @@ fn audit_single_component(
         validated_summaries,
         refutations,
     })
+}
+
+fn component_cache_key(
+    planned_members: &[&PlannedFunction],
+    consulted_symbols: &BTreeSet<String>,
+    base_contracts: &ResourceContracts,
+    refutation_table: &RefutationTable,
+    callee_imports: &BTreeMap<String, ResourceFunctionContract>,
+) -> Result<String, String> {
+    let member_ids: Vec<(&str, &str)> = planned_members
+        .iter()
+        .map(|p| (p.qualified_name.as_str(), p.fragment_id.as_str()))
+        .collect();
+    let symbol_slice: Vec<_> = consulted_symbols
+        .iter()
+        .map(|sym| {
+            (
+                sym.as_str(),
+                base_contracts.functions().get(sym),
+                refutation_table.get(sym),
+                callee_imports.get(sym),
+            )
+        })
+        .collect();
+    let encoded = serde_json::to_vec(&(1u32, member_ids, symbol_slice))
+        .map_err(|e| format!("component cache key encode: {e}"))?;
+    Ok(qcore_schemas::sha256_hex(&encoded))
 }
 
 fn qualify(unit_label: &str, function: &str) -> String {

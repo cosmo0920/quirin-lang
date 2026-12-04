@@ -389,3 +389,120 @@ void totally_unrelated(void) {
         Verdict::Safe
     );
 }
+
+#[test]
+fn incremental_manifest_reuse_and_symbol_level_scc_verdict_caching() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+
+    let alloc_unit = r#"
+void alloc_user(void) {
+    void *p = malloc(16);
+    if (!p) {
+        return;
+    }
+    free(p);
+}
+"#;
+    let pure_unit = r#"
+int pure_add(int a, int b) {
+    return a + b;
+}
+"#;
+
+    let r1 = extract_source_unit(
+        &store,
+        "alloc.c",
+        "alloc.c",
+        alloc_unit,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let r2 = extract_source_unit(
+        &store,
+        "pure.c",
+        "pure.c",
+        pure_unit,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let m1 = store.read_manifest(&r1.manifest_id).unwrap();
+    let m2 = store.read_manifest(&r2.manifest_id).unwrap();
+
+    // 1. Incremental manifest reuse succeeds when intact.
+    let reused = store.find_reusable_manifest(
+        "alloc.c",
+        &m1.unit_identity.raw_source_sha256,
+        &m1.unit_identity.compile_task_sha256,
+    );
+    assert!(reused.is_some());
+
+    // 2. First link-audit populates the binary `.qc` component verdict cache.
+    let first = link_audit(
+        &store,
+        &[m1.clone(), m2.clone()],
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(first.verdict, Verdict::Safe);
+    assert_eq!(first.stats.cached_components, 0);
+    assert_eq!(first.stats.total_fragment_loads, 2);
+
+    // 3. Adding an UNRELATED contract reuses 100% of SCCs without loading any `.qc` bodies!
+    let mut unrelated_contracts = contracts.clone();
+    unrelated_contracts.insert_contract(
+        "never_called_anywhere",
+        ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            ..ResourceFunctionContract::default()
+        },
+    );
+    let second = link_audit(
+        &store,
+        &[m1.clone(), m2.clone()],
+        &unrelated_contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(second.verdict, Verdict::Safe);
+    assert_eq!(second.stats.cached_components, 2);
+    assert_eq!(second.stats.cached_functions, 2);
+    assert_eq!(second.stats.total_fragment_loads, 0);
+
+    // 4. Changing `malloc` invalidates ONLY `alloc_user`, while `pure_add` stays cached!
+    let mut changed_malloc = contracts.clone();
+    changed_malloc.insert_contract(
+        "malloc",
+        ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::None,
+            ..ResourceFunctionContract::default()
+        },
+    );
+    let third = link_audit(
+        &store,
+        &[m1.clone(), m2.clone()],
+        &changed_malloc,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(third.stats.cached_components, 1);
+    assert_eq!(third.stats.total_fragment_loads, 1);
+
+    // 5. Corrupting a referenced function `.qc` causes `find_reusable_manifest` to fail closed.
+    let frag_path = store.object_path(&m1.functions[0].fragment_id);
+    fs::write(&frag_path, b"corrupted").unwrap();
+    assert!(
+        store
+            .find_reusable_manifest(
+                "alloc.c",
+                &m1.unit_identity.raw_source_sha256,
+                &m1.unit_identity.compile_task_sha256,
+            )
+            .is_none()
+    );
+}
