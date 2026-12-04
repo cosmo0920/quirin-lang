@@ -1,0 +1,83 @@
+flb_mp_chunk_cobj_count_log_records 9/2
+src/flb_processor.c:1796:            records = flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+src/flb_processor.c:2004:        records = flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+src/flb_processor.c:2032:            records = flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+src/flb_processor.c:2060:        total_records += flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+src/flb_processor.c:2240:                unit_in_items = flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+src/flb_processor.c:2531:                    processor_log_begin(p_ins, flb_mp_chunk_cobj_count_log_records(chunk_cobj))
+src/flb_processor.c:2574:                        log_buffer_records = flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+src/flb_processor.c:2638:                        unit_out_items = flb_mp_chunk_cobj_count_log_records(chunk_cobj);
+plugins/in_opentelemetry/opentelemetry_logs.c:69:    *record_count = flb_mp_chunk_cobj_count_log_records(chunk);
+  defined: src/flb_mp.c:2689
+flb_mp_chunk_cobj_record_destroy 8/4
+src/flb_mp.c:2862:        flb_mp_chunk_cobj_record_destroy(chunk_cobj, remove_list[index]);
+plugins/processor_fts/fts_logs.c:1149:        flb_mp_chunk_cobj_record_destroy(NULL, record);
+plugins/processor_fts/fts_logs.c:1966:            flb_mp_chunk_cobj_record_destroy(NULL, next);
+plugins/processor_fts/fts_logs.c:1981:                flb_mp_chunk_cobj_record_destroy(NULL, next);
+plugins/processor_fts/fts_logs.c:2046:        flb_mp_chunk_cobj_record_destroy(NULL, record);
+plugins/processor_fts/fts_logs.c:2085:            flb_mp_chunk_cobj_record_destroy(NULL, record);
+plugins/processor_opentelemetry_envelope/otel_envelope.c:137:        flb_mp_chunk_cobj_record_destroy(NULL, record);
+plugins/processor_sql/sql.c:684:          flb_mp_chunk_cobj_record_destroy(chunk_cobj, record);
+  defined: src/flb_mp.c:3133
+flb_pack_to_json_format_type 8/8
+plugins/out_http/http_conf.c:246:            ret = flb_pack_to_json_format_type(ctx->format);
+plugins/out_tcp/tcp_conf.c:95:        ret = flb_pack_to_json_format_type(tmp);
+plugins/out_null/null.c:59:        ret = flb_pack_to_json_format_type(tmp);
+plugins/out_udp/udp_conf.c:66:        ret = flb_pack_to_json_format_type(tmp);
+plugins/out_stdout/stdout.c:69:        ret = flb_pack_to_json_format_type(tmp);
+plugins/out_websocket/websocket_conf.c:80:        ret = flb_pack_to_json_format_type(tmp);
+plugins/out_s3/s3.c:374:    return flb_pack_to_json_format_type(format);
+plugins/out_gcs/gcs.c:59:    return flb_pack_to_json_format_type(format);
+  defined: src/flb_pack.c:1389
+flb_pack_to_json_date_type 8/8
+plugins/out_http/http_conf.c:271:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_tcp/tcp_conf.c:125:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_null/null.c:89:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_chronicle/chronicle_conf.c:590:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_udp/udp_conf.c:96:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_stdout/stdout.c:93:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_websocket/websocket_conf.c:97:        ret = flb_pack_to_json_date_type(tmp);
+plugins/out_s3/s3.c:1250:        ret = flb_pack_to_json_date_type(tmp);
+  defined: src/flb_pack.c:1414
+flb_pack_time_now 7/4
+src/flb_chunk_trace.c:617:    flb_pack_time_now(&mp_pck);
+src/flb_chunk_trace.c:715:    flb_pack_time_now(&mp_pck);
+src/flb_chunk_trace.c:806:    flb_pack_time_now(&mp_pck);
+src/flb_chunk_trace.c:912:    flb_pack_time_now(&mp_pck);
+plugins/in_opentelemetry/opentelemetry_traces.c:118:    flb_pack_time_now(&mp_pck);
+plugins/in_winstat/winstat.c:169:    flb_pack_time_now(&mp_pck);
+plugins/in_winlog/pack.c:353:    flb_pack_time_now(mp_pck);
+  defined: src/flb_pack.c:1809
+flb_mp_chunk_cobj_create 7/6
+src/flb_mp.c:1308:    chunk_cobj = flb_mp_chunk_cobj_create(log_encoder, log_decoder);
+src/flb_processor.c:1994:        chunk_cobj = flb_mp_chunk_cobj_create(&codec->encoder, &codec->decoder);
+src/flb_processor.c:2339:                chunk_cobj = flb_mp_chunk_cobj_create(&codec->encoder, &codec->decoder);
+src/flb_router_condition.c:232:    context->chunk_cobj = flb_mp_chunk_cobj_create(context->log_encoder,
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1673:    builder.chunk = flb_mp_chunk_cobj_create(NULL, NULL);
+src/opentelemetry/flb_opentelemetry_logs_json.c:1416:    builder.chunk = flb_mp_chunk_cobj_create(NULL, NULL);
+plugins/processor_fts/fts_logs.c:1509:    temporary = encoder && decoder ? flb_mp_chunk_cobj_create(encoder, decoder) : 
+  defined: src/flb_mp.c:2547
+flb_msgpack_to_json 6/6
+src/aws/flb_aws_aggregation.c:138:    ret = flb_msgpack_to_json(tmp_buf_ptr,
+plugins/out_chronicle/chronicle.c:634:                    ret = flb_msgpack_to_json(val_buf + val_offset,
+plugins/out_kinesis_firehose/firehose_api.c:200:    ret = flb_msgpack_to_json(tmp_buf_ptr,
+plugins/out_s3/s3.c:5264:                        ret = flb_msgpack_to_json(val_buf + val_offset,
+plugins/out_kinesis_streams/kinesis_api.c:261:    ret = flb_msgpack_to_json(tmp_buf_ptr,
+plugins/out_cloudwatch_logs/cloudwatch_api.c:751:    ret = flb_msgpack_to_json(tmp_buf_ptr,
+  defined: src/flb_pack.c:1309
+flb_mp_accessor_destroy 5/3
+src/flb_mp.c:1831:            flb_mp_accessor_destroy(mpa);
+src/flb_mp.c:1846:        flb_mp_accessor_destroy(mpa);
+plugins/out_loki/loki.c:78:            flb_mp_accessor_destroy(entry->mpa);
+plugins/out_loki/loki.c:1088:        flb_mp_accessor_destroy(ctx->remove_mpa);
+plugins/out_opentelemetry/opentelemetry_conf.c:807:        flb_mp_accessor_destroy(ctx->mp_accessor);
+  defined: src/flb_mp.c:2053
+flb_pack_print 5/4
+src/multiline/flb_ml_stream.c:36:    flb_pack_print(buf_data, buf_size);
+src/multiline/flb_ml.c:76:    flb_pack_print(buf_data, buf_size);
+src/stream_processor/flb_sp.c:2163:                flb_pack_print(out_buf, out_size);
+src/stream_processor/flb_sp.c:2215:                    flb_pack_print(out_buf, out_size);
+plugins/out_retry/retry.c:85:    flb_pack_print(event_chunk->data, event_chunk->size);
+  defined: src/flb_pack.c:907
+macros/static inlines:
+end

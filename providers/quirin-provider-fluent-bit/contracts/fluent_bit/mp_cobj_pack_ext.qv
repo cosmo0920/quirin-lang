@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit msgpack chunk-cobj record counting, mp accessor teardown, JSON
+// pack format/date selectors, msgpack-to-JSON into a caller buffer, time
+// packing and debug printing — resource-projection vocabulary version 1
+// (`resource_view`). Every function is defined directly in `src/`
+// (`src/flb_mp.c`, `src/flb_pack.c`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_chunk_cobj_count_log_records` (`src/flb_mp.c:2689-2717`): returns
+//   0 for a NULL `chunk_cobj` (`:2697`), otherwise walks
+//   `chunk_cobj->records` and reads each record's type through
+//   `flb_log_event_decoder_get_record_type(&record->event, ...)`; nothing is
+//   allocated, stored or freed. Borrows `chunk_cobj`.
+// - `flb_mp_accessor_destroy` (`src/flb_mp.c:2053-2075`): leading guard
+//   `if (!mpa) return;` (`:2059`), then unlinks and frees every
+//   `flb_mp_accessor_ra` entry (`flb_ra_destroy(mp_ra->ra)`, `flb_free(mp_ra)`,
+//   `:2063-2068`), frees `mpa->matches` when set (`:2070-2072`) and
+//   unconditionally `flb_free(mpa)` (`:2074`): `mpa` is released on every
+//   non-NULL path, with no refcount and no condition on its members.
+// - `flb_pack_to_json_format_type` (`src/flb_pack.c:1389-1411`) and
+//   `flb_pack_to_json_date_type` (`src/flb_pack.c:1414-1435`): `strcasecmp`
+//   of `str` against literals, returning an enumerator or -1; borrow `str`
+//   (dereferenced unguarded: a NULL `str` is not admitted by the body).
+// - `flb_pack_time_now` (`src/flb_pack.c:1809-1818`): `flb_time_get` into a
+//   stack `struct flb_time` and `flb_time_append_to_msgpack(&t, pck, 0)`,
+//   which borrows `pck` (`mp_cobj_json_time.qv`). Borrows `pck`.
+// - `flb_msgpack_to_json` (`src/flb_pack.c:1309-1316`): calls the static
+//   `msgpack_to_json_buf` (`:1283-1297`), which refuses a NULL `json_str` or
+//   `obj` (`:1289`) and otherwise writes at most `json_size` bytes,
+//   NUL-terminated, into the caller's `json_str` through `msgpack2json`
+//   (`:1140-1276`, whose `frames` scratch array is `flb_calloc`ed and freed at
+//   `done:` on every path). Nothing of `json_str` or `obj` is stored or freed;
+//   borrows all arguments; the result is a character count or -1.
+// - `flb_pack_print` (`src/flb_pack.c:907-926`): a stack `msgpack_unpacked`
+//   initialised and destroyed in the body, iterating `data[0..bytes]` and
+//   printing to stdout (the static `pack_print_fluent_record`, `:864-905`,
+//   reads only); borrows `data` and `bytes`.
+//
+// NOT DECLARED (omitted fail-closed; see the card report):
+// - `flb_mp_chunk_cobj_record_destroy` (`src/flb_mp.c:3133-3185`): releases
+//   `record` through `record_storage_release` (`:2496-2504`), which either
+//   decrements a pool block's reference count and frees the block only at
+//   zero (`record_block_release`, `:2488-2494`) or frees the record itself,
+//   decided by `record->storage_block`; member objects are freed under
+//   `owns_group_*` conditions (`:3172-3179`). A refcounted, member-conditional
+//   release, and a record obtained from `flb_mp_chunk_record_create` is
+//   declared borrowed from `chunk_cobj` (`mp_chunk_record_pack.qv`).
+// - `flb_mp_chunk_cobj_create` (`src/flb_mp.c:2547-2573`): stores
+//   `log_encoder` and `log_decoder` unowned in the fresh object
+//   (`:2566-2567`); the result is nullable (`:2555-2563`), and a `result`
+//   holder (C04.14.2) requires `resource_return_owned(nonnull)`, while plain
+//   `resource_borrowed` would forget the retention.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_mp_accessor_destroy`: that the accessor came from
+//   `flb_mp_accessor_create` (undeclared, so a caller that creates one stays
+//   uncontracted there), or that its record accessors are not shared.
+// - `flb_msgpack_to_json`: that `json_size` matches the buffer's capacity;
+//   bounds are outside the resource vocabulary.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_mp_chunk_cobj_count_log_records(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_accessor_destroy(mpa: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(mpa, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_to_json_format_type(str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_to_json_date_type(str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_time_now(pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_msgpack_to_json(json_str: ptr<mut, u8>,
+                              json_size: usize,
+                              obj: ptr<const, u8>,
+                              escape_unicode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json_str);
+    ensures normal resource_borrowed(json_size);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_print(data: ptr<const, u8>, bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};

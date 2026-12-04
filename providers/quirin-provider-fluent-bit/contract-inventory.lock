@@ -3060,6 +3060,102 @@
       "premises": {},
       "sha256": "c14f7435794079fd3a47dacb4b0b7e227ec847194326d19a8b11dbae5c3ea4e2"
     },
+    "fluent_bit/mp_cobj_pack_ext.qv": {
+      "clause_count": 25,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_mp_chunk_cobj_count_log_records",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_mp_accessor_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_pack_to_json_format_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_pack_to_json_date_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_pack_time_now",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_msgpack_to_json",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_pack_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "429ea5c77be513b677e2c9873b55720c2715a319a782fa96e7113be42b30db97"
+    },
     "fluent_bit/mp_pack_aws_sqldb.qv": {
       "clause_count": 50,
       "declaration_count": 14,
@@ -5501,6 +5597,7 @@
     "fluent_bit/mp_array_json_regex.qv",
     "fluent_bit/mp_chunk_record_pack.qv",
     "fluent_bit/mp_cobj_json_time.qv",
+    "fluent_bit/mp_cobj_pack_ext.qv",
     "fluent_bit/mp_pack_aws_sqldb.qv",
     "fluent_bit/oauth2_lifecycle.qv",
     "fluent_bit/output_flush_id.qv",

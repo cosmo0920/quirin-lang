@@ -96,6 +96,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_array_json_regex.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_chunk_record_pack.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_cobj_json_time.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_cobj_pack_ext.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_pack_aws_sqldb.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/oauth2_lifecycle.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_flush_id.qv",

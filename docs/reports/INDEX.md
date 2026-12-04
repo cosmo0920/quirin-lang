@@ -928,6 +928,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-34-log-event-groups](missing-contracts-34-log-event-groups/README.md) | MISSING-CONTRACTS-34-LOG-EVENT-GROUPS |
 
+| [missing-contracts-35-mp-cobj-pack-ext](missing-contracts-35-mp-cobj-pack-ext/README.md) | MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |

@@ -184,6 +184,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/mp_cobj_json_time.qv"),
     ),
     (
+        "fluent_bit/mp_cobj_pack_ext.qv",
+        include_str!("../contracts/fluent_bit/mp_cobj_pack_ext.qv"),
+    ),
+    (
         "fluent_bit/mp_pack_aws_sqldb.qv",
         include_str!("../contracts/fluent_bit/mp_pack_aws_sqldb.qv"),
     ),
