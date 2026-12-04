@@ -184,3 +184,168 @@ contract {
     ensures normal resource_borrowed(snapshot);
     ensures normal resource_return_none();
 };
+
+// - `cmt_labels_*` (`lib/cmetrics/src/cmt_label.c:29-100`):
+//   * `cmt_labels_create`: `malloc(sizeof(struct cmt_labels))`, returns owned
+//     nullable.
+//   * `cmt_labels_destroy`: dereferences `&labels->list` without a leading NULL
+//     guard (`nonnull`), frees all child labels and `labels`.
+//   * `cmt_labels_add_kv`: copies `key` and `val` into a newly allocated
+//     `struct cmt_label` stored inside `labels->list`; borrows all arguments.
+//   * `cmt_labels_count`: counts entries in `labels->list`; borrows `labels`.
+
+extern fn cmt_labels_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_labels_destroy(labels: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(labels, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_labels_add_kv(labels: ptr<mut, u8>,
+                            key: ptr<mut, u8>,
+                            val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_labels_count(labels: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_return_none();
+};
+
+// - `cmt_counter_allow_reset` (`lib/cmetrics/src/cmt_counter.c:83-86`): sets
+//   `counter->allow_reset = 1`; borrows `counter` (paired with
+//   `cmetrics/counter_reset.qv` in `contract_views`).
+// - `cmt_counter_destroy` (`cmt_counter.c:88-98`), `cmt_gauge_destroy`
+//   (`cmt_gauge.c:83-92`), `cmt_histogram_destroy` (`cmt_histogram.c:285-300`):
+//   unlink `&_head`, exit opts/map/buckets, and `free` (no leading NULL guard).
+// - `cmt_gauge_inc`, `cmt_gauge_dec`, `cmt_gauge_add` (`cmt_gauge.c:111-165`):
+//   borrow all arguments, update metric value.
+// - `cmt_histogram_buckets_destroy` (`cmt_histogram.c:183-194`): NULL-guarded
+//   release of `buckets` and `buckets->upper_bounds`.
+// - `cmt_decode_msgpack_create` (`cmt_decode_msgpack.c:2249-2311`): on `0`
+//   return delivers a fresh non-NULL `struct cmt *` in `*out_cmt`; on nonzero
+//   return destroys any partial context and leaves `*out_cmt` NULL/unwritten.
+// - `cmt_decode_msgpack_destroy` (`cmt_decode_msgpack.c:2313-2318`) and
+//   `cmt_encode_msgpack_destroy` (`cmt_encode_msgpack.c:684-689`): NULL-guarded
+//   releases.
+
+extern fn cmt_counter_allow_reset(counter: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/counter_reset.qv;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_counter_destroy(counter: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(counter, _head);
+    ensures normal resource_released(counter, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_gauge_destroy(gauge: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(gauge, _head);
+    ensures normal resource_released(gauge, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_gauge_inc(gauge: ptr<mut, u8>,
+                        timestamp: u64,
+                        labels_count: i32,
+                        label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_gauge_dec(gauge: ptr<mut, u8>,
+                        timestamp: u64,
+                        labels_count: i32,
+                        label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_gauge_add(gauge: ptr<mut, u8>,
+                        timestamp: u64,
+                        val: f64,
+                        labels_count: i32,
+                        label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_histogram_destroy(h: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(h, _head);
+    ensures normal resource_released(h, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_histogram_buckets_destroy(buckets: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(buckets, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_decode_msgpack_create(out_cmt: ptr<mut, ptr<mut, u8>>,
+                                    in_buf: ptr<mut, u8>,
+                                    in_size: usize,
+                                    offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_cmt, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_cmt));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_decode_msgpack_destroy(cmt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cmt, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_encode_msgpack_destroy(out_buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(out_buf, nullable);
+    ensures normal resource_return_none();
+};

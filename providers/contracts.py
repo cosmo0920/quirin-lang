@@ -713,6 +713,31 @@ def verify_locks(root, load_path_file):
     return completed.stdout.strip().splitlines()
 
 
+def maintain_views_lock(root, sync=False):
+    """Run `quirin-audit views --sync` (or `--check`) to verify every
+    multi-module contract declaration (both declarative `quant #view_of` links
+    and `REGISTERED_RELATIONS`) and maintain `providers/contract-views.lock`."""
+    repo_root = Path(root).resolve().parent
+    workspace = repo_root / "Cargo.toml"
+    corpus = repo_root / "contract" / "corpus.json"
+    lock_file = Path(root).resolve() / "contract-views.lock"
+    command = [
+        package_module().root_workspace_executable(
+            "bin", "quirin-audit", "contract views probe", workspace),
+        "views",
+        "--sync" if sync else "--check",
+        "--corpus", str(corpus),
+        "--lock", str(lock_file),
+    ]
+    completed = subprocess.run(command, capture_output=True, text=True)
+    if completed.returncode != 0:
+        raise ValueError(
+            f"contract views check failed (exit {completed.returncode}): "
+            f"{completed.stdout.strip()} {completed.stderr.strip()}"
+        )
+    return completed.stdout.strip()
+
+
 # Card CONTRACT-LOCKS (user decision 1 of 2026-10-24): every load-path crate
 # keeps a generated `contract-inventory.lock` beside its Cargo.toml. It is the
 # contract pin the tests read instead of literal tables: per module its
@@ -1039,6 +1064,7 @@ def main():
         inventory = maintain_inventory_locks(load_path=load_path, sync=args.action == "sync")
         rows = maintain(sync=args.action == "sync", load_path=load_path)
         locks = verify_locks(ROOT, ROOT / LOAD_PATH)
+        views = maintain_views_lock(ROOT, sync=args.action == "sync")
         user_crates = check_user_crates(ROOT)
         linkage = check_linkage(ROOT, load_path)
         user_load_path = json.loads((ROOT / USER_LOAD_PATH).read_text())
@@ -1057,6 +1083,7 @@ def main():
         parser.exit(1, f"provider contracts: {error}\n")
     print(json.dumps({
         "locks": locks,
+        "views": views,
         "linkage": linkage,
         "user_crates": user_crates,
         "inventory_locks": inventory,

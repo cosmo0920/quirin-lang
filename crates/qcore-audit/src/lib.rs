@@ -49,6 +49,7 @@ pub mod parallel;
 pub mod pinned_cli;
 pub mod pinned_route;
 mod retained_products;
+pub mod views;
 // Card W45-CONTRACT-DEFERRED-REVIEW: the pending-review report section.
 pub mod pending_review;
 // Card W47-REVIEW-HOLD-CONCRETE-REASON: each held row's concrete review reasons.

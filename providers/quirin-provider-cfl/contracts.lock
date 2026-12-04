@@ -1069,8 +1069,8 @@
     {
       "function": "cfl_list_add",
       "module": "cfl/resource_list.qv",
-      "contract_sha256": "218f1bde994ac61f82af7d01340afde6255e76dc366a7e1f2c64d9ba5281a3d8",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "6bd1723a73f8f369b26462e8fe39c1e35a8b13e0e6e23eb7b97775f7ce7c9d28",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1093,8 +1093,8 @@
     {
       "function": "cfl_list_del",
       "module": "cfl/resource_list.qv",
-      "contract_sha256": "f83d50b414984915f463856106b740b33bd0d330ad6c902896f12fdb18ce0472",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "a98e80bb9740df73e4668c5fbd5741bd59eb5089d96ba8d86c5b9d262fe24100",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1109,6 +1109,54 @@
               "kind": "definition",
               "declaration_sha256": "7f30bdacc0cc8808038eb90915f278dd6cfdbf53ad976768ed09546b9d558f39",
               "body_sha256": "578dd1b8e897a02c47902c9acd447e00ef14b7ca14994392064fc75e9a20db5f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_list_entry_init",
+      "module": "cfl/resource_list.qv",
+      "contract_sha256": "d74f824e1e2232aa4ae9401bed6e9bdc5618b7d2aa0c2cb97ad9b30377768869",
+      "pinned_at": "2026-12-04T03:35:36Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_list.h",
+              "kind": "definition",
+              "declaration_sha256": "02a4955a3be4652bfc1026793aa152c69e22ed03b81811be278398c73b3001b9",
+              "body_sha256": "21213abda00eac90675e9d64fd8c3ad60ba1ddabfbaf8a6f51451b13753050cf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_list_entry_is_orphan",
+      "module": "cfl/resource_list.qv",
+      "contract_sha256": "47ed95d3e3aeb23e02b053b1123f130058d8b3b4316acef7d914c8a2c132b66e",
+      "pinned_at": "2026-12-04T03:35:36Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_list.h",
+              "kind": "definition",
+              "declaration_sha256": "0c9977534efa5b993ce50898fc50097b24758e0aa37d5668652409e9cfa10d61",
+              "body_sha256": "c6f4f5eb726ff613b5a7497a90f91d37f92215da4b58a6569c40f9562aaf2d61"
             }
           ]
         }

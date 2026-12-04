@@ -172,11 +172,11 @@
       "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
     },
     "cfl/resource_list.qv": {
-      "clause_count": 12,
-      "declaration_count": 3,
+      "clause_count": 20,
+      "declaration_count": 5,
       "declarations": [
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "cfl_list_add",
           "resource_mode": {
             "container_effects": {
@@ -194,7 +194,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "cfl_list_del",
           "resource_mode": {
             "container_effects": {
@@ -219,13 +219,35 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_list_entry_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_list_entry_is_orphan",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "07f88daf7db94fa19cfdbc3af623b275b72b517692edfa97b6fa820ab7dca19a"
+      "sha256": "f8467179ccadd68d358c1d7338f493821831d4b764b2e2e9147953d3bce83f7c"
     },
     "cfl/resource_object.qv": {
       "clause_count": 16,
