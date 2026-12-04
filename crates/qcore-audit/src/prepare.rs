@@ -1705,14 +1705,44 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let path = root.join("configure.log");
         let worker_path = path.clone();
-        let script = "printf 'out\\r\\n'; printf 'err\\r\\n' >&2; n=0; while [ ! -e \"$1/release\" ] && [ \"$n\" -lt 1000 ]; do sleep 0.02; n=$((n+1)); done; exit 7";
-        let command = vec![
-            "/bin/sh".into(),
-            "-c".into(),
-            script.into(),
-            "fixture".into(),
-            root.display().to_string(),
-        ];
+        let release = root.join("release");
+        let command = if cfg!(windows) {
+            let batch = root.join("live log.cmd");
+            let script = r#"@echo off
+>&2 echo err
+echo out
+for /l %%i in (1,1,20) do (
+    if exist "%~dp0release" exit 7
+    ping -n 2 127.0.0.1 >nul
+)
+exit 1
+"#;
+            fs::write(&batch, script.replace('\n', "\r\n")).unwrap();
+            vec![
+                "cmd.exe".into(),
+                "/d".into(),
+                "/v:off".into(),
+                "/c".into(),
+                batch.display().to_string(),
+            ]
+        } else {
+            let script = r#"printf 'err\r\n' >&2
+printf 'out\r\n'
+n=0
+while [ "$n" -lt 1000 ]; do
+    [ -e "$1" ] && exit 7
+    sleep 0.02
+    n=$((n+1))
+done
+exit 1"#;
+            vec![
+                "/bin/sh".into(),
+                "-c".into(),
+                script.into(),
+                "fixture".into(),
+                release.display().to_string(),
+            ]
+        };
         let worker = std::thread::spawn(move || logged_with_order(&command, &worker_path, true));
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut observed = false;
@@ -1726,13 +1756,13 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         // Always release before asserting: a failed observation cannot strand a child.
-        fs::write(root.join("release"), b"").unwrap();
-        let result = worker.join().unwrap();
+        fs::write(release, b"").unwrap();
+        let error = worker.join().unwrap().unwrap_err();
+        assert!(error.contains("command failed (7)"), "{error}");
         assert!(
             observed,
             "logs were not readable while the command was blocked"
         );
-        assert!(result.unwrap_err().contains("command failed (7)"));
         assert_eq!(fs::read_to_string(&path).unwrap(), "out\nerr\n");
         assert!(!path.with_extension("stderr.log").exists());
         fs::remove_dir_all(root).unwrap();
