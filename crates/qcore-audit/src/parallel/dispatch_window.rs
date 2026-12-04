@@ -15,55 +15,63 @@
 //! Which task a free worker of [`super::run_ordered`] may start (card
 //! **AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS**).
 //!
-//! The window of card `62f10abda` lets a task start only within the next
-//! `jobs` unconsumed positions in task order, so at most `jobs` products are
+//! The window of card `62f10abda` let a task start only within the next
+//! `jobs` unconsumed positions in task order, so at most `jobs` products were
 //! started but not yet consumed. With heaviest-first dispatch that serialised
 //! the heaviest units: while one heavy unit held the consumption frontier, a
 //! second heavy unit further on in task order could not start, and the other
 //! workers idled. On Fluent Bit 1a9b0d53 the two heaviest librdkafka units ran
 //! back to back for 1,719 s of a 2,135 s unit phase.
 //!
-//! The rule here keeps the window and adds a **heavy lane**: the first `jobs`
-//! tasks of the caller's dispatch order (the heaviest, when the order is
-//! heaviest-first; their weights are known before dispatch) may start at any
-//! time. Every other task still starts only inside the window. So at most
-//! `jobs` window tasks and `jobs` lane tasks are started but unconsumed at
-//! once: the bound on retained products is `2 * jobs`, against `jobs` before.
-//! With no dispatch order the lane is the first `jobs` tasks, which the window
-//! already admits, so the rule is exactly the window's.
+//! The rule here keeps the window and adds a **budget beyond it**: a task
+//! inside the window may always start (so the frontier task can always run and
+//! the phase always progresses); a task beyond the window may start only while
+//! fewer than [`BEYOND_WINDOW_BUDGET_PER_JOB`]` * jobs` tasks are started but
+//! unconsumed. Workers still take tasks in the caller's dispatch order, so the
+//! budget goes to the heaviest tasks first.
+//!
+//! **Bound.** Tasks currently beyond the window and unconsumed only grow by a
+//! start that leaves the started-but-unconsumed count at most `2 * jobs`, and
+//! tasks inside the window are at most `jobs`; so at most `3 * jobs` products
+//! (running or completed) are ever started but unconsumed, against `jobs`
+//! before. Products the consumer has taken are outside this bound, as before.
 //!
 //! Admission changes only which task starts when. Consumption stays strictly
 //! in task order on the calling thread, so what is published (console lines,
 //! report rows, counts, the first error in task order) is unchanged; this is a
 //! scheduling change only and models nothing.
 
+/// Tasks beyond the window may start while fewer than this many per job are
+/// started but unconsumed. Two per job (a `3 * jobs` bound) was chosen by
+/// replaying the measured Fluent Bit unit durations: the phase model gives
+/// 1,021 s at 16 jobs and 1,189 s at 8 (one per job: 1,199 s and 1,686 s; no
+/// bound at all: 938 s), report `docs/reports/audit-dispatch-window/`.
+pub(super) const BEYOND_WINDOW_BUDGET_PER_JOB: usize = 2;
+
 /// The admission rule of one [`super::run_ordered`] call.
 pub(super) struct Admission {
     jobs: usize,
-    lane: Vec<bool>,
 }
 
 impl Admission {
-    /// The rule for `jobs` workers over the dispatch order `order` (a
-    /// permutation of the task indices, already validated).
-    pub(super) fn new(order: &[usize], jobs: usize) -> Self {
-        let mut lane = vec![false; order.len()];
-        for &index in order.iter().take(jobs) {
-            lane[index] = true;
-        }
-        Self { jobs, lane }
+    /// The rule for `jobs` workers.
+    pub(super) fn new(jobs: usize) -> Self {
+        Self { jobs }
     }
 
-    /// Whether task `index` may start while `frontier` tasks are consumed.
-    pub(super) fn may_start(&self, index: usize, frontier: usize) -> bool {
-        index < frontier.saturating_add(self.jobs) || self.lane[index]
+    /// Whether unconsumed task `index` may start while `frontier` tasks are
+    /// consumed and `unconsumed` tasks are started but not consumed.
+    pub(super) fn may_start(&self, index: usize, frontier: usize, unconsumed: usize) -> bool {
+        index < frontier.saturating_add(self.jobs)
+            || unconsumed < self.jobs.saturating_mul(BEYOND_WINDOW_BUDGET_PER_JOB)
     }
 
     /// The most tasks started but not yet consumed at once (running or
-    /// completed): `jobs` inside the window plus `jobs` in the lane.
+    /// completed).
     #[cfg(test)]
     pub(super) fn retained_bound(&self) -> usize {
-        self.jobs.saturating_mul(2)
+        self.jobs
+            .saturating_mul(BEYOND_WINDOW_BUDGET_PER_JOB.saturating_add(1))
     }
 }
 
@@ -72,27 +80,63 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_lane_is_the_head_of_the_dispatch_order_and_the_window_follows_the_frontier() {
-        let rule = Admission::new(&[7, 3, 0, 1, 2, 4, 5, 6], 2);
-        // Window [0, 2) at the start, plus the lane {7, 3}.
-        let start = (0..8).filter(|&i| rule.may_start(i, 0)).collect::<Vec<_>>();
-        assert_eq!(start, vec![0, 1, 3, 7]);
-        // Window [5, 7) once five tasks are consumed (a consumed task is never
-        // asked about again), plus the lane task 7.
-        let later = (5..8).filter(|&i| rule.may_start(i, 5)).collect::<Vec<_>>();
-        assert_eq!(later, vec![5, 6, 7]);
-        let rule = Admission::new(&[0, 1, 7, 3, 2, 4, 5, 6], 2);
-        assert!(!rule.may_start(7, 0) && rule.may_start(7, 6));
-        assert_eq!(rule.retained_bound(), 4);
+    fn the_window_always_admits_and_the_budget_bounds_starts_beyond_it() {
+        let rule = Admission::new(2);
+        assert_eq!(rule.retained_bound(), 6);
+        // Inside the window [5, 7): always, however many are unconsumed.
+        assert!(rule.may_start(5, 5, 100) && rule.may_start(6, 5, 100));
+        // Beyond it: only while fewer than 4 are started but unconsumed.
+        assert!(rule.may_start(40, 5, 3));
+        assert!(!rule.may_start(40, 5, 4));
+        assert!(!rule.may_start(7, 5, 4));
     }
 
+    /// Replays every admission decision of a random schedule and checks the
+    /// bound: starts and consumptions interleave in any legal way, and the
+    /// started-but-unconsumed count never exceeds `3 * jobs`.
     #[test]
-    fn task_order_dispatch_admits_exactly_the_window() {
+    fn no_schedule_exceeds_the_retained_bound() {
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
         for jobs in 1..6 {
-            let rule = Admission::new(&(0..20).collect::<Vec<_>>(), jobs);
-            for frontier in 0..20 {
-                for index in frontier..20 {
-                    assert_eq!(rule.may_start(index, frontier), index < frontier + jobs);
+            let rule = Admission::new(jobs);
+            for _ in 0..200 {
+                let n = 60;
+                let mut started = vec![false; n];
+                let mut done = vec![false; n];
+                let mut frontier = 0;
+                let mut unconsumed = 0;
+                let mut running = 0;
+                while frontier < n {
+                    let startable = (frontier..n)
+                        .filter(|&i| !started[i] && rule.may_start(i, frontier, unconsumed))
+                        .collect::<Vec<_>>();
+                    let finishing = (frontier..n)
+                        .filter(|&i| started[i] && !done[i])
+                        .collect::<Vec<_>>();
+                    let start = running < jobs
+                        && !startable.is_empty()
+                        && (finishing.is_empty() || next() % 2 == 0);
+                    if start {
+                        let pick = startable[(next() as usize) % startable.len()];
+                        started[pick] = true;
+                        unconsumed += 1;
+                        running += 1;
+                        assert!(unconsumed <= rule.retained_bound());
+                    } else {
+                        let pick = finishing[(next() as usize) % finishing.len()];
+                        done[pick] = true;
+                        running -= 1;
+                        while frontier < n && done[frontier] {
+                            frontier += 1;
+                            unconsumed -= 1;
+                        }
+                    }
                 }
             }
         }

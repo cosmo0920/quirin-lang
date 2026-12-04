@@ -341,11 +341,11 @@ enum Slot<R> {
 /// `consume` in task order, stopping at the first error `consume` returns.
 ///
 /// `dispatch` is the order in which tasks are *started* when `jobs > 1`: a
-/// permutation of `0..tasks.len()` (for example, longest first). A task starts
-/// only within the next `jobs` unconsumed positions, except the first `jobs`
-/// tasks of the dispatch order, which may start at any time
+/// permutation of `0..tasks.len()` (for example, longest first). A task within
+/// the next `jobs` unconsumed positions may always start; a task beyond them
+/// only while fewer than `2 * jobs` tasks are started but unconsumed
 /// ([`dispatch_window`]); active and completed-but-unconsumed products
-/// together are therefore at most `2 * jobs`. It never
+/// together are therefore at most `3 * jobs`. It never
 /// changes the order of consumption. `None` starts tasks in task order. It is
 /// ignored when `jobs == 1`, which computes each task just before consuming
 /// it.
@@ -395,10 +395,11 @@ where
         return Ok(());
     }
     // Bound started-but-not-consumed tasks, including completed results.
-    // Priority applies only inside this moving window and the heavy lane: a
-    // slow early unit cannot cause the rest of the corpus to accumulate
-    // behind it, and cannot keep the heaviest units from starting.
-    let admission = dispatch_window::Admission::new(&order, jobs);
+    // Inside the moving window a task may always start; beyond it only while
+    // the started-but-unconsumed count is under a budget: a slow early unit
+    // cannot cause the rest of the corpus to accumulate behind it without
+    // bound, and cannot keep the heaviest units from starting.
+    let admission = dispatch_window::Admission::new(jobs);
     struct State<T, R> {
         pending: Vec<Option<T>>,
         order: Vec<usize>,
@@ -425,27 +426,29 @@ where
         for _ in 0..jobs.min(count) {
             scope.spawn(|| {
                 loop {
-                    let next = {
-                        let mut guard = state.lock().unwrap_or_else(PoisonError::into_inner);
-                        loop {
-                            if guard.stop || guard.order.is_empty() {
-                                break None;
+                    let next =
+                        {
+                            let mut guard = state.lock().unwrap_or_else(PoisonError::into_inner);
+                            loop {
+                                if guard.stop || guard.order.is_empty() {
+                                    break None;
+                                }
+                                let frontier = guard.frontier;
+                                // Every consumed task was started, and a started
+                                // task has left `order`.
+                                let unconsumed = count - guard.order.len() - frontier;
+                                if let Some(position) = guard.order.iter().position(|&index| {
+                                    admission.may_start(index, frontier, unconsumed)
+                                }) {
+                                    let index = guard.order.remove(position);
+                                    let task = guard.pending[index]
+                                        .take()
+                                        .expect("each task dispatched once");
+                                    break Some((index, task));
+                                }
+                                guard = ready.wait(guard).unwrap_or_else(PoisonError::into_inner);
                             }
-                            let frontier = guard.frontier;
-                            if let Some(position) = guard
-                                .order
-                                .iter()
-                                .position(|&index| admission.may_start(index, frontier))
-                            {
-                                let index = guard.order.remove(position);
-                                let task = guard.pending[index]
-                                    .take()
-                                    .expect("each task dispatched once");
-                                break Some((index, task));
-                            }
-                            guard = ready.wait(guard).unwrap_or_else(PoisonError::into_inner);
-                        }
-                    };
+                        };
                     let Some((index, task)) = next else { break };
                     let outcome =
                         match catch_unwind(AssertUnwindSafe(|| scoped_work(|| work(task)))) {
@@ -548,8 +551,8 @@ mod tests {
             }
         }
         // Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: the reversed
-        // dispatch's first `jobs` tasks (99, 98, ...) form the heavy lane and
-        // may start outside the window; live products stay within `2 * jobs`.
+        // dispatch starts tasks 99, 98, ... beyond the window while fewer than
+        // `2 * jobs` are unconsumed; live products stay within `3 * jobs`.
         for jobs in [2, 3, 4] {
             let live = AtomicUsize::new(0);
             let consumed = AtomicUsize::new(0);
@@ -558,8 +561,7 @@ mod tests {
                 jobs,
                 Some((0..100).rev().collect()),
                 |index| {
-                    assert!(index < consumed.load(Ordering::SeqCst) + jobs || index >= 100 - jobs);
-                    assert!(live.fetch_add(1, Ordering::SeqCst) < 2 * jobs);
+                    assert!(live.fetch_add(1, Ordering::SeqCst) < 3 * jobs);
                     if index == 0 {
                         std::thread::sleep(Duration::from_millis(20));
                     }
@@ -579,11 +581,11 @@ mod tests {
     }
 
     /// Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: products started
-    /// but not consumed never exceed `2 * jobs` (the window plus the heavy
-    /// lane), whatever the dispatch order, while the consumer is slow and the
-    /// head of the task order is the slowest task.
+    /// but not consumed never exceed `3 * jobs` (the window plus the budget
+    /// beyond it), whatever the dispatch order, while the consumer is slow
+    /// and the head of the task order is the slowest task.
     #[test]
-    fn retained_products_stay_within_twice_the_job_count() {
+    fn retained_products_stay_within_three_times_the_job_count() {
         struct Product<'a>(&'a AtomicUsize);
         impl Drop for Product<'_> {
             fn drop(&mut self) {
@@ -623,7 +625,7 @@ mod tests {
                 .unwrap();
                 assert_eq!(consumed, 60);
                 assert_eq!(live.load(Ordering::SeqCst), 0);
-                assert!(peak.load(Ordering::SeqCst) <= 2 * jobs);
+                assert!(peak.load(Ordering::SeqCst) <= 3 * jobs);
             }
         }
     }
@@ -690,7 +692,7 @@ mod tests {
 
     /// Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: consumption order
     /// and the first error in task order are independent of the job count and
-    /// of the dispatch order, heavy lane included.
+    /// of the dispatch order, starts beyond the window included.
     #[test]
     fn order_and_first_error_are_independent_of_jobs_and_dispatch() {
         let weights = (0..40u64).map(|i| (i * 13) % 11).collect::<Vec<_>>();
