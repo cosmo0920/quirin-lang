@@ -45,7 +45,8 @@
 /// started but unconsumed. Two per job (a `3 * jobs` bound) was chosen by
 /// replaying the measured Fluent Bit unit durations: the phase model gives
 /// 1,021 s at 16 jobs and 1,189 s at 8 (one per job: 1,199 s and 1,686 s; no
-/// bound at all: 938 s), report `docs/reports/audit-dispatch-window/`.
+/// bound at all: 938 s); report
+/// `docs/reports/audit-dispatch-window-serialises-heavy-units/`.
 pub(super) const BEYOND_WINDOW_BUDGET_PER_JOB: usize = 2;
 
 /// The admission rule of one [`super::run_ordered`] call.

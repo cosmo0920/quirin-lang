@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS",
+ "base": "f1ddac93f",
+ "measured_tip": "f1ddac93f",
+ "profiles": [],
+ "increment_paragraph": "**AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS** (user decision 2026-12-04; [report](../../reports/audit-dispatch-window-serialises-heavy-units/README.md)). `parallel::run_ordered` let a task start only within the next `jobs` unconsumed positions, so on Fluent Bit 1a9b0d53 the two heaviest librdkafka units ran back to back (base `f1ddac93f` timing device, 16 jobs: unit phase 2,273.8 s, 2.88 workers busy, peak RSS 11.1 GiB). A task beyond the window may now start while fewer than `2 * jobs` tasks are started but unconsumed, in dispatch order (heaviest first), so retained products are at most `3 * jobs`; consumption stays in task order. A replay of the measured durations models the unit phase at 1,020 s (16 jobs) and 1,189 s (8 jobs); the tip run, its peak RSS and the base/tip byte identity were not measured (stopped for integration). Scheduling only: no verdict, rule, contract or Lean change.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS",
+   "operation": "amend",
+   "text": "AMENDED by AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (base f1ddac93f): the change is in (crates/qcore-audit/src/parallel/dispatch_window.rs): a task inside the window may always start, a task beyond it only while fewer than 2 * jobs tasks are started but unconsumed, taken in dispatch order; at most 3 * jobs products are started but unconsumed. Base timing device (opt-in current without the two sync-declaring modules, 16 jobs, Fluent Bit 1a9b0d53): unit phase 2,273.8 s, rdkafka_admin.c 937.5 s then rdkafka_mock_handlers.c 899.2 s back to back, peak RSS 11.1 GiB; 185 parked spools total 133 MiB (largest 16 MiB). A replay of those durations (reproducing the base phase to 1 s) models the tip at 1,020.5 s (16 jobs) and 1,189.3 s (8 jobs). NOT MEASURED (stopped for integration): the tip device run, its peak RSS, and report/console byte identity base vs tip at 8 and 16 jobs. DISCHARGE: run the device base vs tip at 16 and 8 jobs (scripts in the report), compare every report artifact and the console byte for byte against artifacts/base-j16-digests.txt, record the tip unit phase and peak RSS, then retire.",
+   "source": "docs/reports/audit-dispatch-window-serialises-heavy-units/README.md"
+  },
+  {
+   "id": "W44-AUDIT-CRITICAL-UNIT",
+   "operation": "amend",
+   "text": "AMENDED by AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (base f1ddac93f, timing device, 16 jobs): rdkafka_admin.c 937.5 s and rdkafka_mock_handlers.c 899.2 s; with the window no longer serialising them (modelled, the tip run is not measured) the unit phase is bounded below by the slowest unit alone, about 940 s of a 1,020 s modelled phase. What remains is the per-unit cost of those two units.",
+   "source": "docs/reports/audit-dispatch-window-serialises-heavy-units/README.md"
+  }
+ ]
+}

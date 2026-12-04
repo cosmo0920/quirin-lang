@@ -1,0 +1,12 @@
+jobs  8 window x1 lane x0 cap x1:  1685.5s peak 16
+jobs  8 window x1 lane x1 cap x1:  1685.5s peak 16
+jobs  8 window x1 lane x0 cap x2:  1189.3s peak 24
+jobs  8 window x1 lane x0 cap x3:  1147.1s peak 32
+jobs  8 window x1 lane x0 cap x4:  1104.2s peak 40
+jobs  8 window x1 lane x0 cap x6:  1020.7s peak 55
+jobs 16 window x1 lane x0 cap x1:  1199.0s peak 31
+jobs 16 window x1 lane x1 cap x1:  1199.0s peak 31
+jobs 16 window x1 lane x0 cap x2:  1020.5s peak 45
+jobs 16 window x1 lane x0 cap x3:   985.2s peak 60
+jobs 16 window x1 lane x0 cap x4:   976.7s peak 74
+jobs 16 window x1 lane x0 cap x6:   941.9s peak 107

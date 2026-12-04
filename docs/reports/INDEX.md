@@ -47,6 +47,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [audit-composition](audit-composition/README.md) | AUDIT-COMPOSITION |
 
+| [audit-dispatch-window-serialises-heavy-units](audit-dispatch-window-serialises-heavy-units/README.md) | AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS |
+
 | [audit-ir-admission](archive/language-and-tooling/audit-ir-admission/README.md) | AUDIT-IR-ADMISSION: borrow certificate bodies during audit admission |
 
 | [audit-ir-clang-transport](archive/language-and-tooling/audit-ir-clang-transport/README.md) | AUDIT-IR-CLANG-TRANSPORT |
