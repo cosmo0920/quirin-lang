@@ -100,7 +100,7 @@
       ],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6d2ec725fd372cb5b5c01b70b958ee82a0fcf707dd7c7b72ccf1257f63cf8596"
+      "sha256": "2919d97ce2ebea40469d2d8f0ab1a460aeacb366eb6e35d991d47f3d23c2293a"
     },
     "cfl/lifetime/arena_lifetime.qv": {
       "clause_count": 10,
@@ -170,6 +170,62 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
+    },
+    "cfl/resource_list.qv": {
+      "clause_count": 12,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "cfl_list_add",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "container_parameter": 1,
+                "effect": "published"
+              }
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_list_del",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "effect": "unpublished"
+              }
+            },
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_list_is_empty",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "07f88daf7db94fa19cfdbc3af623b275b72b517692edfa97b6fa820ab7dca19a"
     },
     "cfl/resource_object.qv": {
       "clause_count": 16,
@@ -820,6 +876,7 @@
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
     "cfl/resource_arena.qv",
+    "cfl/resource_list.qv",
     "cfl/resource_object.qv",
     "cfl/sds_lifetime.qv",
     "cfl/time.qv"

@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CTraces MsgPack tag consumers, peekers, and core lifecycle constructors /
+// destructors — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit:
+// - `lib/ctraces/src/ctr_mpack_utils.c:44-342,483-512`:
+//   * `ctr_mpack_consume_nil_tag`, `_double_tag`, `_uint32_tag`, `_uint64_tag`,
+//     `_int32_tag`, `_int64_tag`, `ctr_mpack_peek_array_length`,
+//     `ctr_mpack_peek_type`: borrow `reader` (and scalar out-pointer
+//     `output_buffer` where present) and return a scalar status/enum (`u32`
+//     for `mpack_type_t`, which has no negative constants).
+//   * `ctr_mpack_consume_string_tag` (`:223-286`) and
+//     `ctr_mpack_consume_binary_tag` (`:288-342`): on `0` return, deliver a
+//     fresh non-NULL `cfl_sds_t` into `*output_buffer` (`resource_out(...,
+//     nonnull)`); on nonzero return, `*output_buffer` is unwritten or
+//     destroyed and set to `NULL` (`resource_borrowed`).
+//   * `ctr_mpack_consume_binary_or_nil_tag` (`:44-61`): on `0` return,
+//     delivers a fresh `cfl_sds_t` or `NULL` (`resource_out(..., nullable)`);
+//     on nonzero return, borrows `output_buffer`.
+// - `lib/ctraces/src/ctraces.c:43-56`:
+//   * `ctr_create`: `calloc(1, sizeof(struct ctrace))`, returns owned nullable.
+// - `lib/ctraces/src/ctr_attributes.c:22-51`:
+//   * `ctr_attributes_create`: `malloc` + `cfl_kvlist_create`, returns owned
+//     nullable.
+//   * `ctr_attributes_destroy`: NULL-guarded, destroys `attr->kv` and `free`.
+// - `lib/ctraces/src/ctr_id.c:51-83`:
+//   * `ctr_id_create`: `calloc` + copies `buf`, returns owned nullable.
+//   * `ctr_id_destroy`: NULL-guarded, destroys `cid->buf` and `free`.
+// - `lib/ctraces/src/ctr_decode_msgpack.c:780-833`:
+//   * `ctr_decode_msgpack_create`: on `0` return, writes a fresh non-NULL
+//     `struct ctrace *` into `*out_context`; on nonzero return, destroys any
+//     partial trace and writes `NULL` (or leaves unwritten on invalid args).
+//   * `ctr_decode_msgpack_destroy`: NULL-guarded wrapper over `ctr_destroy`.
+
+extern fn ctr_mpack_consume_nil_tag(reader: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_double_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_uint32_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_uint64_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_int32_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_int64_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_string_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_binary_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_consume_binary_or_nil_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_peek_array_length(reader: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_mpack_peek_type(reader: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_create(opts: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ctr_attributes_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ctr_attributes_destroy(attr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(attr, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_id_create(buf: ptr<mut, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ctr_id_destroy(cid: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cid, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_decode_msgpack_create(out_context: ptr<mut, ptr<mut, u8>>,
+                                    in_buf: ptr<mut, u8>,
+                                    in_size: usize,
+                                    offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_context, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_context));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_decode_msgpack_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};

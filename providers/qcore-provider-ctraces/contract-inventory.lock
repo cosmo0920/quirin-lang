@@ -235,13 +235,231 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140"
+    },
+    "ctraces/resource_mpack_core.qv": {
+      "clause_count": 69,
+      "declaration_count": 18,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "ctr_mpack_consume_nil_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_mpack_consume_double_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_mpack_consume_uint32_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_mpack_consume_uint64_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_mpack_consume_int32_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_mpack_consume_int64_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "ctr_mpack_consume_string_tag",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 5,
+          "name": "ctr_mpack_consume_binary_tag",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 5,
+          "name": "ctr_mpack_consume_binary_or_nil_tag",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_mpack_peek_array_length",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_mpack_peek_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "ctr_attributes_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_attributes_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_id_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_id_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "ctr_decode_msgpack_create",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_decode_msgpack_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "0e4688591250b03ead1d0cc3b82cfe5ae9e0160ca6ba320e2b8b4a002b8c984a"
     }
   },
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
     "ctraces/context_lifetime.qv",
-    "ctraces/mpack_string_out.qv"
+    "ctraces/mpack_string_out.qv",
+    "ctraces/resource_mpack_core.qv"
   ],
   "schema_version": 2
 }

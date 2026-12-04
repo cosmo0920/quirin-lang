@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CFL intrusive list helpers — resource-projection vocabulary version 1
+// (`resource_view`, mirroring `monkey/intrusive_list.qv` §C04.8 and paired
+// with `cfl/intrusive_list.qv` in `contract_views`).
+//
+// Audited against Fluent Bit `lib/cfl/include/cfl/cfl_list.h:62-130`:
+// - `cfl_list_add(_new, head)` (`:122-130`): NULL-checks `_new` and `head`,
+//   then calls `__cfl_list_add(_new, head->prev, head)` to link `_new` into
+//   `head`. Publishes `_new` into `head`.
+// - `cfl_list_del(entry)` (`:96-106`): NULL-checks `entry`, unlinks it via
+//   `__cfl_list_del(entry->prev, entry->next)`, and zeroes `prev`/`next`.
+//   Unpublishes `entry`.
+// - `cfl_list_is_empty(head)` (`:62-73`): NULL-checks `head` and returns
+//   `head->next == head`. Pure read.
+
+extern fn cfl_list_add(_new: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(_new);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_published(_new, head);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_list_del(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_unpublished(entry);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_list_is_empty(head: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_return_none();
+};

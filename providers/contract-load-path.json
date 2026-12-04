@@ -124,12 +124,14 @@
       ],
       "modules": [
         "ctraces/context_lifetime.qv",
-        "ctraces/mpack_string_out.qv"
+        "ctraces/mpack_string_out.qv",
+        "ctraces/resource_mpack_core.qv"
       ],
       "published": {},
       "resource_view": [
         "ctraces/context_lifetime.qv",
-        "ctraces/mpack_string_out.qv"
+        "ctraces/mpack_string_out.qv",
+        "ctraces/resource_mpack_core.qv"
       ],
       "bounds_view": [],
       "outer_view": []
@@ -245,6 +247,7 @@
         "librdkafka/compress_out.qv",
         "librdkafka/header_inlines.qv",
         "librdkafka/kafka_mem.qv",
+        "librdkafka/list_error.qv",
         "librdkafka/log_caller_frame.qv",
         "librdkafka/logging.qv",
         "librdkafka/lz4_stream.qv",
@@ -347,6 +350,7 @@
         "librdkafka/compress_out.qv",
         "librdkafka/header_inlines.qv",
         "librdkafka/kafka_mem.qv",
+        "librdkafka/list_error.qv",
         "librdkafka/log_caller_frame.qv",
         "librdkafka/logging.qv",
         "librdkafka/lz4_stream.qv",
@@ -374,6 +378,7 @@
         "cfl/lifetime/arena_lifetime.qv",
         "cfl/null_deref.qv",
         "cfl/resource_arena.qv",
+        "cfl/resource_list.qv",
         "cfl/resource_object.qv",
         "cfl/sds_lifetime.qv",
         "cfl/time.qv"
@@ -381,6 +386,7 @@
       "published": {},
       "resource_view": [
         "cfl/resource_arena.qv",
+        "cfl/resource_list.qv",
         "cfl/resource_object.qv",
         "cfl/sds_lifetime.qv",
         "cfl/time.qv"

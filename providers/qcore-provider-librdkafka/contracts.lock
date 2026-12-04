@@ -10,13 +10,17 @@
       "function": "LZ4_compress_HC",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "901fa149a0e378cfa765d9ac9fcade466008ee67996d998042b15ab5e95d7208",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -43,13 +47,17 @@
       "function": "LZ4_compress_HC_continue",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "ff39bbd76cb8bc019e7ffb51c110a53e8dfd8ce6caaaf5e1c5cb3c66ef73e584",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -76,13 +84,17 @@
       "function": "LZ4_compress_HC_extStateHC",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "527cc900ca3ab34fcf58b1f4fc37ca47a6d8a895c8f2cf68ed990048b1a8339a",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -109,13 +121,17 @@
       "function": "LZ4_compress_default",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "a0ee5ba4b3eb0b832c0d80a9995008a1ccad6f5c1a2346acf0b43d052f74e273",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -142,13 +158,17 @@
       "function": "LZ4_compress_fast_continue",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "03c80da5c302b02686d372845fea30dc02b23ff92db50a64fd824f6a84e6308a",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -175,13 +195,17 @@
       "function": "LZ4_compress_fast_extState",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "58f3a2e59cc7c54d358a3d4995d74783d3cec2af4d982695040e49d7182e1328",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -208,13 +232,17 @@
       "function": "LZ4_decompress_generic",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "3188865731e9485979694cfda64c4f60848f220d41ca1e2fc069be7aa3b68a0c",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -236,13 +264,17 @@
       "function": "LZ4_decompress_unsafe_generic",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "265c14c3751e742ed2bc8347d6bfb3b3d5f0f2ec99e56e72f254dba9d4d9c684",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -264,13 +296,17 @@
       "function": "LZ4_resetStream",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "618af4638277c40687443e889926c6eddd468dcd1716ab5a78195f6fff436ab5",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -297,13 +333,17 @@
       "function": "XXH32_finalize",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "20abd483ff6097fec598a0cb0b54c0fd9af052c9215dc9b65283b43b5c22f1c0",
-      "pinned_at": "2026-11-20T20:28:42Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -337,13 +377,17 @@
       "function": "XXH64_finalize",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "ed894a099a30d642e579996e7e99dbc223aec0b77c36168b517b20b97b6918d1",
-      "pinned_at": "2026-11-30T04:24:06Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             }
           ],
           "sites": [
@@ -395,13 +439,17 @@
       "function": "add_item_to_array",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "1025b0f7b24f412af25a5becff9a3b2315d0ff6b4f81da5f8768000d4778cb38",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -423,13 +471,17 @@
       "function": "cJSON_Delete",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "cd3e9720bef46e4be1e28404b0a0ee3f05c869897661d28f8727aa4f31f46858",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -456,13 +508,17 @@
       "function": "cJSON_DetachItemViaPointer",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "b76d6aa7ec3a0384eab28c5626fb240b3313dac130bd2264253e1d5737a2d84c",
-      "pinned_at": "2026-11-22T18:56:37Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -489,13 +545,17 @@
       "function": "cJSON_New_Item",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "727eecb8200df56261b887ae6084dbb9f850a980f65e83ffbd33c16cbedc5f1c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -517,13 +577,17 @@
       "function": "cJSON_ParseWithLengthOpts",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "a390b21ab72ecdaad9f78a10ccb28bcce127bb3deb2c973e3bf5eafa85c5a9af",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -550,13 +614,17 @@
       "function": "cb_kafka_logger",
       "module": "librdkafka/logging.qv",
       "contract_sha256": "a0a9d393db1e9c5b87a2c6f158231c2efef323c827febf29cd8dff3e4f0cb018",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -583,13 +651,17 @@
       "function": "cb_kafka_msg",
       "module": "librdkafka/logging.qv",
       "contract_sha256": "02990bf4f64f89b3067120f4a75c31010fcb6d1d7b18f98d41426110f95fc352",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -616,13 +688,17 @@
       "function": "cnd_timedwait_ms",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "e56256c9d8271c6b67ffa130a883ed6bf08f3366ce97c82be00ba6bc6caa9a1a",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -649,13 +725,17 @@
       "function": "get_object_item",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "0a721d5e64fb04e6397e9ecc90ed60d5aa547ec19f4da25b865445c9e2d5fd93",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -677,13 +757,17 @@
       "function": "load_descriptor_values",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "91e88d64b780cc85b1e62147f7008a128266fa0153e41718598300d1d44b755c",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -705,13 +789,17 @@
       "function": "oauthbearer_token_refresh_cb",
       "module": "librdkafka/logging.qv",
       "contract_sha256": "41465a70cfdc557f72c04f29f48644c6dfef51e4c66641cede2252f0e6a779f8",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -733,13 +821,17 @@
       "function": "pb_encode_varint",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ad07da79ebfe7cb2358cbb718b8bcb443e389068b7dde80fb1c16317134828d1",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -771,13 +863,17 @@
       "function": "pb_write",
       "module": "librdkafka/client.qv",
       "contract_sha256": "fdd4ce3ee0eb37e700739ec90b72aef074e45a7f5c6dc82acf441680a93ba4f0",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -804,13 +900,17 @@
       "function": "print",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "635997cc0ca6b667d7af349fcb90b5bff5d153d3066bf258e2a61926e72c681b",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -832,13 +932,17 @@
       "function": "rd_atomic32_get",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "979f962b74a71d79acff900e1f77465979ddb042cfe49876fbb5ef6480821cb0",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -860,13 +964,17 @@
       "function": "rd_atomic64_add",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "ba42c01a3e572e81367ba54f059876f547a246a125d8e600f9e353719cb5a481",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -888,13 +996,17 @@
       "function": "rd_atomic64_get",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "f7bb78b9f609aac0f69aa5e877f625cfcb200a83a0325b45b7f09902d0ecb78b",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -916,13 +1028,17 @@
       "function": "rd_atomic64_set",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "a50236fcb039c9b8bba61d741f20d52b842197de57029290db8bd0ef1e6e218e",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -944,13 +1060,17 @@
       "function": "rd_avl_remove_elm",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "451d7731572a8b32cbd7fdb79fdffc277a72a505213dc2002997c444b39bb837",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -972,13 +1092,17 @@
       "function": "rd_buf_write_pos",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "da072355603aa7ff8c5c7efcdb365a56f0cd0e9b5e8ae8f6e2966cb8f6e6403d",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1000,13 +1124,17 @@
       "function": "rd_bytes_hash",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "f1ceb7a12790480b6ae66e73608b643ebd855d5edb7ed6e3b3d3c57b115d7d92",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1033,13 +1161,17 @@
       "function": "rd_calloc",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "d33ffb53faeedb6a56a0ab7eccbbafa7962b4b824db03984975b16e61acafce3",
-      "pinned_at": "2026-11-26T04:40:58Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1065,13 +1197,17 @@
       "function": "rd_crc32_init",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "3fa87f905244a9067f96845f639355fad9d4560981de7612782403bda43b3207",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1093,13 +1229,17 @@
       "function": "rd_crc32_update",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "982115aeb5ac759f2efee44be622f22b0fcff76ec1a8e1506bd9518dfcd055e0",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1121,13 +1261,17 @@
       "function": "rd_file_read",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "71d7058050fbdd2eaf500354732db228d42661e8c3275e599e2313339399a7c5",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1149,13 +1293,17 @@
       "function": "rd_flags2str",
       "module": "librdkafka/client.qv",
       "contract_sha256": "607a40b44565a8641d63f21c7b545700859a1bb7d4c41d492201cebc7bdc09ea",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1182,13 +1330,17 @@
       "function": "rd_free",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "11dabb4546a4dd124048cbe5bba773f852adb9494b6ac1cb69517f49dc216fa1",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1210,13 +1362,17 @@
       "function": "rd_hdr_histogram_record",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "f44b28c7ea2d5b76ac5fafc750578fb96b5c3a2c62cb98f2bf4782e27aee07b3",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1243,13 +1399,17 @@
       "function": "rd_jitter",
       "module": "librdkafka/lz4_stream.qv",
       "contract_sha256": "c32e72ec2ce4b649aab0aa695d50a39b09c794246a072a438c87ddeed227b37e",
-      "pinned_at": "2026-11-20T20:28:42Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1276,13 +1436,17 @@
       "function": "rd_kafka_AclBinding_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "e5f7ed4f663ca31ac867840d7dab71e15d7173858e841f93c5b4b430c890fa01",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1309,13 +1473,17 @@
       "function": "rd_kafka_AclBinding_new0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "622b461a9f1a6ed22e47d325c5aae88c4a292e977ae87a160f2511c30d2807f6",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1337,13 +1505,17 @@
       "function": "rd_kafka_AlterConsumerGroupOffsets_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ddb3f04701f748efe8cab9b3fa7ff6a89b6abc444ff97c82f4926119b19aea40",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1370,13 +1542,17 @@
       "function": "rd_kafka_ConfigResource_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "2bdf580d71cedac45c5d61f89b52e041ccb5bb0602c0636c4d18ddab7fb5f426",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1403,13 +1579,17 @@
       "function": "rd_kafka_ConsumerGroupDescription_new",
       "module": "librdkafka/client.qv",
       "contract_sha256": "caca58b5fc5ae49bcc61a14d996dd1348d8c4d6e4723309d222cac5543d62e68",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1431,13 +1611,17 @@
       "function": "rd_kafka_DeleteConsumerGroupOffsets_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "70a30bd7371f85a1bb907187c39b647f2db5236923c8afce250a8080f8a08ede",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1464,13 +1648,17 @@
       "function": "rd_kafka_DeleteRecords_leaders_queried_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "cd86b9c8b0347ab7490e059a05fd919d4d9d8e0dd2f283925d212febbdd6ce9d",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1492,13 +1680,17 @@
       "function": "rd_kafka_ListConsumerGroupOffsets_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b093db9f39c3f72bed4a3e9d9fe1ea3b1e6df3056eed3b9a4506a2598020ed8b",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1525,13 +1717,17 @@
       "function": "rd_kafka_ListOffsets_leaders_queried_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f590484f5731227ee571e84c0d6205d9523ec43eef39544a76321782937a2e97",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1553,13 +1749,17 @@
       "function": "rd_kafka_NewPartitions_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "4bde891f26d7666cdadacd79bd98141bb1b5bf9c34dbe90ce2dd58aca9784d3f",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1586,13 +1786,17 @@
       "function": "rd_kafka_NewTopic_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "7effc2f555807121e72c5b596384450f7aa0a1a0e94d7c3848b27db682d1202a",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1619,13 +1823,17 @@
       "function": "rd_kafka_UserScramCredentialAlteration_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "0551522fd3e7ebcafc42c6f64fbe5731229af895109e63ffe20ecd2527813491",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1652,13 +1860,17 @@
       "function": "rd_kafka_aborted_txns_next_offset",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "f68ff7551630c4eaf7e3d8ac9dba33c72ac1de67622d1b6a0c53b898a4f090bd",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1680,13 +1892,17 @@
       "function": "rd_kafka_admin_add_config0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "7d5c065282829ee70d499f4f311a86c514a2488a31c13a54a9130686aaf64621",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1708,13 +1924,17 @@
       "function": "rd_kafka_admin_fanout_worker",
       "module": "librdkafka/client.qv",
       "contract_sha256": "024ffdb83ccc0764d4170c7912fd5574861642f6c9027569b0ba5b47d58d3578",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1741,13 +1961,17 @@
       "function": "rd_kafka_admin_result_ret_groups",
       "module": "librdkafka/client.qv",
       "contract_sha256": "3f36c3791600532f7b74fdf8519ee7bbd45ee97184e80bee51d0e17d59865ba3",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1769,13 +1993,17 @@
       "function": "rd_kafka_admin_result_ret_resources",
       "module": "librdkafka/client.qv",
       "contract_sha256": "7016d718ef0bcd84e8ab9065a33fc166b06d74f94cbe2e6e2aafe6852fd1a700",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1797,13 +2025,17 @@
       "function": "rd_kafka_admin_result_ret_topics",
       "module": "librdkafka/client.qv",
       "contract_sha256": "0e8c0e09f795bdd570424a6f08f08d45c14f507696915a0acf66635eac2a4752",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1825,13 +2057,17 @@
       "function": "rd_kafka_admin_worker",
       "module": "librdkafka/client.qv",
       "contract_sha256": "03b03c58eab6d52d9c0e6a1776a20d13d632862be67f82eba13c22b9a5b1ee65",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1863,13 +2099,17 @@
       "function": "rd_kafka_anyconf_desensitize",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "058c92cf37c12b0a2c36c24116bfa159515767d0e392dfba41ea72664db4beaf",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1891,13 +2131,17 @@
       "function": "rd_kafka_anyconf_dump",
       "module": "librdkafka/client.qv",
       "contract_sha256": "37fcdfcbe91b86f0c833845a0561befe754874a8270eb1870c3d45c35b641e8b",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1919,13 +2163,17 @@
       "function": "rd_kafka_app_poll_start",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "16796fa59467d9869698c6642f164ae742182e7f8bfba64305dee17de6b12c98",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1947,13 +2195,17 @@
       "function": "rd_kafka_app_polled",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "5f3a774cbeeaaf49eb823b350340f3d314ab1e982a8559634f58bde3d16b4b23",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -1975,13 +2227,17 @@
       "function": "rd_kafka_background_queue_serve",
       "module": "librdkafka/client.qv",
       "contract_sha256": "66fc86c4357663675feac286fcb3c7996c0c7503079899f2cd90320e1cc135f8",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2003,13 +2259,17 @@
       "function": "rd_kafka_broker_get_state",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "1b5436bcda3e4a05e89ef1364a44e12e75350da7cce48bea13f2df8d846f9082",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2031,13 +2291,17 @@
       "function": "rd_kafka_broker_monitor_op_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "aa52bb28eda380e4499616c8f1039ba70d4dc39c7fedfe6925c6cb3f70e4e798",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2059,13 +2323,17 @@
       "function": "rd_kafka_buf_crc_init",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "03d193f9caa6e114c353a9b32b62951b7eff3468b78d5c40c24388ff55ddf206",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2087,13 +2355,17 @@
       "function": "rd_kafka_buf_finalize_arraycnt",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "174692dbf519bdc90c92515744929782dfd37d49c822ea369f61b2e4e670923c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2115,13 +2387,17 @@
       "function": "rd_kafka_buf_update_i16",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "acbc65aee54e1a048a91180e483173c5993dadd913ea1ae0208d9b56dc3b1da6",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2143,13 +2419,17 @@
       "function": "rd_kafka_buf_update_i32",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "6b2201683c9149e44f085cd7bda6232e13796659962dc771f4da610b6dbdea72",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2171,13 +2451,17 @@
       "function": "rd_kafka_buf_update_i64",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "7e113012eb077259cc33694f37545ffc01f2d41e466c6026131f012c7e093166",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2199,13 +2483,17 @@
       "function": "rd_kafka_buf_update_i8",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "071753507125ed538ae19366817ce819e638a2d336b28b9471e00c11649a1660",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2227,13 +2515,17 @@
       "function": "rd_kafka_buf_update_u32",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "bf437f64af5a0cc0c31a2fa5a64c3a368a45aabb0229d5f4e26a16153461ab3c",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2255,13 +2547,17 @@
       "function": "rd_kafka_buf_write",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "bb68de1049c143dc28ca42e3dc1f9699a39e65e664c200e4f16184456b659360",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2283,13 +2579,17 @@
       "function": "rd_kafka_buf_write_arraycnt",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "77d115ec28b437249bf4f38b870c1f78dc5e6cdceeb80c9815e00c0c3b9c1fde",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2311,13 +2611,17 @@
       "function": "rd_kafka_buf_write_bool",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "c28e270b7325985e566affb1ff406d397010e75461bc55388aa7d8b7cbce83c0",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2339,13 +2643,17 @@
       "function": "rd_kafka_buf_write_bytes",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "69cecda7ffadf5128e667d6460d24f5743ab7ec30e77dd2a35d5c9bb8e3eeb7a",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2367,13 +2675,17 @@
       "function": "rd_kafka_buf_write_i16",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "0e10146be74a949a3037bf6af34babad040373bc97103cc4db1276f54c5d4bbb",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2395,13 +2707,17 @@
       "function": "rd_kafka_buf_write_i32",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "7943e2917bd546a62858ea20b9021b51512360a4183747a2dd1e26b6b5d0cdd3",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2423,13 +2739,17 @@
       "function": "rd_kafka_buf_write_i64",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "71db55eb41d518d3149cee9d1679c5546e3ed98f32ac4e11f546e637f253aaec",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2451,13 +2771,17 @@
       "function": "rd_kafka_buf_write_i8",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "a898bd3cf3632631e2fde5f597b11350131eda64ebc3342579e10cb24db13a08",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2479,13 +2803,17 @@
       "function": "rd_kafka_buf_write_kbytes",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "3157132f40335369b3f8491c984c50e0b531bfd50909450f720eb84392d9ae1a",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2507,13 +2835,17 @@
       "function": "rd_kafka_buf_write_kstr",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "946d9090cc70e4bddaac1bf593433ff96c862d2830dd9064175a31e61ce9e3f3",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2535,13 +2867,17 @@
       "function": "rd_kafka_buf_write_str",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "3b971f3a5b20c7acabecdfbf61838fdb25026e21c08595a0ae83f487a91bf641",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2563,13 +2899,17 @@
       "function": "rd_kafka_buf_write_uuid",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "a0315ee0f1e16994305203cd9a10b75d48f5f5c5ec1e7e0849fa4f772bc93459",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2591,13 +2931,17 @@
       "function": "rd_kafka_buf_write_uvarint",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "3269f0c65056a22d39510911bd509a5e8f9f3449b129cc436b8f7dbd5f7601a1",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2619,13 +2963,17 @@
       "function": "rd_kafka_buf_write_varint",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "2fb5f93864da9ff8732184776559e6eee4d0368e2a85a1855f6c1a606e3de9db",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2647,13 +2995,17 @@
       "function": "rd_kafka_cgrp_assignor_handle_Metadata_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b0b5c3c4994b7214a96b53d5608577974e4cdb08792a3080c130b6d24a6104a8",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2675,13 +3027,17 @@
       "function": "rd_kafka_cgrp_consumer_handle_Metadata_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "1b3e8ab46866e29f2864a430af5e05c4a9bd26d2f1639a85bb667a2da08ce937",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2703,13 +3059,17 @@
       "function": "rd_kafka_cgrp_handle_Metadata_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f6f12a69479b99b394ea9272ce4f853a37c7034eb7161bf53b576b2bbd988518",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2731,13 +3091,17 @@
       "function": "rd_kafka_cgrp_op_serve",
       "module": "librdkafka/client.qv",
       "contract_sha256": "a5c4c6d5799d21eca58b41454176e1c38875e83c0617225333deacf94ebffe84",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2764,13 +3128,17 @@
       "function": "rd_kafka_conf_new",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b5501a5ee64707e6a04a27ddf61ea0da68f1e26235fe546a3a44ab0a282022a8",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2797,13 +3165,17 @@
       "function": "rd_kafka_conf_set_background_event_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "2635ca30e1658b9a92bca3c20dc89a49ce00071e861231c573f505f8a6465b0c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2830,13 +3202,17 @@
       "function": "rd_kafka_conf_set_closesocket_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f51dfdc34458d6b323ab21d2f0715438c08f707227be2057ce72a2ff8573f618",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2863,13 +3239,17 @@
       "function": "rd_kafka_conf_set_connect_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "3ccbaccdea7e589c282a51d09e1244213bcc8523119de2aab0688d452aaab3e4",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2896,13 +3276,17 @@
       "function": "rd_kafka_conf_set_consume_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f8c0ad438e000ae128e49eeca609c2f9938ec43eae7f8f66792cfde9c45c4871",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2929,13 +3313,17 @@
       "function": "rd_kafka_conf_set_dr_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "dd20cafef239253127d42af08fd8ea3a8feccf0190828019f7627e84832f1faf",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2962,13 +3350,17 @@
       "function": "rd_kafka_conf_set_dr_msg_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ba880d9ee215882a37fbbb4a55324107e19170509d2d1d58f25d525148bc9e76",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -2995,13 +3387,17 @@
       "function": "rd_kafka_conf_set_error_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "272143682ead8f6f865401bb0283dad3cc7366dc51cd3e5065551924ccf4c69c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3028,13 +3424,17 @@
       "function": "rd_kafka_conf_set_log_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ceb38be5f9025ebfcc584070b16eed8589262351e801942b679cb5efb0101554",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3061,13 +3461,17 @@
       "function": "rd_kafka_conf_set_oauthbearer_token_refresh_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f77ff5d76cef8f832a475d2b88daee8f13755c7bb494bf981973147d7d1cd48a",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3094,13 +3498,17 @@
       "function": "rd_kafka_conf_set_offset_commit_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ac3f4192e6f424217db2e92eb9f9bd40c12c6e7dd6b817d329d80c00efba0721",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3127,13 +3535,17 @@
       "function": "rd_kafka_conf_set_open_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "373cad886bd7993748e06e053263fb50263a6d0aa92e075360f70a73078b156b",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3160,13 +3572,17 @@
       "function": "rd_kafka_conf_set_rebalance_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "109d54c904a81aef3d8a0c09e7ab4ea1ef530257018924002b682caa9ae7c169",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3193,13 +3609,17 @@
       "function": "rd_kafka_conf_set_resolve_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "50a6bf83739532cb55ee14786b2f85ebdf033abaef6b54c3a6483845b0ef080d",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3226,13 +3646,17 @@
       "function": "rd_kafka_conf_set_socket_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "54ca2a66f1734d10fbd772d708ebe8a17212cdab477dd98de1098df599d92601",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3259,13 +3683,17 @@
       "function": "rd_kafka_conf_set_ssl_cert_verify_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "5359efa31a8aef3ff1bbdecef5723d63cf955b11898cd3cf0be5b32d791f650f",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3292,13 +3720,17 @@
       "function": "rd_kafka_conf_set_stats_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "d1e3a7e51797c55fe65e5f86d105d0b90af6b8ea95af366ebb3ce46f16e351f2",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3325,13 +3757,17 @@
       "function": "rd_kafka_conf_set_throttle_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "a0d5bbd5a95971c6b6196feabe0b1fe79f079d4fa23b991a7938acccd3bf29f5",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3358,13 +3794,17 @@
       "function": "rd_kafka_confval_set_type",
       "module": "librdkafka/client.qv",
       "contract_sha256": "a5c6dd92f56eab228b5b4fac1b5535ada0e73329c6f8e265bf11f3a843f458c4",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3391,13 +3831,17 @@
       "function": "rd_kafka_consume_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "7f2438003583545a5999daa2e55ccd41e7cb64600578e77442f3064b2a4d3e76",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3419,13 +3863,17 @@
       "function": "rd_kafka_crash",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "2ed5304de7bb8db8b430b344f84b9d043551605ea73587a17a5dbf631bb6cb1a",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3452,13 +3900,17 @@
       "function": "rd_kafka_curr_msgs_add",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "9a1a0a88f17c0f12b9d01119a94a00315b4f796f58803807ee60336a04516dad",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3480,13 +3932,17 @@
       "function": "rd_kafka_curr_msgs_wait_zero",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "37a8af04808772ad74c469d90e0ee2a7975c427abaa90b4a413ff065d30f6dc7",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3508,13 +3964,17 @@
       "function": "rd_kafka_dump0",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "e3b5340128ed5838a79a45db0ffddb8fca43c7537c458128628658c4941e9ccf",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3536,13 +3996,17 @@
       "function": "rd_kafka_enq_once_trigger",
       "module": "librdkafka/client.qv",
       "contract_sha256": "a0bcad5cfff4a6e87ff0808e0e1cf7c89566324ca1cb0d501d66a42ba0687d85",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3564,13 +4028,17 @@
       "function": "rd_kafka_err_action",
       "module": "librdkafka/client.qv",
       "contract_sha256": "4a961f1d6eba7590495213ecc8f3728941183e6b159fbded8b35422ed1aa217c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3594,16 +4062,49 @@
       ]
     },
     {
+      "function": "rd_kafka_error_destroy",
+      "module": "librdkafka/list_error.qv",
+      "contract_sha256": "a00f4e02363d1b50b1ec10ef1c24f4f99719ee9d685c72af9868df10337b898a",
+      "pinned_at": "2026-12-04T03:08:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
+              "kind": "declaration",
+              "declaration_sha256": "8a046918a88d0a142cd2e157de76fb4d99b34c22a43fb78e9ab33d82891656bf"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka_error.c",
+              "kind": "definition",
+              "declaration_sha256": "68d261de85cf83fa00bb7a24766e5f9515576e85aeacc73fffba87a63b0fb264",
+              "body_sha256": "f11288623c0ebac82b43daa1e9408fd1e36d0d6f0cf1d551f394552e9ee1a791"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_kafka_error_new",
       "module": "librdkafka/client.qv",
       "contract_sha256": "5c6bde836a0f3be32dc896f0584781e9f97c941fcc3376d0d446dd814891da3f",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3630,13 +4131,17 @@
       "function": "rd_kafka_error_new_v",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f2ff47a6cae7acdafe99822f8c1d153456a287d7ca2a654df7b4a8e16962235e",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3663,13 +4168,17 @@
       "function": "rd_kafka_gzip_compress",
       "module": "librdkafka/compress_out.qv",
       "contract_sha256": "0fc4d03a4aafbb333fe0108a271a3ba17e7e825ff3188eb3c8bce7adb8608d73",
-      "pinned_at": "2026-11-21T01:19:27Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3696,13 +4205,17 @@
       "function": "rd_kafka_interceptor_method_add",
       "module": "librdkafka/client.qv",
       "contract_sha256": "88aae4fbfe8c49050ae9695473858a200d28ebcdf217e5f156cc55f1e4f9bb15",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3724,10 +4237,14 @@
       "function": "rd_kafka_log0",
       "module": "librdkafka/log_caller_frame.qv",
       "contract_sha256": "2eb13d91426d93d3b053acff1ea4bec251c95ec9259a3cc949661377cf497a31",
-      "pinned_at": "2026-11-20T19:19:26Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
             {
               "kind": "git",
               "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
@@ -3753,10 +4270,14 @@
       "function": "rd_kafka_log_buf",
       "module": "librdkafka/log_caller_frame.qv",
       "contract_sha256": "d09fbd3bb87483bd9dd99595082c504d0cbc2e669faa99b68584064d52b0938f",
-      "pinned_at": "2026-11-20T19:19:26Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            },
             {
               "kind": "git",
               "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
@@ -3777,13 +4298,17 @@
       "function": "rd_kafka_log_print",
       "module": "librdkafka/client.qv",
       "contract_sha256": "4aa611b0bed1766688155390214cd5ea5c33f5175c5060772a9f477a4ba15a98",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3810,13 +4335,17 @@
       "function": "rd_kafka_lz4_compress",
       "module": "librdkafka/compress_out.qv",
       "contract_sha256": "9398e707e1a087038f0743e2056b2d06d8e721984cc3c091ef47e19461235fad",
-      "pinned_at": "2026-11-21T01:19:27Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3843,13 +4372,17 @@
       "function": "rd_kafka_mem_calloc",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "8f7a0e21fd04a3b968b0359f7f4ce9752ea154d0f93251e50038461f8795614c",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3881,13 +4414,17 @@
       "function": "rd_kafka_mem_free",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "49cc2f1d8dd9f93652f0f8d6af31fea7d7ae5a2347a72e45c16f043f114a5cf0",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3919,13 +4456,17 @@
       "function": "rd_kafka_metadata_copy_internal",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "4b42bd3772481b8467d33fb219b60a040cc3d2da26b213a92da51d58029ac081",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3947,13 +4488,17 @@
       "function": "rd_kafka_mock_cluster_op_serve",
       "module": "librdkafka/client.qv",
       "contract_sha256": "1aa5ec8070f27ef1fc92e25074300fd052f7705967547def2774712702a4c381",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -3975,13 +4520,17 @@
       "function": "rd_kafka_msgq_concat",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "e83f92ca5bdb22159f9bb61c971d16e14325884b16a4e7f400b6bb09f237fae7",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4003,13 +4552,17 @@
       "function": "rd_kafka_msgq_enq",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "8391b1b8afdd67599868d7ccf3daf403e497f2ba82607eeec26190caf950af73",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4031,13 +4584,17 @@
       "function": "rd_kafka_msgq_first",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "a6ce337c12084eaa3c9328bbfc0826ecf5d4bac057fe5f381e2749d6b1111583",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4059,13 +4616,17 @@
       "function": "rd_kafka_msgq_init",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "4887ed6ffe164abbb67ece959ecfc2ddd56b43c3656373e5edc989431de174c2",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4087,13 +4648,17 @@
       "function": "rd_kafka_msgq_last",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "6200be1dc3531b676591fb7bfe715b4bcc91253468091b2d5c54ee16a93b8168",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4115,13 +4680,17 @@
       "function": "rd_kafka_msgq_move",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "5cb97c2dcd8312050c6e7725b7f93726da54ad14fa9f0fc137712257ca3a2c7e",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4143,13 +4712,17 @@
       "function": "rd_kafka_msgq_purge",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "50335b637bd6dda4e4986cdae947ed7e7964b0a8f094ac4adde1e1ca6f13c637",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4171,13 +4744,17 @@
       "function": "rd_kafka_oauthbearer_refresh_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "81a3fb130fa0276886a9f4c77be7b9e4395f3c7ad1f46ad1431e0ffed961ba73",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4199,13 +4776,17 @@
       "function": "rd_kafka_oauthbearer_set_token_failure",
       "module": "librdkafka/client.qv",
       "contract_sha256": "df4de3d4be1671d10c2c910357cac5188bdc263892eb2212590d6aebc73ad4ef",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4232,13 +4813,17 @@
       "function": "rd_kafka_oauthbearer_unsecured_token",
       "module": "librdkafka/client.qv",
       "contract_sha256": "727bbf03995fffb808a6e30d5afd6093085be08cd06dfc4524c4e6fd8aa1fb3b",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4265,13 +4850,17 @@
       "function": "rd_kafka_offset_reset_op_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "2d162d26e4ba6fc5771a1959e64d3422ef298785ec2e312ce2559b88486dba04",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4293,13 +4882,17 @@
       "function": "rd_kafka_offset_validate_op_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ca4ba3e9bb9b6bbcdcc6a848ecff487d041dfa79d6d4172ad0eaf05f8ec37049",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4321,13 +4914,17 @@
       "function": "rd_kafka_oidc_token_client_credentials_refresh_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "4ce406a6b7ace79925be46061a4190217d476be64e138c6ae601a38989c6e8cc",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4354,13 +4951,17 @@
       "function": "rd_kafka_oidc_token_jwt_bearer_refresh_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ad06501097cb90c2eb3251a24801134c71b83099e38d48b8cc7a76c38407d788",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4387,13 +4988,17 @@
       "function": "rd_kafka_oidc_token_metadata_aws_iam_refresh_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f32636bbd877c56ce0cee3c0194362b56fce1197ad6de6a21a5976ffca409772",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4420,13 +5025,17 @@
       "function": "rd_kafka_oidc_token_metadata_azure_imds_refresh_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b8cdaa5eecf649cd82f93d53828c77ac9448bad993a4c92d2019ddc9731d7ff4",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4453,13 +5062,17 @@
       "function": "rd_kafka_op_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "01e3140929557bfc0580b6aeefbebe4780749b8f404540e4e3fe21a7738c7f5c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4486,13 +5099,17 @@
       "function": "rd_kafka_op_new0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f7c828c824a14a32ebae5e71913dc3671e5cc21eaed513dd0109e2d239dfb4cc",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4519,13 +5136,17 @@
       "function": "rd_kafka_op_new_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "161d063e773f722e6da6d7d2900b041cc6c94868df6b1ad75edf60d608228f68",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4552,13 +5173,17 @@
       "function": "rd_kafka_op_req",
       "module": "librdkafka/client.qv",
       "contract_sha256": "fd038171ebe3c059bc6e9b1fe91f4c595dbf986216970eb82d361fbbb5685d21",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4585,13 +5210,17 @@
       "function": "rd_kafka_op_req0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "16608413d0d5e252b82590940703a4543dbbbca074cbd5ceec7392687b60e9ac",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4618,13 +5247,17 @@
       "function": "rd_kafka_op_req2",
       "module": "librdkafka/client.qv",
       "contract_sha256": "f998f9f904a8d42600ff2657d60fcb9945d1ef715aa2ae0f996c299a4660a505",
-      "pinned_at": "2026-11-28T02:36:24Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4651,13 +5284,17 @@
       "function": "rd_kafka_op_version_outdated",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "2f47ba0127e6d5ee2d8531f8ed79738c12959eca045cdf61ee725eba914b9ed3",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4679,13 +5316,17 @@
       "function": "rd_kafka_partition_leader_destroy",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "d97ebf304225aec39abc2da1916fd01f94c5f0444f379a590cdbe51ec3f10ce7",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4707,13 +5348,17 @@
       "function": "rd_kafka_partition_leader_new",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "dfe2c2f692587e9d689bd769b35e9943aac32f1d699205c272fb62b8ad81a741",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4735,13 +5380,17 @@
       "function": "rd_kafka_poll_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "acd39ef641a88542d85618ef149fa69739119e79404a14ef36221e06e9a96bc9",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4773,13 +5422,17 @@
       "function": "rd_kafka_q_concat0",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "64e80dd4f1b72d155a60e2495f922f40d17ed046bae1a0b7e6b1a663442aa549",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4801,13 +5454,17 @@
       "function": "rd_kafka_q_destroy0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "654164b792b31bec0f2f3f5dfddba02d5ca742bdcce5e54e7134c60d9c08ae40",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4829,13 +5486,17 @@
       "function": "rd_kafka_q_destroy_owner",
       "module": "librdkafka/client.qv",
       "contract_sha256": "198c5af6dcd856334afe24db9abf73ddfae73bbfe8c06fb81534f00ff0618a42",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4857,13 +5518,17 @@
       "function": "rd_kafka_q_enq",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "44239f90ab0511746e4207a2efd652eaafaa722d65300e58b51af0f1b07c457d",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4885,13 +5550,17 @@
       "function": "rd_kafka_q_keep",
       "module": "librdkafka/client.qv",
       "contract_sha256": "2a7cd7bcad4d0ef7dcc323fd0794c077c4c8feb095305ddbf1945831cc40bdde",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4913,13 +5582,17 @@
       "function": "rd_kafka_q_keep_nolock",
       "module": "librdkafka/client.qv",
       "contract_sha256": "19791ece817cf5af4a4d7cd4ed707013946a9648dfc53573201ed6285fea1d71",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4941,13 +5614,17 @@
       "function": "rd_kafka_q_len",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "bd6bb987f9f1d7a3fc66fbf7c1ea3477f0e75a106d9ad792a9243de03a0d8414",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -4969,13 +5646,17 @@
       "function": "rd_kafka_q_new0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "41490ccd2a72e06a22ec1239b2a507c2d1fe55d3ba479698af24a9adfbf6a9df",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5002,13 +5683,17 @@
       "function": "rd_kafka_q_pop_serve",
       "module": "librdkafka/client.qv",
       "contract_sha256": "5199c27409dfe0111d28f22dead2d74219379b1471d23c402b18bb44fd9f780a",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5035,13 +5720,17 @@
       "function": "rd_kafka_q_pop_serve0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "c49dd0f558e3468aff11fc174ec4c98875943a077aafe5c890b82910e87ebfbc",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5063,13 +5752,17 @@
       "function": "rd_kafka_q_pop_serve_maybe_consume",
       "module": "librdkafka/client.qv",
       "contract_sha256": "670d29010c8dfe49d3444ee339bc4b0a710c20f75c2951bad1d7b19646073288",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5096,13 +5789,17 @@
       "function": "rd_kafka_q_prepend0",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "ddb7eeb7445b349bd124bbfe403713830639aa677479d68fcf9a8f3be7524981",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5124,13 +5821,17 @@
       "function": "rd_kafka_q_purge0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "2c3ad8c66b0fb606b5204b2a7f5cef0307fbf273ad3020bad855ee0d9e649e5e",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5157,13 +5858,17 @@
       "function": "rd_kafka_q_reenq",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "cb14f46e740e41b24f920356949b8eedbe3154f639c7e85b652f2a50347fb779",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5185,13 +5890,17 @@
       "function": "rd_kafka_q_reset",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "fb4f0858e91dc635680b61ff7bce47780fb6023863d6f245d845aee91c1c0e5d",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5213,13 +5922,17 @@
       "function": "rd_kafka_q_serve",
       "module": "librdkafka/client.qv",
       "contract_sha256": "523facc493e4220b132d9349d35764f884938b4e90f0c9574e377949bb743943",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5246,13 +5959,17 @@
       "function": "rd_kafka_q_serve0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "9f70ee381c668c3a26c1e8940f292abcd8275f57466bab5c651dec4ea43b76bc",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5274,13 +5991,17 @@
       "function": "rd_kafka_q_serve_maybe_consume",
       "module": "librdkafka/client.qv",
       "contract_sha256": "9c9ee4889862af32c76c8ea511678044e5e0406309d2c88d3a8c0c6c1ff298f8",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5307,13 +6028,17 @@
       "function": "rd_kafka_q_wait_result",
       "module": "librdkafka/client.qv",
       "contract_sha256": "fe93c77d3b83077d3f25df763348984eb03ec815fb789247c610e2f4550601a5",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5340,13 +6065,17 @@
       "function": "rd_kafka_q_yield",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "f9897ba644702f5206d3a28d4acfe045209db949d7a24264cd5358311c8942b7",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5368,13 +6097,17 @@
       "function": "rd_kafka_queue_new0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "d32b8c712bef6c911409251d1f5d20ee263ba927f9bc8c547ddecb5c804131e5",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5401,13 +6134,17 @@
       "function": "rd_kafka_rkt_get_lw",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "86d47ff4ae1ee99c099d51001ef15337bda73e12cae247c245808a1e000e67a8",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5429,13 +6166,17 @@
       "function": "rd_kafka_set_last_error",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "62ebb64e84bdc29d284e9923bbe20c3f34c0ef09962968cca33ff78bab865da7",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5457,13 +6198,17 @@
       "function": "rd_kafka_share_ack_commit_cb_register_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b907c4166e386b7bc46f62756b386ffa3b9a846a80e15d93e6a7087a954ba91c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5485,13 +6230,17 @@
       "function": "rd_kafka_share_commit_async_fanout_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "1c1cd5d7b9a0fc4a651ef4e9ce7350f482eba4d76bfc5b6191b1a323ceb8710e",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5513,13 +6262,17 @@
       "function": "rd_kafka_share_commit_sync_fanout_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "d698d97a8e98c45f5a994316ba03aab121adf42736f5280c9082f309b9618b6d",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5541,13 +6294,17 @@
       "function": "rd_kafka_share_fetch_fanout_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "ab42082ca8d0b670e8e5264c202f03e7b93a2de9f0fe2d105d661455983853ac",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5574,13 +6331,17 @@
       "function": "rd_kafka_share_fetch_reply_op_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "5d71b0fa011fb32a68427166493491132f74c1d0c8939523823695c6950800a1",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5602,13 +6363,17 @@
       "function": "rd_kafka_snappy_compress_slice",
       "module": "librdkafka/compress_out.qv",
       "contract_sha256": "5cb3d3d5b2943fb877e39036c4d73cca0ef52a75eb86ec90644761aad916627b",
-      "pinned_at": "2026-11-21T01:19:27Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5635,13 +6400,17 @@
       "function": "rd_kafka_topic_destroy0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "8ef6806447749fb3254e2fca1c8dbf3a9a738549846993c553b939009a3fc1f5",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5663,13 +6432,17 @@
       "function": "rd_kafka_topic_get_error",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "46192d8fe38285b952fad147a27dac5ed66ea93c84ddfb1a9ef2c33c0b5286f1",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5691,13 +6464,17 @@
       "function": "rd_kafka_topic_keep",
       "module": "librdkafka/client.qv",
       "contract_sha256": "549e3726c23c8040c9600cd8a931173c4984e00fc13ed47f8db097d39b1ec401",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5719,13 +6496,17 @@
       "function": "rd_kafka_topic_partition_copy",
       "module": "librdkafka/topic_partition_constructors.qv",
       "contract_sha256": "67273580340278deebcea610e6af7ef99ce95abd706e7306ae9c0230c3c43899",
-      "pinned_at": "2026-11-21T00:51:48Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5752,13 +6533,17 @@
       "function": "rd_kafka_topic_partition_destroy",
       "module": "librdkafka/topic_partition_constructors.qv",
       "contract_sha256": "a0b0821f4ad343e51402157cf92dd7230d2b79c0a1cd516aeb684d68899f7c18",
-      "pinned_at": "2026-11-22T17:07:08Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5785,13 +6570,17 @@
       "function": "rd_kafka_topic_partition_destroy0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "761d7af7945cbe51eb43159a50f27d78cbb096220f865ddc477fc6e1c5496edd",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5813,13 +6602,17 @@
       "function": "rd_kafka_topic_partition_get_private",
       "module": "librdkafka/client.qv",
       "contract_sha256": "2950c99f609b954d7636594e316e4d2155984f238c4034d3839b1964acbef90b",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5841,13 +6634,17 @@
       "function": "rd_kafka_topic_partition_list_copy",
       "module": "librdkafka/topic_partition_constructors.qv",
       "contract_sha256": "a6fed6fff0dfb1f6d2a5099faad8a1f7c75e11feef748837d9dfb742e90e8fcb",
-      "pinned_at": "2026-11-21T00:51:48Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5874,13 +6671,17 @@
       "function": "rd_kafka_topic_partition_list_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "c5dbddaa2f94c7192dc7489c7d6d4899e6fe5409c3aeb56bfdde19dd0aab98f2",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5907,13 +6708,17 @@
       "function": "rd_kafka_topic_partition_list_new",
       "module": "librdkafka/topic_partition_constructors.qv",
       "contract_sha256": "511def7d316ddd675220b472e4254f8b732b49aec4694c61573ea39bfdf1633c",
-      "pinned_at": "2026-11-21T00:51:48Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5940,13 +6745,17 @@
       "function": "rd_kafka_topic_partition_list_query_leaders_async_worker_op_cb",
       "module": "librdkafka/client.qv",
       "contract_sha256": "e0087ad5ec0981364a4a65fcc4c88685960e6cd98f65121ca11507a924f0638f",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -5973,13 +6782,17 @@
       "function": "rd_kafka_topic_partition_list_sort",
       "module": "librdkafka/topic_partition.qv",
       "contract_sha256": "c80a514bb697235e66da3f937db995dec54e990a855d3a443c77e992d3d87735",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6006,13 +6819,17 @@
       "function": "rd_kafka_topic_partition_new",
       "module": "librdkafka/topic_partition_constructors.qv",
       "contract_sha256": "33c410f3c9217476e6b49d3d0fa0d1e2b1679df74c824289edc06371aeea3a51",
-      "pinned_at": "2026-11-21T01:51:58Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6039,13 +6856,17 @@
       "function": "rd_kafka_topic_partition_result_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "9b462591517b8b6bba04aa7d42d1d0c6fac578894b46ba1e08aa74d6d6099400",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6072,13 +6893,17 @@
       "function": "rd_kafka_topic_partition_toppar",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "d3b961f2d7c44f2cbe3468beaf57440c54226b28ea0bdd8f16799102345238d4",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6100,13 +6925,17 @@
       "function": "rd_kafka_toppar_desired_add",
       "module": "librdkafka/client.qv",
       "contract_sha256": "e948b1fa330aba0ce467208e08087c8ea246abdf1b438acb740393e8dd10f293",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6133,13 +6962,17 @@
       "function": "rd_kafka_toppar_desired_get",
       "module": "librdkafka/client.qv",
       "contract_sha256": "c4d38f957b43fa3d82c61ce55bbbb4341714bfeb8d4bff7a6ad7bc5f52e1efb9",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6166,13 +6999,17 @@
       "function": "rd_kafka_toppar_destroy0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "d7a6c8fde49199ddd37090c7ae85088715bb42fbe71cae4da624313ffcc6a7d9",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6194,13 +7031,17 @@
       "function": "rd_kafka_toppar_fetch_backoff",
       "module": "librdkafka/client.qv",
       "contract_sha256": "3b39714b6835cf1c4c8c09470add519eb3e196f08a6701c10508c4c5624de871",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6222,13 +7063,17 @@
       "function": "rd_kafka_toppar_get0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "c26959f3a414a633cbadfb3fff096f239d88711c38b5b04880cb0b8988c231e2",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6255,13 +7100,17 @@
       "function": "rd_kafka_toppar_get2",
       "module": "librdkafka/client.qv",
       "contract_sha256": "15e550720abd61e958c4678eb05031a63322103ca2816fbc65e30af49d7a3254",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6288,13 +7137,17 @@
       "function": "rd_kafka_toppar_get_avail",
       "module": "librdkafka/client.qv",
       "contract_sha256": "6bb81bd67e121bd2ed5e63cb632727d6d4be227ce796d452537957f780fcccc9",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6321,13 +7174,17 @@
       "function": "rd_kafka_toppar_keep0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "92691831480a07adb59a63ab324af250ff15bad7d1bbfa5308a450d1487d4e09",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6349,13 +7206,17 @@
       "function": "rd_kafka_toppar_needs_query",
       "module": "librdkafka/client.qv",
       "contract_sha256": "9898edcfaaf1afaf66e95454fdb3da8c3d9a87b8d54b8fcde399ec839ae4cdc4",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6377,13 +7238,17 @@
       "function": "rd_kafka_toppar_new0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b9417c17025902cb7319c5cc9cfd1a2ac756471c9c6896b30bd78c06b9d47392",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6410,13 +7275,17 @@
       "function": "rd_kafka_toppars_pause_resume",
       "module": "librdkafka/client.qv",
       "contract_sha256": "bfd1d2ed631149584300da6371e2a08aa2fcf8f9639c20c7b813c3aa093c8b1a",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6443,13 +7312,17 @@
       "function": "rd_kafka_txn_add_partition",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "4871aedac6c533cbc3daabe1fc0207f289643f7fb05f0e791c5ffbf3350a1bf6",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6471,13 +7344,17 @@
       "function": "rd_kafka_txn_op_abort_transaction",
       "module": "librdkafka/client.qv",
       "contract_sha256": "4a1f14f0636968770dfe0c3a96ca50bf5b380312b5cdccbb519f9b4c2d33daba",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6499,13 +7376,17 @@
       "function": "rd_kafka_txn_op_abort_transaction_ack",
       "module": "librdkafka/client.qv",
       "contract_sha256": "37053e182a351a2d68f93e7eb1e6b2ad7688ad154be90ab8876c2104406dc587",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6527,13 +7408,17 @@
       "function": "rd_kafka_txn_op_ack_init_transactions",
       "module": "librdkafka/client.qv",
       "contract_sha256": "25efe92882d9540eb467c460a42af1be1992523c9fb73ceab115bf6d97514da9",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6555,13 +7440,17 @@
       "function": "rd_kafka_txn_op_begin_abort",
       "module": "librdkafka/client.qv",
       "contract_sha256": "7d680288aa0356cb4839ddb307017c4e9d8527ea2754171535ae5290bd414d53",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6583,13 +7472,17 @@
       "function": "rd_kafka_txn_op_begin_commit",
       "module": "librdkafka/client.qv",
       "contract_sha256": "a011887bfd1def95859fb8f077cbe2032a79de283fe9f8f6689cee1dad5b7925",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6611,13 +7504,17 @@
       "function": "rd_kafka_txn_op_begin_transaction",
       "module": "librdkafka/client.qv",
       "contract_sha256": "dbccec4c7c52bc3bccbca377bb9263f8e7d52ec400b338398723391d76b4ecd3",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6639,13 +7536,17 @@
       "function": "rd_kafka_txn_op_commit_transaction",
       "module": "librdkafka/client.qv",
       "contract_sha256": "c0368b782f62d31bdcc30fb5a9a144253d18827328018a3171d12114c53ce7e2",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6667,13 +7568,17 @@
       "function": "rd_kafka_txn_op_commit_transaction_ack",
       "module": "librdkafka/client.qv",
       "contract_sha256": "6cde489ecc829fb0af838c1a61e3dbfc6c582c71b9521748f98d9409e621798e",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6695,13 +7600,17 @@
       "function": "rd_kafka_txn_op_init_transactions",
       "module": "librdkafka/client.qv",
       "contract_sha256": "90099bbc982f27b397056bbb2d7d6577036ffa36625b8d8ace53cc701371034f",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6723,13 +7632,17 @@
       "function": "rd_kafka_txn_op_send_offsets_to_transaction",
       "module": "librdkafka/client.qv",
       "contract_sha256": "c7df3cb8c792b084568f04178d838055134309ca1c5a766488dae468a6da84ce",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6756,13 +7669,17 @@
       "function": "rd_kafkap_bytes_new",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "d75dc13a7ec38db5b8531a700d5bf308a66d0af6d4197832d82ade19bcec7e01",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6784,13 +7701,17 @@
       "function": "rd_kafkap_str_new",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "0c30bc6195772018aed9561e16548c8278d3cc6c2abea68ff4364f1671989192",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6812,13 +7733,17 @@
       "function": "rd_list_add",
       "module": "librdkafka/client.qv",
       "contract_sha256": "dc5cddcd0241d83e08ce25c38c15fdc898067243d0c610a9f2f978c844b0847b",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6845,13 +7770,17 @@
       "function": "rd_list_clear",
       "module": "librdkafka/client.qv",
       "contract_sha256": "9bc92be2d5e21dbec464ec67a692653373620cf3487924af26662b75a7c70164",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6878,13 +7807,17 @@
       "function": "rd_list_destroy",
       "module": "librdkafka/client.qv",
       "contract_sha256": "aee634d57106992d6d838108738e77edf583502b741c53e349ffc5352bee0cc5",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6908,16 +7841,78 @@
       ]
     },
     {
+      "function": "rd_list_elem",
+      "module": "librdkafka/list_error.qv",
+      "contract_sha256": "3ae85aac85c2750a77336c2430a6c43c8bfc9a67db4cfa3c4e125d7f780598db",
+      "pinned_at": "2026-12-04T03:08:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdlist.c",
+              "kind": "definition",
+              "declaration_sha256": "05728f11d8ce0edc10f8866bfaf7ddad04dcabe39d2f986ef487825e1de6dd2e",
+              "body_sha256": "b4367cc28679fb43c91d02ee3f88c9e8b6abf66e33063f6db699c9e9d6414329"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "05728f11d8ce0edc10f8866bfaf7ddad04dcabe39d2f986ef487825e1de6dd2e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "rd_list_first",
+      "module": "librdkafka/list_error.qv",
+      "contract_sha256": "0738f8ef668bd28141255c8f470e2d51b99e683c352d9937f897d37780a9369f",
+      "pinned_at": "2026-12-04T03:08:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdlist.c",
+              "kind": "definition",
+              "declaration_sha256": "1f9db419aab0a9f3a24ed84960dbba92c1d56852268bc2d88da1711b290f2413",
+              "body_sha256": "aea5ed25a5207b6de428f030a188e5f20118c9a3a59c18d0ca92f57ad242a267"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "1f9db419aab0a9f3a24ed84960dbba92c1d56852268bc2d88da1711b290f2413"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_list_init",
       "module": "librdkafka/client.qv",
       "contract_sha256": "afa8ad09582daa879ec02fe526a91b16c9597fd5138f3d1022c48b3d772c852d",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6941,16 +7936,49 @@
       ]
     },
     {
+      "function": "rd_list_last",
+      "module": "librdkafka/list_error.qv",
+      "contract_sha256": "61b4ae849f8e2bffeb10c2997632f4930a4da0f94c0fa171caaab16aa62c01ed",
+      "pinned_at": "2026-12-04T03:08:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdlist.c",
+              "kind": "definition",
+              "declaration_sha256": "ed4e0c3043d1058b26d64367917c360b72c3e30820ba8ab6b6f066c8c1ec2c31",
+              "body_sha256": "7dee39a9d08f18b4e181520bcd3d136468894000f24e3d5ebb55a5cd9f8bd237"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "ed4e0c3043d1058b26d64367917c360b72c3e30820ba8ab6b6f066c8c1ec2c31"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_list_new",
       "module": "librdkafka/client.qv",
       "contract_sha256": "276bcc5562a17356ae09a1a593932b360385b0a8bf8872db0f481a305fdfbf55",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -6977,13 +8005,17 @@
       "function": "rd_malloc",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "9771b5de2fc9b345449b5ee225694f3aadb0adacca02a6cbed08a4ac0644e30d",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7005,13 +8037,17 @@
       "function": "rd_realloc",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "1ae9901888c72f5bb4a99c3a8746b8e0628d1168a2ef13806a19bf4b57cb8b0e",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7033,13 +8069,17 @@
       "function": "rd_slice_read_varint",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "0feb7c6d928ce8abb673d252bbb91c28eb5a1e9172bbafabf6f029f5e406539d",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7061,13 +8101,17 @@
       "function": "rd_slice_reader0",
       "module": "librdkafka/client.qv",
       "contract_sha256": "8179886e8130b4f6cd57294848836c661f48918c80b929229503626202f520e4",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7089,13 +8133,17 @@
       "function": "rd_strdup",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "7d2069b5cd99f3ec99c24fcba0fbc4a7fc260a2cbabf0dc6941033c90c4c0f4a",
-      "pinned_at": "2026-11-26T04:40:58Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7121,13 +8169,17 @@
       "function": "rd_strndup",
       "module": "librdkafka/memory.qv",
       "contract_sha256": "61900673fcd346ca034ae7269ad55a4b5c64a87326c1f2ba60094a8e8022d670",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7149,13 +8201,17 @@
       "function": "rd_tmpabuf_alloc0",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "2f9f020c64bfebfea606fe9340056563ecb9509c10997a847e85f5c3b86ad175",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7177,13 +8233,17 @@
       "function": "rd_usleep",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "dad42aa39a84986c1ed8da48894c10cfdb7dd7a6d414ee84dda365a55fd453f3",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7205,13 +8265,17 @@
       "function": "rd_varint_dec_i64",
       "module": "librdkafka/header_inlines.qv",
       "contract_sha256": "d6b49a9792d735838dc2b4f6b1f46a28d53986faf3f561e3a9154b1a05a28847",
-      "pinned_at": "2026-11-04T22:35:36Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7233,13 +8297,17 @@
       "function": "replace_item_in_object",
       "module": "librdkafka/cjson.qv",
       "contract_sha256": "ae9d087d225b3b94963803ba6b6d2439f5f6720f3992ad11503900af9d29ba50",
-      "pinned_at": "2026-10-25T18:10:00Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7261,13 +8329,17 @@
       "function": "unit_test_telemetry",
       "module": "librdkafka/client.qv",
       "contract_sha256": "56248edf39a89b457c4b32a89bd38633688d0b6c5417fbf341b0297c99014e2c",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7289,13 +8361,17 @@
       "function": "ut_create_mock_queue",
       "module": "librdkafka/client.qv",
       "contract_sha256": "79b9ea0526fa874ca04c9913c5195f06763902149f92a558100706f4775737dd",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7317,13 +8393,17 @@
       "function": "ut_create_mock_toppar",
       "module": "librdkafka/client.qv",
       "contract_sha256": "91c31c4ece996fbb94fb29b9e75f4df40361c96fdd5a192c3de7f239c7081433",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",
@@ -7345,13 +8425,17 @@
       "function": "ut_destroy_mock_queue",
       "module": "librdkafka/client.qv",
       "contract_sha256": "d4076105b1384f68c049d12277af53db44e066f9d8a780ac02e29103241ba813",
-      "pinned_at": "2026-11-20T19:21:53Z",
+      "pinned_at": "2026-12-04T03:08:25Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
             },
             {
               "kind": "git",

@@ -51,3 +51,23 @@ contract {
     ensures normal resource_out_derived(buf, ch, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit lib/chunkio/src/cio_error.c:46-59:
+// - `cio_error_set`: assigns `ch->error_n = status` and, if `ch->ctx != NULL`,
+//   `ch->ctx->last_chunk_error = status`. Borrows `ch`, writes only scalars.
+// - `cio_error_reset`: assigns `ch->error_n = 0` (`resource_view` projection
+//   paired with `chunkio/error_state.qv` in `contract_views`).
+extern fn cio_error_set(ch: ptr<mut, u8>, status: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_error_reset(ch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};

@@ -113,9 +113,12 @@ fn every_registered_relation_holds_on_the_corpus() {
     // `cio_stream_destroy`, `cmt_map_destroy`); CFL/Fluent Bit projections +4
     // (`cfl_arena_destroy`, `flb_input_chunk_release_lock`, `flb_realloc`,
     // `flb_realloc_z`); CMetrics setter resource views +2 (`cmt_counter_set`,
-    // `cmt_gauge_set`); Fluent Bit `flb_output_set_property` beside null-deref +1.
-    assert_eq!(report.census.len(), 41);
-    assert_eq!(report.relations.len(), 43);
+    // `cmt_gauge_set`); Fluent Bit `flb_output_set_property` beside null-deref +1;
+    // CMetrics map, ChunkIO error reset, and CFL intrusive-list resource views
+    // +5 census / +7 relations (`cmt_map_metric_get`, `cmt_map_metric_get_val`,
+    // `cmt_map_metric_destroy`, `cio_error_reset` x2, `cfl_list_add`, `cfl_list_del`).
+    assert_eq!(report.census.len(), 46);
+    assert_eq!(report.relations.len(), 50);
     let kinds: BTreeMap<&str, usize> =
         report
             .relations
@@ -127,7 +130,7 @@ fn every_registered_relation_holds_on_the_corpus() {
     assert_eq!(
         kinds,
         BTreeMap::from([
-            ("lifecycle_profiles", 5),
+            ("lifecycle_profiles", 12),
             ("null_deref_beside", 21),
             ("projection", 11),
             ("renamed_equivalent", 1),

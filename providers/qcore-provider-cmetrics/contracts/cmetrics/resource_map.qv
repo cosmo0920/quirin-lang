@@ -30,3 +30,51 @@ contract {
     ensures normal resource_released(map, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit lib/cmetrics/src/cmt_map.c:374-505
+// (`resource_view` projections paired with `cmetrics/map_lifetime.qv` in
+// `contract_views`):
+// - `cmt_map_metric_get` (`:476-488`): locks `map`, looks up or creates a
+//   map-owned `struct cmt_metric` (or returns `&map->metric`), unlocks `map`,
+//   and returns a borrowed pointer into `map` (or `NULL`). Borrows all args.
+// - `cmt_map_metric_get_val` (`:490-505`): calls `cmt_map_metric_get`, writes
+//   scalar `*out_val`, returns `0` or `-1`. Borrows all args.
+// - `cmt_map_metric_destroy` (`:374-388`): dereferences `metric->map` without
+//   a leading NULL guard (`nonnull`), unlinks and `free(metric)`.
+
+extern fn cmt_map_metric_get(opts: ptr<mut, u8>,
+                             map: ptr<mut, u8>,
+                             labels_count: i32,
+                             labels_val: ptr<mut, ptr<mut, u8>>,
+                             write_op: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(labels_val);
+    ensures normal resource_borrowed(write_op);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};
+
+extern fn cmt_map_metric_get_val(opts: ptr<mut, u8>,
+                                 map: ptr<mut, u8>,
+                                 labels_count: i32,
+                                 labels_val: ptr<mut, ptr<mut, u8>>,
+                                 out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(labels_val);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_map_metric_destroy(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metric, nonnull);
+    ensures normal resource_return_none();
+};

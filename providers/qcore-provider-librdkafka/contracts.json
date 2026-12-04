@@ -7,6 +7,7 @@
     "contracts/librdkafka/compress_out.qv": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627",
     "contracts/librdkafka/header_inlines.qv": "d60dd572f68f8c6342bdb744ef2d0cf604bfe81ce4e970418707b0ddbaf0e22b",
     "contracts/librdkafka/kafka_mem.qv": "a5c50cab0c769ec8bec04839185fefed0781c7d8578d9f6ea5e7c1fc4958337e",
+    "contracts/librdkafka/list_error.qv": "fcfe4dadfaf4d2b1dcca862d9d25f62898405f7c4d5615b2dc81aa5d7cfe996f",
     "contracts/librdkafka/log_caller_frame.qv": "cf161721988d8d8af2d27893cc6ff1ad0f2386523535bfc2fad0b76375634ca1",
     "contracts/librdkafka/logging.qv": "75dd06e3c70050bcf64019f6c70dc9f49f71805e8d72326a81064e1cf6d9b9e3",
     "contracts/librdkafka/lz4_stream.qv": "151e1f1ed18c2d0a25c9caacd6ae1e626f2bde79d7d8b0d0281d72186374a085",

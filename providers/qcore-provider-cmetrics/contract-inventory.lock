@@ -693,12 +693,64 @@
       "sha256": "37d28c8cccf4e9fab87ab3d13eeb780dd8b6dce98a5c1a59a035e7d6c5fd945e"
     },
     "cmetrics/resource_map.qv": {
-      "clause_count": 3,
-      "declaration_count": 1,
+      "clause_count": 20,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 3,
           "name": "cmt_map_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cmt_map_metric_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cmt_map_metric_get_val",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cmt_map_metric_destroy",
           "resource_mode": {
             "parameters": [
               {
@@ -716,7 +768,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a8bdad2c35d10ef231d7203a28056a2de20408c5c54377ec5fa48cb4cf6ef06c"
+      "sha256": "e38a7639248b50ff22667d99521ab6895ad024f58eeb5513cb8f0441356705f0"
     },
     "cmetrics/resource_metrics.qv": {
       "clause_count": 61,

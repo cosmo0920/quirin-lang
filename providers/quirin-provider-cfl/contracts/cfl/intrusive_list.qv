@@ -38,7 +38,7 @@ contract {
 
 extern fn cfl_list_del(
     entry: own<CflListEntry> use one
-) -> own<CflListEntry>
+) -> unit
 contract {
     quant condition entry #r090(#entry: object, #env: environment, #member: predicate<environment, object, object>, #owns: predicate<environment, object, object>) = exists (#list: object) { ((#member(#env,#list,#entry) && #owns(#env,#list,#entry)) && forall (#other: object) { (#member(#env,#other,#entry) => (#other == #list)) }) };
     ensures normal entry_has_local_custody;

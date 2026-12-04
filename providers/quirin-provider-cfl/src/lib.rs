@@ -60,6 +60,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/cfl/resource_arena.qv"),
     ),
     (
+        "cfl/resource_list.qv",
+        include_str!("../contracts/cfl/resource_list.qv"),
+    ),
+    (
         "cfl/resource_object.qv",
         include_str!("../contracts/cfl/resource_object.qv"),
     ),

@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// librdkafka list element accessors and complex error destructor —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit `lib/librdkafka-2.15.0/src/`:
+// - `rd_list_elem` (`rdlist.c:326-330`): returns `rl->rl_elems[idx]` when
+//   `idx < rl->rl_cnt`, else `NULL`. Borrows `rl`; returned pointer is
+//   borrowed from `rl` (`nullable`).
+// - `rd_list_first` (`rdlist.c:371-375`): returns `rl->rl_elems[0]` or `NULL`.
+// - `rd_list_last` (`rdlist.c:377-381`): returns `rl->rl_elems[rl->rl_cnt - 1]`
+//   or `NULL`.
+// - `rd_kafka_error_destroy` (`rdkafka_error.c:41-44`): `if (error)
+//   rd_free(error);` — NULL-guarded release.
+
+extern fn rd_list_elem(rl: ptr<const, u8>, idx: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rl);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_borrowed_from(rl, nullable);
+};
+
+extern fn rd_list_first(rl: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rl);
+    ensures normal resource_return_borrowed_from(rl, nullable);
+};
+
+extern fn rd_list_last(rl: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rl);
+    ensures normal resource_return_borrowed_from(rl, nullable);
+};
+
+extern fn rd_kafka_error_destroy(error: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(error, nullable);
+    ensures normal resource_return_none();
+};
