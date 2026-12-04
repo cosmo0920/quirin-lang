@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit safe file operations and network/socket helpers: race-free
+// file open (descriptor and stream), rename and unlink, socket flags and
+// timeouts, socket error query, connection I/O timeout reset, and UDP
+// connect — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e, the
+// Linux definitions (every function below is defined directly in `src/`;
+// `src/flb_file_win32.c` is not in the Linux compile database):
+// - `flb_file_open_safe` (`src/flb_file.c:104-223`, under
+//   `#ifndef FLB_SYSTEM_WINDOWS`, `:99`): `fd` starts at `-1` (`:116`). The
+//   temporary `full_path` (`flb_malloc`, `:128`) is freed on every path
+//   (`:218-220`); every intermediate directory descriptor is closed (`:188`,
+//   `:216`). The only descriptor that can reach the return is the `openat`
+//   result (`:196`); when its `fstat`/type check or the deferred `ftruncate`
+//   fails it is closed and reset to `-1` (`:198-211`). The result is a fresh
+//   descriptor owned by the caller or `-1`: `resource_return_owned(sentinel)`
+//   of kind `descriptor`, released by libc `close` (`libc/unistd.qv`).
+//   `root`, `path`, `flags`, `mode` and `mkdir_mode` are read, never stored.
+// - `flb_file_fopen_safe` (`src/flb_file.c:226-268`): every early return is
+//   `NULL` with no resource open (`:234-250`, `:258-260`); it then wraps the
+//   descriptor from `flb_file_open_safe` with `fdopen` (`:261`), and when
+//   `fdopen` fails closes that descriptor (`:262-266`). The result is a fresh
+//   `FILE *` owned by the caller (the stream owns the descriptor) or `NULL`:
+//   `resource_return_owned(nullable)` of kind `stream`, released by libc
+//   `fclose` (`libc/stdio.qv`). Arguments are read, never stored.
+// - `flb_file_rename_safe` (`src/flb_file.c:329-358`) and
+//   `flb_file_unlink_safe` (`:360-378`): each parent directory is opened by
+//   `file_parent_open` (`:294-327`), whose `flb_strdup` copy is freed on its
+//   own failure paths (`:318`, `:324`) and otherwise by the caller together
+//   with the descriptor (`:349-350`, `:354-355`, `:374-375`). Borrow every
+//   argument.
+// - `flb_net_socket_nonblocking` (`src/flb_network.c:272-285`) and
+//   `flb_net_socket_set_rcvtimeout` (`:312-331`): one `fcntl` pair or one
+//   `setsockopt` on `fd`; borrow `fd` (`flb_sockfd_t` is `int` on Linux,
+//   `include/fluent-bit/flb_socket.h:41`).
+// - `flb_socket_error` (`src/flb_socket.c:26-44`, under `#ifndef _WIN32`;
+//   the Windows build has the macro `flb_socket_error`,
+//   `include/fluent-bit/flb_socket.h:31`, instead): one `getsockopt(SO_ERROR)`
+//   on `fd`; borrows `fd`.
+// - `flb_connection_reset_io_timeout` (`src/flb_connection.c:260-273`):
+//   reads `connection->net->io_timeout` and writes the scalar
+//   `connection->ts_io_timeout`; borrows `connection`.
+// - `flb_net_udp_connect` (`src/flb_network.c:1588-1660`): `getaddrinfo`
+//   failure returns `-1` before any socket exists (`:1608-1613`). In the loop
+//   (`:1615-1651`) a failed `socket` continues with nothing open, and the
+//   first created socket always ends the loop: on `connect` failure it is
+//   closed (`flb_socket_close`, the macro `close` on Linux) and `fd` reset to
+//   `-1` (`:1643-1648`), otherwise it is kept. `flb_net_bind_address`
+//   (`:1295-1325`) only binds `fd` and never stores it. `res` is freed on
+//   every path past `getaddrinfo` (`:1653`), and an exhausted loop returns
+//   `-1` (`:1655-1657`). The result is a fresh descriptor owned by the
+//   caller or `-1`: `resource_return_owned(sentinel)` of kind `descriptor`,
+//   released by `close`. `host`, `port` and `source_addr` are read, never
+//   stored.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - Nullability of any pointer argument. `flb_file_fopen_safe` dereferences
+//   `mode` (`strchr`, `:234`) and `flb_net_udp_connect` passes `host` to
+//   `inet_pton`; neither is guarded. `root` and `source_addr` may be NULL.
+// - The Windows definitions (`src/flb_file_win32.c:448`, `:490`, `:597`) and
+//   the Windows `flb_socket_error` macro: these contracts are the Linux
+//   bodies'. `flb_net_udp_connect`'s `port` is `unsigned long`, declared
+//   `u64` for the LP64 target the pin reads; under an LLP64 target the
+//   position is 32 bits and the declaration is withdrawn there (gateway
+//   rule 11q), fail-closed.
+// - That `flb_file_open_safe`'s result is a regular file or directory, or
+//   that its path walk is free of races; only custody is stated.
+// - `flb_net_bind_address`'s error handling (it tests `getaddrinfo` against
+//   `-1`, `:1308`); it holds no resource either way.
+//
+// Omitted, fail-closed (see the card report):
+// - `flb_net_dns_lookup_context_cleanup` (`src/flb_network.c:730-748`):
+//   frees each lookup context queued on `dns_ctx->lookups_drop` (interior
+//   list members, `flb_net_dns_lookup_context_destroy`, `:700-705`) and then
+//   resumes the context's coroutine (`flb_coro_resume`, `:745`), which runs
+//   arbitrary caller code: an unproven effect the vocabulary cannot state.
+
+extern fn flb_file_open_safe(root: ptr<const, u8>,
+                             path: ptr<const, u8>,
+                             flags: i32,
+                             mode: i32,
+                             mkdir_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(mkdir_mode);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn flb_file_fopen_safe(root: ptr<const, u8>,
+                              path: ptr<const, u8>,
+                              mode: ptr<const, u8>,
+                              mkdir_mode: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(mkdir_mode);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(stream);
+};
+
+extern fn flb_file_rename_safe(source: ptr<const, u8>,
+                               destination: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(destination);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_file_unlink_safe(path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_nonblocking(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_set_rcvtimeout(fd: i32,
+                                        timeout_in_seconds: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(timeout_in_seconds);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_socket_error(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_reset_io_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_udp_connect(host: ptr<const, u8>,
+                              port: u64,
+                              source_addr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(source_addr);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};

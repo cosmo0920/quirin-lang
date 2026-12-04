@@ -480,6 +480,142 @@
       "premises": {},
       "sha256": "d535e4ad54355434741828b0740e6ca1b1aad102017a626da3f9528de2b5fb22"
     },
+    "fluent_bit/file_net_socket.qv": {
+      "clause_count": 41,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 8,
+          "name": "flb_file_open_safe",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "descriptor"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_file_fopen_safe",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "stream"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_file_rename_safe",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_file_unlink_safe",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_net_socket_nonblocking",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_net_socket_set_rcvtimeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_socket_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_connection_reset_io_timeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_net_udp_connect",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "descriptor"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "aaf2dd7a3e9bc5b3095c64a93aa2662ae95c817e0f59ce0e0eaf5244d9c7db8b"
+    },
     "fluent_bit/fstore_storage.qv": {
       "clause_count": 28,
       "declaration_count": 5,
@@ -5244,6 +5380,7 @@
     "fluent_bit/downstream_tls_session.qv",
     "fluent_bit/engine_blockers.qv",
     "fluent_bit/event_decoder_metrics_env.qv",
+    "fluent_bit/file_net_socket.qv",
     "fluent_bit/fstore_storage.qv",
     "fluent_bit/hash_table_publication.qv",
     "fluent_bit/http_client_ext.qv",

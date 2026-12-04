@@ -56,6 +56,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/event_decoder_metrics_env.qv"),
     ),
     (
+        "fluent_bit/file_net_socket.qv",
+        include_str!("../contracts/fluent_bit/file_net_socket.qv"),
+    ),
+    (
         "fluent_bit/fstore_storage.qv",
         include_str!("../contracts/fluent_bit/fstore_storage.qv"),
     ),
