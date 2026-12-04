@@ -45,7 +45,7 @@ use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth}
 use crate::legacy_c::{
     AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
     ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
-    build_function_cfg, find_function_body, function_names, matching, tokenize_with_conditionals,
+    build_function_cfg, function_names, matching, tokenize_with_conditionals,
 };
 
 /// Binary `.qc` container magic bytes.
@@ -599,7 +599,6 @@ impl BinaryFragmentStore {
         }
         let _cleanup = Cleanup(temporary.clone());
         file.write_all(bytes).map_err(io_error)?;
-        file.sync_all().map_err(io_error)?;
         drop(file);
         match fs::hard_link(&temporary, destination) {
             Ok(()) => Ok(()),
@@ -647,7 +646,6 @@ impl BinaryFragmentStore {
         }
         let _cleanup = Cleanup(temporary.clone());
         file.write_all(bytes).map_err(io_error)?;
-        file.sync_all().map_err(io_error)?;
         drop(file);
         fs::rename(&temporary, destination).map_err(io_error)
     }
@@ -847,17 +845,20 @@ fn extract_source_with_identity(
         definitions.retain(|name| selected.contains(name.as_str()));
     }
 
+    // Single linear O(T) pass to index every defined function's token span,
+    // avoiding O(F * T) rescans of large preprocessed translation units.
+    let needed: BTreeSet<&str> = definitions.iter().map(String::as_str).collect();
+    let spans = index_function_spans(&tokens, &needed);
+
     let mut entries = Vec::with_capacity(definitions.len());
     let mut total_fragment_bytes = 0u64;
 
     for function in definitions {
-        let Some((body_start, definition_line)) = find_function_body(&tokens, &function) else {
+        let Some(&(decl_start, body_start, body_end, definition_line)) =
+            spans.get(function.as_str())
+        else {
             continue;
         };
-        let Some(body_end) = matching(&tokens, body_start, "{", "}") else {
-            continue;
-        };
-        let decl_start = find_declaration_start(&tokens, &function, body_start);
         let linkage = detect_linkage(&tokens[decl_start..body_start]);
         let direct_callees = extract_all_direct_callees(&tokens[body_start..=body_end]);
         let fn_tokens = tokens[decl_start..=body_end]
@@ -917,27 +918,58 @@ fn extract_source_with_identity(
     })
 }
 
-fn find_declaration_start(tokens: &[Token], function: &str, body_start: usize) -> usize {
-    // Walk backward from the function name token to the end of the previous
-    // top-level item (`;` or `}` at brace depth 0).
-    let mut name_pos = body_start;
-    for i in (0..body_start).rev() {
-        if tokens[i].text == function && tokens.get(i + 1).map(|t| t.text.as_str()) == Some("(") {
-            name_pos = i;
-            break;
+/// Single-pass O(T) index of `(decl_start, body_start, body_end, definition_line)`
+/// for every function name in `needed` at file scope (brace depth 0).
+fn index_function_spans<'a>(
+    tokens: &'a [Token],
+    needed: &BTreeSet<&str>,
+) -> std::collections::HashMap<&'a str, (usize, usize, usize, usize)> {
+    let mut spans = std::collections::HashMap::with_capacity(needed.len());
+    if needed.is_empty() {
+        return spans;
+    }
+    let mut item_start = 0usize;
+    let mut index = 0usize;
+    let len = tokens.len();
+    while index < len {
+        match tokens[index].text.as_str() {
+            ";" => {
+                item_start = index + 1;
+                index += 1;
+            }
+            "{" => {
+                if let Some(close) = matching(tokens, index, "{", "}") {
+                    item_start = close + 1;
+                    index = close + 1;
+                } else {
+                    break;
+                }
+            }
+            name if needed.contains(name)
+                && tokens.get(index + 1).map(|t| t.text.as_str()) == Some("(") =>
+            {
+                if let Some(paren_close) = matching(tokens, index + 1, "(", ")")
+                    && tokens.get(paren_close + 1).map(|t| t.text.as_str()) == Some("{")
+                    && let Some(body_end) = matching(tokens, paren_close + 1, "{", "}")
+                {
+                    spans.entry(name).or_insert((
+                        item_start,
+                        paren_close + 1,
+                        body_end,
+                        tokens[index].line,
+                    ));
+                    item_start = body_end + 1;
+                    index = body_end + 1;
+                    continue;
+                }
+                index += 1;
+            }
+            _ => {
+                index += 1;
+            }
         }
     }
-    let mut depth = 0usize;
-    for i in (0..name_pos).rev() {
-        match tokens[i].text.as_str() {
-            "}" if depth == 0 => return i + 1,
-            ";" if depth == 0 => return i + 1,
-            "}" | ")" | "]" => depth += 1,
-            "{" | "(" | "[" => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    0
+    spans
 }
 
 fn detect_linkage(header_tokens: &[Token]) -> FunctionLinkage {

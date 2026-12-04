@@ -1688,8 +1688,8 @@ fn run_function_linker_route(
 }
 
 /// Cap concurrent isolated Clang+analyzer worker processes based on available
-/// host memory (~2 GiB headroom per Clang worker) so `--jobs 8` on an 8 GiB
-/// Linux machine never swap-thrashes.
+/// host memory (~1 GiB headroom per MainSourceDefinitions worker) so `--jobs 8`
+/// on an 8 GiB Linux machine utilizes multiple cores without swap thrashing.
 fn safe_isolated_worker_jobs(requested: usize) -> usize {
     let requested = requested.max(1);
     #[cfg(target_os = "linux")]
@@ -1703,7 +1703,7 @@ fn safe_isolated_worker_jobs(requested: usize) -> usize {
                         .and_then(|s| s.parse::<u64>().ok())
                     {
                         let mib = kb / 1024;
-                        let mem_cap = (mib / 2048).max(1) as usize;
+                        let mem_cap = (mib / 1024).max(1) as usize;
                         return requested.min(mem_cap);
                     }
                 }
