@@ -926,6 +926,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-32-aws-client-sigv4](missing-contracts-32-aws-client-sigv4/README.md) | MISSING-CONTRACTS-32-AWS-CLIENT-SIGV4 |
 
+| [missing-contracts-33-file-net-socket](missing-contracts-33-file-net-socket/README.md) | MISSING-CONTRACTS-33-FILE-NET-SOCKET |
+
 | [missing-contracts-34-log-event-groups](missing-contracts-34-log-event-groups/README.md) | MISSING-CONTRACTS-34-LOG-EVENT-GROUPS |
 
 | [missing-contracts-35-mp-cobj-pack-ext](missing-contracts-35-mp-cobj-pack-ext/README.md) | MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT |

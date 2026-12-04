@@ -1,0 +1,111 @@
+flb_net_socket_nonblocking 14/7
+src/flb_io.c:138:                socket_ret = flb_net_socket_nonblocking(fd);
+src/flb_network.c:427:        flb_net_socket_nonblocking(fd);
+src/flb_network.c:445:        flb_net_socket_nonblocking(fd);
+src/flb_network.c:465:    flb_net_socket_nonblocking(fd);
+src/flb_network.c:1014:    result = flb_net_socket_nonblocking(sockfd);
+src/flb_network.c:1480:            flb_net_socket_nonblocking(fd);
+src/flb_network.c:2048:        flb_net_socket_nonblocking(remote_fd);
+src/tls/flb_tls.c:789:        if (flb_net_socket_nonblocking(session->connection->fd) != 0) {
+src/tls/flb_tls.c:1201:    if (restore_blocking && flb_net_socket_nonblocking(connection->fd) != 0) {
+plugins/in_event_test/event_test.c:316:    flb_net_socket_nonblocking(fd);
+plugins/in_unix_socket/unix_socket.c:110:    if (flb_net_socket_nonblocking(fd) == -1) {
+plugins/in_forward/fw.c:451:    flb_net_socket_nonblocking(ctx->downstream->server_fd);
+plugins/in_forward/fw.c:712:        flb_net_socket_nonblocking(ctx->downstream->server_fd);
+plugins/in_syslog/syslog_server.c:276:    flb_net_socket_nonblocking(ctx->downstream->server_fd);
+flb_socket_error 10/4
+src/flb_io.c:531:                error = flb_socket_error(connection->fd);
+src/flb_network.c:476:        socket_errno = flb_socket_error(fd);
+src/flb_network.c:480:        err = flb_socket_error(fd);
+src/flb_network.c:517:        socket_errno = flb_socket_error(fd);
+src/flb_network.c:569:    socket_errno = flb_socket_error(fd);
+src/flb_network.c:573:    err = flb_socket_error(fd);
+src/flb_network.c:661:        error = flb_socket_error(u_conn->fd);
+src/flb_upstream.c:889:            err = flb_socket_error(conn->fd);
+src/tls/openssl.c:1822:    if (ptr->fd >= 0 && flb_socket_error(ptr->fd) == 0) {
+src/tls/openssl.c:1869:    if (ptr->fd >= 0 && flb_socket_error(ptr->fd) == 0) {
+flb_file_fopen_safe 9/4
+src/flb_utils.c:2206:        fp = flb_file_fopen_safe(NULL, path, "rb", 0);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:332:    return flb_file_fopen_safe(NULL, path, mode, 0);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:863:        *config_file = flb_file_fopen_safe(NULL, migrated_path, "rb", 
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:887:            *config_file = flb_file_fopen_safe(NULL, migrated_path, "r
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1075:        config_file = flb_file_fopen_safe(NULL, cfg_path, "rb", 0);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:2833:        fp = flb_file_fopen_safe(fleetdir, fname + strlen(fleetdir) +
+plugins/out_file/file_rotate.c:304:        src = flb_file_fopen_safe(NULL, src_path, "rb", 0);
+plugins/out_file/file_rotate.c:316:        dst = flb_file_fopen_safe(NULL, dst_path, "wb", 0);
+plugins/out_file/file.c:1384:        return flb_file_fopen_safe(NULL, output, "ab+", ctx->mkdir ? 0755 : 0);
+flb_file_open_safe 7/4
+src/flb_file.c:257:    fd = flb_file_open_safe(root, path, flags, 0666, mkdir_mode);
+src/flb_file.c:285:    fd = flb_file_open_safe(NULL, directory, FLB_FILE_SEARCH | O_DIRECTORY, 0, mode);
+src/flb_file.c:322:    fd = flb_file_open_safe(NULL, parent, FLB_FILE_SEARCH | O_DIRECTORY, 0, 0);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1917:    parent_fd = flb_file_open_safe(NULL, parent, O_RDONLY | O_DIRECTO
+plugins/in_tail/tail_file.c:74:        return flb_file_open_safe(NULL, path, flags, 0, 0);
+plugins/in_tail/tail_file.c:105:    return flb_file_open_safe(NULL, path, flags, 0, 0);
+plugins/in_blob/blob_file.c:62:        fd = flb_file_open_safe(NULL, path, O_RDONLY, 0, 0);
+flb_connection_reset_io_timeout 7/4
+src/flb_http_client.c:2739:                    flb_connection_reset_io_timeout(session->connection);
+src/flb_http_client.c:2861:    flb_connection_reset_io_timeout(connection);
+src/flb_io.c:831:        flb_connection_reset_io_timeout(connection);
+src/flb_io.c:883:        flb_connection_reset_io_timeout(connection);
+src/flb_downstream.c:158:        flb_connection_reset_io_timeout(connection);
+src/flb_downstream.c:585:    flb_connection_reset_io_timeout(connection);
+src/flb_upstream.c:971:        flb_connection_reset_io_timeout(conn);
+flb_net_dns_lookup_context_cleanup 7/4
+src/flb_downstream_worker.c:309:        flb_net_dns_lookup_context_cleanup(&dns_ctx);
+src/flb_downstream_worker.c:313:    flb_net_dns_lookup_context_cleanup(&dns_ctx);
+src/flb_engine.c:1703:                        flb_net_dns_lookup_context_cleanup(&dns_ctx);
+src/flb_engine.c:1867:            flb_net_dns_lookup_context_cleanup(&dns_ctx);
+src/flb_input_thread.c:503:        flb_net_dns_lookup_context_cleanup(&dns_ctx);
+src/flb_input_thread.c:537:    flb_net_dns_lookup_context_cleanup(&dns_ctx);
+src/flb_output_thread.c:579:        flb_net_dns_lookup_context_cleanup(&dns_ctx);
+flb_net_socket_set_rcvtimeout 7/3
+src/flb_http_client.c:1607:        flb_net_socket_set_rcvtimeout(c->u_conn->fd,
+src/flb_http_client.c:1645:            flb_net_socket_set_rcvtimeout(c->u_conn->fd,
+src/flb_http_client.c:2090:        if (flb_net_socket_set_rcvtimeout(c->u_conn->fd, timeout) != 0) {
+src/flb_http_client.c:2734:                    flb_net_socket_set_rcvtimeout(
+src/flb_http_client.c:2857:        flb_net_socket_set_rcvtimeout(connection->fd, timeout);
+src/flb_io.c:147:            socket_ret = flb_net_socket_set_rcvtimeout(fd, connection->net->io_timeout);
+src/flb_network.c:1499:        ret = flb_net_socket_set_rcvtimeout(fd, u_conn->net->io_timeout);
+flb_file_rename_safe 5/3
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:365:        return flb_file_rename_safe(old_path, new_path) == 0 ? FLB_TRU
+plugins/out_file/file_rotate.c:583:          flb_file_rename_safe(entry->path, rotated);
+plugins/out_file/file_rotate.c:586:          flb_file_rename_safe(entry->path, rotated);
+plugins/in_blob/blob.c:886:                result = flb_file_rename_safe(notification->path, new_filename);
+plugins/in_blob/blob.c:999:                result = flb_file_rename_safe(notification->path, new_filename);
+flb_file_unlink_safe 5/3
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:340:    return flb_file_unlink_safe(path);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:2551:                if (cfgname != NULL && flb_file_unlink_safe(cfgname) 
+plugins/out_file/file_rotate.c:78:    return flb_file_unlink_safe(path);
+plugins/in_blob/blob.c:797:                result = flb_file_unlink_safe(notification->path);
+plugins/in_blob/blob.c:910:                result = flb_file_unlink_safe(notification->path);
+flb_net_udp_connect 5/4
+src/flb_io.c:132:        fd = flb_net_udp_connect(connection->upstream->tcp_host,
+plugins/out_gelf/gelf.c:219:        ctx->fd = flb_net_udp_connect(ctx->ins->host.name, ctx->ins->host.port,
+plugins/out_gelf/gelf.c:505:        ctx->fd = flb_net_udp_connect(ins->host.name, ins->host.port,
+plugins/out_udp/udp_conf.c:109:    ctx->endpoint_descriptor = flb_net_udp_connect(ins->host.name,
+plugins/out_syslog/syslog.c:1055:        ctx->fd = flb_net_udp_connect(ins->host.name, ins->host.port,
+== definitions, macros, static inlines
+src/flb_network.c:272:int flb_net_socket_nonblocking(flb_sockfd_t fd)
+include/fluent-bit/flb_network.h:148:int flb_net_socket_nonblocking(flb_sockfd_t fd);
+src/flb_socket.c:26:int flb_socket_error(int fd)
+include/fluent-bit/flb_socket.h:31:#define flb_socket_error(fd) evutil_socket_geterror(fd)
+include/fluent-bit/flb_socket.h:50:int flb_socket_error(int fd);
+src/flb_file.c:226:FILE *flb_file_fopen_safe(const char *root, const char *path, const char *mode,
+include/fluent-bit/flb_file.h:36:FILE *flb_file_fopen_safe(const char *root, const char *path, const char *mode,
+src/flb_file.c:104:int flb_file_open_safe(const char *root, const char *path, int flags,
+src/flb_file_win32.c:448:int flb_file_open_safe(const char *root, const char *path, int flags,
+include/fluent-bit/flb_file.h:34:int flb_file_open_safe(const char *root, const char *path, int flags,
+src/flb_connection.c:260:void flb_connection_reset_io_timeout(struct flb_connection *connection)
+include/fluent-bit/flb_connection.h:220:void flb_connection_reset_io_timeout(struct flb_connection *connection);
+src/flb_network.c:730:void flb_net_dns_lookup_context_cleanup(struct flb_net_dns *dns_ctx)
+include/fluent-bit/flb_network.h:142:void flb_net_dns_lookup_context_cleanup(struct flb_net_dns *dns_ctx);
+src/flb_network.c:312:int flb_net_socket_set_rcvtimeout(flb_sockfd_t fd, int timeout_in_seconds)
+include/fluent-bit/flb_network.h:149:int flb_net_socket_set_rcvtimeout(flb_sockfd_t fd, int timeout_in_seconds);
+src/flb_file.c:329:int flb_file_rename_safe(const char *source, const char *destination)
+src/flb_file_win32.c:490:int flb_file_rename_safe(const char *source, const char *destination)
+include/fluent-bit/flb_file.h:39:int flb_file_rename_safe(const char *source, const char *destination);
+src/flb_file.c:360:int flb_file_unlink_safe(const char *path)
+src/flb_file_win32.c:597:int flb_file_unlink_safe(const char *path)
+include/fluent-bit/flb_file.h:40:int flb_file_unlink_safe(const char *path);
+src/flb_network.c:1588:flb_sockfd_t flb_net_udp_connect(const char *host, unsigned long port,
+include/fluent-bit/flb_network.h:164:flb_sockfd_t flb_net_udp_connect(const char *host, unsigned long port,

@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-33-FILE-NET-SOCKET",
+ "base": "27f1d9c55",
+ "measured_tip": "1973ae27e",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-33-FILE-NET-SOCKET** (USER DECISION 2026-12-04; queue row #33; [report](../../reports/missing-contracts-33-file-net-socket/README.md)). New provider module `quirin-provider-fluent-bit:fluent_bit/file_net_socket.qv` declares nine of the ten row-33 candidates in resource contract v1, each Linux body read at `1a9b0d532` (all defined directly in `src/`): `flb_file_open_safe` and `flb_net_udp_connect` return an owned `descriptor` or `-1` (`resource_return_owned(sentinel)`, released by libc `close`; every intermediate directory descriptor, temporary path and address list is released inside, and a socket whose `connect` fails is closed); `flb_file_fopen_safe` returns an owned `stream` or `NULL` (`resource_return_owned(nullable)`, released by libc `fclose`; its internal `fdopen` failure closes the descriptor); `flb_file_rename_safe`, `flb_file_unlink_safe`, `flb_net_socket_nonblocking`, `flb_net_socket_set_rcvtimeout`, `flb_socket_error` and `flb_connection_reset_io_timeout` borrow every argument. `flb_net_dns_lookup_context_cleanup` is omitted fail-closed (it frees interior list members of `dns_ctx` and resumes each context's coroutine, an unproven effect). Call sites re-measured at `1a9b0d532` (14/7, 10/4, 9/4, 7/4, 7/4, 7/4, 7/3, 5/3, 5/3, 5/4; none a macro or static inline on Linux). Pinned with 0 flexible; `contracts.py sync`/`check` exit 0. The prediction (no fluent-bit-system row can move: the one system unit calling a candidate, `src/flb_engine.c`, calls only the omitted one) rests on the probe; the system route and opt-in current are left to the integrator's batch measurement.",
+ "status_edits": [],
+ "ledger": []
+}
