@@ -623,6 +623,93 @@
       "premises": {},
       "sha256": "1ec62e478f4899f7d2e594da7ca3623f341466caf49f6b5f43ed0763111dcd86"
     },
+    "fluent_bit/http_client_ext.qv": {
+      "clause_count": 27,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 7,
+          "name": "flb_http_retry_after_parse_headers",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_http_bearer_auth",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_http_allow_duplicated_headers",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_http_server_get_config_map",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_http_server_convert_string_to_lowercase",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_http_client_debug",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "eecca3bb3833e0df3659aa45dd9099d1847c470050756b97042b5cbc61b648ea"
+    },
     "fluent_bit/http_common_downstream.qv": {
       "clause_count": 34,
       "declaration_count": 7,
@@ -5072,6 +5159,7 @@
     "fluent_bit/event_decoder_metrics_env.qv",
     "fluent_bit/fstore_storage.qv",
     "fluent_bit/hash_table_publication.qv",
+    "fluent_bit/http_client_ext.qv",
     "fluent_bit/http_common_downstream.qv",
     "fluent_bit/http_response_props_time.qv",
     "fluent_bit/http_server_lifecycle.qv",

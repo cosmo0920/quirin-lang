@@ -916,6 +916,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-29-http-server-lifecycle](missing-contracts-29-http-server-lifecycle/README.md) | MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE: seven HTTP server and HTTP common declarations |
 
+| [missing-contracts-30-http-client-ext](missing-contracts-30-http-client-ext/README.md) | MISSING-CONTRACTS-30-HTTP-CLIENT-EXT: HTTP client auth, debug, Retry-After and config-map contracts |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
