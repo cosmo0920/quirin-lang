@@ -126,9 +126,10 @@ drops them.
 ## Files likely to conflict
 
 `providers/quirin-provider-fluent-bit/{contracts.lock,contract-inventory.lock,src/lib.rs}`,
-`providers/contract-load-path.json`, `cycle19-resource-contracts.json` if
-regenerated (one sorted insertion each, or generated: resolve by re-running
-pin and sync), `docs/reports/INDEX.md` (regenerate) and the queue row #32 line
+`providers/contract-load-path.json`, `cycle19-resource-contracts.json` (one
+sorted insertion each; the locks and load path are generated, resolve them by
+re-running pin and sync; the cycle19 manifest is hand-edited, keep every
+card's line), `docs/reports/INDEX.md` (regenerate) and the queue row #32 line
 of `missing-contracts-queue.md`. No hook point in any analyser crate.
 
 ## Follow-ups
@@ -155,7 +156,18 @@ Every command through `private/toolchain/env.sh`, builds and tests under
 | `scripts/apply_amendments.py <file> --check` | 0 | |
 | `scripts/check_report_hygiene.py` | 0 | |
 | `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
-| `scripts/gate_scope.py --base 27f1d9c55 --out private/gate` | GATE_SCOPE_EXIT | GATE_SCOPE_COUNTS |
+| `scripts/gate_scope.py --base 27f1d9c55 --out private/gate` (at `769625ca2`) | 1 | every step 0 except `rust-suite` (exit 101: 279 units, 3,529 passed, 7 failed, 10 ignored): fmt, Clippy (scoped, 5 runs), both probes, Python 861 tests, provider package build/verify, provider workspace tests 190 passed / 1 ignored, provider fmt and Clippy |
+| the four failing targets after `d15fe4391` (`contract_loader`, `neighbours`, `prod_contracts`, `provider_selection`; rust-suite slot) | 0 | 11 + 20 + 14 + 17 passed |
+| the scoped gate's `rust-suite` step re-run unchanged (same 7 packages, 43 targets) and the Python suite, after `d15fe4391` (rust-suite slot) | 0, 0 | 279 units, 3,536 passed, 0 failed, 10 ignored; 861 tests |
+
+The seven failures were one cause: `cycle19-resource-contracts.json` (the
+hand-maintained manifest the production-contract tests load) did not list the
+new module, so it named 117 modules against the 118 the inventory locks hold
+(and 980 against 987 v1 declarations). `d15fe4391` adds the line; the
+`gate_scope.py --plan` scope after it is the same 7 packages and 43 targets,
+so the re-run covers it. The rest of the scoped gate (provider package build,
+provider workspace tests, Clippy) was not re-run: the fix touches only that
+root manifest, which no provider crate reads.
 
 Not run, per the batch brief: the full gate, the fluent-bit-system route,
 opt-in current and every full-route audit; Windows-target Clippy (no Rust
