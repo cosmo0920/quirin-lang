@@ -121,8 +121,16 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
     );
     let link_stderr = String::from_utf8_lossy(&link.stderr);
     assert!(
+        link_stderr.contains("[link-audit] plan built"),
+        "expected verbose planning log on stderr, got: {link_stderr}"
+    );
+    assert!(
+        link_stderr.contains("[link-audit] scc [1/3]"),
+        "expected verbose per-SCC audit log on stderr, got: {link_stderr}"
+    );
+    assert!(
         link_stderr.contains("[link-audit] audited 3 function(s)"),
-        "expected verbose link-audit log on stderr, got: {link_stderr}"
+        "expected verbose link-audit summary log on stderr, got: {link_stderr}"
     );
 
     let report: LinkAuditReport = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();

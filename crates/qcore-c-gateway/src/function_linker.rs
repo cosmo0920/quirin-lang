@@ -306,11 +306,34 @@ pub fn link_audit(
     base_contracts: &ResourceContracts,
     premise: &ExternalLinkPremise,
 ) -> Result<LinkAuditReport, String> {
+    link_audit_verbose(store, manifests, base_contracts, premise, false)
+}
+
+/// Execute the SCC-ordered function-by-function linker audit, emitting live
+/// planning, per-SCC auditing, and surgical relinking progress logs to `stderr`
+/// when `verbose` is `true`.
+pub fn link_audit_verbose(
+    store: &BinaryFragmentStore,
+    manifests: &[UnitFragmentManifest],
+    base_contracts: &ResourceContracts,
+    premise: &ExternalLinkPremise,
+    verbose: bool,
+) -> Result<LinkAuditReport, String> {
+    let plan_started = std::time::Instant::now();
     let link_plan = LinkPlan::from_manifests(manifests, premise)?;
+    let total_components = link_plan.component_count();
+    if verbose {
+        eprintln!(
+            "[link-audit] plan built in {} ms: {} unit(s), {} function(s), {total_components} SCC component(s)",
+            plan_started.elapsed().as_millis(),
+            link_plan.unit_count(),
+            link_plan.function_count(),
+        );
+    }
     let mut stats = LinkAuditStats {
         unit_count: link_plan.unit_count(),
         function_count: link_plan.function_count(),
-        component_count: link_plan.component_count(),
+        component_count: total_components,
         ..LinkAuditStats::default()
     };
 
@@ -321,8 +344,10 @@ pub fn link_audit(
 
     // Pass 1: Callee-before-caller SCC order, loading ONLY one SCC's `.qc`
     // fragments at a time and dropping them immediately after auditing.
-    for comp_idx in 0..link_plan.component_count() {
-        let refuted = audit_single_component(
+    for comp_idx in 0..total_components {
+        let scc_started = std::time::Instant::now();
+        let cached_before = stats.cached_components;
+        let outcome = audit_single_component(
             store,
             &link_plan,
             comp_idx,
@@ -330,20 +355,39 @@ pub fn link_audit(
             &refutation_table,
             &inferred_summaries,
             &mut results,
-            &mut inferred_summaries.clone(), // updated via return below
+            &mut inferred_summaries.clone(),
             &mut stats,
         )?;
+        if verbose {
+            let names = component_member_names(&link_plan, comp_idx);
+            let mode = if stats.cached_components > cached_before {
+                "cached"
+            } else {
+                "audited"
+            };
+            let scc_verdict = component_verdict(&link_plan, comp_idx, &results);
+            eprintln!(
+                "[link-audit] scc [{}/{total_components}] {names}: {mode} verdict={scc_verdict:?} ({} ms)",
+                comp_idx + 1,
+                scc_started.elapsed().as_millis(),
+            );
+        }
         // Apply any validated summaries produced by this SCC to the compact
         // summary table for downstream callers.
-        for (qname, summary) in refuted.validated_summaries {
+        for (qname, summary) in outcome.validated_summaries {
             inferred_summaries.insert(qname, summary);
         }
-        for (symbol, entries) in refuted.refutations {
+        for (symbol, entries) in outcome.refutations {
             let was_present = refutation_table.contains_key(&symbol);
             for entry in entries {
                 insert_refutation(&mut refutation_table, &symbol, entry);
             }
             if !was_present {
+                if verbose {
+                    eprintln!(
+                        "[link-audit] refuted declared contract `{symbol}`; queuing transitive callers for surgical relink"
+                    );
+                }
                 newly_refuted_symbols.push(symbol);
             }
         }
@@ -353,6 +397,7 @@ pub fn link_audit(
     // declared contract, re-audit ONLY the transitive caller SCCs of the
     // refuted symbols (never the entire corpus!).
     while !newly_refuted_symbols.is_empty() {
+        let refuted_batch_len = newly_refuted_symbols.len();
         let mut seed_components = Vec::new();
         for symbol in newly_refuted_symbols.drain(..) {
             if let Some(callers) = link_plan.symbol_callers.get(&symbol) {
@@ -365,7 +410,14 @@ pub fn link_audit(
             break;
         }
         let affected_components = link_plan.transitive_caller_components(&seed_components);
-        for comp_idx in affected_components {
+        let affected_len = affected_components.len();
+        if verbose {
+            eprintln!(
+                "[link-audit] surgical relink: re-auditing {affected_len} caller SCC(s) for {refuted_batch_len} refuted contract(s)"
+            );
+        }
+        for (relink_pos, comp_idx) in affected_components.into_iter().enumerate() {
+            let relink_started = std::time::Instant::now();
             let member_count = link_plan.audit_plan().components()[comp_idx]
                 .members()
                 .len();
@@ -382,6 +434,15 @@ pub fn link_audit(
                 &mut BTreeMap::new(),
                 &mut stats,
             )?;
+            if verbose {
+                let names = component_member_names(&link_plan, comp_idx);
+                let scc_verdict = component_verdict(&link_plan, comp_idx, &results);
+                eprintln!(
+                    "[link-audit] relink [{}/{affected_len}] {names}: verdict={scc_verdict:?} ({} ms)",
+                    relink_pos + 1,
+                    relink_started.elapsed().as_millis(),
+                );
+            }
             for (qname, summary) in outcome.validated_summaries {
                 inferred_summaries.insert(qname, summary);
             }
@@ -751,6 +812,28 @@ fn component_cache_key(
 
 fn qualify(unit_label: &str, function: &str) -> String {
     format!("{unit_label}::{function}")
+}
+
+fn component_member_names(link_plan: &LinkPlan, comp_idx: usize) -> String {
+    link_plan.audit_plan().components()[comp_idx]
+        .members()
+        .iter()
+        .filter_map(|m| link_plan.audit_plan().name(*m))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn component_verdict(
+    link_plan: &LinkPlan,
+    comp_idx: usize,
+    results: &BTreeMap<String, LinkedFunctionVerdict>,
+) -> Verdict {
+    link_plan.audit_plan().components()[comp_idx]
+        .members()
+        .iter()
+        .filter_map(|m| link_plan.audit_plan().name(*m))
+        .map(|name| results.get(name).map_or(Verdict::Unknown, |r| r.verdict))
+        .fold(Verdict::Safe, Verdict::join)
 }
 
 fn function_id_index(plan: &AuditPlan, target: FunctionId) -> Option<usize> {

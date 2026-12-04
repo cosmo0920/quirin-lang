@@ -34,7 +34,7 @@ use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
 use qcore_c_gateway::function_fragment::{
     BinaryFragmentStore, extract_prepared_unit, extract_source_unit,
 };
-use qcore_c_gateway::function_linker::{ExternalLinkPremise, LinkAuditReport, link_audit};
+use qcore_c_gateway::function_linker::{ExternalLinkPremise, LinkAuditReport, link_audit_verbose};
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyFunctionScope,
     prepare_translation_unit,
@@ -340,7 +340,7 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
             fragments_dir.display()
         );
     }
-    let report = link_audit(&store, &manifests, &contracts, &premise)?;
+    let report = link_audit_verbose(&store, &manifests, &contracts, &premise, verbose)?;
     if verbose {
         eprintln!(
             "[link-audit] audited {} function(s) across {} SCC(s) (peak_loaded_fragments={}, total_loads={}, relinked_components={}, relinked_functions={}, refuted={})",

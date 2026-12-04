@@ -1291,7 +1291,7 @@ fn run_function_linker_route(
     use qcore_c_gateway::function_fragment::{
         BinaryFragmentStore, UnitFragmentManifest, UnitIdentity, extract_prepared_unit,
     };
-    use qcore_c_gateway::function_linker::{ExternalLinkPremise, link_audit};
+    use qcore_c_gateway::function_linker::{ExternalLinkPremise, link_audit_verbose};
     use qcore_c_gateway::legacy_c::{
         C11TranslationUnit, CSourceInput, LegacyFunctionScope, prepare_translation_unit,
     };
@@ -1643,7 +1643,7 @@ fn run_function_linker_route(
             manifests.len()
         );
     }
-    let report = link_audit(&store, &manifests, audit.contracts(), &premise)?;
+    let report = link_audit_verbose(&store, &manifests, audit.contracts(), &premise, verbose)?;
     if verbose {
         eprintln!(
             "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} cached_components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
