@@ -1660,14 +1660,16 @@ fn run_function_linker_route(
         );
     }
 
-    if let Some(report_path) = route.diagnostic_report {
+    let default_report_path = fragments_dir.join("audit-result.json");
+    let report_path = route.diagnostic_report.unwrap_or(&default_report_path);
+    {
         use std::io::{BufWriter, Write};
         if let Some(parent) = report_path.parent()
             && !parent.as_os_str().is_empty()
         {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
-        // Stream report directly to disk without materializing a full JSON buffer in RAM.
+        // Stream complete audit report directly to disk without materializing a full JSON buffer in RAM.
         let file = fs::File::create(report_path)
             .map_err(|error| format!("{}: {error}", report_path.display()))?;
         let mut writer = BufWriter::new(file);
@@ -1699,10 +1701,17 @@ fn run_function_linker_route(
             .write_all(b"\n")
             .and_then(|()| sidecar_writer.flush())
             .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
+        if verbose {
+            eprintln!(
+                "[function-linker] saved audit result JSON: {} (sidecar: {})",
+                report_path.display(),
+                contracts_sidecar.display()
+            );
+        }
     }
 
     println!(
-        "function-linker: verdict={:?} units={} ({reused_units} reused) functions={} components={} ({} cached) peak_loaded_fragments={} relinked_functions={}",
+        "function-linker: verdict={:?} units={} ({reused_units} reused) functions={} components={} ({} cached) peak_loaded_fragments={} relinked_functions={} report={}",
         report.verdict,
         report.stats.unit_count,
         report.stats.function_count,
@@ -1710,6 +1719,7 @@ fn run_function_linker_route(
         report.stats.cached_components,
         report.stats.peak_loaded_fragments,
         report.stats.relinked_functions,
+        report_path.display(),
     );
     Ok(false)
 }

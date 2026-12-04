@@ -354,31 +354,40 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
         );
     }
 
-    if let Some(path) = report_path {
+    let report_path = report_path.unwrap_or_else(|| fragments_dir.join("audit-result.json"));
+    {
         use std::io::{BufWriter, Write};
-        if let Some(parent) = path.parent()
+        if let Some(parent) = report_path.parent()
             && !parent.as_os_str().is_empty()
         {
             fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
-        let file = fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let file = fs::File::create(&report_path)
+            .map_err(|e| format!("{}: {e}", report_path.display()))?;
         let mut writer = BufWriter::new(file);
         serde_json::to_writer_pretty(&mut writer, &report)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+            .map_err(|e| format!("{}: {e}", report_path.display()))?;
         writer
             .write_all(b"\n")
             .and_then(|()| writer.flush())
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+            .map_err(|e| format!("{}: {e}", report_path.display()))?;
+        if verbose {
+            eprintln!(
+                "[link-audit] saved audit result JSON: {}",
+                report_path.display()
+            );
+        }
     }
 
     println!(
-        "link-audit verdict={:?} units={} functions={} components={} peak_loaded_fragments={} relinked_functions={}",
+        "link-audit verdict={:?} units={} functions={} components={} peak_loaded_fragments={} relinked_functions={} report={}",
         report.verdict,
         report.stats.unit_count,
         report.stats.function_count,
         report.stats.component_count,
         report.stats.peak_loaded_fragments,
         report.stats.relinked_functions,
+        report_path.display(),
     );
     Ok(report)
 }
