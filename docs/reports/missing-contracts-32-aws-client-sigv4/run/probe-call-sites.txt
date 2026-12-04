@@ -1,0 +1,71 @@
+flb_sts_provider_create 9/7
+src/aws/flb_aws_credentials.c:307:        provider = flb_sts_provider_create(config, tls, tmp_provider, NULL,
+src/aws/flb_aws_credentials.c:447:        aws_provider = flb_sts_provider_create(config,
+plugins/out_kinesis_firehose/firehose.c:247:        ctx->aws_provider = flb_sts_provider_create(config,
+plugins/out_opensearch/os_conf.c:330:                ctx->aws_provider = flb_sts_provider_create(config,
+plugins/out_s3/s3.c:1594:        ctx->provider = flb_sts_provider_create(config,
+plugins/out_kinesis_streams/kinesis.c:254:        ctx->aws_provider = flb_sts_provider_create(config,
+plugins/out_es/es_conf.c:213:        provider = flb_sts_provider_create(config,
+plugins/out_es/es_conf.c:830:                ctx->aws_provider = flb_sts_provider_create(config,
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:329:        ctx->aws_provider = flb_sts_provider_create(config,
+flb_aws_client_destroy 9/8
+src/aws/flb_aws_credentials_http.c:252:            flb_aws_client_destroy(implementation->client);
+src/aws/flb_aws_credentials_sts.c:259:            flb_aws_client_destroy(implementation->sts_client);
+src/aws/flb_aws_credentials_sts.c:537:            flb_aws_client_destroy(implementation->sts_client);
+src/aws/flb_aws_credentials_ec2.c:207:            flb_aws_client_destroy(implementation->client);
+plugins/filter_aws/aws.c:1187:            flb_aws_client_destroy(ctx->aws_ec2_filter_client);
+plugins/out_kinesis_firehose/firehose.c:426:            flb_aws_client_destroy(ctx->firehose_client);
+plugins/out_s3/s3.c:1008:        flb_aws_client_destroy(ctx->s3_client);
+plugins/out_kinesis_streams/kinesis.c:432:            flb_aws_client_destroy(ctx->kinesis_client);
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:519:            flb_aws_client_destroy(ctx->cw_client);
+flb_signv4_do 7/7
+src/aws/flb_aws_util.c:553:        signature = flb_signv4_do(c, normalize_uri, FLB_TRUE, time(NULL),
+plugins/out_http/http.c:341:        signature = flb_signv4_do(c,
+plugins/out_opensearch/opensearch.c:251:    signature = flb_signv4_do(c, FLB_TRUE, FLB_TRUE, time(NULL),
+plugins/out_es/es.c:456:    signature = flb_signv4_do(c, FLB_TRUE, FLB_TRUE, time(NULL),
+plugins/out_opentelemetry/opentelemetry.c:781:        signature = flb_signv4_do(c,
+plugins/out_prometheus_remote_write/remote_write.c:161:        signature = flb_signv4_do(c,
+plugins/out_bigquery/bigquery.c:292:    signature = flb_signv4_do(c, FLB_TRUE, FLB_TRUE, time(NULL),
+flb_aws_endpoint 7/6
+src/aws/flb_aws_credentials_sts.c:332:        implementation->endpoint = flb_aws_endpoint("sts", region);
+src/aws/flb_aws_credentials_sts.c:629:        implementation->endpoint = flb_aws_endpoint("sts", region);
+plugins/out_kinesis_firehose/firehose.c:273:        ctx->endpoint = flb_aws_endpoint("firehose", (char *) ctx->region);
+plugins/out_s3/s3.c:1492:        ctx->endpoint = flb_aws_endpoint("s3", ctx->region);
+plugins/out_kinesis_streams/kinesis.c:280:        ctx->endpoint = flb_aws_endpoint("kinesis", (char *) ctx->region);
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:355:        ctx->endpoint = flb_aws_endpoint("logs", (char *) ctx->region)
+plugins/out_bigquery/bigquery_conf.c:221:        tmp_aws_region = flb_aws_endpoint("sts", ctx->aws_region);
+flb_aws_error 7/5
+src/aws/flb_aws_credentials_sts.c:787:        error_type = flb_aws_error(c->resp.payload, c->resp.payload_size);
+src/aws/flb_aws_util.c:363:    error = flb_aws_error(payload, payload_size);
+plugins/out_kinesis_firehose/firehose_api.c:1088:            error = flb_aws_error(c->resp.payload, c->resp.payload_size
+plugins/out_kinesis_streams/kinesis_api.c:1137:            error = flb_aws_error(c->resp.payload, c->resp.payload_size);
+plugins/out_cloudwatch_logs/cloudwatch_api.c:1958:            error = flb_aws_error(c->resp.payload, c->resp.payload_siz
+plugins/out_cloudwatch_logs/cloudwatch_api.c:2111:            error = flb_aws_error(c->resp.payload, c->resp.payload_siz
+plugins/out_cloudwatch_logs/cloudwatch_api.c:2232:            error = flb_aws_error(c->resp.payload, c->resp.payload_siz
+flb_aws_aggregation_reset 6/2
+plugins/out_kinesis_firehose/firehose_api.c:413:            flb_aws_aggregation_reset(&buf->agg_buf);
+plugins/out_kinesis_firehose/firehose_api.c:454:        flb_aws_aggregation_reset(&buf->agg_buf);
+plugins/out_kinesis_firehose/firehose_api.c:477:    flb_aws_aggregation_reset(&buf->agg_buf);
+plugins/out_kinesis_streams/kinesis_api.c:479:            flb_aws_aggregation_reset(&buf->agg_buf);
+plugins/out_kinesis_streams/kinesis_api.c:519:        flb_aws_aggregation_reset(&buf->agg_buf);
+plugins/out_kinesis_streams/kinesis_api.c:542:    flb_aws_aggregation_reset(&buf->agg_buf);
+flb_aws_print_xml_error 6/2
+plugins/out_s3/s3_multipart.c:541:        flb_aws_print_xml_error(c->resp.payload, c->resp.payload_size,
+plugins/out_s3/s3_multipart.c:622:        flb_aws_print_xml_error(c->resp.payload, c->resp.payload_size,
+plugins/out_s3/s3_multipart.c:712:        flb_aws_print_xml_error(c->resp.payload, c->resp.payload_size,
+plugins/out_s3/s3_multipart.c:886:        flb_aws_print_xml_error(c->resp.payload, c->resp.payload_size,
+plugins/out_s3/s3.c:2505:        flb_aws_print_xml_error(c->resp.payload, c->resp.payload_size,
+plugins/out_s3/s3.c:3777:        flb_aws_print_xml_error(c->resp.payload, c->resp.payload_size,
+flb_aws_print_error 6/3
+plugins/out_kinesis_firehose/firehose_api.c:1103:                flb_aws_print_error(c->resp.payload, c->resp.payload_si
+plugins/out_kinesis_streams/kinesis_api.c:1152:                flb_aws_print_error(c->resp.payload, c->resp.payload_size
+plugins/out_cloudwatch_logs/cloudwatch_api.c:1874:            flb_aws_print_error(c->resp.payload, c->resp.payload_size,
+plugins/out_cloudwatch_logs/cloudwatch_api.c:1978:                flb_aws_print_error(c->resp.payload, c->resp.payload_s
+plugins/out_cloudwatch_logs/cloudwatch_api.c:2149:                flb_aws_print_error(c->resp.payload, c->resp.payload_s
+plugins/out_cloudwatch_logs/cloudwatch_api.c:2246:            flb_aws_print_error(c->resp.payload, c->resp.payload_size,
+flb_aws_imds_destroy 5/3
+src/aws/flb_aws_credentials_ec2.c:203:            flb_aws_imds_destroy(implementation->imds_interface);
+src/aws/flb_aws_imds.c:80:        flb_aws_imds_destroy(ctx);
+src/aws/flb_aws_imds.c:86:        flb_aws_imds_destroy(ctx);
+src/aws/flb_aws_imds.c:91:        flb_aws_imds_destroy(ctx);
+plugins/filter_aws/aws.c:1191:        flb_aws_imds_destroy(ctx->client_imds);
