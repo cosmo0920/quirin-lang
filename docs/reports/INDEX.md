@@ -1592,6 +1592,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [symbolic-decomposition-cycle3](symbolic-decomposition-cycle3/README.md) | Symbolic decomposition cycle 3 integration |
 
+| [sync-prepass-wall-time](sync-prepass-wall-time/README.md) | SYNC-PREPASS-WALL-TIME: the 10p/10q sync pre-pass |
+
 ## T
 
 | Card directory | Original report title |

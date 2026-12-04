@@ -751,3 +751,96 @@ fn a_module_without_every_role_gives_no_tables() {
     );
     assert!(fluent_bit_sync("broken.qv", "module contract; extern fn").is_err());
 }
+
+/// Card SYNC-PREPASS-WALL-TIME: the C5 callee memo leaves the whole census
+/// (every reading, release, site and verdict) unchanged. `start` returns two
+/// states that differ only in `ret`, so each test root enters `stop` and
+/// `stop_r2` again from one global state, and the memo answers; `test_a` and
+/// `test_b` enter `finish` from one state, so the second root replays the
+/// release `finish` made in the first.
+#[test]
+fn the_callee_memo_leaves_the_census_unchanged() {
+    let r2 = r#"
+void test_r2(void)
+{
+    int ret;
+    struct engine e;
+
+    ret = start(&e, 0);
+    ret = stop_r2(&e, ret);
+    if (ret != 0) {
+        exit(1);
+    }
+    unlink("fixture.log");
+}
+"#;
+    let early = r#"
+void test_early(void)
+{
+    int ret;
+    struct engine e;
+    struct box b = {0};
+
+    e.data = &b;
+    ret = start(&e, &b);
+    unlink("fixture.log");
+    if (ret == 0) {
+        ret = stop(&e);
+    }
+    ret = stop(&e);
+}
+"#;
+    let shared = r#"
+void test_a(void)
+{
+    struct engine e;
+
+    start(&e, 0);
+    finish(&e);
+}
+
+void test_b(void)
+{
+    struct engine e;
+
+    start(&e, 0);
+    finish(&e);
+}
+"#;
+    let finish = r#"
+int finish(struct engine *e)
+{
+    int ret;
+
+    ret = stop(e);
+    unlink("fixture.log");
+    return ret;
+}
+"#;
+    let tests = [NC2, r2, early, shared];
+    let extra = [("src/flb_finish.c", finish)];
+    let table = r#"    { "nc2", test_nc2 },
+    { "r2", test_r2 },
+    { "early", test_early },
+    { "a", test_a },
+    { "b", test_b },"#;
+    let hits = qcore_c_gateway::condvar_census::run_memo_hits();
+    let census = program(&tests, table, &extra);
+    let memoized = format!("{census:#?}");
+    assert!(
+        qcore_c_gateway::condvar_census::run_memo_hits() > hits,
+        "the fixture must exercise the callee memo"
+    );
+    let plain = qcore_c_gateway::condvar_census::without_run_memo(|| {
+        format!("{:#?}", program(&tests, table, &extra))
+    });
+    assert_eq!(memoized, plain);
+    for root in ["test_a", "test_b"] {
+        assert!(
+            releases(&census, root)
+                .iter()
+                .any(|r| r.reading.what == "`unlink`" && r.reading.function == "finish"),
+            "{root} records the release inside `finish`"
+        );
+    }
+}
