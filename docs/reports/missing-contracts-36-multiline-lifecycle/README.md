@@ -134,4 +134,26 @@ redefines `flb_ml_parser_create` with another return type.
 
 ## Gate
 
-GATE_TABLE
+Every command through `private/toolchain/env.sh`, builds and tests under
+`scripts/gate_slot.py`; logs under the worktree's `private/mc36/` and
+`private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 + 0 passed |
+| `providers/contracts.py check` | 0 | |
+| `scripts/gate_scope.py --base 27f1d9c55` (scoped; run on `02e2cb0bd`) | 1 | failed step `rust-suite` only: 279 units, 3,529 passed, 7 failed, 10 ignored; fmt, clippy, probes, Python (861 tests), provider package build/verify, provider workspace tests (190 passed, 1 ignored), provider fmt and clippy exit 0 |
+| the seven `rust-suite` failures | | one cause: `cycle19-resource-contracts.json` did not list the new module, so the selected-module count read 117 against 118 locked resource views (`contract_loader` ×3, `neighbours`, `prod_contracts`, `provider_selection` ×2); fixed in `946d73d20` |
+| `cargo test -p qcore-compiler --test contract_loader --test qcore_contract_corpus --test contract_view_census` (after the fix) | 0 | 11 + 2 + 6 passed |
+| `cargo test -p qcore-c-gateway --test neighbours --test prod_contracts` (after the fix) | 0 | 20 + 14 passed |
+| `cargo test -p qcore-audit --test provider_selection --test source_contract_config` (after the fix) | 0 | 17 + 12 passed |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+The scoped gate was not rerun whole after the manifest fix: on this shared
+host its provider workspace step alone took 7,609 s, and the fix touches only
+the manifest the four rerun binaries read. The batch's full gate covers the
+tip. No Rust code changed (the `src/lib.rs` `CONTRACTS` entry aside), so no
+Windows-target Clippy; no test fixture changed, so no LLP64 scan. No Lean
+change.
