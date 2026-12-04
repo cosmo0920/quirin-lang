@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-31-OAUTH2-LIFECYCLE",
+ "base": "53a2ad246",
+ "measured_tip": "47346f7c9",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-31-OAUTH2-LIFECYCLE** (USER DECISION 2026-12-04; queue row #31; [report](../../reports/missing-contracts-31-oauth2-lifecycle/README.md)). New provider module `quirin-provider-fluent-bit:fluent_bit/oauth2_lifecycle.qv` declares all six row-31 candidates in resource contract v1, each body read at `1a9b0d532`: `flb_oauth2_create` returns an owned nullable context (fresh `flb_calloc`, every failure path frees it, released by the already declared `flb_oauth2_destroy`) and borrows `ins`, `auth_url` and `expire_sec`; `flb_oauth2_token_get` returns `ctx->access_token` or `NULL`, a result borrowed from `ctx` (ended by any later call naming `ctx`; in `src/flb_oauth2.c` itself rule 13a withdraws it, since the body returns an out-parameter local); `flb_oauth2_payload_clear`, `flb_oauth2_token_expired`, `flb_oauth2_parse_json_response` and `flb_oauth2_jwt_destroy` borrow every argument (`jwt_destroy` frees the members of a caller-held, usually stack, `struct flb_oauth2_jwt` and never `jwt`). No candidate was omitted: none has conditional custody. Call sites re-measured at `1a9b0d532` (8/1, 7/7, 6/6, 6/6, 6/6, 5/4; none a macro or static inline). Pinned with 0 flexible; `contracts.py sync`/`check` exit 0. The fluent-bit-system comparison is blocked by a route stall over the prepared `1a9b0d532` inputs, not by this change (the base run made no progress for 2 h after the member-facts pre-pass and was stopped; the tip run was withdrawn on the integrator's instruction): no moved row and no Unknown -> Safe is claimed. The prediction (no system row can move: no system unit calls any of the six) rests on the probe; opt-in current is left to the integrator's batch measurement.",
+ "status_edits": [],
+ "ledger": []
+}
