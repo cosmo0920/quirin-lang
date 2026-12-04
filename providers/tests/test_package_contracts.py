@@ -218,6 +218,51 @@ class ContractBundleVerification(unittest.TestCase):
                     ],
                 )
 
+    def test_source_contract_pins_check_and_sync_canonical_lf_digest(self):
+        contracts_path = Path(__file__).parents[1] / "contracts.py"
+        spec = importlib.util.spec_from_file_location("provider_contracts", contracts_path)
+        provider_contracts = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(provider_contracts)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            providers_dir = repo / "providers"
+            manifest = providers_dir / "qcore-provider-example" / "contracts.json"
+            manifest.parent.mkdir(parents=True)
+            lf_payload = b'{\n  "schema_version": 1\n}\n'
+            # Write CRLF bytes to verify canonical LF digesting on Windows/Linux.
+            manifest.write_bytes(lf_payload.replace(b"\n", b"\r\n"))
+            expected = hashlib.sha256(lf_payload).hexdigest()
+
+            config_path = repo / "contract" / "profiles" / "example" / "source-contracts.json"
+            config_path.parent.mkdir(parents=True)
+            config_path.write_text(json.dumps({
+                "schema_version": 2,
+                "packages": [],
+                "bindings": [{
+                    "library": "example",
+                    "provider": "qcore.example",
+                    "contract": {
+                        "manifest": "../../../providers/qcore-provider-example/contracts.json",
+                        "sha256": "0" * 64,
+                        "owner": "qcore.example",
+                        "path": "contracts/example/policy.qv",
+                    },
+                }],
+            }, indent=2) + "\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "stale contract inventory digest"):
+                provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+
+            synced = provider_contracts.maintain_source_contract_pins(providers_dir, sync=True)
+            self.assertEqual(synced[0]["sha256"], expected)
+            self.assertEqual(
+                json.loads(config_path.read_text(encoding="utf-8"))["bindings"][0]["contract"]["sha256"],
+                expected,
+            )
+            checked = provider_contracts.maintain_source_contract_pins(providers_dir, sync=False)
+            self.assertEqual(checked, synced)
+
 
 if __name__ == "__main__":
     unittest.main()

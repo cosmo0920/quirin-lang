@@ -157,6 +157,7 @@
         "monkey/logging.qv",
         "monkey/memory.qv",
         "monkey/native_platform_matrix.qv",
+        "monkey/rconf_file_header.qv",
         "monkey/result_range.qv",
         "monkey/scalar_observation.qv",
         "monkey/string.qv",
@@ -223,6 +224,7 @@
         "monkey/intrusive_list.qv",
         "monkey/logging.qv",
         "monkey/memory.qv",
+        "monkey/rconf_file_header.qv",
         "monkey/scalar_observation.qv",
         "monkey/string.qv",
         "monkey/vhost_set.qv"

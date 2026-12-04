@@ -4,6 +4,6 @@
   "contracts": {
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
-    "contracts/ctraces/resource_mpack_core.qv": "0e4688591250b03ead1d0cc3b82cfe5ae9e0160ca6ba320e2b8b4a002b8c984a"
+    "contracts/ctraces/resource_mpack_core.qv": "3a36e895ce8676d8ac09d0e554bc96d89908e668d12dc928dd768361e806e575"
   }
 }

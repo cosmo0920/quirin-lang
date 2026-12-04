@@ -7452,6 +7452,35 @@
       ]
     },
     {
+      "function": "flb_routes_mask_clear_bit",
+      "module": "fluent_bit/routes_mask.qv",
+      "contract_sha256": "68fbe2f621b964a6e283f4871f814f61632e69d66c6abe27bb20f606a031762b",
+      "pinned_at": "2026-12-04T07:57:56Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_routes_mask.h",
+              "kind": "declaration",
+              "declaration_sha256": "a111e7bcdc2d11b500a63c7c565c8de4aa1cd7811e0452a8871782a085bddbcc"
+            },
+            {
+              "path": "src/flb_routes_mask.c",
+              "kind": "definition",
+              "declaration_sha256": "a111e7bcdc2d11b500a63c7c565c8de4aa1cd7811e0452a8871782a085bddbcc",
+              "body_sha256": "a110c37b789ca3ed68ee651af31c1447274eeeb24935235c42b580c483a0b611"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_routes_mask_get_bit",
       "module": "fluent_bit/event_decoder_metrics_env.qv",
       "contract_sha256": "4b744fb6ce7150717e46b3c08bd08924f9a4b8069fcc5063d8f13abad8c03fa6",

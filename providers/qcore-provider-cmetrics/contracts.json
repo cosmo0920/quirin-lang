@@ -9,12 +9,12 @@
     "contracts/cmetrics/metric_setters.qv": "6957f78598b3db2bc78b42f5867c850d9aff7b8979900b4cd2e757f0f3d6e57e",
     "contracts/cmetrics/metric_values.qv": "fcdabbff6844f640c09d1a4cbb823e8de8edae976ac83afa25335bcae38f3822",
     "contracts/cmetrics/mpack_string_out.qv": "0a17b8bff8c132407993d508d0ede0ef7d85fac4e719ec63815e704c5bb33922",
-    "contracts/cmetrics/mpack_utils.qv": "e7fba7cab009e3d096cd9acb3fcde1205d774cb5ad06bbcbe339e9bbed6d050f",
+    "contracts/cmetrics/mpack_utils.qv": "cad83c8e9854fbe9d6c74ca5a20f74c893e0cf5d654dc349a1f77f6f4d4d9255",
     "contracts/cmetrics/null_deref.qv": "03c45beb4fb82ee9e63aad675f4780a3d98721225611e91b2ce32739c7f8625a",
     "contracts/cmetrics/opts_lifetime.qv": "e8fc397d1ac7c0af2656075e0a0f217b242f8e4865b3f55ba0d95c42e44a219a",
     "contracts/cmetrics/prometheus_remote_write.qv": "37d28c8cccf4e9fab87ab3d13eeb780dd8b6dce98a5c1a59a035e7d6c5fd945e",
-    "contracts/cmetrics/resource_map.qv": "b4e25758be71b8abbc01d1ff42d0ab6ee6548cc21388b287bedb1e0fbf5309f2",
-    "contracts/cmetrics/resource_metrics.qv": "07502cad0ddd4d6be357d3b55bd919332212ea14811eb84680306b1febfe1c2e",
+    "contracts/cmetrics/resource_map.qv": "33e0e5ca1da420654421dd4f81b9e05f725859e3914cd8ff287d1355e1f78bfe",
+    "contracts/cmetrics/resource_metrics.qv": "849fe3554b7a64fad4d8a43f1c587b7f0aa1ed855766e65de3b1d116602f40d3",
     "contracts/cmetrics/typed_setters.qv": "9704f9b330dd0b86b20145fd001023c77bb0c001fef56c4dd316ebd091c70df2"
   }
 }

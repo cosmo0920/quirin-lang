@@ -82,6 +82,10 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def canonical_lf_sha256(path):
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def owned(name, selectors):
     return any(name == selector or name.startswith(selector + "/")
                or (selector.endswith(".qcore") and name == selector[:-6] + ".qv")
@@ -1055,6 +1059,50 @@ def maintain(root=ROOT, sync=False, load_path=None):
     return rows
 
 
+def maintain_source_contract_pins(root=ROOT, sync=False):
+    """Keep schema_version >= 2 `contract/profiles/*/source-contracts.json`
+    inventory digest pins synchronized with the canonical LF SHA-256 of each
+    referenced provider `contracts.json`."""
+    root = Path(root).resolve()
+    profiles_dir = root.parent / "contract" / "profiles"
+    if not profiles_dir.is_dir():
+        return []
+    checked = []
+    for config_path in sorted(profiles_dir.glob("*/source-contracts.json")):
+        if config_path.is_symlink():
+            raise ValueError(f"symbolic-link source-contracts config: {config_path}")
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        if config.get("schema_version", 1) < 2:
+            continue
+        changed = False
+        for binding in config.get("bindings", []):
+            contract = binding.get("contract")
+            if not isinstance(contract, dict) or "manifest" not in contract or "sha256" not in contract:
+                continue
+            manifest = (config_path.parent / contract["manifest"]).resolve()
+            if not manifest.is_file():
+                raise ValueError(f"missing referenced contract inventory in {config_path}: {manifest}")
+            expected = canonical_lf_sha256(manifest)
+            if contract["sha256"] != expected:
+                if sync:
+                    contract["sha256"] = expected
+                    changed = True
+                else:
+                    raise ValueError(
+                        f"stale contract inventory digest in {config_path}: "
+                        f"pinned {contract['sha256']}, actual {expected} ({manifest}); "
+                        "run `python3 providers/contracts.py sync`"
+                    )
+            checked.append({
+                "config": config_path.relative_to(root.parent).as_posix(),
+                "manifest": manifest.relative_to(root.parent).as_posix(),
+                "sha256": expected,
+            })
+        if changed:
+            config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return checked
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["check", "sync"])
@@ -1063,6 +1111,7 @@ def main():
         load_path = maintain_load_path(sync=args.action == "sync")
         inventory = maintain_inventory_locks(load_path=load_path, sync=args.action == "sync")
         rows = maintain(sync=args.action == "sync", load_path=load_path)
+        source_contract_pins = maintain_source_contract_pins(ROOT, sync=args.action == "sync")
         locks = verify_locks(ROOT, ROOT / LOAD_PATH)
         views = maintain_views_lock(ROOT, sync=args.action == "sync")
         user_crates = check_user_crates(ROOT)
@@ -1088,6 +1137,7 @@ def main():
         "user_crates": user_crates,
         "inventory_locks": inventory,
         "providers": rows,
+        "source_contract_pins": source_contract_pins,
         "total_contracts": sum(r["contracts"] for r in rows),
         "load_path": [{"crate": c["name"], "namespace": c["namespace"], "version": c["version"],
                        "dependencies": c["dependencies"], "modules": len(c["modules"]),
