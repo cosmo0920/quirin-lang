@@ -1696,16 +1696,15 @@ fn safe_isolated_worker_jobs(requested: usize) -> usize {
     {
         if let Ok(meminfo) = fs::read_to_string("/proc/meminfo") {
             for line in meminfo.lines() {
-                if let Some(rest) = line.strip_prefix("MemAvailable:") {
-                    if let Some(kb) = rest
+                if let Some(rest) = line.strip_prefix("MemAvailable:")
+                    && let Some(kb) = rest
                         .split_whitespace()
                         .next()
                         .and_then(|s| s.parse::<u64>().ok())
-                    {
-                        let mib = kb / 1024;
-                        let mem_cap = (mib / 1024).max(1) as usize;
-                        return requested.min(mem_cap);
-                    }
+                {
+                    let mib = kb / 1024;
+                    let mem_cap = (mib / 1024).max(1) as usize;
+                    return requested.min(mem_cap);
                 }
             }
         }
