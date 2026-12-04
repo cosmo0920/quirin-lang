@@ -1662,96 +1662,18 @@ fn run_function_linker_route(
 
     let default_report_path = fragments_dir.join("audit-result.json");
     let report_path = route.diagnostic_report.unwrap_or(&default_report_path);
-    {
-        use std::io::{BufWriter, Write};
-        if let Some(parent) = report_path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
-        // Stream complete audit report directly to disk without materializing a full JSON buffer in RAM.
-        let file = fs::File::create(report_path)
-            .map_err(|error| format!("{}: {error}", report_path.display()))?;
-        let mut writer = BufWriter::new(file);
-        serde_json::to_writer_pretty(&mut writer, &report)
-            .map_err(|error| format!("{}: {error}", report_path.display()))?;
-        writer
-            .write_all(b"\n")
-            .and_then(|()| writer.flush())
-            .map_err(|error| format!("{}: {error}", report_path.display()))?;
-
-        // Emit `.contracts.json` sidecar for parity with the legacy current route.
-        let contracts_sidecar = report_path.with_extension("contracts.json");
-        let sidecar_value = serde_json::json!({
-            "schema_version": 1,
-            "mode": "function-linker",
-            "contracts_manifest_sha256": qcore_schemas::sha256_hex(route.contracts.manifest_text().as_bytes()),
-            "provider_selection": route.contracts.provider_record(),
-            "refuted_contracts": &report.refuted_contracts,
-            "reused_manifests": reused_units,
-            "stats": &report.stats,
-            "symbol_dependencies": &report.symbol_dependencies,
-        });
-        let sidecar_file = fs::File::create(&contracts_sidecar)
-            .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
-        let mut sidecar_writer = BufWriter::new(sidecar_file);
-        serde_json::to_writer_pretty(&mut sidecar_writer, &sidecar_value)
-            .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
-        sidecar_writer
-            .write_all(b"\n")
-            .and_then(|()| sidecar_writer.flush())
-            .map_err(|error| format!("{}: {error}", contracts_sidecar.display()))?;
-        if verbose {
-            eprintln!(
-                "[function-linker] saved audit result JSON: {} (sidecar: {})",
-                report_path.display(),
-                contracts_sidecar.display()
-            );
-        }
-    }
-
-    println!(
-        "function-linker: verdict={:?} units={} ({reused_units} reused) functions={} [Safe={} Pending={} Unknown={} Unsafe={}] components={} ({} cached) peak_loaded_fragments={} relinked_functions={} report={}",
-        report.verdict,
-        report.stats.unit_count,
-        report.stats.function_count,
-        report.stats.safe_functions,
-        report.stats.pending_functions,
-        report.stats.unknown_functions,
-        report.stats.unsafe_functions,
-        report.stats.component_count,
-        report.stats.cached_components,
-        report.stats.peak_loaded_fragments,
-        report.stats.relinked_functions,
-        report_path.display(),
-    );
-    for unit in &report.units {
-        println!(
-            "  unit {}: verdict={:?} [Safe={} Pending={} Unknown={} Unsafe={}]",
-            unit.unit_label,
-            unit.verdict,
-            unit.safe_count,
-            unit.pending_count,
-            unit.unknown_count,
-            unit.unsafe_count,
-        );
-    }
-    if !report.verdict_buckets.unsafe_functions.is_empty() {
-        println!(
-            "  unsafe functions ({}):",
-            report.verdict_buckets.unsafe_functions.len()
-        );
-        for qname in &report.verdict_buckets.unsafe_functions {
-            if let Some(entry) = report.functions.get(qname) {
-                let first_diag = entry
-                    .diagnostics
-                    .first()
-                    .map(|d| format!("line {}: {}", d.line, d.message))
-                    .unwrap_or_else(|| "no diagnostic".into());
-                println!("    Unsafe {qname} ({first_diag})");
-            }
-        }
-    }
+    crate::function_audit::publish_step(
+        &report,
+        report_path,
+        Some(reused_units),
+        Some(crate::function_audit::ContractsSidecarInput {
+            contracts_manifest_sha256: qcore_schemas::sha256_hex(
+                route.contracts.manifest_text().as_bytes(),
+            ),
+            provider_selection: route.contracts.provider_record(),
+        }),
+        verbose,
+    )?;
     Ok(false)
 }
 

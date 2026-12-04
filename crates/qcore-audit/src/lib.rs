@@ -38,6 +38,7 @@ pub mod cycle18_composition;
 mod cycle18_inputs;
 pub mod event_payload;
 pub mod evidence;
+pub mod function_audit;
 mod ir_capture;
 pub mod link_audit;
 pub mod native_platform_matrix;

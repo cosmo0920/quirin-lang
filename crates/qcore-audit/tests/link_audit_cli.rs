@@ -132,6 +132,19 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
         link_stderr.contains("[link-audit] audited 3 function(s)"),
         "expected verbose link-audit summary log on stderr, got: {link_stderr}"
     );
+    assert!(
+        link_stderr.contains("[function-audit] starting final step: 3 audited function(s)"),
+        "expected verbose function-audit step log on stderr, got: {link_stderr}"
+    );
+    assert!(
+        link_stderr.contains("[function-audit]   Safe "),
+        "expected per-function audited leaf log under [function-audit], got: {link_stderr}"
+    );
+    let link_stdout = String::from_utf8_lossy(&link.stdout);
+    assert!(
+        link_stdout.contains("function-audit: verdict=Safe"),
+        "expected function-audit summary on stdout, got: {link_stdout}"
+    );
 
     let report: LinkAuditReport = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
     assert_eq!(report.verdict, Verdict::Safe);
