@@ -407,6 +407,7 @@
       "modules": [
         "fluent_bit/busy_state.qv",
         "fluent_bit/cf_env_kv_parser.qv",
+        "fluent_bit/downstream_tls_session.qv",
         "fluent_bit/engine_blockers.qv",
         "fluent_bit/event_decoder_metrics_env.qv",
         "fluent_bit/hash_table_publication.qv",
@@ -815,6 +816,7 @@
       ],
       "resource_view": [
         "fluent_bit/cf_env_kv_parser.qv",
+        "fluent_bit/downstream_tls_session.qv",
         "fluent_bit/engine_blockers.qv",
         "fluent_bit/event_decoder_metrics_env.qv",
         "fluent_bit/hash_table_publication.qv",

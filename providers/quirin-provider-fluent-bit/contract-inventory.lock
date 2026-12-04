@@ -175,6 +175,63 @@
       "premises": {},
       "sha256": "ac421decc699da8735d4da24acf38cbfc09e0907152bbf0d8322b8d582aeb4cd"
     },
+    "fluent_bit/downstream_tls_session.qv": {
+      "clause_count": 18,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 9,
+          "name": "flb_downstream_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_tls_session_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_tls_set_alpn",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "b60b85dfb64a62ce609b0c4b3f90c50687ad28204682af8bab6cfd14bc710939"
+    },
     "fluent_bit/engine_blockers.qv": {
       "clause_count": 34,
       "declaration_count": 8,
@@ -4827,6 +4884,7 @@
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
     "fluent_bit/cf_env_kv_parser.qv",
+    "fluent_bit/downstream_tls_session.qv",
     "fluent_bit/engine_blockers.qv",
     "fluent_bit/event_decoder_metrics_env.qv",
     "fluent_bit/hash_table_publication.qv",

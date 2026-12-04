@@ -1,0 +1,9 @@
+flb_downstream_create 9/7 plugins/in_forward/fw.c plugins/in_mqtt/mqtt.c plugins/in_syslog/syslog_server.c plugins/in_tcp/tcp.c plugins/in_udp/udp.c plugins/in_unix_socket/unix_socket.c src/http_server/flb_http_server.c
+flb_downstream_destroy 9/8 plugins/in_forward/fw_config.c plugins/in_mqtt/mqtt_config.c plugins/in_syslog/syslog_server.c plugins/in_tcp/tcp_config.c plugins/in_udp/udp_config.c plugins/in_unix_socket/unix_socket_config.c src/flb_downstream.c src/http_server/flb_http_server.c
+flb_downstream_conn_release 9/8 plugins/in_forward/fw_conn.c plugins/in_http/http_conn.c plugins/in_mqtt/mqtt_conn.c plugins/in_syslog/syslog_conn.c plugins/in_tcp/tcp_conn.c plugins/in_unix_socket/unix_socket.c plugins/in_unix_socket/unix_socket_conn.c src/http_server/flb_http_server.c
+flb_downstream_conn_event_resume 7/4 src/flb_downstream.c src/flb_downstream_worker.c src/flb_engine.c src/flb_input_thread.c
+flb_downstream_conn_get 6/4 plugins/in_syslog/syslog.c plugins/in_udp/udp.c plugins/in_unix_socket/unix_socket.c src/http_server/flb_http_server.c
+flb_downstream_conn_event_call_parent 6/5 plugins/in_mqtt/mqtt_prot.c plugins/in_syslog/syslog_conn.c plugins/in_tcp/tcp_conn.c src/flb_downstream.c src/http_server/flb_http_server.c
+flb_tls_session_create 6/3 src/flb_downstream.c src/flb_io.c src/tls/flb_tls.c
+flb_tls_session_destroy 6/4 plugins/filter_kubernetes/kubernetes_aws.c src/flb_downstream.c src/flb_upstream.c src/tls/flb_tls.c
+flb_tls_set_alpn 6/2 src/flb_http_client.c src/http_server/flb_http_server.c
