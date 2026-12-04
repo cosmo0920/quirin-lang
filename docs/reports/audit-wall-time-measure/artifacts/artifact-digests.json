@@ -1,0 +1,12 @@
+{
+  "ns-j16": {
+    "monkey-source.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+    "resource-diagnostics.chunk-contracts.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+    "resource-diagnostics.components.json": "f0da069d1a8018cb2ee4013853b355060cb111355f7b2eb6e79d09e6ccf69e78",
+    "resource-diagnostics.contracts.json": "c9cc9a34818b92883c8f917261ef1d10ea8b98bc3ec4a05caa76c37f4eafbeb3",
+    "resource-diagnostics.invocation.json": "879cffecbcff203253ec7835c40932dd3485c3aacb702de4233dba7f5185b854",
+    "resource-diagnostics.json": "f298b982fc3b467fa7fe87c2b10fba9ef1a64c5f6e227c210966db7842c26de6",
+    "resource-diagnostics.source-effects.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4"
+  },
+  "ns-j8": {}
+}

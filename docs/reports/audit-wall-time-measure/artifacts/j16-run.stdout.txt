@@ -1,0 +1,4 @@
+fluent-bit 1a9b0d532ff372562f215e69d83555599bbaa06e (current checkout)
+Historical source/native/provider evidence: Unknown; use quirin-audit pinned for historical replay
+monkey: Monkey as linked into fluent-bit (29 unit(s) of the compile database); 28 standalone unit(s) replaced, 1 not linked
+member facts pre-pass: 1421 unit(s), 979 read, 2 unread

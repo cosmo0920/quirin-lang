@@ -1,0 +1,38 @@
+[
+  {
+    "entries": 51,
+    "files": 51,
+    "exit": 0,
+    "wall": 60.761,
+    "max_rss_kib": 347780,
+    "sync_prepass_seconds": 0.7190000000000012,
+    "source_bytes": 3798337
+  },
+  {
+    "entries": 101,
+    "files": 101,
+    "exit": 0,
+    "wall": 74.208,
+    "max_rss_kib": 441444,
+    "sync_prepass_seconds": 6.6129999999999995,
+    "source_bytes": 8051279
+  },
+  {
+    "entries": 201,
+    "files": 196,
+    "exit": 0,
+    "wall": 112.942,
+    "max_rss_kib": 820520,
+    "sync_prepass_seconds": 10.052000000000007,
+    "source_bytes": 14479646
+  },
+  {
+    "entries": 401,
+    "files": 396,
+    "exit": 0,
+    "wall": 127.419,
+    "max_rss_kib": 2037900,
+    "sync_prepass_seconds": 11.959000000000003,
+    "source_bytes": 17821848
+  }
+]

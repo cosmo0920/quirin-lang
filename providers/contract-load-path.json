@@ -59,20 +59,7 @@
         "chunkio/unsupported_close.qv",
         "chunkio/unsupported_constructor_observation.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "chunkio/chunk_residency.qv",
-        "chunkio/chunk_sizes.qv",
-        "chunkio/logging.qv",
-        "chunkio/resource_content.qv",
-        "chunkio/resource_destructor.qv",
-        "chunkio/resource_open_close.qv"
-      ],
-      "bounds_view": [
-        "chunkio/file_st_bounds.qv",
-        "chunkio/meta_len_bounds.qv"
-      ],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "qcore-provider-cmetrics",
@@ -98,21 +85,7 @@
         "cmetrics/resource_metrics.qv",
         "cmetrics/typed_setters.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "cmetrics/context_lifetime.qv",
-        "cmetrics/logging.qv",
-        "cmetrics/metric_values.qv",
-        "cmetrics/mpack_string_out.qv",
-        "cmetrics/mpack_utils.qv",
-        "cmetrics/prometheus_remote_write.qv",
-        "cmetrics/resource_map.qv",
-        "cmetrics/resource_metrics.qv"
-      ],
-      "bounds_view": [
-        "cmetrics/null_deref.qv"
-      ],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "qcore-provider-ctraces",
@@ -127,14 +100,7 @@
         "ctraces/mpack_string_out.qv",
         "ctraces/resource_mpack_core.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "ctraces/context_lifetime.qv",
-        "ctraces/mpack_string_out.qv",
-        "ctraces/resource_mpack_core.qv"
-      ],
-      "bounds_view": [],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "qcore-provider-libevent",
@@ -217,20 +183,7 @@
           "form": "inherit",
           "vocabulary": "linkage_contract_v1"
         }
-      ],
-      "resource_view": [
-        "monkey/event_loop.qv",
-        "monkey/intrusive_list.qv",
-        "monkey/logging.qv",
-        "monkey/memory.qv",
-        "monkey/scalar_observation.qv",
-        "monkey/string.qv",
-        "monkey/vhost_set.qv"
-      ],
-      "bounds_view": [
-        "monkey/result_range.qv"
-      ],
-      "outer_view": []
+      ]
     },
     {
       "name": "qcore-provider-librdkafka",
@@ -343,26 +296,6 @@
           "form": "inherit",
           "vocabulary": "linkage_contract_v1"
         }
-      ],
-      "resource_view": [
-        "librdkafka/cjson.qv",
-        "librdkafka/client.qv",
-        "librdkafka/compress_out.qv",
-        "librdkafka/header_inlines.qv",
-        "librdkafka/kafka_mem.qv",
-        "librdkafka/list_error.qv",
-        "librdkafka/log_caller_frame.qv",
-        "librdkafka/logging.qv",
-        "librdkafka/lz4_stream.qv",
-        "librdkafka/memory.qv",
-        "librdkafka/topic_partition.qv",
-        "librdkafka/topic_partition_constructors.qv"
-      ],
-      "bounds_view": [
-        "librdkafka/null_deref.qv"
-      ],
-      "outer_view": [
-        "librdkafka/outer.qv"
       ]
     },
     {
@@ -383,18 +316,7 @@
         "cfl/sds_lifetime.qv",
         "cfl/time.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "cfl/resource_arena.qv",
-        "cfl/resource_list.qv",
-        "cfl/resource_object.qv",
-        "cfl/sds_lifetime.qv",
-        "cfl/time.qv"
-      ],
-      "bounds_view": [
-        "cfl/null_deref.qv"
-      ],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "quirin-provider-fluent-bit",
@@ -817,67 +739,6 @@
           "form": "link",
           "vocabulary": "linkage_contract_v1"
         }
-      ],
-      "resource_view": [
-        "fluent_bit/cf_env_kv_parser.qv",
-        "fluent_bit/downstream_tls_session.qv",
-        "fluent_bit/engine_blockers.qv",
-        "fluent_bit/event_decoder_metrics_env.qv",
-        "fluent_bit/fstore_storage.qv",
-        "fluent_bit/hash_table_publication.qv",
-        "fluent_bit/http_client_ext.qv",
-        "fluent_bit/http_common_downstream.qv",
-        "fluent_bit/http_response_props_time.qv",
-        "fluent_bit/http_server_lifecycle.qv",
-        "fluent_bit/http_srv_aws_otel_ml.qv",
-        "fluent_bit/http_upstream_slist.qv",
-        "fluent_bit/http_upstream_tls_ht.qv",
-        "fluent_bit/ingest_filter_task_sqldb.qv",
-        "fluent_bit/input_chunk_destroy.qv",
-        "fluent_bit/input_chunk_destroy_direct_routes.qv",
-        "fluent_bit/input_chunk_helpers.qv",
-        "fluent_bit/input_chunk_is_up.qv",
-        "fluent_bit/input_chunk_name.qv",
-        "fluent_bit/input_chunk_sizes.qv",
-        "fluent_bit/input_chunk_total_size.qv",
-        "fluent_bit/input_collector_registration.qv",
-        "fluent_bit/input_instance.qv",
-        "fluent_bit/io_hash_metrics_fstore.qv",
-        "fluent_bit/json_mut.qv",
-        "fluent_bit/kv_fstore_lock_engine.qv",
-        "fluent_bit/lib_engine_thread.qv",
-        "fluent_bit/log_event_encoder.qv",
-        "fluent_bit/logging.qv",
-        "fluent_bit/loop_owner.qv",
-        "fluent_bit/mp_array_json_regex.qv",
-        "fluent_bit/mp_chunk_record_pack.qv",
-        "fluent_bit/mp_cobj_json_time.qv",
-        "fluent_bit/mp_pack_aws_sqldb.qv",
-        "fluent_bit/oauth2_lifecycle.qv",
-        "fluent_bit/output_flush_id.qv",
-        "fluent_bit/output_singleplex.qv",
-        "fluent_bit/plugin_ctx_slist_upstream.qv",
-        "fluent_bit/ra_decoder_regex.qv",
-        "fluent_bit/resource_busy_state.qv",
-        "fluent_bit/resource_memory.qv",
-        "fluent_bit/resource_string.qv",
-        "fluent_bit/retry_lifecycle.qv",
-        "fluent_bit/routes_mask.qv",
-        "fluent_bit/scalar_helpers.qv",
-        "fluent_bit/sds_lifetime.qv",
-        "fluent_bit/storage_backlog.qv",
-        "fluent_bit/task_route_queries.qv",
-        "fluent_bit/task_users.qv",
-        "fluent_bit/teardown_destroy.qv",
-        "fluent_bit/teardown_oauth_pipe_net.qv",
-        "fluent_bit/time.qv"
-      ],
-      "bounds_view": [
-        "fluent_bit/null_deref.qv",
-        "fluent_bit/result_range.qv"
-      ],
-      "outer_view": [
-        "fluent_bit/outer.qv"
       ]
     },
     {
@@ -891,15 +752,7 @@
         "fluent_otel_proto/runtime.qv",
         "fluent_otel_proto/wellformed.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "fluent_otel_proto/generated.qv",
-        "fluent_otel_proto/runtime.qv"
-      ],
-      "bounds_view": [
-        "fluent_otel_proto/wellformed.qv"
-      ],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "quirin-provider-libc",
@@ -935,31 +788,7 @@
       "published": {
         "libc/memory.qv": "647e223d864f5dfacfa57bb573f270fc7ae4dfd1c0af5f7fb022a0d00b534636",
         "libc/string.qv": "08e91e18832980eb7112283db93b2c464a228ea172f58a91fe5d7c7a27c7cec5"
-      },
-      "resource_view": [
-        "libc/dirent.qv",
-        "libc/dlfcn.qv",
-        "libc/errno.qv",
-        "libc/math.qv",
-        "libc/memory.qv",
-        "libc/process.qv",
-        "libc/pthread_mutex.qv",
-        "libc/pthread_sync.qv",
-        "libc/regex.qv",
-        "libc/socket.qv",
-        "libc/stdio.qv",
-        "libc/stdlib.qv",
-        "libc/string.qv",
-        "libc/sys_stat.qv",
-        "libc/threads.qv",
-        "libc/time.qv",
-        "libc/unistd.qv"
-      ],
-      "bounds_view": [
-        "libc/null_deref.qv",
-        "libc/result_sets.qv"
-      ],
-      "outer_view": []
+      }
     },
     {
       "name": "quirin-provider-mpack",
@@ -970,12 +799,7 @@
       "modules": [
         "mpack/writer.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "mpack/writer.qv"
-      ],
-      "bounds_view": [],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "quirin-provider-msgpack",
@@ -988,14 +812,7 @@
         "msgpack/sbuffer.qv",
         "msgpack/unpack.qv"
       ],
-      "published": {},
-      "resource_view": [
-        "msgpack/packer.qv",
-        "msgpack/sbuffer.qv",
-        "msgpack/unpack.qv"
-      ],
-      "bounds_view": [],
-      "outer_view": []
+      "published": {}
     },
     {
       "name": "quirin-provider-shared",
@@ -1016,10 +833,7 @@
         "library/descriptor_native_observation.qv",
         "library/source_projection.qv"
       ],
-      "published": {},
-      "resource_view": [],
-      "bounds_view": [],
-      "outer_view": []
+      "published": {}
     }
   ]
 }

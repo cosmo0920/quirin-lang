@@ -503,6 +503,12 @@ step record. Each step refuses a reused output whose identity changed; choose
 a fresh `--output`. `--cmake PATH` selects a CMake executable. `QCORE_CLANG`
 must name the compiler the database names. Add `--jobs N` for the job count,
 and keep `--release` for an optimised build. Neither changes a result.
+`--build-jobs N` sets the `-jN` of every `cmake --build` step `prepare` and
+`prepare clang-build` run (`cmetrics-static`, the generated inputs and, with
+`--link`, the link build and object reproduction); it defaults to the host's
+available parallelism and is recorded in `build-provenance.json`'s build argv
+and `prepare.json`'s `clang_build.build_jobs`. It changes no configure or
+compile command and no prepared input.
 
 **Provenance.** Beside `--report`, the command writes
 `<report>.invocation.json`. This replaces the `audit-command.json` that the

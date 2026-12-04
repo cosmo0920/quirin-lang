@@ -71,6 +71,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [audit-typed-index](archive/language-and-tooling/audit-typed-index/README.md) | Typed access statement-index optimization |
 
+| [audit-wall-time-measure](audit-wall-time-measure/README.md) | AUDIT-WALL-TIME-MEASURE: where `prepare --run` spends its time |
+
 ## B
 
 | Card directory | Original report title |
