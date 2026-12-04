@@ -69,6 +69,14 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
         &["cfl/lifetime/arena_lifetime.qv", "cfl/resource_arena.qv"],
     ),
     (
+        "cfl_list_add",
+        &["cfl/intrusive_list.qv", "cfl/resource_list.qv"],
+    ),
+    (
+        "cfl_list_del",
+        &["cfl/intrusive_list.qv", "cfl/resource_list.qv"],
+    ),
+    (
         "cfl_list_size",
         &["cfl/null_deref.qv", "cfl/sds_lifetime.qv"],
     ),
@@ -89,7 +97,11 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
     ),
     (
         "cio_error_reset",
-        &["chunkio/error_frame.qv", "chunkio/error_state.qv"],
+        &[
+            "chunkio/error_frame.qv",
+            "chunkio/error_state.qv",
+            "chunkio/resource_content.qv",
+        ],
     ),
     (
         "cio_stream_destroy",
@@ -116,6 +128,18 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
     ),
     (
         "cmt_map_destroy",
+        &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
+    ),
+    (
+        "cmt_map_metric_destroy",
+        &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
+    ),
+    (
+        "cmt_map_metric_get",
+        &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
+    ),
+    (
+        "cmt_map_metric_get_val",
         &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
     ),
     (
@@ -320,10 +344,11 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
     // `flb_realloc_z`): thirty-eight functions, forty pairs; 4589e7f0f
     // `cmt_counter_set` and `cmt_gauge_set`: forty functions, forty-two
     // pairs; `flb_output_set_property` beside null-deref: forty-one functions,
-    // forty-three pairs).
-    assert_eq!(census_pairs(&report.census).len(), 43);
-    assert_eq!(REGISTERED_RELATIONS.len(), 43);
-    assert_eq!(report.relations.len(), 43);
+    // forty-three pairs; 95d86efd2 CMetrics map, ChunkIO error reset, and CFL
+    // intrusive-list resource views: forty-six functions, fifty pairs).
+    assert_eq!(census_pairs(&report.census).len(), 50);
+    assert_eq!(REGISTERED_RELATIONS.len(), 50);
+    assert_eq!(report.relations.len(), 50);
 }
 
 /// The library's own corpus reader and this test's discovery agree module for
