@@ -49,6 +49,7 @@ extern fn cmt_map_metric_get(opts: ptr<mut, u8>,
                              write_op: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_borrowed(opts);
     ensures normal resource_borrowed(map);
     ensures normal resource_borrowed(labels_count);
@@ -64,6 +65,7 @@ extern fn cmt_map_metric_get_val(opts: ptr<mut, u8>,
                                  out_val: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_borrowed(opts);
     ensures normal resource_borrowed(map);
     ensures normal resource_borrowed(labels_count);
@@ -75,6 +77,7 @@ contract {
 extern fn cmt_map_metric_destroy(metric: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_unpublished(metric, _head);
     ensures normal resource_released(metric, nonnull);
     ensures normal resource_return_none();
@@ -88,6 +91,7 @@ contract {
 extern fn cmt_map_metrics_expire(map: ptr<mut, u8>, expiration: u64) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_borrowed(map);
     ensures normal resource_borrowed(expiration);
     ensures normal resource_return_none();

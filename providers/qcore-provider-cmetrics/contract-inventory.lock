@@ -693,7 +693,7 @@
       "sha256": "37d28c8cccf4e9fab87ab3d13eeb780dd8b6dce98a5c1a59a035e7d6c5fd945e"
     },
     "cmetrics/resource_map.qv": {
-      "clause_count": 25,
+      "clause_count": 29,
       "declaration_count": 5,
       "declarations": [
         {
@@ -712,7 +712,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "cmt_map_metric_get",
           "resource_mode": {
             "parameters": [
@@ -734,7 +734,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "cmt_map_metric_get_val",
           "resource_mode": {
             "parameters": [
@@ -749,7 +749,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "cmt_map_metric_destroy",
           "resource_mode": {
             "container_effects": {
@@ -772,7 +772,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "cmt_map_metrics_expire",
           "resource_mode": {
             "parameters": [
@@ -788,10 +788,10 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "62c63d0159ec36e6039ae2ff6b4c9e265e54094eae5d43f0b6e3c6cbb709a4a3"
+      "sha256": "b4e25758be71b8abbc01d1ff42d0ab6ee6548cc21388b287bedb1e0fbf5309f2"
     },
     "cmetrics/resource_metrics.qv": {
-      "clause_count": 124,
+      "clause_count": 125,
       "declaration_count": 25,
       "declarations": [
         {
@@ -1005,7 +1005,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
+          "clauses": 4,
           "name": "cmt_counter_allow_reset",
           "resource_mode": {
             "parameters": [
@@ -1183,7 +1183,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0effb7d716f08f0f2337e270a32a7b0611279dffb2ded388ebd09c8240a7569e"
+      "sha256": "07502cad0ddd4d6be357d3b55bd919332212ea14811eb84680306b1febfe1c2e"
     },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,

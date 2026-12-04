@@ -172,11 +172,11 @@
       "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
     },
     "cfl/resource_list.qv": {
-      "clause_count": 18,
+      "clause_count": 20,
       "declaration_count": 5,
       "declarations": [
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "cfl_list_add",
           "resource_mode": {
             "container_effects": {
@@ -194,7 +194,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "cfl_list_del",
           "resource_mode": {
             "container_effects": {
@@ -247,7 +247,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "73b030b66860086f37c1136a61fdb1947cdd09b02bf10a948231cb2960414b39"
+      "sha256": "f8467179ccadd68d358c1d7338f493821831d4b764b2e2e9147953d3bce83f7c"
     },
     "cfl/resource_object.qv": {
       "clause_count": 16,

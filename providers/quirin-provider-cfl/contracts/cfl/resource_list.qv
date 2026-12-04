@@ -31,6 +31,7 @@ module contract;
 extern fn cfl_list_add(_new: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cfl/intrusive_list.qv;
     ensures normal resource_borrowed(_new);
     ensures normal resource_borrowed(head);
     ensures normal resource_published(_new, head);
@@ -40,6 +41,7 @@ contract {
 extern fn cfl_list_del(entry: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cfl/intrusive_list.qv;
     ensures normal resource_borrowed(entry);
     ensures normal resource_unpublished(entry);
     ensures normal resource_return_none();

@@ -1069,8 +1069,8 @@
     {
       "function": "cfl_list_add",
       "module": "cfl/resource_list.qv",
-      "contract_sha256": "218f1bde994ac61f82af7d01340afde6255e76dc366a7e1f2c64d9ba5281a3d8",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "6bd1723a73f8f369b26462e8fe39c1e35a8b13e0e6e23eb7b97775f7ce7c9d28",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1093,8 +1093,8 @@
     {
       "function": "cfl_list_del",
       "module": "cfl/resource_list.qv",
-      "contract_sha256": "f83d50b414984915f463856106b740b33bd0d330ad6c902896f12fdb18ce0472",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "a98e80bb9740df73e4668c5fbd5741bd59eb5089d96ba8d86c5b9d262fe24100",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [

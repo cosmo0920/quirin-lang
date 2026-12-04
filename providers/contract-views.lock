@@ -1,0 +1,585 @@
+{
+  "schema_version": 1,
+  "multi_module_functions": 49,
+  "relation_count": 53,
+  "relation_kinds": {
+    "lifecycle_profiles": 15,
+    "null_deref_beside": 21,
+    "projection": 11,
+    "renamed_equivalent": 1,
+    "source_shape": 5
+  },
+  "multi_module": {
+    "__errno_location": [
+      "libc/errno.qv",
+      "libc/null_deref.qv"
+    ],
+    "_mk_event_loop_create": [
+      "monkey/wait_source_policy.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_loop_destroy": [
+      "monkey/wait_source_policy.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_wait_2": [
+      "monkey/wait_source_policy.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_wait_with_flags": [
+      "monkey/wait_source_policy.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "cb_wait_2_timeout": [
+      "monkey/composition.qv",
+      "monkey/wait_source_policy.qv"
+    ],
+    "cfl_arena_destroy": [
+      "cfl/lifetime/arena_lifetime.qv",
+      "cfl/resource_arena.qv"
+    ],
+    "cfl_list_add": [
+      "cfl/intrusive_list.qv",
+      "cfl/resource_list.qv"
+    ],
+    "cfl_list_del": [
+      "cfl/intrusive_list.qv",
+      "cfl/resource_list.qv"
+    ],
+    "cfl_list_size": [
+      "cfl/null_deref.qv",
+      "cfl/sds_lifetime.qv"
+    ],
+    "cio_chunk_close": [
+      "chunkio/chunk_destructor.qv",
+      "chunkio/memory_close.qv",
+      "chunkio/resource_open_close.qv"
+    ],
+    "cio_chunk_unlock": [
+      "chunkio/lock_state.qv",
+      "chunkio/resource_content.qv"
+    ],
+    "cio_destroy": [
+      "chunkio/context_destructor.qv",
+      "chunkio/resource_destructor.qv"
+    ],
+    "cio_error_reset": [
+      "chunkio/error_frame.qv",
+      "chunkio/error_state.qv",
+      "chunkio/resource_content.qv"
+    ],
+    "cio_stream_destroy": [
+      "chunkio/resource_destructor.qv",
+      "chunkio/stream_destructor.qv"
+    ],
+    "cmt_counter_allow_reset": [
+      "cmetrics/counter_reset.qv",
+      "cmetrics/resource_metrics.qv"
+    ],
+    "cmt_counter_set": [
+      "cmetrics/resource_metrics.qv",
+      "cmetrics/typed_setters.qv"
+    ],
+    "cmt_destroy": [
+      "cmetrics/context_lifetime.qv",
+      "cmetrics/null_deref.qv"
+    ],
+    "cmt_gauge_set": [
+      "cmetrics/resource_metrics.qv",
+      "cmetrics/typed_setters.qv"
+    ],
+    "cmt_map_destroy": [
+      "cmetrics/map_lifetime.qv",
+      "cmetrics/resource_map.qv"
+    ],
+    "cmt_map_metric_destroy": [
+      "cmetrics/map_lifetime.qv",
+      "cmetrics/resource_map.qv"
+    ],
+    "cmt_map_metric_get": [
+      "cmetrics/map_lifetime.qv",
+      "cmetrics/resource_map.qv"
+    ],
+    "cmt_map_metric_get_val": [
+      "cmetrics/map_lifetime.qv",
+      "cmetrics/resource_map.qv"
+    ],
+    "cmt_map_metrics_expire": [
+      "cmetrics/map_lifetime.qv",
+      "cmetrics/resource_map.qv"
+    ],
+    "flb_calloc": [
+      "fluent_bit/memory.qv",
+      "fluent_bit/resource_memory.qv"
+    ],
+    "flb_free": [
+      "fluent_bit/memory.qv",
+      "fluent_bit/resource_memory.qv"
+    ],
+    "flb_input_chunk_get_name": [
+      "fluent_bit/input_chunk_name.qv",
+      "fluent_bit/null_deref.qv"
+    ],
+    "flb_input_chunk_release_lock": [
+      "fluent_bit/busy_state.qv",
+      "fluent_bit/resource_busy_state.qv"
+    ],
+    "flb_input_new": [
+      "fluent_bit/input_instance.qv",
+      "fluent_bit/null_deref.qv"
+    ],
+    "flb_input_thread_instance_exit": [
+      "fluent_bit/lib_engine_thread.qv",
+      "fluent_bit/null_deref.qv"
+    ],
+    "flb_malloc": [
+      "fluent_bit/memory.qv",
+      "fluent_bit/resource_memory.qv"
+    ],
+    "flb_output_name": [
+      "fluent_bit/null_deref.qv",
+      "fluent_bit/retry_lifecycle.qv"
+    ],
+    "flb_output_set_property": [
+      "fluent_bit/cf_env_kv_parser.qv",
+      "fluent_bit/null_deref.qv"
+    ],
+    "flb_realloc": [
+      "fluent_bit/memory.qv",
+      "fluent_bit/resource_memory.qv"
+    ],
+    "flb_realloc_z": [
+      "fluent_bit/memory.qv",
+      "fluent_bit/resource_memory.qv"
+    ],
+    "mk_event_channel_create": [
+      "monkey/event_loop.qv",
+      "monkey/result_range.qv"
+    ],
+    "mk_list_del": [
+      "chunkio/list_unlink.qv",
+      "monkey/intrusive_list.qv"
+    ],
+    "open": [
+      "libc/result_sets.qv",
+      "libc/unistd.qv"
+    ],
+    "opentelemetry__proto__collector__logs__v1__export_logs_service_request__unpack": [
+      "fluent_otel_proto/generated.qv",
+      "fluent_otel_proto/wellformed.qv"
+    ],
+    "opentelemetry__proto__collector__metrics__v1__export_metrics_service_request__unpack": [
+      "fluent_otel_proto/generated.qv",
+      "fluent_otel_proto/wellformed.qv"
+    ],
+    "opentelemetry__proto__collector__profiles__v1development__export_profiles_service_request__unpack": [
+      "fluent_otel_proto/generated.qv",
+      "fluent_otel_proto/wellformed.qv"
+    ],
+    "opentelemetry__proto__collector__trace__v1__export_trace_service_request__unpack": [
+      "fluent_otel_proto/generated.qv",
+      "fluent_otel_proto/wellformed.qv"
+    ],
+    "rd_kafka_op_destroy": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_kafka_topic_keep": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_kafka_topic_partition_list_destroy": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_kafka_toppar_fetch_backoff": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_kafka_toppar_new0": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_list_add": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_list_destroy": [
+      "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ]
+  },
+  "relations": [
+    {
+      "function": "__errno_location",
+      "detailed": "libc/null_deref.qv",
+      "view": "libc/errno.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_loop_create",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/wrapper_paths.qv",
+      "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_loop_destroy",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/wrapper_paths.qv",
+      "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_wait_2",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/wrapper_paths.qv",
+      "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_wait_with_flags",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/wrapper_paths.qv",
+      "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "cb_wait_2_timeout",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/composition.qv",
+      "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "cfl_arena_destroy",
+      "detailed": "cfl/lifetime/arena_lifetime.qv",
+      "view": "cfl/resource_arena.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "cfl_list_add",
+      "detailed": "cfl/intrusive_list.qv",
+      "view": "cfl/resource_list.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cfl_list_del",
+      "detailed": "cfl/intrusive_list.qv",
+      "view": "cfl/resource_list.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cfl_list_size",
+      "detailed": "cfl/null_deref.qv",
+      "view": "cfl/sds_lifetime.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "cio_chunk_close",
+      "detailed": "chunkio/chunk_destructor.qv",
+      "view": "chunkio/memory_close.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "cio_chunk_close",
+      "detailed": "chunkio/chunk_destructor.qv",
+      "view": "chunkio/resource_open_close.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "cio_chunk_close",
+      "detailed": "chunkio/memory_close.qv",
+      "view": "chunkio/resource_open_close.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "cio_chunk_unlock",
+      "detailed": "chunkio/lock_state.qv",
+      "view": "chunkio/resource_content.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_destroy",
+      "detailed": "chunkio/context_destructor.qv",
+      "view": "chunkio/resource_destructor.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "cio_error_reset",
+      "detailed": "chunkio/error_frame.qv",
+      "view": "chunkio/error_state.qv",
+      "relation": "renamed_equivalent",
+      "source": "registry"
+    },
+    {
+      "function": "cio_error_reset",
+      "detailed": "chunkio/error_frame.qv",
+      "view": "chunkio/resource_content.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_error_reset",
+      "detailed": "chunkio/error_state.qv",
+      "view": "chunkio/resource_content.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_stream_destroy",
+      "detailed": "chunkio/stream_destructor.qv",
+      "view": "chunkio/resource_destructor.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "cmt_counter_allow_reset",
+      "detailed": "cmetrics/counter_reset.qv",
+      "view": "cmetrics/resource_metrics.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_counter_set",
+      "detailed": "cmetrics/typed_setters.qv",
+      "view": "cmetrics/resource_metrics.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "cmt_destroy",
+      "detailed": "cmetrics/null_deref.qv",
+      "view": "cmetrics/context_lifetime.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "cmt_gauge_set",
+      "detailed": "cmetrics/typed_setters.qv",
+      "view": "cmetrics/resource_metrics.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "cmt_map_destroy",
+      "detailed": "cmetrics/map_lifetime.qv",
+      "view": "cmetrics/resource_map.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "cmt_map_metric_destroy",
+      "detailed": "cmetrics/map_lifetime.qv",
+      "view": "cmetrics/resource_map.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_map_metric_get",
+      "detailed": "cmetrics/map_lifetime.qv",
+      "view": "cmetrics/resource_map.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_map_metric_get_val",
+      "detailed": "cmetrics/map_lifetime.qv",
+      "view": "cmetrics/resource_map.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_map_metrics_expire",
+      "detailed": "cmetrics/map_lifetime.qv",
+      "view": "cmetrics/resource_map.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "flb_calloc",
+      "detailed": "fluent_bit/memory.qv",
+      "view": "fluent_bit/resource_memory.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "flb_free",
+      "detailed": "fluent_bit/memory.qv",
+      "view": "fluent_bit/resource_memory.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "flb_input_chunk_get_name",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/input_chunk_name.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "flb_input_chunk_release_lock",
+      "detailed": "fluent_bit/busy_state.qv",
+      "view": "fluent_bit/resource_busy_state.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "flb_input_new",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/input_instance.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "flb_input_thread_instance_exit",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/lib_engine_thread.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "flb_malloc",
+      "detailed": "fluent_bit/memory.qv",
+      "view": "fluent_bit/resource_memory.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "flb_output_name",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/retry_lifecycle.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "flb_output_set_property",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/cf_env_kv_parser.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "flb_realloc",
+      "detailed": "fluent_bit/memory.qv",
+      "view": "fluent_bit/resource_memory.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "flb_realloc_z",
+      "detailed": "fluent_bit/memory.qv",
+      "view": "fluent_bit/resource_memory.qv",
+      "relation": "projection",
+      "source": "registry"
+    },
+    {
+      "function": "mk_event_channel_create",
+      "detailed": "monkey/result_range.qv",
+      "view": "monkey/event_loop.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "mk_list_del",
+      "detailed": "chunkio/list_unlink.qv",
+      "view": "monkey/intrusive_list.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "open",
+      "detailed": "libc/result_sets.qv",
+      "view": "libc/unistd.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "opentelemetry__proto__collector__logs__v1__export_logs_service_request__unpack",
+      "detailed": "fluent_otel_proto/wellformed.qv",
+      "view": "fluent_otel_proto/generated.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "opentelemetry__proto__collector__metrics__v1__export_metrics_service_request__unpack",
+      "detailed": "fluent_otel_proto/wellformed.qv",
+      "view": "fluent_otel_proto/generated.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "opentelemetry__proto__collector__profiles__v1development__export_profiles_service_request__unpack",
+      "detailed": "fluent_otel_proto/wellformed.qv",
+      "view": "fluent_otel_proto/generated.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "opentelemetry__proto__collector__trace__v1__export_trace_service_request__unpack",
+      "detailed": "fluent_otel_proto/wellformed.qv",
+      "view": "fluent_otel_proto/generated.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_kafka_op_destroy",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_kafka_topic_keep",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_kafka_topic_partition_list_destroy",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_kafka_toppar_fetch_backoff",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_kafka_toppar_new0",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_list_add",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    },
+    {
+      "function": "rd_list_destroy",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/client.qv",
+      "relation": "null_deref_beside",
+      "source": "registry"
+    }
+  ]
+}

@@ -358,8 +358,8 @@
     {
       "function": "cio_chunk_unlock",
       "module": "chunkio/resource_content.qv",
-      "contract_sha256": "2c4852db9597a75bf9a8868eb69b0e9a7d6381a0e1652d7da965cc46de456201",
-      "pinned_at": "2026-12-04T05:33:08Z",
+      "contract_sha256": "7f0d5f1bd3c2942035e390ceee0ffc1788495e81c520a330bb1113afa06abbed",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -573,8 +573,8 @@
     {
       "function": "cio_error_reset",
       "module": "chunkio/resource_content.qv",
-      "contract_sha256": "40bd0b9a843bc5520b4ae721e0a22d7160ce73814d908483769ff4245a7a210e",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "3c5f63a92f5624fecc9afa741dc6767d5a76ceb75fc9532d25d26943274794de",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [

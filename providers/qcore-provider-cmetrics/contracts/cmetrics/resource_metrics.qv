@@ -245,6 +245,7 @@ contract {
 extern fn cmt_counter_allow_reset(counter: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/counter_reset.qv;
     ensures normal resource_borrowed(counter);
     ensures normal resource_return_none();
 };

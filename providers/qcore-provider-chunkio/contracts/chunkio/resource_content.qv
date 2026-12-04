@@ -68,6 +68,8 @@ contract {
 extern fn cio_error_reset(ch: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of chunkio/error_state.qv;
+    quant #view_of chunkio/error_frame.qv;
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };
@@ -80,6 +82,7 @@ contract {
 extern fn cio_chunk_unlock(ch: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
+    quant #view_of chunkio/lock_state.qv;
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };

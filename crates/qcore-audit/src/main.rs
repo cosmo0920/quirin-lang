@@ -138,7 +138,7 @@ fn main() -> ExitCode {
         }
         return qcore_audit::no_build::main(rest);
     }
-    if path == "extract" || path == "link-audit" {
+    if path == "extract" || path == "link-audit" || path == "views" {
         let mut rest = Vec::new();
         for argument in arguments {
             match argument.into_string() {
@@ -151,8 +151,10 @@ fn main() -> ExitCode {
         }
         return if path == "extract" {
             qcore_audit::link_audit::main_extract(rest)
-        } else {
+        } else if path == "link-audit" {
             qcore_audit::link_audit::main_link_audit(rest)
+        } else {
+            qcore_audit::views::main(rest)
         };
     }
     if path == "atomic-publication" {

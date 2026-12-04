@@ -311,8 +311,8 @@
     {
       "function": "cmt_counter_allow_reset",
       "module": "cmetrics/resource_metrics.qv",
-      "contract_sha256": "120a960e4a4c4b33bbe13d5e2b9df1f8c9aadc72f6800f2304ae535474ab6bd9",
-      "pinned_at": "2026-12-04T05:33:08Z",
+      "contract_sha256": "7e40f64b355419d32199c6ef37468c1ccd1311323a4617f3c6250df99a9e9e0a",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1094,8 +1094,8 @@
     {
       "function": "cmt_map_metric_destroy",
       "module": "cmetrics/resource_map.qv",
-      "contract_sha256": "3e92aa9a6549c7ce9c4ffb5a70d8b0f814bb66a70c646c6f02c4023a38cc2ee8",
-      "pinned_at": "2026-12-04T05:33:08Z",
+      "contract_sha256": "f2785f146945a762f6b23eb779fb71fc8acee54d5afb951a7b3d59ce3f3609ca",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1123,8 +1123,8 @@
     {
       "function": "cmt_map_metric_get",
       "module": "cmetrics/resource_map.qv",
-      "contract_sha256": "9e56ecfaa173f7452c2ed9404c4d39bcb27ba1fcca36f815e257a9d4a7c2160e",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "0625a10988b55b840524006481a338f654b69fafb4ddfc6d0a3cb780287c94a9",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1152,8 +1152,8 @@
     {
       "function": "cmt_map_metric_get_val",
       "module": "cmetrics/resource_map.qv",
-      "contract_sha256": "49d2942f6cf73eef2fb13331a6406598684c7213342551646943e7a23750933f",
-      "pinned_at": "2026-12-04T03:08:25Z",
+      "contract_sha256": "a964848b497476f4133df3663d404b69af39f4b3b79280f21c8a1ab5601fa5a0",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1181,8 +1181,8 @@
     {
       "function": "cmt_map_metrics_expire",
       "module": "cmetrics/resource_map.qv",
-      "contract_sha256": "f5da24da9696c30fefa7228dca0648355ec3f69c5cb536cfc56055b7f910f5f1",
-      "pinned_at": "2026-12-04T05:33:08Z",
+      "contract_sha256": "2011bce0894b348b437011c837e544c33205bf8aee39c298973f18672b852a68",
+      "pinned_at": "2026-12-04T06:32:57Z",
       "identities": [
         {
           "reviewed_at": [
