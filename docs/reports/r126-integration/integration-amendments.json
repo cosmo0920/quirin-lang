@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R126-INTEGRATION",
+ "base": "daf3593ce",
+ "measured_tip": "5c22e5461",
+ "profiles": [],
+ "increment_paragraph": "**R126-INTEGRATION** (USER DECISIONS 2026-12-04: \"Withdraw it\" for #27's `flb_downstream_create`, \"Land after control run\" for the dispatch window; [record](../../reports/r126-integration/README.md)). The batch evaluation stopped SYNC-PREPASS-WALL-TIME's callee memo: on the full Fluent Bit 1a9b0d532 database its pre-pass did not finish in 92.5 min and its resident set reached about 90 GiB on a 121 GiB host, so its merge was reverted from r126 and the finding recorded on its entry. #27's `flb_downstream_create` was withdrawn as a fail-closed omission.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SYNC-PREPASS-WALL-TIME",
+   "operation": "amend",
+   "text": "AMENDED by R126-GATE-EVALUATION (tip fa527c287, Fluent Bit 1a9b0d532 inputs): SYNC-PREPASS-WALL-TIME's callee memo (branch worktree-agent-a87d7c2a338f5029d, tip 811b8d3d2) is NOT landed. On the full 1,421-entry database its pre-pass ran 5,550.7 s without finishing and its resident set reached 94,406,724 KiB (about 90 GiB on a 121 GiB host); the 500,000-exit-state bound does not bound memory. Site decisions and RunSyncFacts were byte-identical base vs tip on the 1,307- and 1,315-entry cuts only; base itself finishes the 1,325-entry cut (81.9 s) and not the 1,340-entry cut within 95 min, the jump starting at tests/internal/http_client.c. The profile stands (92.6 % of samples in condvar_join_census's C5 path reader over the tests/internal TEST_LIST roots, run with no step budget). DISCHARGE unchanged, plus a memory bound that holds on the full database and identity on a cut that exercises the expensive test roots.",
+   "source": "docs/reports/r126-integration/README.md"
+  }
+ ]
+}
