@@ -63,11 +63,6 @@ fn line(text: &str) {
     let _ = writeln!(std::io::stderr().lock(), "progress: [{elapsed:.0}s] {text}");
 }
 
-/// Write one progress line (when progress is on).
-pub fn note(text: &str) {
-    line(text);
-}
-
 /// One phase of the route over a known number of units.
 pub struct Phase {
     name: &'static str,
