@@ -146,14 +146,17 @@ point 4.
   `fluent_bit/file_net_socket.qv`, 9 declarations, 41 clauses; result kinds
   `descriptor`, `stream`, `descriptor` for the three owned results).
 - The module is registered in `providers/quirin-provider-fluent-bit/src/lib.rs`
-  (`CONTRACTS`, sorted). No host path in `providers/`.
+  (`CONTRACTS`, sorted) and selected in `cycle19-resource-contracts.json`
+  (118 modules; the first scoped gate failed on its omission, below). No host
+  path in `providers/`.
 
 ## Files likely to conflict
 
 `providers/quirin-provider-fluent-bit/{contracts.lock,contract-inventory.lock,src/lib.rs}`,
-`providers/contract-load-path.json`, `cycle19-resource-contracts.json` if
-written (one sorted insertion each, or generated: resolve by re-running pin
-and sync), `docs/reports/INDEX.md` (regenerate) and the queue row #33 line of
+`providers/contract-load-path.json`, `cycle19-resource-contracts.json` (one
+sorted insertion each, or generated: resolve by re-running pin and sync; the
+cycle19 manifest is hand-edited and every r127 card inserts one line in the
+Fluent Bit block), `docs/reports/INDEX.md` (regenerate) and the queue row #33 line of
 `missing-contracts-queue.md`. No hook point in any analyser crate.
 
 ## Follow-ups
@@ -168,4 +171,25 @@ and sync), `docs/reports/INDEX.md` (regenerate) and the queue row #33 line of
 
 ## Gate
 
-GATE_PLACEHOLDER
+Every command through `private/toolchain/env.sh`, heavy steps under
+`scripts/gate_slot.py`; logs under the worktree's `private/mc33/`,
+`private/gate-run1/` and `private/gate2/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 27f1d9c55` run 1 (tip `b12528a2f`) | stopped | rust-suite exit 101: 275 binaries ok, 4 failed on one cause, the cycle19 manifest selecting 117 modules against the locks' 118 (`contract_loader` 3, `neighbours` 1, `prod_contracts` 1, `provider_selection` 2); fixed in `1973ae27e`; the run was stopped while queued for its provider steps |
+| `scripts/gate_scope.py --base 27f1d9c55` run 2 (tip `1973ae27e`) | 0 | 17 steps passed; rust-suite 279 units, 3,536 passed, 0 failed, 10 ignored; Python 861 tests OK; provider packages built and verified; provider workspace tests 190 passed, 0 failed, 1 ignored; fmt and Clippy (root and providers) 0 |
+| of which `contract_loader` / `qcore_contract_corpus` / `contract_view_census` | 0 | 11 / 6 / 2 passed |
+| of which `neighbours` / `prod_contracts` | 0 | 20 / 14 passed |
+| of which `provider_selection` / `source_contract_config` | 0 | 17 / 12 passed |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 passed (doc-tests 0) |
+| `providers/contracts.py check` | 0 | at tip `1973ae27e`; first `check` (before the cycle19 fix, which touches no provider file) also 0 |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+| LLP64 fixture scan | not run | no test path changed |
+
+No Rust code changed beyond the generated-style `CONTRACTS` entry in
+`src/lib.rs`, so Windows-target Clippy was not run. The fluent-bit-system
+route, opt-in current and pinned routes were not run (batch brief). No Lean
+change.
