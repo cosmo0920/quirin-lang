@@ -77,9 +77,12 @@ mod tests {
         // Window [0, 2) at the start, plus the lane {7, 3}.
         let start = (0..8).filter(|&i| rule.may_start(i, 0)).collect::<Vec<_>>();
         assert_eq!(start, vec![0, 1, 3, 7]);
-        // Window [5, 7) once five tasks are consumed.
-        let later = (0..8).filter(|&i| rule.may_start(i, 5)).collect::<Vec<_>>();
-        assert_eq!(later, vec![3, 5, 6, 7]);
+        // Window [5, 7) once five tasks are consumed (a consumed task is never
+        // asked about again), plus the lane task 7.
+        let later = (5..8).filter(|&i| rule.may_start(i, 5)).collect::<Vec<_>>();
+        assert_eq!(later, vec![5, 6, 7]);
+        let rule = Admission::new(&[0, 1, 7, 3, 2, 4, 5, 6], 2);
+        assert!(!rule.may_start(7, 0) && rule.may_start(7, 6));
         assert_eq!(rule.retained_bound(), 4);
     }
 
