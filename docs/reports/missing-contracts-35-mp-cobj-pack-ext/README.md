@@ -183,7 +183,7 @@ index; then rerun at `2d9a1d453` (logs `private/mc35/rerun-*.log`):
 | `providers/contracts.py sync`, `check` | 0, 0 | |
 | `scripts/build_docs_index.py`, `scripts/check_report_hygiene.py` | 0, 0 | |
 | `gen_rule_docs.py`, `gen_lean_roots.py` | 0, 0 | no file changed |
-| python suite (rerun after the docs commit) | PYRERUN | |
+| python suite (rerun after the docs commit) | 0 | 861 tests OK |
 
 The scoped gate was not rerun whole (about six hours on the shared host);
 the rerun covers every failing target plus the provider checks. No Rust
