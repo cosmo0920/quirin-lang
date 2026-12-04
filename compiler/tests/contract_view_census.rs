@@ -89,6 +89,10 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "cio_chunk_unlock",
+        &["chunkio/lock_state.qv", "chunkio/resource_content.qv"],
+    ),
+    (
         "cio_destroy",
         &[
             "chunkio/context_destructor.qv",
@@ -109,6 +113,10 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
             "chunkio/resource_destructor.qv",
             "chunkio/stream_destructor.qv",
         ],
+    ),
+    (
+        "cmt_counter_allow_reset",
+        &["cmetrics/counter_reset.qv", "cmetrics/resource_metrics.qv"],
     ),
     // Commit 4589e7f0f: the CMetrics resource-view projections beside the
     // typed setters.
@@ -140,6 +148,10 @@ const EXPECTED_MULTI_MODULE: &[(&str, &[&str])] = &[
     ),
     (
         "cmt_map_metric_get_val",
+        &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
+    ),
+    (
+        "cmt_map_metrics_expire",
         &["cmetrics/map_lifetime.qv", "cmetrics/resource_map.qv"],
     ),
     (
@@ -345,10 +357,12 @@ fn every_multi_module_declaration_is_a_registered_checked_relation() {
     // `cmt_counter_set` and `cmt_gauge_set`: forty functions, forty-two
     // pairs; `flb_output_set_property` beside null-deref: forty-one functions,
     // forty-three pairs; 95d86efd2 CMetrics map, ChunkIO error reset, and CFL
-    // intrusive-list resource views: forty-six functions, fifty pairs).
-    assert_eq!(census_pairs(&report.census).len(), 50);
-    assert_eq!(REGISTERED_RELATIONS.len(), 50);
-    assert_eq!(report.relations.len(), 50);
+    // intrusive-list resource views: forty-six functions, fifty pairs;
+    // `cio_chunk_unlock`, `cmt_counter_allow_reset`, `cmt_map_metrics_expire`:
+    // forty-nine functions, fifty-three pairs).
+    assert_eq!(census_pairs(&report.census).len(), 53);
+    assert_eq!(REGISTERED_RELATIONS.len(), 53);
+    assert_eq!(report.relations.len(), 53);
 }
 
 /// The library's own corpus reader and this test's discovery agree module for

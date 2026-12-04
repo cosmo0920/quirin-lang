@@ -55,3 +55,36 @@ contract {
     ensures normal resource_released(error, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit `lib/librdkafka-2.15.0/src/rdhdrhistogram.c`:
+// - `rd_hdr_histogram_new` (`:85-150`): returns `NULL` when
+//   `significantFigures` is out of `[1, 5]`, otherwise `rd_calloc`s one
+//   `rd_hdr_histogram_t` with trailing counts array (`resource_return_owned(nullable)`).
+// - `rd_hdr_histogram_destroy` (`:81-83`): `rd_free(hdr);` (`nullable`).
+// - `rd_hdr_histogram_reset` (`:155-160`): zeroes `totalCount` and `counts[]`;
+//   borrows `hdr`.
+
+extern fn rd_hdr_histogram_new(minValue: i64,
+                               maxValue: i64,
+                               significantFigures: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(minValue);
+    ensures normal resource_borrowed(maxValue);
+    ensures normal resource_borrowed(significantFigures);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_hdr_histogram_destroy(hdr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(hdr, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_hdr_histogram_reset(hdr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hdr);
+    ensures normal resource_return_none();
+};

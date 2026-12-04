@@ -75,6 +75,20 @@ contract {
 extern fn cmt_map_metric_destroy(metric: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    ensures normal resource_unpublished(metric, _head);
     ensures normal resource_released(metric, nonnull);
+    ensures normal resource_return_none();
+};
+
+// - `cmt_map_metrics_expire` (`lib/cmetrics/src/cmt_map.c:565-587`): locks
+//   `map`, destroys expired child metrics inside `map`, unlocks `map`.
+//   Borrows `map` (`resource_view` projection paired with
+//   `cmetrics/map_lifetime.qv` in `contract_views`).
+
+extern fn cmt_map_metrics_expire(map: ptr<mut, u8>, expiration: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(expiration);
     ensures normal resource_return_none();
 };
