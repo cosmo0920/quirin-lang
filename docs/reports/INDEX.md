@@ -932,6 +932,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [mk-event-first-member-cell](archive/language-and-tooling/mk-event-first-member-cell/README.md) | MK-EVENT-FIRST-MEMBER-CELL |
 
+| [monkey-custody-findings](monkey-custody-findings/README.md) | Monkey Resource-Custody Findings (Maintainer Reference) |
+
 | [monkey-vhost-property-custody](archive/contracts-and-premises/monkey-vhost-property-custody/README.md) | MONKEY-VHOST-PROPERTY-CUSTODY: `mk_string_dup` and the carried publication |
 
 | [msvc-abi-reader](archive/language-and-tooling/msvc-abi-reader/README.md) | MSVC default-C ABI declarations |
