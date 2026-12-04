@@ -85,7 +85,10 @@ use crate::thread_entry_census::{CensusFile, CensusReading, HopTables};
 
 mod declared_roles;
 mod lifecycle;
+mod run_memo;
 mod stop_paths;
+
+pub use run_memo::{run_memo_hits, without_run_memo};
 
 pub use declared_roles::{BINDING_VECTORS, RoleRefusal, ThreadSyncRoles};
 
@@ -1832,6 +1835,8 @@ struct C5<'a> {
     /// Record every executed join in the path's trace (a clause check).
     trace: bool,
     lifecycle_calls: BTreeMap<(String, usize, String), LifecycleCallReading>,
+    /// Card SYNC-PREPASS-WALL-TIME: the census's callee memo (test roots).
+    memo: run_memo::RunMemo,
 }
 
 impl C5<'_> {
@@ -1850,6 +1855,9 @@ impl C5<'_> {
         what: String,
         states: &BTreeSet<PState>,
     ) {
+        // Card SYNC-PREPASS-WALL-TIME: a memoized run replays its releases.
+        self.memo
+            .record(|| (definition, index, what.clone(), states.clone()));
         let def = &self.definitions[definition];
         let scan = &self.scans[def.file];
         let key = (
@@ -1965,6 +1973,40 @@ impl C5<'_> {
     }
 
     fn run_function(
+        &mut self,
+        definition: usize,
+        global: Global,
+    ) -> BTreeSet<(Global, Option<Val>)> {
+        // Card SYNC-PREPASS-WALL-TIME: a repeated callee of an unbudgeted run
+        // replays its stored releases and returns its stored result (see
+        // `run_memo`).
+        if !run_memo::RunMemo::applies(self.budget, self.roles.is_some()) {
+            return self.run_function_read(definition, global);
+        }
+        let key = self.memo.key(definition, &self.stack);
+        if let Some(entry) = self.memo.get(&self.published, &key, &global) {
+            for (definition, index, what, states) in &entry.releases {
+                self.release(*definition, *index, what.clone(), states);
+            }
+            return entry.exits.clone();
+        }
+        self.memo.begin();
+        let exits = self.run_function_read(definition, global.clone());
+        let releases = self.memo.end();
+        let published = self.published.clone();
+        self.memo.insert(
+            &published,
+            key,
+            global,
+            run_memo::Entry {
+                exits: exits.clone(),
+                releases,
+            },
+        );
+        exits
+    }
+
+    fn run_function_read(
         &mut self,
         definition: usize,
         global: Global,
@@ -2575,7 +2617,13 @@ impl C5<'_> {
                         .push((ReadLifeEvent::Start(result), site.clone()));
                 }
             }
-            current = next;
+            // Card SYNC-PREPASS-WALL-TIME: an unbudgeted run carries each
+            // distinct state once (see `run_memo::distinct`).
+            current = if run_memo::RunMemo::applies(self.budget, self.roles.is_some()) {
+                run_memo::distinct(next)
+            } else {
+                next
+            };
             if current.is_empty() {
                 return vec![(None, None)];
             }
@@ -2954,6 +3002,8 @@ pub fn read_program_lifecycle(
     // C5: every test root, with the relevant bodies read.
     let mut releases = Vec::new();
     let mut lifecycle_calls = Vec::new();
+    // Card SYNC-PREPASS-WALL-TIME: one callee memo for every test root.
+    let mut memo = run_memo::RunMemo::new(&direct, &relevant);
     for (root_id, _thread) in &census.roots {
         let root_name = &census.functions[*root_id];
         let Some(&root) = by_census.get(root_name) else {
@@ -2983,8 +3033,10 @@ pub fn read_program_lifecycle(
             roles,
             trace: false,
             lifecycle_calls: BTreeMap::new(),
+            memo: std::mem::take(&mut memo),
         };
         c5.run_root(root);
+        memo = std::mem::take(&mut c5.memo);
         releases.extend(c5.releases.into_values());
         lifecycle_calls.extend(c5.lifecycle_calls.into_values());
     }
@@ -3021,6 +3073,7 @@ pub fn read_program_lifecycle(
             roles: None,
             trace: false,
             lifecycle_calls: BTreeMap::new(),
+            memo: run_memo::RunMemo::default(),
         };
         let mut exit = EntryExit {
             entry: label.clone(),
@@ -3088,6 +3141,7 @@ pub fn read_program_lifecycle(
                 roles: None,
                 trace: true,
                 lifecycle_calls: BTreeMap::new(),
+                memo: run_memo::RunMemo::default(),
             };
             lifecycle::read_bodies(&mut c5, roles)
         }
