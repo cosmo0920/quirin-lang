@@ -627,7 +627,13 @@ fn audit_single_component(
     }
 
     let mut callee_imports = BTreeMap::new();
+    let mut has_cross_unit_import = false;
     for &member in members {
+        let member_unit = link_plan
+            .audit_plan()
+            .name(member)
+            .and_then(|q| link_plan.functions.get(q))
+            .map(|p| p.unit_label.as_str());
         if let Some(callees) = link_plan.audit_plan().callees(member) {
             for &callee in callees {
                 if let Some(callee_qname) = link_plan.audit_plan().name(callee)
@@ -637,6 +643,9 @@ fn audit_single_component(
                         .functions()
                         .contains_key(&planned_callee.function)
                 {
+                    if member_unit != Some(planned_callee.unit_label.as_str()) {
+                        has_cross_unit_import = true;
+                    }
                     callee_imports.insert(planned_callee.function.clone(), summary.clone());
                 }
             }
@@ -684,6 +693,74 @@ fn audit_single_component(
 
     stats.peak_loaded_fragments = stats.peak_loaded_fragments.max(loaded.len());
     stats.total_fragment_loads += loaded.len();
+
+    // Fast path (full Clang-typed parity): when every loaded fragment carries a
+    // Stage 1 `TypedFunctionAudit` computed under the same contract set, no
+    // cross-unit callee import overrides it, and no symbol this SCC consults is
+    // in `refutation_table`, admit the Clang-typed per-function verdict directly
+    // (preserving full Clang `sizeof`/struct/typedef precision).
+    let base_digest = crate::function_fragment::contracts_digest(base_contracts);
+    let any_consulted_refuted = consulted_symbols
+        .iter()
+        .any(|sym| refutation_table.contains_key(sym));
+    if !has_cross_unit_import
+        && !any_consulted_refuted
+        && loaded.iter().all(|(_, fragment)| {
+            fragment
+                .typed_audit
+                .as_ref()
+                .is_some_and(|audit| audit.contracts_digest == base_digest)
+        })
+    {
+        let mut validated_summaries = Vec::new();
+        let mut refutations = Vec::new();
+        let mut component_verdicts = Vec::with_capacity(loaded.len());
+        for (planned, fragment) in &loaded {
+            let typed = fragment
+                .typed_audit
+                .as_ref()
+                .expect("verified typed_audit present");
+            let diagnostics = typed
+                .diagnostics
+                .iter()
+                .map(|(line, message)| LinkedDiagnostic {
+                    line: *line,
+                    message: message.clone(),
+                })
+                .collect();
+            if let Some(contract) = &typed.inferred_summary {
+                validated_summaries.push((planned.qualified_name.clone(), contract.clone()));
+            }
+            let fn_refutations: Vec<String> =
+                typed.refutations.iter().map(|r| r.reason.clone()).collect();
+            if !typed.refutations.is_empty() {
+                refutations.push((planned.function.clone(), typed.refutations.clone()));
+            }
+            let verdict_record = LinkedFunctionVerdict {
+                unit_label: planned.unit_label.clone(),
+                function: planned.function.clone(),
+                verdict: typed.verdict,
+                diagnostics,
+                inferred_summary: typed.inferred_summary.clone(),
+                refutations: fn_refutations,
+            };
+            component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
+            results.insert(planned.qualified_name.clone(), verdict_record);
+        }
+        let _ = store.write_component_cache(
+            &cache_key,
+            &CachedComponentVerdict {
+                verdicts: component_verdicts,
+                validated_summaries: validated_summaries.clone(),
+                refutations: refutations.clone(),
+            },
+        );
+        drop(loaded);
+        return Ok(ComponentAuditOutcome {
+            validated_summaries,
+            refutations,
+        });
+    }
 
     // Build a minimal local contract environment for this SCC: declared
     // contracts + active refutation table + already-validated summaries of

@@ -29,18 +29,22 @@
 //! any truncation, trailing byte, digest mismatch, or unsupported version is
 //! refused fail-closed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use qcore_schemas::contract::ResourceFunctionContract;
+use qcore_schemas::contract_refutation::ContractRefutation;
+use qcore_schemas::verdict::Verdict;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
 use crate::legacy_c::{
-    CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit, ResourceContracts, Token,
+    AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
+    ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
     build_function_cfg, find_function_body, function_names, matching, tokenize_with_conditionals,
 };
 
@@ -51,7 +55,8 @@ pub const BINARY_FORMAT_VERSION: u16 = 1;
 /// Guard bytes that text-mode transfers corrupt (matches `.qo` checkpoints).
 pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Schema version for `FunctionFragment` and `UnitFragmentManifest` payloads.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 1;
+/// Version 2 carries full Clang-typed per-function audit results from Stage 1.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 2;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -118,10 +123,23 @@ impl From<&Token> for FragmentToken {
     }
 }
 
+/// Full Clang-typed per-function audit result captured inside a Stage 1
+/// isolated worker while the complete preprocessed TU and Clang AST are live.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TypedFunctionAudit {
+    pub verdict: Verdict,
+    pub diagnostics: Vec<(usize, String)>,
+    pub inferred_summary: Option<ResourceFunctionContract>,
+    pub refutations: Vec<ContractRefutation>,
+    /// SHA-256 of the contract set in force when this typed audit ran.
+    pub contracts_digest: String,
+}
+
 /// One extracted C function unit, persisted as a binary `.qc` object.
 ///
 /// Holds only this function's CFG (or fail-closed refusal), direct callee
-/// names, compact token slice, and unit identity — never the whole TU or AST.
+/// names, compact token slice, optional Stage 1 Clang-typed audit result, and
+/// unit identity — never the whole TU or AST.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FunctionFragment {
     pub unit_identity: UnitIdentity,
@@ -132,6 +150,7 @@ pub struct FunctionFragment {
     pub tokens: Vec<FragmentToken>,
     pub cfg: Option<LegacyCfg>,
     pub cfg_refusal: Option<String>,
+    pub typed_audit: Option<TypedFunctionAudit>,
 }
 
 /// Lightweight per-function index entry stored in [`UnitFragmentManifest`].
@@ -257,6 +276,7 @@ struct FunctionFragmentWire {
     tokens: Vec<FragmentToken>,
     cfg: Option<BinaryValue>,
     cfg_refusal: Option<String>,
+    typed_audit: Option<BinaryValue>,
 }
 
 /// Content-addressed binary `.qc` fragment store using `postcard` encoding.
@@ -304,6 +324,13 @@ impl BinaryFragmentStore {
             )?),
             None => None,
         };
+        let typed_audit_wire = match &fragment.typed_audit {
+            Some(audit) => Some(BinaryValue::from_json(
+                serde_json::to_value(audit)
+                    .map_err(|e| format!("binary .qc typed_audit encode: {e}"))?,
+            )?),
+            None => None,
+        };
         let wire = FunctionFragmentWire {
             unit_identity: fragment.unit_identity.clone(),
             function: fragment.function.clone(),
@@ -313,6 +340,7 @@ impl BinaryFragmentStore {
             tokens: fragment.tokens.clone(),
             cfg: cfg_wire,
             cfg_refusal: fragment.cfg_refusal.clone(),
+            typed_audit: typed_audit_wire,
         };
         let bytes = self.encode_frame(BinaryObjectKind::FunctionFragment, &wire)?;
         let len = bytes.len() as u64;
@@ -337,6 +365,13 @@ impl BinaryFragmentStore {
             }
             None => None,
         };
+        let typed_audit = match wire.typed_audit {
+            Some(value) => Some(
+                serde_json::from_value(value.into_json()?)
+                    .map_err(|e| format!("binary .qc typed_audit decode: {e}"))?,
+            ),
+            None => None,
+        };
         Ok(FunctionFragment {
             unit_identity: wire.unit_identity,
             function: wire.function,
@@ -346,6 +381,7 @@ impl BinaryFragmentStore {
             tokens: wire.tokens,
             cfg,
             cfg_refusal: wire.cfg_refusal,
+            typed_audit,
         })
     }
 
@@ -660,13 +696,20 @@ pub fn extract_prepared_unit(
 
     let receipt = match prepared.preprocessed_source() {
         Ok(source) => {
-            let selected: BTreeSet<&str> = prepared
-                .inventory()
-                .definitions()
-                .iter()
-                .map(String::as_str)
-                .collect();
-            extract_source_with_identity(store, identity, source, Some(&selected), contracts)?
+            let defs = prepared.inventory().definitions();
+            let selected: BTreeSet<&str> = defs.iter().map(String::as_str).collect();
+            // Run full Clang-typed analysis once while `prepared` and Clang's
+            // typed AST are live in this isolated worker process, so every
+            // extracted binary `.qc` fragment carries full `Safe` parity.
+            let typed_results = run_typed_unit_analysis(&prepared, &unit_label, contracts);
+            extract_source_with_identity(
+                store,
+                identity,
+                source,
+                Some(&selected),
+                contracts,
+                &typed_results,
+            )?
         }
         Err(error) => {
             let manifest = UnitFragmentManifest {
@@ -710,7 +753,82 @@ pub fn extract_source_unit(
         compile_task_sha256: digest,
         dialect: format!("{dialect:?}"),
     };
-    extract_source_with_identity(store, identity, source, None, contracts)
+    extract_source_with_identity(store, identity, source, None, contracts, &BTreeMap::new())
+}
+
+/// Stable SHA-256 of the contract set in force, used to verify that a Stage 1
+/// [`TypedFunctionAudit`] matches Stage 2/3's contracts before reusing it.
+pub fn contracts_digest(contracts: &ResourceContracts) -> String {
+    serde_json::to_vec(contracts.functions())
+        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
+        .unwrap_or_default()
+}
+
+fn run_typed_unit_analysis(
+    prepared: &PreparedTranslationUnit,
+    unit_label: &str,
+    contracts: &ResourceContracts,
+) -> BTreeMap<String, TypedFunctionAudit> {
+    let Some(entry) = prepared.inventory().definitions().first() else {
+        return BTreeMap::new();
+    };
+    let digest = contracts_digest(contracts);
+    let Ok(outcome) = analyze_prepared_translation_unit(prepared, entry, contracts) else {
+        return BTreeMap::new();
+    };
+    let (summary, inferred_summaries) = match outcome {
+        UnrestrictedLegacyResult::Safe(cert) => {
+            let inferred: BTreeMap<String, ResourceFunctionContract> = cert
+                .summaries
+                .into_iter()
+                .map(|r| (r.function, r.contract))
+                .collect();
+            (cert.summary, inferred)
+        }
+        UnrestrictedLegacyResult::Unsafe(summary) => (summary, BTreeMap::new()),
+        UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => (summary, BTreeMap::new()),
+        UnrestrictedLegacyResult::Unknown { partial: None, .. } => return BTreeMap::new(),
+    };
+    let mut out = BTreeMap::new();
+    for (name, fn_summary) in summary.functions {
+        let verdict = match fn_summary.status {
+            AnalysisStatus::Safe => Verdict::Safe,
+            AnalysisStatus::Pending => Verdict::Pending,
+            AnalysisStatus::Unknown => Verdict::Unknown,
+            AnalysisStatus::Unsafe => Verdict::Unsafe,
+        };
+        let diagnostics = fn_summary
+            .diagnostics
+            .iter()
+            .map(|d| (d.line, format!("{:?}", d.kind)))
+            .collect();
+        let refutations = fn_summary
+            .refutations
+            .iter()
+            .map(|r| ContractRefutation {
+                unit: unit_label.to_owned(),
+                kind: r.kind,
+                clause: r.clause.clone(),
+                origin: (r.line > 0).then(|| format!("{unit_label}:{}", r.line)),
+                reason: r.reason.clone(),
+            })
+            .collect();
+        let inferred_summary = inferred_summaries.get(&name).cloned();
+        out.insert(
+            name,
+            TypedFunctionAudit {
+                verdict,
+                diagnostics,
+                inferred_summary,
+                refutations,
+                contracts_digest: digest.clone(),
+            },
+        );
+    }
+    out
 }
 
 fn extract_source_with_identity(
@@ -719,6 +837,7 @@ fn extract_source_with_identity(
     source: &str,
     selected: Option<&BTreeSet<&str>>,
     contracts: &ResourceContracts,
+    typed_results: &BTreeMap<String, TypedFunctionAudit>,
 ) -> Result<ExtractionReceipt, String> {
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     let mut definitions: Vec<String> = function_names(&tokens, &conditionals)
@@ -762,6 +881,7 @@ fn extract_source_with_identity(
             tokens: fn_tokens,
             cfg,
             cfg_refusal,
+            typed_audit: typed_results.get(&function).cloned(),
         };
         let (fragment_id, bytes_written) = store.write_function(&fragment)?;
         drop(fragment);

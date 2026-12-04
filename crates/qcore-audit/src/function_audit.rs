@@ -73,9 +73,7 @@ pub fn publish_step(
                 if leaf.verdict == Verdict::Safe {
                     eprintln!("[function-audit]   Safe {}::{fn_name}", unit.unit_label);
                 } else {
-                    let detail = leaf
-                        .diagnostics
-                        .first()
+                    let detail = primary_diagnostic(leaf.verdict, &leaf.diagnostics)
                         .map(|d| format!(" (line {}: {})", d.line, d.message))
                         .unwrap_or_default();
                     eprintln!(
@@ -196,9 +194,7 @@ pub fn publish_step(
         );
         for qname in &report.verdict_buckets.unsafe_functions {
             if let Some(entry) = report.functions.get(qname) {
-                let first_diag = entry
-                    .diagnostics
-                    .first()
+                let first_diag = primary_diagnostic(entry.verdict, &entry.diagnostics)
                     .map(|d| format!("line {}: {}", d.line, d.message))
                     .unwrap_or_else(|| "no diagnostic".into());
                 println!("    Unsafe {qname} ({first_diag})");
@@ -206,4 +202,21 @@ pub fn publish_step(
         }
     }
     Ok(())
+}
+
+/// Pick the diagnostic that explains `verdict`: for `Unsafe`, prefer a
+/// violation diagnostic (Leak / DoubleRelease / UseAfterFree / etc.) over an
+/// earlier `Unsupported` line.
+fn primary_diagnostic(
+    verdict: Verdict,
+    diagnostics: &[qcore_c_gateway::function_linker::LinkedDiagnostic],
+) -> Option<&qcore_c_gateway::function_linker::LinkedDiagnostic> {
+    if verdict == Verdict::Unsafe
+        && let Some(violation) = diagnostics
+            .iter()
+            .find(|d| !d.message.starts_with("Unsupported "))
+    {
+        return Some(violation);
+    }
+    diagnostics.first()
 }
