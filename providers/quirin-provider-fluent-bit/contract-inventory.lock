@@ -3031,6 +3031,101 @@
       "premises": {},
       "sha256": "37726b6b706e9338abe26e78f1e7b6d95426328211e9f39736b310127542b522"
     },
+    "fluent_bit/multiline/multiline_lifecycle.qv": {
+      "clause_count": 36,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 14,
+          "name": "flb_ml_parser_create",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_ml_parser_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_ml_rule_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_ml_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_ml_register_context",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_ml_group_cat",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_ml_stream_group_purge_metadata",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "dc6d2ad9e2dadae6d7d8fae16bb16cd987186978f178ea934e6b8b7bed30e5fe"
+    },
     "fluent_bit/null_deref.qv": {
       "clause_count": 38,
       "declaration_count": 19,
@@ -5274,6 +5369,7 @@
     "fluent_bit/mp_chunk_record_pack.qv",
     "fluent_bit/mp_cobj_json_time.qv",
     "fluent_bit/mp_pack_aws_sqldb.qv",
+    "fluent_bit/multiline/multiline_lifecycle.qv",
     "fluent_bit/oauth2_lifecycle.qv",
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
