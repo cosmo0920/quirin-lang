@@ -135,7 +135,18 @@ whose only candidate call site is `src/flb_output.c:1951`.
 
 ## Gates
 
-See the reply and `gate.json` (`private/gate-1/`) for the scoped gate.
+Scoped gate (`python3 scripts/gate_scope.py --base 53a2ad246`, through `env.sh`;
+[gate.json](gate.json), run at `2ed06ab73`): exit 1, from the Python step
+alone. Submodules, fmt, Clippy (workspace and four per-crate runs), the
+Rust suite (278 units, 3,527 passed, 0 failed, 10 ignored), both
+reevaluation probes, the provider package build and verify steps, provider
+tests (190 passed, 0 failed, 1 ignored), provider fmt and provider Clippy all
+exit 0. The Python failure was this card's:
+`test_report_hygiene.test_real_repository_passes_hygiene_and_index_checks`
+found `docs/reports/INDEX.md` stale after the new report directory was
+added. `python3 scripts/build_docs_index.py` regenerated it (`e3dfd620e`).
+The suite then passed: 861 tests, OK (`gate_slot` build slot, exit 0).
+No Lean step was selected.
 Windows-target Clippy (`cargo clippy --workspace --all-targets --target
 x86_64-pc-windows-msvc --keep-going -- -D warnings`, own target directory,
 build slot): exit 0. The LLP64 fixture scan has no changed tests to read
