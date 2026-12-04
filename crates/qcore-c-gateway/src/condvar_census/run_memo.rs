@@ -78,6 +78,9 @@ pub(super) struct Entry {
 /// `(callee, stack length, stack members the callee may reach)`.
 pub(super) type Key = (usize, usize, Vec<usize>);
 
+/// Per key, per entry state, the stored run.
+type Runs = BTreeMap<Key, BTreeMap<Global, Rc<Entry>>>;
+
 /// The callee memo of one census: shared by its test roots.
 #[derive(Default)]
 pub(super) struct RunMemo {
@@ -86,7 +89,7 @@ pub(super) struct RunMemo {
     /// Per definition, its relevant direct-call closure, itself included.
     closure: BTreeMap<usize, Rc<BTreeSet<usize>>>,
     /// Per published-name set, per key, per entry state.
-    results: BTreeMap<BTreeSet<String>, BTreeMap<Key, BTreeMap<Global, Rc<Entry>>>>,
+    results: BTreeMap<BTreeSet<String>, Runs>,
     stored: usize,
     /// The release calls of every run in progress, innermost last.
     logs: Vec<Vec<ReleaseCall>>,
