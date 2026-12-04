@@ -47,6 +47,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [audit-composition](audit-composition/README.md) | AUDIT-COMPOSITION |
 
+| [audit-dispatch-window-serialises-heavy-units](audit-dispatch-window-serialises-heavy-units/README.md) | AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS |
+
 | [audit-ir-admission](archive/language-and-tooling/audit-ir-admission/README.md) | AUDIT-IR-ADMISSION: borrow certificate bodies during audit admission |
 
 | [audit-ir-clang-transport](archive/language-and-tooling/audit-ir-clang-transport/README.md) | AUDIT-IR-CLANG-TRANSPORT |
@@ -68,6 +70,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [audit-prepare-progress](archive/language-and-tooling/audit-prepare-progress/README.md) | Audit preparation progress |
 
 | [audit-typed-index](archive/language-and-tooling/audit-typed-index/README.md) | Typed access statement-index optimization |
+
+| [audit-wall-time-measure](audit-wall-time-measure/README.md) | AUDIT-WALL-TIME-MEASURE: where `prepare --run` spends its time |
 
 ## B
 
@@ -910,6 +914,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [memory-model-compat-layer](memory-model-compat-layer/README.md) | MEMORY-MODEL-COMPAT-LAYER |
 
+| [missing-contracts-27-downstream-tls-session](missing-contracts-27-downstream-tls-session/README.md) | MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION |
+
+| [missing-contracts-28-fstore-storage](missing-contracts-28-fstore-storage/README.md) | MISSING-CONTRACTS-28-FSTORE-STORAGE |
+
+| [missing-contracts-29-http-server-lifecycle](missing-contracts-29-http-server-lifecycle/README.md) | MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE: seven HTTP server and HTTP common declarations |
+
+| [missing-contracts-30-http-client-ext](missing-contracts-30-http-client-ext/README.md) | MISSING-CONTRACTS-30-HTTP-CLIENT-EXT: HTTP client auth, debug, Retry-After and config-map contracts |
+
+| [missing-contracts-31-oauth2-lifecycle](missing-contracts-31-oauth2-lifecycle/README.md) | MISSING-CONTRACTS-31-OAUTH2-LIFECYCLE |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
@@ -1140,6 +1154,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r03-integration](r03-integration/README.md) | Revision 0.3 integration and persistent audit inputs |
 
 | [r03-loop-counts](r03-loop-counts/README.md) | Revision 0.3 R06: exact repetition and maximum counts |
+
+| [r126-integration](r126-integration/README.md) | R126-INTEGRATION: integration decisions for batch r126 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

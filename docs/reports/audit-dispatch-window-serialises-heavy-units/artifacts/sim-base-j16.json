@@ -1,0 +1,79 @@
+{
+  "units": 187,
+  "unit_seconds_sum": 6540.8,
+  "measured_phase_seconds": 2273.8,
+  "rows": [
+    {
+      "jobs": 8,
+      "policy": "window",
+      "phase_seconds": 2973.5,
+      "peak_started_unconsumed": 8
+    },
+    {
+      "jobs": 8,
+      "policy": "lane",
+      "phase_seconds": 1993.7,
+      "peak_started_unconsumed": 16
+    },
+    {
+      "jobs": 8,
+      "policy": "none",
+      "phase_seconds": 937.5,
+      "peak_started_unconsumed": 186
+    },
+    {
+      "jobs": 16,
+      "policy": "window",
+      "phase_seconds": 2272.5,
+      "peak_started_unconsumed": 16
+    },
+    {
+      "jobs": 16,
+      "policy": "lane",
+      "phase_seconds": 1299.8,
+      "peak_started_unconsumed": 31
+    },
+    {
+      "jobs": 16,
+      "policy": "none",
+      "phase_seconds": 937.5,
+      "peak_started_unconsumed": 186
+    },
+    {
+      "jobs": 24,
+      "policy": "window",
+      "phase_seconds": 1428.2,
+      "peak_started_unconsumed": 24
+    },
+    {
+      "jobs": 24,
+      "policy": "lane",
+      "phase_seconds": 1168.6,
+      "peak_started_unconsumed": 46
+    },
+    {
+      "jobs": 24,
+      "policy": "none",
+      "phase_seconds": 937.5,
+      "peak_started_unconsumed": 186
+    },
+    {
+      "jobs": 32,
+      "policy": "window",
+      "phase_seconds": 1333.1,
+      "peak_started_unconsumed": 32
+    },
+    {
+      "jobs": 32,
+      "policy": "lane",
+      "phase_seconds": 1098.7,
+      "peak_started_unconsumed": 61
+    },
+    {
+      "jobs": 32,
+      "policy": "none",
+      "phase_seconds": 937.5,
+      "peak_started_unconsumed": 186
+    }
+  ]
+}

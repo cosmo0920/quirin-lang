@@ -245,6 +245,7 @@ contract {
 extern fn cmt_counter_allow_reset(counter: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/counter_reset.qv;
     ensures normal resource_borrowed(counter);
     ensures normal resource_return_none();
 };
@@ -346,5 +347,75 @@ extern fn cmt_encode_msgpack_destroy(out_buf: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(out_buf, nullable);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_opts_init` (`lib/cmetrics/src/cmt_opts.c:24-95`): copies `ns`,
+//   `subsystem`, `name`, `description` into newly allocated SDS fields inside
+//   caller-owned `opts`; borrows all arguments and returns `0` or `-1`.
+//   Paired with `cmetrics/opts_lifetime.qv` in `contract_views`.
+// - `cmt_opts_exit` (`lib/cmetrics/src/cmt_opts.c:97-118`): destroys the five
+//   internal SDS fields of `opts` without freeing `opts` itself; borrows
+//   `opts`. Paired with `cmetrics/opts_lifetime.qv` in `contract_views`.
+// - `cmt_metric_set` (`lib/cmetrics/src/cmt_metric.c:66-69`): delegates to
+//   `cmt_metric_set_double`; borrows all arguments, writes only scalars.
+//   Paired with `cmetrics/metric_setters.qv` in `contract_views`.
+extern fn cmt_opts_init(opts: ptr<mut, u8>,
+                        ns: ptr<mut, u8>,
+                        subsystem: ptr<mut, u8>,
+                        name: ptr<mut, u8>,
+                        description: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/opts_lifetime.qv;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(ns);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(description);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_opts_exit(opts: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/opts_lifetime.qv;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_set(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_untyped_destroy` (`lib/cmetrics/src/cmt_untyped.c:87-97`): unlinks
+//   `&untyped->_head`, exits opts/map, and `free(untyped)` (no leading NULL
+//   guard -> `nonnull`).
+// - `cmt_metric_exp_hist_get_snapshot` (`lib/cmetrics/src/cmt_metric.c:309-371`):
+//   copies exponential histogram fields and bucket arrays into caller-owned
+//   `snapshot` (released by `cmt_metric_exp_hist_snapshot_destroy`); borrows
+//   both arguments.
+extern fn cmt_untyped_destroy(untyped: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(untyped, _head);
+    ensures normal resource_released(untyped, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_exp_hist_get_snapshot(metric: ptr<mut, u8>,
+                                           snapshot: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(snapshot);
     ensures normal resource_return_none();
 };

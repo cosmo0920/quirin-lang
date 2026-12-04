@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit server TLS session creation and TLS ALPN setup — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_downstream_create` (`src/flb_downstream.c:329-362`): allocates
+//   `struct flb_downstream` with `flb_calloc` and sets
+//   `base.dynamically_allocated`; `flb_downstream_setup` (`:247-326`) copies
+//   `host` with `flb_strdup`, keeps `tls`, `config` and `net_setup` as
+//   non-owning references (`flb_stream_setup`,
+//   `include/fluent-bit/flb_stream.h:58-80`) and links the stream into
+//   `config->downstreams` (`:320-322`), a list no teardown walks to free
+//   streams. A failed setup destroys the stream and returns `NULL`. Read, but
+//   WITHDRAWN at integration (r126, user decision 2026-12-04): see the
+//   omissions below.
+// - `flb_tls_session_create` (`src/tls/flb_tls.c:1095-1328`): allocates a
+//   `struct flb_tls_session` that is either stored in
+//   `connection->tls_session` (success, `:1320`) or destroyed before the
+//   return (`:1143-1153`, `:1167-1177`, `:1316-1317`); `tls` and `co` are
+//   kept as non-owning references. When chaining over an existing proxy
+//   session it frees that session's wrapper, a child of `connection` that no
+//   caller holds (`:1163-1188`). The handshake may yield `co` (`:1276`), as
+//   `flb_io_net_read` does. Returns a status; borrows every argument.
+// - `flb_tls_set_alpn` (`src/tls/flb_tls.c:601-619`): dereferences `tls`,
+//   sets the backend ALPN and stores a `flb_strdup` copy of `alpn` in
+//   `tls->alpn` (`tls_store_string`, `:356-378`); borrows both arguments.
+//
+// Fail-closed omissions:
+// - `flb_downstream_create`: its result would be an owned handle while its
+//   only release, `flb_downstream_destroy`, stays undeclared (below), and
+//   every audited caller stores the result into a field of a parameter
+//   (`ctx->downstream`, `session->downstream`). Whether that owned value then
+//   reads as an escape or as a leak was not measured on the routes (the
+//   full-route comparison was not run), so the declaration is withdrawn
+//   until the destroy side is declarable (DOWNSTREAM-TLS-CONDITIONAL-MODES).
+// - `flb_downstream_destroy` (`src/flb_downstream.c:611-672`): frees `stream`
+//   only when `stream->base.dynamically_allocated` is set (`:668-670`), and
+//   tolerates `NULL`; ownership by a flag. It also drains the busy queue
+//   through `prepare_destroy_conn`, which runs each connection's
+//   plugin-registered `drop_notification_callback` (`:374-376`).
+// - `flb_downstream_conn_release` (`src/flb_downstream.c:674-709`): ends the
+//   caller's hold on `connection` on both arms (deferred to the event
+//   coroutine, `:682-695`, or queued for destruction, `:697-699`), but the
+//   immediate arm runs the plugin-registered `drop_notification_callback`
+//   (`:374-376`; `plugins/in_forward/fw_conn.c:309-328` frees the plugin's
+//   connection wrapper there) and the thread-safe arm resumes the event
+//   coroutine (`:704-706`), so its effects on caller identities other than
+//   `connection` are unproven.
+// - `flb_downstream_conn_get` (`src/flb_downstream.c:501-595`): on datagram
+//   transports returns the stream-retained `stream->dgram_connection`, the
+//   same pointer on every call (`:523-527`), and otherwise a fresh connection
+//   linked into `stream->busy_queue`; the result mode depends on the
+//   transport.
+// - `flb_downstream_conn_event_resume` (`src/flb_downstream.c:994-1032`):
+//   resumes the connection's event coroutine and runs its parent callback
+//   (`:1004-1029`), which may request the connection's release; unproven
+//   callback effects.
+// - `flb_downstream_conn_event_call_parent` (`src/flb_downstream.c:967-992`):
+//   calls `callback(callback_data)` directly or yields to the parent that
+//   runs it (`:978-991`); unproven callback effects.
+// - `flb_tls_session_destroy` (`src/tls/flb_tls.c:1339-1356`): frees
+//   `session` only when `session->ptr` is non-NULL and the backend destroy
+//   does not return -1 (`:1345-1353`); conditional release.
+
+extern fn flb_tls_session_create(tls: ptr<mut, u8>,
+                                 connection: ptr<mut, u8>,
+                                 co: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(co);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_set_alpn(tls: ptr<mut, u8>, alpn: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(alpn);
+    ensures normal resource_return_none();
+};

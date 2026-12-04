@@ -44,6 +44,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
     ),
     (
+        "fluent_bit/downstream_tls_session.qv",
+        include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
+    ),
+    (
         "fluent_bit/engine_blockers.qv",
         include_str!("../contracts/fluent_bit/engine_blockers.qv"),
     ),
@@ -52,8 +56,16 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/event_decoder_metrics_env.qv"),
     ),
     (
+        "fluent_bit/fstore_storage.qv",
+        include_str!("../contracts/fluent_bit/fstore_storage.qv"),
+    ),
+    (
         "fluent_bit/hash_table_publication.qv",
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
+    ),
+    (
+        "fluent_bit/http_client_ext.qv",
+        include_str!("../contracts/fluent_bit/http_client_ext.qv"),
     ),
     (
         "fluent_bit/http_common_downstream.qv",
@@ -62,6 +74,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/http_response_props_time.qv",
         include_str!("../contracts/fluent_bit/http_response_props_time.qv"),
+    ),
+    (
+        "fluent_bit/http_server_lifecycle.qv",
+        include_str!("../contracts/fluent_bit/http_server_lifecycle.qv"),
     ),
     (
         "fluent_bit/http_srv_aws_otel_ml.qv",
@@ -166,6 +182,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/null_deref.qv",
         include_str!("../contracts/fluent_bit/null_deref.qv"),
+    ),
+    (
+        "fluent_bit/oauth2_lifecycle.qv",
+        include_str!("../contracts/fluent_bit/oauth2_lifecycle.qv"),
     ),
     (
         "fluent_bit/outer.qv",

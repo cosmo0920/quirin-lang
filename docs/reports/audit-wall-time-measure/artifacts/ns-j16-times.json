@@ -1,0 +1,1257 @@
+{
+  "run": "private/aw/run-ns-j16",
+  "wall_seconds": 2359.534,
+  "exit": 0,
+  "user_seconds": 7081.335,
+  "system_seconds": 274.982,
+  "max_rss_kib": 11390656,
+  "loadavg_before": "1.69 3.16 5.59 1/2902 1546774",
+  "loadavg_after": "1.76 2.38 2.99 1/2894 1574987",
+  "setup_seconds": 18.499,
+  "tail_seconds": 8.506000000000313,
+  "phases": [
+    {
+      "phase": "member facts pre-pass",
+      "begin": 18.499,
+      "end": 215.766,
+      "wall_seconds": 197.3,
+      "share_of_run": 0.0836,
+      "units": 1421,
+      "workers": 16,
+      "done": 0,
+      "unit_seconds_sum": 0,
+      "mean_busy_workers": 0.0,
+      "slowest": null,
+      "slowest_share_of_phase": null,
+      "slowest_share_of_run": null,
+      "top": [],
+      "all_units": []
+    },
+    {
+      "phase": "units under the loaded contracts",
+      "begin": 215.77,
+      "end": 2351.028,
+      "wall_seconds": 2135.3,
+      "share_of_run": 0.9049,
+      "units": 187,
+      "workers": 16,
+      "done": 187,
+      "unit_seconds_sum": 6045.6,
+      "mean_busy_workers": 2.83,
+      "slowest": {
+        "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+        "seconds": 862.6,
+        "start": 1123.806,
+        "end": 1986.414
+      },
+      "slowest_share_of_phase": 0.404,
+      "slowest_share_of_run": 0.3656,
+      "top": [
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+          "seconds": 862.6,
+          "start": 1123.806,
+          "end": 1986.414
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+          "seconds": 856.4,
+          "start": 267.146,
+          "end": 1123.516
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_metadata.c",
+          "seconds": 427.0,
+          "start": 1123.766,
+          "end": 1550.81
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka.c",
+          "seconds": 286.0,
+          "start": 267.143,
+          "end": 553.137
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_request.c",
+          "seconds": 264.4,
+          "start": 1550.886,
+          "end": 1815.253
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_cgrp.c",
+          "seconds": 247.6,
+          "start": 275.531,
+          "end": 523.081
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdhttp.c",
+          "seconds": 237.4,
+          "start": 267.14,
+          "end": 504.574
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_fetcher.c",
+          "seconds": 191.1,
+          "start": 504.671,
+          "end": 695.735
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock.c",
+          "seconds": 149.1,
+          "start": 1123.79,
+          "end": 1272.885
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_broker.c",
+          "seconds": 146.6,
+          "start": 267.16,
+          "end": 413.801
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c",
+          "seconds": 142.4,
+          "start": 2111.614,
+          "end": 2254.057
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c",
+          "seconds": 124.9,
+          "start": 1986.582,
+          "end": 2111.507
+        }
+      ],
+      "all_units": [
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c",
+          "seconds": 862.6,
+          "start": 1123.806,
+          "end": 1986.414
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_admin.c",
+          "seconds": 856.4,
+          "start": 267.146,
+          "end": 1123.516
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_metadata.c",
+          "seconds": 427.0,
+          "start": 1123.766,
+          "end": 1550.81
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka.c",
+          "seconds": 286.0,
+          "start": 267.143,
+          "end": 553.137
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_request.c",
+          "seconds": 264.4,
+          "start": 1550.886,
+          "end": 1815.253
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_cgrp.c",
+          "seconds": 247.6,
+          "start": 275.531,
+          "end": 523.081
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdhttp.c",
+          "seconds": 237.4,
+          "start": 267.14,
+          "end": 504.574
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_fetcher.c",
+          "seconds": 191.1,
+          "start": 504.671,
+          "end": 695.735
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock.c",
+          "seconds": 149.1,
+          "start": 1123.79,
+          "end": 1272.885
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_broker.c",
+          "seconds": 146.6,
+          "start": 267.16,
+          "end": 413.801
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdunittest_msgset_errors.c",
+          "seconds": 142.4,
+          "start": 2111.614,
+          "end": 2254.057
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c",
+          "seconds": 124.9,
+          "start": 1986.582,
+          "end": 2111.507
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_partition.c",
+          "seconds": 113.6,
+          "start": 1123.898,
+          "end": 1237.544
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_msgset_reader.c",
+          "seconds": 98.8,
+          "start": 1123.856,
+          "end": 1222.652
+        },
+        {
+          "unit": "fluent-bit-chunk/src/flb_input_chunk.c",
+          "seconds": 78.2,
+          "start": 2254.124,
+          "end": 2332.345
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdunittest_fetcher.c",
+          "seconds": 76.0,
+          "start": 2111.605,
+          "end": 2187.646
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_ssl.c",
+          "seconds": 75.5,
+          "start": 1986.571,
+          "end": 2062.089
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_conf.c",
+          "seconds": 68.9,
+          "start": 275.535,
+          "end": 344.466
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_txnmgr.c",
+          "seconds": 65.0,
+          "start": 1986.68,
+          "end": 2051.729
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_msg.c",
+          "seconds": 59.3,
+          "start": 1123.846,
+          "end": 1183.104
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_queue.c",
+          "seconds": 56.7,
+          "start": 1148.999,
+          "end": 1205.726
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c",
+          "seconds": 50.4,
+          "start": 1149.008,
+          "end": 1199.398
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_topic.c",
+          "seconds": 47.2,
+          "start": 1986.66,
+          "end": 2033.906
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c",
+          "seconds": 43.9,
+          "start": 1123.798,
+          "end": 1167.718
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c",
+          "seconds": 41.8,
+          "start": 1986.527,
+          "end": 2028.298
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c",
+          "seconds": 41.0,
+          "start": 1986.517,
+          "end": 2027.538
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c",
+          "seconds": 39.5,
+          "start": 2111.596,
+          "end": 2151.102
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_assignor.c",
+          "seconds": 38.1,
+          "start": 267.151,
+          "end": 305.234
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_subscription.c",
+          "seconds": 37.1,
+          "start": 1986.599,
+          "end": 2023.73
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_offset.c",
+          "seconds": 34.6,
+          "start": 1123.871,
+          "end": 1158.478
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c",
+          "seconds": 33.8,
+          "start": 1986.556,
+          "end": 2020.341
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c",
+          "seconds": 32.6,
+          "start": 1123.773,
+          "end": 1156.408
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_op.c",
+          "seconds": 31.7,
+          "start": 1123.879,
+          "end": 1155.547
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_msgset_writer.c",
+          "seconds": 31.4,
+          "start": 1123.863,
+          "end": 1155.276
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_mock_sharegrp.c",
+          "seconds": 31.2,
+          "start": 1123.832,
+          "end": 1155.025
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_coord.c",
+          "seconds": 29.8,
+          "start": 275.538,
+          "end": 305.356
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_telemetry_encode.c",
+          "seconds": 28.3,
+          "start": 1986.625,
+          "end": 2014.944
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/snappy.c",
+          "seconds": 26.1,
+          "start": 2111.644,
+          "end": 2137.767
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_interceptor.c",
+          "seconds": 25.2,
+          "start": 1123.75,
+          "end": 1148.928
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_cert.c",
+          "seconds": 24.2,
+          "start": 270.702,
+          "end": 294.937
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_telemetry_decode.c",
+          "seconds": 22.7,
+          "start": 1986.614,
+          "end": 2009.345
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_buf.c",
+          "seconds": 22.4,
+          "start": 270.697,
+          "end": 293.106
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sasl_scram.c",
+          "seconds": 22.1,
+          "start": 1986.548,
+          "end": 2008.625
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_decode_opentelemetry.c",
+          "seconds": 21.9,
+          "start": 215.811,
+          "end": 237.678
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_transport.c",
+          "seconds": 21.4,
+          "start": 1986.669,
+          "end": 2008.061
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_decode_msgpack.c",
+          "seconds": 21.3,
+          "start": 215.811,
+          "end": 237.066
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_telemetry.c",
+          "seconds": 20.8,
+          "start": 1986.606,
+          "end": 2007.446
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_opentelemetry.c",
+          "seconds": 20.7,
+          "start": 215.811,
+          "end": 236.509
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_assignment.c",
+          "seconds": 20.0,
+          "start": 267.149,
+          "end": 287.15
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_otlp_metadata.c",
+          "seconds": 19.8,
+          "start": 237.751,
+          "end": 257.55
+        },
+        {
+          "unit": "monkey/lib/monkey/tls/tls_openssl.c",
+          "seconds": 18.5,
+          "start": 2332.511,
+          "end": 2350.994
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_file.c",
+          "seconds": 18.1,
+          "start": 2111.671,
+          "end": 2129.792
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sasl_cyrus.c",
+          "seconds": 17.5,
+          "start": 1550.923,
+          "end": 1568.455
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_idempotence.c",
+          "seconds": 16.0,
+          "start": 1123.739,
+          "end": 1139.741
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sasl.c",
+          "seconds": 15.8,
+          "start": 1550.912,
+          "end": 1566.675
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_aux.c",
+          "seconds": 13.7,
+          "start": 267.153,
+          "end": 280.811
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_background.c",
+          "seconds": 13.0,
+          "start": 267.155,
+          "end": 280.148
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_event.c",
+          "seconds": 12.7,
+          "start": 275.544,
+          "end": 288.229
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_encode_opentelemetry.c",
+          "seconds": 12.6,
+          "start": 240.566,
+          "end": 253.205
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_decode_msgpack.c",
+          "seconds": 12.3,
+          "start": 237.772,
+          "end": 250.096
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdbuf.c",
+          "seconds": 11.7,
+          "start": 263.838,
+          "end": 275.493
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_timer.c",
+          "seconds": 11.3,
+          "start": 1986.635,
+          "end": 1997.923
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_cat.c",
+          "seconds": 11.2,
+          "start": 215.811,
+          "end": 226.994
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_pattern.c",
+          "seconds": 10.7,
+          "start": 1123.907,
+          "end": 1134.638
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+          "seconds": 9.5,
+          "start": 215.811,
+          "end": 225.344
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/cJSON.c",
+          "seconds": 9.5,
+          "start": 257.606,
+          "end": 267.088
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdhdrhistogram.c",
+          "seconds": 8.1,
+          "start": 267.137,
+          "end": 275.199
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_feature.c",
+          "seconds": 8.1,
+          "start": 275.55,
+          "end": 283.607
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdunittest.c",
+          "seconds": 8.1,
+          "start": 2111.586,
+          "end": 2119.713
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_lz4.c",
+          "seconds": 7.8,
+          "start": 1123.758,
+          "end": 1131.6
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_http.c",
+          "seconds": 7.8,
+          "start": 2255.742,
+          "end": 2263.57
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_map.c",
+          "seconds": 7.6,
+          "start": 237.726,
+          "end": 245.337
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_error.c",
+          "seconds": 6.9,
+          "start": 275.542,
+          "end": 282.478
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdavl.c",
+          "seconds": 6.8,
+          "start": 263.833,
+          "end": 270.638
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_prometheus.c",
+          "seconds": 6.6,
+          "start": 215.811,
+          "end": 222.428
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_scheduler.c",
+          "seconds": 6.5,
+          "start": 2332.481,
+          "end": 2338.969
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_decode_opentelemetry.c",
+          "seconds": 6.3,
+          "start": 237.775,
+          "end": 244.047
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_span.c",
+          "seconds": 6.2,
+          "start": 257.589,
+          "end": 263.797
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_header.c",
+          "seconds": 6.2,
+          "start": 553.245,
+          "end": 559.433
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_lib.c",
+          "seconds": 5.8,
+          "start": 2332.424,
+          "end": 2338.26
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_zstd.c",
+          "seconds": 5.5,
+          "start": 1986.692,
+          "end": 1992.226
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_file_unix.c",
+          "seconds": 5.5,
+          "start": 2111.675,
+          "end": 2117.151
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_decode_prometheus_remote_write.c",
+          "seconds": 5.3,
+          "start": 215.811,
+          "end": 221.156
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_vhost.c",
+          "seconds": 5.3,
+          "start": 2332.499,
+          "end": 2337.813
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_splunk_hec.c",
+          "seconds": 4.9,
+          "start": 215.811,
+          "end": 220.716
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_plugin.c",
+          "seconds": 4.8,
+          "start": 1139.797,
+          "end": 1144.574
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/lz4frame.c",
+          "seconds": 4.7,
+          "start": 257.62,
+          "end": 262.338
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_server.c",
+          "seconds": 4.7,
+          "start": 2332.484,
+          "end": 2337.233
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_sasl_plain.c",
+          "seconds": 4.4,
+          "start": 1986.538,
+          "end": 1990.908
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_attributes.c",
+          "seconds": 4.2,
+          "start": 237.768,
+          "end": 241.983
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_decode_statsd.c",
+          "seconds": 4.1,
+          "start": 215.812,
+          "end": 219.948
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_plugin.c",
+          "seconds": 4.1,
+          "start": 2332.433,
+          "end": 2336.538
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_msgpack.c",
+          "seconds": 4.0,
+          "start": 215.811,
+          "end": 219.802
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_opentelemetry_batch.c",
+          "seconds": 3.9,
+          "start": 215.811,
+          "end": 219.673
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/lz4.c",
+          "seconds": 3.8,
+          "start": 257.614,
+          "end": 261.457
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_encode_msgpack.c",
+          "seconds": 3.6,
+          "start": 237.781,
+          "end": 241.333
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/lz4hc.c",
+          "seconds": 3.6,
+          "start": 257.624,
+          "end": 261.207
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_config.c",
+          "seconds": 3.5,
+          "start": 2254.325,
+          "end": 2257.815
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_exp_histogram.c",
+          "seconds": 3.4,
+          "start": 217.551,
+          "end": 220.98
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_histogram.c",
+          "seconds": 3.4,
+          "start": 237.107,
+          "end": 240.492
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_metric_histogram.c",
+          "seconds": 3.4,
+          "start": 237.734,
+          "end": 241.132
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdmap.c",
+          "seconds": 3.3,
+          "start": 2028.369,
+          "end": 2031.688
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_http_parser.c",
+          "seconds": 3.3,
+          "start": 2256.789,
+          "end": 2260.136
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_cloudwatch_emf.c",
+          "seconds": 3.2,
+          "start": 215.812,
+          "end": 218.995
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_gauge.c",
+          "seconds": 3.1,
+          "start": 227.032,
+          "end": 230.095
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_rconf.c",
+          "seconds": 3.0,
+          "start": 2254.168,
+          "end": 2257.177
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_text.c",
+          "seconds": 2.9,
+          "start": 217.549,
+          "end": 220.409
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_encode_text.c",
+          "seconds": 2.9,
+          "start": 240.57,
+          "end": 243.485
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_resource.c",
+          "seconds": 2.9,
+          "start": 245.393,
+          "end": 248.282
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_filter.c",
+          "seconds": 2.8,
+          "start": 227.029,
+          "end": 229.782
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdlist.c",
+          "seconds": 2.8,
+          "start": 2027.602,
+          "end": 2030.415
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_fifo.c",
+          "seconds": 2.8,
+          "start": 2254.327,
+          "end": 2257.162
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/monkey.c",
+          "seconds": 2.8,
+          "start": 2332.502,
+          "end": 2335.266
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_summary.c",
+          "seconds": 2.7,
+          "start": 237.755,
+          "end": 240.505
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_scope.c",
+          "seconds": 2.7,
+          "start": 257.586,
+          "end": 260.288
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_counter.c",
+          "seconds": 2.6,
+          "start": 215.812,
+          "end": 218.412
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdlog.c",
+          "seconds": 2.6,
+          "start": 2028.361,
+          "end": 2031.004
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_chunk.c",
+          "seconds": 2.6,
+          "start": 2111.666,
+          "end": 2114.219
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_stream.c",
+          "seconds": 2.6,
+          "start": 2254.11,
+          "end": 2256.727
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_untyped.c",
+          "seconds": 2.5,
+          "start": 237.764,
+          "end": 240.308
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_link.c",
+          "seconds": 2.4,
+          "start": 245.376,
+          "end": 247.811
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_metric.c",
+          "seconds": 2.3,
+          "start": 237.73,
+          "end": 239.989
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_http_thread.c",
+          "seconds": 2.3,
+          "start": 2256.792,
+          "end": 2259.083
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_random.c",
+          "seconds": 2.2,
+          "start": 245.389,
+          "end": 247.543
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdbase64.c",
+          "seconds": 2.2,
+          "start": 263.835,
+          "end": 266.076
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_mimetype.c",
+          "seconds": 2.2,
+          "start": 2332.427,
+          "end": 2334.629
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_stream.c",
+          "seconds": 2.2,
+          "start": 2332.489,
+          "end": 2334.712
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_mpack_utils.c",
+          "seconds": 2.1,
+          "start": 237.737,
+          "end": 239.796
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_label.c",
+          "seconds": 2.1,
+          "start": 237.718,
+          "end": 239.862
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_version.c",
+          "seconds": 2.1,
+          "start": 257.594,
+          "end": 259.685
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdkafka_roundrobin_assignor.c",
+          "seconds": 2.1,
+          "start": 1550.895,
+          "end": 1552.98
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_net.c",
+          "seconds": 2.1,
+          "start": 2332.43,
+          "end": 2334.56
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_socket.c",
+          "seconds": 2.1,
+          "start": 2332.487,
+          "end": 2334.57
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_header.c",
+          "seconds": 1.9,
+          "start": 2254.341,
+          "end": 2256.194
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_encode_influx.c",
+          "seconds": 1.8,
+          "start": 215.812,
+          "end": 217.626
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmetrics.c",
+          "seconds": 1.7,
+          "start": 215.812,
+          "end": 217.468
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdstring.c",
+          "seconds": 1.7,
+          "start": 2111.578,
+          "end": 2113.317
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/chunkio.c",
+          "seconds": 1.7,
+          "start": 2111.662,
+          "end": 2113.396
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_error.c",
+          "seconds": 1.7,
+          "start": 2111.668,
+          "end": 2113.405
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_atomic_clang.c",
+          "seconds": 1.6,
+          "start": 215.812,
+          "end": 217.435
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_memfs.c",
+          "seconds": 1.6,
+          "start": 2113.351,
+          "end": 2114.974
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_stats.c",
+          "seconds": 1.6,
+          "start": 2254.107,
+          "end": 2255.718
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_utils.c",
+          "seconds": 1.6,
+          "start": 2332.495,
+          "end": 2334.106
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_time.c",
+          "seconds": 1.5,
+          "start": 237.76,
+          "end": 239.291
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_id.c",
+          "seconds": 1.5,
+          "start": 240.573,
+          "end": 242.112
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdcrc32.c",
+          "seconds": 1.5,
+          "start": 263.842,
+          "end": 265.345
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdxxhash.c",
+          "seconds": 1.5,
+          "start": 2111.632,
+          "end": 2113.089
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_event.c",
+          "seconds": 1.5,
+          "start": 2254.127,
+          "end": 2255.641
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_string.c",
+          "seconds": 1.5,
+          "start": 2254.172,
+          "end": 2255.69
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_mpack_utils.c",
+          "seconds": 1.4,
+          "start": 245.385,
+          "end": 246.835
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/nanopb/pb_decode.c",
+          "seconds": 1.4,
+          "start": 257.632,
+          "end": 259.064
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctraces.c",
+          "seconds": 1.3,
+          "start": 257.601,
+          "end": 258.874
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdrand.c",
+          "seconds": 1.3,
+          "start": 2062.144,
+          "end": 2063.449
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_scan.c",
+          "seconds": 1.3,
+          "start": 2187.704,
+          "end": 2189.016
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/nanopb/pb_encode.c",
+          "seconds": 1.2,
+          "start": 257.635,
+          "end": 258.844
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_cache.c",
+          "seconds": 1.2,
+          "start": 2254.273,
+          "end": 2255.449
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/crc32c.c",
+          "seconds": 1.1,
+          "start": 257.61,
+          "end": 258.749
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdvarint.c",
+          "seconds": 1.0,
+          "start": 2111.624,
+          "end": 2112.591
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_opts.c",
+          "seconds": 0.9,
+          "start": 237.747,
+          "end": 238.64
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_meta.c",
+          "seconds": 0.9,
+          "start": 2119.767,
+          "end": 2120.617
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_utils.c",
+          "seconds": 0.9,
+          "start": 2254.271,
+          "end": 2255.205
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_user.c",
+          "seconds": 0.9,
+          "start": 2332.492,
+          "end": 2333.39
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdaddr.c",
+          "seconds": 0.8,
+          "start": 260.326,
+          "end": 261.132
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/tinycthread_extra.c",
+          "seconds": 0.8,
+          "start": 2111.655,
+          "end": 2112.414
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/nanopb/pb_common.c",
+          "seconds": 0.7,
+          "start": 257.628,
+          "end": 258.333
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_iov.c",
+          "seconds": 0.7,
+          "start": 2254.132,
+          "end": 2254.825
+        },
+        {
+          "unit": "cmetrics/lib/cmetrics/src/cmt_log.c",
+          "seconds": 0.6,
+          "start": 237.722,
+          "end": 238.349
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_log.c",
+          "seconds": 0.6,
+          "start": 245.381,
+          "end": 246.002
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rddl.c",
+          "seconds": 0.6,
+          "start": 267.122,
+          "end": 267.748
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdmurmur2.c",
+          "seconds": 0.6,
+          "start": 2028.378,
+          "end": 2028.933
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_file.c",
+          "seconds": 0.6,
+          "start": 2254.13,
+          "end": 2254.71
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_clock.c",
+          "seconds": 0.6,
+          "start": 2254.308,
+          "end": 2254.926
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_server/mk_kernel.c",
+          "seconds": 0.6,
+          "start": 2332.42,
+          "end": 2332.993
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdregex.c",
+          "seconds": 0.5,
+          "start": 2111.571,
+          "end": 2112.035
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_utils.c",
+          "seconds": 0.5,
+          "start": 2254.113,
+          "end": 2254.616
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdgz.c",
+          "seconds": 0.4,
+          "start": 267.132,
+          "end": 267.536
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdfnv1a.c",
+          "seconds": 0.4,
+          "start": 267.126,
+          "end": 267.543
+        },
+        {
+          "unit": "monkey/lib/monkey/mk_core/mk_memory.c",
+          "seconds": 0.4,
+          "start": 2254.165,
+          "end": 2254.535
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/opentelemetry/metrics.pb.c",
+          "seconds": 0.3,
+          "start": 257.642,
+          "end": 257.934
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/rdports.c",
+          "seconds": 0.3,
+          "start": 2028.389,
+          "end": 2028.732
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/tinycthread.c",
+          "seconds": 0.2,
+          "start": 2111.651,
+          "end": 2111.83
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_log.c",
+          "seconds": 0.2,
+          "start": 2112.074,
+          "end": 2112.281
+        },
+        {
+          "unit": "chunkio/lib/chunkio/src/cio_os.c",
+          "seconds": 0.2,
+          "start": 2151.157,
+          "end": 2151.399
+        },
+        {
+          "unit": "ctraces/lib/ctraces/src/ctr_utils.c",
+          "seconds": 0.1,
+          "start": 257.591,
+          "end": 257.663
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/opentelemetry/resource.pb.c",
+          "seconds": 0.1,
+          "start": 257.646,
+          "end": 257.751
+        },
+        {
+          "unit": "librdkafka/lib/librdkafka-2.15.0/src/opentelemetry/common.pb.c",
+          "seconds": 0.1,
+          "start": 257.639,
+          "end": 257.771
+        },
+        {
+          "unit": "monkey-libevent/lib/monkey/tls/tls_stub.c",
+          "seconds": 0.0,
+          "start": 2332.515,
+          "end": 2332.516
+        }
+      ]
+    }
+  ],
+  "clang_preparation": {
+    "units": 186,
+    "invocations": 558,
+    "preprocess_seconds": 6.655523,
+    "syntax_seconds": 10.628934,
+    "line_marker_seconds": 6.942188,
+    "total_seconds": 24.226645
+  }
+}

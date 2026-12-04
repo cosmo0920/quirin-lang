@@ -1,0 +1,127 @@
+{
+ "argv_requested": [
+  "sh",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/docs/reports/audit-wall-time-measure/scripts/opt-in-current.sh",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/side-tip",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/run-ns-j16",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/side-tip/target/release/quirin-audit",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/prep-tip",
+  "16"
+ ],
+ "argv_run": [
+  "sh",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/docs/reports/audit-wall-time-measure/scripts/opt-in-current.sh",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/side-tip",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/run-ns-j16",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/side-tip/target/release/quirin-audit",
+  "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa/private/aw/prep-tip",
+  "16"
+ ],
+ "budget": {
+  "QCORE_AUDIT_JOBS": {
+   "after": "3",
+   "before": null
+  },
+  "admission_mib": 7168,
+  "jobs_cap": 3,
+  "label": "7G",
+  "mechanism": "QCORE_AUDIT_JOBS",
+  "memory_budget_mib": 7168,
+  "route_class": null
+ },
+ "class": "audit",
+ "cwd": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-ab987350d1ef432fa",
+ "exit": 0,
+ "finished": "2026-12-03T22:50:33+00:00",
+ "limits": {
+  "deadline_from": "default",
+  "deadline_seconds": null,
+  "queue": true,
+  "queue_lapse_from": "default",
+  "queue_lapse_seconds": 600.0,
+  "stall_timeout_from": "default",
+  "stall_timeout_seconds": 7200.0,
+  "stop_grace_seconds": 60.0
+ },
+ "max_rss_kib": 11390656,
+ "max_rss_within_admission": false,
+ "monitor": {
+  "admission_mib": 7168,
+  "deadline_seconds": null,
+  "io_unreadable_pids": [
+   1563029
+  ],
+  "last_sample": {
+   "admission_mib": 7168,
+   "at": "2026-12-03T22:50:24+00:00",
+   "cpu_seconds": 7471.54,
+   "deadline_seconds": null,
+   "io": {
+    "rchar": 113036469331,
+    "read_bytes": 33624064,
+    "syscr": 98693057,
+    "syscw": 115886926,
+    "wchar": 108020577820,
+    "write_bytes": 557367296
+   },
+   "last_progress_at": "2026-12-03T22:50:14+00:00",
+   "peak_tree_rss_kib": 10063496,
+   "processes": 3,
+   "stall_timeout_seconds": 7200.0,
+   "tree_rss_kib": 5542268
+  },
+  "peak_at": "2026-12-03T22:15:57+00:00",
+  "peak_tree_rss_kib": 10063496,
+  "progress_file": null,
+  "rss_over_admission": {
+   "first_after_seconds": 391.5,
+   "first_at": "2026-12-03T22:15:47+00:00",
+   "first_tree_rss_kib": 8944488,
+   "largest_pid": 1546775,
+   "largest_rss_kib": 8929744,
+   "peak_tree_rss_kib": 10063496,
+   "samples_over": 85
+  },
+  "sample_errors": 0,
+  "sample_interval_seconds": 10.0,
+  "samples": 246,
+  "samples_unmeasured": 2,
+  "stall_timeout_seconds": 7200.0,
+  "stop_grace_seconds": 60.0
+ },
+ "pid": 933111,
+ "schema": "quirin-gate-slot/1",
+ "slot_record": {
+  "admitted_at": "2026-12-03T22:09:15+00:00",
+  "audit_slot_ceiling": 30,
+  "class": "audit",
+  "gate_dir": "/tmp/quirin-gate",
+  "held": [
+   "legacy",
+   "audit/0"
+  ],
+  "legacy_lock": {
+   "mode": "shared",
+   "path": "/tmp/qcore-c-card-validation-20261022.lock"
+  },
+  "mem_available_kib": 115034000,
+  "mem_total_kib": 127101912,
+  "queue": {
+   "admitted_at": "2026-12-03T22:09:15+00:00",
+   "ahead_at_request": 13,
+   "enabled": true,
+   "family": "audit",
+   "lapse_seconds": 600.0,
+   "lapsed_skipped": 0,
+   "passed_over": [],
+   "position": 1,
+   "position_at_request": 14,
+   "reclaimed": [],
+   "seq": 834
+  },
+  "slot": 0,
+  "slot_count": 15,
+  "waited_seconds": 7515.432
+ },
+ "started": "2026-12-03T22:09:15+00:00"
+}

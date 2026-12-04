@@ -49,6 +49,7 @@ extern fn cmt_map_metric_get(opts: ptr<mut, u8>,
                              write_op: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_borrowed(opts);
     ensures normal resource_borrowed(map);
     ensures normal resource_borrowed(labels_count);
@@ -64,6 +65,7 @@ extern fn cmt_map_metric_get_val(opts: ptr<mut, u8>,
                                  out_val: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_borrowed(opts);
     ensures normal resource_borrowed(map);
     ensures normal resource_borrowed(labels_count);
@@ -75,6 +77,7 @@ contract {
 extern fn cmt_map_metric_destroy(metric: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_unpublished(metric, _head);
     ensures normal resource_released(metric, nonnull);
     ensures normal resource_return_none();
@@ -88,7 +91,30 @@ contract {
 extern fn cmt_map_metrics_expire(map: ptr<mut, u8>, expiration: u64) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
     ensures normal resource_borrowed(map);
     ensures normal resource_borrowed(expiration);
     ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_map_create` (`lib/cmetrics/src/cmt_map.c:111-169`): allocates a fresh
+//   `struct cmt_map` via `calloc`, copies `labels` into owned SDS entries,
+//   stores non-owning pointers to `opts` and `parent`, and returns the owned
+//   map (freed by `cmt_map_destroy`) or `NULL` on failure. Paired with
+//   `cmetrics/map_lifetime.qv` in `contract_views`.
+extern fn cmt_map_create(metric_type: i32,
+                         opts: ptr<mut, u8>,
+                         count: i32,
+                         labels: ptr<mut, ptr<mut, u8>>,
+                         parent: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/map_lifetime.qv;
+    ensures normal resource_borrowed(metric_type);
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_return_owned(nullable);
 };

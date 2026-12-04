@@ -1,0 +1,27 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE",
+ "base": "53a2ad246",
+ "measured_tip": "fc84fdf82",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE** (provider contracts only, `fluent_bit/http_server_lifecycle.qv`; [report](../../reports/missing-contracts-29-http-server-lifecycle/README.md)). Queue row #29: seven Fluent Bit functions audited at `1a9b0d532ff37` gain resource contract v1 declarations with every parameter `resource_borrowed`: `flb_http_response_get_header` (result borrowed from `response`, nullable), `flb_http_server_options_init`, `flb_http_request_destroy` (its `releasable` free is unreachable: the struct is zeroed before the test), `flb_http_response_destroy`, `flb_hs_response_send_string`, `flb_http_server_pause` and `flb_http_server_resume`. `flb_http_stream_destroy` (frees `stream` only when `stream->releasable` is set) and `flb_input_http_server_options_init` (retains `user_data`, the request callback and `input_instance` interior pointers in `options`) stay undeclared, fail-closed. Pinned 309 / 0 flexible for the crate; `providers/contracts.py check` exit 0. The fluent-bit-system route over the `1a9b0d532` inputs stalled after its member-facts pre-pass on the base binary as well as the tip and was stopped, so no moved row and no Unknown -> Safe is claimed; opt-in current is measured by the integrator for the batch. Registered FLB-OBJECT-FLAG-CUSTODY and FLB-INPUT-DOWNSTREAM-SET-RETENTION.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FLB-OBJECT-FLAG-CUSTODY",
+   "operation": "register",
+   "title": "A destructor that frees its argument only when a field of that argument says so has no resource v1 statement",
+   "text": "Registered by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE. `flb_http_stream_destroy` (Fluent Bit 1a9b0d532, src/flb_http_common.c:1596-1610) always tears down the stream's members but calls `flb_free(stream)` only when `stream->releasable` is set (true from `flb_http_stream_create`, false for embedded streams such as `&session->stream`). Resource v1 has no mode chosen by a field of the argument (contract specification C04.4 item 3 forbids value-dependent modes), so neither `resource_released` nor `resource_borrowed` holds at every call and the function stays undeclared (Unknown at its callers). The same shape kept `flb_log_event_encoder_destroy` and `flb_log_event_decoder_destroy` undeclared (`dynamically_allocated`, queue row 2). Closing it needs either a premise or kind tying the flag to the allocation origin, or caller-side correlation of the flag with the constructor that set it.",
+   "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
+   "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
+  },
+  {
+   "id": "FLB-INPUT-DOWNSTREAM-SET-RETENTION",
+   "operation": "register",
+   "title": "The landed flb_input_downstream_set declaration states a plain borrow where the body conditionally retains stream",
+   "text": "Found by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE while reading neighbouring HTTP server bodies. `providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_common_downstream.qv` (queue row 19, 5c6d3bc8d) declares `flb_input_downstream_set(stream, ins)` with `resource_borrowed(stream)` and `resource_borrowed(ins)`, but at Fluent Bit 1a9b0d532 (src/flb_input.c:3442-3460) a threaded input links `&stream->base._head` into `&ins->downstreams`: `ins` retains `stream`. Contract specification C04.14 says a retained pointer is never reduced to a plain `resource_borrowed`; the retention is conditional on `flb_input_is_threaded(ins)`, so `resource_retained_by` (unconditional or `when`-guarded on an argument) may not state it either. Re-audit the declaration: withdraw it (fail-closed) or restate it if the vocabulary admits the conditional retention. Not changed by this card (another card's module).",
+   "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
+   "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
+  }
+ ]
+}

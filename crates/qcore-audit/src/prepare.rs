@@ -45,9 +45,18 @@
 //! clang-build`) also builds and links the `fluent-bit` executable in the
 //! same build tree and writes the link-resolution artifact and a candidate
 //! rule 4c link map under `link-resolution/` ([`crate::link_resolution`]).
-//! `--build-jobs N` sets that build's and the object reproduction's
-//! parallelism (default 2). Without `--link` nothing is linked and every
-//! file is written as before.
+//! Without `--link` nothing is linked and every file is written as before.
+//!
+//! Card **AUDIT-WALL-TIME-MEASURE** (user decision 2026-12-04): `--build-jobs
+//! N` sets the parallelism of every build `prepare` and `prepare clang-build`
+//! run: the `cmetrics-static` build, the generated-inputs build and, with
+//! `--link`, the link build and the object reproduction. It defaults to the
+//! host's available parallelism (`std::thread::available_parallelism`, 2
+//! when it cannot be read; the figure was a fixed `-j2` before, and the
+//! link's default 2). `prepare monkey` builds nothing (Monkey is configured
+//! only), so it refuses the flag. The job count reaches only `cmake --build`'s
+//! `-jN`, which each step record's build argv shows as run; it changes no
+//! configure command, compile command or generated file.
 //!
 //! The step records are written byte for byte as the scripts wrote them
 //! (Python `json.dumps(indent=2)`, insertion order, ASCII escapes; see
@@ -72,9 +81,9 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--link [--build-jobs N]] [--verbose] [--run [--jobs N] [--no-function-linker] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
-[--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--link [--build-jobs N]] [--verbose]
+[--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
 [--clangxx PATH] [--cmake PATH] [--repository DIR] [--verbose]";
 
@@ -254,8 +263,10 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
         }
         index += 2;
     }
-    if options.build_jobs.is_some() && !options.link {
-        return Err("--build-jobs sets the link step's parallelism; it needs --link".into());
+    if options.build_jobs.is_some() && step == Step::Monkey {
+        return Err(format!(
+            "--build-jobs sets the Fluent Bit builds' parallelism; prepare monkey builds nothing\n{USAGE}"
+        ));
     }
     if options.jobs.is_some() && !options.run {
         return Err("--jobs sets the chained audit's job count; it needs --run".into());
@@ -311,6 +322,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
                 revision: &revision,
                 output: options.output.as_deref(),
                 tools: &tools,
+                build_jobs: build_jobs(&options),
             })?;
             println!("{}", prepared.config_path.display());
             if options.link {
@@ -365,10 +377,33 @@ fn link(
         build: &prepared.build,
         database: &prepared.database,
         cmake: &tools.cmake,
-        jobs: options.build_jobs.unwrap_or(2),
+        jobs: build_jobs(options),
         output: &prepared.output.join("link-resolution"),
         profile_directory: &repository.join("contract/profiles/fluent-bit"),
     })
+}
+
+/// Card AUDIT-WALL-TIME-MEASURE: the parallelism of every build preparation
+/// runs: `--build-jobs N`, else the host's available parallelism, else 2 (the
+/// former fixed figure) when the host's cannot be read.
+fn build_jobs(options: &Options) -> usize {
+    options.build_jobs.unwrap_or_else(|| {
+        std::thread::available_parallelism().map_or(2, std::num::NonZeroUsize::get)
+    })
+}
+
+/// `cmake --build BUILD --target TARGETS... -jJOBS`: the argv of each
+/// `cmake --build` step of `prepare clang-build`, recorded as run.
+fn cmake_build_command(cmake: &str, build: &str, targets: &[&str], jobs: usize) -> Vec<String> {
+    let mut command: Vec<String> = vec![
+        cmake.to_owned(),
+        "--build".into(),
+        build.to_owned(),
+        "--target".into(),
+    ];
+    command.extend(targets.iter().map(|target| (*target).to_owned()));
+    command.push(format!("-j{jobs}"));
+    command
 }
 
 /// The QCore-C repository whose profiles and providers preparation names.
@@ -404,6 +439,8 @@ struct ClangBuildRequest<'a> {
     revision: &'a str,
     output: Option<&'a Path>,
     tools: &'a Tools,
+    /// Card AUDIT-WALL-TIME-MEASURE: `-jN` of both `cmake --build` steps.
+    build_jobs: usize,
 }
 
 struct ClangBuildPrepared {
@@ -538,14 +575,12 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         "-DFLB_EXAMPLES=ON".into(),
     ];
     logged(&configure, &build.join("configure.log"))?;
-    let native: Vec<String> = vec![
-        request.tools.cmake.clone(),
-        "--build".into(),
-        text(&build)?.into(),
-        "--target".into(),
-        "cmetrics-static".into(),
-        "-j2".into(),
-    ];
+    let native = cmake_build_command(
+        &request.tools.cmake,
+        text(&build)?,
+        &["cmetrics-static"],
+        request.build_jobs,
+    );
     logged(&native, &build.join("native-build.log"))?;
     // Card CURRENT-RUN-DEFECTS: the build-time generated inputs, so every
     // unit of the database preprocesses under its own command.
@@ -556,15 +591,12 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
     )?;
     let generated_targets = generated_input_targets(&help);
     let generated = (!generated_targets.is_empty()).then(|| {
-        let mut command: Vec<String> = vec![
-            request.tools.cmake.clone(),
-            "--build".into(),
-            build_text.into(),
-            "--target".into(),
-        ];
-        command.extend(generated_targets.iter().map(|target| (*target).to_owned()));
-        command.push("-j2".into());
-        command
+        cmake_build_command(
+            &request.tools.cmake,
+            build_text,
+            &generated_targets,
+            request.build_jobs,
+        )
     });
     if let Some(command) = &generated {
         logged(command, &build.join("generated-inputs-build.log"))?;
@@ -968,6 +1000,7 @@ fn prepare_all(
         Some(path) => path.clone(),
         None => repository.join("build/cycle19/clang").join(&pin),
     };
+    let jobs = build_jobs(options);
     // A chained run checks its Clang before the long build, not after it.
     let audit_clang = if options.run {
         Some(chained_clang(tools)?)
@@ -987,6 +1020,7 @@ fn prepare_all(
         revision,
         output: Some(&output),
         tools,
+        build_jobs: jobs,
     })?;
     if clang_build.pin != pin {
         return Err("the Fluent Bit revision moved during preparation".into());
@@ -1120,6 +1154,9 @@ fn prepare_all(
             "source": clang_build.source,
             "build": clang_build.build,
             "configure_command": clang_build.configure,
+            // Card AUDIT-WALL-TIME-MEASURE: the `-jN` of every build above
+            // (the provenance record's build argv carries it as run).
+            "build_jobs": jobs,
             "configuration": clang_build.config_path,
             "configuration_sha256": sha(&clang_build.config_path)?,
             "provenance": clang_build.provenance_path,
@@ -1590,7 +1627,9 @@ mod tests {
         assert!(parse(&args(&["--link", "--run"])).unwrap().1.link);
         for misuse in [
             &["monkey", "--fluent-bit", "x", "--link"][..],
-            &["--build-jobs", "2"],
+            &["monkey", "--fluent-bit", "x", "--build-jobs", "2"],
+            &["--build-jobs", "0"],
+            &["--build-jobs", "two"],
             &["--link", "--build-jobs", "0"],
             &["--link", "--link"],
             &["--link", "--build-jobs", "2", "--build-jobs", "3"],
@@ -1610,6 +1649,48 @@ mod tests {
     }
 
     #[cfg(unix)]
+    /// Card AUDIT-WALL-TIME-MEASURE: `--build-jobs N` sets every build's
+    /// `-jN` with or without `--link` (Monkey builds nothing and refuses it);
+    /// without it the host's available parallelism is used, never a fixed 2.
+    #[test]
+    fn build_jobs_reach_every_build_and_default_to_the_host() {
+        for arguments in [
+            &["--build-jobs", "8"][..],
+            &["clang-build", "--build-jobs", "8"],
+            &["--build-jobs", "8", "--link", "--run"],
+        ] {
+            let options = parse(&args(arguments)).unwrap().1;
+            assert_eq!(options.build_jobs, Some(8), "{arguments:?}");
+            assert_eq!(build_jobs(&options), 8, "{arguments:?}");
+        }
+        let host = std::thread::available_parallelism().map_or(2, std::num::NonZeroUsize::get);
+        assert_eq!(build_jobs(&parse(&args(&[])).unwrap().1), host);
+        assert_eq!(build_jobs(&parse(&args(&["--link"])).unwrap().1), host);
+        assert_eq!(
+            cmake_build_command("cmake", "/b", &["cmetrics-static"], 8),
+            args(&[
+                "cmake",
+                "--build",
+                "/b",
+                "--target",
+                "cmetrics-static",
+                "-j8"
+            ])
+        );
+        assert_eq!(
+            cmake_build_command("cmake", "/b", &["libluajit", "backtrace"], 32),
+            args(&[
+                "cmake",
+                "--build",
+                "/b",
+                "--target",
+                "libluajit",
+                "backtrace",
+                "-j32"
+            ])
+        );
+    }
+
     #[test]
     fn preparation_logs_are_readable_before_exit_and_keep_final_order_on_failure() {
         use std::time::{Duration, SystemTime, UNIX_EPOCH};

@@ -38,6 +38,8 @@ use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::{Condvar, Mutex, PoisonError};
 
+mod dispatch_window;
+
 /// The environment variable that selects the job count when no command-line
 /// flag does.
 pub const JOBS_VARIABLE: &str = "QCORE_AUDIT_JOBS";
@@ -339,9 +341,11 @@ enum Slot<R> {
 /// `consume` in task order, stopping at the first error `consume` returns.
 ///
 /// `dispatch` is the order in which tasks are *started* when `jobs > 1`: a
-/// permutation of `0..tasks.len()` (for example, longest first). Priority is
-/// restricted to the next `jobs` unconsumed positions, bounding active and
-/// completed-but-unconsumed products together. It never
+/// permutation of `0..tasks.len()` (for example, longest first). A task within
+/// the next `jobs` unconsumed positions may always start; a task beyond them
+/// only while fewer than `2 * jobs` tasks are started but unconsumed
+/// ([`dispatch_window`]); active and completed-but-unconsumed products
+/// together are therefore at most `3 * jobs`. It never
 /// changes the order of consumption. `None` starts tasks in task order. It is
 /// ignored when `jobs == 1`, which computes each task just before consuming
 /// it.
@@ -391,8 +395,11 @@ where
         return Ok(());
     }
     // Bound started-but-not-consumed tasks, including completed results.
-    // Priority applies only inside this moving window: a slow early unit
-    // cannot cause the rest of the corpus to accumulate behind it.
+    // Inside the moving window a task may always start; beyond it only while
+    // the started-but-unconsumed count is under a budget: a slow early unit
+    // cannot cause the rest of the corpus to accumulate behind it without
+    // bound, and cannot keep the heaviest units from starting.
+    let admission = dispatch_window::Admission::new(jobs);
     struct State<T, R> {
         pending: Vec<Option<T>>,
         order: Vec<usize>,
@@ -419,25 +426,29 @@ where
         for _ in 0..jobs.min(count) {
             scope.spawn(|| {
                 loop {
-                    let next = {
-                        let mut guard = state.lock().unwrap_or_else(PoisonError::into_inner);
-                        loop {
-                            if guard.stop || guard.order.is_empty() {
-                                break None;
+                    let next =
+                        {
+                            let mut guard = state.lock().unwrap_or_else(PoisonError::into_inner);
+                            loop {
+                                if guard.stop || guard.order.is_empty() {
+                                    break None;
+                                }
+                                let frontier = guard.frontier;
+                                // Every consumed task was started, and a started
+                                // task has left `order`.
+                                let unconsumed = count - guard.order.len() - frontier;
+                                if let Some(position) = guard.order.iter().position(|&index| {
+                                    admission.may_start(index, frontier, unconsumed)
+                                }) {
+                                    let index = guard.order.remove(position);
+                                    let task = guard.pending[index]
+                                        .take()
+                                        .expect("each task dispatched once");
+                                    break Some((index, task));
+                                }
+                                guard = ready.wait(guard).unwrap_or_else(PoisonError::into_inner);
                             }
-                            let end = guard.frontier.saturating_add(jobs);
-                            if let Some(position) =
-                                guard.order.iter().position(|&index| index < end)
-                            {
-                                let index = guard.order.remove(position);
-                                let task = guard.pending[index]
-                                    .take()
-                                    .expect("each task dispatched once");
-                                break Some((index, task));
-                            }
-                            guard = ready.wait(guard).unwrap_or_else(PoisonError::into_inner);
-                        }
-                    };
+                        };
                     let Some((index, task)) = next else { break };
                     let outcome =
                         match catch_unwind(AssertUnwindSafe(|| scoped_work(|| work(task)))) {
@@ -539,6 +550,9 @@ mod tests {
                 self.0.fetch_sub(1, Ordering::SeqCst);
             }
         }
+        // Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: the reversed
+        // dispatch starts tasks 99, 98, ... beyond the window while fewer than
+        // `2 * jobs` are unconsumed; live products stay within `3 * jobs`.
         for jobs in [2, 3, 4] {
             let live = AtomicUsize::new(0);
             let consumed = AtomicUsize::new(0);
@@ -547,8 +561,7 @@ mod tests {
                 jobs,
                 Some((0..100).rev().collect()),
                 |index| {
-                    assert!(index < consumed.load(Ordering::SeqCst) + jobs);
-                    assert!(live.fetch_add(1, Ordering::SeqCst) < jobs);
+                    assert!(live.fetch_add(1, Ordering::SeqCst) < 3 * jobs);
                     if index == 0 {
                         std::thread::sleep(Duration::from_millis(20));
                     }
@@ -564,6 +577,154 @@ mod tests {
             .unwrap();
             assert_eq!(live.load(Ordering::SeqCst), 0);
             assert_eq!(consumed.load(Ordering::SeqCst), 100);
+        }
+    }
+
+    /// Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: products started
+    /// but not consumed never exceed `3 * jobs` (the window plus the budget
+    /// beyond it), whatever the dispatch order, while the consumer is slow
+    /// and the head of the task order is the slowest task.
+    #[test]
+    fn retained_products_stay_within_three_times_the_job_count() {
+        struct Product<'a>(&'a AtomicUsize);
+        impl Drop for Product<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        let weights = (0..60u64).map(|i| (i * 37) % 23).collect::<Vec<_>>();
+        for jobs in [2, 4, 8] {
+            for dispatch in [
+                None,
+                Some((0..60).rev().collect::<Vec<_>>()),
+                Some(heaviest_first(&weights)),
+            ] {
+                let live = AtomicUsize::new(0);
+                let peak = AtomicUsize::new(0);
+                let mut consumed = 0;
+                run_ordered(
+                    (0..60).collect::<Vec<usize>>(),
+                    jobs,
+                    dispatch,
+                    |index| {
+                        let now = live.fetch_add(1, Ordering::SeqCst) + 1;
+                        peak.fetch_max(now, Ordering::SeqCst);
+                        if index == 0 {
+                            std::thread::sleep(Duration::from_millis(30));
+                        }
+                        (index, Product(&live))
+                    },
+                    |(index, product)| {
+                        assert_eq!(index, consumed);
+                        consumed += 1;
+                        std::thread::sleep(Duration::from_millis(1));
+                        drop(product);
+                        Ok::<(), ()>(())
+                    },
+                )
+                .unwrap();
+                assert_eq!(consumed, 60);
+                assert_eq!(live.load(Ordering::SeqCst), 0);
+                assert!(peak.load(Ordering::SeqCst) <= 3 * jobs);
+            }
+        }
+    }
+
+    /// Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: the Fluent Bit
+    /// shape. Task 0 is heavy and holds the consumption frontier; task 40, the
+    /// other heavy task, lies far beyond the window. Under heaviest-first
+    /// dispatch it now starts while task 0 still runs (task 0 waits for it,
+    /// with a timeout); under the old window it could start only after task 0
+    /// was consumed, so task 0's wait timed out and the two ran back to back.
+    #[test]
+    fn a_heavy_task_beyond_the_window_starts_while_the_frontier_task_runs() {
+        let mut weights = vec![1u64; 50];
+        weights[0] = 100;
+        weights[40] = 90;
+        for jobs in [2, 4, 16] {
+            let started = (Mutex::new(false), Condvar::new());
+            let mut seen = Vec::new();
+            reset_admission_trace();
+            run_ordered(
+                (0..50).collect::<Vec<usize>>(),
+                jobs,
+                Some(heaviest_first(&weights)),
+                |index| {
+                    let (flag, signal) = &started;
+                    if index == 40 {
+                        *flag.lock().unwrap() = true;
+                        signal.notify_all();
+                        return (index, true);
+                    }
+                    if index == 0 {
+                        let guard = flag.lock().unwrap();
+                        let (guard, _) = signal
+                            .wait_timeout_while(guard, Duration::from_secs(20), |on| !*on)
+                            .unwrap();
+                        return (index, *guard);
+                    }
+                    (index, true)
+                },
+                |result| {
+                    seen.push(result);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+            assert_eq!(
+                seen.iter().map(|(index, _)| *index).collect::<Vec<_>>(),
+                (0..50).collect::<Vec<_>>()
+            );
+            // The phase admission may lower the job count under cgroup memory
+            // pressure; one admitted job is the sequential loop, where task 0
+            // runs alone by definition.
+            let admitted = take_admission_trace()["phases"][0]["admitted"]
+                .as_u64()
+                .expect("one parallel phase was admitted");
+            if admitted >= 2 {
+                assert!(
+                    seen[0].1,
+                    "task 40 did not start while task 0 ran ({jobs} jobs)"
+                );
+            }
+        }
+    }
+
+    /// Card AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS: consumption order
+    /// and the first error in task order are independent of the job count and
+    /// of the dispatch order, starts beyond the window included.
+    #[test]
+    fn order_and_first_error_are_independent_of_jobs_and_dispatch() {
+        let weights = (0..40u64).map(|i| (i * 13) % 11).collect::<Vec<_>>();
+        let orders = [
+            None,
+            Some((0..40).rev().collect::<Vec<_>>()),
+            Some(heaviest_first(&weights)),
+            Some((0..40).map(|i| (i * 7) % 40).collect::<Vec<_>>()),
+        ];
+        for jobs in [1, 2, 3, 8, 16, 64] {
+            for dispatch in &orders {
+                let mut seen = Vec::new();
+                let result = run_ordered(
+                    (0..40).collect::<Vec<usize>>(),
+                    jobs,
+                    dispatch.clone(),
+                    |task| {
+                        std::thread::sleep(Duration::from_millis(weights[task]));
+                        if task == 17 || task == 31 {
+                            Err(task)
+                        } else {
+                            Ok(task * 3)
+                        }
+                    },
+                    |result| {
+                        seen.push(result?);
+                        Ok(())
+                    },
+                );
+                assert_eq!(result, Err(17));
+                assert_eq!(seen, (0..17).map(|task| task * 3).collect::<Vec<_>>());
+            }
         }
     }
 

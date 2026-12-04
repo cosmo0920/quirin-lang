@@ -190,3 +190,90 @@ contract {
     ensures normal resource_released(context, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`lib/ctraces/src/`):
+// - `ctr_id_get_buf` (`ctr_id.c:134-137`): returns `cid->buf`, borrowed from
+//   `cid`.
+// - `ctr_id_from_base16` (`ctr_id.c:190-267`): decodes hex string `id` into a
+//   fresh owned `struct ctrace_id *` (freed by `ctr_id_destroy`) or `NULL`;
+//   borrows `id`.
+// - `ctr_scope_span_destroy` (`ctr_scope.c:42-65`): no leading NULL guard
+//   (`nonnull`), destroys children, unlinks `_head`, and `free(scope_span)`.
+// - `ctr_span_destroy` (`ctr_span.c:393-454`): NULL-guarded (`nullable`),
+//   destroys children, unlinks lists, and `free(span)`.
+// - `ctr_resource_set_dropped_attr_count` (`ctr_resource.c:75-78`): writes
+//   scalar field; borrows `res` and `count`.
+// - `ctr_link_create` (`ctr_link.c:22-59`): allocates `struct ctrace_link`,
+//   copies id buffers, links `&link->_head` into `&span->links`, and returns
+//   the `span`-owned link pointer or `NULL`.
+// - `ctr_span_event_add_ts` (`ctr_span.c:460-496`): allocates
+//   `struct ctrace_span_event`, copies `name`, links `&ev->_head` into
+//   `&span->events`, and returns the `span`-owned event pointer or `NULL`.
+//
+// Deliberately omitted (fail-closed):
+// - `ctr_instrumentation_scope_create` (`ctr_scope.c:101-131`): transfers
+//   `attr` into `ins_scope->attr` on success but does not free `attr` on error
+//   returns.
+extern fn ctr_id_get_buf(cid: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cid);
+    ensures normal resource_return_borrowed_from(cid, nullable);
+};
+
+extern fn ctr_id_from_base16(id: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ctr_scope_span_destroy(scope_span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(scope_span, _head);
+    ensures normal resource_released(scope_span, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_destroy(span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(span, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_resource_set_dropped_attr_count(res: ptr<mut, u8>, count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(res);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_link_create(span: ptr<mut, u8>,
+                          trace_id_buf: ptr<mut, u8>,
+                          trace_id_len: usize,
+                          span_id_buf: ptr<mut, u8>,
+                          span_id_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(trace_id_buf);
+    ensures normal resource_borrowed(trace_id_len);
+    ensures normal resource_borrowed(span_id_buf);
+    ensures normal resource_borrowed(span_id_len);
+    ensures normal resource_return_borrowed_from(span, nullable);
+};
+
+extern fn ctr_span_event_add_ts(span: ptr<mut, u8>,
+                                name: ptr<mut, u8>,
+                                ts: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_borrowed_from(span, nullable);
+};

@@ -229,6 +229,12 @@ pub enum SourceContractClauseKind {
     /// and only beside `requires linkage_contract_v1;`; every other consumer
     /// rejects it. Before this card the spelling was a parse error.
     QuantLink,
+    /// Declarative contract view-linkage: `quant #view_of dir/module.qv;`.
+    /// Declares that this `extern fn` is a checked view alongside the same
+    /// function's declaration in `dir/module.qv` (verified by
+    /// `qcore_contract::contract_views` and `quirin-audit views`; adds no
+    /// runtime obligation).
+    QuantViewOf,
 }
 
 /// Where a contract clause list is read (card
@@ -1469,6 +1475,21 @@ impl<'a> SourceParser<'a> {
                 cursor = self.semicolon_before(cursor + 3, close)? + 1;
                 continue;
             }
+            if self.word(cursor, "quant")
+                && self.symbol(cursor + 1, Symbol::Hash)
+                && self.word(cursor + 2, "view_of")
+            {
+                if block == LinkageBlock::Link {
+                    return Err(self.error(
+                        cursor,
+                        "linkage-link-entry: a `link { ... };` block holds only `quant #link \
+                         NS::NAME;` entries",
+                    ));
+                }
+                clauses.push(self.view_of_clause(clause_start, close)?);
+                cursor = self.semicolon_before(cursor + 3, close)? + 1;
+                continue;
+            }
             if block == LinkageBlock::Link {
                 return Err(self.error(
                     cursor,
@@ -1484,6 +1505,14 @@ impl<'a> SourceParser<'a> {
                         hash + 1,
                         "linkage-reserved: `#link` at the start of a clause is a \
                          linkage_contract_v1 link (`quant #link NS::NAME;`), never a condition",
+                    ));
+                }
+                if self.symbol(hash, Symbol::Hash) && self.word(hash + 1, "view_of") {
+                    return Err(self.error(
+                        hash + 1,
+                        "view-of-reserved: `#view_of` at the start of a clause declares a \
+                         contract view relation (`quant #view_of dir/module.qv;`), never a \
+                         condition",
                     ));
                 }
                 if self.symbol(hash, Symbol::Hash)
@@ -1765,6 +1794,55 @@ impl<'a> SourceParser<'a> {
                 expression_source: self.source[expression_span.start..expression_span.end]
                     .trim()
                     .to_owned(),
+            },
+        })
+    }
+
+    /// Declarative contract view-linkage: `quant #view_of dir/module.qv;`.
+    /// Declares that this `extern fn` is a checked view alongside the same
+    /// function's declaration in `dir/module.qv` (verified by
+    /// `qcore_contract::contract_views` and `quirin-audit views`).
+    fn view_of_clause(
+        &self,
+        clause_start: usize,
+        close: usize,
+    ) -> Result<Located<SourceContractClause>, SourceParseError> {
+        let start = clause_start + 3;
+        if self.symbol(start, Symbol::Equal) || self.word(start, "in") {
+            return Err(self.error(
+                clause_start + 2,
+                "view-of-reserved: `#view_of` at the start of a clause declares a contract \
+                 view relation (`quant #view_of dir/module.qv;`), never a condition",
+            ));
+        }
+        let semicolon = self.semicolon_before(start, close)?;
+        if start == semicolon {
+            return Err(self.error(
+                start,
+                "view-of-target: expected a logical module path (`quant #view_of dir/module.qv;`)",
+            ));
+        }
+        let expression_span = self.range_span(start, semicolon);
+        let target = self.source[expression_span.start..expression_span.end].trim();
+        let valid_target = (target.ends_with(".qv") || target.ends_with(".qcore"))
+            && !target.starts_with('/')
+            && !target.contains("..")
+            && target
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/' | b'.'));
+        if !valid_target {
+            return Err(self.error(
+                start,
+                "view-of-target: expected a relative logical `.qv` module path \
+                 (`quant #view_of dir/module.qv;`)",
+            ));
+        }
+        Ok(Located {
+            span: self.range_span(clause_start, semicolon + 1),
+            value: SourceContractClause {
+                kind: SourceContractClauseKind::QuantViewOf,
+                expression_span,
+                expression_source: target.to_owned(),
             },
         })
     }

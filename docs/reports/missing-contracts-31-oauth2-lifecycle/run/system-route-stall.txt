@@ -1,0 +1,26 @@
+fluent-bit-system route over the prepared 1a9b0d532 inputs (scripts/side.sh, scripts/system.sh)
+base 53a2ad246 release quirin-audit sha256 418b12aea2443adb92b6580797356b64b3975ad20447b1d84f91b0b3391ed3b1
+tip 47346f7c9 release quirin-audit sha256 f21810f55db758b3f0da5cc9380de7c0f9761ecdb6df2fb4e321fff4614c882f
+base run started 2026-12-03T17:33:45Z finished 2026-12-03T19:43:52Z exit 124
+--- base stderr.log
+gate_slot: queue position 1 (ticket 808; 0 ahead, 0 behind)
+gate_slot: audit slot 1, budget 7168 MiB, admitted at 7168 MiB; stall timeout 2h, deadline none
+progress: [15s] member facts pre-pass: begin, 1421 unit(s), 3 worker(s)
+gate_slot: cannot read the I/O of pid(s) [585483]; the stall deadline counts those readings as progress
+progress: [601s] member facts pre-pass: end, 0/1421 unit(s) in 586.7s: read
+gate_slot: resident set 7341812 KiB across 1 process(es) (largest pid 580714, 7341812 KiB) exceeds the admission budget 7168 MiB, 1h6m45s into the run
+gate_slot: stopping its own command, pid 580714: no progress for 2h3s (no output, no progress-file change and no I/O by its 1 process(es) since 2026-12-03T17:43:48+00:00; CPU 7166.1s in that window) against --stall-timeout 2h; SIGTERM to its process tree now, SIGKILL after 1m; receipt <worktree>/private/gate-slot/20261203T173345Z-580707-audit.json
+gate_slot: peak resident set 7773428 KiB exceeds the admission budget 7168 MiB
+gate_slot: the process tree's resident set exceeded the admission budget 7168 MiB in 380 sample(s) from 2026-12-03T18:40:30+00:00, peak 7773428 KiB
+gate_slot: exit 124 (stopped: stall; the command's own exit 143); receipt <worktree>/private/gate-slot/20261203T173345Z-580707-audit.json
+--- base console.log
+bounds contracts (configured): 122 declaration(s) from 11 module(s); 113 pinned in force, 9 held (contract-pin-mismatch)
+outer contracts (configured): 2 contract(s) on 3 loader(s) from 2 module(s); 2 pinned in force, 1 held (contract-pin-mismatch)
+fluent-bit-system 1a9b0d532ff372562f215e69d83555599bbaa06e (current checkout)
+Historical source/native/provider evidence: Unknown; use quirin-audit pinned for historical replay
+outer contracts: `flb_plugin_load` reaches every record (the loader's pin is not in force)
+outer contracts: `flb_plugin_proxy_create` reaches every record (`flb_config` member `dso_plugins`: `void *` is a void pointer)
+outer contracts: `rd_kafka_plugin_new` reaches every record (`rd_kafka_conf_t *` is a pointer with an unclassified pointee)
+member facts pre-pass: 1421 unit(s), 977 read, 2 unread
+--- tip
+not run: stopped while queued for an audit slot, on the integrator's instruction

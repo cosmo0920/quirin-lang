@@ -1,0 +1,71 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "AUDIT-WALL-TIME-MEASURE",
+ "base": "95fca963b",
+ "measured_tip": "8f64ad9fe",
+ "profiles": [],
+ "increment_paragraph": "**AUDIT-WALL-TIME-MEASURE** (user decision 2026-12-04, \"launch the measurement card with the -j2 change\"; [report](../../reports/audit-wall-time-measure/README.md)). `quirin-audit prepare`'s two `cmake --build` steps (`cmetrics-static`, the generated inputs) ran a literal `-j2`; `--build-jobs N` now sets every build's `-jN` with or without `--link`, defaulting to the host's available parallelism (2 when unreadable), refused by `prepare monkey`, recorded in `build-provenance.json`'s build argv and `prepare.json`'s `clang_build.build_jobs`. It saves about 8 s of a 45-75 s prepare (the two configures are 34-57 s); three interleaved base/tip prepares of Fluent Bit 1a9b0d53 into equal-length paths are byte-identical in both compile databases and add no differing file beyond two runs of one binary except the side tree's path. The audit is the cost: the full opt-in `current --monkey-linked` run at 16 jobs spent 29.5 s in setup and 269 s in the member pre-pass, then ran the 10p/10q sync pre-pass (`894306418`) on one thread for more than 7,518 s until its slot's 2 h stall deadline stopped it; it is superlinear in program content (1,000 database entries 8 s). A device run without the two sync-declaring modules (timings only) took 39 min: unit analysis 90.5 % with 2.83 of 16 workers busy, because `run_ordered`'s dispatch window ran `rdkafka_admin.c` (856 s) and `rdkafka_mock_handlers.c` (863 s) back to back; no window would end that phase in 863 s. `--resume` repays setup and both pre-passes, and a checkpointed run omits `.components.json` and `callback_members.lifetime_protocols`. Measurement and tooling only: no analyser, rule, contract or Lean change; no verdict moved.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "SYNC-PREPASS-WALL-TIME",
+   "operation": "register",
+   "title": "The 10p/10q sync pre-pass runs single-threaded for more than two hours over the Fluent Bit compile database",
+   "text": "Measured by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current --monkey-linked, 16 jobs): after the member pre-pass (269 s), sync_prepass::run_for_entries (wired by 894306418 on 2026-12-03; loop_owner_census::census and condvar_join_census::census over every compile-database file, each reading the whole program) ran on one thread, with no I/O and a resident set growing from 7.0 to 8.1 GiB, for more than 7,518 s until the audit slot's 2 h stall deadline stopped the run (exit 124); it is at least 75 % of the route's at-least-9,960 s. It is superlinear in program content, not file count: on the same database cut to its first N entries it takes 0.7 s (51), 6.6 s (101), 10.1 s (201), 12.0 s (401), 6.2 s (700), 7.8 s (1,000); the last 421 entries are Fluent Bit's own src/, plugins/ and tests/internal. The default manifest (cycle19-resource-contracts.json) and the opt-in selection both load fluent_bit/loop_owner.qv and libc/pthread_sync.qv, so every Fluent Bit current run pays it; --jobs does not reach it and --resume does not skip it. DISCHARGE: profile it and remove the superlinear step, read the program once for both censuses, parallelise the reading, and/or cache its products by database and contract digests (checkpointable), with the run's 10p/10q facts byte-identical, and remeasure the full opt-in run to completion.",
+   "source": "docs/reports/audit-wall-time-measure/README.md",
+   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
+  },
+  {
+   "id": "AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS",
+   "operation": "register",
+   "title": "run_ordered's dispatch window runs the two heaviest librdkafka units one after the other",
+   "text": "Measured by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current without the two sync-declaring modules, a timing device, 16 jobs, 2,359.5 s): parallel::run_ordered starts a task only within the next jobs unconsumed positions in task order (62f10abda), so while librdkafka/rdkafka_admin.c (856.4 s, from 267 s) held the frontier the other workers idled (86 of 187 units done at 696 s, none started until 1,124 s) and rdkafka_mock_handlers.c (862.6 s) started 0.3 s after it ended: the pair is 1,719 s of the 2,135 s unit phase, and the phase averaged 2.83 of 16 busy workers. Greedy longest-first dispatch of the same 187 measured durations without a window ends the phase in 863 s at 8 to 32 jobs, about 1,270 s (54 % of that run) less. DISCHARGE: start the heaviest units regardless of the window (their source weights are known before dispatch) or size the window by memory headroom, consumption order unchanged and every report byte-identical, with the retained products' memory measured.",
+   "source": "docs/reports/audit-wall-time-measure/README.md",
+   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
+  },
+  {
+   "id": "CHECKPOINT-RESUME-REPAYS-PREPASSES",
+   "operation": "register",
+   "title": "quirin-audit current --resume reruns setup and both pre-passes before reusing any checkpoint",
+   "text": "Found by AUDIT-WALL-TIME-MEASURE (base 95fca963b): run_current_route_with_checkpoints runs the member-facts and 10p/10q sync pre-passes before checkpoint_run::run, so a --resume rerun on unchanged inputs repays them. Measured small (51-entry database, one unit): fresh 26.9 s, fill 27.8 s, resume 18.7 s, which reused the unit (0.2 s) and paid its 17.2 s setup and both pre-passes. At full size the reusable unit phase is about 2,135 s of a route whose setup and pre-passes exceed 7,800 s. DISCHARGE: checkpoint the pre-pass products under the database and contract digests so a resume reuses them, with the run's facts and reports byte-identical.",
+   "source": "docs/reports/audit-wall-time-measure/README.md",
+   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
+  },
+  {
+   "id": "CHECKPOINT-COMPOSITION-OMITS-PRODUCTS",
+   "operation": "register",
+   "title": "A checkpointed current run writes no .components.json and drops callback_members.lifetime_protocols",
+   "text": "Found by AUDIT-WALL-TIME-MEASURE (base 95fca963b, tip binary 8f64ad9fe, Fluent Bit 1a9b0d53, 51-entry database with a one-unit selection of librdkafka's cJSON.c): resource-diagnostics.json, .chunk-contracts.json and .source-effects.json are byte-identical across a fresh run, a --checkpoint-dir fill and its --resume, but both checkpointed runs write no resource-diagnostics.components.json (the fresh run's is 504,778 bytes) and their .contracts.json lacks callback_members.lifetime_protocols (the fresh run's holds one DeclaredAssumption protocol for flb_input_set_collector_time). DISCHARGE: compose both products from the checkpoints (or refuse checkpoint composition where they are needed), with a fresh-versus-checkpointed byte-identity test over every report artifact.",
+   "source": "docs/reports/audit-wall-time-measure/README.md",
+   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
+  },
+  {
+   "id": "AUDIT-SLOT-STALL-STOPS-CPU-BOUND-PREPASS",
+   "operation": "register",
+   "title": "The audit slot's default 2 h stall deadline stops a working opt-in current run inside the sync pre-pass",
+   "text": "Measured by AUDIT-WALL-TIME-MEASURE (base 95fca963b): gate_slot.py counts I/O, process starts and ends and a progress file as progress; the 10p/10q sync pre-pass does none of these, so the slot stopped the opt-in current run (stall breach, 7,163.6 CPU seconds in the window, exit 124) 2 h 10 min in. route_progress prints nothing inside either pre-pass. DISCHARGE: a heartbeat or progress file the route updates during long single-threaded phases (gate_slot already takes --progress-file), or a measured route-specific stall default; retire with SYNC-PREPASS-WALL-TIME if that phase becomes short.",
+   "source": "docs/reports/audit-wall-time-measure/README.md",
+   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
+  },
+  {
+   "id": "AUDIT-MEMORY-PERFORMANCE-FOLLOW-ONS",
+   "operation": "register",
+   "title": "audit-memory-performance's three performance follow-ons were never registered",
+   "text": "The archived report docs/reports/archive/language-and-tooling/audit-memory-performance/README.md owns three follow-ons: per-function Clang parsing in the Boolean source importer; repeated typed-access model reconstruction in CFG building (cache only with exact source/frontend identity); bounded handling of buffered Clang stdout and retained final report products. AUDIT-WALL-TIME-MEASURE bounded them on the opt-in current route at base 95fca963b (16 jobs, a run without the two sync-declaring modules): the route's Clang preparation is 24.2 s over 558 invocations (0.4 % of 6,045.6 s of unit time), so the first two lie inside the remaining in-process unit time, which this host's perf and ptrace limits did not let it split; the third is memory, and that run peaked at 11.1 GiB. DISCHARGE: per follow-on, a profiled share on the current route, then the change with byte-identical reports, or a recorded decision that its share does not justify it.",
+   "source": "docs/reports/audit-wall-time-measure/README.md",
+   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
+  },
+  {
+   "id": "W44-AUDIT-CRITICAL-UNIT",
+   "operation": "amend",
+   "text": "AMENDED by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current route without the two sync-declaring modules, 16 jobs): rdkafka_admin.c takes 856.4 s there and rdkafka_mock_handlers.c 862.6 s, each 36 % of the 2,359.5 s run; run_ordered's window ran them back to back (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS). Even with no window the unit phase cannot end before 863 s.",
+   "source": "docs/reports/audit-wall-time-measure/README.md"
+  },
+  {
+   "id": "MEMBER-PREPASS-WALL-TIME",
+   "operation": "amend",
+   "text": "AMENDED by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current, 1,421 units, 16 workers): 269.1 s on a loaded host and 197.3 s on a quiet one, 8.4 % of a 2,359.5 s run without the sync pre-pass and 2-3 % of the full route's at-least-9,960 s.",
+   "source": "docs/reports/audit-wall-time-measure/README.md"
+  }
+ ]
+}

@@ -93,51 +93,23 @@ fn refused(modules: &BTreeMap<String, String>, expected: &str) {
 
 #[test]
 fn every_registered_relation_holds_on_the_corpus() {
-    let report = check_registry(&modules(), REGISTERED_RELATIONS).unwrap();
-    // NULL-SAFETY-PROPERTY: +5 (`null_deref_beside`); NULL-CANDIDATE-TRIAGE
-    // +2 (a member and a result declaration beside resource views);
-    // NULL-MEMBER-INVARIANT-SCOPE +1 (a function-scope entry);
-    // W45-CALLEE-CASCADE-RESIDUAL round 3 +1 (`cfl_list_size`'s resource-v1
-    // declaration beside its result range); CG22-OP-CALLBACKS-AND-SERVED-QUEUES
-    // +1 (`rd_kafka_op_destroy`'s resource-v1 declaration beside its check);
-    // FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE +2 (`flb_input_new`'s stable
-    // descriptor and `flb_input_thread_instance_exit`'s scope entry);
-    // CELL-GUARD-RESULT-RANGE-CHECKED +2 (`open`'s C library result set and
-    // `mk_event_channel_create`'s derived range beside their resource views);
-    // FB-RETRY-LIFECYCLE-CONTRACTS +1 (`flb_output_name`'s resource-v1
-    // declaration beside its null-deref check); OTEL-PROTO-NULL-CONDITIONAL-READING
-    // +4 (the four OpenTelemetry unpacks' `wellformed_result` beside their
-    // custody declarations); RUST-SIDE-CONTRACT-MIGRATION phase 3 +1
-    // (`__errno_location`'s flexible non-null result beside its custody
-    // declaration); resource-view destructor projections +3 (`cio_destroy`,
-    // `cio_stream_destroy`, `cmt_map_destroy`); CFL/Fluent Bit projections +4
-    // (`cfl_arena_destroy`, `flb_input_chunk_release_lock`, `flb_realloc`,
-    // `flb_realloc_z`); CMetrics setter resource views +2 (`cmt_counter_set`,
-    // `cmt_gauge_set`); Fluent Bit `flb_output_set_property` beside null-deref +1;
-    // CMetrics map, ChunkIO error reset, and CFL intrusive-list resource views
-    // +5 census / +7 relations (`cmt_map_metric_get`, `cmt_map_metric_get_val`,
-    // `cmt_map_metric_destroy`, `cio_error_reset` x2, `cfl_list_add`, `cfl_list_del`);
-    // +3 census / +3 relations (`cmt_map_metrics_expire`, `cmt_counter_allow_reset`,
-    // `cio_chunk_unlock`).
-    assert_eq!(report.census.len(), 49);
-    assert_eq!(report.relations.len(), 53);
-    let kinds: BTreeMap<&str, usize> =
-        report
-            .relations
-            .iter()
-            .fold(BTreeMap::new(), |mut counts, relation| {
-                *counts.entry(relation.relation).or_default() += 1;
-                counts
-            });
+    let lock_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../providers/contract-views.lock");
+    let lock_text = std::fs::read_to_string(&lock_path).unwrap_or_else(|error| {
+        panic!(
+            "failed to read {}: {error}; run `quirin-audit views --sync`",
+            lock_path.display()
+        )
+    });
+    let report = qcore_contract::contract_views::verify_views_lock(
+        &modules(),
+        REGISTERED_RELATIONS,
+        &lock_text,
+    )
+    .unwrap();
     assert_eq!(
-        kinds,
-        BTreeMap::from([
-            ("lifecycle_profiles", 15),
-            ("null_deref_beside", 21),
-            ("projection", 11),
-            ("renamed_equivalent", 1),
-            ("source_shape", 5),
-        ])
+        qcore_contract::contract_views::census_pairs(&report.census).len(),
+        report.relations.len()
     );
     // No premise is silently dropped from any entailment: only `flb_realloc`
     // and `flb_realloc_z`'s size-arithmetic inequalities (`size > 0`,
@@ -833,4 +805,120 @@ fn typed_entry_assumptions_cannot_be_erased_or_changed_by_a_legacy_bridge() {
         "#number(#env,#chunk,#busy_field) == 1",
     );
     assert!(check_registry(&changed, REGISTERED_RELATIONS).is_err());
+}
+
+#[test]
+fn declarative_quant_view_of_links_are_checked_and_fail_closed() {
+    use qcore_contract::contract_views::{
+        format_views_lock, generate_views_lock, verify_views_lock,
+    };
+
+    let detail = r#"
+module contract;
+
+extern fn demo_release(p: ptr<mut, u8>) -> i32
+contract {
+    ensures normal ok == 1;
+};
+"#;
+    let view_ok = r#"
+module contract;
+
+extern fn demo_release(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    quant #view_of demo/detail.qv;
+};
+"#;
+    let mut synthetic = BTreeMap::new();
+    synthetic.insert("demo/detail.qv".to_owned(), detail.to_owned());
+    synthetic.insert("demo/resource.qv".to_owned(), view_ok.to_owned());
+
+    // 1. Positive LifecycleProfiles via `quant #view_of` with no Rust registry entries.
+    let report = check_registry(&synthetic, &[]).expect("declarative view_of should hold");
+    assert_eq!(report.relations.len(), 1);
+    assert_eq!(report.relations[0].function, "demo_release");
+    assert_eq!(report.relations[0].relation, "lifecycle_profiles");
+    let (_, lock) = generate_views_lock(&synthetic, &[]).unwrap();
+    let lock_json = format_views_lock(&lock).unwrap();
+    verify_views_lock(&synthetic, &[], &lock_json).expect("generated views lock verifies");
+
+    // 2. Positive NullDerefBeside when the target module only carries bounds/null_deref clauses.
+    let null_target = r#"
+module contract;
+
+extern fn demo_release(p: ptr<mut, u8>) -> i32
+contract {
+    requires bounds_contract_v1;
+    quant null-deref #p;
+};
+"#;
+    let resource_over_null = view_ok.replace("demo/detail.qv", "demo/null_deref.qv");
+    let mut null_case = BTreeMap::new();
+    null_case.insert("demo/null_deref.qv".to_owned(), null_target.to_owned());
+    null_case.insert("demo/resource.qv".to_owned(), resource_over_null);
+    let null_report = check_registry(&null_case, &[]).expect("null_deref view_of should hold");
+    assert_eq!(null_report.relations.len(), 1);
+    assert_eq!(null_report.relations[0].relation, "null_deref_beside");
+
+    // 3. Fail-closed on signature mismatch.
+    let mut bad_sig = synthetic.clone();
+    bad_sig.insert(
+        "demo/resource.qv".to_owned(),
+        view_ok.replace("p: ptr<mut, u8>", "p: i32"),
+    );
+    let err = check_registry(&bad_sig, &[]).expect_err("signature mismatch must fail closed");
+    assert!(
+        err.iter().any(|e| e.contains("disagrees")),
+        "unexpected errors: {err:#?}"
+    );
+
+    // 4. Fail-closed on missing target module.
+    let mut missing_target = synthetic.clone();
+    missing_target.insert(
+        "demo/resource.qv".to_owned(),
+        view_ok.replace("demo/detail.qv", "demo/missing.qv"),
+    );
+    let err = check_registry(&missing_target, &[]).expect_err("missing target must fail closed");
+    assert!(
+        err.iter().any(|e| e.contains("demo/missing.qv")),
+        "unexpected errors: {err:#?}"
+    );
+
+    // 5. Fail-closed on self-link.
+    let mut self_link = synthetic.clone();
+    self_link.insert(
+        "demo/resource.qv".to_owned(),
+        view_ok.replace("demo/detail.qv", "demo/resource.qv"),
+    );
+    let err = check_registry(&self_link, &[]).expect_err("self-link must fail closed");
+    assert!(
+        err.iter().any(|e| e.contains("targeting its own module")),
+        "unexpected errors: {err:#?}"
+    );
+
+    // 6. Fail-closed on duplicate registration between `quant #view_of` and Rust registry.
+    let dup = [RegisteredRelation {
+        function: "demo_release",
+        view: "demo/resource.qv",
+        detailed: "demo/detail.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: Some("duplicate test"),
+    }];
+    let err = check_registry(&synthetic, &dup).expect_err("duplicate registration must fail");
+    assert!(
+        err.iter().any(|e| e.contains("pair registered twice")),
+        "unexpected errors: {err:#?}"
+    );
+
+    // 7. Fail-closed on stale views lock.
+    let stale_lock = lock_json.replace("\"relation_count\": 1", "\"relation_count\": 99");
+    let err = verify_views_lock(&synthetic, &[], &stale_lock)
+        .expect_err("stale views lock must fail closed");
+    assert!(
+        err.iter().any(|e| e.contains("stale")),
+        "unexpected errors: {err:#?}"
+    );
 }

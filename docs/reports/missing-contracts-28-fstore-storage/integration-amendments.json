@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-28-FSTORE-STORAGE",
+ "base": "53a2ad246",
+ "measured_tip": "1b789b3a6",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-28-FSTORE-STORAGE** (queue row #28; Fluent Bit fstore; no gateway rule, no Lean change; [report](../../reports/missing-contracts-28-fstore-storage/README.md)). `fluent_bit/fstore_storage.qv` declares five `src/flb_fstore.c` functions read and pinned at Fluent Bit `1a9b0d532ff37` (crate pin 307 pinned, 0 flexible): `flb_fstore_stream_create` and `flb_fstore_file_create` return borrowed from `fs` / `fs_stream` (each result is linked into the parent's list before it is returned), `flb_fstore_file_meta_set` and `flb_fstore_file_append` borrow all (ChunkIO copies the bytes), and `flb_fstore_file_content_copy` is a C04.13 out slot: a fresh non-NULL `malloc` buffer in `*out_buf` on a `0` return, the slot unwritten otherwise. `flb_storage_input_create` stays undeclared: it retains `cio` in `in->storage` on its success path only, a return-code-conditional retention `resource_retained_by` cannot state. Re-measured at `1a9b0d532`: 43 call sites in 13 files. The declarations are custody-only; their log reach is recorded as an amendment to W46-FLUENT-METADATA-CALLBACK-EFFECT. Probe: no unit of the fluent-bit-system selection calls a declared function; predicted no move. The system route could not be measured: the base run over the `1a9b0d532` inputs was stopped by `gate_slot`'s 2 h stall timeout after its member-facts pre-pass (peak RSS above the 7 GiB slot budget), so no moved-row list exists and no move is claimed; opt-in current is left to the integrator. Expected-value tests (`qcore_contract_corpus`, `contract_view_census`, `contract_loader`, `neighbours`, `prod_contracts`, `provider_selection`, `source_contract_config`, the provider crate) pass with no pinned expectation moved; `providers/contracts.py check` 0; Windows-target Clippy 0.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W46-FLUENT-METADATA-CALLBACK-EFFECT",
+   "operation": "amend",
+   "source": "docs/reports/missing-contracts-28-fstore-storage/README.md",
+   "text": "AMENDED (MISSING-CONTRACTS-28-FSTORE-STORAGE, base 53a2ad246, read at 1a9b0d532): queue row #28's fluent_bit/fstore_storage.qv declares flb_fstore_stream_create, flb_fstore_file_create, flb_fstore_file_meta_set, flb_fstore_file_append and flb_fstore_file_content_copy custody-only (borrowed formals, borrowed or out-slot results), following the missing-contracts queue's landed modules (#13 flb_fstore_file_delete, #20 flb_fstore_destroy). Each body's failure arms reach flb_error and ChunkIO's cio_log_* into the fstore context's static log_cb (src/flb_fstore.c:27-44), so outside src/flb_fstore.c these declarations are applied as counted-user neutral, the reading this entry and W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT refuse for the flb_input_chunk.c helpers. A card that discharges this entry by constraining the log path should revisit the queue's fstore declarations with it."
+  }
+ ]
+}

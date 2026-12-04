@@ -68,6 +68,8 @@ contract {
 extern fn cio_error_reset(ch: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
+    quant #view_of chunkio/error_state.qv;
+    quant #view_of chunkio/error_frame.qv;
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };
@@ -80,6 +82,7 @@ contract {
 extern fn cio_chunk_unlock(ch: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
+    quant #view_of chunkio/lock_state.qv;
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };
@@ -88,5 +91,154 @@ extern fn cio_chunk_is_file(ch: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_file_st_set_content_len` (`lib/chunkio/include/chunkio/cio_file_st.h`):
+//   writes the 4-byte big-endian content length at `map[10..13]`; borrows `map`
+//   and `len`. Paired with `chunkio/file_st_bounds.qv` in `contract_views`.
+// - `cio_file_native_sync` (`lib/chunkio/src/cio_file_unix.c:489-509`): calls
+//   `msync(cf->map, cf->alloc_size, sync_mode)` and reports OS error to stderr
+//   without invoking `cio_options.log_cb`; borrows `cf` and `sync_mode`.
+// - `cio_meta_read` (`lib/chunkio/src/cio_meta.c:96-137`): writes a chunk-owned
+//   metadata pointer into `*meta_buf` and its byte length into `*meta_len` on
+//   success; for `CIO_STORE_FS` calls `cio_file_read_prepare` -> `mmap_file`,
+//   which may invoke `cio_options.log_cb`.
+// - `cio_meta_write` (`lib/chunkio/src/cio_meta.c:46-78`): copies `size` bytes
+//   from `buf` into chunk-owned metadata storage without freeing or retaining
+//   `buf`; for `CIO_STORE_FS` calls `cio_file_write_metadata`, which may invoke
+//   `cio_options.log_cb`.
+extern fn cio_file_st_set_content_len(map: ptr<mut, u8>, len: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/file_st_bounds.qv;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_sync(cf: ptr<mut, u8>, sync_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(sync_mode);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_meta_read(ch: ptr<mut, u8>,
+                        meta_buf: ptr<mut, ptr<mut, u8>>,
+                        meta_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(meta_buf);
+    ensures normal resource_borrowed(meta_len);
+    ensures normal resource_out_derived(meta_buf, ch, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_meta_write(ch: ptr<mut, u8>, buf: ptr<mut, u8>, size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_os_isdir` (`lib/chunkio/src/cio_os.c:35-50`): stats `dir`; borrows
+//   `dir`, returns `0`/`-1`.
+// - `cio_os_mkpath` (`lib/chunkio/src/cio_os.c:120-201`): creates directory
+//   tree for `dir` with `mode_t` (`u32` on LP64), freeing its internal
+//   `dup_dir`; borrows `dir` and `mode`.
+// - `cio_getpagesize` (`lib/chunkio/src/cio_utils.c:284-287`): returns
+//   `getpagesize()`.
+// - `cio_file_native_compose_path` (`lib/chunkio/src/cio_file_unix.c:355-388`):
+//   allocates and formats a heap path via `malloc` (freed on error), returning
+//   owned nullable `char *`; borrows all three string inputs.
+// - `cio_file_native_filename_check` (`cio_file_unix.c:390-406`): validates
+//   `name`; borrows `name`.
+// - `cio_file_native_open` (`cio_file_unix.c:408-429`), `cio_file_native_close`
+//   (`:431-452`), `cio_file_native_resize` (`:511-583`), and `cio_file_resize`
+//   (`cio_file.c:1585-1649`): manage `cf->fd` and file size without freeing
+//   `cf` or invoking `cio_options.log_cb`; borrow all arguments.
+// - `cio_file_st_get_content_len` (`cio_file_st.h`): reads 4-byte big-endian
+//   content length at `map[10..13]`; borrows `map`.
+extern fn cio_os_isdir(dir: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dir);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_os_mkpath(dir: ptr<const, u8>, mode: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dir);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_getpagesize() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_compose_path(root_path: ptr<mut, u8>,
+                                       stream_name: ptr<mut, u8>,
+                                       chunk_name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root_path);
+    ensures normal resource_borrowed(stream_name);
+    ensures normal resource_borrowed(chunk_name);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cio_file_native_filename_check(name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_open(cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_close(cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_resize(cf: ptr<mut, u8>, new_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_resize(cf: ptr<mut, u8>, new_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_st_get_content_len(map: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
     ensures normal resource_return_none();
 };
