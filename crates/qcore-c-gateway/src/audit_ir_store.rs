@@ -324,7 +324,7 @@ fn io_error(error: std::io::Error) -> String {
 
 // Preflight recursive instructions iteratively before calling serde. This is
 // an artifact-format limit, not an admission change to the C/Clang readers.
-fn check_instruction_depth(cfg: &LegacyCfg) -> Result<(), String> {
+pub(crate) fn check_instruction_depth(cfg: &LegacyCfg) -> Result<(), String> {
     use LegacyInstruction::*;
     for node in &cfg.nodes {
         let mut pending = vec![(&node.instruction, 1)];

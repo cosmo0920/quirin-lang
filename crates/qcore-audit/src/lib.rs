@@ -39,6 +39,7 @@ mod cycle18_inputs;
 pub mod event_payload;
 pub mod evidence;
 mod ir_capture;
+pub mod link_audit;
 pub mod native_platform_matrix;
 pub mod no_build;
 pub mod observed_wait;

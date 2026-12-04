@@ -123,6 +123,7 @@ dependencies = [
 name = "qcore-c-gateway"
 version = "0.1.0"
 dependencies = [
+ "postcard",
  "qcore-contract",
  "qcore-core",
  "qcore-e2e-contracts",

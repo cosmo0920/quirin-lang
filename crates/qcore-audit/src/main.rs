@@ -26,6 +26,8 @@ fn main() -> ExitCode {
         eprintln!("       {}", qcore_audit::contract_pin::USAGE);
         eprintln!("       {}", qcore_audit::revision_compare::USAGE);
         eprintln!("       {}", qcore_audit::checkpoint_cli::USAGE);
+        eprintln!("       {}", qcore_audit::link_audit::EXTRACT_USAGE);
+        eprintln!("       {}", qcore_audit::link_audit::LINK_AUDIT_USAGE);
         eprintln!("       {}", qcore_audit::plugin_cli::USAGE);
         eprintln!("       {}", qcore_audit::subcommand_plugins::USAGE);
         eprintln!("       {}", qcore_audit::atomic_publication::USAGE);
@@ -135,6 +137,23 @@ fn main() -> ExitCode {
             }
         }
         return qcore_audit::no_build::main(rest);
+    }
+    if path == "extract" || path == "link-audit" {
+        let mut rest = Vec::new();
+        for argument in arguments {
+            match argument.into_string() {
+                Ok(argument) => rest.push(argument),
+                Err(argument) => {
+                    eprintln!("non-UTF-8 argument {argument:?}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        return if path == "extract" {
+            qcore_audit::link_audit::main_extract(rest)
+        } else {
+            qcore_audit::link_audit::main_link_audit(rest)
+        };
     }
     if path == "atomic-publication" {
         // Card CG19-ATOMIC-SOURCE-ROUTE (gateway rule 11i): a failed or

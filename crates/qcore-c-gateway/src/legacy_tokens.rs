@@ -520,7 +520,7 @@ pub(super) fn apply_conditional(
     }
 }
 
-pub(super) fn function_names(tokens: &[Token], conditionals: &[ConditionalMark]) -> LegacyRawScan {
+pub(crate) fn function_names(tokens: &[Token], conditionals: &[ConditionalMark]) -> LegacyRawScan {
     let mut names = BTreeSet::new();
     let mut refusals = BTreeSet::new();
     let mut frames: Vec<ConditionalFrame> = Vec::new();

@@ -1,0 +1,686 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Linker-like SCC-ordered function-by-function auditor over binary `.qc`
+//! fragments.
+//!
+//! Stage 2 & 3 of the linker-like audit pipeline:
+//! - **Plan (Stage 2):** Read only compact [`UnitFragmentManifest`] files
+//!   (never function bodies or ASTs) and construct a callee-before-caller
+//!   strongly connected component (SCC) schedule via [`AuditPlan`]. Cross-unit
+//!   edges are admitted **only** through an explicit [`ExternalLinkPremise`];
+//!   matching names across translation units are never guessed.
+//! - **Audit (Stage 3):** Iterate one SCC at a time, loading only that SCC's
+//!   binary `.qc` [`FunctionFragment`]s from [`BinaryFragmentStore`], supplying
+//!   declared contracts plus compact validated summaries of already-audited
+//!   direct callees, recording compact verdicts/summaries, and immediately
+//!   dropping all loaded CFGs/tokens before moving to the next SCC.
+//! - **Surgical Relink:** When a function body refutes its own declared
+//!   contract, withdraw that contract and re-audit **only** the SCCs that
+//!   transitively call or reference the refuted symbol — never the entire
+//!   corpus.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract};
+use qcore_schemas::contract_refutation::{ContractRefutation, RefutationTable, insert_refutation};
+use qcore_schemas::verdict::Verdict;
+use serde::{Deserialize, Serialize};
+
+use crate::audit_ir::{AuditPlan, FunctionId};
+use crate::audit_ir_store::ObjectId;
+use crate::function_fragment::{
+    BinaryFragmentStore, FragmentToken, FunctionFragment, FunctionLinkage, UnitFragmentManifest,
+    UnitIdentity,
+};
+use crate::legacy_c::{
+    AnalysisStatus, CCompilerDialect, analyze_legacy_c_translation_unit_selected_partial,
+};
+
+/// Explicit, conditional external-linkage resolution premise (`symbol -> home unit`).
+/// Absent entries stay fail-closed (never inferred by matching names across TUs).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExternalLinkPremise {
+    pub premise: String,
+    pub homes: BTreeMap<String, String>,
+}
+
+impl ExternalLinkPremise {
+    pub fn home_for(&self, symbol: &str) -> Option<&str> {
+        self.homes.get(symbol).map(String::as_str)
+    }
+}
+
+/// Metadata for one function scheduled in a [`LinkPlan`]. Contains no body or CFG.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedFunction {
+    pub qualified_name: String,
+    pub unit_label: String,
+    pub unit_identity: UnitIdentity,
+    pub function: String,
+    pub linkage: FunctionLinkage,
+    pub definition_line: usize,
+    pub direct_callees: Vec<String>,
+    pub fragment_id: ObjectId,
+}
+
+/// Manifest-only link plan built over a set of translation units.
+pub struct LinkPlan {
+    plan: AuditPlan,
+    functions: BTreeMap<String, PlannedFunction>,
+    /// Map from `FunctionId` (in `plan`) -> index in `plan.components()`.
+    component_of: Vec<usize>,
+    /// Index of every function that directly mentions a given C symbol name
+    /// (used for surgical caller-only relinking when a declared contract is refuted).
+    symbol_callers: BTreeMap<String, Vec<usize>>,
+    unit_count: usize,
+}
+
+impl LinkPlan {
+    /// Build a callee-before-caller SCC plan from unit manifests alone (no
+    /// function bodies or CFGs are read).
+    pub fn from_manifests(
+        manifests: &[UnitFragmentManifest],
+        premise: &ExternalLinkPremise,
+    ) -> Result<Self, String> {
+        let mut functions = BTreeMap::new();
+        let mut unit_defs: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
+        let mut external_defs: BTreeMap<(&str, &str), String> = BTreeMap::new();
+
+        for manifest in manifests {
+            let unit = manifest.unit_identity.unit_label.as_str();
+            let defs = unit_defs.entry(unit).or_default();
+            for entry in &manifest.functions {
+                let qualified = qualify(unit, &entry.function);
+                if functions.contains_key(&qualified) {
+                    return Err(format!("duplicate function in link plan: {qualified}"));
+                }
+                defs.insert(entry.function.as_str(), qualified.clone());
+                if entry.linkage == FunctionLinkage::External {
+                    external_defs.insert((unit, entry.function.as_str()), qualified.clone());
+                }
+                functions.insert(
+                    qualified.clone(),
+                    PlannedFunction {
+                        qualified_name: qualified,
+                        unit_label: unit.to_owned(),
+                        unit_identity: manifest.unit_identity.clone(),
+                        function: entry.function.clone(),
+                        linkage: entry.linkage,
+                        definition_line: entry.definition_line,
+                        direct_callees: entry.direct_callees.clone(),
+                        fragment_id: entry.fragment_id.clone(),
+                    },
+                );
+            }
+        }
+
+        let mut graph: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (qualified, planned) in &functions {
+            let mut edges = BTreeSet::new();
+            let same_unit = unit_defs.get(planned.unit_label.as_str());
+            for callee in &planned.direct_callees {
+                // 1. Prefer same-unit definition (C lexical/TU scope).
+                if let Some(target) = same_unit.and_then(|m| m.get(callee.as_str())) {
+                    edges.insert(target.clone());
+                    continue;
+                }
+                // 2. Cross-unit edge ONLY when explicitly named by the link premise
+                //    and exported with external linkage by that home unit.
+                if let Some(home_unit) = premise.home_for(callee)
+                    && let Some(target) = external_defs.get(&(home_unit, callee.as_str()))
+                {
+                    edges.insert(target.clone());
+                }
+            }
+            graph.insert(qualified.clone(), edges);
+        }
+
+        let plan = AuditPlan::from_call_graph(graph);
+        let body_count = plan.bodies().count();
+        let mut component_of = vec![0usize; body_count];
+        for (comp_idx, component) in plan.components().iter().enumerate() {
+            for member in component.members() {
+                if let Some(id_idx) = function_id_index(&plan, *member) {
+                    component_of[id_idx] = comp_idx;
+                }
+            }
+        }
+
+        let mut symbol_callers: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (comp_idx, component) in plan.components().iter().enumerate() {
+            for member in component.members() {
+                if let Some(qname) = plan.name(*member)
+                    && let Some(planned) = functions.get(qname)
+                {
+                    for callee in &planned.direct_callees {
+                        let list = symbol_callers.entry(callee.clone()).or_default();
+                        if list.last().copied() != Some(comp_idx) {
+                            list.push(comp_idx);
+                        }
+                    }
+                }
+            }
+        }
+
+        Ok(Self {
+            plan,
+            functions,
+            component_of,
+            symbol_callers,
+            unit_count: manifests.len(),
+        })
+    }
+
+    pub fn audit_plan(&self) -> &AuditPlan {
+        &self.plan
+    }
+
+    pub fn unit_count(&self) -> usize {
+        self.unit_count
+    }
+
+    pub fn function_count(&self) -> usize {
+        self.functions.len()
+    }
+
+    pub fn component_count(&self) -> usize {
+        self.plan.components().len()
+    }
+
+    /// Return all component indices that transitively depend on `seed_components`
+    /// (sorted in topological callee-before-caller order).
+    pub fn transitive_caller_components(&self, seed_components: &[usize]) -> Vec<usize> {
+        let mut visited = BTreeSet::new();
+        let mut queue = VecDeque::new();
+        for &comp in seed_components {
+            if visited.insert(comp) {
+                queue.push_back(comp);
+            }
+        }
+        while let Some(comp_idx) = queue.pop_front() {
+            let Some(component) = self.plan.components().get(comp_idx) else {
+                continue;
+            };
+            for &member in component.members() {
+                if let Some(callers) = self.plan.callers(member) {
+                    for &caller in callers {
+                        if let Some(caller_idx) = function_id_index(&self.plan, caller) {
+                            let caller_comp = self.component_of[caller_idx];
+                            if visited.insert(caller_comp) {
+                                queue.push_back(caller_comp);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // `AuditPlan::components()` is already in callee-before-caller topological
+        // order, so `BTreeSet` iteration yields valid topological relink order.
+        visited.into_iter().collect()
+    }
+}
+
+/// Compact diagnostic retained per audited function (no CFG or AST retained).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkedDiagnostic {
+    pub line: usize,
+    pub message: String,
+}
+
+/// Compact per-function audit result.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkedFunctionVerdict {
+    pub unit_label: String,
+    pub function: String,
+    pub verdict: Verdict,
+    pub diagnostics: Vec<LinkedDiagnostic>,
+    pub inferred_summary: Option<ResourceFunctionContract>,
+    pub refutations: Vec<String>,
+}
+
+/// Compact per-unit summary produced by folding its function verdicts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkedUnitSummary {
+    pub unit_label: String,
+    pub source_path: String,
+    pub verdict: Verdict,
+    pub function_count: usize,
+    pub safe_count: usize,
+    pub pending_count: usize,
+    pub unknown_count: usize,
+    pub unsafe_count: usize,
+}
+
+/// Execution telemetry proving bounded function-unit residency and surgical relinking.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkAuditStats {
+    pub unit_count: usize,
+    pub function_count: usize,
+    pub component_count: usize,
+    /// Maximum number of binary `.qc` fragments resident in RAM simultaneously
+    /// (bounded by the largest SCC size, typically 1).
+    pub peak_loaded_fragments: usize,
+    /// Total number of `.qc` fragment loads across initial audit + surgical relinks.
+    pub total_fragment_loads: usize,
+    /// Number of SCC components re-audited due to surgical caller-only relinking.
+    pub relinked_components: usize,
+    /// Number of individual functions re-audited due to surgical relinking.
+    pub relinked_functions: usize,
+}
+
+/// Complete output of a linker-like function-by-function audit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkAuditReport {
+    pub verdict: Verdict,
+    pub stats: LinkAuditStats,
+    pub units: Vec<LinkedUnitSummary>,
+    pub functions: BTreeMap<String, LinkedFunctionVerdict>,
+    pub refuted_contracts: Vec<String>,
+}
+
+/// Execute the SCC-ordered function-by-function linker audit over binary `.qc`
+/// fragments stored in `store`.
+pub fn link_audit(
+    store: &BinaryFragmentStore,
+    manifests: &[UnitFragmentManifest],
+    base_contracts: &ResourceContracts,
+    premise: &ExternalLinkPremise,
+) -> Result<LinkAuditReport, String> {
+    let link_plan = LinkPlan::from_manifests(manifests, premise)?;
+    let mut stats = LinkAuditStats {
+        unit_count: link_plan.unit_count(),
+        function_count: link_plan.function_count(),
+        component_count: link_plan.component_count(),
+        ..LinkAuditStats::default()
+    };
+
+    let mut results: BTreeMap<String, LinkedFunctionVerdict> = BTreeMap::new();
+    let mut inferred_summaries: BTreeMap<String, ResourceFunctionContract> = BTreeMap::new();
+    let mut refutation_table = RefutationTable::new();
+    let mut newly_refuted_symbols: Vec<String> = Vec::new();
+
+    // Pass 1: Callee-before-caller SCC order, loading ONLY one SCC's `.qc`
+    // fragments at a time and dropping them immediately after auditing.
+    for comp_idx in 0..link_plan.component_count() {
+        let refuted = audit_single_component(
+            store,
+            &link_plan,
+            comp_idx,
+            base_contracts,
+            &refutation_table,
+            &inferred_summaries,
+            &mut results,
+            &mut inferred_summaries.clone(), // updated via return below
+            &mut stats,
+        )?;
+        // Apply any validated summaries produced by this SCC to the compact
+        // summary table for downstream callers.
+        for (qname, summary) in refuted.validated_summaries {
+            inferred_summaries.insert(qname, summary);
+        }
+        for (symbol, entries) in refuted.refutations {
+            let was_present = refutation_table.contains_key(&symbol);
+            for entry in entries {
+                insert_refutation(&mut refutation_table, &symbol, entry);
+            }
+            if !was_present {
+                newly_refuted_symbols.push(symbol);
+            }
+        }
+    }
+
+    // Pass 2 (Surgical Caller-Only Relinking): If any function refuted its own
+    // declared contract, re-audit ONLY the transitive caller SCCs of the
+    // refuted symbols (never the entire corpus!).
+    while !newly_refuted_symbols.is_empty() {
+        let mut seed_components = Vec::new();
+        for symbol in newly_refuted_symbols.drain(..) {
+            if let Some(callers) = link_plan.symbol_callers.get(&symbol) {
+                seed_components.extend(callers.iter().copied());
+            }
+        }
+        seed_components.sort_unstable();
+        seed_components.dedup();
+        if seed_components.is_empty() {
+            break;
+        }
+        let affected_components = link_plan.transitive_caller_components(&seed_components);
+        for comp_idx in affected_components {
+            let member_count = link_plan.audit_plan().components()[comp_idx]
+                .members()
+                .len();
+            stats.relinked_components += 1;
+            stats.relinked_functions += member_count;
+            let outcome = audit_single_component(
+                store,
+                &link_plan,
+                comp_idx,
+                base_contracts,
+                &refutation_table,
+                &inferred_summaries,
+                &mut results,
+                &mut BTreeMap::new(),
+                &mut stats,
+            )?;
+            for (qname, summary) in outcome.validated_summaries {
+                inferred_summaries.insert(qname, summary);
+            }
+            for (symbol, entries) in outcome.refutations {
+                let was_present = refutation_table.contains_key(&symbol);
+                for entry in entries {
+                    insert_refutation(&mut refutation_table, &symbol, entry);
+                }
+                if !was_present {
+                    newly_refuted_symbols.push(symbol);
+                }
+            }
+        }
+    }
+
+    // Fold compact per-function verdicts into per-unit and overall verdicts
+    // using the exact QCore lattice: Safe < Pending < Unknown < Unsafe.
+    let mut overall = Verdict::Safe;
+    let mut units = Vec::with_capacity(manifests.len());
+    for manifest in manifests {
+        let mut unit_verdict = if manifest.preprocessing_error.is_some() {
+            Verdict::Unknown
+        } else {
+            Verdict::Safe
+        };
+        let mut safe_count = 0usize;
+        let mut pending_count = 0usize;
+        let mut unknown_count = 0usize;
+        let mut unsafe_count = 0usize;
+        for entry in &manifest.functions {
+            let qualified = qualify(&manifest.unit_identity.unit_label, &entry.function);
+            let verdict = results
+                .get(&qualified)
+                .map_or(Verdict::Unknown, |r| r.verdict);
+            match verdict {
+                Verdict::Safe => safe_count += 1,
+                Verdict::Pending => pending_count += 1,
+                Verdict::Unknown => unknown_count += 1,
+                Verdict::Unsafe => unsafe_count += 1,
+            }
+            unit_verdict = unit_verdict.join(verdict);
+        }
+        overall = overall.join(unit_verdict);
+        units.push(LinkedUnitSummary {
+            unit_label: manifest.unit_identity.unit_label.clone(),
+            source_path: manifest.unit_identity.source_path.clone(),
+            verdict: unit_verdict,
+            function_count: manifest.functions.len(),
+            safe_count,
+            pending_count,
+            unknown_count,
+            unsafe_count,
+        });
+    }
+
+    Ok(LinkAuditReport {
+        verdict: overall,
+        stats,
+        units,
+        functions: results,
+        refuted_contracts: refutation_table.keys().cloned().collect(),
+    })
+}
+
+struct ComponentAuditOutcome {
+    validated_summaries: Vec<(String, ResourceFunctionContract)>,
+    refutations: Vec<(String, Vec<ContractRefutation>)>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn audit_single_component(
+    store: &BinaryFragmentStore,
+    link_plan: &LinkPlan,
+    comp_idx: usize,
+    base_contracts: &ResourceContracts,
+    refutation_table: &RefutationTable,
+    inferred_summaries: &BTreeMap<String, ResourceFunctionContract>,
+    results: &mut BTreeMap<String, LinkedFunctionVerdict>,
+    _unused: &mut BTreeMap<String, ResourceFunctionContract>,
+    stats: &mut LinkAuditStats,
+) -> Result<ComponentAuditOutcome, String> {
+    let component = &link_plan.audit_plan().components()[comp_idx];
+    let members = component.members();
+
+    // Load ONLY this SCC's binary `.qc` fragments from disk.
+    let mut loaded: Vec<(&PlannedFunction, FunctionFragment)> = Vec::with_capacity(members.len());
+    for &member in members {
+        let qname = link_plan
+            .audit_plan()
+            .name(member)
+            .ok_or_else(|| "link plan member missing symbol name".to_owned())?;
+        let planned = link_plan
+            .functions
+            .get(qname)
+            .ok_or_else(|| format!("link plan missing metadata for {qname}"))?;
+        let fragment = store.read_function(&planned.fragment_id)?;
+        // Fail-closed identity verification: fragment must match its manifest entry.
+        if fragment.function != planned.function || fragment.unit_identity != planned.unit_identity
+        {
+            return Err(format!(
+                "binary .qc fragment identity mismatch for {}",
+                planned.qualified_name
+            ));
+        }
+        loaded.push((planned, fragment));
+    }
+
+    stats.peak_loaded_fragments = stats.peak_loaded_fragments.max(loaded.len());
+    stats.total_fragment_loads += loaded.len();
+
+    // Build a minimal local contract environment for this SCC: declared
+    // contracts + active refutation table + already-validated summaries of
+    // direct callees only.
+    let mut local_contracts = base_contracts.clone();
+    local_contracts.set_refuted_by_body(refutation_table);
+    let mut callee_imports = BTreeMap::new();
+    for &member in members {
+        if let Some(callees) = link_plan.audit_plan().callees(member) {
+            for &callee in callees {
+                if let Some(callee_qname) = link_plan.audit_plan().name(callee)
+                    && let Some(summary) = inferred_summaries.get(callee_qname)
+                    && let Some(planned_callee) = link_plan.functions.get(callee_qname)
+                    && !local_contracts
+                        .functions()
+                        .contains_key(&planned_callee.function)
+                {
+                    callee_imports.insert(planned_callee.function.clone(), summary.clone());
+                }
+            }
+        }
+    }
+    if !callee_imports.is_empty() {
+        local_contracts.set_inferred_imports(callee_imports);
+    }
+
+    // Reconstruct minimal C source containing ONLY this SCC's function tokens
+    // (preserving original line numbers), then run the existing gateway
+    // analyzer on this tiny SCC slice.
+    let scc_source = render_scc_source(&loaded);
+    let selected_names = loaded
+        .iter()
+        .map(|(planned, _)| planned.function.clone())
+        .collect::<Vec<_>>();
+    let entry = selected_names
+        .first()
+        .cloned()
+        .ok_or_else(|| "empty SCC component in link plan".to_owned())?;
+
+    let mut validated_summaries = Vec::new();
+    let mut refutations = Vec::new();
+
+    match analyze_legacy_c_translation_unit_selected_partial(
+        &scc_source,
+        &entry,
+        &local_contracts,
+        Some(&selected_names),
+        (CCompilerDialect::C11, None),
+    ) {
+        Ok(partial) => {
+            let inferred_by_name: BTreeMap<String, ResourceFunctionContract> = partial
+                .summaries
+                .into_iter()
+                .map(|record| (record.function, record.contract))
+                .collect();
+
+            for (planned, _fragment) in &loaded {
+                if let Some(summary) = partial.summary.functions.get(&planned.function) {
+                    let verdict = status_to_verdict(summary.status);
+                    let diagnostics = summary
+                        .diagnostics
+                        .iter()
+                        .map(|d| LinkedDiagnostic {
+                            line: d.line,
+                            message: format!("{:?}", d.kind),
+                        })
+                        .collect();
+                    let inferred = inferred_by_name.get(&planned.function).cloned();
+                    if let Some(contract) = &inferred {
+                        validated_summaries
+                            .push((planned.qualified_name.clone(), contract.clone()));
+                    }
+                    let fn_refutations: Vec<String> = summary
+                        .refutations
+                        .iter()
+                        .map(|r| r.reason.clone())
+                        .collect();
+                    if !summary.refutations.is_empty() {
+                        let records = summary
+                            .refutations
+                            .iter()
+                            .map(|r| ContractRefutation {
+                                unit: planned.unit_label.clone(),
+                                kind: r.kind,
+                                clause: r.clause.clone(),
+                                origin: (r.line > 0)
+                                    .then(|| format!("{}:{}", planned.unit_label, r.line)),
+                                reason: r.reason.clone(),
+                            })
+                            .collect();
+                        refutations.push((planned.function.clone(), records));
+                    }
+                    results.insert(
+                        planned.qualified_name.clone(),
+                        LinkedFunctionVerdict {
+                            unit_label: planned.unit_label.clone(),
+                            function: planned.function.clone(),
+                            verdict,
+                            diagnostics,
+                            inferred_summary: inferred,
+                            refutations: fn_refutations,
+                        },
+                    );
+                } else {
+                    // Fail-closed: any selected function absent from summary is Unknown.
+                    results.insert(
+                        planned.qualified_name.clone(),
+                        LinkedFunctionVerdict {
+                            unit_label: planned.unit_label.clone(),
+                            function: planned.function.clone(),
+                            verdict: Verdict::Unknown,
+                            diagnostics: vec![LinkedDiagnostic {
+                                line: planned.definition_line,
+                                message: "function not projected by component analyzer".into(),
+                            }],
+                            inferred_summary: None,
+                            refutations: Vec::new(),
+                        },
+                    );
+                }
+            }
+        }
+        Err(error) => {
+            // Fail-closed: any lowering or parser refusal marks every member of
+            // this SCC as Unknown with the exact refusal diagnostic.
+            let message = format!("{error:?}");
+            for (planned, _fragment) in &loaded {
+                results.insert(
+                    planned.qualified_name.clone(),
+                    LinkedFunctionVerdict {
+                        unit_label: planned.unit_label.clone(),
+                        function: planned.function.clone(),
+                        verdict: Verdict::Unknown,
+                        diagnostics: vec![LinkedDiagnostic {
+                            line: planned.definition_line,
+                            message: message.clone(),
+                        }],
+                        inferred_summary: None,
+                        refutations: Vec::new(),
+                    },
+                );
+            }
+        }
+    }
+
+    // Explicitly drop loaded `.qc` fragments and temporary SCC source before
+    // returning so peak memory stays bounded to one SCC at a time.
+    drop(scc_source);
+    drop(loaded);
+
+    Ok(ComponentAuditOutcome {
+        validated_summaries,
+        refutations,
+    })
+}
+
+fn qualify(unit_label: &str, function: &str) -> String {
+    format!("{unit_label}::{function}")
+}
+
+fn function_id_index(plan: &AuditPlan, target: FunctionId) -> Option<usize> {
+    plan.bodies()
+        .enumerate()
+        .find_map(|(idx, (id, _))| (id == target).then_some(idx))
+}
+
+fn status_to_verdict(status: AnalysisStatus) -> Verdict {
+    match status {
+        AnalysisStatus::Safe => Verdict::Safe,
+        AnalysisStatus::Pending => Verdict::Pending,
+        AnalysisStatus::Unknown => Verdict::Unknown,
+        AnalysisStatus::Unsafe => Verdict::Unsafe,
+    }
+}
+
+fn render_scc_source(loaded: &[(&PlannedFunction, FunctionFragment)]) -> String {
+    let mut out = String::new();
+    for (_, fragment) in loaded {
+        render_tokens(&fragment.tokens, &mut out);
+        out.push('\n');
+    }
+    out
+}
+
+fn render_tokens(tokens: &[FragmentToken], out: &mut String) {
+    let mut current_line = 1usize;
+    let mut need_space = false;
+    for token in tokens {
+        if token.line > current_line {
+            let newlines = (token.line - current_line).min(64);
+            for _ in 0..newlines {
+                out.push('\n');
+            }
+            current_line = token.line;
+        } else if need_space {
+            out.push(' ');
+        }
+        out.push_str(&token.text);
+        need_space = true;
+    }
+}

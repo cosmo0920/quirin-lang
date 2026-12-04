@@ -59,6 +59,8 @@ rule-37-result-constructors = { path = "../gateway-rules/rule-37-result-construc
 # Card MK-EVENT-DESCRIPTOR-QUANT: rule 38's package (the descriptor-cell table).
 rule-38-descriptor-cells = { path = "../gateway-rules/rule-38-descriptor-cells", version = "0.1.0" }
 serde = { version = "1.0.229", features = ["derive"] }
+# Binary `.qc` function-unit fragment container encoding (matches `.qo` checkpoints).
+postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
 # `unbounded_depth` (no added crate): the typed dispatch reader streams
 # Clang's JSON AST, whose statement nesting exceeds the default limit.
 serde_json = { version = "1.0.151", features = ["unbounded_depth"] }

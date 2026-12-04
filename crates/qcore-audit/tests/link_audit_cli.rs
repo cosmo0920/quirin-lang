@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use qcore_c_gateway::function_fragment::BINARY_MAGIC;
+use qcore_c_gateway::function_linker::LinkAuditReport;
+use qcore_schemas::verdict::Verdict;
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "qcore-link-audit-cli-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
+    let scratch = Scratch::new();
+    let unit_a = scratch.0.join("unit_a.c");
+    let unit_b = scratch.0.join("unit_b.c");
+    let fragments_dir = scratch.0.join("fragments");
+    let report_path = scratch.0.join("report.json");
+
+    fs::write(
+        &unit_a,
+        "static int leaf(int x) { return x + 1; }\nint caller_a(int x) { return leaf(x); }\n",
+    )
+    .unwrap();
+    fs::write(&unit_b, "void empty_b(void) { return; }\n").unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_quirin-audit");
+    let extract = Command::new(bin)
+        .args([
+            "extract",
+            "--out-dir",
+            fragments_dir.to_str().unwrap(),
+            unit_a.to_str().unwrap(),
+            unit_b.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        extract.status.success(),
+        "extract failed: {}",
+        String::from_utf8_lossy(&extract.stderr)
+    );
+
+    // Every emitted `.qc` manifest and function object must use the binary QC header.
+    let manifests: Vec<_> = fs::read_dir(fragments_dir.join("manifests"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(manifests.len(), 2);
+    for path in &manifests {
+        let bytes = fs::read(path).unwrap();
+        assert_eq!(&bytes[0..2], &BINARY_MAGIC);
+    }
+    let objects: Vec<_> = fs::read_dir(fragments_dir.join("objects"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(objects.len(), 3);
+    for path in &objects {
+        let bytes = fs::read(path).unwrap();
+        assert_eq!(&bytes[0..2], &BINARY_MAGIC);
+    }
+
+    let link = Command::new(bin)
+        .args([
+            "link-audit",
+            "--fragments-dir",
+            fragments_dir.to_str().unwrap(),
+            "--report",
+            report_path.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        link.status.success(),
+        "link-audit failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&link.stdout),
+        String::from_utf8_lossy(&link.stderr)
+    );
+
+    let report: LinkAuditReport = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
+    assert_eq!(report.verdict, Verdict::Safe);
+    assert_eq!(report.stats.unit_count, 2);
+    assert_eq!(report.stats.function_count, 3);
+    assert_eq!(report.stats.peak_loaded_fragments, 1);
+    assert_eq!(report.stats.relinked_functions, 0);
+}

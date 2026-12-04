@@ -1,0 +1,760 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Binary content-addressed `.qc` function fragments and per-TU extraction.
+//!
+//! Stage 1 of the linker-like audit pipeline:
+//! 1. Prepare / preprocess a single translation unit (once via Clang or source).
+//! 2. For each enumerated function, extract its compact `FunctionFragment`
+//!    (CFG + direct callees + per-function token slice + unit/source identity),
+//!    encode it with `postcard` inside a self-validating binary `.qc` frame
+//!    (`QC` magic + format version + guard + kind + schema + postcard payload),
+//!    publish it atomically to a content-addressed store, and drop its CFG
+//!    immediately before moving to the next function.
+//! 3. Emit one compact binary `UnitFragmentManifest` `.qc` (no function bodies,
+//!    no ASTs) and drop the entire translation unit state before the next TU.
+//!
+//! All persisted `.qc` artifacts are disposable, untrusted cache/IR objects:
+//! any truncation, trailing byte, digest mismatch, or unsupported version is
+//! refused fail-closed.
+
+use std::collections::BTreeSet;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
+use crate::legacy_c::{
+    CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit, ResourceContracts, Token,
+    build_function_cfg, find_function_body, function_names, matching, tokenize_with_conditionals,
+};
+
+/// Binary `.qc` container magic bytes.
+pub const BINARY_MAGIC: [u8; 2] = *b"QC";
+/// Binary `.qc` container format version (big-endian `u16`).
+pub const BINARY_FORMAT_VERSION: u16 = 1;
+/// Guard bytes that text-mode transfers corrupt (matches `.qo` checkpoints).
+pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
+/// Schema version for `FunctionFragment` and `UnitFragmentManifest` payloads.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 1;
+/// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
+const PRELUDE_LEN: usize = 13;
+
+/// Object kind discriminator stored in the binary `.qc` frame header.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinaryObjectKind {
+    FunctionFragment = 1,
+    UnitManifest = 2,
+}
+
+impl BinaryObjectKind {
+    fn from_byte(byte: u8) -> Result<Self, String> {
+        match byte {
+            1 => Ok(Self::FunctionFragment),
+            2 => Ok(Self::UnitManifest),
+            other => Err(format!("unsupported binary .qc object kind: {other}")),
+        }
+    }
+}
+
+/// Source and compile-task identity carried by every function fragment and
+/// unit manifest. Never inferred from a filename alone.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct UnitIdentity {
+    /// Stable unit label (e.g. repository-relative source path or compile key).
+    pub unit_label: String,
+    /// Spelled source file path.
+    pub source_path: String,
+    /// SHA-256 of the raw C source bytes.
+    pub raw_source_sha256: String,
+    /// SHA-256 of the validated preprocessed source bytes (if available).
+    pub preprocessed_sha256: Option<String>,
+    /// SHA-256 of the compile-task identity (compiler, flags, defines, includes).
+    pub compile_task_sha256: String,
+    /// C compiler dialect name (e.g. `"C11"`).
+    pub dialect: String,
+}
+
+/// Linkage class of an extracted C function definition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum FunctionLinkage {
+    Internal,
+    External,
+}
+
+/// Compact token representation stored inside a function fragment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FragmentToken {
+    pub text: String,
+    pub line: usize,
+}
+
+impl From<&Token> for FragmentToken {
+    fn from(token: &Token) -> Self {
+        Self {
+            text: token.text.clone(),
+            line: token.line,
+        }
+    }
+}
+
+/// One extracted C function unit, persisted as a binary `.qc` object.
+///
+/// Holds only this function's CFG (or fail-closed refusal), direct callee
+/// names, compact token slice, and unit identity — never the whole TU or AST.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FunctionFragment {
+    pub unit_identity: UnitIdentity,
+    pub function: String,
+    pub linkage: FunctionLinkage,
+    pub definition_line: usize,
+    pub direct_callees: Vec<String>,
+    pub tokens: Vec<FragmentToken>,
+    pub cfg: Option<LegacyCfg>,
+    pub cfg_refusal: Option<String>,
+}
+
+/// Lightweight per-function index entry stored in [`UnitFragmentManifest`].
+/// Contains no CFG or token body so the linker can plan SCCs over an entire
+/// corpus in minimal memory.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FunctionManifestEntry {
+    pub function: String,
+    pub linkage: FunctionLinkage,
+    pub definition_line: usize,
+    pub direct_callees: Vec<String>,
+    pub fragment_id: ObjectId,
+    pub has_cfg: bool,
+}
+
+/// Per-TU binary manifest listing its extracted function fragments.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitFragmentManifest {
+    pub unit_identity: UnitIdentity,
+    pub preprocessing_error: Option<String>,
+    pub functions: Vec<FunctionManifestEntry>,
+}
+
+/// Summary returned after extracting a single translation unit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtractionReceipt {
+    pub unit_label: String,
+    pub manifest_id: ObjectId,
+    pub function_count: usize,
+    pub total_fragment_bytes: u64,
+}
+
+/// Compact binary value representation (matching `.qo` checkpoints) used to
+/// encode [`LegacyCfg`] inside `postcard` without breaking `LegacyCfg`'s
+/// `skip_serializing_if` attributes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum BinaryValue {
+    Null,
+    Bool(bool),
+    I64(i64),
+    U64(u64),
+    F64Bits(u64),
+    String(String),
+    Array(Vec<BinaryValue>),
+    Object(Vec<(String, BinaryValue)>),
+}
+
+impl BinaryValue {
+    fn from_json(value: serde_json::Value) -> Result<Self, String> {
+        Ok(match value {
+            serde_json::Value::Null => Self::Null,
+            serde_json::Value::Bool(b) => Self::Bool(b),
+            serde_json::Value::Number(n) => {
+                if let Some(u) = n.as_u64() {
+                    Self::U64(u)
+                } else if let Some(i) = n.as_i64() {
+                    Self::I64(i)
+                } else if let Some(f) = n.as_f64() {
+                    if !f.is_finite() {
+                        return Err("non-finite float in binary .qc value".into());
+                    }
+                    Self::F64Bits(f.to_bits())
+                } else {
+                    return Err("unsupported number in binary .qc value".into());
+                }
+            }
+            serde_json::Value::String(s) => Self::String(s),
+            serde_json::Value::Array(items) => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    out.push(Self::from_json(item)?);
+                }
+                Self::Array(out)
+            }
+            serde_json::Value::Object(map) => {
+                let mut out = Vec::with_capacity(map.len());
+                for (k, v) in map {
+                    out.push((k, Self::from_json(v)?));
+                }
+                Self::Object(out)
+            }
+        })
+    }
+
+    fn into_json(self) -> Result<serde_json::Value, String> {
+        Ok(match self {
+            Self::Null => serde_json::Value::Null,
+            Self::Bool(b) => serde_json::Value::Bool(b),
+            Self::I64(i) => serde_json::Value::Number(i.into()),
+            Self::U64(u) => serde_json::Value::Number(u.into()),
+            Self::F64Bits(bits) => {
+                let f = f64::from_bits(bits);
+                let n = serde_json::Number::from_f64(f)
+                    .ok_or_else(|| "non-finite float in binary .qc value".to_owned())?;
+                serde_json::Value::Number(n)
+            }
+            Self::String(s) => serde_json::Value::String(s),
+            Self::Array(items) => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    out.push(item.into_json()?);
+                }
+                serde_json::Value::Array(out)
+            }
+            Self::Object(entries) => {
+                let mut map = serde_json::Map::with_capacity(entries.len());
+                for (k, v) in entries {
+                    map.insert(k, v.into_json()?);
+                }
+                serde_json::Value::Object(map)
+            }
+        })
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct FunctionFragmentWire {
+    unit_identity: UnitIdentity,
+    function: String,
+    linkage: FunctionLinkage,
+    definition_line: usize,
+    direct_callees: Vec<String>,
+    tokens: Vec<FragmentToken>,
+    cfg: Option<BinaryValue>,
+    cfg_refusal: Option<String>,
+}
+
+/// Content-addressed binary `.qc` fragment store using `postcard` encoding.
+#[derive(Clone, Debug)]
+pub struct BinaryFragmentStore {
+    root: PathBuf,
+    max_bytes: usize,
+}
+
+impl BinaryFragmentStore {
+    pub fn new(root: impl Into<PathBuf>, max_bytes: usize) -> Result<Self, String> {
+        if max_bytes == 0 || max_bytes > MAX_OBJECT_BYTES {
+            return Err("binary .qc object limit must be between 1 and 64 MiB".into());
+        }
+        Ok(Self {
+            root: root.into(),
+            max_bytes,
+        })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn object_path(&self, id: &ObjectId) -> PathBuf {
+        self.root
+            .join("objects")
+            .join(format!("{}.qc", id.as_str()))
+    }
+
+    pub fn manifest_path(&self, id: &ObjectId) -> PathBuf {
+        self.root
+            .join("manifests")
+            .join(format!("{}.qc", id.as_str()))
+    }
+
+    /// Encode and atomically publish a [`FunctionFragment`] as a binary `.qc`.
+    pub fn write_function(&self, fragment: &FunctionFragment) -> Result<(ObjectId, u64), String> {
+        if let Some(cfg) = &fragment.cfg {
+            check_instruction_depth(cfg)?;
+        }
+        let cfg_wire = match &fragment.cfg {
+            Some(cfg) => Some(BinaryValue::from_json(
+                serde_json::to_value(cfg).map_err(|e| format!("binary .qc cfg encode: {e}"))?,
+            )?),
+            None => None,
+        };
+        let wire = FunctionFragmentWire {
+            unit_identity: fragment.unit_identity.clone(),
+            function: fragment.function.clone(),
+            linkage: fragment.linkage,
+            definition_line: fragment.definition_line,
+            direct_callees: fragment.direct_callees.clone(),
+            tokens: fragment.tokens.clone(),
+            cfg: cfg_wire,
+            cfg_refusal: fragment.cfg_refusal.clone(),
+        };
+        let bytes = self.encode_frame(BinaryObjectKind::FunctionFragment, &wire)?;
+        let len = bytes.len() as u64;
+        let id = ObjectId::try_from(qcore_schemas::sha256_hex(&bytes))?;
+        let directory = self.root.join("objects");
+        fs::create_dir_all(&directory).map_err(io_error)?;
+        self.publish(&directory.join(format!("{}.qc", id.as_str())), &bytes)?;
+        Ok((id, len))
+    }
+
+    /// Read and validate a [`FunctionFragment`] from its content-addressed `.qc`.
+    pub fn read_function(&self, id: &ObjectId) -> Result<FunctionFragment, String> {
+        let bytes = self.read_checked_bytes(&self.object_path(id), id)?;
+        let wire: FunctionFragmentWire =
+            self.decode_frame(&bytes, BinaryObjectKind::FunctionFragment)?;
+        let cfg = match wire.cfg {
+            Some(value) => {
+                let parsed: LegacyCfg = serde_json::from_value(value.into_json()?)
+                    .map_err(|e| format!("binary .qc cfg decode: {e}"))?;
+                check_instruction_depth(&parsed)?;
+                Some(parsed)
+            }
+            None => None,
+        };
+        Ok(FunctionFragment {
+            unit_identity: wire.unit_identity,
+            function: wire.function,
+            linkage: wire.linkage,
+            definition_line: wire.definition_line,
+            direct_callees: wire.direct_callees,
+            tokens: wire.tokens,
+            cfg,
+            cfg_refusal: wire.cfg_refusal,
+        })
+    }
+
+    /// Encode and atomically publish a [`UnitFragmentManifest`] as a binary `.qc`.
+    pub fn write_manifest(&self, manifest: &UnitFragmentManifest) -> Result<ObjectId, String> {
+        let bytes = self.encode_frame(BinaryObjectKind::UnitManifest, manifest)?;
+        let id = ObjectId::try_from(qcore_schemas::sha256_hex(&bytes))?;
+        let directory = self.root.join("manifests");
+        fs::create_dir_all(&directory).map_err(io_error)?;
+        self.publish(&directory.join(format!("{}.qc", id.as_str())), &bytes)?;
+        Ok(id)
+    }
+
+    /// Read and validate a [`UnitFragmentManifest`] from disk.
+    pub fn read_manifest(&self, id: &ObjectId) -> Result<UnitFragmentManifest, String> {
+        let bytes = self.read_checked_bytes(&self.manifest_path(id), id)?;
+        self.decode_frame(&bytes, BinaryObjectKind::UnitManifest)
+    }
+
+    /// List all manifest IDs present in `manifests/*.qc` in deterministic order.
+    pub fn list_manifests(&self) -> Result<Vec<ObjectId>, String> {
+        let directory = self.root.join("manifests");
+        if !directory.exists() {
+            return Ok(Vec::new());
+        }
+        let mut ids = Vec::new();
+        for entry in fs::read_dir(&directory).map_err(io_error)? {
+            let path = entry.map_err(io_error)?.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("qc") {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            ids.push(ObjectId::try_from(stem.to_owned())?);
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
+    fn encode_frame<T: Serialize>(
+        &self,
+        kind: BinaryObjectKind,
+        value: &T,
+    ) -> Result<Vec<u8>, String> {
+        let payload = postcard::to_stdvec(value).map_err(|e| format!("binary .qc encode: {e}"))?;
+        let total = PRELUDE_LEN
+            .checked_add(payload.len())
+            .ok_or_else(|| "binary .qc size overflow".to_owned())?;
+        if total > self.max_bytes {
+            return Err("binary .qc object exceeds byte limit".into());
+        }
+        let mut frame = Vec::with_capacity(total);
+        frame.extend_from_slice(&BINARY_MAGIC);
+        frame.extend_from_slice(&BINARY_FORMAT_VERSION.to_be_bytes());
+        frame.extend_from_slice(&BINARY_GUARD);
+        frame.push(kind as u8);
+        frame.extend_from_slice(&FRAGMENT_SCHEMA_VERSION.to_le_bytes());
+        frame.extend_from_slice(&payload);
+        Ok(frame)
+    }
+
+    fn decode_frame<T: DeserializeOwned>(
+        &self,
+        bytes: &[u8],
+        expected_kind: BinaryObjectKind,
+    ) -> Result<T, String> {
+        if bytes.len() < PRELUDE_LEN {
+            return Err("binary .qc object is truncated".into());
+        }
+        if bytes[0..2] != BINARY_MAGIC {
+            return Err("binary .qc magic mismatch".into());
+        }
+        let version = u16::from_be_bytes([bytes[2], bytes[3]]);
+        if version != BINARY_FORMAT_VERSION {
+            return Err(format!("unsupported binary .qc format version: {version}"));
+        }
+        if bytes[4..8] != BINARY_GUARD {
+            return Err("binary .qc guard mismatch (corrupted transfer)".into());
+        }
+        let kind = BinaryObjectKind::from_byte(bytes[8])?;
+        if kind != expected_kind {
+            return Err(format!(
+                "binary .qc kind mismatch: expected {expected_kind:?}, found {kind:?}"
+            ));
+        }
+        let schema = u32::from_le_bytes([bytes[9], bytes[10], bytes[11], bytes[12]]);
+        if schema != FRAGMENT_SCHEMA_VERSION {
+            return Err(format!("unsupported binary .qc schema version: {schema}"));
+        }
+        let (value, trailing): (T, &[u8]) = postcard::take_from_bytes(&bytes[PRELUDE_LEN..])
+            .map_err(|e| format!("binary .qc decode: {e}"))?;
+        if !trailing.is_empty() {
+            return Err(format!(
+                "binary .qc object has {} trailing byte(s)",
+                trailing.len()
+            ));
+        }
+        Ok(value)
+    }
+
+    fn read_checked_bytes(&self, path: &Path, expected: &ObjectId) -> Result<Vec<u8>, String> {
+        let file = File::open(path).map_err(io_error)?;
+        let metadata = file.metadata().map_err(io_error)?;
+        if !metadata.is_file() || metadata.len() > self.max_bytes as u64 {
+            return Err("binary .qc object is not a bounded regular file".into());
+        }
+        let mut bytes = Vec::new();
+        file.take(self.max_bytes as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(io_error)?;
+        if bytes.len() > self.max_bytes {
+            return Err("binary .qc object exceeds byte limit".into());
+        }
+        if qcore_schemas::sha256_hex(&bytes) != expected.as_str() {
+            return Err("binary .qc digest mismatch".into());
+        }
+        Ok(bytes)
+    }
+
+    fn publish(&self, destination: &Path, bytes: &[u8]) -> Result<(), String> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let temporary = destination.with_extension(format!(
+            "tmp-{}-{}.qc",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
+        ));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+            .map_err(io_error)?;
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = fs::remove_file(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(temporary.clone());
+        file.write_all(bytes).map_err(io_error)?;
+        file.sync_all().map_err(io_error)?;
+        drop(file);
+        match fs::hard_link(&temporary, destination) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                let existing = fs::read(destination).map_err(io_error)?;
+                if existing == bytes {
+                    Ok(())
+                } else {
+                    Err("existing binary .qc object has different bytes".into())
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                if destination.exists() {
+                    let existing = fs::read(destination).map_err(io_error)?;
+                    if existing == bytes {
+                        Ok(())
+                    } else {
+                        Err("existing binary .qc object has different bytes".into())
+                    }
+                } else {
+                    fs::rename(&temporary, destination).map_err(io_error)
+                }
+            }
+            Err(error) => Err(io_error(error)),
+        }
+    }
+}
+
+fn io_error(error: std::io::Error) -> String {
+    format!("binary .qc I/O: {error}")
+}
+
+/// Extract a single prepared translation unit into per-function binary `.qc`
+/// fragments and one binary [`UnitFragmentManifest`], consuming the prepared
+/// unit so its preprocessed text and Clang state are dropped immediately.
+pub fn extract_prepared_unit(
+    store: &BinaryFragmentStore,
+    prepared: PreparedTranslationUnit,
+    unit_label: impl Into<String>,
+    compile_task_sha256: impl Into<String>,
+    contracts: &ResourceContracts,
+) -> Result<ExtractionReceipt, String> {
+    let unit_label = unit_label.into();
+    let source_path = match prepared.input() {
+        CSourceInput::DeclaredFile { spelled, .. } => spelled.clone(),
+        CSourceInput::AnonymousText => "<anonymous>".to_owned(),
+        CSourceInput::HistoricalStdin => "<stdin>".to_owned(),
+    };
+    let raw_source_sha256 = qcore_schemas::sha256_hex(prepared.raw_source().as_bytes());
+    let preprocessed_sha256 = prepared
+        .preprocessed_source()
+        .ok()
+        .map(|s| qcore_schemas::sha256_hex(s.as_bytes()));
+    let dialect = format!("{:?}", prepared.dialect());
+    let identity = UnitIdentity {
+        unit_label: unit_label.clone(),
+        source_path,
+        raw_source_sha256,
+        preprocessed_sha256,
+        compile_task_sha256: compile_task_sha256.into(),
+        dialect,
+    };
+
+    let receipt = match prepared.preprocessed_source() {
+        Ok(source) => {
+            let selected: BTreeSet<&str> = prepared
+                .inventory()
+                .definitions()
+                .iter()
+                .map(String::as_str)
+                .collect();
+            extract_source_with_identity(store, identity, source, Some(&selected), contracts)?
+        }
+        Err(error) => {
+            let manifest = UnitFragmentManifest {
+                unit_identity: identity,
+                preprocessing_error: Some(error.to_string()),
+                functions: Vec::new(),
+            };
+            let manifest_id = store.write_manifest(&manifest)?;
+            ExtractionReceipt {
+                unit_label,
+                manifest_id,
+                function_count: 0,
+                total_fragment_bytes: 0,
+            }
+        }
+    };
+    // Explicitly drop the prepared translation unit (raw/preprocessed buffers
+    // and Clang metadata) before returning to the caller.
+    drop(prepared);
+    Ok(receipt)
+}
+
+/// Extract raw or preprocessed C source directly into binary `.qc` function
+/// fragments (useful for no-build routes and unit tests).
+pub fn extract_source_unit(
+    store: &BinaryFragmentStore,
+    unit_label: impl Into<String>,
+    source_path: impl Into<String>,
+    source: &str,
+    dialect: CCompilerDialect,
+    contracts: &ResourceContracts,
+) -> Result<ExtractionReceipt, String> {
+    let unit_label = unit_label.into();
+    let source_path = source_path.into();
+    let digest = qcore_schemas::sha256_hex(source.as_bytes());
+    let identity = UnitIdentity {
+        unit_label,
+        source_path,
+        raw_source_sha256: digest.clone(),
+        preprocessed_sha256: Some(digest.clone()),
+        compile_task_sha256: digest,
+        dialect: format!("{dialect:?}"),
+    };
+    extract_source_with_identity(store, identity, source, None, contracts)
+}
+
+fn extract_source_with_identity(
+    store: &BinaryFragmentStore,
+    unit_identity: UnitIdentity,
+    source: &str,
+    selected: Option<&BTreeSet<&str>>,
+    contracts: &ResourceContracts,
+) -> Result<ExtractionReceipt, String> {
+    let (tokens, conditionals) = tokenize_with_conditionals(source);
+    let mut definitions: Vec<String> = function_names(&tokens, &conditionals)
+        .definitions()
+        .to_vec();
+    if let Some(selected) = selected {
+        definitions.retain(|name| selected.contains(name.as_str()));
+    }
+
+    let mut entries = Vec::with_capacity(definitions.len());
+    let mut total_fragment_bytes = 0u64;
+
+    for function in definitions {
+        let Some((body_start, definition_line)) = find_function_body(&tokens, &function) else {
+            continue;
+        };
+        let Some(body_end) = matching(&tokens, body_start, "{", "}") else {
+            continue;
+        };
+        let decl_start = find_declaration_start(&tokens, &function, body_start);
+        let linkage = detect_linkage(&tokens[decl_start..body_start]);
+        let direct_callees = extract_all_direct_callees(&tokens[body_start..=body_end]);
+        let fn_tokens = tokens[decl_start..=body_end]
+            .iter()
+            .map(FragmentToken::from)
+            .collect::<Vec<_>>();
+
+        // Build CFG for this single function, then immediately serialize to
+        // binary `.qc` and drop the CFG before moving to the next function.
+        let (cfg, cfg_refusal) = match build_function_cfg(&tokens, &function, contracts) {
+            Ok(cfg) => (Some(cfg), None),
+            Err(error) => (None, Some(error.to_string())),
+        };
+        let has_cfg = cfg.is_some();
+        let fragment = FunctionFragment {
+            unit_identity: unit_identity.clone(),
+            function: function.clone(),
+            linkage,
+            definition_line,
+            direct_callees: direct_callees.clone(),
+            tokens: fn_tokens,
+            cfg,
+            cfg_refusal,
+        };
+        let (fragment_id, bytes_written) = store.write_function(&fragment)?;
+        drop(fragment);
+        total_fragment_bytes = total_fragment_bytes.saturating_add(bytes_written);
+        entries.push(FunctionManifestEntry {
+            function,
+            linkage,
+            definition_line,
+            direct_callees,
+            fragment_id,
+            has_cfg,
+        });
+    }
+
+    let function_count = entries.len();
+    let unit_label = unit_identity.unit_label.clone();
+    let manifest = UnitFragmentManifest {
+        unit_identity,
+        preprocessing_error: None,
+        functions: entries,
+    };
+    let manifest_id = store.write_manifest(&manifest)?;
+    Ok(ExtractionReceipt {
+        unit_label,
+        manifest_id,
+        function_count,
+        total_fragment_bytes,
+    })
+}
+
+fn find_declaration_start(tokens: &[Token], function: &str, body_start: usize) -> usize {
+    // Walk backward from the function name token to the end of the previous
+    // top-level item (`;` or `}` at brace depth 0).
+    let mut name_pos = body_start;
+    for i in (0..body_start).rev() {
+        if tokens[i].text == function && tokens.get(i + 1).map(|t| t.text.as_str()) == Some("(") {
+            name_pos = i;
+            break;
+        }
+    }
+    let mut depth = 0usize;
+    for i in (0..name_pos).rev() {
+        match tokens[i].text.as_str() {
+            "}" if depth == 0 => return i + 1,
+            ";" if depth == 0 => return i + 1,
+            "}" | ")" | "]" => depth += 1,
+            "{" | "(" | "[" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    0
+}
+
+fn detect_linkage(header_tokens: &[Token]) -> FunctionLinkage {
+    if header_tokens.iter().any(|t| t.text == "static") {
+        FunctionLinkage::Internal
+    } else {
+        FunctionLinkage::External
+    }
+}
+
+fn extract_all_direct_callees(body_tokens: &[Token]) -> Vec<String> {
+    let mut callees = BTreeSet::new();
+    for index in 0..body_tokens.len().saturating_sub(1) {
+        if body_tokens[index + 1].text != "(" {
+            continue;
+        }
+        let name = body_tokens[index].text.as_str();
+        if is_identifier(name) && !is_c_keyword(name) {
+            callees.insert(name.to_owned());
+        }
+    }
+    callees.into_iter().collect()
+}
+
+fn is_identifier(text: &str) -> bool {
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn is_c_keyword(text: &str) -> bool {
+    matches!(
+        text,
+        "if" | "else"
+            | "while"
+            | "for"
+            | "do"
+            | "switch"
+            | "case"
+            | "default"
+            | "return"
+            | "sizeof"
+            | "_Alignof"
+            | "alignof"
+            | "typeof"
+            | "__typeof__"
+            | "_Generic"
+            | "_Static_assert"
+            | "static_assert"
+            | "goto"
+            | "break"
+            | "continue"
+    )
+}

@@ -3498,7 +3498,7 @@ pub(crate) fn replay_reading_observations(
     .map(|_| ())
 }
 
-fn analyze_legacy_c_translation_unit_selected_partial(
+pub(crate) fn analyze_legacy_c_translation_unit_selected_partial(
     source: &str,
     entry: &str,
     contracts: &ResourceContracts,

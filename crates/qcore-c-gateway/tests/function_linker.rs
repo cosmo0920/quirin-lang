@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
+use qcore_c_gateway::function_fragment::{
+    BINARY_FORMAT_VERSION, BINARY_GUARD, BINARY_MAGIC, BinaryFragmentStore, extract_source_unit,
+};
+use qcore_c_gateway::function_linker::{ExternalLinkPremise, link_audit};
+use qcore_c_gateway::legacy_c::{
+    AnalysisStatus, CCompilerDialect, analyze_legacy_c_translation_unit,
+};
+use qcore_schemas::contract::{
+    ResourceContracts, ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
+};
+use qcore_schemas::verdict::Verdict;
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "qcore-fn-linker-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    fn store(&self) -> BinaryFragmentStore {
+        BinaryFragmentStore::new(&self.0, MAX_OBJECT_BYTES).unwrap()
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn malloc_free_contracts() -> ResourceContracts {
+    let mut contracts = ResourceContracts::default();
+    contracts.insert_contract(
+        "malloc",
+        ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::Owned { nullable: true },
+            ..ResourceFunctionContract::default()
+        },
+    );
+    contracts.insert_contract(
+        "free",
+        ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Released { nullable: true }],
+            result: ResourceReturnMode::None,
+            ..ResourceFunctionContract::default()
+        },
+    );
+    contracts
+}
+
+#[test]
+fn binary_qc_format_is_compact_postcard_and_fail_closed_on_corruption() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+    let source = r#"
+void *alloc_one(void) {
+    return malloc(16);
+}
+void drop_one(void *p) {
+    free(p);
+}
+"#;
+    let receipt = extract_source_unit(
+        &store,
+        "unit.c",
+        "unit.c",
+        source,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    assert_eq!(receipt.function_count, 2);
+
+    // Inspect raw bytes of the manifest `.qc`: must be binary QC frame, not JSON.
+    let manifest_bytes = fs::read(store.manifest_path(&receipt.manifest_id)).unwrap();
+    assert_eq!(&manifest_bytes[0..2], &BINARY_MAGIC);
+    assert_eq!(
+        u16::from_be_bytes([manifest_bytes[2], manifest_bytes[3]]),
+        BINARY_FORMAT_VERSION
+    );
+    assert_eq!(&manifest_bytes[4..8], &BINARY_GUARD);
+    assert_eq!(manifest_bytes[8], 2); // UnitManifest kind
+    assert_ne!(manifest_bytes[0], b'{');
+
+    let manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    assert_eq!(manifest.functions.len(), 2);
+    let frag_id = &manifest.functions[0].fragment_id;
+    let frag_path = store.object_path(frag_id);
+    let frag_bytes = fs::read(&frag_path).unwrap();
+    assert_eq!(&frag_bytes[0..2], &BINARY_MAGIC);
+    assert_eq!(frag_bytes[8], 1); // FunctionFragment kind
+
+    // Truncation must be refused.
+    fs::write(&frag_path, &frag_bytes[..frag_bytes.len() / 2]).unwrap();
+    assert!(store.read_function(frag_id).is_err());
+
+    // Trailing byte must be refused.
+    let mut with_trailing = frag_bytes.clone();
+    with_trailing.push(0x00);
+    fs::write(&frag_path, &with_trailing).unwrap();
+    assert!(store.read_function(frag_id).is_err());
+
+    // Restore original bytes -> succeeds again.
+    fs::write(&frag_path, &frag_bytes).unwrap();
+    let decoded = store.read_function(frag_id).unwrap();
+    assert_eq!(decoded.function, manifest.functions[0].function);
+}
+
+#[test]
+fn scc_linker_audits_one_function_at_a_time_with_parity() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+    let source = r#"
+static void *make_buf(void) {
+    return malloc(64);
+}
+static void free_buf(void *p) {
+    free(p);
+}
+int ok_entry(void) {
+    void *p = make_buf();
+    if (!p) {
+        return -1;
+    }
+    free_buf(p);
+    return 0;
+}
+int leak_entry(void) {
+    void *p = make_buf();
+    if (!p) {
+        return -1;
+    }
+    return 0;
+}
+"#;
+    // Reference whole-TU analysis.
+    let reference = analyze_legacy_c_translation_unit(source, "ok_entry", &contracts).unwrap();
+
+    // Linker-like extraction + function-by-function SCC audit.
+    let receipt = extract_source_unit(
+        &store,
+        "pipeline.c",
+        "pipeline.c",
+        source,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    let report = link_audit(
+        &store,
+        &[manifest],
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+
+    // Acyclic call graph => strictly 1 binary `.qc` fragment resident at a time!
+    assert_eq!(report.stats.peak_loaded_fragments, 1);
+    assert_eq!(report.stats.function_count, 4);
+    assert_eq!(report.stats.relinked_functions, 0);
+
+    // Exact verdict parity on every function.
+    for (name, ref_summary) in &reference.functions {
+        let linked = &report.functions[&format!("pipeline.c::{name}")];
+        let expected = match ref_summary.status {
+            AnalysisStatus::Safe => Verdict::Safe,
+            AnalysisStatus::Pending => Verdict::Pending,
+            AnalysisStatus::Unknown => Verdict::Unknown,
+            AnalysisStatus::Unsafe => Verdict::Unsafe,
+        };
+        assert_eq!(
+            linked.verdict, expected,
+            "parity mismatch on `{name}`: diagnostics={:?}, summary={:?}",
+            linked.diagnostics, linked.inferred_summary
+        );
+    }
+    assert_eq!(
+        report.functions["pipeline.c::ok_entry"].verdict,
+        Verdict::Safe
+    );
+    assert_eq!(
+        report.functions["pipeline.c::leak_entry"].verdict,
+        Verdict::Unsafe
+    );
+}
+
+#[test]
+fn cross_unit_linking_stays_fail_closed_without_explicit_premise() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+
+    let helper_src = r#"
+void *ext_make(void) {
+    return malloc(32);
+}
+"#;
+    let caller_src = r#"
+int use_ext(void) {
+    void *p = ext_make();
+    if (!p) {
+        return -1;
+    }
+    free(p);
+    return 0;
+}
+"#;
+    let r1 = extract_source_unit(
+        &store,
+        "helper.c",
+        "helper.c",
+        helper_src,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let r2 = extract_source_unit(
+        &store,
+        "caller.c",
+        "caller.c",
+        caller_src,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let manifests = vec![
+        store.read_manifest(&r1.manifest_id).unwrap(),
+        store.read_manifest(&r2.manifest_id).unwrap(),
+    ];
+
+    // Without an explicit link premise, `ext_make` is NOT guessed across TUs -> Unknown.
+    let unlinked = link_audit(
+        &store,
+        &manifests,
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        unlinked.functions["caller.c::use_ext"].verdict,
+        Verdict::Unknown
+    );
+
+    // With an explicit link premise, `ext_make`'s validated summary links into `use_ext` -> Safe!
+    let mut homes = BTreeMap::new();
+    homes.insert("ext_make".to_owned(), "helper.c".to_owned());
+    let premise = ExternalLinkPremise {
+        premise: "explicit test link resolution".into(),
+        homes,
+    };
+    let linked = link_audit(&store, &manifests, &contracts, &premise).unwrap();
+    assert_eq!(linked.stats.peak_loaded_fragments, 1);
+    assert_eq!(
+        linked.functions["helper.c::ext_make"].verdict,
+        Verdict::Safe
+    );
+    assert_eq!(linked.functions["caller.c::use_ext"].verdict, Verdict::Safe);
+}
+
+#[test]
+fn surgical_relink_re_audits_only_callers_of_refuted_contract() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    // Declare `wrong_borrow` as Borrowing its argument, but its body actually frees it!
+    let mut contracts = malloc_free_contracts();
+    contracts.insert_contract(
+        "wrong_borrow",
+        ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            ..ResourceFunctionContract::default()
+        },
+    );
+
+    let bad_unit = r#"
+void wrong_borrow(void *p) {
+    free(p);
+}
+"#;
+    let caller_unit = r#"
+void calls_bad(void) {
+    void *p = malloc(16);
+    if (!p) {
+        return;
+    }
+    wrong_borrow(p);
+    free(p);
+}
+"#;
+    let unrelated_unit = r#"
+void totally_unrelated(void) {
+    void *p = malloc(16);
+    if (!p) {
+        return;
+    }
+    free(p);
+}
+"#;
+
+    let r1 = extract_source_unit(
+        &store,
+        "bad.c",
+        "bad.c",
+        bad_unit,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let r2 = extract_source_unit(
+        &store,
+        "caller.c",
+        "caller.c",
+        caller_unit,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let r3 = extract_source_unit(
+        &store,
+        "unrelated.c",
+        "unrelated.c",
+        unrelated_unit,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let manifests = vec![
+        store.read_manifest(&r1.manifest_id).unwrap(),
+        store.read_manifest(&r2.manifest_id).unwrap(),
+        store.read_manifest(&r3.manifest_id).unwrap(),
+    ];
+
+    let report = link_audit(
+        &store,
+        &manifests,
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+
+    // `wrong_borrow` refuted its own declared contract.
+    assert!(
+        report
+            .refuted_contracts
+            .iter()
+            .any(|name| name == "wrong_borrow"),
+        "expected `wrong_borrow` to be refuted: {:?}",
+        report.refuted_contracts
+    );
+    // Surgical relink re-audited ONLY `calls_bad` (1 function), NOT `totally_unrelated`!
+    assert_eq!(report.stats.relinked_functions, 1);
+    assert_eq!(
+        report.functions["unrelated.c::totally_unrelated"].verdict,
+        Verdict::Safe
+    );
+    // After withdrawal of `wrong_borrow`, `calls_bad` must not be Safe.
+    assert_ne!(
+        report.functions["caller.c::calls_bad"].verdict,
+        Verdict::Safe
+    );
+}

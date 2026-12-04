@@ -117,7 +117,7 @@ pub const USAGE: &str = "usage: quirin-audit [--plugin-path DIR]... --output DIR
 
 /// Every built-in subcommand of `quirin-audit` (`src/main.rs`). An external
 /// executable of one of these names is never run.
-pub const BUILTINS: [&str; 18] = [
+pub const BUILTINS: [&str; 20] = [
     // Card CG19-ATOMIC-SOURCE-ROUTE (gateway rule 11i).
     "atomic-publication",
     "callback-task-handoff",
@@ -129,6 +129,8 @@ pub const BUILTINS: [&str; 18] = [
     "cycle18-composition",
     "cycle18-obligations",
     "event-payload",
+    "extract",
+    "link-audit",
     "native-platform-matrix",
     "observed-wait",
     "pinned",
