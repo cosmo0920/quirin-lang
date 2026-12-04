@@ -192,6 +192,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/mp_pack_aws_sqldb.qv"),
     ),
     (
+        "fluent_bit/multiline/multiline_lifecycle.qv",
+        include_str!("../contracts/fluent_bit/multiline/multiline_lifecycle.qv"),
+    ),
+    (
         "fluent_bit/null_deref.qv",
         include_str!("../contracts/fluent_bit/null_deref.qv"),
     ),

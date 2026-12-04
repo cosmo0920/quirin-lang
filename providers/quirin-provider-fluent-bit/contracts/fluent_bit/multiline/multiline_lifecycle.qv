@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit multiline parser, rule and stream-group lifecycle (`src/multiline/`):
+// parser registration and rule mapping, rule and context teardown, and
+// stream-group buffer/metadata helpers — resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_ml_parser_create` (`src/multiline/flb_ml_parser.c:206-230`): a
+//   legacy wrapper that fills a stack `struct flb_ml_parser_params` and returns
+//   `flb_ml_parser_create_params(ctx, &p)` (`:46-128`). That returns `NULL`
+//   when `ctx` or `name` is `NULL` (`:52-54`) or on any allocation failure
+//   (`:56-60`, and each failure arm at `:68-118` calls
+//   `flb_ml_parser_destroy` on the still-unlinked parser and returns `NULL`).
+//   On success it sets `ml_parser->config = ctx` (`:122`) and links the parser
+//   into `ctx->multiline_parsers` (`:125`, `mk_list_add`) before returning it,
+//   so every non-NULL result is owned by `ctx`'s registry (released by
+//   `flb_ml_parser_destroy_all(&config->multiline_parsers)`,
+//   `src/multiline/flb_ml.c:1857`, `src/multiline/flb_ml_parser.c:412-422`):
+//   a lazily created child borrowed from `ctx` (C04.3.4 rule 4). `name`,
+//   `match_str`, `key_content`, `key_group`, `key_pattern` and `parser_name`
+//   are copied with `flb_sds_create` (`:67`, `:76`, `:86`, `:100`, `:107`,
+//   `:114`): borrowed. `parser_ctx` is stored uncopied
+//   (`ml_parser->parser = p->parser_ctx`, `:84`) in a parser `ctx` then holds:
+//   retained by `ctx` (C04.14), which withholds the declaration from the
+//   ordinary function map. `type`, `negate`, `flush_ms` are scalars.
+// - `flb_ml_parser_init` (`src/multiline/flb_ml_parser.c:130-140`): returns
+//   `flb_ml_rule_init(ml_parser)` mapped to `0`/`-1`
+//   (`src/multiline/flb_ml_rule.c:281-300`), which walks
+//   `ml_parser->regex_rules` and, through the static `set_to_state_map`
+//   (`:198-243`), appends fresh `struct to_state` entries to each rule's
+//   `to_state_map`: interior of `ml_parser`, freed by `flb_ml_rule_destroy`.
+//   Borrows `ml_parser`.
+// - `flb_ml_rule_destroy` (`src/multiline/flb_ml_rule.c:117-146`): dereferences
+//   `rule` unconditionally (`flb_slist_destroy(&rule->from_states)`, `:123`),
+//   destroys its regexes, `to_state` and `to_state_map` entries, unlinks it
+//   (`mk_list_del`, `:144`) and calls `flb_free(rule)` (`:145`) on every path:
+//   releases a non-NULL `rule`.
+// - `flb_ml_destroy` (`src/multiline/flb_ml.c:1027-1052`): leading guard
+//   `if (!ml) return 0;` (`:1033-1035`), then destroys the embedded decoder and
+//   encoder (`:1037-1038`; both are initialised in place by `flb_ml_create`
+//   with `dynamically_allocated = FLB_FALSE`, `src/flb_log_event_decoder.c:111-113`,
+//   `src/flb_log_event_encoder.c:88-90`, or zero from `flb_calloc`, so neither
+//   frees `ml`), `ml->name`, every group (`flb_ml_group_destroy`,
+//   `src/multiline/flb_ml_group.c:73-87`) and calls `flb_free(ml)` (`:1050`)
+//   on every non-NULL path; the result is always `0`.
+// - `flb_ml_register_context` (`src/multiline/flb_ml.c:167-179`): when `tm` is
+//   non-NULL copies it into `group->mp_time` (`flb_time_copy`, a static inline
+//   value copy); when `map` is non-NULL packs `*map` into `group->mp_pck`
+//   (`msgpack_pack_object`, which copies the bytes into `group->mp_sbuf`
+//   through the `msgpack_sbuffer_write` writer installed at
+//   `src/multiline/flb_ml_stream.c:80`); always returns `0`. Borrows all.
+// - `flb_ml_group_cat` (`src/multiline/flb_ml_group.c:89-122`): reads
+//   `group->stream->ml->buffer_limit`, may set `group->truncated`, and appends
+//   `data[0..len]` (clamped to the limit) to `group->buf` with
+//   `flb_sds_cat_safe` (a copy; any reallocation replaces `group`'s own
+//   interior). Borrows all.
+// - `flb_ml_stream_group_purge_metadata` (`src/multiline/flb_ml.c:1494-1511`):
+//   leading guard `if (group == NULL || !group->metadata_objects_initialized)
+//   return;`, then unlinks and frees every `group->metadata_objects` entry and
+//   its copied object (static `flb_ml_msgpack_object_destroy`, `:1273`):
+//   interior of `group`. Borrows `group`.
+//
+// ABI (`include/fluent-bit/multiline/flb_ml_parser.h:60-73`,
+// `flb_ml.h:301-304,379`, `flb_ml_group.h:36-37`, `flb_ml_rule.h:32`, agreeing
+// with the definitions): struct pointers, `char *` and `msgpack_object *` are
+// `ptr<mut, u8>`, `const char *` is `ptr<const, u8>`, `int` is `i32`, `size_t`
+// is `usize`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_ml_parser_create`: the borrowed result's validity beyond the borrow
+//   rule. Its callers release it on their own failure paths
+//   (`flb_ml_parser_destroy(mlp)` in the built-in parsers and
+//   `src/flb_parser.c:1683`); a release of a borrowed result refuses
+//   (Unknown), never accuses. In `src/multiline/flb_ml_parser.c` itself the
+//   body returns a call result rather than a member read of `ctx`, so gateway
+//   rule 13a withdraws the declaration in that unit (fail-closed). That the
+//   result retains `ctx` (`ml_parser->config`) is the child's back-pointer to
+//   its own parent and is not stated. A second, unbuilt definition with a
+//   different return type sits in `src/multiline/flb_ml_mode.c:49` (not listed
+//   in `src/multiline/CMakeLists.txt`); this declaration describes the built
+//   one only.
+// - `flb_ml_destroy`: that no holder still points at `ml`. A flush timer
+//   created by `flb_ml_auto_flush_init` (`src/multiline/flb_ml.c:997-1025`)
+//   keeps `ml` as its callback data and is not removed here.
+// - `flb_ml_rule_destroy`: the unlink from the owning parser's `regex_rules`
+//   list, and any `to_state` entry of a sibling rule still naming `rule`.
+// - `flb_ml_register_context`, `flb_ml_group_cat`: the `group` interior state
+//   (`mp_sbuf` growth, `buf` reallocation, `truncated`) and the result codes.
+// - The counted-user / log-callback reach of the `flb_error` calls on failure
+//   arms (`flb_log_print`); these declarations state custody only.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_ml_parser_create(ctx: ptr<mut, u8>,
+                               name: ptr<mut, u8>,
+                               type: i32,
+                               match_str: ptr<mut, u8>,
+                               negate: i32,
+                               flush_ms: i32,
+                               key_content: ptr<mut, u8>,
+                               key_group: ptr<mut, u8>,
+                               key_pattern: ptr<mut, u8>,
+                               parser_ctx: ptr<mut, u8>,
+                               parser_name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(match_str);
+    ensures normal resource_borrowed(negate);
+    ensures normal resource_borrowed(flush_ms);
+    ensures normal resource_borrowed(key_content);
+    ensures normal resource_borrowed(key_group);
+    ensures normal resource_borrowed(key_pattern);
+    ensures normal resource_borrowed(parser_ctx);
+    ensures normal resource_borrowed(parser_name);
+    ensures normal resource_retained_by(parser_ctx, ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_ml_parser_init(ml_parser: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_rule_destroy(rule: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rule, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_destroy(ml: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ml, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_register_context(group: ptr<mut, u8>,
+                                  tm: ptr<mut, u8>,
+                                  map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_group_cat(group: ptr<mut, u8>,
+                           data: ptr<const, u8>,
+                           len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_stream_group_purge_metadata(group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_return_none();
+};
