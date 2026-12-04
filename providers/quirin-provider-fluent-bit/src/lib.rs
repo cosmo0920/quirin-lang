@@ -152,6 +152,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/log_event_encoder.qv"),
     ),
     (
+        "fluent_bit/log_event_groups.qv",
+        include_str!("../contracts/fluent_bit/log_event_groups.qv"),
+    ),
+    (
         "fluent_bit/logging.qv",
         include_str!("../contracts/fluent_bit/logging.qv"),
     ),

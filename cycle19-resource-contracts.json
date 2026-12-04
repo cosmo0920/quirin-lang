@@ -90,6 +90,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/lib_engine_thread.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/logging.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/log_event_encoder.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/log_event_groups.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/loop_owner.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_array_json_regex.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_chunk_record_pack.qv",
