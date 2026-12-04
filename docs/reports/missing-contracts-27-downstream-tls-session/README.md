@@ -21,7 +21,10 @@ and the backend destroy succeeds, `flb_downstream_conn_get` returns the same
 stream-retained connection on datagram transports, and
 `flb_downstream_conn_release`, `flb_downstream_conn_event_resume` and
 `flb_downstream_conn_event_call_parent` run plugin-registered callbacks whose
-effects on other caller identities are unproven. MEASURED_SENTENCE
+effects on other caller identities are unproven. The fluent-bit-system
+measurement over the `1a9b0d532` inputs was blocked: base and tip alike
+stalled after the member-facts pre-pass and were stopped at the 2 h stall
+timeout. The card claims no moved row and no Unknown -> Safe.
 
 ## Candidates at 1a9b0d532
 
@@ -127,11 +130,62 @@ All through `private/toolchain/env.sh`; builds and syncs through
 
 ## Measurement
 
-MEASUREMENT_SECTION
+**Blocked by a route stall, not by this change.** The fluent-bit-system
+route ([scripts/system.sh](scripts/system.sh), driven by
+[scripts/side.sh](scripts/side.sh)) ran base `53a2ad246` and tip `53acd1a67`,
+each from its own `git archive` tree and release `quirin-audit` (build exit 0
+on both; binary SHA-256 prefixes `76dc4b31…` and `51aefc0c…`), in `audit`
+slots over the prepared `1a9b0d532` inputs. On both sides the run finished
+the member-facts pre-pass over 1,421 units (208.7 s base, 231.7 s tip), then
+wrote nothing and did no I/O for two hours while spending about one core,
+with the tree's resident set above the 7 GiB admission budget (base peak
+7,870,972 KiB). `gate_slot` stopped each at its 2 h stall timeout (exit 124,
+child exit 143). The base, which carries none of this card's contracts,
+stalled identically, so the stall belongs to the route on these inputs.
+MISSING-CONTRACTS-28 saw the same. A fallback pair over the `046accf6`
+preparation was queued and then stopped unrun at the integrator's
+instruction, which also stopped further system-route measurement.
+
+So this card claims no moved row and no Unknown -> Safe. The
+[prediction](PREDICTION.md) (no system-route move, since none of the route's
+eight files calls a declared function) is unmeasured. Pinned routes
+(`quirin-audit measure --declared`) cannot run on this host, and opt-in
+current is measured once for the batch by the integrator. Raw logs and
+receipts are in the worktree's `private/mc27/`.
 
 ## Gate
 
-GATE_SECTION
+All through `private/toolchain/env.sh`, heavy steps through `gate_slot`.
+
+- Expected-value tests (`cargo test -p qcore-compiler --test
+  qcore_contract_corpus --test contract_view_census --test contract_loader -p
+  qcore-c-gateway --test neighbours --test prod_contracts -p qcore-audit
+  --test provider_selection --test source_contract_config`): exit 0, 82
+  passed, 0 failed (6 + 2 + 11 + 20 + 14 + 17 + 12). No pinned expectation
+  moved: the counts come from the regenerated locks.
+- Provider workspace tests (`cargo test --manifest-path providers/Cargo.toml
+  --workspace --locked --offline`): exit 0, 190 passed in 54 binaries.
+- Scoped card gate (`scripts/gate_scope.py --base 53a2ad246`, at
+  `20190da73`): exit 1. Submodules, fmt, the six Clippy steps, the rust suite
+  (278 units, 3,527 passed, 0 failed, 10 ignored), both reevaluation probes,
+  provider package build and verify, provider tests (190 passed), provider
+  fmt and provider Clippy all exited 0. The Python suite failed 1 of 861:
+  `test_report_hygiene` found `docs/reports/INDEX.md` stale because the new
+  report directory was not indexed. That is this card's own omission;
+  `scripts/build_docs_index.py` regenerated `INDEX.md` and `README.md` in
+  the records commit, and the test then passed on its own (exit 0). The
+  whole gate was not rerun.
+- Windows-target Clippy (`cargo clippy --workspace --all-targets --target
+  x86_64-pc-windows-msvc --keep-going -- -D warnings`, `CARGO_TARGET_DIR` in
+  the worktree's `private/win-target`): exit 0, no warning.
+- `scripts/check_report_hygiene.py`: exit 0. `apply_amendments.py --check
+  --profiles-base 53a2ad246`: exit 0. `gen_rule_docs.py` and
+  `gen_lean_roots.py` changed nothing (no rule or Lean change).
+- The LLP64 fixture scan has nothing to read, since no test file changed (the
+  scan exits 2 on no paths). No gateway test was touched, so the Windows
+  simulation does not apply.
+- Gate logs are in the worktree's `private/gate/`; the card's other logs
+  and receipts are in `private/mc27/`.
 
 ## Files likely to conflict
 

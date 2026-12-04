@@ -4,7 +4,7 @@
   "base": "53a2ad246",
   "measured_tip": "53acd1a67",
   "profiles": [],
-  "increment_paragraph": "INCREMENT",
+  "increment_paragraph": "**MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION** (Fluent Bit missing-contract queue row #27; contracts only, no rule or analyser change; [report](../../reports/missing-contracts-27-downstream-tls-session/README.md)). `fluent_bit/downstream_tls_session.qv` declares three of the row's nine candidates in `resource_contract_v1`, each read at Fluent Bit `1a9b0d532` and pinned there with 0 flexible: `flb_downstream_create` (owned nullable result, every argument borrowed), `flb_tls_session_create` and `flb_tls_set_alpn` (every argument borrowed, no result custody). Six stay undeclared, fail-closed, with their reasons in the module header: `flb_downstream_destroy` frees by the `dynamically_allocated` flag, `flb_tls_session_destroy` frees only when the session holds a backend pointer and the backend destroy succeeds, `flb_downstream_conn_get` returns the same stream-retained connection on datagram transports, and `flb_downstream_conn_release`, `flb_downstream_conn_event_resume` and `flb_downstream_conn_event_call_parent` run plugin-registered callbacks whose effects on other caller identities are unproven. The fluent-bit-system measurement over the `1a9b0d532` inputs was blocked: base and tip alike stalled after the member-facts pre-pass and were stopped at the 2 h stall timeout. The card claims no moved row and no Unknown -> Safe.",
   "status_edits": [],
   "ledger": [
     {
