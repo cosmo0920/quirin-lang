@@ -97,6 +97,95 @@ pub fn run_for_entries(
     entries: &[CompileEntry],
     contracts: &ResourceContracts,
 ) -> Option<SyncPrepass> {
+    let (censuses, _) = censuses_for_entries(entries, contracts)?;
+    Some(from_censuses(
+        censuses.loop_owner.as_ref(),
+        censuses.condvar_join.as_ref(),
+    ))
+}
+
+/// Wall-clock seconds of the pre-pass's phases (card SYNC-PREPASS-WALL-TIME;
+/// measurement only, never part of a report).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PhaseSeconds {
+    pub read: f64,
+    pub loop_owner: f64,
+    pub condvar_join: f64,
+    pub facts: f64,
+}
+
+/// [`run_for_entries`] with every census site's decision and the phase times
+/// (card SYNC-PREPASS-WALL-TIME's probe and identity check).
+#[derive(Clone, Debug)]
+pub struct SyncPrepassDetail {
+    pub prepass: SyncPrepass,
+    pub files: usize,
+    /// Every `10p` site, census order: `file:line function -> callee
+    /// operation verdict`.
+    pub loop_owner_sites: Vec<String>,
+    /// Every `10q` C4 site, census order, in the same form with its kind and
+    /// object.
+    pub thread_sync_sites: Vec<String>,
+    pub timings: PhaseSeconds,
+}
+
+/// [`run_for_entries`], also returning every site decision and phase time.
+#[must_use]
+pub fn run_detailed(
+    entries: &[CompileEntry],
+    contracts: &ResourceContracts,
+) -> Option<SyncPrepassDetail> {
+    let (censuses, mut timings) = censuses_for_entries(entries, contracts)?;
+    let started = std::time::Instant::now();
+    let prepass = from_censuses(censuses.loop_owner.as_ref(), censuses.condvar_join.as_ref());
+    timings.facts = started.elapsed().as_secs_f64();
+    let loop_owner_sites = censuses
+        .loop_owner
+        .iter()
+        .flat_map(|census| &census.sites)
+        .map(|site| {
+            format!(
+                "{}:{} {} -> {} {:?} {:?}",
+                site.file, site.line, site.function, site.callee, site.operation, site.verdict
+            )
+        })
+        .collect();
+    let thread_sync_sites = censuses
+        .condvar_join
+        .iter()
+        .flat_map(|census| &census.sites)
+        .map(|site| {
+            format!(
+                "{}:{} {} -> {} {} {:?} {:?}",
+                site.file,
+                site.line,
+                site.function,
+                site.callee,
+                site.kind,
+                site.object,
+                site.verdict
+            )
+        })
+        .collect();
+    Some(SyncPrepassDetail {
+        prepass,
+        files: censuses.files,
+        loop_owner_sites,
+        thread_sync_sites,
+        timings,
+    })
+}
+
+struct Censuses {
+    files: usize,
+    loop_owner: Option<loop_owner_census::Census>,
+    condvar_join: Option<condvar_join_census::Census>,
+}
+
+fn censuses_for_entries(
+    entries: &[CompileEntry],
+    contracts: &ResourceContracts,
+) -> Option<(Censuses, PhaseSeconds)> {
     if entries.is_empty() {
         return None;
     }
@@ -126,6 +215,8 @@ pub fn run_for_entries(
     if loop_obligations.is_empty() && sync_tables.is_none() {
         return None;
     }
+    let mut timings = PhaseSeconds::default();
+    let started = std::time::Instant::now();
     // Fail closed if any compile-database source file is unreadable: a partial
     // file set could omit a non-owner caller or conflicting sync site.
     let mut seen = BTreeSet::new();
@@ -143,12 +234,24 @@ pub fn run_for_entries(
         let text = fs::read_to_string(&path).ok()?;
         files.push(CensusFile { path: key, text });
     }
-    let loop_census = (!loop_obligations.is_empty())
+    timings.read = started.elapsed().as_secs_f64();
+    let started = std::time::Instant::now();
+    let loop_owner = (!loop_obligations.is_empty())
         .then(|| loop_owner_census::census(&files, &loop_obligations, &FLUENT_BIT_HOPS));
-    let sync_census = sync_tables
+    timings.loop_owner = started.elapsed().as_secs_f64();
+    let started = std::time::Instant::now();
+    let condvar_join = sync_tables
         .as_ref()
         .map(|tables| condvar_join_census::census(&files, &FLUENT_BIT_HOPS, tables));
-    Some(from_censuses(loop_census.as_ref(), sync_census.as_ref()))
+    timings.condvar_join = started.elapsed().as_secs_f64();
+    Some((
+        Censuses {
+            files: files.len(),
+            loop_owner,
+            condvar_join,
+        },
+        timings,
+    ))
 }
 
 #[cfg(test)]
