@@ -865,13 +865,18 @@ fn extract_source_with_identity(
             .map(FragmentToken::from)
             .collect::<Vec<_>>();
 
-        // Build CFG for this single function, then immediately serialize to
-        // binary `.qc` and drop the CFG before moving to the next function.
-        let (cfg, cfg_refusal) = match build_function_cfg(&tokens, &function, contracts) {
-            Ok(cfg) => (Some(cfg), None),
-            Err(error) => (None, Some(error.to_string())),
+        // When full Stage 1 Clang-typed analysis already produced a result for
+        // this function, skip redundant re-lowering via `build_function_cfg`.
+        let typed_audit = typed_results.get(&function).cloned();
+        let (cfg, cfg_refusal) = if typed_audit.is_some() {
+            (None, None)
+        } else {
+            match build_function_cfg(&tokens, &function, contracts) {
+                Ok(cfg) => (Some(cfg), None),
+                Err(error) => (None, Some(error.to_string())),
+            }
         };
-        let has_cfg = cfg.is_some();
+        let has_cfg = cfg.is_some() || typed_audit.is_some();
         let fragment = FunctionFragment {
             unit_identity: unit_identity.clone(),
             function: function.clone(),
@@ -881,7 +886,7 @@ fn extract_source_with_identity(
             tokens: fn_tokens,
             cfg,
             cfg_refusal,
-            typed_audit: typed_results.get(&function).cloned(),
+            typed_audit,
         };
         let (fragment_id, bytes_written) = store.write_function(&fragment)?;
         drop(fragment);

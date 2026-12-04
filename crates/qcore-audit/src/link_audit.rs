@@ -199,7 +199,7 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
                         spelled: spelled.clone(),
                         directory: entry.directory.clone(),
                     },
-                    function_scope: LegacyFunctionScope::default(),
+                    function_scope: LegacyFunctionScope::MainSourceDefinitions,
                 };
                 let prepared = prepare_translation_unit(&unit);
                 let receipt = extract_prepared_unit(
@@ -417,7 +417,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
             spelled,
             directory: entry.directory,
         },
-        function_scope: LegacyFunctionScope::default(),
+        function_scope: LegacyFunctionScope::MainSourceDefinitions,
     };
     let store = BinaryFragmentStore::new(out_dir, MAX_OBJECT_BYTES)?;
     let prepared = prepare_translation_unit(&unit);

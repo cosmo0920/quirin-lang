@@ -1300,7 +1300,7 @@ fn run_function_linker_route(
     let started = Instant::now();
     let store = BinaryFragmentStore::new(fragments_dir, MAX_OBJECT_BYTES)?;
     let total_tasks = tasks.len();
-    let worker_jobs = route.jobs.max(1);
+    let worker_jobs = safe_isolated_worker_jobs(route.jobs);
     let isolated_exe = std::env::current_exe().ok().filter(|exe| {
         exe.file_stem()
             .and_then(|s| s.to_str())
@@ -1350,11 +1350,11 @@ fn run_function_linker_route(
     let dispatch = task_dispatch(tasks);
     let work_items: Vec<&ConfiguredTask<'_>> = tasks.iter().collect();
     let req_seq = std::sync::atomic::AtomicU64::new(0);
+    let live_done = std::sync::atomic::AtomicUsize::new(0);
     let mut manifests = Vec::with_capacity(total_tasks);
     let mut total_functions = 0usize;
     let mut total_bytes = 0u64;
     let mut reused_units = 0usize;
-    let mut completed = 0usize;
 
     run_ordered(
         work_items,
@@ -1490,6 +1490,16 @@ fn run_function_linker_route(
                             receipt.manifest_id,
                         )?;
                         let manifest = store.read_manifest(&manifest_id)?;
+                        if verbose {
+                            let done =
+                                live_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                            eprintln!(
+                                "[function-linker] extract [{done}/{total_tasks}] {label}: {} function(s), {} binary .qc byte(s) ({} ms)",
+                                manifest.functions.len(),
+                                receipt.total_fragment_bytes,
+                                unit_started.elapsed().as_millis(),
+                            );
+                        }
                         return Ok(ExtractedUnit {
                             label,
                             manifest,
@@ -1509,7 +1519,7 @@ fn run_function_linker_route(
                             spelled,
                             directory: entry.directory.clone(),
                         },
-                        function_scope: LegacyFunctionScope::default(),
+                        function_scope: LegacyFunctionScope::MainSourceDefinitions,
                     };
                     let prepared = prepare_translation_unit(&unit);
                     let receipt = extract_prepared_unit(
@@ -1582,27 +1592,27 @@ fn run_function_linker_route(
         },
         |outcome| {
             let extracted = outcome?;
-            completed += 1;
             let fn_count = extracted.manifest.functions.len();
             total_functions += fn_count;
             total_bytes = total_bytes.saturating_add(extracted.fragment_bytes);
             if extracted.reused {
                 reused_units += 1;
             }
-            if verbose {
+            if verbose && (extracted.reused || extracted.note.is_some() || isolated_exe.is_none()) {
+                let done = live_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                 if let Some(note) = extracted.note {
                     eprintln!(
-                        "[function-linker] extract [{completed}/{total_tasks}] {}: {note}",
+                        "[function-linker] extract [{done}/{total_tasks}] {}: {note}",
                         extracted.label
                     );
                 } else if extracted.reused {
                     eprintln!(
-                        "[function-linker] extract [{completed}/{total_tasks}] {}: reused binary .qc manifest ({fn_count} function(s), {} ms)",
+                        "[function-linker] extract [{done}/{total_tasks}] {}: reused binary .qc manifest ({fn_count} function(s), {} ms)",
                         extracted.label, extracted.elapsed_ms
                     );
                 } else {
                     eprintln!(
-                        "[function-linker] extract [{completed}/{total_tasks}] {}: {fn_count} function(s), {} binary .qc byte(s) ({} ms)",
+                        "[function-linker] extract [{done}/{total_tasks}] {}: {fn_count} function(s), {} binary .qc byte(s) ({} ms)",
                         extracted.label, extracted.fragment_bytes, extracted.elapsed_ms
                     );
                 }
@@ -1675,6 +1685,32 @@ fn run_function_linker_route(
         verbose,
     )?;
     Ok(false)
+}
+
+/// Cap concurrent isolated Clang+analyzer worker processes based on available
+/// host memory (~2 GiB headroom per Clang worker) so `--jobs 8` on an 8 GiB
+/// Linux machine never swap-thrashes.
+fn safe_isolated_worker_jobs(requested: usize) -> usize {
+    let requested = requested.max(1);
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(meminfo) = fs::read_to_string("/proc/meminfo") {
+            for line in meminfo.lines() {
+                if let Some(rest) = line.strip_prefix("MemAvailable:") {
+                    if let Some(kb) = rest
+                        .split_whitespace()
+                        .next()
+                        .and_then(|s| s.parse::<u64>().ok())
+                    {
+                        let mib = kb / 1024;
+                        let mem_cap = (mib / 2048).max(1) as usize;
+                        return requested.min(mem_cap);
+                    }
+                }
+            }
+        }
+    }
+    requested
 }
 
 fn retained_bounds<'a>(
