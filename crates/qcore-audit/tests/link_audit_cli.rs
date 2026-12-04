@@ -61,6 +61,8 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
     let extract = Command::new(bin)
         .args([
             "extract",
+            "--jobs",
+            "2",
             "--verbose",
             "--out-dir",
             fragments_dir.to_str().unwrap(),
@@ -129,4 +131,53 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
     assert_eq!(report.stats.function_count, 3);
     assert_eq!(report.stats.peak_loaded_fragments, 1);
     assert_eq!(report.stats.relinked_functions, 0);
+}
+
+#[test]
+fn isolated_unit_request_worker_emits_binary_qc_and_json_receipt() {
+    if qcore_c_gateway::clang_command().is_err() {
+        return;
+    }
+    let scratch = Scratch::new();
+    let unit = scratch.0.join("iso.c");
+    let fragments_dir = scratch.0.join("fragments");
+    let req_path = scratch.0.join("req.json");
+    fs::write(&unit, "int isolated_fn(int x) { return x; }\n").unwrap();
+    let req = qcore_audit::link_audit::UnitExtractRequest {
+        unit_label: "iso.c".into(),
+        file: unit.clone(),
+        directory: scratch.0.clone(),
+        command: format!("clang -std=c11 -c {}", unit.display()),
+        task_digest: "a".repeat(64),
+        contracts_file: None,
+    };
+    fs::write(&req_path, serde_json::to_vec(&req).unwrap()).unwrap();
+
+    let bin = env!("CARGO_BIN_EXE_quirin-audit");
+    let out = Command::new(bin)
+        .args([
+            "extract",
+            "--out-dir",
+            fragments_dir.to_str().unwrap(),
+            "--unit-request",
+            req_path.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "isolated worker failed: stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let receipt: qcore_audit::link_audit::UnitExtractReceipt =
+        serde_json::from_slice(out.stdout.trim_ascii()).unwrap();
+    assert_eq!(receipt.function_count, 1);
+    assert!(receipt.total_fragment_bytes > 0);
+    let manifest_bytes = fs::read(
+        fragments_dir
+            .join("manifests")
+            .join(format!("{}.qc", receipt.manifest_id)),
+    )
+    .unwrap();
+    assert_eq!(&manifest_bytes[0..2], &BINARY_MAGIC);
 }

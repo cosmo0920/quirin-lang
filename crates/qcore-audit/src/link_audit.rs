@@ -42,10 +42,32 @@ use qcore_c_gateway::legacy_c::{
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::verdict::Verdict;
 
-use crate::compile_db::{compile_entries, compiler_options};
+use serde::{Deserialize, Serialize};
 
-pub const EXTRACT_USAGE: &str = "quirin-audit extract --out-dir DIR [--compile-db PATH] [--contracts MANIFEST] [--verbose] [FILE.c...]";
+use crate::compile_db::{CompileEntry, compile_entries, compiler_options};
+
+pub const EXTRACT_USAGE: &str = "quirin-audit extract --out-dir DIR [--compile-db PATH] [--unit-request PATH] [--contracts MANIFEST] [--jobs N] [--verbose] [FILE.c...]";
 pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH] [--verbose]";
+
+/// Request payload for an isolated single-TU worker process spawned by
+/// `quirin-audit current --function-linker` / `prepare --run --jobs N`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct UnitExtractRequest {
+    pub unit_label: String,
+    pub file: PathBuf,
+    pub directory: PathBuf,
+    pub command: String,
+    pub task_digest: String,
+    pub contracts_file: Option<PathBuf>,
+}
+
+/// Compact one-line JSON receipt printed by an isolated single-TU worker.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct UnitExtractReceipt {
+    pub manifest_id: String,
+    pub function_count: usize,
+    pub total_fragment_bytes: u64,
+}
 
 pub fn main_extract(args: Vec<String>) -> ExitCode {
     match run_extract(&args) {
@@ -76,7 +98,9 @@ pub fn main_link_audit(args: Vec<String>) -> ExitCode {
 pub fn run_extract(args: &[String]) -> Result<(), String> {
     let mut out_dir: Option<PathBuf> = None;
     let mut compile_db: Option<PathBuf> = None;
+    let mut unit_request: Option<PathBuf> = None;
     let mut contracts_path: Option<PathBuf> = None;
+    let mut jobs: usize = 1;
     let mut verbose = false;
     let mut files: Vec<PathBuf> = Vec::new();
 
@@ -95,11 +119,22 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
                     args.get(i).ok_or("--compile-db requires a path")?,
                 ));
             }
+            "--unit-request" => {
+                i += 1;
+                unit_request = Some(PathBuf::from(
+                    args.get(i).ok_or("--unit-request requires a path")?,
+                ));
+            }
             "--contracts" => {
                 i += 1;
                 contracts_path = Some(PathBuf::from(
                     args.get(i).ok_or("--contracts requires a path")?,
                 ));
+            }
+            "--jobs" => {
+                i += 1;
+                let text = args.get(i).ok_or("--jobs requires a positive integer")?;
+                jobs = crate::parallel::resolve_jobs(Some(text))?;
             }
             "--verbose" | "-v" => {
                 verbose = true;
@@ -113,6 +148,9 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
     }
 
     let out_dir = out_dir.ok_or_else(|| format!("missing --out-dir\nusage: {EXTRACT_USAGE}"))?;
+    if let Some(req_path) = unit_request {
+        return run_isolated_unit_extract(&out_dir, &req_path);
+    }
     if compile_db.is_none() && files.is_empty() {
         return Err(format!(
             "provide --compile-db PATH or at least one C source file\nusage: {EXTRACT_USAGE}"
@@ -130,75 +168,99 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
         let db_text =
             fs::read_to_string(&db_path).map_err(|e| format!("{}: {e}", db_path.display()))?;
         let entries = compile_entries(&db_text)?;
-        for entry in entries {
-            let source = fs::read_to_string(&entry.file)
-                .map_err(|e| format!("{}: {e}", entry.file.display()))?;
-            let opts = compiler_options(&entry)?;
-            let spelled = entry.file.to_string_lossy().into_owned();
-            let task_digest = qcore_schemas::sha256_hex(
-                format!(
-                    "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
-                    spelled,
-                    entry.directory.display(),
-                    opts.dialect,
-                    opts.include_paths,
-                    opts.definitions,
-                    opts.preprocessor_options,
-                )
-                .as_bytes(),
-            );
-            let unit = C11TranslationUnit {
-                source: &source,
-                include_paths: opts.include_paths,
-                definitions: opts.definitions,
-                preprocessor_options: opts.preprocessor_options,
-                dialect: opts.dialect,
-                input: CSourceInput::DeclaredFile {
-                    spelled: spelled.clone(),
-                    directory: entry.directory.clone(),
-                },
-                function_scope: LegacyFunctionScope::default(),
-            };
-            let prepared = prepare_translation_unit(&unit);
-            // Consumes `prepared` and drops Clang AST/preprocessed source immediately.
-            let receipt = crate::parallel::scoped_work(|| {
-                extract_prepared_unit(&store, prepared, spelled.clone(), task_digest, &contracts)
-            })?;
-            if verbose {
-                eprintln!(
-                    "[extract] {spelled}: {} function(s), {} binary .qc byte(s)",
-                    receipt.function_count, receipt.total_fragment_bytes
+        crate::parallel::run_ordered(
+            entries,
+            jobs,
+            None,
+            |entry| -> Result<(String, usize, u64), String> {
+                let source = fs::read_to_string(&entry.file)
+                    .map_err(|e| format!("{}: {e}", entry.file.display()))?;
+                let opts = compiler_options(&entry)?;
+                let spelled = entry.file.to_string_lossy().into_owned();
+                let task_digest = qcore_schemas::sha256_hex(
+                    format!(
+                        "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
+                        spelled,
+                        entry.directory.display(),
+                        opts.dialect,
+                        opts.include_paths,
+                        opts.definitions,
+                        opts.preprocessor_options,
+                    )
+                    .as_bytes(),
                 );
-            }
-            total_units += 1;
-            total_functions += receipt.function_count;
-            total_bytes = total_bytes.saturating_add(receipt.total_fragment_bytes);
-            drop(source);
-        }
+                let unit = C11TranslationUnit {
+                    source: &source,
+                    include_paths: opts.include_paths,
+                    definitions: opts.definitions,
+                    preprocessor_options: opts.preprocessor_options,
+                    dialect: opts.dialect,
+                    input: CSourceInput::DeclaredFile {
+                        spelled: spelled.clone(),
+                        directory: entry.directory.clone(),
+                    },
+                    function_scope: LegacyFunctionScope::default(),
+                };
+                let prepared = prepare_translation_unit(&unit);
+                let receipt = extract_prepared_unit(
+                    &store,
+                    prepared,
+                    spelled.clone(),
+                    task_digest,
+                    &contracts,
+                )?;
+                drop(source);
+                Ok((
+                    spelled,
+                    receipt.function_count,
+                    receipt.total_fragment_bytes,
+                ))
+            },
+            |outcome| {
+                let (spelled, fn_count, bytes) = outcome?;
+                if verbose {
+                    eprintln!(
+                        "[extract] {spelled}: {fn_count} function(s), {bytes} binary .qc byte(s)"
+                    );
+                }
+                total_units += 1;
+                total_functions += fn_count;
+                total_bytes = total_bytes.saturating_add(bytes);
+                Ok::<(), String>(())
+            },
+        )?;
     }
 
-    for file in files {
-        let source = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let label = file.to_string_lossy().into_owned();
-        let receipt = extract_source_unit(
-            &store,
-            label.clone(),
-            label.clone(),
-            &source,
-            CCompilerDialect::C11,
-            &contracts,
-        )?;
-        if verbose {
-            eprintln!(
-                "[extract] {label}: {} function(s), {} binary .qc byte(s)",
-                receipt.function_count, receipt.total_fragment_bytes
-            );
-        }
-        total_units += 1;
-        total_functions += receipt.function_count;
-        total_bytes = total_bytes.saturating_add(receipt.total_fragment_bytes);
-        drop(source);
-    }
+    crate::parallel::run_ordered(
+        files,
+        jobs,
+        None,
+        |file| -> Result<(String, usize, u64), String> {
+            let source =
+                fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            let label = file.to_string_lossy().into_owned();
+            let receipt = extract_source_unit(
+                &store,
+                label.clone(),
+                label.clone(),
+                &source,
+                CCompilerDialect::C11,
+                &contracts,
+            )?;
+            drop(source);
+            Ok((label, receipt.function_count, receipt.total_fragment_bytes))
+        },
+        |outcome| {
+            let (label, fn_count, bytes) = outcome?;
+            if verbose {
+                eprintln!("[extract] {label}: {fn_count} function(s), {bytes} binary .qc byte(s)");
+            }
+            total_units += 1;
+            total_functions += fn_count;
+            total_bytes = total_bytes.saturating_add(bytes);
+            Ok::<(), String>(())
+        },
+    )?;
 
     println!(
         "extracted {total_units} unit(s), {total_functions} function fragment(s), {total_bytes} binary .qc byte(s) into {}",
@@ -346,4 +408,59 @@ fn load_link_premise(path: Option<&Path>) -> Result<ExternalLinkPremise, String>
         premise: map.premise,
         homes,
     })
+}
+
+fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), String> {
+    let bytes = fs::read(req_path).map_err(|e| format!("{}: {e}", req_path.display()))?;
+    let request: UnitExtractRequest =
+        serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", req_path.display()))?;
+    let contracts = match &request.contracts_file {
+        Some(path) => {
+            let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            serde_json::from_slice::<ResourceContracts>(&raw)
+                .map_err(|e| format!("{}: {e}", path.display()))?
+        }
+        None => ResourceContracts::default(),
+    };
+    let entry = CompileEntry {
+        directory: request.directory,
+        command: request.command,
+        file: request.file,
+    };
+    let source =
+        fs::read_to_string(&entry.file).map_err(|e| format!("{}: {e}", entry.file.display()))?;
+    let opts = crate::compile_db::compiler_options_compatibility(&entry)?;
+    let spelled = entry.file.to_string_lossy().into_owned();
+    let unit = C11TranslationUnit {
+        source: &source,
+        include_paths: opts.include_paths,
+        definitions: opts.definitions,
+        preprocessor_options: opts.preprocessor_options,
+        dialect: opts.dialect,
+        input: CSourceInput::DeclaredFile {
+            spelled,
+            directory: entry.directory,
+        },
+        function_scope: LegacyFunctionScope::default(),
+    };
+    let store = BinaryFragmentStore::new(out_dir, MAX_OBJECT_BYTES)?;
+    let prepared = prepare_translation_unit(&unit);
+    let receipt = extract_prepared_unit(
+        &store,
+        prepared,
+        request.unit_label,
+        request.task_digest,
+        &contracts,
+    )?;
+    drop(source);
+    let summary = UnitExtractReceipt {
+        manifest_id: receipt.manifest_id.as_str().to_owned(),
+        function_count: receipt.function_count,
+        total_fragment_bytes: receipt.total_fragment_bytes,
+    };
+    println!(
+        "{}",
+        serde_json::to_string(&summary).map_err(|e| e.to_string())?
+    );
+    Ok(())
 }
