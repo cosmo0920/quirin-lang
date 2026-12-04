@@ -14,7 +14,7 @@
     "contracts/cmetrics/opts_lifetime.qv": "e8fc397d1ac7c0af2656075e0a0f217b242f8e4865b3f55ba0d95c42e44a219a",
     "contracts/cmetrics/prometheus_remote_write.qv": "37d28c8cccf4e9fab87ab3d13eeb780dd8b6dce98a5c1a59a035e7d6c5fd945e",
     "contracts/cmetrics/resource_map.qv": "e38a7639248b50ff22667d99521ab6895ad024f58eeb5513cb8f0441356705f0",
-    "contracts/cmetrics/resource_metrics.qv": "b2826ce09c71b2968df86d0279aed56b44f4fcc2d93c18f8f78c22d858f387bc",
+    "contracts/cmetrics/resource_metrics.qv": "3ca1fb6d5a170c1b8f20e3524d1d6f31776510fb7157488e3d02c157c92f6278",
     "contracts/cmetrics/typed_setters.qv": "9704f9b330dd0b86b20145fd001023c77bb0c001fef56c4dd316ebd091c70df2"
   }
 }

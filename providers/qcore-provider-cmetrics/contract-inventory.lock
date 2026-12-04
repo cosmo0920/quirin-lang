@@ -771,8 +771,8 @@
       "sha256": "e38a7639248b50ff22667d99521ab6895ad024f58eeb5513cb8f0441356705f0"
     },
     "cmetrics/resource_metrics.qv": {
-      "clause_count": 61,
-      "declaration_count": 10,
+      "clause_count": 74,
+      "declaration_count": 14,
       "declarations": [
         {
           "clauses": 9,
@@ -931,13 +931,65 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cmt_labels_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cmt_labels_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cmt_labels_add_kv",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cmt_labels_count",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "b2826ce09c71b2968df86d0279aed56b44f4fcc2d93c18f8f78c22d858f387bc"
+      "sha256": "3ca1fb6d5a170c1b8f20e3524d1d6f31776510fb7157488e3d02c157c92f6278"
     },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,

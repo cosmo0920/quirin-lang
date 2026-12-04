@@ -51,3 +51,22 @@ contract {
     ensures normal resource_borrowed(head);
     ensures normal resource_return_none();
 };
+
+// - `cfl_list_entry_init(entry)` (`cfl_list.h:214-218`): sets `entry->next`
+//   and `entry->prev` to `NULL`; borrows `entry`.
+// - `cfl_list_entry_is_orphan(entry)` (`cfl_list.h:220-232`): NULL-checks
+//   `entry` and reads `entry->next`/`entry->prev`; pure borrow.
+
+extern fn cfl_list_entry_init(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_list_entry_is_orphan(entry: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};
