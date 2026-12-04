@@ -1711,16 +1711,47 @@ fn run_function_linker_route(
     }
 
     println!(
-        "function-linker: verdict={:?} units={} ({reused_units} reused) functions={} components={} ({} cached) peak_loaded_fragments={} relinked_functions={} report={}",
+        "function-linker: verdict={:?} units={} ({reused_units} reused) functions={} [Safe={} Pending={} Unknown={} Unsafe={}] components={} ({} cached) peak_loaded_fragments={} relinked_functions={} report={}",
         report.verdict,
         report.stats.unit_count,
         report.stats.function_count,
+        report.stats.safe_functions,
+        report.stats.pending_functions,
+        report.stats.unknown_functions,
+        report.stats.unsafe_functions,
         report.stats.component_count,
         report.stats.cached_components,
         report.stats.peak_loaded_fragments,
         report.stats.relinked_functions,
         report_path.display(),
     );
+    for unit in &report.units {
+        println!(
+            "  unit {}: verdict={:?} [Safe={} Pending={} Unknown={} Unsafe={}]",
+            unit.unit_label,
+            unit.verdict,
+            unit.safe_count,
+            unit.pending_count,
+            unit.unknown_count,
+            unit.unsafe_count,
+        );
+    }
+    if !report.verdict_buckets.unsafe_functions.is_empty() {
+        println!(
+            "  unsafe functions ({}):",
+            report.verdict_buckets.unsafe_functions.len()
+        );
+        for qname in &report.verdict_buckets.unsafe_functions {
+            if let Some(entry) = report.functions.get(qname) {
+                let first_diag = entry
+                    .diagnostics
+                    .first()
+                    .map(|d| format!("line {}: {}", d.line, d.message))
+                    .unwrap_or_else(|| "no diagnostic".into());
+                println!("    Unsafe {qname} ({first_diag})");
+            }
+        }
+    }
     Ok(false)
 }
 

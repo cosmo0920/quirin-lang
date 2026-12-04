@@ -250,6 +250,14 @@ pub struct LinkedFunctionVerdict {
     pub refutations: Vec<String>,
 }
 
+/// Per-function leaf nested under each unit in [`LinkedUnitSummary`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkedUnitFunctionLeaf {
+    pub verdict: Verdict,
+    pub diagnostics: Vec<LinkedDiagnostic>,
+    pub refutations: Vec<String>,
+}
+
 /// Compact per-unit summary produced by folding its function verdicts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkedUnitSummary {
@@ -261,6 +269,8 @@ pub struct LinkedUnitSummary {
     pub pending_count: usize,
     pub unknown_count: usize,
     pub unsafe_count: usize,
+    /// Audited function leaves belonging to this unit, keyed by function name.
+    pub functions: BTreeMap<String, LinkedUnitFunctionLeaf>,
 }
 
 /// Execution telemetry proving bounded function-unit residency and surgical relinking.
@@ -283,6 +293,28 @@ pub struct LinkAuditStats {
     pub cached_components: usize,
     /// Number of individual functions reused from the binary `.qc` verdict cache.
     pub cached_functions: usize,
+    /// Per-verdict function totals across the run.
+    #[serde(default)]
+    pub safe_functions: usize,
+    #[serde(default)]
+    pub pending_functions: usize,
+    #[serde(default)]
+    pub unknown_functions: usize,
+    #[serde(default)]
+    pub unsafe_functions: usize,
+}
+
+/// Qualified function names grouped by verdict for immediate inspection in JSON.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerdictBuckets {
+    #[serde(rename = "Safe")]
+    pub safe: Vec<String>,
+    #[serde(rename = "Pending")]
+    pub pending: Vec<String>,
+    #[serde(rename = "Unknown")]
+    pub unknown: Vec<String>,
+    #[serde(rename = "Unsafe")]
+    pub unsafe_functions: Vec<String>,
 }
 
 /// Complete output of a linker-like function-by-function audit.
@@ -290,6 +322,7 @@ pub struct LinkAuditStats {
 pub struct LinkAuditReport {
     pub verdict: Verdict,
     pub stats: LinkAuditStats,
+    pub verdict_buckets: VerdictBuckets,
     pub units: Vec<LinkedUnitSummary>,
     pub functions: BTreeMap<String, LinkedFunctionVerdict>,
     pub refuted_contracts: Vec<String>,
@@ -472,11 +505,13 @@ pub fn link_audit_verbose(
         let mut pending_count = 0usize;
         let mut unknown_count = 0usize;
         let mut unsafe_count = 0usize;
+        let mut unit_functions = BTreeMap::new();
         for entry in &manifest.functions {
             let qualified = qualify(&manifest.unit_identity.unit_label, &entry.function);
-            let verdict = results
-                .get(&qualified)
-                .map_or(Verdict::Unknown, |r| r.verdict);
+            let (verdict, diagnostics, refutations) = match results.get(&qualified) {
+                Some(r) => (r.verdict, r.diagnostics.clone(), r.refutations.clone()),
+                None => (Verdict::Unknown, Vec::new(), Vec::new()),
+            };
             match verdict {
                 Verdict::Safe => safe_count += 1,
                 Verdict::Pending => pending_count += 1,
@@ -484,8 +519,20 @@ pub fn link_audit_verbose(
                 Verdict::Unsafe => unsafe_count += 1,
             }
             unit_verdict = unit_verdict.join(verdict);
+            unit_functions.insert(
+                entry.function.clone(),
+                LinkedUnitFunctionLeaf {
+                    verdict,
+                    diagnostics,
+                    refutations,
+                },
+            );
         }
         overall = overall.join(unit_verdict);
+        stats.safe_functions += safe_count;
+        stats.pending_functions += pending_count;
+        stats.unknown_functions += unknown_count;
+        stats.unsafe_functions += unsafe_count;
         units.push(LinkedUnitSummary {
             unit_label: manifest.unit_identity.unit_label.clone(),
             source_path: manifest.unit_identity.source_path.clone(),
@@ -495,6 +542,7 @@ pub fn link_audit_verbose(
             pending_count,
             unknown_count,
             unsafe_count,
+            functions: unit_functions,
         });
     }
 
@@ -511,9 +559,20 @@ pub fn link_audit_verbose(
         })
         .collect();
 
+    let mut verdict_buckets = VerdictBuckets::default();
+    for (qname, entry) in &results {
+        match entry.verdict {
+            Verdict::Safe => verdict_buckets.safe.push(qname.clone()),
+            Verdict::Pending => verdict_buckets.pending.push(qname.clone()),
+            Verdict::Unknown => verdict_buckets.unknown.push(qname.clone()),
+            Verdict::Unsafe => verdict_buckets.unsafe_functions.push(qname.clone()),
+        }
+    }
+
     Ok(LinkAuditReport {
         verdict: overall,
         stats,
+        verdict_buckets,
         units,
         functions: results,
         refuted_contracts: refutation_table.keys().cloned().collect(),
