@@ -912,6 +912,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-27-downstream-tls-session](missing-contracts-27-downstream-tls-session/README.md) | MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION |
 
+| [missing-contracts-28-fstore-storage](missing-contracts-28-fstore-storage/README.md) | MISSING-CONTRACTS-28-FSTORE-STORAGE |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
