@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit log event encoder groups, record reset, dynamic-field flush,
+// string append, timestamp decoding and error descriptions —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e. Every
+// function below is defined directly in `src/` (no subdirectory):
+// - `flb_log_event_encoder_get_error_description`
+//   (`src/flb_log_event_encoder.c:447-485`) and
+//   `flb_log_event_decoder_get_error_description`
+//   (`src/flb_log_event_decoder.c:522-583`): a `switch` on `error_code` that
+//   returns one of a fixed set of string literals (static storage, a
+//   `default` arm included, never NULL). The string lies inside no argument
+//   and is never freed by a caller: no custody, `resource_return_none()`
+//   (the statement `gai_strerror`, `strerror` and `flb_plugin_alias_get`
+//   make for a pointer result with no custody).
+// - `flb_log_event_encoder_reset_record` (`src/flb_log_event_encoder.c:321-330`):
+//   `flb_log_event_encoder_dynamic_field_reset` on `context->metadata`,
+//   `->body` and `->root` (`src/flb_log_event_encoder_dynamic_field.c:235-246`:
+//   clears the field's sbuffer and frees the field's own scope nodes through
+//   `..._flush_scopes(field, FLB_FALSE)`), then `flb_time_zero` on
+//   `context->timestamp`; always returns `FLB_EVENT_ENCODER_SUCCESS`. Every
+//   allocation touched is owned by `context`; `context` is kept.
+// - `flb_log_event_encoder_dynamic_field_flush`
+//   (`src/flb_log_event_encoder_dynamic_field.c:220-233`, `:197-218`): leaves
+//   (commits) every open scope of `field`, each a node of `field->scopes`
+//   unlinked and freed by `..._scope_leave` (`:79-112`), then on success points
+//   `field->data`/`size` at `field->buffer`. Only nodes owned by `field` are
+//   freed; `field` is kept; the result is a status.
+// - `flb_log_event_decoder_decode_timestamp`
+//   (`src/flb_log_event_decoder.c:180-243`): `input` is a `msgpack_object *`
+//   (a pointer, not a by-value struct); reads `input->type` / `input->via`,
+//   writes `*output` (`flb_time_zero`, field stores, or
+//   `flb_time_msgpack_to_time`, `src/flb_time.c:277-311`, which reads `obj`
+//   and writes `time`); no allocation, nothing stored.
+// - `flb_log_event_encoder_group_init` (`src/flb_log_event_encoder.c:488-505`):
+//   `flb_log_event_encoder_begin_record` (`:337-345`, declared borrowed in
+//   `log_event_encoder.qv`) then `flb_log_event_encoder_set_timestamp` with a
+//   stack `struct flb_time` copied into `context->timestamp` (`:367-385`,
+//   declared in `ra_decoder_regex.qv`).
+// - `flb_log_event_encoder_group_header_end` (`:507-517`): only
+//   `flb_log_event_encoder_commit_record` (`:347-365`, declared borrowed).
+// - `flb_log_event_encoder_group_end` (`:519-541`): `begin_record`,
+//   `set_timestamp` with a stack time, `commit_record`; nothing else.
+// - `flb_log_event_encoder_append_string`
+//   (`src/flb_log_event_encoder_primitives.c:386-406`):
+//   `..._append_string_length` (`:209-218`) then `..._append_string_body`
+//   (`:220-230`), both `flb_log_event_encoder_append_value` (`:35-160`), which
+//   selects one of `context`'s own fields (`flb_log_event_encoder_get_field`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:189-208`) and packs
+//   the length and then `value[0..length]` by copy into that field's sbuffer
+//   (`msgpack_sbuffer_write`); `value` is never stored.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - Nullability of `context`, `field`, `input` or `output`: each is
+//   dereferenced without a NULL test (`append_value` tests `value_buffer` for
+//   NULL only on the body arm).
+// - That pointers into `context->output_buffer` or a field's `data` taken
+//   before one of these calls survive it: the sbuffers may be cleared or
+//   reallocated; this module states only that the arguments are borrowed.
+// - `get_error_description`: the static lifetime itself is not stated; the
+//   result is merely custody-free.
+// - Omitted, fail-closed: `flb_log_event_decoder_create`
+//   (`src/flb_log_event_decoder.c:122-149`) returns a fresh owned decoder
+//   whose only release, `flb_log_event_decoder_destroy` (`:151-178`), frees
+//   it only under `context->dynamically_allocated` and is undeclared for that
+//   reason (row 2); it also stores `input_buffer` in `context->buffer`
+//   (`:75`). `flb_log_event_encoder_dynamic_field_scope_leave`
+//   (`src/flb_log_event_encoder_dynamic_field.c:79-112`) unlinks and frees a
+//   `scope` node owned by `field->scopes`, and only when `scope` is non-NULL:
+//   container custody the caller never holds.
+
+extern fn flb_log_event_encoder_get_error_description(error_code: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error_code);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_get_error_description(error_code: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error_code);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_reset_record(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_flush(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_decode_timestamp(input: ptr<mut, u8>,
+                                                 output: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_group_init(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_group_header_end(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_group_end(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_string(context: ptr<mut, u8>,
+                                              target_field: i32,
+                                              value: ptr<mut, u8>,
+                                              length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

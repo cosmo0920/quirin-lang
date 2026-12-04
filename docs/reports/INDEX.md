@@ -926,6 +926,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-32-aws-client-sigv4](missing-contracts-32-aws-client-sigv4/README.md) | MISSING-CONTRACTS-32-AWS-CLIENT-SIGV4 |
 
+| [missing-contracts-34-log-event-groups](missing-contracts-34-log-event-groups/README.md) | MISSING-CONTRACTS-34-LOG-EVENT-GROUPS |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
