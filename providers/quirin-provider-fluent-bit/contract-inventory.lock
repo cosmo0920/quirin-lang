@@ -2412,6 +2412,120 @@
       "premises": {},
       "sha256": "66bc3bbd5be2b4ac111f88a11f83f5ad3cfe116a1e0a21b628bcaa09cbdfb777"
     },
+    "fluent_bit/log_event_groups.qv": {
+      "clause_count": 31,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_get_error_description",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_decoder_get_error_description",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_reset_record",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_dynamic_field_flush",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_log_event_decoder_decode_timestamp",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_group_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_group_header_end",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_event_encoder_group_end",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_log_event_encoder_append_string",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f758ee8030f015d6f84106b68aa55460160e05baa9b8dd8b39b590203345fd58"
+    },
     "fluent_bit/logging.qv": {
       "clause_count": 15,
       "declaration_count": 3,
@@ -5268,6 +5382,7 @@
     "fluent_bit/kv_fstore_lock_engine.qv",
     "fluent_bit/lib_engine_thread.qv",
     "fluent_bit/log_event_encoder.qv",
+    "fluent_bit/log_event_groups.qv",
     "fluent_bit/logging.qv",
     "fluent_bit/loop_owner.qv",
     "fluent_bit/mp_array_json_regex.qv",
