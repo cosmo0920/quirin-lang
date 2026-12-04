@@ -32,8 +32,8 @@
       "sha256": "9f005b2a51c1f149825116b5efe4989394a7555fb174753ced2b36f4e7a8965e"
     },
     "chunkio/chunk_residency.qv": {
-      "clause_count": 28,
-      "declaration_count": 7,
+      "clause_count": 44,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 3,
@@ -93,13 +93,43 @@
           "name": "cio_chunk_lock",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_up",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_sync",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_down",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_is_up",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0f18fa3754a7b83be29f59e7677a7b01ae5981d4d87aedd5ac5b4cd9e9535ea5"
+      "sha256": "6635f3512d1c0522c5560f7b33b5e95e80a25a2fa08de9fa2eb5a80a095f46d9"
     },
     "chunkio/chunk_sizes.qv": {
       "clause_count": 13,
@@ -846,8 +876,8 @@
       "sha256": "92eecbdcc97238208f63be327f7e0eabc085c3549737bc84e594a15fa0a6d49d"
     },
     "chunkio/resource_content.qv": {
-      "clause_count": 28,
-      "declaration_count": 6,
+      "clause_count": 49,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 6,
@@ -913,13 +943,49 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cio_file_st_set_content_len",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_native_sync",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "cio_meta_read",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "cio_meta_write",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8551316fc7f5286bd028b8dd3458998bf32b86a53c61ad37d6480decce951b02"
+      "sha256": "5df55e79419494def51adf8c12e738907c98b33ae027f0d61bb680ac1efa2a5f"
     },
     "chunkio/resource_destructor.qv": {
       "clause_count": 6,

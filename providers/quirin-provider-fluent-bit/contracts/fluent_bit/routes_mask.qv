@@ -109,3 +109,18 @@ contract {
     ensures normal resource_user_neutral();
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`src/flb_routes_mask.c:125-144`): clears a single bit in caller-owned
+// `routes_mask` after checking `router != NULL` and bounds against
+// `router->route_mask_slots`. Borrows all arguments; does not establish mask
+// buffer extent.
+extern fn flb_routes_mask_clear_bit(routes_mask: ptr<mut, u8>, value: i32, router: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(routes_mask);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(router);
+    ensures normal resource_user_neutral();
+    ensures normal resource_return_none();
+};

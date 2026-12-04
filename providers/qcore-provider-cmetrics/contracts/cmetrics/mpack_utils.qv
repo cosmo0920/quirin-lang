@@ -188,3 +188,26 @@ contract {
     ensures normal resource_callback_table(callback_list, reader, _, context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_mpack_consume_double_tag` (`lib/cmetrics/src/cmt_mpack_utils.c:23-48`):
+//   NULL-guards both arguments, reads a double tag from `reader`, writes the
+//   scalar `double` into `*output_buffer`, returns status `int`.
+// - `cmt_mpack_consume_int_tag` (`lib/cmetrics/src/cmt_mpack_utils.c:50-86`):
+//   NULL-guards both arguments, reads an int/uint tag from `reader`, writes the
+//   scalar `int64_t` into `*output_buffer`, returns status `int`.
+extern fn cmt_mpack_consume_double_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_mpack_consume_int_tag(reader: ptr<mut, u8>, output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};

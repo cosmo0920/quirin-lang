@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Monkey configuration, file info, pointer, and HTTP header preparation
+// helpers — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`lib/monkey/`):
+// - `mk_file_get_info` (`mk_core/mk_file.c:38-116`): stats `path` and writes
+//   scalar metadata into `*f_info`; borrows all arguments, returns `0`/`-1`.
+// - `mk_rconf_open` (`mk_core/mk_rconf.c:629-663`): allocates a fresh
+//   `struct mk_rconf` via `mk_mem_alloc_z`, reads config (freeing `conf` on
+//   error), and returns the owned handle (released by `mk_rconf_free`) or
+//   `NULL`. Borrows `path`.
+// - `mk_rconf_free` (`mk_core/mk_rconf.c:665-707`): dereferences
+//   `&conf->includes` without a leading NULL guard (`nonnull`), releases all
+//   owned sections/entries/files/strings, and calls `mk_mem_free(conf)`.
+// - `mk_rconf_section_get` (`mk_core/mk_rconf.c:58-72`): searches
+//   `&conf->sections` and returns a pointer to a `conf`-owned section or
+//   `NULL`.
+// - `mk_ptr_free` (`mk_core/mk_memory.c:45-49`): calls `mk_mem_free(p->data)`
+//   and zeroes `p->len` without freeing `p` itself; borrows `p`.
+// - `mk_header_prepare` (`mk_server/mk_header.c:166-416`): populates
+//   `sr->headers.headers_iov` and `sr->in_headers` from `cs`, `sr`, and
+//   `server`; frees and transfers custody of no parameter.
+//
+// Deliberately omitted (fail-closed):
+// - `mk_http_error` (`mk_server/mk_http.c:1255-1407`): calls
+//   `mk_http_request_end` (which may free dynamic request nodes) and contains
+//   an unclosed `open()` descriptor on the custom error-page arm.
+// - `mk_string_build` (`mk_core/mk_string.c:407-451`): variadic, aliases its
+//   owned allocation in both `*buffer` and the return value, and leaves
+//   `*buffer` allocated on `vsnprintf`/`mk_mem_realloc` error returns.
+
+extern fn mk_file_get_info(path: ptr<const, u8>, f_info: ptr<mut, u8>, mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(f_info);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_rconf_open(path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn mk_rconf_free(conf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(conf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_rconf_section_get(conf: ptr<mut, u8>, name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(conf, nullable);
+};
+
+extern fn mk_ptr_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_header_prepare(cs: ptr<mut, u8>, sr: ptr<mut, u8>, server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

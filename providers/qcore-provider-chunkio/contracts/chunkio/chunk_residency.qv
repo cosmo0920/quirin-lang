@@ -338,3 +338,47 @@ contract {
     ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_chunk_up` (`lib/chunkio/src/cio_chunk.c:680-695`): resets error, calls
+//   `cio_file_up(ch)` (which may invoke `cio_options.log_cb`), and relinks via
+//   `chunk_state_sync(ch)`. Same custody shape as `cio_chunk_up_force`.
+// - `cio_chunk_sync` (`lib/chunkio/src/cio_chunk.c:328-341`): resets error and
+//   calls `cio_file_sync(ch)` (which may invoke `cio_options.log_cb`).
+// - `cio_file_down` (`lib/chunkio/src/cio_file.c:1206-1245`): unmaps and closes
+//   the backing descriptor while keeping `ch` and `ch->backend` alive; may
+//   invoke `cio_options.log_cb`.
+// - `cio_file_is_up` (`lib/chunkio/src/cio_file.c:1721-1731`): discards `ch`,
+//   checks `cio_file_native_is_open(cf) && cio_file_native_is_mapped(cf)`. No
+//   callback, pure borrow.
+extern fn cio_chunk_up(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_sync(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_down(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_is_up(ch: ptr<mut, u8>, cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};

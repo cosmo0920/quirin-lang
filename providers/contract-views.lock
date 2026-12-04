@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 49,
-  "relation_count": 53,
+  "multi_module_functions": 54,
+  "relation_count": 58,
   "relation_kinds": {
-    "lifecycle_profiles": 15,
+    "lifecycle_profiles": 20,
     "null_deref_beside": 21,
     "projection": 11,
     "renamed_equivalent": 1,
@@ -68,6 +68,10 @@
       "chunkio/error_state.qv",
       "chunkio/resource_content.qv"
     ],
+    "cio_file_st_set_content_len": [
+      "chunkio/file_st_bounds.qv",
+      "chunkio/resource_content.qv"
+    ],
     "cio_stream_destroy": [
       "chunkio/resource_destructor.qv",
       "chunkio/stream_destructor.qv"
@@ -88,6 +92,10 @@
       "cmetrics/resource_metrics.qv",
       "cmetrics/typed_setters.qv"
     ],
+    "cmt_map_create": [
+      "cmetrics/map_lifetime.qv",
+      "cmetrics/resource_map.qv"
+    ],
     "cmt_map_destroy": [
       "cmetrics/map_lifetime.qv",
       "cmetrics/resource_map.qv"
@@ -107,6 +115,18 @@
     "cmt_map_metrics_expire": [
       "cmetrics/map_lifetime.qv",
       "cmetrics/resource_map.qv"
+    ],
+    "cmt_metric_set": [
+      "cmetrics/metric_setters.qv",
+      "cmetrics/resource_metrics.qv"
+    ],
+    "cmt_opts_exit": [
+      "cmetrics/opts_lifetime.qv",
+      "cmetrics/resource_metrics.qv"
+    ],
+    "cmt_opts_init": [
+      "cmetrics/opts_lifetime.qv",
+      "cmetrics/resource_metrics.qv"
     ],
     "flb_calloc": [
       "fluent_bit/memory.qv",
@@ -337,6 +357,13 @@
       "source": "declared"
     },
     {
+      "function": "cio_file_st_set_content_len",
+      "detailed": "chunkio/file_st_bounds.qv",
+      "view": "chunkio/resource_content.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
       "function": "cio_stream_destroy",
       "detailed": "chunkio/stream_destructor.qv",
       "view": "chunkio/resource_destructor.qv",
@@ -372,6 +399,13 @@
       "source": "registry"
     },
     {
+      "function": "cmt_map_create",
+      "detailed": "cmetrics/map_lifetime.qv",
+      "view": "cmetrics/resource_map.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
       "function": "cmt_map_destroy",
       "detailed": "cmetrics/map_lifetime.qv",
       "view": "cmetrics/resource_map.qv",
@@ -403,6 +437,27 @@
       "function": "cmt_map_metrics_expire",
       "detailed": "cmetrics/map_lifetime.qv",
       "view": "cmetrics/resource_map.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_metric_set",
+      "detailed": "cmetrics/metric_setters.qv",
+      "view": "cmetrics/resource_metrics.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_opts_exit",
+      "detailed": "cmetrics/opts_lifetime.qv",
+      "view": "cmetrics/resource_metrics.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cmt_opts_init",
+      "detailed": "cmetrics/opts_lifetime.qv",
+      "view": "cmetrics/resource_metrics.qv",
       "relation": "lifecycle_profiles",
       "source": "declared"
     },

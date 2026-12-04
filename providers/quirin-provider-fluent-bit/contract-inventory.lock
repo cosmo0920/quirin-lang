@@ -3679,8 +3679,8 @@
       "sha256": "14c93f32aad88b60bfed77e90b398463cc5fc10c48ee4ff04ed66ef50c560d25"
     },
     "fluent_bit/routes_mask.qv": {
-      "clause_count": 18,
-      "declaration_count": 4,
+      "clause_count": 24,
+      "declaration_count": 5,
       "declarations": [
         {
           "clauses": 6,
@@ -3735,13 +3735,29 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_routes_mask_clear_bit",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "34dd56381d51f5a43eb87d0a2a5053f2f26181e3cccfe5756afedbfcc7294823"
+      "sha256": "7ca6b989f61b96a444dd6c3990cd2761d5f64c316f00d14db9b0264419ddd82c"
     },
     "fluent_bit/scalar_helpers.qv": {
       "clause_count": 59,

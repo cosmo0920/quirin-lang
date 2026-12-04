@@ -45,6 +45,7 @@
     "providers/quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/runtime.qv",
     "qcore-provider-libevent:monkey/memory.qv",
     "providers/qcore-provider-libevent/contracts/monkey/logging.qv",
+    "providers/qcore-provider-libevent/contracts/monkey/rconf_file_header.qv",
     "providers/qcore-provider-libevent/contracts/monkey/scalar_observation.qv",
     "providers/qcore-provider-libevent/contracts/monkey/string.qv",
     "providers/qcore-provider-libevent/contracts/monkey/vhost_set.qv",

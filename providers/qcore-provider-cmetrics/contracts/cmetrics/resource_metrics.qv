@@ -349,3 +349,48 @@ contract {
     ensures normal resource_released(out_buf, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_opts_init` (`lib/cmetrics/src/cmt_opts.c:24-95`): copies `ns`,
+//   `subsystem`, `name`, `description` into newly allocated SDS fields inside
+//   caller-owned `opts`; borrows all arguments and returns `0` or `-1`.
+//   Paired with `cmetrics/opts_lifetime.qv` in `contract_views`.
+// - `cmt_opts_exit` (`lib/cmetrics/src/cmt_opts.c:97-118`): destroys the five
+//   internal SDS fields of `opts` without freeing `opts` itself; borrows
+//   `opts`. Paired with `cmetrics/opts_lifetime.qv` in `contract_views`.
+// - `cmt_metric_set` (`lib/cmetrics/src/cmt_metric.c:66-69`): delegates to
+//   `cmt_metric_set_double`; borrows all arguments, writes only scalars.
+//   Paired with `cmetrics/metric_setters.qv` in `contract_views`.
+extern fn cmt_opts_init(opts: ptr<mut, u8>,
+                        ns: ptr<mut, u8>,
+                        subsystem: ptr<mut, u8>,
+                        name: ptr<mut, u8>,
+                        description: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/opts_lifetime.qv;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(ns);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(description);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_opts_exit(opts: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/opts_lifetime.qv;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_set(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
