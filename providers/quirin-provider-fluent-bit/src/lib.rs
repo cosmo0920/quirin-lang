@@ -184,6 +184,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/null_deref.qv"),
     ),
     (
+        "fluent_bit/oauth2_lifecycle.qv",
+        include_str!("../contracts/fluent_bit/oauth2_lifecycle.qv"),
+    ),
+    (
         "fluent_bit/outer.qv",
         include_str!("../contracts/fluent_bit/outer.qv"),
     ),

@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit OAuth2 client lifecycle: context creation, token retrieval and
+// expiry, payload reset, token-response parsing, and JWT teardown —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_oauth2_create` (`src/flb_oauth2.c:1188-1206`): builds a stack
+//   `struct flb_oauth2_config` whose `token_url` is an `flb_sds_create` copy
+//   of `auth_url`, calls `flb_oauth2_create_from_config` (`:1208-1277`), and
+//   destroys the stack config with `flb_oauth2_config_destroy`. The context is
+//   a fresh `flb_calloc` (`:1214`), every failure path after it calls
+//   `flb_free(ctx)` or `flb_oauth2_destroy(ctx)` and returns `NULL`, and the
+//   success path returns it unstored: an owned `struct flb_oauth2 *` (released
+//   by `flb_oauth2_destroy`, `teardown_oauth_pipe_net.qv`) or `NULL`. `ins` is
+//   read (`ins->tls_verify_hostname`, `ins->config` in `oauth2_setup_upstream`,
+//   `:425-435`) and never stored in the context; `auth_url` is copied;
+//   `expire_sec` is discarded (`(void) expire_sec`).
+// - `flb_oauth2_payload_clear` (`src/flb_oauth2.c:1308-1318`): leading guard
+//   `if (!ctx || !ctx->payload) return;`, truncates `ctx->payload` in place
+//   and calls `oauth2_reset_state(ctx)` (`:166-180`), which destroys and
+//   NULLs `ctx->access_token` and `ctx->token_type`; `ctx` itself is kept.
+// - `flb_oauth2_token_get` (`src/flb_oauth2.c:1418-1429`): calls
+//   `flb_oauth2_get_access_token(ctx, &token, FLB_FALSE)` (`:1392-1416`),
+//   which dereferences `ctx->cfg.enabled`, takes `ctx->lock`, may refresh the
+//   token (`oauth2_refresh_locked`, `:1146-1161`, replacing
+//   `ctx->access_token` through `flb_oauth2_parse_json_response`), and writes
+//   `*token_out = ctx->access_token` (`:1387`). The result is therefore
+//   `ctx->access_token` (owned by `ctx`, never by the caller) or `NULL`: a
+//   result borrowed from `ctx`.
+// - `flb_oauth2_token_expired` (`src/flb_oauth2.c:1463-1477`): reads
+//   `ctx->access_token` and `ctx->expires_at`; borrows `ctx`.
+// - `flb_oauth2_parse_json_response` (`src/flb_oauth2.c:459-587`): parses
+//   `json_data[0..json_size]` with a local `flb_calloc` token array freed on
+//   every path; on success `oauth2_reset_state(ctx)` and stores freshly
+//   created `flb_sds_t` copies into `ctx->access_token` / `ctx->token_type`,
+//   on failure destroys them. Borrows all arguments.
+// - `flb_oauth2_jwt_destroy` (`src/flb_oauth2_jwt.c:247-270`): leading guard
+//   `if (!jwt) return;`, destroys the claim strings
+//   (`oauth2_jwt_destroy_claims`, `:220-245`), `header_json`, `payload_json`,
+//   `signing_input` and `signature`, and does NOT free `jwt` (callers pass a
+//   stack `struct flb_oauth2_jwt`, `:1558`); borrows `jwt`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_oauth2_token_get`: how long the borrowed token stays valid. Any later
+//   call naming `ctx` (`flb_oauth2_token_get` itself, `flb_oauth2_payload_clear`,
+//   `flb_oauth2_parse_json_response`, `flb_oauth2_destroy`) may destroy it,
+//   which `resource_return_borrowed_from` ends as a parent mutation; a refresh
+//   by another thread after `ctx->lock` is released is outside the
+//   vocabulary. In `src/flb_oauth2.c` itself the body returns a local filled
+//   through an out-parameter, not a member read of `ctx`, so gateway rule 13a
+//   withdraws the declaration in that unit (fail-closed).
+// - `flb_oauth2_create`: that `ins` outlives the context. `ctx->u` retains
+//   `ins->config` through `flb_upstream_create_url`, the same retention
+//   `flb_upstream_create` declares as `resource_borrowed(config)`.
+// - `flb_oauth2_jwt_destroy`: that a second call is harmless. The destroyed
+//   members are not reset to NULL, so destroying one `jwt` twice would free
+//   them twice; the contract states only that `jwt` itself is borrowed.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_oauth2_create(ins: ptr<mut, u8>,
+                            auth_url: ptr<const, u8>,
+                            expire_sec: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(auth_url);
+    ensures normal resource_borrowed(expire_sec);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_oauth2_payload_clear(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_token_get(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_oauth2_token_expired(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_parse_json_response(json_data: ptr<const, u8>,
+                                         json_size: usize,
+                                         ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json_data);
+    ensures normal resource_borrowed(json_size);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_jwt_destroy(jwt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(jwt);
+    ensures normal resource_return_none();
+};

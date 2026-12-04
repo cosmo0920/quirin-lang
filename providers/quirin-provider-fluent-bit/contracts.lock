@@ -5953,6 +5953,35 @@
       ]
     },
     {
+      "function": "flb_oauth2_create",
+      "module": "fluent_bit/oauth2_lifecycle.qv",
+      "contract_sha256": "3eda4ad6b8273cb14cdb8690cd2fce481c8cf46de285d53f6aec1ec2b55a70d9",
+      "pinned_at": "2026-12-03T17:46:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_oauth2.h",
+              "kind": "declaration",
+              "declaration_sha256": "c6521788bdbeb59a8502e7afa10bb9df8cc41b7f50370a45bd861990f11c9c12"
+            },
+            {
+              "path": "src/flb_oauth2.c",
+              "kind": "definition",
+              "declaration_sha256": "c6521788bdbeb59a8502e7afa10bb9df8cc41b7f50370a45bd861990f11c9c12",
+              "body_sha256": "669dfac3ecb67271adc226a09b52ac2573147d0204341e4cb990147c088597de"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_oauth2_destroy",
       "module": "fluent_bit/teardown_oauth_pipe_net.qv",
       "contract_sha256": "e2cffce48e0ac4e12d0f6b5f01c92b0bf026dc7127dfda3da6bcfd29018ca6ef",
@@ -5988,6 +6017,64 @@
       ]
     },
     {
+      "function": "flb_oauth2_jwt_destroy",
+      "module": "fluent_bit/oauth2_lifecycle.qv",
+      "contract_sha256": "3b57f5abde8722063aa6af0337ee78d7034e4eea818c64c6ce6c6a8b23c94c00",
+      "pinned_at": "2026-12-03T17:46:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_oauth2_jwt.h",
+              "kind": "declaration",
+              "declaration_sha256": "212ccd21dd15cab04e5d614bbfb4a9bfb0029a60361885e70710b7ec7c7c530d"
+            },
+            {
+              "path": "src/flb_oauth2_jwt.c",
+              "kind": "definition",
+              "declaration_sha256": "212ccd21dd15cab04e5d614bbfb4a9bfb0029a60361885e70710b7ec7c7c530d",
+              "body_sha256": "174ddbdf80a674a0f7c4e1f3cfd08c6945e1f2cec05ca6144fbc36426c0e1bc2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_oauth2_parse_json_response",
+      "module": "fluent_bit/oauth2_lifecycle.qv",
+      "contract_sha256": "3bfff53d67c60ee30efa13f403068f71902656cb4e46ef2be17e39f7b4fe3599",
+      "pinned_at": "2026-12-03T17:46:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_oauth2.h",
+              "kind": "declaration",
+              "declaration_sha256": "080c7f5fc1203ecd11ae6f8a7cfd82f9f64614a571b5e8f139a503a876b8526c"
+            },
+            {
+              "path": "src/flb_oauth2.c",
+              "kind": "definition",
+              "declaration_sha256": "080c7f5fc1203ecd11ae6f8a7cfd82f9f64614a571b5e8f139a503a876b8526c",
+              "body_sha256": "6527833db09729069b970c10c063b65cca4347ac3aa8da23e1f823d96d743c3f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_oauth2_payload_append",
       "module": "fluent_bit/teardown_oauth_pipe_net.qv",
       "contract_sha256": "8f9d7a85e970e99ad2e056424b293aa23f287ac2d283bf06011239a750731a05",
@@ -6011,6 +6098,93 @@
               "kind": "definition",
               "declaration_sha256": "84744f2becdb4b7bc7c274812578d001f9e1974c62d62a0a8bafb7119e92ffd9",
               "body_sha256": "9a4c4e89e5a8094b1be6f4f75b4b09b5b45952b9130139e816a4d11047bc89e7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_oauth2_payload_clear",
+      "module": "fluent_bit/oauth2_lifecycle.qv",
+      "contract_sha256": "baa1148294f8195a22e8d2c0fd2f531feee1645bbf005e9ff52d5fe53a83edf5",
+      "pinned_at": "2026-12-03T17:46:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_oauth2.h",
+              "kind": "declaration",
+              "declaration_sha256": "6013dfdf34ea16ebb0f44f7844230e6958bad1bc11180c838f1ba8b14d4bb15e"
+            },
+            {
+              "path": "src/flb_oauth2.c",
+              "kind": "definition",
+              "declaration_sha256": "6013dfdf34ea16ebb0f44f7844230e6958bad1bc11180c838f1ba8b14d4bb15e",
+              "body_sha256": "c2507faff17c38572a27b9608114e37124f8633b9dd1b1d34c1fd487adbb0e43"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_oauth2_token_expired",
+      "module": "fluent_bit/oauth2_lifecycle.qv",
+      "contract_sha256": "3e568c643cf5da2194d059f25553e14d20bf09b501a9d347d1a74b68df36d9a1",
+      "pinned_at": "2026-12-03T17:46:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_oauth2.h",
+              "kind": "declaration",
+              "declaration_sha256": "eec5efbd560868bc7efffabe98d025479e1c244b097241b4730fccac4fba217a"
+            },
+            {
+              "path": "src/flb_oauth2.c",
+              "kind": "definition",
+              "declaration_sha256": "eec5efbd560868bc7efffabe98d025479e1c244b097241b4730fccac4fba217a",
+              "body_sha256": "8cd806cbee3ac11ad14498359b803fe6ad11b5487eff4e804a0b4ff7f6365faa"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_oauth2_token_get",
+      "module": "fluent_bit/oauth2_lifecycle.qv",
+      "contract_sha256": "19721363833a9a5de639ccdf2a7d4e3ca7223c44eb419ead68ad4d8fac19e662",
+      "pinned_at": "2026-12-03T17:46:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_oauth2.h",
+              "kind": "declaration",
+              "declaration_sha256": "594dff6ce6462c245c32bd1e0f33c8cd10b14eedf442c31715a7804a47e4c5b8"
+            },
+            {
+              "path": "src/flb_oauth2.c",
+              "kind": "definition",
+              "declaration_sha256": "594dff6ce6462c245c32bd1e0f33c8cd10b14eedf442c31715a7804a47e4c5b8",
+              "body_sha256": "1685a639801e31c62760fa81dcabd861aa383c77fc1b8e17917e107a0451e630"
             }
           ]
         }
