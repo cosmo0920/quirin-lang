@@ -1398,15 +1398,18 @@ fn run_function_linker_route(
                     let opts = compiler_options(entry)?;
                     let spelled = entry.file.to_string_lossy().into_owned();
                     let raw_sha256 = qcore_schemas::sha256_hex(source.as_bytes());
+                    let contracts_hash =
+                        qcore_c_gateway::function_fragment::contracts_digest(contracts);
                     let task_digest = qcore_schemas::sha256_hex(
                         format!(
-                            "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
+                            "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{}",
                             spelled,
                             entry.directory.display(),
                             opts.dialect,
                             opts.include_paths,
                             opts.definitions,
                             opts.preprocessor_options,
+                            contracts_hash,
                         )
                         .as_bytes(),
                     );

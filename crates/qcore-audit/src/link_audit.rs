@@ -177,15 +177,18 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
                     .map_err(|e| format!("{}: {e}", entry.file.display()))?;
                 let opts = compiler_options(&entry)?;
                 let spelled = entry.file.to_string_lossy().into_owned();
+                let contracts_hash =
+                    qcore_c_gateway::function_fragment::contracts_digest(&contracts);
                 let task_digest = qcore_schemas::sha256_hex(
                     format!(
-                        "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
+                        "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{}",
                         spelled,
                         entry.directory.display(),
                         opts.dialect,
                         opts.include_paths,
                         opts.definitions,
                         opts.preprocessor_options,
+                        contracts_hash,
                     )
                     .as_bytes(),
                 );
