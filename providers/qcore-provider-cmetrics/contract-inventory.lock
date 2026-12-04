@@ -834,8 +834,8 @@
       "sha256": "33e0e5ca1da420654421dd4f81b9e05f725859e3914cd8ff287d1355e1f78bfe"
     },
     "cmetrics/resource_metrics.qv": {
-      "clause_count": 143,
-      "declaration_count": 28,
+      "clause_count": 151,
+      "declaration_count": 30,
       "declarations": [
         {
           "clauses": 9,
@@ -1259,13 +1259,48 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cmt_untyped_destroy",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "effect": "unpublished"
+              }
+            },
+            "link_members": {
+              "0": "_head"
+            },
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cmt_metric_exp_hist_get_snapshot",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "08d62226b3cafc41d2c2493da4c5e007ed959aa7b27f7ab44fe081fb9aee1c79"
+      "sha256": "849fe3554b7a64fad4d8a43f1c587b7f0aa1ed855766e65de3b1d116602f40d3"
     },
     "cmetrics/typed_setters.qv": {
       "clause_count": 172,

@@ -560,6 +560,64 @@
       ]
     },
     {
+      "function": "ctr_id_from_base16",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "3bd8dfff9ca0168d2a08c38c992eed6fcf7d989ccf5f55704f5aff4bd8ca4adb",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_id.h",
+              "kind": "declaration",
+              "declaration_sha256": "a795963949852d67dd8907aa4da7f1f3800a9396c155b118d1bdb6cd8db92835"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_id.c",
+              "kind": "definition",
+              "declaration_sha256": "a795963949852d67dd8907aa4da7f1f3800a9396c155b118d1bdb6cd8db92835",
+              "body_sha256": "1f44e6a678c74e7e8e1a6c51cadc7256aa99467994b636add6e4e40d85340058"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_id_get_buf",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "b36c1483954141c4602a91436ca0ce1a4838f70e6b601a85dcc67dfc3651a345",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_id.h",
+              "kind": "declaration",
+              "declaration_sha256": "b6fad1634fc0abaf5e8bbe2a1c0537834980315064c2ffecd6996ee31631e195"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_id.c",
+              "kind": "definition",
+              "declaration_sha256": "b6fad1634fc0abaf5e8bbe2a1c0537834980315064c2ffecd6996ee31631e195",
+              "body_sha256": "ffd9d21b4d0346f73fe9f8ab8d97d7374aebef6035bc476439bd034dbd9e361e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ctr_id_get_len",
       "module": "ctraces/context_lifetime.qv",
       "contract_sha256": "36eace2e545a5f71b8acf816c670fbb56803aff549f7b08b49dd3c057aab56fd",
@@ -591,6 +649,35 @@
               "kind": "definition",
               "declaration_sha256": "9a18f7650bc6b07b2373cd543f0b5435c78e9aa822379429ae0e49840916747c",
               "body_sha256": "c864a6a0b8240e80da1ea72ca6e5f48d3354326889836f5bca8d8034fa66c6f0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_link_create",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "2327d4f2bc4cf7eb7024529331ecbc285edbcf91558023495b68de431731b53d",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_link.h",
+              "kind": "declaration",
+              "declaration_sha256": "e808d6536647146a12b35e0c4c7cbd3729b7b0a2f6ac837f78c1ec8b0f20dbbf"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_link.c",
+              "kind": "definition",
+              "declaration_sha256": "e808d6536647146a12b35e0c4c7cbd3729b7b0a2f6ac837f78c1ec8b0f20dbbf",
+              "body_sha256": "27e92c8a3142ab7611006c73ca27a9b45c96d4d40a9c0cd252c62310aa1d0bd0"
             }
           ]
         }
@@ -1146,6 +1233,122 @@
               "kind": "definition",
               "declaration_sha256": "a260ac1b72d47b635872e7d71b1f9b1c0256a3539ea0f83561d73b90cd2d0939",
               "body_sha256": "c0ea1c23967738dd9c19408cef8556f0957a28b771d6dd3e1aaaace3ccdfa29a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_resource_set_dropped_attr_count",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "4905d2fda5b1903719da891da56e45ce6873a0d3a3acfcef5816bcb0230d8e7e",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_resource.h",
+              "kind": "declaration",
+              "declaration_sha256": "7a9fb255412991bf9321005c625251eeaff809a62b43c675876aacfee4045b59"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_resource.c",
+              "kind": "definition",
+              "declaration_sha256": "7a9fb255412991bf9321005c625251eeaff809a62b43c675876aacfee4045b59",
+              "body_sha256": "641a919a3a63d78597d5866f1e4f793946817376f894bf3d2c8e341a64acc45c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_scope_span_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "c9a4e90d4f0d705be428f9c7bb2f7988300624450a3cecfa1ace744d4f6cb050",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_scope.h",
+              "kind": "declaration",
+              "declaration_sha256": "a1cd5de5d2fb8ff7dd309b9111cce4adc0e0a60ddebace8a07fc9227bafe4f72"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_scope.c",
+              "kind": "definition",
+              "declaration_sha256": "a1cd5de5d2fb8ff7dd309b9111cce4adc0e0a60ddebace8a07fc9227bafe4f72",
+              "body_sha256": "ebe77238bddf665c501470a1959108fe113f82926b635a3a9d04a9fbd19c4b50"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "1a5e6f5f619e5e68258932da03473b9ce0445c3770a5bde17efbbc46c1b6ba1b",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "bc794b0be1b2d6891091075d724d17745f45d460eb848980e708d61d4c6ea125"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "bc794b0be1b2d6891091075d724d17745f45d460eb848980e708d61d4c6ea125",
+              "body_sha256": "2c85742241a6cdf629c2d0a34fc3655dbad099c1cc6507c1e13c93eb70026bf6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_event_add_ts",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "3583c4b7abe2bd4fe843ade5b1a279fc2552bdcc26e1385c14b89f46ece5a2e7",
+      "pinned_at": "2026-12-04T08:32:47Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "4e37cc63d7d2c962a699d6950eaea0f7c4e70665a2768a1f33dcd0dbc28f88b6"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "4e37cc63d7d2c962a699d6950eaea0f7c4e70665a2768a1f33dcd0dbc28f88b6",
+              "body_sha256": "c33be660e8dc9f9605e70536947acd70688791c68d2057c3e262ee828f6c80d1"
             }
           ]
         }

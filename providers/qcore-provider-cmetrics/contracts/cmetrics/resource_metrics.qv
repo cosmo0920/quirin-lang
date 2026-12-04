@@ -394,3 +394,28 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cmt_untyped_destroy` (`lib/cmetrics/src/cmt_untyped.c:87-97`): unlinks
+//   `&untyped->_head`, exits opts/map, and `free(untyped)` (no leading NULL
+//   guard -> `nonnull`).
+// - `cmt_metric_exp_hist_get_snapshot` (`lib/cmetrics/src/cmt_metric.c:309-371`):
+//   copies exponential histogram fields and bucket arrays into caller-owned
+//   `snapshot` (released by `cmt_metric_exp_hist_snapshot_destroy`); borrows
+//   both arguments.
+extern fn cmt_untyped_destroy(untyped: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(untyped, _head);
+    ensures normal resource_released(untyped, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_exp_hist_get_snapshot(metric: ptr<mut, u8>,
+                                           snapshot: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_return_none();
+};

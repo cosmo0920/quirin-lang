@@ -91,3 +91,63 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`lib/monkey/`):
+// - `mk_string_copy_substr` (`mk_core/mk_string.c:641-666`): allocates a fresh
+//   NUL-terminated substring copy via `mk_mem_alloc` or returns `NULL`;
+//   borrows `string`.
+// - `mk_string_split_free` (`mk_core/mk_string.c:392-405`): no leading NULL
+//   guard (`nonnull`), frees all split entries and `mk_mem_free(list)`.
+// - `mk_utils_worker_rename` (`mk_core/mk_utils.c:266-276`): calls
+//   `prctl(PR_SET_NAME, title, ...)` / `pthread_setname_np`; borrows `title`.
+// - `mk_header_set_http_status` (`mk_server/mk_header.c:418-424`): assigns
+//   `sr->headers.status = status`; borrows `sr` and `status`.
+// - `mk_ptr_reset` (`include/monkey/mk_core/mk_memory.h:116-120`): clears
+//   `p->data = NULL; p->len = 0;`; borrows `p`.
+// - `mk_list_init` (`include/monkey/mk_core/mk_list.h:48-52`): initializes
+//   intrusive list head pointers to self; borrows `list`.
+extern fn mk_string_copy_substr(string: ptr<const, u8>, pos_init: i32, pos_end: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(string);
+    ensures normal resource_borrowed(pos_init);
+    ensures normal resource_borrowed(pos_end);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn mk_string_split_free(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_utils_worker_rename(title: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(title);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_header_set_http_status(sr: ptr<mut, u8>, status: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_ptr_reset(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_list_init(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

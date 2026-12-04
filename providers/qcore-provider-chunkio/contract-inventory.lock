@@ -32,8 +32,8 @@
       "sha256": "9f005b2a51c1f149825116b5efe4989394a7555fb174753ced2b36f4e7a8965e"
     },
     "chunkio/chunk_residency.qv": {
-      "clause_count": 44,
-      "declaration_count": 11,
+      "clause_count": 56,
+      "declaration_count": 14,
       "declarations": [
         {
           "clauses": 3,
@@ -123,13 +123,31 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_sync",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_up",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_meta_size",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6635f3512d1c0522c5560f7b33b5e95e80a25a2fa08de9fa2eb5a80a095f46d9"
+      "sha256": "c9a3df70733667d1a2d35f9031f0097285e6e5e84eb15b913bf2034cb2033c16"
     },
     "chunkio/chunk_sizes.qv": {
       "clause_count": 13,
@@ -876,8 +894,8 @@
       "sha256": "92eecbdcc97238208f63be327f7e0eabc085c3549737bc84e594a15fa0a6d49d"
     },
     "chunkio/resource_content.qv": {
-      "clause_count": 49,
-      "declaration_count": 10,
+      "clause_count": 83,
+      "declaration_count": 20,
       "declarations": [
         {
           "clauses": 6,
@@ -979,13 +997,130 @@
           "name": "cio_meta_write",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_os_isdir",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_os_mkpath",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cio_getpagesize",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cio_file_native_compose_path",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_file_native_filename_check",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_file_native_open",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_file_native_close",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_native_resize",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_file_resize",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_file_st_get_content_len",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5df55e79419494def51adf8c12e738907c98b33ae027f0d61bb680ac1efa2a5f"
+      "sha256": "23850e54e7a56527b558d25dd3abbc0882863a1b7ff753d461d76dc5b70ba56d"
     },
     "chunkio/resource_destructor.qv": {
       "clause_count": 6,

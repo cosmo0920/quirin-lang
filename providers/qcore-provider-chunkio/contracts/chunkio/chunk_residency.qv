@@ -382,3 +382,35 @@ contract {
     ensures normal resource_borrowed(cf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_file_sync` (`lib/chunkio/src/cio_file.c:1469-1583`): syncs mapped
+//   chunk file to disk; borrows `ch`, may invoke `cio_options.log_cb`.
+// - `cio_file_up` (`lib/chunkio/src/cio_file.c:1175-1178`): delegates to
+//   `_cio_file_up(ch, CIO_TRUE)`; borrows `ch`, may invoke `cio_options.log_cb`.
+// - `cio_meta_size` (`lib/chunkio/src/cio_meta.c:80-94`): returns metadata
+//   length; for `CIO_STORE_FS` calls `cio_file_read_prepare` -> `mmap_file`
+//   (which may invoke `cio_options.log_cb`). Borrows `ch`.
+extern fn cio_file_sync(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_up(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_meta_size(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
