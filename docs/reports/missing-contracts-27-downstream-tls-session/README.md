@@ -1,5 +1,14 @@
 # MISSING-CONTRACTS-27-DOWNSTREAM-TLS-SESSION
 
+> **Integration (r126, USER DECISION 2026-12-04, "Withdraw it"):** the
+> integrator withdrew `flb_downstream_create`'s declaration before landing.
+> Its owned result has no declared release (`flb_downstream_destroy` is a
+> fail-closed omission below), every audited caller stores it into a field
+> of a parameter, and the full-route comparison that would show whether
+> that reads as an escape or a leak was not run. The module lands with
+> `flb_tls_session_create` and `flb_tls_set_alpn` only. The rest of this
+> report is the card's record as handed back.
+
 Queue row #27 of the [missing-contract queue](../../plans/fluent-bit-system-coverage/missing-contracts-queue.md)
 (Downstream & TLS Session Lifecycle). Base `53a2ad246`. New module
 `providers/quirin-provider-fluent-bit/contracts/fluent_bit/downstream_tls_session.qv`,

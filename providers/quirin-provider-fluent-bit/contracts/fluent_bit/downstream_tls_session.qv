@@ -14,8 +14,7 @@
 
 module contract;
 
-// Fluent Bit downstream creation, server TLS session creation and TLS ALPN
-// setup — resource-projection vocabulary version 1 (`resource_view`).
+// Fluent Bit server TLS session creation and TLS ALPN setup — resource-projection vocabulary version 1 (`resource_view`).
 //
 // Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
 // - `flb_downstream_create` (`src/flb_downstream.c:329-362`): allocates
@@ -25,8 +24,9 @@ module contract;
 //   non-owning references (`flb_stream_setup`,
 //   `include/fluent-bit/flb_stream.h:58-80`) and links the stream into
 //   `config->downstreams` (`:320-322`), a list no teardown walks to free
-//   streams. A failed setup destroys the stream and returns `NULL`. Returns an
-//   owned handle or `NULL`; borrows every argument.
+//   streams. A failed setup destroys the stream and returns `NULL`. Read, but
+//   WITHDRAWN at integration (r126, user decision 2026-12-04): see the
+//   omissions below.
 // - `flb_tls_session_create` (`src/tls/flb_tls.c:1095-1328`): allocates a
 //   `struct flb_tls_session` that is either stored in
 //   `connection->tls_session` (success, `:1320`) or destroyed before the
@@ -40,6 +40,13 @@ module contract;
 //   `tls->alpn` (`tls_store_string`, `:356-378`); borrows both arguments.
 //
 // Fail-closed omissions:
+// - `flb_downstream_create`: its result would be an owned handle while its
+//   only release, `flb_downstream_destroy`, stays undeclared (below), and
+//   every audited caller stores the result into a field of a parameter
+//   (`ctx->downstream`, `session->downstream`). Whether that owned value then
+//   reads as an escape or as a leak was not measured on the routes (the
+//   full-route comparison was not run), so the declaration is withdrawn
+//   until the destroy side is declarable (DOWNSTREAM-TLS-CONDITIONAL-MODES).
 // - `flb_downstream_destroy` (`src/flb_downstream.c:611-672`): frees `stream`
 //   only when `stream->base.dynamically_allocated` is set (`:668-670`), and
 //   tolerates `NULL`; ownership by a flag. It also drains the busy queue
@@ -68,25 +75,6 @@ module contract;
 // - `flb_tls_session_destroy` (`src/tls/flb_tls.c:1339-1356`): frees
 //   `session` only when `session->ptr` is non-NULL and the backend destroy
 //   does not return -1 (`:1345-1353`); conditional release.
-
-extern fn flb_downstream_create(transport: i32,
-                                flags: i32,
-                                host: ptr<const, u8>,
-                                port: u16,
-                                tls: ptr<mut, u8>,
-                                config: ptr<mut, u8>,
-                                net_setup: ptr<mut, u8>) -> ptr<mut, u8>
-contract {
-    requires resource_contract_v1;
-    ensures normal resource_borrowed(transport);
-    ensures normal resource_borrowed(flags);
-    ensures normal resource_borrowed(host);
-    ensures normal resource_borrowed(port);
-    ensures normal resource_borrowed(tls);
-    ensures normal resource_borrowed(config);
-    ensures normal resource_borrowed(net_setup);
-    ensures normal resource_return_owned(nullable);
-};
 
 extern fn flb_tls_session_create(tls: ptr<mut, u8>,
                                  connection: ptr<mut, u8>,
