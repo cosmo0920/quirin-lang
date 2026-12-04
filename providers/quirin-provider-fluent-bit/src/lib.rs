@@ -36,6 +36,10 @@ pub const PUBLISHED: &[&str] = &[];
 /// is the name `contract/corpus.json` resolves (for example `fluent_bit/hash_table_publication.qv`).
 pub const CONTRACTS: &[(&str, &str)] = &[
     (
+        "fluent_bit/aws/aws_client_sigv4.qv",
+        include_str!("../contracts/fluent_bit/aws/aws_client_sigv4.qv"),
+    ),
+    (
         "fluent_bit/busy_state.qv",
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
