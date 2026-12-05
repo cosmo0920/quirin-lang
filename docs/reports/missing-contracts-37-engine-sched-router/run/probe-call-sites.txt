@@ -1,0 +1,99 @@
+flb_config_exit 9/2
+src/flb_config.c:559:        flb_config_exit(config);
+src/flb_config.c:568:        flb_config_exit(config);
+src/flb_config.c:576:        flb_config_exit(config);
+src/flb_config.c:584:        flb_config_exit(config);
+src/flb_config.c:592:        flb_config_exit(config);
+src/flb_lib.c:186:        flb_config_exit(ctx->config);
+src/flb_lib.c:194:        flb_config_exit(ctx->config);
+src/flb_lib.c:204:        flb_config_exit(ctx->config);
+src/flb_lib.c:251:        flb_config_exit(ctx->config);
+flb_engine_evl_set 7/5
+src/flb_downstream_worker.c:259:    flb_engine_evl_set(worker->event_loop);
+src/flb_downstream_worker.c:343:        flb_engine_evl_set(NULL);
+src/flb_engine.c:1338:    flb_engine_evl_set(evl);
+src/flb_input_thread.c:348:    flb_engine_evl_set(thi->evl);
+src/flb_output_thread.c:447:    flb_engine_evl_set(th_ins->evl);
+src/flb_output_thread.c:664:    flb_engine_evl_set(NULL);
+plugins/filter_kubernetes/kubernetes.c:94:    flb_engine_evl_set(ctx->aws_pod_service_event_loop);
+flb_engine_flush 7/4
+src/wasm/sdk.c:192:        flb_engine_flush(config, NULL);
+src/wasm/sdk.c:198:            flb_engine_flush(config, NULL);
+src/flb_engine.c:1100:            flb_engine_flush(config, NULL);
+src/flb_engine.c:1122:            flb_engine_flush(config, NULL);
+src/flb_engine.c:1697:                        flb_engine_flush(config, NULL);
+plugins/in_kmsg/in_kmsg.c:264:        ret = flb_engine_flush(config, &in_kmsg_plugin);
+plugins/in_serial/in_serial.c:174:            ret = flb_engine_flush(config, &in_serial_plugin);
+flb_notification_cleanup 8/5
+src/flb_engine.c:1847:                    flb_notification_cleanup(notification);
+src/flb_engine.c:2021:                flb_notification_cleanup(notification);
+src/flb_input_thread.c:498:                    flb_notification_cleanup(notification);
+src/flb_output_thread.c:568:                    flb_notification_cleanup(notification);
+plugins/out_s3/s3.c:4079:                        flb_notification_cleanup(&notification->base);
+plugins/out_s3/s3.c:4233:                    flb_notification_cleanup(&notification->base);
+plugins/out_azure_blob/azure_blob.c:1661:                        flb_notification_cleanup(&notification->base);
+plugins/out_azure_blob/azure_blob.c:1725:                    flb_notification_cleanup(&notification->base);
+flb_sched_timer_invalidate 7/5
+src/flb_network.c:723:            flb_sched_timer_invalidate(lookup_context->dns_timer);
+src/flb_scheduler.c:346:    flb_sched_timer_invalidate(timer);
+plugins/processor_fts/fts_window_runtime.c:211:        flb_sched_timer_invalidate(ctx->window_timer);
+plugins/processor_fts/fts_window_runtime.c:224:        flb_sched_timer_invalidate(ctx->window_timer);
+plugins/processor_fts/fts_metric_window.c:391:        flb_sched_timer_invalidate(ctx->metric_window_timer);
+plugins/processor_fts/fts_metric_window.c:406:        flb_sched_timer_invalidate(ctx->metric_window_timer);
+plugins/out_s3/s3.c:2842:    flb_sched_timer_invalidate(ctx->upload_queue_retry_timer);
+flb_engine_evl_get 6/5
+src/flb_network.c:1186:    event_loop = flb_engine_evl_get();
+src/flb_downstream.c:545:                                       flb_engine_evl_get(),
+src/flb_downstream.c:805:                                       flb_engine_evl_get(),
+src/flb_upstream.c:716:                                 flb_engine_evl_get(),
+plugins/in_unix_socket/unix_socket_conn.c:392:    ret = mk_event_add(flb_engine_evl_get(),
+plugins/in_http/http_conn.c:274:    ret = mk_event_add(flb_engine_evl_get(),
+flb_router_match 6/5
+src/wasm/inspect.c:686:            if (input->tag && flb_router_match(input->tag, input->tag_len,
+src/wasm/inspect.c:695:            if (input->tag && flb_router_match(input->tag, input->tag_len,
+src/flb_router.c:255:            if (flb_router_match(i_ins->tag, i_ins->tag_len, o_ins->match
+src/stream_processor/flb_sp.c:2101:            ret = flb_router_match(tag, tag_len, cmd->source_name, NULL);
+src/flb_routes_mask.c:75:        if (flb_router_match(tag, tag_len, o_ins->match
+src/flb_filter.c:187:        if (flb_router_match(ntag, tag_len, f_ins->match
+flb_env_destroy 6/4
+src/flb_cfl_record_accessor.c:307:            flb_env_destroy(env);
+src/flb_cfl_record_accessor.c:311:        flb_env_destroy(env);
+src/flb_config.c:679:        flb_env_destroy(config->env);
+src/flb_record_accessor.c:308:            flb_env_destroy(env);
+src/flb_record_accessor.c:312:        flb_env_destroy(env);
+plugins/out_calyptia/calyptia.c:907:        flb_env_destroy(ctx->env);
+flb_callback_destroy 5/3
+src/flb_output.c:1024:        flb_callback_destroy(ins->callback);
+src/flb_output.c:1435:                flb_callback_destroy(instance->callback);
+src/flb_output.c:1479:        flb_callback_destroy(instance->callback);
+src/aws/flb_aws_util.c:334:            flb_callback_destroy(aws_client->http_cb_ctx);
+plugins/in_windows_exporter_metrics/we.c:1002:        flb_callback_destroy(ctx->callback);
+flb_sched_destroy 5/4
+src/flb_input_thread.c:527:    flb_sched_destroy(sched);
+src/flb_input_thread.c:538:    flb_sched_destroy(sched);
+src/flb_output_thread.c:630:        flb_sched_destroy(sched);
+src/flb_scheduler.c:799:        flb_sched_destroy(sched);
+src/flb_config.c:729:        flb_sched_destroy(config->sched);
+macros / static inlines:
+definitions:
+src/flb_notification.c:372:void flb_notification_cleanup(struct flb_notification *notification)
+src/flb_env.c:97:void flb_env_destroy(struct flb_env *env)
+src/flb_callback.c:118:void flb_callback_destroy(struct flb_callback *ctx)
+src/flb_engine.c:127:struct mk_event_loop *flb_engine_evl_get()
+src/flb_engine.c:135:void flb_engine_evl_set(struct mk_event_loop *evl)
+src/flb_engine.c:206:int flb_engine_flush(struct flb_config *config,
+src/flb_router.c:144:int flb_router_match(const char *tag, int tag_len, const char *match,
+src/flb_scheduler.c:815:int flb_sched_destroy(struct flb_sched *sched)
+src/flb_scheduler.c:894:void flb_sched_timer_invalidate(struct flb_sched_timer *timer)
+src/flb_config.c:613:void flb_config_exit(struct flb_config *config)
+prototypes in include/:
+include/fluent-bit/flb_config.h:409:void flb_config_exit(struct flb_config *config);
+include/fluent-bit/flb_router.h:178:int flb_router_match(const char *tag, int tag_len,
+include/fluent-bit/flb_engine.h:33:int flb_engine_flush(struct flb_config *config,
+include/fluent-bit/flb_engine.h:50:struct mk_event_loop *flb_engine_evl_get();
+include/fluent-bit/flb_engine.h:51:void flb_engine_evl_set(struct mk_event_loop *evl);
+include/fluent-bit/flb_env.h:51:void flb_env_destroy(struct flb_env *env);
+include/fluent-bit/flb_notification.h:52:void flb_notification_cleanup(struct flb_notification *notification);
+include/fluent-bit/flb_callback.h:41:void flb_callback_destroy(struct flb_callback *ctx);
+include/fluent-bit/flb_scheduler.h:151:int flb_sched_destroy(struct flb_sched *sched);
+include/fluent-bit/flb_scheduler.h:173:void flb_sched_timer_invalidate(struct flb_sched_timer *timer);

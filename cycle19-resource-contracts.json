@@ -67,6 +67,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/config_format/cf_ra_cond_ext.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/downstream_tls_session.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/engine_blockers.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/engine_sched_router.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/event_decoder_metrics_env.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/file_net_socket.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/fstore_storage.qv",

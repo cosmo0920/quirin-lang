@@ -934,6 +934,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-36-multiline-lifecycle](missing-contracts-36-multiline-lifecycle/README.md) | MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE |
 
+| [missing-contracts-37-engine-sched-router](missing-contracts-37-engine-sched-router/README.md) | MISSING-CONTRACTS-37-ENGINE-SCHED-ROUTER |
+
 | [missing-contracts-38-plugin-instance-throttle](missing-contracts-38-plugin-instance-throttle/README.md) | MISSING-CONTRACTS-38-PLUGIN-INSTANCE-THROTTLE |
 
 | [missing-contracts-39-cf-ra-cond-ext](missing-contracts-39-cf-ra-cond-ext/README.md) | MISSING-CONTRACTS-39-CF-RA-COND-EXT |
