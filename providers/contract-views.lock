@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 54,
-  "relation_count": 58,
+  "multi_module_functions": 59,
+  "relation_count": 63,
   "relation_kinds": {
-    "lifecycle_profiles": 20,
+    "lifecycle_profiles": 25,
     "null_deref_beside": 21,
     "projection": 11,
     "renamed_equivalent": 1,
@@ -55,6 +55,22 @@
       "chunkio/memory_close.qv",
       "chunkio/resource_open_close.qv"
     ],
+    "cio_chunk_counter_total_add": [
+      "chunkio/counters.qv",
+      "chunkio/resource_lifecycle.qv"
+    ],
+    "cio_chunk_counter_total_sub": [
+      "chunkio/counters.qv",
+      "chunkio/resource_lifecycle.qv"
+    ],
+    "cio_chunk_counter_total_up_add": [
+      "chunkio/counters.qv",
+      "chunkio/resource_lifecycle.qv"
+    ],
+    "cio_chunk_counter_total_up_sub": [
+      "chunkio/counters.qv",
+      "chunkio/resource_lifecycle.qv"
+    ],
     "cio_chunk_unlock": [
       "chunkio/lock_state.qv",
       "chunkio/resource_content.qv"
@@ -71,6 +87,10 @@
     "cio_file_st_set_content_len": [
       "chunkio/file_st_bounds.qv",
       "chunkio/resource_content.qv"
+    ],
+    "cio_memfs_close": [
+      "chunkio/memory_backend.qv",
+      "chunkio/resource_lifecycle.qv"
     ],
     "cio_stream_destroy": [
       "chunkio/resource_destructor.qv",
@@ -322,6 +342,34 @@
       "source": "registry"
     },
     {
+      "function": "cio_chunk_counter_total_add",
+      "detailed": "chunkio/counters.qv",
+      "view": "chunkio/resource_lifecycle.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_chunk_counter_total_sub",
+      "detailed": "chunkio/counters.qv",
+      "view": "chunkio/resource_lifecycle.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_chunk_counter_total_up_add",
+      "detailed": "chunkio/counters.qv",
+      "view": "chunkio/resource_lifecycle.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_chunk_counter_total_up_sub",
+      "detailed": "chunkio/counters.qv",
+      "view": "chunkio/resource_lifecycle.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
       "function": "cio_chunk_unlock",
       "detailed": "chunkio/lock_state.qv",
       "view": "chunkio/resource_content.qv",
@@ -360,6 +408,13 @@
       "function": "cio_file_st_set_content_len",
       "detailed": "chunkio/file_st_bounds.qv",
       "view": "chunkio/resource_content.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_memfs_close",
+      "detailed": "chunkio/memory_backend.qv",
+      "view": "chunkio/resource_lifecycle.qv",
       "relation": "lifecycle_profiles",
       "source": "declared"
     },

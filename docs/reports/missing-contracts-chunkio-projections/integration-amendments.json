@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-CHUNKIO-PROJECTIONS",
+ "base": "10716d0c9",
+ "measured_tip": "f189bedd3",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-CHUNKIO-PROJECTIONS** (USER DECISION 2026-12-04; batch r129, the ChunkIO bullet of \"Existing detailed `.qv` models not yet projected to `resource_view`\"; [report](../../reports/missing-contracts-chunkio-projections/README.md)). New provider module `qcore-provider-chunkio:chunkio/resource_lifecycle.qv` projects five functions that already have detailed models, each a `resource_contract_v1` declaration carrying `quant #view_of` its model (no model moved or edited), body read at `1a9b0d532`: `cio_memfs_close` (`chunkio/memory_backend.qv`; frees only the chunk-owned backend and its fields, never `ch`) and `cio_chunk_counter_total_add`/`_sub`/`_up_add`/`_up_sub` (`chunkio/counters.qv`; one `size_t` field of `ctx` written) borrow every argument and return no custody; none reaches `cio_options.log_cb`. Omitted fail-closed: `cio_chunk_delete` (its model declares one `chunk` parameter; the C function is `(ctx, st, name)` and logs), `cio_stream_delete` (frees every chunk linked to the stream, owned `cio_chunk_open` results a borrow cannot state; logs) and `cio_chunk_is_locked` (its model types the chunk `const`, the C parameter is not; the relation check refused the C-typed view). `quirin-audit views --sync` adds five `lifecycle_profiles` relations (58 -> 63); pinned with 0 flexible (43 -> 48, insertions only); all five in force at `66910c10`, `046accf6` and `6d12f29c` through the `1a9b0d532` identity. Against the r128 lifecycle census the projections reach only the corpus route's vendored `cio_chunk.c` (C1 `cio_chunk_open`, C7 `cio_chunk_close`); the system and slice selections call none of them. The prediction (no fluent-bit-system row moves) rests on the probe; the integrator measures the batch.",
+ "status_edits": [],
+ "ledger": []
+}
