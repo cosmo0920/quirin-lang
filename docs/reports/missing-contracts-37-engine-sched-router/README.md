@@ -181,4 +181,21 @@ analyser crate.
 
 ## Gate
 
-Pending: filled after the scoped gate (next commit).
+Every command ran through `private/toolchain/env.sh`, with builds and tests
+under `scripts/gate_slot.py`. Logs are under the worktree's `private/mc37/`
+and `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` (rust-suite slot) | 0 | 4 + 0 passed |
+| `providers/contracts.py sync` / `check` (after the pin) | 0 / 0 | |
+| `scripts/gate_scope.py --base 99e33064a` (scoped; run on `1b9849083`) | 0 | 17 steps passed: fmt, clippy (4 scoped targets), `rust-suite` 279 units, 3,536 passed, 0 failed, 10 ignored; both reevaluation probes; Python 861 tests; provider package build (6,283 s on the shared host), verify-all and verify `qcore.libevent`; provider workspace tests 190 passed, 1 ignored (17,875 s); provider fmt and clippy |
+| `quirin-audit pin --check` at `66910c10`, `046accf6`, `6d12f29c` | 1 / 1 / 1 | the four declarations are in force at each; the nonzero exits come from other modules' entries (table above) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+The only commits after the gated tip are this report's live-revision section
+and this table, both under `docs/reports/`. No Rust code changed apart from
+the `src/lib.rs` `CONTRACTS` entry, so Windows-target Clippy was not run. No
+test fixture changed, so there was no LLP64 scan. No Lean change.
