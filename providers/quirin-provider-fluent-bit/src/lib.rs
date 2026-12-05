@@ -224,6 +224,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugin_ctx_slist_upstream.qv"),
     ),
     (
+        "fluent_bit/plugin_instance_throttle.qv",
+        include_str!("../contracts/fluent_bit/plugin_instance_throttle.qv"),
+    ),
+    (
         "fluent_bit/ra_decoder_regex.qv",
         include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
     ),

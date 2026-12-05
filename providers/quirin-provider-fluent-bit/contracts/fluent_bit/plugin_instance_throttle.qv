@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit plugin-instance teardown, instance lookups and the output
+// throttle gate (all defined directly in `src/`): filter and custom instance
+// destroyers, an input-name lookup, a processor property lookup, and the
+// throttle admission / snapshot / metrics helpers — resource-projection
+// vocabulary version 1 (`resource_view`), with gateway rule 30's member-path
+// states on the two destroyers (as in `fluent_bit/teardown_destroy.qv`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (Linux build: `src/flb_filter.c`, `src/flb_custom.c`, `src/flb_input.c`,
+// `src/flb_processor.c`, `src/flb_output.c` and `src/flb_output_throttle.c`
+// are compiled, with `FLB_HAVE_METRICS` and `FLB_HAVE_REGEX` defined):
+// - `flb_filter_instance_destroy` (`src/flb_filter.c:737-778`): leading guard
+//   `if (!ins) return;` (`:739-741`); then, each when set, destroys
+//   `config_map` (`flb_config_map_destroy`, `:744-746`), releases the
+//   embedded `properties` list (`flb_kv_release`, `:749`), destroys `match`
+//   (`flb_sds_destroy`, `:751-753`), `match_regex` (`flb_regex_destroy`,
+//   `:756-758`), `cmt` (`cmt_destroy`, `:763-765`, which also frees the
+//   instance's counters), `metrics` (`flb_metrics_destroy`, `:767-769`) and
+//   `alias` (`:771-773`); then unconditionally unlinks `ins->_head`
+//   (`mk_list_del`, `:775`, the link into `config->filters` made by
+//   `flb_filter_new`, `:528`) and calls `flb_free(ins)` (`:777`). It does NOT
+//   call the plugin's `cb_exit` and does not touch `ins->context` (that is
+//   `flb_filter_instance_exit`'s work): no deferred plugin-context custody is
+//   involved (cf. row 15's omitted `flb_*_set_context`). An element destroyer
+//   releasing a nullable `ins`.
+// - `flb_custom_instance_destroy` (`src/flb_custom.c:344-375`): leading guard
+//   `if (!ins) return;` (`:346-348`); then, each when set, destroys
+//   `config_map` and `net_config_map` (`:351-357`), releases the embedded
+//   `properties` and `net_properties` lists (`:360-361`), destroys `alias`
+//   (`:363-365`) and `cmt` (`:368-370`); then unconditionally unlinks
+//   `ins->_head` (`:373`, the link into `config->customs`, `flb_custom_new`
+//   `:220`) and calls `flb_free(ins)` (`:374`). No `cb_exit` call and no
+//   access to `ins->context`. An element destroyer releasing a nullable `ins`.
+// - `flb_input_name_exists` (`src/flb_input.c:792-811`): walks
+//   `config->inputs` comparing `name` with each instance's `name` and `alias`
+//   (`strcmp`); returns `FLB_TRUE`/`FLB_FALSE`. Borrows both arguments.
+// - `flb_processor_instance_get_property` (`src/flb_processor.c:3235-3240`):
+//   returns `flb_kv_get_key_value(key, &ins->properties)`
+//   (`src/flb_kv.c:135-162`), which returns `NULL` for a `NULL` or empty key or
+//   no match, else the matching entry's `kv->val` stored in `ins->properties`:
+//   a nullable result borrowed from `ins` (as `flb_filter_get_property`,
+//   `flb_output_get_property`). Borrows `key` and `ins`.
+// - `flb_output_throttle_admit` (`src/flb_output_throttle.c:97-128`): returns
+//   `FLB_FALSE` when `throttle` or `generation` is `NULL` (`:102-104`);
+//   otherwise locks `throttle->lock`, may update `throttle->state` (static
+//   `expire_locked`, `:60-66`) and write the scalar `*generation`, unlocks
+//   (`:126`) and returns. The lock is released on every path. Borrows all.
+// - `flb_output_throttle_snapshot` (`src/flb_output_throttle.c:221-233`):
+//   locks `throttle->lock`, copies seven scalar fields into the caller's
+//   `*snapshot`, unlocks. Borrows both arguments.
+// - `flb_output_throttle_metrics_update` (`src/flb_output.c:294-347`): returns
+//   when `ins` or `ins->cmt_throttle_active` is `NULL` (`:304-306`); otherwise
+//   takes a snapshot of `&ins->throttle` (`:308`), updates the scalar
+//   `ins->throttle_duration_accounted_ms` and sets/adds the instance's
+//   cmetrics values (`cmt_counter_add`, `cmt_gauge_set`, `cmt_counter_set`,
+//   `:331-346`; storage interior to `ins->cmt`). Borrows both arguments.
+//
+// ABI (`include/fluent-bit/flb_filter.h:155`, `flb_custom.h:112`,
+// `flb_input.h:935`, `flb_processor.h:383-385`, `flb_output_throttle.h:60-61,68-69`,
+// `flb_output.h:1363-1364`, agreeing with the definitions): struct pointers
+// and `uint64_t *` are `ptr<mut, u8>`, `const char *` is `ptr<const, u8>`,
+// `int` is `i32`, `uint64_t` is `u64` (fixed width on LP64 and LLP64).
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The two destroyers: which list holds `ins` (only that `_head` is the
+//   unlinked member), that no other holder still points at `ins` (a processor
+//   unit's `pu->ctx`, the `parent_processor` back-pointer), and the plugin
+//   context `ins->context` (and, for a proxy custom plugin, the
+//   `flb_plugin_proxy_context` allocated by `flb_custom_new`, `:200`), which
+//   the destroyers leave alone (`#kept`). The cmetrics counter members
+//   (`cmt_records`, ...) are interior to `cmt` and not stated separately.
+//   The member states rest on the Linux build flags above.
+// - `flb_input_name_exists`: nullability of `name` (it is passed to `strcmp`).
+// - `flb_processor_instance_get_property`: the result's lifetime beyond the
+//   borrow from `ins` (a later property set may replace the value).
+// - The throttle helpers: the throttle state machine and result codes; that
+//   `throttle->lock` was initialised; nullability of `snapshot`, of
+//   `throttle` in `flb_output_throttle_snapshot`, and of `ins->cmt_*`
+//   members other than `cmt_throttle_active`.
+// - The counted-user / log-callback reach of the `flb_error` calls; these
+//   declarations state custody only.
+//
+// Omitted from row 38, fail-closed (the card report gives each reason):
+// `flb_input_collector_start` (its failure arm closes the collector's
+// descriptor, which the caller handed over borrowed to
+// `flb_input_set_collector_event`/`_socket`), `flb_input_instance_init`
+// (calls the plugin's `cb_init`, may start an input thread, and on a
+// processor failure runs `flb_input_instance_exit`), and
+// `flb_input_chunk_append_raw` (dispatches every matching filter plugin's
+// `cb_filter` through `flb_filter_do`, and the stream processor: indirect
+// calls with unproven effects).
+
+extern fn flb_filter_instance_destroy(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(ins, _head);
+    ensures normal resource_released(ins, nullable);
+    ensures normal resource_return_none();
+    quant live #ins: flb_filter_instance.alias |-> #released;
+    quant live #ins: flb_filter_instance.match |-> #released;
+    quant live #ins: flb_filter_instance.match_regex |-> #released;
+    quant live #ins: flb_filter_instance.config_map |-> #released;
+    quant live #ins: flb_filter_instance.cmt |-> #released;
+    quant live #ins: flb_filter_instance.metrics |-> #released;
+};
+
+extern fn flb_custom_instance_destroy(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(ins, _head);
+    ensures normal resource_released(ins, nullable);
+    ensures normal resource_return_none();
+    quant live #ins: flb_custom_instance.alias |-> #released;
+    quant live #ins: flb_custom_instance.config_map |-> #released;
+    quant live #ins: flb_custom_instance.net_config_map |-> #released;
+    quant live #ins: flb_custom_instance.cmt |-> #released;
+};
+
+extern fn flb_input_name_exists(name: ptr<const, u8>,
+                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_instance_get_property(key: ptr<const, u8>,
+                                              ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+extern fn flb_output_throttle_admit(throttle: ptr<mut, u8>,
+                                    now_ms: u64,
+                                    generation: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(now_ms);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_snapshot(throttle: ptr<mut, u8>,
+                                       snapshot: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_metrics_update(ins: ptr<mut, u8>,
+                                             now_ms: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(now_ms);
+    ensures normal resource_return_none();
+};
