@@ -934,6 +934,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-36-multiline-lifecycle](missing-contracts-36-multiline-lifecycle/README.md) | MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE |
 
+| [missing-contracts-39-cf-ra-cond-ext](missing-contracts-39-cf-ra-cond-ext/README.md) | MISSING-CONTRACTS-39-CF-RA-COND-EXT |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
