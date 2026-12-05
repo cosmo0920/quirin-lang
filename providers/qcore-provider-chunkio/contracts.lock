@@ -1001,8 +1001,37 @@
       "function": "cio_file_resize",
       "module": "chunkio/resource_content.qv",
       "contract_sha256": "3bc7563e3150c74de61a250a8355884239a30de7dc4993a763c9d8e8fa839d0a",
-      "pinned_at": "2026-12-04T08:31:35Z",
+      "pinned_at": "2026-12-05T08:36:10Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_file.h",
+              "kind": "declaration",
+              "declaration_sha256": "eb1278cf8192fcf8828d4b432a2c3f4962936220d623312f27820fb0fe8b7e3d"
+            },
+            {
+              "path": "lib/chunkio/src/cio_file.c",
+              "kind": "definition",
+              "declaration_sha256": "eb1278cf8192fcf8828d4b432a2c3f4962936220d623312f27820fb0fe8b7e3d",
+              "body_sha256": "ed110927bcf59c26f0f4216cd098216d4d6b26ec24306df90856d5101f897fba"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {
@@ -1078,8 +1107,37 @@
       "function": "cio_file_sync",
       "module": "chunkio/chunk_residency.qv",
       "contract_sha256": "caa5c2a16eda967bd0b6e351cc337f3600cfb746da669831b78d7b30c08003ab",
-      "pinned_at": "2026-12-04T08:31:35Z",
+      "pinned_at": "2026-12-05T08:36:10Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_file.h",
+              "kind": "declaration",
+              "declaration_sha256": "684181285549ad681fbc881a2b33da77565de554612bfd7f7746a1401e21b389"
+            },
+            {
+              "path": "lib/chunkio/src/cio_file.c",
+              "kind": "definition",
+              "declaration_sha256": "684181285549ad681fbc881a2b33da77565de554612bfd7f7746a1401e21b389",
+              "body_sha256": "72811ea6a8be18fd6b47a892a1c092d7152dfbc6a8111cbf2da22f17a35dc3ff"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {
@@ -1282,8 +1340,42 @@
       "function": "cio_meta_write",
       "module": "chunkio/resource_content.qv",
       "contract_sha256": "78a7e582ff3061081a973190ac8215e326318c358f91ddc85850e5d2895dd5b1",
-      "pinned_at": "2026-12-04T07:59:04Z",
+      "pinned_at": "2026-12-05T08:36:10Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/chunkio.h",
+              "kind": "declaration",
+              "declaration_sha256": "26149bcc97b55ab8ba4b762e1810721f05736db43f31fefdae71077d6a0ebff0"
+            },
+            {
+              "path": "lib/chunkio/include/chunkio/cio_meta.h",
+              "kind": "declaration",
+              "declaration_sha256": "26149bcc97b55ab8ba4b762e1810721f05736db43f31fefdae71077d6a0ebff0"
+            },
+            {
+              "path": "lib/chunkio/src/cio_meta.c",
+              "kind": "definition",
+              "declaration_sha256": "26149bcc97b55ab8ba4b762e1810721f05736db43f31fefdae71077d6a0ebff0",
+              "body_sha256": "c1c7fc3adf07ed8017a7f3323c64faf08cab0877cf23f67da0130de20704e8ab"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {
