@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit stream-processor command teardown and stream-property lookup
+// (`src/stream_processor/parser/`; queue row 41) — resource-projection
+// vocabulary version 1 (`resource_view`). The row's other functions live in
+// `fluent_bit/parser_lua_sp_blob.qv` and
+// `fluent_bit/stream_processor/parser_lua_sp_blob.qv`.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`src/stream_processor/parser/flb_sp_parser.c` is in the Linux compile
+// database of the prepared build; `FLB_STREAM_PROCESSOR` ON):
+// - `flb_sp_cmd_destroy` (`src/stream_processor/parser/flb_sp_parser.c:54-97`):
+//   no guard; unlinks and frees every key (`flb_sp_cmd_key_del`, `:99-112`),
+//   every group-by key (`flb_sp_cmd_gb_key_del`, `:114-124`), the stream
+//   properties (`flb_sp_cmd_stream_prop_del`, `:483-492`) and `stream_name`
+//   when `cmd->stream_name` is set, `source_name`, the condition list
+//   (`flb_sp_cmd_condition_del`, `:792-...`, interior expressions only) and
+//   `tmp_subkeys` when set (`:91-94`) — each an interior of `cmd` — and then
+//   calls `flb_free(cmd)` (`:96`) on every path: releases a non-NULL `cmd`.
+// - `flb_sp_cmd_stream_prop_get`
+//   (`src/stream_processor/parser/flb_sp_parser.c:494-517`): returns `NULL`
+//   when `key` is `NULL` (`:500-502`); otherwise walks `cmd->stream_props` and
+//   returns the matching entry's `prop->val` (`:512`), an `flb_sds_t` owned by
+//   the property node that `cmd` holds and that `flb_sp_cmd_destroy` frees, or
+//   `NULL` (`:516`): borrowed from `cmd`, nullable. Nothing is allocated,
+//   freed or retained; `key` is only compared. Borrows both.
+//
+// ABI (`include/fluent-bit/stream_processor/flb_sp_parser.h:238,246`,
+// agreeing with the definitions): struct pointers are `ptr<mut, u8>`,
+// `const char *` is `ptr<const, u8>`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_sp_cmd_destroy`: that no task or holder still names `cmd`
+//   (`flb_sp_task_destroy` frees `task->cmd`, `src/stream_processor/flb_sp.c:680`).
+//   The stream properties are freed only when `stream_name` is set; a command
+//   carrying properties without a stream name would keep them unreachable
+//   after the call (an interior leak, not a caller custody change).
+// - `flb_sp_cmd_stream_prop_get`: the validity of the borrowed value beyond
+//   the borrow rule (it is invalidated by `flb_sp_cmd_destroy(cmd)` or by
+//   removing the property), and the result value itself.
+// - Nullability of `cmd` beyond the unguarded dereferences cited.
+
+extern fn flb_sp_cmd_destroy(cmd: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cmd, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_stream_prop_get(cmd: ptr<mut, u8>,
+                                     key: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
