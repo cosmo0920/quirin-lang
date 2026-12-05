@@ -1,0 +1,71 @@
+flb_upstream_queue_get 9/2
+src/flb_upstream.c:623:    uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:734:    uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:784:    uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:852:    uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:1005:    uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:1103:        uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:1226:    uq = flb_upstream_queue_get(u);
+src/flb_upstream.c:1249:    uq = flb_upstream_queue_get(u);
+plugins/out_opentelemetry/opentelemetry.c:1602:        queue = flb_upstream_queue_get(ctx->u);
+flb_ra_parser_destroy 8/3
+src/flb_cfl_record_accessor.c:203:                flb_ra_parser_destroy(rp);
+src/flb_cfl_record_accessor.c:240:        flb_ra_parser_destroy(rp);
+src/flb_record_accessor.c:204:                flb_ra_parser_destroy(rp);
+src/flb_record_accessor.c:241:        flb_ra_parser_destroy(rp);
+src/record_accessor/flb_ra_parser.c:238:        flb_ra_parser_destroy(rp);
+src/record_accessor/flb_ra_parser.c:244:        flb_ra_parser_destroy(rp);
+src/record_accessor/flb_ra_parser.c:315:        flb_ra_parser_destroy(rp);
+src/record_accessor/flb_ra_parser.c:340:        flb_ra_parser_destroy(rp);
+flb_cf_create_from_file 8/8
+src/flb_upstream_ha.c:379:    cf = flb_cf_create_from_file(NULL, (char *) cfg);
+src/flb_plugin.c:418:    cf = flb_cf_create_from_file(NULL, cfg);
+src/stream_processor/flb_sp.c:79:    cf = flb_cf_create_from_file(NULL, cfg);
+src/flb_lib.c:728:    cf = flb_cf_create_from_file(NULL, cfg);
+src/flb_reload.c:600:        loaded_cf = flb_cf_create_from_file(new_cf, file);
+src/flb_parser.c:1738:    cf = flb_cf_create_from_file(NULL, cfg);
+src/fluent-bit.c:855:        cf = flb_cf_create_from_file(cf, file);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:2318:        cf_hdr = flb_cf_create_from_file(NULL, cfgheadername);
+flb_cf_key_translate 6/2
+src/config_format/flb_config_format.c:263:    key = flb_cf_key_translate(cf, k_buf, k_len);
+src/config_format/flb_config_format.c:311:    key = flb_cf_key_translate(cf, k_buf, k_len);
+src/config_format/flb_config_format.c:377:    key = flb_cf_key_translate(cf, k_buf, k_len);
+src/config_format/flb_config_format.c:412:    key = flb_cf_key_translate(cf, k_buf, k_len);
+src/config_format/flb_config_format.c:458:    tkey = flb_cf_key_translate(cf, key, len);
+src/config_format/flb_cf_yaml.c:3824:                key->service_key = flb_cf_key_translate(conf, (char *) name, key->e
+flb_cfl_ra_destroy 6/2
+src/flb_cfl_record_accessor.c:339:        flb_cfl_ra_destroy(cra);
+src/flb_conditionals.c:124:            flb_cfl_ra_destroy(rule->ra);
+src/flb_conditionals.c:141:            flb_cfl_ra_destroy(rule->ra);
+src/flb_conditionals.c:151:            flb_cfl_ra_destroy(rule->ra);
+src/flb_conditionals.c:163:                flb_cfl_ra_destroy(rule->ra);
+src/flb_conditionals.c:184:        flb_cfl_ra_destroy(rule->ra);
+flb_condition_evaluate 6/4
+src/flb_mp.c:3060:                ret = flb_condition_evaluate(condition, record);
+src/flb_mp.c:3085:                ret = flb_condition_evaluate(condition, record);
+src/flb_mp.c:3109:                ret = flb_condition_evaluate(condition, record);
+src/flb_processor.c:531:    ret = flb_condition_evaluate(condition, &record);
+plugins/processor_fts/fts_logs.c:1692:        selected = !condition || flb_condition_evaluate(condition, record);
+plugins/processor_journald_otel/journald_otel.c:478:        if (condition && !flb_condition_evaluate(condition, record))
+flb_cf_create 5/5
+src/config_format/flb_cf_fluentbit.c:829:        cf = flb_cf_create();
+src/config_format/flb_cf_yaml.c:4233:        conf = flb_cf_create();
+src/flb_config.c:336:    cf = flb_cf_create();
+src/flb_reload.c:522:    new_cf = flb_cf_create();
+src/fluent-bit.c:1395:    cf_opts = flb_cf_create();
+flb_cf_group_create 5/3
+src/config_format/flb_cf_fluentbit.c:735:            current_group = flb_cf_group_create(cf, current_section,
+src/config_format/flb_cf_yaml.c:2342:                group = flb_cf_group_create(conf, state->cf_section,
+src/config_format/flb_cf_yaml.c:2416:            state->cf_group = flb_cf_group_create(conf, state->cf_section, state->k
+src/config_format/flb_cf_yaml.c:3095:    state->cf_group = flb_cf_group_create(conf, state->cf_section,
+src/flb_reload.c:315:        new_g = flb_cf_group_create(cf, new_s, g->name, flb_sds_len(g->name));
+macros / static inlines:
+definitions:
+src/config_format/flb_config_format.c:38:flb_sds_t flb_cf_key_translate(struct flb_cf *cf, char *key, int len)
+src/config_format/flb_config_format.c:104:struct flb_cf *flb_cf_create()
+src/config_format/flb_config_format.c:640:struct flb_cf_group *flb_cf_group_create(struct flb_cf *cf, struct flb_cf_section *s,
+src/config_format/flb_config_format.c:998:struct flb_cf *flb_cf_create_from_file(struct flb_cf *cf, char *file)
+src/flb_cfl_record_accessor.c:231:void flb_cfl_ra_destroy(struct flb_cfl_record_accessor *cra)
+src/flb_upstream.c:226:struct flb_upstream_queue *flb_upstream_queue_get(struct flb_upstream *u)
+src/flb_conditionals.c:440:int flb_condition_evaluate(struct flb_condition *cond,
+src/record_accessor/flb_ra_parser.c:347:void flb_ra_parser_destroy(struct flb_ra_parser *rp)

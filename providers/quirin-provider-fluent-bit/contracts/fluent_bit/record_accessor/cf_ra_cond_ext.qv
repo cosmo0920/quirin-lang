@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit record-accessor parser teardown (`src/record_accessor/`) —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_ra_parser_destroy` (`src/record_accessor/flb_ra_parser.c:347-365`):
+//   reads `rp->key` unconditionally (`:351`); when non-NULL destroys its name,
+//   its subkey list and frees it (`:352-359`); when `rp->slist` is non-NULL
+//   destroys and frees that list (`:360-363`); then calls `flb_free(rp)`
+//   (`:364`) on every path: releases a non-NULL `rp`. The subkey list and
+//   `rp->slist` never alias: the only transfer moves `rp->slist` into
+//   `key->subkeys` and clears `rp->slist` (`flb_ra_parser_meta_create`,
+//   `:331-337`).
+//
+// ABI (`include/fluent-bit/record_accessor/flb_ra_parser.h:74`, agreeing with
+// the definition): the struct pointer is `ptr<mut, u8>`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The unlink of `rp` from a holder list: every caller that keeps parsers in
+//   a record accessor's `list` calls `mk_list_del(&rp->_head)` itself first
+//   (`src/flb_record_accessor.c`, `src/flb_cfl_record_accessor.c:239-240`);
+//   this declaration does not state that a caller did so.
+// - The parser constructors (`flb_ra_parser_string_create`,
+//   `flb_ra_parser_meta_create`, ...) are not row-39 candidates and are not
+//   declared here.
+
+extern fn flb_ra_parser_destroy(rp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rp, nonnull);
+    ensures normal resource_return_none();
+};

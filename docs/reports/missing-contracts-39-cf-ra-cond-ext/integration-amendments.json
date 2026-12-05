@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-39-CF-RA-COND-EXT",
+ "base": "99e33064a",
+ "measured_tip": "7c3ffd1b8",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-39-CF-RA-COND-EXT** (USER DECISION 2026-12-04; queue row #39; [report](../../reports/missing-contracts-39-cf-ra-cond-ext/README.md)). The row's candidates span three Fluent Bit source directories, so per the 2026-12-04 placement decision three new provider modules share the base name: `quirin-provider-fluent-bit:fluent_bit/cf_ra_cond_ext.qv` (`src/`), `fluent_bit/config_format/cf_ra_cond_ext.qv` and `fluent_bit/record_accessor/cf_ra_cond_ext.qv`. They declare six of the eight row-39 candidates in resource contract v1, each body read at `1a9b0d532`: `flb_cf_create` returns an owned nullable context (released by the already declared, unconditional `flb_cf_destroy`); `flb_cf_key_translate` returns an owned nullable `flb_sds_t` (released by `flb_sds_destroy`); `flb_cf_group_create` returns a group borrowed from its section `s` (linked into `s->groups` before return and freed with the section); `flb_ra_parser_destroy` and `flb_cfl_ra_destroy` each release a non-NULL argument on every path; `flb_condition_evaluate` borrows both arguments (its callback is the fixed static `default_get_record_variant`). Two candidates are omitted fail-closed: `flb_upstream_queue_get` (in thread-safe mode it returns the queue of another upstream reached through a thread-local list) and `flb_cf_create_from_file` (it returns the caller's `cf` when that is non-NULL, and a fresh owned context only when it is `NULL`). Call sites re-measured at `1a9b0d532`: 9/2, 8/3, 8/8, 6/2, 6/2, 6/4, 5/5, 5/3; none is a macro or static inline. Pinned with 0 flexible (374 pinned); `contracts.py sync`/`check` exit 0. Not measured by this card (batch brief: the fluent-bit-system route stalls on this host, and the integrator measures the batch once), so no moved row and no Unknown -> Safe is claimed. The prediction (no system row can move, because no system unit names a row-39 candidate) rests on the probe.",
+ "status_edits": [],
+ "ledger": []
+}

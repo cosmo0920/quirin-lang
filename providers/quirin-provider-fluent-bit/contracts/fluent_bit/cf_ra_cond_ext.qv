@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit CFL record-accessor teardown and conditional evaluation
+// (`src/flb_cfl_record_accessor.c`, `src/flb_conditionals.c`) —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_cfl_ra_destroy` (`src/flb_cfl_record_accessor.c:231-247`): walks
+//   `cra->list` unconditionally (`:237`), unlinking and destroying every
+//   parser (`flb_ra_parser_destroy`, `src/record_accessor/flb_ra_parser.c:347-365`,
+//   which frees each), destroys `cra->pattern` when non-NULL (`:243-245`) and
+//   calls `flb_free(cra)` (`:246`) on every path: releases a non-NULL `cra`.
+// - `flb_condition_evaluate` (`src/flb_conditionals.c:440-452`): returns
+//   `FLB_TRUE` when `cond` is `NULL` (`:443-445`) and `FLB_FALSE` when
+//   `record` is `NULL` (`:447-449`); otherwise returns
+//   `flb_condition_evaluate_ex(cond, record, default_get_record_variant)`
+//   (`:363-438`). The callback is the fixed static
+//   `default_get_record_variant` (`:28-55`), which only returns
+//   `record->cobj_metadata->variant` or `record->cobj_record->variant` (or
+//   `NULL`) without allocating, freeing or storing anything. `evaluate_rule`
+//   (`:280-361`) creates a translated string with `flb_cfl_ra_translate`
+//   (`src/flb_cfl_record_accessor.c:757-762`, which only reads the variant it
+//   receives by value and returns a fresh `flb_sds_t`) and destroys it before
+//   returning (`:359`); the comparisons only read `rule` and that string.
+//   Nothing of `cond` or `record` is released, stored or returned: both
+//   borrowed; the result is an `int` truth value.
+//
+// ABI (`include/fluent-bit/flb_cfl_record_accessor.h:36`,
+// `include/fluent-bit/flb_conditionals.h:104-105`, agreeing with the
+// definitions): struct pointers are `ptr<mut, u8>`, `int` is `i32`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_cfl_ra_destroy`: that no holder still points at `cra` (the condition
+//   rules in `src/flb_conditionals.c` hold it as `rule->ra` and destroy it
+//   only with the rule).
+// - `flb_condition_evaluate`: the truth value, and the `flb_trace` log reach.
+// - The omitted row-39 candidate `flb_upstream_queue_get`
+//   (`src/flb_upstream.c:226-270`): in thread-safe mode it returns the queue
+//   embedded in a different upstream found through the thread-local list
+//   `flb_upstream_list_get()` (`FLB_TLS_GET(flb_upstream_list_key)`,
+//   `:277-280`), in other modes `&u->queue`, so the result is not
+//   unconditionally borrowed from `u` (TLS pointer); it is not declared.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_cfl_ra_destroy(cra: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cra, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_condition_evaluate(cond: ptr<mut, u8>,
+                                 record: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_none();
+};

@@ -936,6 +936,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-38-plugin-instance-throttle](missing-contracts-38-plugin-instance-throttle/README.md) | MISSING-CONTRACTS-38-PLUGIN-INSTANCE-THROTTLE |
 
+| [missing-contracts-39-cf-ra-cond-ext](missing-contracts-39-cf-ra-cond-ext/README.md) | MISSING-CONTRACTS-39-CF-RA-COND-EXT |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
