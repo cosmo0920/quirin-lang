@@ -1,7 +1,7 @@
 # PIN-LIVE-ROUTE-REVISIONS prediction
 
 Written after the read-only pin checks and body comparisons, before the pin
-commits. Base `ddc6364e3` plus the revert of its withdrawal (`ed1f468ef`,
+commits. Base `ddc6364e3` plus the revert of its withdrawal (`385e5cabc`,
 USER DECISION 2026-12-05). A prediction, not a measurement.
 
 The card adds reviewed identities to existing lock entries at the three live

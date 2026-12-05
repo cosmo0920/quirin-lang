@@ -3,7 +3,7 @@
 USER DECISION 2026-12-05 ("Pin at audited revisions"). Base `ddc6364e3`
 (integrate/r128: main `99e33064a` plus the integrator's withdrawal of
 `flb_log_event_encoder_create`), with that withdrawal reverted on this branch
-(`ed1f468ef`; the user reversed it the same day and integrate/r128 carries
+(`385e5cabc`; the user reversed it the same day and integrate/r128 carries
 the same revert). No contract text, no analyser code, no rule and no Lean
 change: the card adds reviewed identities to existing lock entries.
 
