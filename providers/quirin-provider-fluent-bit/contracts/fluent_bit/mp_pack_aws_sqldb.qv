@@ -37,9 +37,7 @@ module contract;
 // - `flb_sqldb_close` (`src/flb_sqldb.c:129-149`): dereferences `db->shared`
 //   unconditionally, closes handle, unlinks, and calls `flb_free(db)`.
 // - `flb_log_event_encoder_create` (`src/flb_log_event_encoder.c:112-133`):
-//   allocates a `struct flb_log_event_encoder *` or `NULL`. Read, but
-//   WITHDRAWN at integration (r128, user decision 2026-12-05): see the
-//   omissions below.
+//   allocates an owned `struct flb_log_event_encoder *` or `NULL`.
 // - `flb_log_event_decoder_get_record_type` (`src/flb_log_event_decoder.c:500-520`):
 //   inspects `event->timestamp` and writes record type to `*record_type`.
 // - `flb_pack_state_init` (`src/flb_pack.c:724-753`): initializes caller-owned
@@ -51,14 +49,7 @@ module contract;
 // - `flb_config_map_create` (`src/flb_config_map.c:273`): allocates an owned
 //   `struct mk_list *` (freed by `flb_config_map_destroy`) or `NULL`.
 //
-// Fail-closed omissions:
-// - `flb_log_event_encoder_create`: its result would be an owned handle while
-//   its only release, `flb_log_event_encoder_destroy`
-//   (`src/flb_log_event_encoder.c:135-152`), frees the context only when
-//   `context->dynamically_allocated` is set (`:148`) and stays undeclared
-//   (row 2's omission). An owned result with no declared release is the shape
-//   r126 withdrew `flb_downstream_create` for, so the declaration is
-//   withdrawn until the destroy side is declarable.
+// Fail-closed omission:
 // - `flb_sqldb_query` (`src/flb_sqldb.c:151-166`): invokes caller-supplied
 //   callback with `data`; omitted because callback effects are unproven under
 //   `resource_contract_v1` without callback effect clauses.
@@ -119,6 +110,13 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_released(db, nonnull);
     ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_create(format: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_owned(nullable);
 };
 
 extern fn flb_log_event_decoder_get_record_type(event: ptr<mut, u8>,
