@@ -3293,8 +3293,8 @@
       "sha256": "429ea5c77be513b677e2c9873b55720c2715a319a782fa96e7113be42b30db97"
     },
     "fluent_bit/mp_pack_aws_sqldb.qv": {
-      "clause_count": 50,
-      "declaration_count": 14,
+      "clause_count": 47,
+      "declaration_count": 13,
       "declarations": [
         {
           "clauses": 4,
@@ -3403,21 +3403,6 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
-          "name": "flb_log_event_encoder_create",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": {
-              "owned": {
-                "nullable": true
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
           "clauses": 4,
           "name": "flb_log_event_decoder_get_record_type",
           "resource_mode": {
@@ -3487,7 +3472,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "37726b6b706e9338abe26e78f1e7b6d95426328211e9f39736b310127542b522"
+      "sha256": "a306949aa5865f2aba1ae406260d91a2d94724336eee936a5d387e71c82078a8"
     },
     "fluent_bit/multiline/multiline_lifecycle.qv": {
       "clause_count": 36,
