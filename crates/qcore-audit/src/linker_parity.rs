@@ -1,0 +1,387 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card **FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT** (gateway rule 110): the
+//! function-linker route (`quirin-audit current --function-linker`) publishes
+//! no verdict better than the standard per-unit route's.
+//!
+//! The linker's Stage 1 worker analyses each unit once, through the standard
+//! route's own per-unit projection
+//! ([`crate::projection::project_prepared_unit_observed`]): the certificate
+//! context recheck, the enumeration gate, the build-exclusion reason, the
+//! withheld-`Pending` gate and the dependency-binding fold all apply. The
+//! route computes no `10p`/`10q` census (on the whole database it did not
+//! finish in two hours on the measurement host, SYNC-PREPASS-WALL-TIME), so
+//! every such call keeps its per-unit refusal. The published row becomes the unit's [`UnitGate`]: every function's typed
+//! verdict is joined with its row status (an unprojected function is
+//! `Unknown`) and the unit's linked verdict with the row's. The run folds the
+//! linker cannot compute per unit fail closed: a `Safe` or `Pending` function
+//! resting on a member-invoking or result-state declaration is `Unknown`
+//! (the run's member facts are not read, rule 12n), and the lifetime fold runs
+//! with no run evidence, so it demotes every row with a lifetime root.
+//!
+//! The route side ([`unit_precondition`], [`refuse_unsupported_opt_ins`])
+//! carries what the standard route checks before analysing a unit: the
+//! library's unresolved evidence, the Monkey copy's mismatch and the pinned
+//! source bytes; and it refuses the opt-in selections the linker does not
+//! publish rather than omitting them silently. Orchestration only: no
+//! modelled function computes anything new, so no Lean definition changes.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use qcore_c_gateway::ClangIdentity;
+use qcore_c_gateway::function_fragment::{
+    BinaryFragmentStore, ExtractionReceipt, UnitGate, UnitGateRecord, extract_prepared_unit_gated,
+    typed_results_from,
+};
+use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+use qcore_schemas::contract::ResourceContracts;
+use qcore_schemas::verdict::Verdict;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::compile_db::{CompileEntry, EffectiveInput, compile_task_identity};
+use crate::projection::{AuditCounts, PreparedAuditCertificateContext};
+use crate::report::AuditReport;
+
+/// The gate's version, part of every task digest: a manifest extracted
+/// without this gate (or under another version) is never reused.
+pub const GATE_VERSION: &str = "rule-110/1";
+
+/// The standard route's per-unit context, handed to an isolated worker.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct UnitParityContext {
+    pub library: String,
+    /// The unit's repository path, as the standard route's row names it.
+    pub file: String,
+    pub revision: String,
+    /// The run's captured compiler identity; a worker whose own capture
+    /// differs gates every function `Unknown`.
+    pub compiler: Value,
+    pub dependencies: BTreeMap<String, String>,
+    pub source_profile_sha256: String,
+}
+
+/// The opt-in selections whose rows only the standard route publishes.
+const STANDARD_ONLY_SELECTIONS: [&str; 5] = [
+    crate::projection::BOUNDS_SELECTION,
+    crate::projection::NULL_SELECTION,
+    crate::projection::LOOP_MEASURE_SELECTION,
+    crate::outer_selection::PROJECTION,
+    crate::ledger_selection::LEDGER_SELECTION,
+];
+
+/// Refuse a function-linker run that asks for a property the route does not
+/// publish, rather than omitting it.
+pub fn refuse_unsupported_opt_ins(plugin_checkers: bool) -> Result<(), String> {
+    let set = STANDARD_ONLY_SELECTIONS
+        .iter()
+        .filter(|name| std::env::var_os(name).is_some())
+        .copied()
+        .collect::<Vec<_>>();
+    if !set.is_empty() {
+        return Err(format!(
+            "--function-linker publishes no property selection; {} {} set (rule 110): run without --function-linker",
+            set.join(", "),
+            if set.len() == 1 { "is" } else { "are" }
+        ));
+    }
+    if plugin_checkers {
+        return Err(
+            "--function-linker runs no user contract plugin checker (rule 110): run without --function-linker"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// What the standard route refuses before it analyses a configured unit: the
+/// group's unresolved evidence, then the pinned source bytes.
+pub fn unit_precondition(
+    checkout: &Path,
+    revision: &str,
+    expected_source: &Path,
+    entry: &CompileEntry,
+    unresolved: Option<&str>,
+) -> Option<String> {
+    let canonical = match expected_source.canonicalize() {
+        Ok(path) => path,
+        Err(error) => return Some(error.to_string()),
+    };
+    let bytes = match std::fs::read(&entry.file) {
+        Ok(bytes) => bytes,
+        Err(error) => return Some(error.to_string()),
+    };
+    if let Err(refusal) = crate::verify_pinned_bytes(checkout, revision, &canonical, &bytes) {
+        return Some(refusal.reason().to_owned());
+    }
+    if std::str::from_utf8(&bytes).is_err() {
+        return Some("source is not UTF-8".into());
+    }
+    unresolved.map(str::to_owned)
+}
+
+/// One label per task: a repeated label gets `#1`, `#2`, ... in order.
+#[must_use]
+pub fn distinct_labels(labels: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = BTreeMap::<String, usize>::new();
+    labels
+        .into_iter()
+        .map(|label| {
+            let count = seen.entry(label.clone()).or_default();
+            let out = if *count == 0 {
+                label
+            } else {
+                format!("{label}#{count}")
+            };
+            *count += 1;
+            out
+        })
+        .collect()
+}
+
+/// The digest of the inputs the gate reads beyond the unit's own task.
+#[must_use]
+pub fn gate_digest(context: &UnitParityContext) -> String {
+    qcore_schemas::sha256_hex(
+        format!(
+            "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}",
+            context.library,
+            context.file,
+            context.revision,
+            context.source_profile_sha256,
+            context.dependencies,
+        )
+        .as_bytes(),
+    )
+}
+
+/// Stage 1 under the gate: analyse the unit through the standard projection
+/// once, then extract its fragments floored by the published row.
+pub fn extract_gated(
+    store: &BinaryFragmentStore,
+    entry: &CompileEntry,
+    unit: &C11TranslationUnit<'_>,
+    unit_label: String,
+    task_digest: String,
+    contracts: &ResourceContracts,
+    context: &UnitParityContext,
+) -> Result<ExtractionReceipt, String> {
+    let prepared = prepare_translation_unit(unit);
+    let mut typed = BTreeMap::new();
+    let gate = (|| -> Result<UnitGate, String> {
+        let compiler = ClangIdentity::capture()?;
+        if serde_json::to_value(&compiler).map_err(|error| error.to_string())? != context.compiler {
+            return Err("the worker's compiler identity differs from the run's".into());
+        }
+        let validation = prepared.validation_error().map(ToString::to_string);
+        let identity = compile_task_identity(
+            entry,
+            unit,
+            match prepared.preprocessed_source() {
+                Ok(source) => EffectiveInput::Accepted(source),
+                Err(_) => EffectiveInput::Rejected(
+                    validation
+                        .as_deref()
+                        .unwrap_or("preprocessing rejected the unit"),
+                ),
+            },
+            &compiler,
+            context.dependencies.clone(),
+        )?;
+        let mut report = AuditReport::new(&context.revision);
+        let mut counts = AuditCounts::default();
+        let mut out = String::new();
+        qcore_c_gateway::with_audit_unit_lifetimes(|| {
+            crate::projection::project_prepared_unit_observed(
+                &context.library,
+                &context.file,
+                &prepared,
+                contracts,
+                &[],
+                None,
+                PreparedAuditCertificateContext {
+                    compile_task_identity: &identity,
+                    source_profile_sha256: &context.source_profile_sha256,
+                },
+                &mut report,
+                &mut counts,
+                &mut out,
+                &mut |result| typed = typed_results_from(result, &unit_label, contracts),
+            )
+        })?;
+        let row = report
+            .last_unit_mut()
+            .ok_or("the standard projection published no row")?;
+        Ok(gate_from_row(row, contracts))
+    })()
+    .unwrap_or_else(|reason| refused_gate(&reason));
+    extract_prepared_unit_gated(
+        store,
+        prepared,
+        unit_label,
+        task_digest,
+        contracts,
+        typed,
+        Some(gate),
+    )
+}
+
+/// Every function `Unknown` (none listed), the unit `Unknown` with `reason`.
+#[must_use]
+pub fn refused_gate(reason: &str) -> UnitGate {
+    UnitGate {
+        unit: Some(UnitGateRecord {
+            verdict: Verdict::Unknown,
+            reason: Some(format!("{reason} (rule 110)")),
+        }),
+        functions: BTreeMap::new(),
+    }
+}
+
+/// The run folds' declarations the linker cannot decide per unit.
+fn run_fold_declarations(contracts: &ResourceContracts) -> BTreeSet<String> {
+    crate::callback_member_fold::member_declarations(contracts)
+        .into_keys()
+        .chain(crate::callback_member_fold::constructed_declarations(contracts).into_keys())
+        .collect()
+}
+
+const RUN_FOLD_REASON: &str = "rests on a member-invoking or result-state declaration whose run facts the function-linker route does not read (callback-member-open; rule 110)";
+
+/// Read the published row as the unit's gate, after the fail-closed run folds.
+pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> UnitGate {
+    let sensitive = run_fold_declarations(contracts);
+    let mut demoted = false;
+    for function in row["functions"].as_array_mut().into_iter().flatten() {
+        if !matches!(function["status"].as_str(), Some("Safe" | "Pending")) {
+            continue;
+        }
+        let relies = function["contract_dependencies"]["declarations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|name| sensitive.contains(name));
+        if relies {
+            function["status"] = json!("Unknown");
+            if let Some(diagnostics) = function["diagnostics"].as_array_mut() {
+                diagnostics.push(json!({"line": 0, "description": RUN_FOLD_REASON}));
+            }
+            demoted = true;
+        }
+    }
+    let mut counts = BTreeMap::new();
+    crate::loop_lifetime_fold::fold(std::slice::from_mut(row), contracts, None, &mut counts);
+    if demoted && matches!(row["status"].as_str(), Some("Safe" | "Pending")) {
+        row["status"] = json!("Unknown");
+    }
+    let status = row["status"].as_str().unwrap_or("");
+    let reason = row["reason"].as_str().map(str::to_owned);
+    let unit = match status.parse::<Verdict>() {
+        Ok(Verdict::Safe) => None,
+        Ok(verdict) => Some(UnitGateRecord {
+            verdict,
+            reason: reason.or_else(|| demoted.then(|| RUN_FOLD_REASON.to_owned())),
+        }),
+        // `gateway_failure`, `data_only` or anything else: never a verdict.
+        Err(_) => Some(UnitGateRecord {
+            verdict: Verdict::Unknown,
+            reason: Some(match reason {
+                Some(reason) => format!("{status}: {reason}"),
+                None => format!("{status} (no function verdict published)"),
+            }),
+        }),
+    };
+    let functions = row["functions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|function| {
+            let name = function["function"].as_str()?.to_owned();
+            let verdict = function["status"]
+                .as_str()
+                .and_then(|status| status.parse::<Verdict>().ok())
+                .unwrap_or(Verdict::Unknown);
+            let explanation = function["diagnostics"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|diagnostic| {
+                    (
+                        diagnostic["line"].as_u64().unwrap_or(0) as usize,
+                        diagnostic["description"]
+                            .as_str()
+                            .unwrap_or("standard per-unit diagnostic")
+                            .to_owned(),
+                    )
+                })
+                .collect();
+            Some((name, (verdict, explanation)))
+        })
+        .collect();
+    UnitGate { unit, functions }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_status_floors_its_unit_and_functions() {
+        let mut row = json!({
+            "status": "Unknown", "reason": "enumeration completeness refused",
+            "functions": [
+                {"function": "f", "status": "Safe", "diagnostics": []},
+                {"function": "g", "status": "Unknown",
+                 "diagnostics": [{"line": 3, "description": "call to uncontracted function"}]}
+            ]
+        });
+        let gate = gate_from_row(&mut row, &ResourceContracts::default());
+        let unit = gate.unit.expect("an Unknown row floors its unit");
+        assert_eq!(unit.verdict, Verdict::Unknown);
+        assert_eq!(gate.functions["f"].0, Verdict::Safe);
+        assert_eq!(gate.functions["g"].0, Verdict::Unknown);
+        assert_eq!(gate.functions["g"].1[0].0, 3);
+    }
+
+    #[test]
+    fn a_safe_row_sets_no_unit_floor_and_a_failure_is_unknown() {
+        let mut safe = json!({"status": "Safe", "functions": []});
+        assert!(
+            gate_from_row(&mut safe, &ResourceContracts::default())
+                .unit
+                .is_none()
+        );
+        for status in ["gateway_failure", "data_only"] {
+            let mut row = json!({"status": status, "functions": []});
+            let gate = gate_from_row(&mut row, &ResourceContracts::default());
+            assert_eq!(gate.unit.expect("floored").verdict, Verdict::Unknown);
+        }
+    }
+
+    #[test]
+    fn a_repeated_label_is_numbered_in_order() {
+        let labels = distinct_labels(["a".to_owned(), "b".to_owned(), "a".to_owned()]);
+        assert_eq!(labels, ["a", "b", "a#1"]);
+    }
+
+    #[test]
+    fn a_refused_gate_lists_no_function() {
+        let gate = refused_gate("compiler differs");
+        assert!(gate.functions.is_empty());
+        assert_eq!(gate.unit.expect("floored").verdict, Verdict::Unknown);
+    }
+}

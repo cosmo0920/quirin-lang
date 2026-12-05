@@ -1004,6 +1004,44 @@ pub fn project_prepared_unit_into_with_link_standing(
     counts: &mut AuditCounts,
     out: &mut String,
 ) -> Result<(), String> {
+    project_prepared_unit_observed(
+        library,
+        file,
+        prepared,
+        contracts,
+        run_homes,
+        admission,
+        certificate_context,
+        report,
+        counts,
+        out,
+        &mut |_| {},
+    )
+}
+
+/// The unit's analysis result, as the analysis returned it (before the
+/// certificate recheck and every publication gate).
+pub(crate) type ResultObserver<'a> =
+    dyn FnMut(&Result<UnrestrictedLegacyResult, LegacyCError>) + 'a;
+
+/// [`project_prepared_unit_into_with_link_standing`], handing the analysis
+/// result to `observe` before publishing it (card
+/// FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT, rule 110: the function-linker route's
+/// Stage 1 reads its typed audits from the result the projection publishes).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn project_prepared_unit_observed(
+    library: &str,
+    file: &str,
+    prepared: &PreparedTranslationUnit,
+    contracts: &ResourceContracts,
+    run_homes: &[qcore_c_gateway::legacy_c::CrossUnitHomeEvidence],
+    admission: Option<LinkAdmission<'_>>,
+    certificate_context: PreparedAuditCertificateContext<'_>,
+    report: &mut AuditReport,
+    counts: &mut AuditCounts,
+    out: &mut String,
+    observe: &mut ResultObserver<'_>,
+) -> Result<(), String> {
     // Card LINK-STANDING-IMPORT-LIMITERS (rule 40): under a derived
     // resolution a member-named home without a token in the caller's unit
     // leaves the scope before the budget (it cannot pass condition 14).
@@ -1108,6 +1146,7 @@ pub fn project_prepared_unit_into_with_link_standing(
     };
     let result = state_build_exclusion(inventory, &source_functions[0], result);
     let dependencies = recording.finish();
+    observe(&result);
     let result = match result {
         Ok(UnrestrictedLegacyResult::Safe(certificate)) => {
             let policy = AuditContractTrustPolicy::DeclaredSourcesAreTrustedAssumptions;

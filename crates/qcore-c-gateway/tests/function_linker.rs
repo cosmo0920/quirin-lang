@@ -550,3 +550,79 @@ int pure_add(int a, int b) {
             .is_none()
     );
 }
+
+/// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): a manifest's unit gate
+/// floors the linked unit verdict, and a token-only re-analysis never
+/// improves a fragment's typed (floored) verdict.
+#[test]
+fn rule_110_gates_floor_linked_verdicts() {
+    use qcore_c_gateway::function_fragment::{TypedFunctionAudit, UnitGateRecord};
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = malloc_free_contracts();
+    let source = "int ok_entry(void) {\n    void *p = malloc(8);\n    free(p);\n    return 0;\n}\n";
+    let receipt = extract_source_unit(
+        &store,
+        "gated.c",
+        "gated.c",
+        source,
+        CCompilerDialect::C11,
+        &contracts,
+    )
+    .unwrap();
+    let manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    let ungated = link_audit(
+        &store,
+        std::slice::from_ref(&manifest),
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(ungated.units[0].verdict, Verdict::Safe);
+
+    // (1) The unit gate floors the unit, never a function's own verdict.
+    let mut gated = manifest.clone();
+    gated.unit_gate = Some(UnitGateRecord {
+        verdict: Verdict::Unknown,
+        reason: Some("enumeration completeness refused".into()),
+    });
+    let report = link_audit(
+        &store,
+        &[gated],
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(report.units[0].verdict, Verdict::Unknown);
+    assert_eq!(
+        report.units[0].gate_reason.as_deref(),
+        Some("enumeration completeness refused")
+    );
+    assert_eq!(report.functions["gated.c::ok_entry"].verdict, Verdict::Safe);
+
+    // (2) A typed floor the fast path cannot admit (its digest does not
+    // match) still floors the token-only re-analysis.
+    let entry = &manifest.functions[0];
+    let mut fragment = store.read_function(&entry.fragment_id).unwrap();
+    fragment.typed_audit = Some(TypedFunctionAudit {
+        verdict: Verdict::Unknown,
+        diagnostics: vec![(0, "standard per-unit row: Unknown".into())],
+        inferred_summary: None,
+        refutations: Vec::new(),
+        contracts_digest: "does-not-match".into(),
+    });
+    let (id, _) = store.write_function(&fragment).unwrap();
+    let mut floored = manifest.clone();
+    floored.functions[0].fragment_id = id;
+    let report = link_audit(
+        &store,
+        &[floored],
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    let linked = &report.functions["gated.c::ok_entry"];
+    assert_eq!(linked.verdict, Verdict::Unknown);
+    assert!(linked.inferred_summary.is_none());
+    assert_eq!(report.units[0].verdict, Verdict::Unknown);
+}
