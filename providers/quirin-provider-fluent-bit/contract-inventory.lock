@@ -287,6 +287,106 @@
       "premises": {},
       "sha256": "ac421decc699da8735d4da24acf38cbfc09e0907152bbf0d8322b8d582aeb4cd"
     },
+    "fluent_bit/cf_ra_cond_ext.qv": {
+      "clause_count": 7,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_cfl_ra_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_condition_evaluate",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "714083f4ad07fd6445ab25ea9d3e4ff3873a9b0b78c6511de81dc51df0570173"
+    },
+    "fluent_bit/config_format/cf_ra_cond_ext.qv": {
+      "clause_count": 13,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "flb_cf_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_cf_key_translate",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_cf_group_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a69ebfc36eecf21b812b355ab0bef393da17486efbce6e4abfd8ef081f74b5ae"
+    },
     "fluent_bit/downstream_tls_session.qv": {
       "clause_count": 9,
       "declaration_count": 2,
@@ -4300,6 +4400,32 @@
       "premises": {},
       "sha256": "b4ea6540716269ca5300e42c40b6be358b5c0ff6cf97d1b9bc6e5c55eba7f931"
     },
+    "fluent_bit/record_accessor/cf_ra_cond_ext.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_ra_parser_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "6d118fd59cc50cd7b06faf443c9d420e17b63e91cba55db7aefad903ea7f6152"
+    },
     "fluent_bit/resource_busy_state.qv": {
       "clause_count": 3,
       "declaration_count": 1,
@@ -5795,6 +5921,8 @@
   "resource_view": [
     "fluent_bit/aws/aws_client_sigv4.qv",
     "fluent_bit/cf_env_kv_parser.qv",
+    "fluent_bit/cf_ra_cond_ext.qv",
+    "fluent_bit/config_format/cf_ra_cond_ext.qv",
     "fluent_bit/downstream_tls_session.qv",
     "fluent_bit/engine_blockers.qv",
     "fluent_bit/event_decoder_metrics_env.qv",
@@ -5837,6 +5965,7 @@
     "fluent_bit/output_singleplex.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
     "fluent_bit/ra_decoder_regex.qv",
+    "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
     "fluent_bit/resource_busy_state.qv",
     "fluent_bit/resource_memory.qv",
     "fluent_bit/resource_string.qv",

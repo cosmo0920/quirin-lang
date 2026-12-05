@@ -48,6 +48,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
     ),
     (
+        "fluent_bit/cf_ra_cond_ext.qv",
+        include_str!("../contracts/fluent_bit/cf_ra_cond_ext.qv"),
+    ),
+    (
+        "fluent_bit/config_format/cf_ra_cond_ext.qv",
+        include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
+    ),
+    (
         "fluent_bit/downstream_tls_session.qv",
         include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
     ),
@@ -226,6 +234,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/ra_decoder_regex.qv",
         include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
+    ),
+    (
+        "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
+        include_str!("../contracts/fluent_bit/record_accessor/cf_ra_cond_ext.qv"),
     ),
     (
         "fluent_bit/resource_busy_state.qv",
