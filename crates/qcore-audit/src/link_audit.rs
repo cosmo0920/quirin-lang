@@ -59,6 +59,10 @@ pub struct UnitExtractRequest {
     pub command: String,
     pub task_digest: String,
     pub contracts_file: Option<PathBuf>,
+    /// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): the standard
+    /// route's per-unit context; with it the worker extracts under the gate.
+    #[serde(default)]
+    pub parity: Option<crate::linker_parity::UnitParityContext>,
 }
 
 /// Compact one-line JSON receipt printed by an isolated single-TU worker.
@@ -405,6 +409,31 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
     };
     let source =
         fs::read_to_string(&entry.file).map_err(|e| format!("{}: {e}", entry.file.display()))?;
+    let store = BinaryFragmentStore::new(out_dir, MAX_OBJECT_BYTES)?;
+    if let Some(parity) = &request.parity {
+        // Rule 110: the standard route's own adapter and input transport.
+        let opts = crate::compile_db::compiler_options(&entry)?;
+        let unit = C11TranslationUnit {
+            source: &source,
+            include_paths: opts.include_paths,
+            definitions: opts.definitions,
+            preprocessor_options: opts.preprocessor_options,
+            dialect: opts.dialect,
+            input: opts.input,
+            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+        };
+        let receipt = crate::linker_parity::extract_gated(
+            &store,
+            &entry,
+            &unit,
+            request.unit_label,
+            request.task_digest,
+            &contracts,
+            parity,
+        )?;
+        drop(source);
+        return print_receipt(&receipt);
+    }
     let opts = crate::compile_db::compiler_options_compatibility(&entry)?;
     let spelled = entry.file.to_string_lossy().into_owned();
     let unit = C11TranslationUnit {
@@ -419,7 +448,6 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         },
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
     };
-    let store = BinaryFragmentStore::new(out_dir, MAX_OBJECT_BYTES)?;
     let prepared = prepare_translation_unit(&unit);
     let receipt = extract_prepared_unit(
         &store,
@@ -429,6 +457,12 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         &contracts,
     )?;
     drop(source);
+    print_receipt(&receipt)
+}
+
+fn print_receipt(
+    receipt: &qcore_c_gateway::function_fragment::ExtractionReceipt,
+) -> Result<(), String> {
     let summary = UnitExtractReceipt {
         manifest_id: receipt.manifest_id.as_str().to_owned(),
         function_count: receipt.function_count,

@@ -17007,4 +17007,72 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `tests/slot_move_interior_borrow/flb_sds_contracts.rs`;
     [report](../reports/flb-sds-realloc-contracts/README.md).
 
+<a id="constraint-110"></a>
+
+110. **The function-linker route never publishes a verdict better than the
+    standard per-unit route's.** Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT, on
+    the user's decision of 2026-12-05 ("Census + wire into new path").
+    `crates/qcore-audit/src/linker_parity.rs` holds the logic. Its hooks
+    are:
+
+    * `run_function_linker_route` in `current_route.rs`;
+    * the isolated worker in `link_audit.rs`;
+    * `projection::project_prepared_unit_observed`, which hands the analysis
+      result to an observer before publishing it;
+    * `function_fragment::extract_prepared_unit_gated` with its `UnitGate`;
+    * the slow-path join and the unit floor in `function_linker.rs`.
+
+    (1) **Stage 1 is the standard projection.** The worker prepares the unit
+    with the standard route's adapter (`compiler_options`, not the
+    compatibility adapter). It captures the compiler identity and refuses a
+    capture that differs from the run's. It analyses the unit once through
+    the standard per-unit projection: certificate context recheck,
+    enumeration gate, withheld `Pending`, build-exclusion reason, review-hold
+    and dependency annotation, and dependency-binding fold. The route
+    computes no `10p`/`10q` census: on the whole database the census did not
+    finish within two hours on the measurement host (SYNC-PREPASS-WALL-TIME).
+    So every loop-owner and thread-sync call keeps the per-unit route's
+    refusal, which is never better than the standard route.
+
+    The worker reads the typed per-function audits from the same result. The
+    published row becomes the unit's gate. Every defined function's typed
+    verdict is joined with its row status, and a function the row does not
+    list is `Unknown`. A function whose floored verdict is not `Safe` exports
+    no inferred summary. The manifest keeps the row's unit verdict, and the
+    linked unit verdict is joined with it. A `gateway_failure` or `data_only`
+    row is `Unknown`, never a verdict.
+
+    (2) **Run folds fail closed.** The linker reads no run member facts
+    (rule 12n's pre-pass needs every unit's AST). So a `Safe` or `Pending`
+    function whose dependency record names a member-invoking or result-state
+    declaration is `Unknown` (`callback-member-open`). The loop-lifetime fold
+    runs with no run evidence, so it demotes every row with a lifetime root.
+
+    (3) **The link stage cannot promote.** A function re-analysed from its
+    fragment's tokens (a cross-unit import or a refuted consulted symbol)
+    keeps the join with its typed floor. When the link stage's refutation
+    table is non-empty, every unit is extracted and linked again under that
+    table (W45-REFUTED-CONTRACT-WITHDRAWAL's two phases), and the table's
+    digest joins every task digest.
+
+    (4) **Preconditions and opt-ins.** A configured unit the standard route
+    refuses before analysis is refused with the same reason. The refusals
+    are: the group's unresolved evidence, a Monkey copy mismatch, source
+    bytes that differ from the pinned revision, a non-UTF-8 source, and an
+    unlocatable source. The bounds, null, loop-measure, outer-projection and
+    ledger selections and a user checker plugin refuse the run, because the
+    route publishes none of them.
+
+    (5) **Reuse.** The gate's version and its inputs are part of every task
+    digest. `FRAGMENT_SCHEMA_VERSION` 4
+    refuses every older `.qc` object.
+
+    **Do not** admit a linked verdict above the standard row, read a missing
+    run fact as closed, let a token-only re-analysis or a cross-unit import
+    raise a typed floor, or silently omit a property the standard route
+    would publish. The change is orchestration only. No modelled function
+    computes anything new, so no Lean definition changes; the verdict join
+    is `QCore`'s existing lattice join. Report:
+    [FB plugin and chunk lifecycle audit](../reports/fb-plugin-chunk-lifecycle-audit/README.md).
+
 <!-- generated:rules:end -->

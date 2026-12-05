@@ -656,6 +656,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-mbl-pinned-bodies](fb-mbl-pinned-bodies/README.md) | FB-MBL-PINNED-BODIES: route T over the pinned mem_buf_limit bodies |
 
+| [fb-plugin-chunk-lifecycle-audit](fb-plugin-chunk-lifecycle-audit/README.md) | FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT |
+
 | [fb-plugin-descriptor-nonnull](archive/contracts-and-premises/fb-plugin-descriptor-nonnull/README.md) | FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE |
 
 | [fb-processor-instance-allocation-size](archive/contracts-and-premises/fb-processor-instance-allocation-size/README.md) | FB-PROCESSOR-INSTANCE-ALLOCATION-SIZE: a processor instance allocated by the filter instance's size |

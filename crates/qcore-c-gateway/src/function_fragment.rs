@@ -57,7 +57,9 @@ pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Schema version for `FunctionFragment` and `UnitFragmentManifest` payloads.
 /// Version 3 uses symbol-scoped contract digests so unrelated contract edits
 /// reuse unchanged units while still preserving full Stage 1 Clang-typed parity.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 3;
+/// Version 4 (card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT, rule 110) adds the unit
+/// gate a manifest carries; every older object is refused, never reused.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 4;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -176,6 +178,30 @@ pub struct UnitFragmentManifest {
     /// their direct callees when the manifest was extracted.
     pub unit_contracts_digest: String,
     pub functions: Vec<FunctionManifestEntry>,
+    /// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): the floor of the
+    /// unit's linked verdict, the unit verdict the standard per-unit route
+    /// publishes for it; `None` when the extraction ran without a gate.
+    pub unit_gate: Option<UnitGateRecord>,
+}
+
+/// Card **FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT** (rule 110): the unit verdict the
+/// standard route's per-unit projection published, kept in the manifest so the
+/// linked unit verdict is never better than it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitGateRecord {
+    pub verdict: Verdict,
+    pub reason: Option<String>,
+}
+
+/// Card **FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT** (rule 110): what the standard
+/// route's per-unit projection published for one unit, as floors: the unit's
+/// verdict, and each function's verdict with the diagnostics that explain a
+/// demotion the analysis itself did not report. A function the gate does not
+/// list is floored at `Unknown` (it was not projected).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UnitGate {
+    pub unit: Option<UnitGateRecord>,
+    pub functions: BTreeMap<String, (Verdict, Vec<(usize, String)>)>,
 }
 
 /// Summary returned after extracting a single translation unit.
@@ -685,6 +711,40 @@ pub fn extract_prepared_unit(
     contracts: &ResourceContracts,
 ) -> Result<ExtractionReceipt, String> {
     let unit_label = unit_label.into();
+    // Run full Clang-typed analysis once while `prepared` and Clang's typed
+    // AST are live in this isolated worker process, so every extracted
+    // binary `.qc` fragment carries full `Safe` parity.
+    let typed_results = match prepared.preprocessed_source() {
+        Ok(_) => run_typed_unit_analysis(&prepared, &unit_label, contracts),
+        Err(_) => BTreeMap::new(),
+    };
+    extract_prepared_unit_gated(
+        store,
+        prepared,
+        unit_label,
+        compile_task_sha256,
+        contracts,
+        typed_results,
+        None,
+    )
+}
+
+/// Card **FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT** (rule 110): extract a prepared
+/// unit from typed results the caller already computed, floored by `gate`
+/// (the standard route's per-unit publication). With a gate every defined
+/// function carries a typed audit: its analysed verdict joined with its
+/// floor, an unlisted function `Unknown`; a function whose floored verdict
+/// is not `Safe` exports no inferred summary.
+pub fn extract_prepared_unit_gated(
+    store: &BinaryFragmentStore,
+    prepared: PreparedTranslationUnit,
+    unit_label: impl Into<String>,
+    compile_task_sha256: impl Into<String>,
+    contracts: &ResourceContracts,
+    typed_results: BTreeMap<String, TypedFunctionAudit>,
+    gate: Option<UnitGate>,
+) -> Result<ExtractionReceipt, String> {
+    let unit_label = unit_label.into();
     let source_path = match prepared.input() {
         CSourceInput::DeclaredFile { spelled, .. } => spelled.clone(),
         CSourceInput::AnonymousText => "<anonymous>".to_owned(),
@@ -709,10 +769,11 @@ pub fn extract_prepared_unit(
         Ok(source) => {
             let defs = prepared.inventory().definitions();
             let selected: BTreeSet<&str> = defs.iter().map(String::as_str).collect();
-            // Run full Clang-typed analysis once while `prepared` and Clang's
-            // typed AST are live in this isolated worker process, so every
-            // extracted binary `.qc` fragment carries full `Safe` parity.
-            let typed_results = run_typed_unit_analysis(&prepared, &unit_label, contracts);
+            let unit_gate = gate.as_ref().and_then(|gate| gate.unit.clone());
+            let typed_results = match &gate {
+                Some(gate) => apply_gate(typed_results, gate, defs),
+                None => typed_results,
+            };
             extract_source_with_identity(
                 store,
                 identity,
@@ -720,6 +781,7 @@ pub fn extract_prepared_unit(
                 Some(&selected),
                 contracts,
                 &typed_results,
+                unit_gate,
             )?
         }
         Err(error) => {
@@ -728,6 +790,7 @@ pub fn extract_prepared_unit(
                 preprocessing_error: Some(error.to_string()),
                 unit_contracts_digest: String::new(),
                 functions: Vec::new(),
+                unit_gate: gate.and_then(|gate| gate.unit),
             };
             let manifest_id = store.write_manifest(&manifest)?;
             ExtractionReceipt {
@@ -742,6 +805,43 @@ pub fn extract_prepared_unit(
     // and Clang metadata) before returning to the caller.
     drop(prepared);
     Ok(receipt)
+}
+
+/// Rule 110: join every defined function's typed audit with its floor.
+fn apply_gate(
+    mut typed_results: BTreeMap<String, TypedFunctionAudit>,
+    gate: &UnitGate,
+    definitions: &[String],
+) -> BTreeMap<String, TypedFunctionAudit> {
+    for function in definitions {
+        let (floor, extra) = gate.functions.get(function).cloned().unwrap_or_else(|| {
+            (
+                Verdict::Unknown,
+                vec![(
+                    0,
+                    "not projected by the unit's standard per-unit analysis (rule 110)".to_owned(),
+                )],
+            )
+        });
+        let audit = typed_results
+            .entry(function.clone())
+            .or_insert_with(|| TypedFunctionAudit {
+                verdict: Verdict::Unknown,
+                diagnostics: Vec::new(),
+                inferred_summary: None,
+                refutations: Vec::new(),
+                contracts_digest: String::new(),
+            });
+        let joined = audit.verdict.join(floor);
+        if joined != audit.verdict {
+            audit.diagnostics.extend(extra);
+        }
+        audit.verdict = joined;
+        if audit.verdict != Verdict::Safe {
+            audit.inferred_summary = None;
+        }
+    }
+    typed_results
 }
 
 /// Extract raw or preprocessed C source directly into binary `.qc` function
@@ -765,7 +865,15 @@ pub fn extract_source_unit(
         compile_task_sha256: digest,
         dialect: format!("{dialect:?}"),
     };
-    extract_source_with_identity(store, identity, source, None, contracts, &BTreeMap::new())
+    extract_source_with_identity(
+        store,
+        identity,
+        source,
+        None,
+        contracts,
+        &BTreeMap::new(),
+        None,
+    )
 }
 
 /// Stable SHA-256 of the contract set in force, used when a caller needs a
@@ -827,18 +935,32 @@ fn run_typed_unit_analysis(
     let Some(entry) = prepared.inventory().definitions().first() else {
         return BTreeMap::new();
     };
+    typed_results_from(
+        &analyze_prepared_translation_unit(prepared, entry, contracts),
+        unit_label,
+        contracts,
+    )
+}
+
+/// The per-function typed audits of one unit's analysis result (empty for a
+/// refused analysis or one with no partial summary).
+pub fn typed_results_from(
+    outcome: &Result<UnrestrictedLegacyResult, crate::legacy_c::LegacyCError>,
+    unit_label: &str,
+    contracts: &ResourceContracts,
+) -> BTreeMap<String, TypedFunctionAudit> {
     let digest = contracts_digest(contracts);
-    let Ok(outcome) = analyze_prepared_translation_unit(prepared, entry, contracts) else {
+    let Ok(outcome) = outcome else {
         return BTreeMap::new();
     };
     let (summary, inferred_summaries) = match outcome {
         UnrestrictedLegacyResult::Safe(cert) => {
             let inferred: BTreeMap<String, ResourceFunctionContract> = cert
                 .summaries
-                .into_iter()
-                .map(|r| (r.function, r.contract))
+                .iter()
+                .map(|r| (r.function.clone(), r.contract.clone()))
                 .collect();
-            (cert.summary, inferred)
+            (&cert.summary, inferred)
         }
         UnrestrictedLegacyResult::Unsafe(summary) => (summary, BTreeMap::new()),
         UnrestrictedLegacyResult::Unknown {
@@ -848,7 +970,7 @@ fn run_typed_unit_analysis(
         UnrestrictedLegacyResult::Unknown { partial: None, .. } => return BTreeMap::new(),
     };
     let mut out = BTreeMap::new();
-    for (name, fn_summary) in summary.functions {
+    for (name, fn_summary) in &summary.functions {
         let verdict = match fn_summary.status {
             AnalysisStatus::Safe => Verdict::Safe,
             AnalysisStatus::Pending => Verdict::Pending,
@@ -871,9 +993,9 @@ fn run_typed_unit_analysis(
                 reason: r.reason.clone(),
             })
             .collect();
-        let inferred_summary = inferred_summaries.get(&name).cloned();
+        let inferred_summary = inferred_summaries.get(name).cloned();
         out.insert(
-            name,
+            name.clone(),
             TypedFunctionAudit {
                 verdict,
                 diagnostics,
@@ -893,6 +1015,7 @@ fn extract_source_with_identity(
     selected: Option<&BTreeSet<&str>>,
     contracts: &ResourceContracts,
     typed_results: &BTreeMap<String, TypedFunctionAudit>,
+    unit_gate: Option<UnitGateRecord>,
 ) -> Result<ExtractionReceipt, String> {
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     let mut definitions: Vec<String> = function_names(&tokens, &conditionals)
@@ -972,6 +1095,7 @@ fn extract_source_with_identity(
         preprocessing_error: None,
         unit_contracts_digest,
         functions: entries,
+        unit_gate,
     };
     let manifest_id = store.write_manifest(&manifest)?;
     Ok(ExtractionReceipt {
@@ -1090,4 +1214,61 @@ fn is_c_keyword(text: &str) -> bool {
             | "break"
             | "continue"
     )
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    fn audit(verdict: Verdict) -> TypedFunctionAudit {
+        TypedFunctionAudit {
+            verdict,
+            diagnostics: Vec::new(),
+            inferred_summary: Some(ResourceFunctionContract::default()),
+            refutations: Vec::new(),
+            contracts_digest: String::new(),
+        }
+    }
+
+    /// Rule 110: the floor joins, never lowers; an unlisted or untyped
+    /// function is `Unknown`; a demoted function exports no summary.
+    #[test]
+    fn a_gate_floors_every_defined_function() {
+        let typed = BTreeMap::from([
+            ("kept".to_owned(), audit(Verdict::Safe)),
+            ("demoted".to_owned(), audit(Verdict::Safe)),
+            ("worse".to_owned(), audit(Verdict::Unsafe)),
+            ("unlisted".to_owned(), audit(Verdict::Safe)),
+        ]);
+        let gate = UnitGate {
+            unit: None,
+            functions: BTreeMap::from([
+                ("kept".to_owned(), (Verdict::Safe, Vec::new())),
+                (
+                    "demoted".to_owned(),
+                    (
+                        Verdict::Unknown,
+                        vec![(4, "certificate refused".to_owned())],
+                    ),
+                ),
+                ("worse".to_owned(), (Verdict::Unknown, Vec::new())),
+                ("untyped".to_owned(), (Verdict::Safe, Vec::new())),
+            ]),
+        };
+        let definitions = ["kept", "demoted", "worse", "unlisted", "untyped"]
+            .map(str::to_owned)
+            .to_vec();
+        let gated = apply_gate(typed, &gate, &definitions);
+        assert_eq!(gated["kept"].verdict, Verdict::Safe);
+        assert!(gated["kept"].inferred_summary.is_some());
+        assert_eq!(gated["demoted"].verdict, Verdict::Unknown);
+        assert!(gated["demoted"].inferred_summary.is_none());
+        assert_eq!(
+            gated["demoted"].diagnostics,
+            [(4, "certificate refused".to_owned())]
+        );
+        assert_eq!(gated["worse"].verdict, Verdict::Unsafe);
+        assert_eq!(gated["unlisted"].verdict, Verdict::Unknown);
+        assert_eq!(gated["untyped"].verdict, Verdict::Unknown);
+    }
 }

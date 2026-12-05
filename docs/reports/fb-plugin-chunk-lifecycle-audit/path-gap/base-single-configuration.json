@@ -1,0 +1,169 @@
+{
+  "functions": {
+    "both_unpublished": 2,
+    "linker_better": 2,
+    "linker_worse": 8,
+    "same": 248
+  },
+  "rows": [
+    {
+      "comparison": "same",
+      "differing_functions": [
+        {
+          "comparison": "linker_worse",
+          "function": "cio_chunk_lock",
+          "linker": "Unknown",
+          "standard": "Safe"
+        },
+        {
+          "comparison": "linker_worse",
+          "function": "cio_chunk_sync",
+          "linker": "Unknown",
+          "standard": "Pending"
+        },
+        {
+          "comparison": "linker_worse",
+          "function": "cio_chunk_tx_commit",
+          "linker": "Unknown",
+          "standard": "Safe"
+        }
+      ],
+      "function_count": 30,
+      "linker": "Unknown",
+      "linker_reason": null,
+      "standard": "Unknown",
+      "standard_reason": "resource projection unresolved: 27 unsupported operation(s), 11 unresolved alias(es), 0 custody summary conflict(s), 1 call(s) held for a contract pin mismatch",
+      "unit": "chunkio-lifecycle/lib/chunkio/src/cio_chunk.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [],
+      "function_count": 10,
+      "linker": "Unknown",
+      "linker_reason": null,
+      "standard": "Unknown",
+      "standard_reason": "resource projection unresolved: 47 unsupported operation(s), 46 unresolved alias(es), 0 custody summary conflict(s)",
+      "unit": "fb-lifecycle/plugins/in_tail/tail.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [],
+      "function_count": 5,
+      "linker": "Unknown",
+      "linker_reason": null,
+      "standard": "Unknown",
+      "standard_reason": "resource projection unresolved: 42 unsupported operation(s), 14 unresolved alias(es), 0 custody summary conflict(s)",
+      "unit": "fb-lifecycle/src/flb_engine_dispatch.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [],
+      "function_count": 17,
+      "linker": "Unknown",
+      "linker_reason": null,
+      "standard": "Unknown",
+      "standard_reason": "resource projection unresolved: 95 unsupported operation(s), 18 unresolved alias(es), 0 custody summary conflict(s), 1 call(s) held for a contract pin mismatch",
+      "unit": "fb-lifecycle/src/flb_filter.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [],
+      "function_count": 74,
+      "linker": "Unsafe",
+      "linker_reason": null,
+      "standard": "Unsafe",
+      "standard_reason": null,
+      "unit": "fb-lifecycle/src/flb_input.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [
+        {
+          "comparison": "linker_worse",
+          "function": "flb_input_chunk_down",
+          "linker": "Unknown",
+          "standard": "Safe"
+        },
+        {
+          "comparison": "linker_worse",
+          "function": "flb_input_chunk_get_real_size",
+          "linker": "Unknown",
+          "standard": "Safe"
+        },
+        {
+          "comparison": "linker_worse",
+          "function": "flb_input_chunk_set_up",
+          "linker": "Unknown",
+          "standard": "Safe"
+        },
+        {
+          "comparison": "linker_worse",
+          "function": "flb_input_chunk_set_up_down",
+          "linker": "Unknown",
+          "standard": "Safe"
+        },
+        {
+          "comparison": "linker_worse",
+          "function": "get_input_chunk_record_count",
+          "linker": "Unknown",
+          "standard": "Pending"
+        },
+        {
+          "comparison": "both_unpublished",
+          "function": "sb_get_releasable_output_queue_space",
+          "linker": "absent",
+          "standard": "not_projected"
+        },
+        {
+          "comparison": "both_unpublished",
+          "function": "sb_release_output_queue_space",
+          "linker": "absent",
+          "standard": "not_projected"
+        }
+      ],
+      "function_count": 66,
+      "linker": "Unknown",
+      "linker_reason": null,
+      "standard": "Unknown",
+      "standard_reason": "resource projection unresolved: 253 unsupported operation(s), 136 unresolved alias(es), 0 custody summary conflict(s), 5 call(s) held for a contract pin mismatch",
+      "unit": "fb-lifecycle/src/flb_input_chunk.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [
+        {
+          "comparison": "linker_better",
+          "function": "flb_output_task_flush",
+          "linker": "Unknown",
+          "standard": "Unsafe"
+        },
+        {
+          "comparison": "linker_better",
+          "function": "flb_output_task_singleplex_enqueue",
+          "linker": "Unknown",
+          "standard": "Unsafe"
+        }
+      ],
+      "function_count": 39,
+      "linker": "Unsafe",
+      "linker_reason": null,
+      "standard": "Unsafe",
+      "standard_reason": null,
+      "unit": "fb-lifecycle/src/flb_output.c"
+    },
+    {
+      "comparison": "same",
+      "differing_functions": [],
+      "function_count": 19,
+      "linker": "Unknown",
+      "linker_reason": null,
+      "standard": "Unknown",
+      "standard_reason": "resource projection unresolved: 82 unsupported operation(s), 54 unresolved alias(es), 0 custody summary conflict(s)",
+      "unit": "fb-lifecycle/src/flb_task.c"
+    }
+  ],
+  "schema": "fb-plugin-chunk-lifecycle-route-compare/1",
+  "units": {
+    "same": 8
+  }
+}
