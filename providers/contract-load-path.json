@@ -377,6 +377,7 @@
       "dependencies": [],
       "modules": [
         "cfl/atomic.qv",
+        "cfl/cfl_constructors.qv",
         "cfl/hash_state.qv",
         "cfl/intrusive_list.qv",
         "cfl/lifetime/arena_lifetime.qv",
@@ -389,6 +390,7 @@
       ],
       "published": {},
       "resource_view": [
+        "cfl/cfl_constructors.qv",
         "cfl/resource_arena.qv",
         "cfl/resource_list.qv",
         "cfl/resource_object.qv",

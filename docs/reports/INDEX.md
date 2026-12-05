@@ -948,6 +948,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-42-otel-json-log-ext](missing-contracts-42-otel-json-log-ext/README.md) | MISSING-CONTRACTS-42-OTEL-JSON-LOG-EXT |
 
+| [missing-contracts-43-cfl-constructors](missing-contracts-43-cfl-constructors/README.md) | MISSING-CONTRACTS-43-CFL-CONSTRUCTORS |
+
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
