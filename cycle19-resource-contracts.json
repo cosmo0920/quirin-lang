@@ -20,6 +20,7 @@
     "providers/quirin-provider-libc/contracts/libc/unistd.qv",
     "providers/quirin-provider-libc/contracts/libc/dirent.qv",
     "providers/quirin-provider-cfl/contracts/cfl/sds_lifetime.qv",
+    "providers/quirin-provider-cfl/contracts/cfl/cfl_constructors.qv",
     "providers/quirin-provider-cfl/contracts/cfl/resource_arena.qv",
     "providers/quirin-provider-cfl/contracts/cfl/resource_list.qv",
     "providers/quirin-provider-cfl/contracts/cfl/resource_object.qv",
