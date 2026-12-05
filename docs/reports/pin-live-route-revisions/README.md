@@ -416,6 +416,23 @@ re-running this card's pins with `--function` on the merged tree, then
 
 ## Gate
 
-Recorded after the scoped gate run (next commit).
+Every command with the `private/toolchain/env.sh` environment; builds and
+gates under `scripts/gate_slot.py`; logs in the worktree's `private/`
+(`private/gate/`, `private/pins/`, `private/pincheck-{before,after}/`).
+
+| Step | Exit | Counts |
+|---|---|---|
+| `cargo build --release -p qcore-audit --bin quirin-audit` (build slot) | 0 | |
+| `quirin-audit pin --check` (resource, `--bounds`, `--outer`), 11 crates x 3 revisions, before and after | 0/1 as designed (1 = an entry not recorded at that revision); onigmo 2 (not on the load path) | table above |
+| `quirin-audit pin --function ...` (10 runs, 4 crates) | 0 each | 29 + 29 + 35 fluent-bit, 6 ctraces, 2 + 2 + 3 cmetrics, 3 + 3 + 3 chunkio |
+| `providers/contracts.py sync`, then `check` | 0, 0 | no file beyond the four locks changed |
+| `quirin-audit views --check` | 0 | 54 multi-module functions, 58 relations |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | |
+| `build_docs_index.py`, `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | index regenerated; the two generators wrote nothing |
+| `scripts/gate_scope.py --base ddc6364e3` (scoped) | stopped | scoped gate run through fmt/clippy (fmt 0; clippy 0; clippy for qcore-c-gateway, qcore-contract, qcore-verification lib and tests 0); rust-suite and later steps not run, stopped at the integrator's request because the host queue was saturated; covered by the r128 full landing gate |
+
+No Rust code, no `.qv` text, no test fixture and no Lean changed, so no
+Windows-target Clippy and no LLP64 scan.
 
 
