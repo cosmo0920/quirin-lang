@@ -15620,6 +15620,60 @@
    "why": "Found by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE while reading neighbouring HTTP server bodies. `providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_common_downstream.qv` (queue row 19, 5c6d3bc8d) declares `flb_input_downstream_set(stream, ins)` with `resource_borrowed(stream)` and `resource_borrowed(ins)`, but at Fluent Bit 1a9b0d532 (src/flb_input.c:3442-3460) a threaded input links `&stream->base._head` into `&ins->downstreams`: `ins` retains `stream`. Contract specification C04.14 says a retained pointer is never reduced to a plain `resource_borrowed`; the retention is conditional on `flb_input_is_threaded(ins)`, so `resource_retained_by` (unconditional or `when`-guarded on an argument) may not state it either. Re-audit the declaration: withdraw it (fail-closed) or restate it if the vocabulary admits the conditional retention. Not changed by this card (another card's module).",
    "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
    "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
+  },
+  {
+   "id": "LINKER-RUN-MEMBER-FACTS",
+   "title": "The function-linker route reads no rule 12n run member facts",
+   "why": "Rule 110's linker floors by the standard per-unit row but installs no run member facts in its isolated workers, so a member invocation is decided over the unit's own stores only. On the FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection at 046accf6, 8 functions (13 over every configuration) are Safe or Pending on the standard route and Unknown on the linker: cio_chunk_lock, cio_chunk_sync, cio_chunk_tx_commit, flb_input_chunk_down, flb_input_chunk_get_real_size, flb_input_chunk_set_up, flb_input_chunk_set_up_down and get_input_chunk_record_count, each refused as 'the callbacks stored in cio_options.log_cb are not a closed set'. The pre-pass needs every unit's AST (the RAM cost the linker skipped on purpose), and RunMemberFacts is not serialisable. A fix computes the facts once within the linker's memory bound and hands them to the workers; until then the linker stays more conservative.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+  },
+  {
+   "id": "LINKER-SYNC-CENSUS",
+   "title": "The function-linker route computes no 10p/10q census",
+   "why": "Every resource_loop_owner and resource_thread_sync call keeps its per-unit refusal on the --function-linker route, where the standard route may discharge it from sync_prepass facts. A draft that computed the census once per linker run was withdrawn: on the whole 1,412-entry 046accf6 database the standard route spun one core for 2 h with no output after the member pre-pass and was stopped by gate_slot (SYNC-PREPASS-WALL-TIME). Wire it once the census is affordable; RunSyncFacts is three string sets and is easy to hand to the workers.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+  },
+  {
+   "id": "LINKER-LINK-STANDING",
+   "title": "The function-linker route's cross-unit imports ignore link standing",
+   "why": "With a link premise, the linker imports a summary by home only, without rule 40's per-caller link standing (configuration linked, callee type agreement). Rule 110 keeps such a relink at or below the Stage 1 standard row, so it cannot promote, but it also cannot reproduce the standard route's cross-unit promotions. Not measured (the lifecycle selection has no link premise).",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+  },
+  {
+   "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
+   "title": "Plugin cb_init/cb_exit context custody is not modelled (needs a decision)",
+   "why": "No contract states what a plugin's cb_init stores into ins->context (flb_input/output/filter/custom_set_context) or what cb_exit may release; plugin_ctx_slist_upstream.qv omits the set_context transfer deliberately, and flb_input_instance_init's cb_init dispatch is named only in a comment. Census rows P3 and P7 (census.md). Modelling it needs a user decision on what cb_exit may do to a context the caller still holds (the instance list, flb_*_instance_exit/destroy) before any declaration is written.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-FILTER-PROCESSOR-CUSTOM-LIFECYCLE",
+   "title": "Filter, processor and custom plugin lifecycles have no contract at any step",
+   "why": "flb_filter_new/set_property/init_all/flb_filter_do/instance_exit/instance_destroy, flb_processor_create/init/run/instance_exit/destroy and flb_custom_new/set_property/init_all/instance_exit/instance_destroy carry no custody declaration (only bounds-view entries for some), and flb_filter.c, flb_processor.c and flb_custom.c are in no live selection. Census rows P1-P8.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-CHUNK-APPEND-TASK-DISPATCH-CONTRACTS",
+   "title": "Chunk append, task create and dispatch are undeclared",
+   "why": "flb_input_chunk_append_raw, flb_input_chunk_write, cio_chunk_write (append), flb_task_create, task_alloc (task create), flb_engine_dispatch, tasks_start, flb_engine_dispatch_retry and, at 1a9b0d532, flb_task_route_{get,defer,resume,cancel_deferred,queue,complete,unqueue} carry no custody contract; the same holds for flb_routes_mask_set_bit, flb_router_match/connect, flb_task_retry_create/reschedule/get and flb_input_chunk_set_up/set_up_down. Census rows C2-C6 and C8.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-STORAGE-LIFECYCLE-CONTRACTS",
+   "title": "flb_storage lifecycle and the backlog plugin's cb_init/cb_exit are undeclared",
+   "why": "flb_storage_create/destroy/input_create/input_destroy (src/flb_storage.c) and cb_sb_init/cb_sb_exit (plugins/in_storage_backlog/sb.c) have no contract; storage_backlog.qv declares only the sb_* helpers as checked specifications. Census row C9.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT",
+   "title": "flb_output_thread_pool_flush's declaration keeps a 1a9b0d532 identity across a signature change",
+   "why": "task_users.qv declares flb_output_thread_pool_flush(task, out_ins, config) borrowed x3, and the provider lock carries a 1a9b0d532 identity for it, but at 1a9b0d532 the function takes one struct flb_output_dispatch * (flb_output_thread.c:669). The module header says the declared-ABI check withdraws a mismatched declaration; confirm it does at 1a9b0d532 and re-pin or re-declare (provider locks were out of this card's scope while PIN-LIVE-ROUTE-REVISIONS ran).",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "CHUNK-LIFECYCLE-COMPOSITION-ON-ROUTES",
+   "title": "The nine-leg chunk lifecycle composition runs on no audit route",
+   "why": "pinned_lifecycle.rs, qcore_verification::chunk_lifecycle_coverage and qcore_core::chunk_lifecycle (W42/W43: 0 Safe / 96 Unknown, nine legs outstanding per row) are invoked only from compiler/tests/chunk_lifecycle_coverage.rs and compiler/tests/unit/pinned_lifecycle.rs over vendored 66910c10 units; neither the current, function-linker nor pinned route computes or publishes a lifecycle leg. Related: CHUNK-LIFECYCLE-COMPOSITION-FIXTURE-BOUND.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
