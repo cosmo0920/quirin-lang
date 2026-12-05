@@ -192,14 +192,37 @@ Every command ran through `private/toolchain/env.sh`, and builds ran under
 
 | Step | Exit | Counts |
 |---|---|---|
-| `scripts/gate_scope.py --base 10716d0c9` (scoped; tree of `0eee0e386`) | GATE_EXIT | GATE_COUNTS |
+| `scripts/gate_scope.py --base 10716d0c9` (scoped; head `0eee0e386` plus the uncommitted queue row; the records commit `02998aa66` landed while it ran) | 1 | 17 steps. **Passed:** fmt and Clippy (root) 0; probes 0; provider packages built and verified; provider workspace tests 190 passed, 0 failed, 1 ignored (7,958 s); provider fmt and Clippy 0. **Failed:** rust-suite (279 units, 3,538 passed, **2 failed**, 10 ignored, 856 s) and Python (861 tests, **1 error**) |
+| Rerun of the two failed rust-suite units with the gate's link config (`cargo test $(test_link_config) -p qcore-audit --test cycle19_current_command --test rule_switch_entry_points`, rust-suite slot) | 0 | 1 + 4 passed, 0 failed |
+| Rerun of the Python suite (`python3 -m unittest discover -s scripts/tests`) | 0 | 861 tests OK |
 | `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-cfl --locked --offline` | 0 | 2 passed (doc-tests 0) |
-| `providers/contracts.py sync` / `check` (after the pin) | 0 / CHECK_EXIT | |
+| `providers/contracts.py sync` / `check` (after the pin) | 0 / 0 | |
 | `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` | 1 / 1 / 1 | this card's 4 in force at each; 0 not in force, 0 stale crate-wide |
-| `scripts/apply_amendments.py integration-amendments.json --check` | AMEND_EXIT | |
-| `scripts/check_report_hygiene.py` | HYG_EXIT | |
-| `scripts/build_docs_index.py` | IDX_EXIT | |
-| `gen_rule_docs.py`, `gen_lean_roots.py` | GEN_EXIT | |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | 10 index files written |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+**What the three gate failures were.** All three come from this card's own
+concurrent jobs or from host timing, not from the contract change:
+
+- `rule_switch_entry_points::every_unrecorded_builtin_refuses_a_switch_list_and_a_recording_one_starts`
+  failed because `target/debug/quirin-audit` could not load
+  `libqcore_audit-….so` (exit 127). The binary was rebuilt under the suite
+  while it ran: the card started `providers/contracts.py check` and the
+  crate test during the gate's rust-suite step, and `contracts.py check`
+  builds root-workspace executables in the same `target/`.
+- `cycle19_current_command::current_cycle19_route_accepts_a_new_revision_and_replaces_old_checked_sidecars`
+  failed its comparison of the sequential and four-thread reports. Its two
+  `quirin-audit` runs straddled the same rebuild.
+- The Python error was in
+  `test_gate_slot_queue.Stale.test_a_restarted_waiter_goes_to_the_back_and_the_counter_survives`,
+  a timing test of the shared slot queue. Rerun alone it passed (40 tests);
+  the full Python suite rerun then passed.
+
+Both rust units and the whole Python suite pass on the same tree when
+rerun with nothing else from this card running. The rest of the scoped gate
+(including the 7,958 s provider workspace test) was not rerun.
 
 The only Rust change is the `src/lib.rs` `CONTRACTS` entry, so the card
 needed no Windows-target Clippy. No test fixture changed, so no LLP64 scan
