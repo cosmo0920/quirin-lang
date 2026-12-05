@@ -4082,6 +4082,97 @@
       "premises": {},
       "sha256": "466bc827d597eace1f474268202e2965cb7867522b03057739798d977efc5363"
     },
+    "fluent_bit/plugin_instance_throttle.qv": {
+      "clause_count": 39,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 10,
+          "name": "flb_filter_instance_destroy",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_custom_instance_destroy",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_input_name_exists",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_processor_instance_get_property",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_output_throttle_admit",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_output_throttle_snapshot",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_output_throttle_metrics_update",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "519f63d813c678c76d8a0ffb7b9f8c1370f4e49720103de0e77489f19513616e"
+    },
     "fluent_bit/ra_decoder_regex.qv": {
       "clause_count": 59,
       "declaration_count": 15,
@@ -5836,6 +5927,7 @@
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
+    "fluent_bit/plugin_instance_throttle.qv",
     "fluent_bit/ra_decoder_regex.qv",
     "fluent_bit/resource_busy_state.qv",
     "fluent_bit/resource_memory.qv",

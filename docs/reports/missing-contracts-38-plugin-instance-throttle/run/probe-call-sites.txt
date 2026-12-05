@@ -1,0 +1,93 @@
+flb_input_collector_start 8/6
+src/flb_input_thread.c:837:        ret = flb_input_collector_start(coll->id, ins);
+src/stream_processor/flb_sp_stream.c:135:    flb_input_collector_start(0, in);
+src/flb_input.c:2984:        ret = flb_input_collector_start(coll->id, ins);
+plugins/in_docker_events/docker_events.c:121:    ret = flb_input_collector_start(ctx->coll_id, ins);
+plugins/in_docker_events/docker_events.c:194:    ret = flb_input_collector_start(ctx->retry_coll_id, ins);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:2647:        flb_input_collector_start(ctx->initial_fd, ins);
+plugins/in_systemd/systemd.c:543:        flb_input_collector_start(ctx->coll_fd_journal, ins);
+plugins/in_systemd/systemd.c:557:        flb_input_collector_start(ctx->coll_fd_pending, ins);
+flb_filter_instance_destroy 7/5
+src/flb_help.c:688:        flb_filter_instance_destroy(f);
+src/flb_processor.c:933:            flb_filter_instance_destroy(f_ins);
+src/flb_processor.c:1357:        flb_filter_instance_destroy(pu->ctx);
+src/flb_config.c:1537:            flb_filter_instance_destroy(ins);
+src/fluent-bit.c:586:        flb_filter_instance_destroy(f);
+src/flb_filter.c:443:        flb_filter_instance_destroy(ins);
+src/flb_filter.c:726:            flb_filter_instance_destroy(ins);
+flb_output_throttle_snapshot 7/3
+src/flb_output.c:69:        flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+src/flb_output.c:204:    flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+src/flb_output.c:272:        flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+src/flb_output.c:308:    flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+src/flb_engine.c:810:            flb_output_throttle_snapshot(&ins->throttle,
+plugins/out_s3/s3_uploader.c:537:        flb_output_throttle_snapshot(&ctx->uploader_gate, &snapshot);
+plugins/out_s3/s3_uploader.c:548:        flb_output_throttle_snapshot(&ctx->uploader_gate, &snapshot);
+flb_output_throttle_admit 7/5
+src/flb_engine_dispatch.c:109:    if (flb_output_throttle_admit(&ins->throttle,
+src/flb_output.c:123:    if (flb_output_throttle_admit(&ins->throttle,
+src/flb_output.c:635:    if (flb_output_throttle_admit(&queued_task->out_instance->throttle,
+src/flb_output.c:841:    if (flb_output_throttle_admit(&out_ins->throttle,
+src/flb_engine.c:1763:                if (flb_output_throttle_admit(&dispatch->out->throttle,
+src/flb_output_thread.c:323:    if (flb_output_throttle_admit(&dispatch->out->throttle,
+plugins/out_s3/s3_uploader.c:489:           flb_output_throttle_admit(&ctx->uploader_gate, flb_output_throttle_now_ms(),
+flb_custom_instance_destroy 6/4
+src/flb_help.c:661:        flb_custom_instance_destroy(c);
+src/flb_config.c:1531:            flb_custom_instance_destroy(ins);
+src/fluent-bit.c:556:        flb_custom_instance_destroy(c);
+src/flb_custom.c:153:        flb_custom_instance_destroy(ins);
+src/flb_custom.c:326:            flb_custom_instance_destroy(ins);
+src/flb_custom.c:335:                flb_custom_instance_destroy(ins);
+flb_output_throttle_metrics_update 6/3
+src/flb_engine_dispatch.c:354:                        flb_output_throttle_metrics_update(
+src/flb_output.c:121:    flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+src/flb_output.c:267:        flb_output_throttle_metrics_update(ins, now_ms);
+src/flb_output.c:972:    flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+src/flb_engine.c:657:        flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+src/flb_engine.c:666:    flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+flb_input_chunk_append_raw 6/5
+src/flb_input_profiles.c:71:    ret = flb_input_chunk_append_raw(ins, FLB_INPUT_PROFILES, 0,
+src/flb_input_blob.c:208:    ret = flb_input_chunk_append_raw(ins, FLB_INPUT_BLOBS, 0,
+src/flb_input_log.c:1485:            ret = flb_input_chunk_append_raw(ins,
+src/flb_input_log.c:1593:        ret = flb_input_chunk_append_raw(ins, FLB_INPUT_LOGS, records,
+src/flb_input_trace.c:101:    ret = flb_input_chunk_append_raw(ins, FLB_INPUT_TRACES, 0,
+src/flb_input_metric.c:122:    ret = flb_input_chunk_append_raw(ins, FLB_INPUT_METRICS, records,
+flb_input_name_exists 5/4
+src/stream_processor/flb_sp_stream.c:44:    ret = flb_input_name_exists(name, sp->config);
+plugins/filter_multiline/ml.c:111:    ret = flb_input_name_exists(ctx->emitter_name, ctx->config);
+plugins/filter_rewrite_tag/rewrite_tag.c:46:    ret = flb_input_name_exists(ctx->emitter_name, ctx->config);
+plugins/filter_rewrite_tag/rewrite_tag.c:269:            flb_input_name_exists(tmp, config) == FLB_TRUE) {
+plugins/filter_log_to_metrics/log_to_metrics.c:869:    ret = flb_input_name_exists(emitter_alias, config);
+flb_input_instance_init 5/5
+src/stream_processor/flb_sp_stream.c:122:    ret = flb_input_instance_init(in, sp->config);
+src/flb_input.c:2150:        ret = flb_input_instance_init(ins, config);
+plugins/filter_multiline/ml.c:149:    ret = flb_input_instance_init(ins, ctx->config);
+plugins/filter_rewrite_tag/rewrite_tag.c:80:    ret = flb_input_instance_init(ins, ctx->config);
+plugins/filter_log_to_metrics/log_to_metrics.c:918:    ret = flb_input_instance_init(input_ins, config);
+flb_processor_instance_get_property 5/1
+plugins/processor_metrics_selector/selector.c:80:    context = flb_processor_instance_get_property("context", p_ins);
+plugins/processor_metrics_selector/selector.c:97:        action = flb_processor_instance_get_property("action", p_ins);
+plugins/processor_metrics_selector/selector.c:114:        metric_name = flb_processor_instance_get_property("metric_name
+plugins/processor_metrics_selector/selector.c:122:        op_type = flb_processor_instance_get_property("operation_type"
+plugins/processor_metrics_selector/selector.c:151:        label = flb_processor_instance_get_property("label", p_ins);
+== definitions, macros, static inlines
+src/flb_input.c:2452:int flb_input_collector_start(int coll_id, struct flb_input_instance *in)
+include/fluent-bit/flb_input.h:872:int flb_input_collector_start(int coll_id, struct flb_input_instance *ins);
+src/flb_filter.c:737:void flb_filter_instance_destroy(struct flb_filter_instance *ins)
+include/fluent-bit/flb_filter.h:155:void flb_filter_instance_destroy(struct flb_filter_instance *ins);
+src/flb_output_throttle.c:221:void flb_output_throttle_snapshot(struct flb_output_throttle *throttle,
+include/fluent-bit/flb_output_throttle.h:68:void flb_output_throttle_snapshot(struct flb_output_throttle *throttle,
+src/flb_output_throttle.c:97:int flb_output_throttle_admit(struct flb_output_throttle *throttle,
+include/fluent-bit/flb_output_throttle.h:60:int flb_output_throttle_admit(struct flb_output_throttle *throttle,
+src/flb_custom.c:344:void flb_custom_instance_destroy(struct flb_custom_instance *ins)
+include/fluent-bit/flb_custom.h:112:void flb_custom_instance_destroy(struct flb_custom_instance *ins);
+src/flb_output.c:294:void flb_output_throttle_metrics_update(struct flb_output_instance *ins,
+include/fluent-bit/flb_output.h:1363:void flb_output_throttle_metrics_update(struct flb_output_instance *ins,
+src/flb_input_chunk.c:3723:int flb_input_chunk_append_raw(struct flb_input_instance *in,
+include/fluent-bit/flb_input_chunk.h:122:int flb_input_chunk_append_raw(struct flb_input_instance *in,
+src/flb_input.c:792:int flb_input_name_exists(const char *name, struct flb_config *config)
+include/fluent-bit/flb_input.h:935:int flb_input_name_exists(const char *name, struct flb_config *config);
+src/flb_input.c:1609:int flb_input_instance_init(struct flb_input_instance *ins,
+include/fluent-bit/flb_input.h:902:int flb_input_instance_init(struct flb_input_instance *ins,
+src/flb_processor.c:3235:const char *flb_processor_instance_get_property(
+include/fluent-bit/flb_processor.h:383:const char *flb_processor_instance_get_property(

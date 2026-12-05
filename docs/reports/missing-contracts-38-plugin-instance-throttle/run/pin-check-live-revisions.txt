@@ -1,0 +1,27 @@
+== quirin-audit pin --check at 66910c10: exit 1
+pin: quirin-provider-fluent-bit at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 82 recorded, 242 in force through another revision, 51 not in force, 0 stale (<worktree>/providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_custom_instance_destroy: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_filter_instance_destroy: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  = flb_input_name_exists: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  x flb_output_throttle_admit: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output_throttle.h, src/flb_output_throttle.c)
+  x flb_output_throttle_metrics_update: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output.h, src/flb_output.c)
+  x flb_output_throttle_snapshot: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output_throttle.h, src/flb_output_throttle.c)
+  = flb_processor_instance_get_property: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+== quirin-audit pin --check at 046accf6: exit 1
+pin: quirin-provider-fluent-bit at git 046accf6aded7906f66a1baf0202da349e521736: 147 recorded, 184 in force through another revision, 44 not in force, 0 stale (<worktree>/providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_custom_instance_destroy: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 046accf6aded7906f66a1baf0202da349e521736 not recorded
+  = flb_filter_instance_destroy: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 046accf6aded7906f66a1baf0202da349e521736 not recorded
+  = flb_input_name_exists: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 046accf6aded7906f66a1baf0202da349e521736 not recorded
+  x flb_output_throttle_admit: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output_throttle.h, src/flb_output_throttle.c)
+  x flb_output_throttle_metrics_update: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output.h, src/flb_output.c)
+  x flb_output_throttle_snapshot: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output_throttle.h, src/flb_output_throttle.c)
+  = flb_processor_instance_get_property: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 046accf6aded7906f66a1baf0202da349e521736 not recorded
+== quirin-audit pin --check at 6d12f29c: exit 1
+pin: quirin-provider-fluent-bit at git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e: 0 recorded, 331 in force through another revision, 44 not in force, 0 stale (<worktree>/providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_custom_instance_destroy: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e not recorded
+  = flb_filter_instance_destroy: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e not recorded
+  = flb_input_name_exists: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e not recorded
+  x flb_output_throttle_admit: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output_throttle.h, src/flb_output_throttle.c)
+  x flb_output_throttle_metrics_update: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output.h, src/flb_output.c)
+  x flb_output_throttle_snapshot: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in include/fluent-bit/flb_output_throttle.h, src/flb_output_throttle.c)
+  = flb_processor_instance_get_property: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e not recorded
