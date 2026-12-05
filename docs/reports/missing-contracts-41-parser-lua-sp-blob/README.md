@@ -147,4 +147,31 @@ Every command through `private/toolchain/env.sh`, builds and tests under
 `scripts/gate_slot.py`; logs under the worktree's `private/mc41/` and
 `private/gate/`.
 
-GATE_TABLE
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 99e33064a` (scoped; run on `fa3a269fa`) | 0 | 17 steps passed: fmt, clippy, `rust-suite` (279 units, 3,536 passed, 0 failed, 10 ignored), both reevaluation probes, Python (861 tests), provider package build/verify, provider workspace tests (190 passed, 1 ignored), provider fmt and clippy |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 + 0 passed |
+| `providers/contracts.py sync` (after the pin) / `check` (after the pin and again after the gate) | 0 / 0 / 0 | |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | |
+| `build_docs_index.py`, `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | the index regenerated; the two generators changed no file |
+
+No Rust code changed (the `src/lib.rs` `CONTRACTS` entries aside), so no
+Windows-target Clippy; no test fixture changed, so no LLP64 scan. No Lean
+change.
+
+## Pins at the live routes' revisions
+
+USER DECISION 2026-12-05 ("Pin at audited revisions"). `quirin-audit pin
+--source-root <tree> --check --crate quirin-provider-fluent-bit` (read only;
+logs `private/mc41/pin-check-*.log`) at each live route's revision:
+
+| Revision (route) | Crate summary (exit 1: other modules' declarations not in force) | This card's ten |
+|---|---|---|
+| `66910c10` (corpus / twelve-home) | 82 recorded, 248 in force through another revision, 48 not in force, 0 stale | 10 of 10 in force through the `1a9b0d532` identity |
+| `046accf6` (system) | 147 recorded, 190 in force through another revision, 41 not in force, 0 stale | 10 of 10 in force through the `1a9b0d532` identity |
+| `6d12f29c` (slice) | 0 recorded, 337 in force through another revision, 41 not in force, 0 stale | 10 of 10 in force through the `1a9b0d532` identity |
+
+Every declaration's audited sites match the reviewed `1a9b0d532` identity at
+all three revisions, so no `--function` pin was needed, no revision-specific
+omission arises and `contracts.lock` is unchanged by this step.
