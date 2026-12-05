@@ -1,0 +1,109 @@
+cfl_array_resizable 9/8
+src/config_format/flb_config_format.c:421:    cfl_array_resizable(arr, 1);
+src/config_format/flb_cf_yaml.c:803:        cfl_array_resizable(arr, CFL_TRUE);
+src/config_format/flb_cf_yaml.c:3067:    cfl_array_resizable(parent->values, CFL_TRUE);
+plugins/processor_fts/fts_values.c:1345:    cfl_array_resizable(v->data.as_array, CFL_TRUE);
+plugins/processor_fts/fts_metrics.c:293:    cfl_array_resizable(output_resources->data.as_array, CFL_TRUE);
+plugins/processor_fts/fts_telemetry.c:78:    cfl_array_resizable(array, CFL_TRUE);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1790:        if (cfl_array_resizable(list, FLB_TRUE) != 0) {
+plugins/in_prometheus_textfile/prometheus_textfile.c:162:        if (cfl_array_resizable(list, FLB_TRUE) != 0) {
+plugins/in_systemd/systemd.c:213:            if (cfl_array_resizable(array, CFL_TRUE) == -1) {
+cfl_variant_create_from_null 9/6
+src/config_format/flb_cf_yaml.c:2925:        return cfl_variant_create_from_null();
+src/opentelemetry/flb_opentelemetry_utils.c:949:            return cfl_variant_create_from_null();
+src/opentelemetry/flb_opentelemetry_utils.c:1211:        return cfl_variant_create_from_null();
+plugins/processor_fts/fts_values.c:1875:        return cfl_variant_create_from_null();
+plugins/processor_fts/fts_values.c:2133:    null_owner->owned = cfl_variant_create_from_null();
+plugins/processor_fts/fts_proto.c:226:        return cfl_variant_create_from_null();
+plugins/processor_fts/fts_proto.c:286:        return cfl_variant_create_from_null();
+plugins/processor_journald_otel/journald_otel.c:188:        return cfl_variant_create_from_null();
+plugins/processor_sampling/sampling_tail.c:186:        var = cfl_variant_create_from_null();
+cfl_sds_alloc 8/6
+src/flb_http_client.c:3157:                                cfl_sds_alloc(encoded_value),
+src/flb_http_client_http2.c:538:    session_settings[1].value = cfl_sds_alloc(session->parent->parent->temporary_buffer);
+src/http_server/flb_http_server_http2.c:940:            capacity = cfl_sds_alloc(stream->request.body);
+src/flb_http_common.c:495:                capacity = cfl_sds_alloc(inflated);
+plugins/processor_labels/labels.c:216:    if (cfl_sds_alloc(*output_buffer) <= (input_length * 2)) {
+plugins/processor_labels/labels.c:219:                                  cfl_sds_alloc(*output_buffer));
+plugins/processor_content_modifier/cm_utils.c:37:    if (cfl_sds_alloc(*output_buffer) <= (input_length * 2)) {
+plugins/processor_content_modifier/cm_utils.c:40:                                  cfl_sds_alloc(*output_buffer));
+cfl_variant_create_from_bytes_in 7/5
+src/flb_mp.c:2107:        return cfl_variant_create_from_bytes_in(arena, (char *) object->via.bin.ptr,
+src/opentelemetry/flb_opentelemetry_logs_proto.c:997:    return cfl_variant_create_from_bytes_in(builder->arena,
+src/opentelemetry/flb_opentelemetry_logs_json.c:676:            *out_variant = cfl_variant_create_from_bytes_in(builder->arena, (char *) byt
+src/opentelemetry/flb_opentelemetry_logs_json.c:1034:                    cfl_variant_create_from_bytes_in(builder->arena,
+src/opentelemetry/flb_opentelemetry_logs_json.c:1045:                    cfl_variant_create_from_bytes_in(builder->arena,
+plugins/processor_fts/fts_values.c:219:            return cfl_variant_create_from_bytes_in(arena, v->data.as_bytes,
+plugins/processor_content_modifier/cm_logs.c:281:            arena_converted = cfl_variant_create_from_bytes_in(
+cfl_kvlist_create_in 7/4
+src/flb_mp.c:2130:        map = cfl_kvlist_create_in(arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1071:    return cfl_kvlist_create_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1082:    return cfl_kvlist_create_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_json.c:240:    return cfl_kvlist_create_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_json.c:793:        kvlist = cfl_kvlist_create_in(builder->arena);
+plugins/processor_fts/fts_values.c:262:        map = cfl_kvlist_create_in(arena);
+plugins/processor_fts/fts_values.c:1263:        map = cfl_kvlist_create_in(container_arena(v));
+cfl_object_create 7/6
+src/flb_mp.c:2173:    result = cfl_object_create();
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1224:    object = cfl_object_create();
+src/opentelemetry/flb_opentelemetry_logs_json.c:286:    object = cfl_object_create();
+plugins/processor_fts/fts_logs.c:937:    obj = cfl_object_create();
+plugins/processor_journald_otel/journald_otel.c:253:    object = cfl_object_create();
+plugins/processor_opentelemetry_envelope/otel_envelope.c:86:    cobj_meta = cfl_object_create();
+plugins/processor_opentelemetry_envelope/otel_envelope.c:95:    cobj_record = cfl_object_create();
+cfl_variant_create_from_null_in 6/5
+src/flb_mp.c:2093:        return cfl_variant_create_from_null_in(arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1159:        return cfl_variant_create_from_null_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1206:        return cfl_variant_create_from_null_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_json.c:232:    return cfl_variant_create_from_null_in(builder->arena);
+plugins/processor_fts/fts_values.c:203:        return cfl_variant_create_from_null_in(arena);
+plugins/processor_content_modifier/cm_logs.c:302:            arena_converted = cfl_variant_create_from_null_in(kvlist->arena);
+cfl_variant_create_from_bool_in 6/5
+src/flb_mp.c:2095:        return cfl_variant_create_from_bool_in(arena, object->via.boolean);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1170:        return cfl_variant_create_from_bool_in(builder->arena, value->bool_value);
+src/opentelemetry/flb_opentelemetry_logs_json.c:224:    return cfl_variant_create_from_bool_in(builder->arena, value);
+plugins/processor_fts/fts_values.c:205:        return cfl_variant_create_from_bool_in(arena, v->data.as_bool);
+plugins/processor_fts/fts_values.c:965:        v = cfl_variant_create_from_bool_in(arena, lua_toboolean(l, index));
+plugins/processor_content_modifier/cm_logs.c:286:            arena_converted = cfl_variant_create_from_bool_in(
+cfl_variant_create_from_double_in 6/5
+src/flb_mp.c:2102:        return cfl_variant_create_from_double_in(arena, object->via.f64);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1179:        return cfl_variant_create_from_double_in(builder->arena, value->double_value);
+src/opentelemetry/flb_opentelemetry_logs_json.c:216:    return cfl_variant_create_from_double_in(builder->arena, value);
+plugins/processor_fts/fts_values.c:211:        return cfl_variant_create_from_double_in(arena, v->data.as_double);
+plugins/processor_fts/fts_values.c:976:        v = cfl_variant_create_from_double_in(arena, number);
+plugins/processor_content_modifier/cm_logs.c:298:            arena_converted = cfl_variant_create_from_double_in(
+cfl_array_create_in 6/4
+src/flb_mp.c:2110:        array = cfl_array_create_in(arena, object->via.array.size);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1125:    entries = cfl_array_create_in(builder->arena, array->n_values);
+src/opentelemetry/flb_opentelemetry_logs_json.c:510:    result = cfl_array_create_in(builder->arena, flb_json_node_arr_size(array));
+src/opentelemetry/flb_opentelemetry_logs_json.c:689:        array = cfl_array_create_in(builder->arena, 0);
+src/opentelemetry/flb_opentelemetry_logs_json.c:816:        array = cfl_array_create_in(builder->arena, flb_json_node_arr_size(value));
+plugins/processor_fts/fts_values.c:242:        array = cfl_array_create_in(arena, v->data.as_array->entry_count);
+== arena argument spelled NULL (or 0) at the call
+cfl_variant_create_from_bytes_in 0
+cfl_kvlist_create_in 0
+cfl_variant_create_from_null_in 0
+cfl_variant_create_from_bool_in 0
+cfl_variant_create_from_double_in 0
+cfl_array_create_in 0
+== definitions, macros, static inlines
+lib/cfl/src/cfl_array.c:122:int cfl_array_resizable(struct cfl_array *array, int v)
+lib/cfl/include/cfl/cfl_array.h:93:int cfl_array_resizable(struct cfl_array *array, int v);
+lib/cfl/src/cfl_variant.c:342:struct cfl_variant *cfl_variant_create_from_null()
+lib/cfl/include/cfl/cfl_variant.h:87:struct cfl_variant *cfl_variant_create_from_null();
+lib/cfl/src/cfl_sds.c:133:size_t cfl_sds_alloc(cfl_sds_t s)
+lib/cfl/include/cfl/cfl_sds.h:48:size_t cfl_sds_alloc(cfl_sds_t s);
+lib/cfl/src/cfl_variant.c:484:struct cfl_variant *cfl_variant_create_from_bytes_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:98:struct cfl_variant *cfl_variant_create_from_bytes_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_kvlist.c:94:struct cfl_kvlist *cfl_kvlist_create_in(struct cfl_arena *arena)
+lib/cfl/include/cfl/cfl_kvlist.h:55:struct cfl_kvlist *cfl_kvlist_create_in(struct cfl_arena *arena);
+lib/cfl/src/cfl_object.c:32:struct cfl_object *cfl_object_create()
+lib/cfl/include/cfl/cfl_object.h:41:struct cfl_object *cfl_object_create();
+lib/cfl/src/cfl_variant.c:549:struct cfl_variant *cfl_variant_create_from_null_in(struct cfl_arena *arena)
+lib/cfl/include/cfl/cfl_variant.h:109:struct cfl_variant *cfl_variant_create_from_null_in(struct cfl_arena *arena);
+lib/cfl/src/cfl_variant.c:497:struct cfl_variant *cfl_variant_create_from_bool_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:101:struct cfl_variant *cfl_variant_create_from_bool_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:536:struct cfl_variant *cfl_variant_create_from_double_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:107:struct cfl_variant *cfl_variant_create_from_double_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_array.c:34:struct cfl_array *cfl_array_create_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_array.h:44:struct cfl_array *cfl_array_create_in(struct cfl_arena *arena,
