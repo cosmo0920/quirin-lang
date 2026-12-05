@@ -36,6 +36,10 @@ pub const PUBLISHED: &[&str] = &[];
 /// is the name `contract/corpus.json` resolves (for example `fluent_bit/hash_table_publication.qv`).
 pub const CONTRACTS: &[(&str, &str)] = &[
     (
+        "fluent_bit/aws/aws_client_sigv4.qv",
+        include_str!("../contracts/fluent_bit/aws/aws_client_sigv4.qv"),
+    ),
+    (
         "fluent_bit/busy_state.qv",
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
@@ -54,6 +58,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/event_decoder_metrics_env.qv",
         include_str!("../contracts/fluent_bit/event_decoder_metrics_env.qv"),
+    ),
+    (
+        "fluent_bit/file_net_socket.qv",
+        include_str!("../contracts/fluent_bit/file_net_socket.qv"),
     ),
     (
         "fluent_bit/fstore_storage.qv",
@@ -152,6 +160,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/log_event_encoder.qv"),
     ),
     (
+        "fluent_bit/log_event_groups.qv",
+        include_str!("../contracts/fluent_bit/log_event_groups.qv"),
+    ),
+    (
         "fluent_bit/logging.qv",
         include_str!("../contracts/fluent_bit/logging.qv"),
     ),
@@ -176,8 +188,16 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/mp_cobj_json_time.qv"),
     ),
     (
+        "fluent_bit/mp_cobj_pack_ext.qv",
+        include_str!("../contracts/fluent_bit/mp_cobj_pack_ext.qv"),
+    ),
+    (
         "fluent_bit/mp_pack_aws_sqldb.qv",
         include_str!("../contracts/fluent_bit/mp_pack_aws_sqldb.qv"),
+    ),
+    (
+        "fluent_bit/multiline/multiline_lifecycle.qv",
+        include_str!("../contracts/fluent_bit/multiline/multiline_lifecycle.qv"),
     ),
     (
         "fluent_bit/null_deref.qv",

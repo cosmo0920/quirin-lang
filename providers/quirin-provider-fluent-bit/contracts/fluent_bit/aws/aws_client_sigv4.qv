@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit AWS client teardown, service endpoint construction, JSON/XML API
+// error helpers, aggregation-buffer reset and IMDS context teardown (all
+// defined under `src/aws/`) — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_aws_client_destroy` (`src/aws/flb_aws_util.c:323-339`): leading
+//   guard `if (aws_client)`; inside it destroys the members the client owns
+//   when set (`upstream` by `flb_upstream_destroy`, `extra_user_agent` by
+//   `flb_sds_destroy`, and under `FLB_HAVE_HTTP_CLIENT_DEBUG` `http_cb_ctx` by
+//   `flb_callback_destroy`, `src/flb_callback.c:118-134`, which frees its
+//   table and entries and calls no callback) and then calls
+//   `flb_free(aws_client)` unconditionally. The member tests decide only which
+//   members are freed, never whether the client is: `aws_client` is released,
+//   nullable.
+// - `flb_aws_endpoint` (`src/aws/flb_aws_util.c:105-147`): returns `NULL` when
+//   `service` or `region` is `NULL` (`:113-115`); otherwise a fresh
+//   `flb_calloc` buffer (`:132`), freed by `flb_free` and replaced by `NULL`
+//   when `snprintf` fails (`:139-143`), returned unstored on success. An owned
+//   `char *` released by `flb_free` (`resource_memory.qv`), or `NULL`. Both
+//   arguments are only read (`strncmp`, `strlen`, `snprintf`).
+// - `flb_aws_error` (`src/aws/flb_aws_util.c:736-739`): returns
+//   `flb_json_get_val(response, response_len, "__type")` (`:742-810`), whose
+//   token array is a local `flb_calloc` freed on every path (`:768`, `:799`,
+//   `:808`) and whose result is a fresh `flb_sds_create_len` copy (`:796`) or
+//   `NULL`. An owned `flb_sds_t` released by `flb_sds_destroy`
+//   (`resource_memory.qv`), or `NULL`; `response` is only read.
+// - `flb_aws_aggregation_reset` (`src/aws/flb_aws_aggregation.c:102-107`):
+//   guard `if (buf)`, sets `buf->agg_buf_offset = 0`; borrows `buf`.
+// - `flb_aws_print_xml_error` (`src/aws/flb_aws_util.c:602-626`): reads two
+//   tags through `flb_aws_xml_get_val` (`:639-671`, a fresh
+//   `flb_sds_create_len` copy or `NULL`), logs through `flb_plg_error` (reads
+//   `ins`), and destroys each copy it obtained (`:622`, `:625`); borrows every
+//   argument.
+// - `flb_aws_print_error` (`src/aws/flb_aws_util.c:677-702`): the same shape
+//   over `flb_json_get_val` (`__type`, `message`), logging through
+//   `flb_plg_warn` / `flb_plg_error` and destroying each copy (`:698`,
+//   `:701`); borrows every argument.
+// - `flb_aws_imds_destroy` (`src/aws/flb_aws_imds.c:101-108`): no null guard;
+//   dereferences `ctx->imds_v2_token` unconditionally, destroys it when set,
+//   then calls `flb_free(ctx)`. `ctx->ec2_imds_client` is not destroyed (the
+//   caller keeps it). `ctx` is released, nonnull.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_aws_client_destroy`: anything about the client's members beyond the
+//   frees cited above (`upstream` was stored by the caller and is destroyed
+//   with the client; borrowed members such as `provider`, `region`, `proxy`
+//   and `host` are not freed). That a second destroy is harmless: it is not.
+// - `flb_aws_imds_destroy`: that `ctx` may be `NULL` (it may not), or that the
+//   IMDS client outlives the context.
+// - `flb_aws_endpoint`: the result's content or length.
+// - Nullability of any argument other than the guards cited above.
+// - Omitted from this row, fail-closed (see the card report):
+//   `flb_sts_provider_create` (`src/aws/flb_aws_credentials_sts.c:287-372`)
+//   calls the caller-supplied `generator->create()` (`:341`), an indirect call
+//   with unproven effects, and retains `base_provider`, `region`, `proxy`,
+//   `tls` (through `flb_upstream_create`) and, for a custom endpoint, an
+//   interior pointer of `sts_endpoint` (`:328`, via `removeProtocol`) in the
+//   result; `flb_signv4_do` (`src/flb_signv4.c:1149-1252`) begins with the
+//   indirect call `provider->provider_vtable->get_credentials(provider)`
+//   (`:1167`), nine implementations including plugin and test ones, effects
+//   unproven.
+
+extern fn flb_aws_client_destroy(aws_client: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(aws_client, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_endpoint(service: ptr<mut, u8>,
+                           region: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(service);
+    ensures normal resource_borrowed(region);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_aws_error(response: ptr<mut, u8>,
+                        response_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_aws_aggregation_reset(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_print_xml_error(response: ptr<mut, u8>,
+                                  response_len: usize,
+                                  api: ptr<mut, u8>,
+                                  ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_borrowed(api);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_print_error(response: ptr<mut, u8>,
+                              response_len: usize,
+                              api: ptr<mut, u8>,
+                              ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_borrowed(api);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_imds_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};

@@ -924,6 +924,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-31-oauth2-lifecycle](missing-contracts-31-oauth2-lifecycle/README.md) | MISSING-CONTRACTS-31-OAUTH2-LIFECYCLE |
 
+| [missing-contracts-32-aws-client-sigv4](missing-contracts-32-aws-client-sigv4/README.md) | MISSING-CONTRACTS-32-AWS-CLIENT-SIGV4 |
+
+| [missing-contracts-33-file-net-socket](missing-contracts-33-file-net-socket/README.md) | MISSING-CONTRACTS-33-FILE-NET-SOCKET |
+
+| [missing-contracts-34-log-event-groups](missing-contracts-34-log-event-groups/README.md) | MISSING-CONTRACTS-34-LOG-EVENT-GROUPS |
+
+| [missing-contracts-35-mp-cobj-pack-ext](missing-contracts-35-mp-cobj-pack-ext/README.md) | MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT |
+
+| [missing-contracts-36-multiline-lifecycle](missing-contracts-36-multiline-lifecycle/README.md) | MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
@@ -1158,6 +1168,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r03-loop-counts](r03-loop-counts/README.md) | Revision 0.3 R06: exact repetition and maximum counts |
 
 | [r126-integration](r126-integration/README.md) | R126-INTEGRATION: integration decisions for batch r126 |
+
+| [r127-integration](r127-integration/README.md) | R127-INTEGRATION: integration decisions for batch r127 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

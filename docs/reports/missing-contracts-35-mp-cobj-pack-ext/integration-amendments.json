@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT",
+ "base": "27f1d9c55",
+ "measured_tip": "2d9a1d453",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT** (USER DECISION 2026-12-04; queue row #35; [report](../../reports/missing-contracts-35-mp-cobj-pack-ext/README.md)). New provider module `quirin-provider-fluent-bit:fluent_bit/mp_cobj_pack_ext.qv` declares seven of the nine row-35 candidates in resource contract v1, each body read at `1a9b0d532` (all defined directly in `src/`: `flb_mp.c`, `flb_pack.c`): `flb_mp_chunk_cobj_count_log_records`, `flb_pack_to_json_format_type`, `flb_pack_to_json_date_type`, `flb_pack_time_now`, `flb_msgpack_to_json` (writes at most `json_size` bytes into the caller's buffer, stores nothing) and `flb_pack_print` borrow every argument; `flb_mp_accessor_destroy` releases `mpa` (`resource_released(mpa, nullable)`: NULL guard, then an unconditional `flb_free(mpa)` after freeing its record-accessor list and matches). Omitted fail-closed: `flb_mp_chunk_cobj_record_destroy` (its record release decrements a pool block's reference count or frees the record, decided by `record->storage_block`, member frees are conditional on `owns_group_*`, and row 25 declares that record borrowed from its chunk) and `flb_mp_chunk_cobj_create` (stores `log_encoder`/`log_decoder` in a nullable result; a C04.14.2 `result` holder requires a non-null result and plain `resource_borrowed` would forget the retention). Call sites re-measured at `1a9b0d532` (9/2, 8/4, 8/8, 8/8, 7/4, 7/6, 6/6, 5/3, 5/4 in the row's order; none a macro or static inline). Pinned with 0 flexible (336 pinned, 7 added, none changed); `contracts.py sync`/`check` exit 0. No system unit calls any candidate, so the prediction is that no fluent-bit-system row moves; the route and opt-in current were not run by the card (left to the integrator's batch measurement) and no moved row or Unknown -> Safe is claimed.",
+ "status_edits": [],
+ "ledger": []
+}

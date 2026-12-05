@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE",
+ "base": "27f1d9c55",
+ "measured_tip": "a93ad00ff",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE** (USER DECISION 2026-12-04; queue row #36; [report](../../reports/missing-contracts-36-multiline-lifecycle/README.md)). New provider module `quirin-provider-fluent-bit:fluent_bit/multiline/multiline_lifecycle.qv` (all seven candidates are defined under Fluent Bit `src/multiline/`, so the module mirrors that directory per the 2026-12-04 placement decision) declares all seven row-36 candidates in resource contract v1, each body read at `1a9b0d532`: `flb_ml_parser_create` returns a parser borrowed from `ctx` (it is linked into `ctx->multiline_parsers` before return and freed with that registry, so it is not caller-owned; callers' failure-path `flb_ml_parser_destroy` of it refuses, never accuses) and declares `parser_ctx` retained by `ctx` (stored uncopied in the registered parser), which withholds it from the ordinary function map; `flb_ml_destroy` releases a nullable `ml` and `flb_ml_rule_destroy` a non-NULL `rule`, each on every path; `flb_ml_parser_init`, `flb_ml_register_context`, `flb_ml_group_cat` and `flb_ml_stream_group_purge_metadata` borrow every argument. No candidate was omitted. Call sites re-measured at `1a9b0d532` (8/8, 7/2, 7/4 with three in the unbuilt `flb_ml_mode.c`, 6/6, 6/2, 6/2, 6/1; none a macro or static inline). Pinned with 0 flexible (336 pinned); `contracts.py sync`/`check` exit 0. Not measured by this card (batch brief: the fluent-bit-system route stalls on this host; the integrator measures the batch once): no moved row and no Unknown -> Safe is claimed; the prediction (no system row can move: no system unit names any `flb_ml_` symbol) rests on the probe.",
+ "status_edits": [],
+ "ledger": []
+}

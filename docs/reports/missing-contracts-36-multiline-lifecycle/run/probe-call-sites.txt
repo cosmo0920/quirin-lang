@@ -1,0 +1,76 @@
+flb_ml_parser_create 8/8
+src/multiline/flb_ml_parser_ruby.c:42:    mlp = flb_ml_parser_create(config,               /* Fluent Bit context */
+src/multiline/flb_ml_parser_cri.c:61:    mlp = flb_ml_parser_create(config,
+src/multiline/flb_ml_parser_python.c:42:    mlp = flb_ml_parser_create(config,               /* Fluent Bit context */
+src/multiline/flb_ml_parser_json.c:52:    mlp = flb_ml_parser_create(config,               /* Fluent Bit context */
+src/multiline/flb_ml_parser_go.c:42:    mlp = flb_ml_parser_create(config,               /* Fluent Bit context */
+src/multiline/flb_ml_parser_java.c:42:    mlp = flb_ml_parser_create(config,               /* Fluent Bit context */
+src/multiline/flb_ml_parser_docker.c:94:    mlp = flb_ml_parser_create(config,                  /* Fluent Bit context */
+src/flb_parser.c:1654:        ml_parser = flb_ml_parser_create(config, name, type, match_string,
+flb_ml_group_cat 7/2
+src/multiline/flb_ml_rule.c:383:                    ret = flb_ml_group_cat(group, buf_data, buf_size);
+src/multiline/flb_ml_rule.c:416:            ret = flb_ml_group_cat(group, buf_data, buf_size);
+src/multiline/flb_ml.c:307:                ret = flb_ml_group_cat(stream_group,
+src/multiline/flb_ml.c:312:                ret = flb_ml_group_cat(stream_group, buf_data, buf_size);
+src/multiline/flb_ml.c:355:            ret = flb_ml_group_cat(stream_group,
+src/multiline/flb_ml.c:360:            ret = flb_ml_group_cat(stream_group, buf_data, buf_size);
+src/multiline/flb_ml.c:789:        ret = flb_ml_group_cat(st_group, buf, size);
+flb_ml_destroy 7/4
+src/multiline/flb_ml_mode.c:90:            flb_ml_destroy(ml);
+src/multiline/flb_ml_mode.c:98:            flb_ml_destroy(ml);
+src/multiline/flb_ml_mode.c:106:            flb_ml_destroy(ml);
+src/multiline/flb_ml.c:949:        flb_ml_destroy(ml);
+src/multiline/flb_ml.c:960:        flb_ml_destroy(ml);
+plugins/in_tail/tail_config.c:565:        flb_ml_destroy(config->ml_ctx);
+plugins/filter_multiline/ml.c:1088:        flb_ml_destroy(ctx->m);
+flb_ml_parser_init 6/6
+src/multiline/flb_ml_parser_ruby.c:79:    ret = flb_ml_parser_init(mlp);
+src/multiline/flb_ml_parser_python.c:90:    ret = flb_ml_parser_init(mlp);
+src/multiline/flb_ml_parser_json.c:87:    ret = flb_ml_parser_init(mlp);
+src/multiline/flb_ml_parser_go.c:132:    ret = flb_ml_parser_init(mlp);
+src/multiline/flb_ml_parser_java.c:135:    ret = flb_ml_parser_init(mlp);
+src/flb_parser.c:1550:    ret = flb_ml_parser_init(ml_parser);
+flb_ml_register_context 6/2
+src/multiline/flb_ml_rule.c:425:            flb_ml_register_context(group, tm, full_map);
+src/multiline/flb_ml.c:280:            flb_ml_register_context(stream_group, tm, full_map);
+src/multiline/flb_ml.c:299:                flb_ml_register_context(stream_group, tm, full_map);
+src/multiline/flb_ml.c:347:            flb_ml_register_context(stream_group, tm, full_map);
+src/multiline/flb_ml.c:788:        flb_ml_register_context(st_group, tm, NULL);
+src/multiline/flb_ml.c:896:        flb_ml_register_context(st_group, tm, obj);
+flb_ml_stream_group_purge_metadata 6/2
+src/multiline/flb_ml_stream.c:150:    flb_ml_stream_group_purge_metadata(group);
+src/multiline/flb_ml.c:1621:    flb_ml_stream_group_purge_metadata(group);
+src/multiline/flb_ml.c:1671:            flb_ml_stream_group_purge_metadata(group);
+src/multiline/flb_ml.c:1681:            flb_ml_stream_group_purge_metadata(group);
+src/multiline/flb_ml.c:1801:            flb_ml_stream_group_purge_metadata(group);
+src/multiline/flb_ml.c:1829:    flb_ml_stream_group_purge_metadata(group);
+flb_ml_rule_destroy 6/1
+src/multiline/flb_ml_rule.c:75:        flb_ml_rule_destroy(rule);
+src/multiline/flb_ml_rule.c:85:        flb_ml_rule_destroy(rule);
+src/multiline/flb_ml_rule.c:92:        flb_ml_rule_destroy(rule);
+src/multiline/flb_ml_rule.c:100:            flb_ml_rule_destroy(rule);
+src/multiline/flb_ml_rule.c:109:            flb_ml_rule_destroy(rule);
+src/multiline/flb_ml_rule.c:156:        flb_ml_rule_destroy(rule);
+macros / static inlines:
+definitions:
+src/multiline/flb_ml_mode.c:49:struct flb_ml_mode *flb_ml_parser_create(struct flb_config *ctx,
+src/multiline/flb_ml_group.c:89:int flb_ml_group_cat(struct flb_ml_stream_group *group,
+src/multiline/flb_ml_parser.c:130:int flb_ml_parser_init(struct flb_ml_parser *ml_parser)
+src/multiline/flb_ml_parser.c:206:struct flb_ml_parser *flb_ml_parser_create(struct flb_config *ctx,
+src/multiline/flb_ml_rule.c:117:void flb_ml_rule_destroy(struct flb_ml_rule *rule)
+src/multiline/flb_ml.c:167:int flb_ml_register_context(struct flb_ml_stream_group *group,
+src/multiline/flb_ml.c:1027:int flb_ml_destroy(struct flb_ml *ml)
+src/multiline/flb_ml.c:1494:void flb_ml_stream_group_purge_metadata(struct flb_ml_stream_group *group)
+built multiline sources (src/multiline/CMakeLists.txt):
+multiline/flb_ml_parser_cri.c
+multiline/flb_ml_parser_docker.c
+multiline/flb_ml_parser_python.c
+multiline/flb_ml_parser_java.c
+multiline/flb_ml_parser_go.c
+multiline/flb_ml_parser_ruby.c
+multiline/flb_ml_parser_json.c
+multiline/flb_ml_stream.c
+multiline/flb_ml_parser.c
+multiline/flb_ml_group.c
+multiline/flb_ml_rule.c
+multiline/flb_ml.c

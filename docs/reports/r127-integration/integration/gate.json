@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/r127 (USER DECISION 2026-12-05: \"Land r127\"). Contents: the missing-contract cards #32-#36 of docs/plans/fluent-bit-system-coverage/missing-contracts-queue.md, worked five per batch with one full gate on the merged tip and none per card (USER DECISION 2026-12-04): MISSING-CONTRACTS-32-AWS-CLIENT-SIGV4 a6f532a23 (fluent_bit/aws/aws_client_sigv4.qv, 7 declared, 2 omitted), MISSING-CONTRACTS-33-FILE-NET-SOCKET 1028af747 (fluent_bit/file_net_socket.qv, 9 declared, 1 omitted), MISSING-CONTRACTS-34-LOG-EVENT-GROUPS 6852daa39 (fluent_bit/log_event_groups.qv, 9 declared, 2 omitted), MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT 254b09037 (fluent_bit/mp_cobj_pack_ext.qv, 7 declared, 2 omitted), MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE 084006dc6 (fluent_bit/multiline/multiline_lifecycle.qv, 7 declared, 0 omitted), and their integration amendments; provider contracts only, no analyser, rule or Lean change. Base main 27f1d9c55; main 96282b7af merged in. Conflicts (queue rows, report index, the Fluent Bit pin lock) resolved as docs/reports/r127-integration/README.md records; providers/contracts.py sync and check exit 0. Full landing gate on 24b8ffc5e via scripts/gate_scope.py --base 96282b7af --full --landing through private/toolchain/env.sh: 13 steps exit 0; Rust 733 units / 779 summaries, 10797 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python (861 tests) exit 0; provider package build/verify, provider workspace tests (190 passed, 1 ignored), provider fmt and Clippy exit 0. The gate selected no Lean step; scripts/check_lean_audits.py run separately on the tip exits 0, 582 audits. No card ran the fluent-bit-system route (it stalls on this host over the prepared 1a9b0d532 inputs, as in r126); each card's prediction (route system: none) rests on its probe, and no moved row is claimed. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
+  "workspace_tests": 10797,
+  "provider_tests": 190,
+  "python_evidence_validator_tests": 861,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate: every step exits 0, provider gate selected and passed (190 passed / 1 ignored); Lean audits run separately on the tip",
+  "lean_audits": 582,
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)"
+}
