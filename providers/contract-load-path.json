@@ -94,6 +94,7 @@
         "cmetrics/null_deref.qv",
         "cmetrics/opts_lifetime.qv",
         "cmetrics/prometheus_remote_write.qv",
+        "cmetrics/resource_codec_setters.qv",
         "cmetrics/resource_map.qv",
         "cmetrics/resource_metrics.qv",
         "cmetrics/typed_setters.qv"
@@ -106,6 +107,7 @@
         "cmetrics/mpack_string_out.qv",
         "cmetrics/mpack_utils.qv",
         "cmetrics/prometheus_remote_write.qv",
+        "cmetrics/resource_codec_setters.qv",
         "cmetrics/resource_map.qv",
         "cmetrics/resource_metrics.qv"
       ],
