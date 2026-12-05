@@ -1,0 +1,27 @@
+== 66910c10
+flb_filter_instance_destroy: src/flb_filter.c body identical vs 1a9b0d532
+flb_custom_instance_destroy: src/flb_custom.c body identical vs 1a9b0d532
+flb_input_name_exists: src/flb_input.c body identical vs 1a9b0d532
+flb_processor_instance_get_property: src/flb_processor.c body identical vs 1a9b0d532
+flb_output_throttle_admit: absent
+flb_output_throttle_snapshot: absent
+flb_output_throttle_metrics_update: absent
+system-unit calls of the three throttle functions: 0
+== 046accf6
+flb_filter_instance_destroy: src/flb_filter.c body identical vs 1a9b0d532
+flb_custom_instance_destroy: src/flb_custom.c body identical vs 1a9b0d532
+flb_input_name_exists: src/flb_input.c body identical vs 1a9b0d532
+flb_processor_instance_get_property: src/flb_processor.c body identical vs 1a9b0d532
+flb_output_throttle_admit: absent
+flb_output_throttle_snapshot: absent
+flb_output_throttle_metrics_update: absent
+system-unit calls of the three throttle functions: 0
+== 6d12f29c
+flb_filter_instance_destroy: src/flb_filter.c body identical vs 1a9b0d532
+flb_custom_instance_destroy: src/flb_custom.c body identical vs 1a9b0d532
+flb_input_name_exists: src/flb_input.c body identical vs 1a9b0d532
+flb_processor_instance_get_property: src/flb_processor.c body identical vs 1a9b0d532
+flb_output_throttle_admit: absent
+flb_output_throttle_snapshot: absent
+flb_output_throttle_metrics_update: absent
+system-unit calls of the three throttle functions: 0

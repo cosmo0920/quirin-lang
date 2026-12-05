@@ -32,11 +32,20 @@ input thread, runs `flb_input_instance_exit` on a processor failure) and
 `flb_input_chunk_append_raw` (copies `buf` and never frees it, but dispatches
 every matching filter's `cb_filter` and the stream processor: indirect calls
 with unproven effects). Call sites re-measured at `1a9b0d532` (8/6, 7/5, 7/3,
-7/5, 6/4, 6/3, 6/5, 5/4, 5/5, 5/1; none a macro or static inline). Pinned with 0 flexible (375 pinned); `contracts.py sync`/`check` exit 0..
-The prediction (one system row, `flb_output.c::flb_output_throttle_metrics_update`,
-Unknown -> Safe, the only system caller whose every other callee is already
-declared) rests on the probe; the system route and opt-in current are left to
-the integrator's batch measurement.
+7/5, 6/4, 6/3, 6/5, 5/4, 5/5, 5/1; none a macro or static inline). Pinned with 0 flexible (375 pinned); `contracts.py sync`/`check` exit 0.
+At the live routes' audited revisions (USER DECISION 2026-12-05, "Pin at
+audited revisions"; `pin --check` at `66910c10`, `046accf6`, `6d12f29c`), the
+four non-throttle declarations are already in force through the `1a9b0d532`
+identity (bodies identical), and the three throttle functions do not exist
+(`src/flb_output_throttle.c` and `flb_output_throttle_metrics_update` were
+added after those revisions): a revision-specific omission, nothing to pin, no
+lock change. The committed prediction (one system row,
+`flb_output.c::flb_output_throttle_metrics_update`, Unknown -> Safe) was read
+off the `1a9b0d532` tree; the system route audits `046accf6`, where no system
+unit calls any declared row-38 function, so that move cannot occur and the
+expected system result is no move (correction recorded in the report). The
+system route and opt-in current are left to the integrator's batch
+measurement.
 
 ## Declarations
 
@@ -109,6 +118,20 @@ undeclared function (`flb_output_throttle_publish` / `_success`,
 `flb_sched_timer_cb_create`, `flb_task_retry_get`, `flb_task_route_resume`, or
 the engine/flush bodies' many others), so only that row is predicted to move.
 
+**Correction (after the semantic commit; PREDICTION.md left as committed).**
+The probe above was run on the `1a9b0d532` tree. The fluent-bit-system route
+audits `046accf6`, and at `046accf6` (as at `66910c10` and `6d12f29c`) the
+three throttle functions do not exist and no system unit calls any of them
+([scripts/live_revisions.sh](scripts/live_revisions.sh) ->
+[run/probe-live-revisions.txt](run/probe-live-revisions.txt)). None of the
+eight system units calls the four other declared functions at `1a9b0d532`
+either. So the predicted move
+`flb_output.c::flb_output_throttle_metrics_update Unknown -> Safe` cannot
+occur; the expected system result is no move (`route system` / `none`), and
+the arbiter will report the committed line as missing. Live routes that audit
+`1a9b0d532`-era sources (none today) are where the throttle declarations can
+act.
+
 **Not measured by this card.** Per the batch brief the fluent-bit-system
 route, opt-in current and full-route audits are not run here (the system
 route stalls on this host over these inputs, r126); the integrator measures
@@ -145,6 +168,38 @@ caller that uses or releases the instance again can expose a provisional
   (`CONTRACTS`, sorted) and selected in `cycle19-resource-contracts.json`
   beside `plugin_ctx_slist_upstream.qv`, in the same commit. No host path in
   `providers/`.
+
+## Pin at the live routes' revisions
+
+USER DECISION 2026-12-05 ("Pin at audited revisions"; W45-CONTRACT-REVISION-MODE
+withholds a pinned contract wherever the audited sites match no reviewed
+identity). `quirin-audit pin --source-root <tree> --check --crate
+quirin-provider-fluent-bit` (read only) at each live route's tree
+([run/pin-check-live-revisions.txt](run/pin-check-live-revisions.txt), the
+crate summary line and this module's seven lines per revision):
+
+| Revision (route) | Crate summary | Row-38 declarations in force | Not in force |
+|---|---|---|---|
+| `66910c10` (corpus / twelve-home) | exit 1; 82 recorded, 242 in force through another revision, 51 not in force, 0 stale | 4 (`flb_filter_instance_destroy`, `flb_custom_instance_destroy`, `flb_input_name_exists`, `flb_processor_instance_get_property`, through the `1a9b0d532` identity) | 3 throttle functions (source-changed) |
+| `046accf6` (system) | exit 1; 147 recorded, 184 in force through another revision, 44 not in force, 0 stale | the same 4 | the same 3 |
+| `6d12f29c` (slice) | exit 1; 0 recorded, 331 in force through another revision, 44 not in force, 0 stale | the same 4 | the same 3 |
+
+The crate-wide exit 1 and the other "not in force" entries belong to other
+modules' declarations and are unchanged by this card.
+
+Decisions, per declaration not in force: `flb_output_throttle_admit`,
+`flb_output_throttle_snapshot` and `flb_output_throttle_metrics_update` do not
+exist at any of the three revisions (`src/flb_output_throttle.c` and
+`include/fluent-bit/flb_output_throttle.h` are absent, and `src/flb_output.c`
+defines no `flb_output_throttle_metrics_update`;
+[run/probe-live-revisions.txt](run/probe-live-revisions.txt)). There is no
+body to read and nothing to pin: a revision-specific omission at `66910c10`,
+`046accf6` and `6d12f29c`, fail-closed (a call to them cannot occur in those
+trees). The four in force have whitespace-normalised bodies identical to
+`1a9b0d532` at all three revisions, so no `--function` pin was needed. No pin
+was written, so `contracts.lock` is unchanged by this step (the card's lock
+diff stays insertions only), and no file under `providers/` changed after
+`contracts.py sync`/`check` exited 0 at `22246bdf9`.
 
 ## Files likely to conflict
 
