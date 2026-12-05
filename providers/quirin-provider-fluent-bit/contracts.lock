@@ -5414,6 +5414,35 @@
       ]
     },
     {
+      "function": "flb_log_event_encoder_create",
+      "module": "fluent_bit/mp_pack_aws_sqldb.qv",
+      "contract_sha256": "482bb18d1e7c60dae10dd937cacdda6442f63251573f60c6ef39b505c80a4f6f",
+      "pinned_at": "2026-12-03T14:40:55Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_log_event_encoder.h",
+              "kind": "declaration",
+              "declaration_sha256": "02ec365d5227aac804f4617b318b4fd5aefbb21b270e74ba39dd38c6c285663d"
+            },
+            {
+              "path": "src/flb_log_event_encoder.c",
+              "kind": "definition",
+              "declaration_sha256": "02ec365d5227aac804f4617b318b4fd5aefbb21b270e74ba39dd38c6c285663d",
+              "body_sha256": "162bcbbeee767a223dbd66ba55c7118981cf12779b5b99cf1cf43b8572f203d0"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_log_event_encoder_dynamic_field_flush",
       "module": "fluent_bit/log_event_groups.qv",
       "contract_sha256": "10f041e96b587d4707864a43a7f1532307098bc1e3eb1d8c5ce262a19875bd5b",
