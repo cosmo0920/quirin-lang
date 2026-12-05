@@ -105,6 +105,8 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_pack_aws_sqldb.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/multiline/multiline_lifecycle.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/oauth2_lifecycle.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/otel_json_log_ext.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/otel_json_log_ext.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_flush_id.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/ra_decoder_regex.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/record_accessor/cf_ra_cond_ext.qv",

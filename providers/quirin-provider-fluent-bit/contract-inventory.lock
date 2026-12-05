@@ -4119,6 +4119,132 @@
       "premises": {},
       "sha256": "4b9b173be4f9ad8218df5e2133d4f13eea1acb6399d6dbd88f95a0e2c9cb21d8"
     },
+    "fluent_bit/opentelemetry/otel_json_log_ext.qv": {
+      "clause_count": 24,
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "clauses": 6,
+          "name": "flb_otel_utils_find_map_entry_by_key",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_otel_utils_json_payload_get_wrapped_value",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_otel_utils_json_payload_append_converted_value",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_otel_utils_clone_kvlist_from_otlp_json_array",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_opentelemetry_logs_json_cfl_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "6a34dbe36e395132fa4c0beb1c54d12248168b56c17cf3bd850ba0e29c38548c"
+    },
+    "fluent_bit/otel_json_log_ext.qv": {
+      "clause_count": 12,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_log_cache_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_log_metrics_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_json_mut_obj_add_int",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "5357f6e069875a842b0e34e3db61bdfbda5f5b2f095702b19123f123d1f6a60d"
+    },
     "fluent_bit/outer.qv": {
       "clause_count": 88,
       "declaration_count": 2,
@@ -6449,6 +6575,8 @@
     "fluent_bit/mp_pack_aws_sqldb.qv",
     "fluent_bit/multiline/multiline_lifecycle.qv",
     "fluent_bit/oauth2_lifecycle.qv",
+    "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+    "fluent_bit/otel_json_log_ext.qv",
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
     "fluent_bit/parser_lua_sp_blob.qv",
