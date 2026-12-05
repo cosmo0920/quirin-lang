@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-40-CRYPTO-HMAC-UTILS",
+ "base": "99e33064a",
+ "measured_tip": "6e7b09901",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-40-CRYPTO-HMAC-UTILS** (USER DECISION 2026-12-04; queue row #40; [report](../../reports/missing-contracts-40-crypto-hmac-utils/README.md)). New provider module `quirin-provider-fluent-bit:fluent_bit/crypto_hmac_utils.qv` (every candidate is defined directly in Fluent Bit `src/`, so the module is flat) declares ten of the eleven row-40 candidates in resource contract v1, each Linux body read at `1a9b0d532`: `flb_sds_list_destroy_str_array` releases a nullable `array` (a leading NULL guard, then every element and the array are freed on every non-NULL path); `flb_unescape_string` (writes into the caller's `*unesc_buf` and allocates nothing), `flb_crypto_cleanup` (frees members of `context` only, never `context`, as `flb_oauth2_jwt_destroy`), `flb_crypto_sign_simple`, `flb_hmac_simple`, `flb_hash_simple_batch` (each creates and releases its OpenSSL objects inside the call on every path), `flb_utils_timer_consume`, `flb_utils_uuid_v4_gen`, `flb_time_msleep` and `flb_time_diff` (all pointer parameters, no by-value struct) borrow every argument. `flb_utils_split_free_entry` is omitted fail-closed (it frees one entry owned by a split list, which the caller reaches only through the list: container custody). Call sites re-measured at `1a9b0d532` (9/9, 8/1, 7/5, 6/6, 6/6, 6/3, 6/3, 6/2, 4/4, 5/4, 5/4; none a macro or static inline). Pinned with 0 flexible (378 pinned, 10 added, insertions only); `contracts.py sync`/`check` exit 0. The prediction (no fluent-bit-system row moves: the one system caller, `flb_engine_handle_event`, keeps five other uncontracted callees) rests on the probe; the system route and opt-in current are left to the integrator's batch measurement.",
+ "status_edits": [],
+ "ledger": []
+}
