@@ -1,0 +1,10 @@
+plugins/in_storage_backlog/sb.c 0
+src/flb_input_chunk.c 0
+src/flb_storage.c 0
+src/flb_task.c 0
+src/flb_engine.c 0
+src/flb_engine_dispatch.c 0
+src/flb_scheduler.c 0
+src/flb_output.c 2
+2229:        ins->cmt_latency = cmt_histogram_create(ins->cmt,
+2245:        ins->cmt_backpressure_wait = cmt_histogram_create(ins->cmt,
