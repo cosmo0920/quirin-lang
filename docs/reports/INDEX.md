@@ -1079,6 +1079,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [package-bytes-depend-on-checkout](archive/language-and-tooling/package-bytes-depend-on-checkout/README.md) | PACKAGE-BYTES-DEPEND-ON-CHECKOUT |
 
+| [pin-live-route-revisions](pin-live-route-revisions/README.md) | PIN-LIVE-ROUTE-REVISIONS |
+
 | [pin-regenerate-stamp-monotonicity](archive/language-and-tooling/pin-regenerate-stamp-monotonicity/README.md) | PIN-REGENERATE-STAMP-MONOTONICITY |
 
 | [pipe-drop-stage](archive/language-and-tooling/pipe-drop-stage/README.md) | PIPE-DROP-STAGE — the releasing pipeline stage (wave 23) |
