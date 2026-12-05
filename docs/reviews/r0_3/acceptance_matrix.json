@@ -195,7 +195,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1168
+  "named_followups": 1177
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6626,7 +6626,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 210,
+  "contract_modules": 219,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6924,8 +6924,8 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r127 (USER DECISION 2026-12-05: \"Land r127\"). Contents: the missing-contract cards #32-#36 of docs/plans/fluent-bit-system-coverage/missing-contracts-queue.md, worked five per batch with one full gate on the merged tip and none per card (USER DECISION 2026-12-04): MISSING-CONTRACTS-32-AWS-CLIENT-SIGV4 a6f532a23 (fluent_bit/aws/aws_client_sigv4.qv, 7 declared, 2 omitted), MISSING-CONTRACTS-33-FILE-NET-SOCKET 1028af747 (fluent_bit/file_net_socket.qv, 9 declared, 1 omitted), MISSING-CONTRACTS-34-LOG-EVENT-GROUPS 6852daa39 (fluent_bit/log_event_groups.qv, 9 declared, 2 omitted), MISSING-CONTRACTS-35-MP-COBJ-PACK-EXT 254b09037 (fluent_bit/mp_cobj_pack_ext.qv, 7 declared, 2 omitted), MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE 084006dc6 (fluent_bit/multiline/multiline_lifecycle.qv, 7 declared, 0 omitted), and their integration amendments; provider contracts only, no analyser, rule or Lean change. Base main 27f1d9c55; main 96282b7af merged in. Conflicts (queue rows, report index, the Fluent Bit pin lock) resolved as docs/reports/r127-integration/README.md records; providers/contracts.py sync and check exit 0. Full landing gate on 24b8ffc5e via scripts/gate_scope.py --base 96282b7af --full --landing through private/toolchain/env.sh: 13 steps exit 0; Rust 733 units / 779 summaries, 10797 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python (861 tests) exit 0; provider package build/verify, provider workspace tests (190 passed, 1 ignored), provider fmt and Clippy exit 0. The gate selected no Lean step; scripts/check_lean_audits.py run separately on the tip exits 0, 582 audits. No card ran the fluent-bit-system route (it stalls on this host over the prepared 1a9b0d532 inputs, as in r126); each card's prediction (route system: none) rests on its probe, and no moved row is claimed. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
-  "workspace_tests": 10797,
+  "note": "Landing integrate/r128 (USER DECISION 2026-12-05: \"Land r128 when the gate passes\"). Contents: the missing-contract cards #37-#41 of docs/plans/fluent-bit-system-coverage/missing-contracts-queue.md, worked five per batch with one full gate on the merged tip and none per card (USER DECISION 2026-12-04): MISSING-CONTRACTS-37-ENGINE-SCHED-ROUTER 3c46347bb (fluent_bit/engine_sched_router.qv, 4 declared, 6 omitted), MISSING-CONTRACTS-38-PLUGIN-INSTANCE-THROTTLE a03d14c74 (fluent_bit/plugin_instance_throttle.qv, 7 declared, 3 omitted), MISSING-CONTRACTS-39-CF-RA-COND-EXT c9313d3e0 (three cf_ra_cond_ext.qv modules by source directory, 6 declared, 2 omitted), MISSING-CONTRACTS-40-CRYPTO-HMAC-UTILS 09a8271d2 (fluent_bit/crypto_hmac_utils.qv, 10 declared, 1 omitted), MISSING-CONTRACTS-41-PARSER-LUA-SP-BLOB 929555881 (three parser_lua_sp_blob.qv modules by source directory, 10 declared, 2 omitted); PIN-LIVE-ROUTE-REVISIONS 35d44e96a (USER DECISION 2026-12-05 'Pin at audited revisions': function-by-function pins at the live routes' revisions 66910c10/046accf6/6d12f29c for fluent-bit, ctraces, cmetrics and chunkio; Monkey checked, no pin needed); FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT 1390721d4 (plugin/chunk lifecycle census; gateway rule 110, function-linker parity floor; Rust change in qcore-audit and qcore-c-gateway, no Lean change); and their integration amendments. No withdrawals (USER DECISION 2026-12-05): flb_log_event_encoder_create and flb_input_log_append stay declared (ddc6364e3 reverted by 049b8bd37 and 385e5cabc). Base main 99e33064a; no later main commit. Conflicts (queue rows, report index, the Fluent Bit pin lock, hand-maintained module lists) resolved as docs/reports/r128-integration/README.md records; providers/contracts.py sync and check exit 0; quirin-audit views --check exit 0; pin --check at the three live revisions withholds only the known entries listed there. Full landing gate on f2d8bbb51 via scripts/gate_scope.py --base 99e33064a --full --landing through private/toolchain/env.sh: 12 of 13 steps exit 0; Rust 733 units / 779 summaries, 10803 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; provider package build/verify, provider workspace tests (190 passed, 1 ignored), provider fmt and Clippy exit 0. The Python step (861 tests) exited 1 on one test, test_build_matrix_sections ... test_each_derived_dimension_matches_the_section_it_counts: the applied amendments added named follow-ups (1168 -> 1177) before the matrix was regenerated. The matrix was then regenerated with docs/reports/remaining-d02/build_matrix.py (a landing step), and the Python suite was rerun on the records commit: python3 -m unittest discover -s scripts/tests through private/toolchain/env.sh exits 0, 861 tests OK. No code changed between the gate and the rerun. The gate selected no Lean step; scripts/check_lean_audits.py run separately on the tip: exit 0, 582 audits. No card ran the fluent-bit-system route (it stalls on this host); predictions rest on probes and no moved row is claimed. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
+  "workspace_tests": 10803,
   "provider_tests": 190,
   "python_evidence_validator_tests": 861,
   "lean_audits": 582,
@@ -7517,9 +7517,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate: every step exits 0, provider gate selected and passed (190 passed / 1 ignored); Lean audits run separately on the tip",
+  "standing_gate": "full landing gate: every step exits 0 except Python, which failed only on the not-yet-regenerated matrix count and passes on rerun after regeneration; provider gate selected and passed (190 passed / 1 ignored); Lean audits run separately on the tip",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/r127-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/r128-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -15620,6 +15620,60 @@
    "why": "Found by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE while reading neighbouring HTTP server bodies. `providers/quirin-provider-fluent-bit/contracts/fluent_bit/http_common_downstream.qv` (queue row 19, 5c6d3bc8d) declares `flb_input_downstream_set(stream, ins)` with `resource_borrowed(stream)` and `resource_borrowed(ins)`, but at Fluent Bit 1a9b0d532 (src/flb_input.c:3442-3460) a threaded input links `&stream->base._head` into `&ins->downstreams`: `ins` retains `stream`. Contract specification C04.14 says a retained pointer is never reduced to a plain `resource_borrowed`; the retention is conditional on `flb_input_is_threaded(ins)`, so `resource_retained_by` (unconditional or `when`-guarded on an argument) may not state it either. Re-audit the declaration: withdraw it (fail-closed) or restate it if the vocabulary admits the conditional retention. Not changed by this card (another card's module).",
    "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
    "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
+  },
+  {
+   "id": "LINKER-RUN-MEMBER-FACTS",
+   "title": "The function-linker route reads no rule 12n run member facts",
+   "why": "Rule 110's linker floors by the standard per-unit row but installs no run member facts in its isolated workers, so a member invocation is decided over the unit's own stores only. On the FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection at 046accf6, 8 functions (13 over every configuration) are Safe or Pending on the standard route and Unknown on the linker: cio_chunk_lock, cio_chunk_sync, cio_chunk_tx_commit, flb_input_chunk_down, flb_input_chunk_get_real_size, flb_input_chunk_set_up, flb_input_chunk_set_up_down and get_input_chunk_record_count, each refused as 'the callbacks stored in cio_options.log_cb are not a closed set'. The pre-pass needs every unit's AST (the RAM cost the linker skipped on purpose), and RunMemberFacts is not serialisable. A fix computes the facts once within the linker's memory bound and hands them to the workers; until then the linker stays more conservative.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+  },
+  {
+   "id": "LINKER-SYNC-CENSUS",
+   "title": "The function-linker route computes no 10p/10q census",
+   "why": "Every resource_loop_owner and resource_thread_sync call keeps its per-unit refusal on the --function-linker route, where the standard route may discharge it from sync_prepass facts. A draft that computed the census once per linker run was withdrawn: on the whole 1,412-entry 046accf6 database the standard route spun one core for 2 h with no output after the member pre-pass and was stopped by gate_slot (SYNC-PREPASS-WALL-TIME). Wire it once the census is affordable; RunSyncFacts is three string sets and is easy to hand to the workers.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+  },
+  {
+   "id": "LINKER-LINK-STANDING",
+   "title": "The function-linker route's cross-unit imports ignore link standing",
+   "why": "With a link premise, the linker imports a summary by home only, without rule 40's per-caller link standing (configuration linked, callee type agreement). Rule 110 keeps such a relink at or below the Stage 1 standard row, so it cannot promote, but it also cannot reproduce the standard route's cross-unit promotions. Not measured (the lifecycle selection has no link premise).",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+  },
+  {
+   "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
+   "title": "Plugin cb_init/cb_exit context custody is not modelled (needs a decision)",
+   "why": "No contract states what a plugin's cb_init stores into ins->context (flb_input/output/filter/custom_set_context) or what cb_exit may release; plugin_ctx_slist_upstream.qv omits the set_context transfer deliberately, and flb_input_instance_init's cb_init dispatch is named only in a comment. Census rows P3 and P7 (census.md). Modelling it needs a user decision on what cb_exit may do to a context the caller still holds (the instance list, flb_*_instance_exit/destroy) before any declaration is written.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-FILTER-PROCESSOR-CUSTOM-LIFECYCLE",
+   "title": "Filter, processor and custom plugin lifecycles have no contract at any step",
+   "why": "flb_filter_new/set_property/init_all/flb_filter_do/instance_exit/instance_destroy, flb_processor_create/init/run/instance_exit/destroy and flb_custom_new/set_property/init_all/instance_exit/instance_destroy carry no custody declaration (only bounds-view entries for some), and flb_filter.c, flb_processor.c and flb_custom.c are in no live selection. Census rows P1-P8.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-CHUNK-APPEND-TASK-DISPATCH-CONTRACTS",
+   "title": "Chunk append, task create and dispatch are undeclared",
+   "why": "flb_input_chunk_append_raw, flb_input_chunk_write, cio_chunk_write (append), flb_task_create, task_alloc (task create), flb_engine_dispatch, tasks_start, flb_engine_dispatch_retry and, at 1a9b0d532, flb_task_route_{get,defer,resume,cancel_deferred,queue,complete,unqueue} carry no custody contract; the same holds for flb_routes_mask_set_bit, flb_router_match/connect, flb_task_retry_create/reschedule/get and flb_input_chunk_set_up/set_up_down. Census rows C2-C6 and C8.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-STORAGE-LIFECYCLE-CONTRACTS",
+   "title": "flb_storage lifecycle and the backlog plugin's cb_init/cb_exit are undeclared",
+   "why": "flb_storage_create/destroy/input_create/input_destroy (src/flb_storage.c) and cb_sb_init/cb_sb_exit (plugins/in_storage_backlog/sb.c) have no contract; storage_backlog.qv declares only the sb_* helpers as checked specifications. Census row C9.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "FB-THREAD-POOL-FLUSH-SIGNATURE-DRIFT",
+   "title": "flb_output_thread_pool_flush's declaration keeps a 1a9b0d532 identity across a signature change",
+   "why": "task_users.qv declares flb_output_thread_pool_flush(task, out_ins, config) borrowed x3, and the provider lock carries a 1a9b0d532 identity for it, but at 1a9b0d532 the function takes one struct flb_output_dispatch * (flb_output_thread.c:669). The module header says the declared-ABI check withdraws a mismatched declaration; confirm it does at 1a9b0d532 and re-pin or re-declare (provider locks were out of this card's scope while PIN-LIVE-ROUTE-REVISIONS ran).",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
+  },
+  {
+   "id": "CHUNK-LIFECYCLE-COMPOSITION-ON-ROUTES",
+   "title": "The nine-leg chunk lifecycle composition runs on no audit route",
+   "why": "pinned_lifecycle.rs, qcore_verification::chunk_lifecycle_coverage and qcore_core::chunk_lifecycle (W42/W43: 0 Safe / 96 Unknown, nine legs outstanding per row) are invoked only from compiler/tests/chunk_lifecycle_coverage.rs and compiler/tests/unit/pinned_lifecycle.rs over vendored 66910c10 units; neither the current, function-linker nor pinned route computes or publishes a lifecycle leg. Related: CHUNK-LIFECYCLE-COMPOSITION-FIXTURE-BOUND.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/census.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

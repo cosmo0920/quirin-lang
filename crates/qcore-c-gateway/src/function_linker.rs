@@ -271,6 +271,10 @@ pub struct LinkedUnitSummary {
     pub unsafe_count: usize,
     /// Audited function leaves belonging to this unit, keyed by function name.
     pub functions: BTreeMap<String, LinkedUnitFunctionLeaf>,
+    /// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): the reason of the
+    /// standard per-unit publication this unit's verdict is floored by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate_reason: Option<String>,
 }
 
 /// Execution telemetry proving bounded function-unit residency and surgical relinking.
@@ -326,6 +330,10 @@ pub struct LinkAuditReport {
     pub units: Vec<LinkedUnitSummary>,
     pub functions: BTreeMap<String, LinkedFunctionVerdict>,
     pub refuted_contracts: Vec<String>,
+    /// Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): the refutation
+    /// records behind `refuted_contracts`, for the route's second phase.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub refutation_table: RefutationTable,
     /// Per-function consulted symbol set (own name + direct callees) used for
     /// symbol-level restricted contract invalidation.
     pub symbol_dependencies: BTreeMap<String, Vec<String>>,
@@ -501,6 +509,10 @@ pub fn link_audit_verbose(
         } else {
             Verdict::Safe
         };
+        // Rule 110: never better than the standard per-unit publication.
+        if let Some(gate) = &manifest.unit_gate {
+            unit_verdict = unit_verdict.join(gate.verdict);
+        }
         let mut safe_count = 0usize;
         let mut pending_count = 0usize;
         let mut unknown_count = 0usize;
@@ -543,6 +555,11 @@ pub fn link_audit_verbose(
             unknown_count,
             unsafe_count,
             functions: unit_functions,
+            gate_reason: manifest
+                .unit_gate
+                .as_ref()
+                .and_then(|gate| gate.reason.clone())
+                .or_else(|| manifest.preprocessing_error.clone()),
         });
     }
 
@@ -576,6 +593,7 @@ pub fn link_audit_verbose(
         units,
         functions: results,
         refuted_contracts: refutation_table.keys().cloned().collect(),
+        refutation_table,
         symbol_dependencies,
     })
 }
@@ -805,10 +823,16 @@ fn audit_single_component(
                 .map(|record| (record.function, record.contract))
                 .collect();
 
-            for (planned, _fragment) in &loaded {
+            for (planned, fragment) in &loaded {
                 if let Some(summary) = partial.summary.functions.get(&planned.function) {
-                    let verdict = status_to_verdict(summary.status);
-                    let diagnostics = summary
+                    // Rule 110: a re-analysis from the fragment's tokens never
+                    // improves the Stage 1 typed (floored) verdict.
+                    let floor = fragment
+                        .typed_audit
+                        .as_ref()
+                        .map_or(Verdict::Safe, |typed| typed.verdict);
+                    let verdict = status_to_verdict(summary.status).join(floor);
+                    let mut diagnostics: Vec<LinkedDiagnostic> = summary
                         .diagnostics
                         .iter()
                         .map(|d| LinkedDiagnostic {
@@ -816,7 +840,20 @@ fn audit_single_component(
                             message: format!("{:?}", d.kind),
                         })
                         .collect();
-                    let inferred = inferred_by_name.get(&planned.function).cloned();
+                    if verdict != status_to_verdict(summary.status)
+                        && let Some(typed) = &fragment.typed_audit
+                    {
+                        diagnostics.extend(typed.diagnostics.iter().map(|(line, message)| {
+                            LinkedDiagnostic {
+                                line: *line,
+                                message: message.clone(),
+                            }
+                        }));
+                    }
+                    let inferred = inferred_by_name
+                        .get(&planned.function)
+                        .cloned()
+                        .filter(|_| verdict == Verdict::Safe);
                     if let Some(contract) = &inferred {
                         validated_summaries
                             .push((planned.qualified_name.clone(), contract.clone()));

@@ -48,12 +48,28 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
     ),
     (
+        "fluent_bit/cf_ra_cond_ext.qv",
+        include_str!("../contracts/fluent_bit/cf_ra_cond_ext.qv"),
+    ),
+    (
+        "fluent_bit/config_format/cf_ra_cond_ext.qv",
+        include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
+    ),
+    (
+        "fluent_bit/crypto_hmac_utils.qv",
+        include_str!("../contracts/fluent_bit/crypto_hmac_utils.qv"),
+    ),
+    (
         "fluent_bit/downstream_tls_session.qv",
         include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
     ),
     (
         "fluent_bit/engine_blockers.qv",
         include_str!("../contracts/fluent_bit/engine_blockers.qv"),
+    ),
+    (
+        "fluent_bit/engine_sched_router.qv",
+        include_str!("../contracts/fluent_bit/engine_sched_router.qv"),
     ),
     (
         "fluent_bit/event_decoder_metrics_env.qv",
@@ -220,12 +236,24 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
     ),
     (
+        "fluent_bit/parser_lua_sp_blob.qv",
+        include_str!("../contracts/fluent_bit/parser_lua_sp_blob.qv"),
+    ),
+    (
         "fluent_bit/plugin_ctx_slist_upstream.qv",
         include_str!("../contracts/fluent_bit/plugin_ctx_slist_upstream.qv"),
     ),
     (
+        "fluent_bit/plugin_instance_throttle.qv",
+        include_str!("../contracts/fluent_bit/plugin_instance_throttle.qv"),
+    ),
+    (
         "fluent_bit/ra_decoder_regex.qv",
         include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
+    ),
+    (
+        "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
+        include_str!("../contracts/fluent_bit/record_accessor/cf_ra_cond_ext.qv"),
     ),
     (
         "fluent_bit/resource_busy_state.qv",
@@ -262,6 +290,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/storage_backlog.qv",
         include_str!("../contracts/fluent_bit/storage_backlog.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/parser_lua_sp_blob.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/parser_lua_sp_blob.qv"),
     ),
     (
         "fluent_bit/task_route_queries.qv",

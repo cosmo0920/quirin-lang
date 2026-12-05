@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "fb-plugin-chunk-lifecycle",
+  "description": "Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT: the plugin and chunk lifecycle units (input chunk, input, filter, output, task, engine dispatch, ChunkIO chunk, the in_tail threaded input), measured once with and once without --function-linker.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fb-lifecycle",
+      "files": [
+        "src/flb_input_chunk.c",
+        "src/flb_input.c",
+        "src/flb_filter.c",
+        "src/flb_output.c",
+        "src/flb_task.c",
+        "src/flb_engine_dispatch.c",
+        "plugins/in_tail/tail.c"
+      ]
+    },
+    {
+      "library": "chunkio",
+      "label": "chunkio-lifecycle",
+      "files": [
+        "lib/chunkio/src/cio_chunk.c"
+      ]
+    }
+  ]
+}

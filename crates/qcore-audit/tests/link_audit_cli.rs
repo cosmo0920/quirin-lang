@@ -171,6 +171,7 @@ fn isolated_unit_request_worker_emits_binary_qc_and_json_receipt() {
         command: format!("clang -std=c11 -c {}", unit.display()),
         task_digest: "a".repeat(64),
         contracts_file: None,
+        parity: None,
     };
     fs::write(&req_path, serde_json::to_vec(&req).unwrap()).unwrap();
 

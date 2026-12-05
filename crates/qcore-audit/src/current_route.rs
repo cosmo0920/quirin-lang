@@ -1289,23 +1289,13 @@ fn run_function_linker_route(
 ) -> Result<bool, String> {
     use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
     use qcore_c_gateway::function_fragment::{
-        BinaryFragmentStore, UnitFragmentManifest, UnitIdentity, extract_prepared_unit,
+        BinaryFragmentStore, UnitFragmentManifest, UnitIdentity,
     };
     use qcore_c_gateway::function_linker::{ExternalLinkPremise, link_audit_verbose};
-    use qcore_c_gateway::legacy_c::{
-        C11TranslationUnit, CSourceInput, LegacyFunctionScope, prepare_translation_unit,
-    };
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, LegacyFunctionScope};
     use std::time::Instant;
 
     let started = Instant::now();
-    let store = BinaryFragmentStore::new(fragments_dir, MAX_OBJECT_BYTES)?;
-    let total_tasks = tasks.len();
-    let worker_jobs = safe_isolated_worker_jobs(route.jobs);
-    let isolated_exe = std::env::current_exe().ok().filter(|exe| {
-        exe.file_stem()
-            .and_then(|s| s.to_str())
-            .is_some_and(|stem| stem == "quirin-audit")
-    });
     struct FileCleanup(Option<PathBuf>);
     impl Drop for FileCleanup {
         fn drop(&mut self) {
@@ -1314,364 +1304,498 @@ fn run_function_linker_route(
             }
         }
     }
-    let shared_contracts_file = if isolated_exe.is_some() {
-        fs::create_dir_all(fragments_dir)
-            .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
-        let path = fragments_dir.join(format!("run-contracts-{}.json", std::process::id()));
-        let bytes = serde_json::to_vec(audit.contracts()).map_err(|e| e.to_string())?;
-        fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
-        Some(path)
-    } else {
-        None
+    // Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): what the route does not
+    // publish is refused, never silently omitted.
+    // A checker plugin ran exactly when the assumptions carry its section.
+    crate::linker_parity::refuse_unsupported_opt_ins(
+        audit.assumptions()["plugin_checks"].is_object(),
+    )?;
+    let store = BinaryFragmentStore::new(fragments_dir, MAX_OBJECT_BYTES)?;
+    let compiler_identity =
+        serde_json::to_value(audit.compiler()).map_err(|error| error.to_string())?;
+    let parity_context = |task: &ConfiguredTask<'_>,
+                          expected_source: &Path|
+     -> Result<crate::linker_parity::UnitParityContext, String> {
+        let canonical = expected_source
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
+        let relative = canonical
+            .strip_prefix(audit.checkout())
+            .map_err(|_| "source outside current checkout".to_owned())?;
+        Ok(crate::linker_parity::UnitParityContext {
+            library: task.library.to_owned(),
+            file: crate::repository_path(relative),
+            revision: audit.revision().to_owned(),
+            compiler: compiler_identity.clone(),
+            dependencies: audit.dependencies().clone(),
+            source_profile_sha256: audit.source_profile_sha256().to_owned(),
+        })
     };
-    let _contracts_cleanup = FileCleanup(shared_contracts_file.clone());
-    if verbose {
-        let mode_label = if isolated_exe.is_some() {
-            "isolated worker process(es)"
+    let total_tasks = tasks.len();
+    let worker_jobs = safe_isolated_worker_jobs(route.jobs);
+    let isolated_exe = std::env::current_exe().ok().filter(|exe| {
+        exe.file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|stem| stem == "quirin-audit")
+    });
+    // Card W45-REFUTED-CONTRACT-WITHDRAWAL, as the standard route runs it
+    // (rule 110): phase one under the loaded contracts; when a body refutes
+    // its declaration, every unit again under the refutation table, whose
+    // digest joins every task digest.
+    let run_phase = |contracts: &qcore_schemas::contract::ResourceContracts,
+                     phase_digest: &str|
+     -> Result<
+        (qcore_c_gateway::function_linker::LinkAuditReport, usize),
+        String,
+    > {
+        let shared_contracts_file = if isolated_exe.is_some() {
+            fs::create_dir_all(fragments_dir)
+                .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
+            let path = fragments_dir.join(format!(
+                "run-contracts-{}{}.json",
+                std::process::id(),
+                if phase_digest.is_empty() {
+                    ""
+                } else {
+                    "-refuted"
+                }
+            ));
+            let bytes = serde_json::to_vec(contracts).map_err(|e| e.to_string())?;
+            fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+            Some(path)
         } else {
-            "in-process worker(s)"
+            None
         };
-        eprintln!(
-            "[function-linker] starting extraction of {total_tasks} unit(s) with {worker_jobs} {mode_label} into {}",
-            fragments_dir.display()
-        );
-    }
+        let _contracts_cleanup = FileCleanup(shared_contracts_file.clone());
+        if verbose {
+            let mode_label = if isolated_exe.is_some() {
+                "isolated worker process(es)"
+            } else {
+                "in-process worker(s)"
+            };
+            eprintln!(
+                "[function-linker] starting extraction of {total_tasks} unit(s) with {worker_jobs} {mode_label} into {}",
+                fragments_dir.display()
+            );
+        }
 
-    struct ExtractedUnit {
-        label: String,
-        manifest: UnitFragmentManifest,
-        reused: bool,
-        fragment_bytes: u64,
-        elapsed_ms: u128,
-        note: Option<String>,
-    }
+        struct ExtractedUnit {
+            label: String,
+            manifest: UnitFragmentManifest,
+            reused: bool,
+            fragment_bytes: u64,
+            elapsed_ms: u128,
+            note: Option<String>,
+        }
 
-    let contracts = audit.contracts();
-    let dispatch = task_dispatch(tasks);
-    let work_items: Vec<&ConfiguredTask<'_>> = tasks.iter().collect();
-    let req_seq = std::sync::atomic::AtomicU64::new(0);
-    let live_done = std::sync::atomic::AtomicUsize::new(0);
-    let mut manifests = Vec::with_capacity(total_tasks);
-    let mut total_functions = 0usize;
-    let mut total_bytes = 0u64;
-    let mut reused_units = 0usize;
+        let dispatch = task_dispatch(tasks);
+        // Rule 110: a file the database configures twice is two units, as on the
+        // standard route; the second and later configurations are labelled
+        // `#1`, `#2`, ... in task order (one label was a duplicate in the plan).
+        let labels =
+            crate::linker_parity::distinct_labels(tasks.iter().map(|task| task_label(root, task)));
+        let work_items: Vec<(&ConfiguredTask<'_>, String)> = tasks.iter().zip(labels).collect();
+        let req_seq = std::sync::atomic::AtomicU64::new(0);
+        let live_done = std::sync::atomic::AtomicUsize::new(0);
+        let mut manifests = Vec::with_capacity(total_tasks);
+        let mut total_functions = 0usize;
+        let mut total_bytes = 0u64;
+        let mut reused_units = 0usize;
 
-    run_ordered(
-        work_items,
-        worker_jobs,
-        Some(dispatch),
-        |task| -> Result<ExtractedUnit, String> {
-            let unit_started = Instant::now();
-            let label = task_label(root, task);
-            match task.input {
-                TaskInput::Configured(entry) => {
-                    let source = match fs::read_to_string(&entry.file) {
-                        Ok(text) => text,
-                        Err(error) => {
-                            let manifest = UnitFragmentManifest {
-                                unit_identity: UnitIdentity {
-                                    unit_label: label.clone(),
-                                    source_path: entry.file.to_string_lossy().into_owned(),
-                                    raw_source_sha256: String::new(),
-                                    preprocessed_sha256: None,
-                                    compile_task_sha256: String::new(),
-                                    dialect: "C11".into(),
-                                },
-                                preprocessing_error: Some(format!(
-                                    "{}: {error}",
-                                    entry.file.display()
-                                )),
-                                unit_contracts_digest: String::new(),
-                                functions: Vec::new(),
-                            };
-                            let id = store.write_manifest(&manifest)?;
-                            let manifest = store.read_manifest(&id)?;
-                            return Ok(ExtractedUnit {
-                                label,
-                                manifest,
-                                reused: false,
-                                fragment_bytes: 0,
-                                elapsed_ms: unit_started.elapsed().as_millis(),
-                                note: Some(format!("read failed ({error})")),
-                            });
-                        }
-                    };
-                    let opts = compiler_options(entry)?;
-                    let spelled = entry.file.to_string_lossy().into_owned();
-                    let raw_sha256 = qcore_schemas::sha256_hex(source.as_bytes());
-                    let task_digest = qcore_schemas::sha256_hex(
-                        format!(
-                            "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
-                            spelled,
-                            entry.directory.display(),
-                            opts.dialect,
-                            opts.include_paths,
-                            opts.definitions,
-                            opts.preprocessor_options,
-                        )
-                        .as_bytes(),
-                    );
-                    if let Some((_manifest_id, manifest)) =
-                        store.find_reusable_manifest(&label, &raw_sha256, &task_digest, contracts)
-                    {
-                        drop(source);
-                        return Ok(ExtractedUnit {
-                            label,
-                            manifest,
-                            reused: true,
-                            fragment_bytes: 0,
-                            elapsed_ms: unit_started.elapsed().as_millis(),
-                            note: None,
-                        });
-                    }
-                    // When invoked from `quirin-audit`, run each TU in its own
-                    // isolated child process so the OS reclaims 100% of Clang &
-                    // glibc arena memory immediately when the unit finishes.
-                    if let Some(exe) = &isolated_exe {
-                        drop(source);
-                        let seq = req_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let req_path = fragments_dir
-                            .join(format!("tmp-req-{}-{seq}.json", std::process::id()));
-                        let _req_cleanup = FileCleanup(Some(req_path.clone()));
-                        let req = crate::link_audit::UnitExtractRequest {
-                            unit_label: label.clone(),
-                            file: entry.file.clone(),
-                            directory: entry.directory.clone(),
-                            command: entry.command.clone(),
-                            task_digest: task_digest.clone(),
-                            contracts_file: shared_contracts_file.clone(),
+        run_ordered(
+            work_items,
+            worker_jobs,
+            Some(dispatch),
+            |(task, label)| -> Result<ExtractedUnit, String> {
+                let unit_started = Instant::now();
+                match task.input {
+                    TaskInput::Configured(entry) => {
+                        // Rule 110: what the standard route refuses before it
+                        // analyses the unit, refused here with its reason.
+                        let precondition = match &task.expected_source {
+                            Err(error) => Some(error.clone()),
+                            Ok(expected) => crate::linker_parity::unit_precondition(
+                                audit.checkout(),
+                                audit.revision(),
+                                expected,
+                                entry,
+                                task.unresolved,
+                            ),
                         };
-                        fs::write(
-                            &req_path,
-                            serde_json::to_vec(&req).map_err(|e| e.to_string())?,
-                        )
-                        .map_err(|error| format!("{}: {error}", req_path.display()))?;
-                        let output = std::process::Command::new(exe)
-                            .arg("extract")
-                            .arg("--out-dir")
-                            .arg(fragments_dir)
-                            .arg("--unit-request")
-                            .arg(&req_path)
-                            .output()
-                            .map_err(|error| format!("isolated worker spawn failed: {error}"))?;
-                        if !output.status.success() {
-                            let reason = format!(
-                                "isolated worker failed ({}): {}",
-                                output.status,
-                                String::from_utf8_lossy(&output.stderr).trim()
-                            );
-                            let manifest = UnitFragmentManifest {
-                                unit_identity: UnitIdentity {
-                                    unit_label: label.clone(),
-                                    source_path: spelled,
-                                    raw_source_sha256: raw_sha256,
-                                    preprocessed_sha256: None,
-                                    compile_task_sha256: task_digest,
-                                    dialect: format!("{:?}", opts.dialect),
-                                },
-                                preprocessing_error: Some(reason.clone()),
-                                unit_contracts_digest: String::new(),
-                                functions: Vec::new(),
+                        let parity = match (&precondition, &task.expected_source) {
+                            (None, Ok(expected)) => match parity_context(task, expected) {
+                                Ok(parity) => Ok(parity),
+                                Err(reason) => Err(reason),
+                            },
+                            (Some(reason), _) => Err(reason.clone()),
+                            (None, Err(error)) => Err(error.clone()),
+                        };
+                        let parity = match parity {
+                            Ok(parity) => parity,
+                            Err(reason) => {
+                                let manifest = UnitFragmentManifest {
+                                    unit_identity: UnitIdentity {
+                                        unit_label: label.clone(),
+                                        source_path: entry.file.to_string_lossy().into_owned(),
+                                        raw_source_sha256: String::new(),
+                                        preprocessed_sha256: None,
+                                        compile_task_sha256: String::new(),
+                                        dialect: "C11".into(),
+                                    },
+                                    preprocessing_error: Some(reason.clone()),
+                                    unit_contracts_digest: String::new(),
+                                    functions: Vec::new(),
+                                    unit_gate: None,
+                                };
+                                let id = store.write_manifest(&manifest)?;
+                                let manifest = store.read_manifest(&id)?;
+                                return Ok(ExtractedUnit {
+                                    label,
+                                    manifest,
+                                    reused: false,
+                                    fragment_bytes: 0,
+                                    elapsed_ms: unit_started.elapsed().as_millis(),
+                                    note: Some(format!(
+                                        "refused before analysis ({reason}; Unknown)"
+                                    )),
+                                });
+                            }
+                        };
+                        let gate_digest = crate::linker_parity::gate_digest(&parity);
+                        let source = match fs::read_to_string(&entry.file) {
+                            Ok(text) => text,
+                            Err(error) => {
+                                let manifest = UnitFragmentManifest {
+                                    unit_identity: UnitIdentity {
+                                        unit_label: label.clone(),
+                                        source_path: entry.file.to_string_lossy().into_owned(),
+                                        raw_source_sha256: String::new(),
+                                        preprocessed_sha256: None,
+                                        compile_task_sha256: String::new(),
+                                        dialect: "C11".into(),
+                                    },
+                                    preprocessing_error: Some(format!(
+                                        "{}: {error}",
+                                        entry.file.display()
+                                    )),
+                                    unit_contracts_digest: String::new(),
+                                    functions: Vec::new(),
+                                    unit_gate: None,
+                                };
+                                let id = store.write_manifest(&manifest)?;
+                                let manifest = store.read_manifest(&id)?;
+                                return Ok(ExtractedUnit {
+                                    label,
+                                    manifest,
+                                    reused: false,
+                                    fragment_bytes: 0,
+                                    elapsed_ms: unit_started.elapsed().as_millis(),
+                                    note: Some(format!("read failed ({error})")),
+                                });
+                            }
+                        };
+                        let opts = compiler_options(entry)?;
+                        let spelled = entry.file.to_string_lossy().into_owned();
+                        let raw_sha256 = qcore_schemas::sha256_hex(source.as_bytes());
+                        let task_digest = qcore_schemas::sha256_hex(
+                            format!(
+                                "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{gate_digest}\0{phase_digest}",
+                                spelled,
+                                entry.directory.display(),
+                                opts.dialect,
+                                opts.include_paths,
+                                opts.definitions,
+                                opts.preprocessor_options,
+                            )
+                            .as_bytes(),
+                        );
+                        if let Some((_manifest_id, manifest)) = store.find_reusable_manifest(
+                            &label,
+                            &raw_sha256,
+                            &task_digest,
+                            contracts,
+                        ) {
+                            drop(source);
+                            return Ok(ExtractedUnit {
+                                label,
+                                manifest,
+                                reused: true,
+                                fragment_bytes: 0,
+                                elapsed_ms: unit_started.elapsed().as_millis(),
+                                note: None,
+                            });
+                        }
+                        // When invoked from `quirin-audit`, run each TU in its own
+                        // isolated child process so the OS reclaims 100% of Clang &
+                        // glibc arena memory immediately when the unit finishes.
+                        if let Some(exe) = &isolated_exe {
+                            drop(source);
+                            let seq = req_seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            let req_path = fragments_dir
+                                .join(format!("tmp-req-{}-{seq}.json", std::process::id()));
+                            let _req_cleanup = FileCleanup(Some(req_path.clone()));
+                            let req = crate::link_audit::UnitExtractRequest {
+                                unit_label: label.clone(),
+                                file: entry.file.clone(),
+                                directory: entry.directory.clone(),
+                                command: entry.command.clone(),
+                                task_digest: task_digest.clone(),
+                                contracts_file: shared_contracts_file.clone(),
+                                parity: Some(parity),
                             };
-                            let id = store.write_manifest(&manifest)?;
-                            let manifest = store.read_manifest(&id)?;
+                            fs::write(
+                                &req_path,
+                                serde_json::to_vec(&req).map_err(|e| e.to_string())?,
+                            )
+                            .map_err(|error| format!("{}: {error}", req_path.display()))?;
+                            let output = std::process::Command::new(exe)
+                                .arg("extract")
+                                .arg("--out-dir")
+                                .arg(fragments_dir)
+                                .arg("--unit-request")
+                                .arg(&req_path)
+                                .output()
+                                .map_err(|error| {
+                                    format!("isolated worker spawn failed: {error}")
+                                })?;
+                            if !output.status.success() {
+                                let reason = format!(
+                                    "isolated worker failed ({}): {}",
+                                    output.status,
+                                    String::from_utf8_lossy(&output.stderr).trim()
+                                );
+                                let manifest = UnitFragmentManifest {
+                                    unit_identity: UnitIdentity {
+                                        unit_label: label.clone(),
+                                        source_path: spelled,
+                                        raw_source_sha256: raw_sha256,
+                                        preprocessed_sha256: None,
+                                        compile_task_sha256: task_digest,
+                                        dialect: format!("{:?}", opts.dialect),
+                                    },
+                                    preprocessing_error: Some(reason.clone()),
+                                    unit_contracts_digest: String::new(),
+                                    functions: Vec::new(),
+                                    unit_gate: None,
+                                };
+                                let id = store.write_manifest(&manifest)?;
+                                let manifest = store.read_manifest(&id)?;
+                                return Ok(ExtractedUnit {
+                                    label,
+                                    manifest,
+                                    reused: false,
+                                    fragment_bytes: 0,
+                                    elapsed_ms: unit_started.elapsed().as_millis(),
+                                    note: Some(reason),
+                                });
+                            }
+                            let receipt: crate::link_audit::UnitExtractReceipt =
+                                serde_json::from_slice(output.stdout.trim_ascii()).map_err(
+                                    |error| format!("isolated worker receipt decode: {error}"),
+                                )?;
+                            let manifest_id = qcore_c_gateway::audit_ir_store::ObjectId::try_from(
+                                receipt.manifest_id,
+                            )?;
+                            let manifest = store.read_manifest(&manifest_id)?;
+                            if verbose {
+                                let done = live_done
+                                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                                    + 1;
+                                eprintln!(
+                                    "[function-linker] extract [{done}/{total_tasks}] {label}: {} function(s), {} binary .qc byte(s) ({} ms)",
+                                    manifest.functions.len(),
+                                    receipt.total_fragment_bytes,
+                                    unit_started.elapsed().as_millis(),
+                                );
+                            }
                             return Ok(ExtractedUnit {
                                 label,
                                 manifest,
                                 reused: false,
-                                fragment_bytes: 0,
+                                fragment_bytes: receipt.total_fragment_bytes,
                                 elapsed_ms: unit_started.elapsed().as_millis(),
-                                note: Some(reason),
+                                note: None,
                             });
                         }
-                        let receipt: crate::link_audit::UnitExtractReceipt =
-                            serde_json::from_slice(output.stdout.trim_ascii()).map_err(
-                                |error| format!("isolated worker receipt decode: {error}"),
-                            )?;
-                        let manifest_id = qcore_c_gateway::audit_ir_store::ObjectId::try_from(
-                            receipt.manifest_id,
+                        drop(spelled);
+                        let unit = C11TranslationUnit {
+                            source: &source,
+                            include_paths: opts.include_paths,
+                            definitions: opts.definitions,
+                            preprocessor_options: opts.preprocessor_options,
+                            dialect: opts.dialect,
+                            input: opts.input,
+                            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+                        };
+                        let receipt = crate::linker_parity::extract_gated(
+                            &store,
+                            entry,
+                            &unit,
+                            label.clone(),
+                            task_digest,
+                            contracts,
+                            &parity,
                         )?;
-                        let manifest = store.read_manifest(&manifest_id)?;
-                        if verbose {
-                            let done =
-                                live_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                            eprintln!(
-                                "[function-linker] extract [{done}/{total_tasks}] {label}: {} function(s), {} binary .qc byte(s) ({} ms)",
-                                manifest.functions.len(),
-                                receipt.total_fragment_bytes,
-                                unit_started.elapsed().as_millis(),
-                            );
-                        }
-                        return Ok(ExtractedUnit {
+                        drop(source);
+                        let manifest = store.read_manifest(&receipt.manifest_id)?;
+                        Ok(ExtractedUnit {
                             label,
                             manifest,
                             reused: false,
                             fragment_bytes: receipt.total_fragment_bytes,
                             elapsed_ms: unit_started.elapsed().as_millis(),
                             note: None,
-                        });
+                        })
                     }
-                    let unit = C11TranslationUnit {
-                        source: &source,
-                        include_paths: opts.include_paths,
-                        definitions: opts.definitions,
-                        preprocessor_options: opts.preprocessor_options,
-                        dialect: opts.dialect,
-                        input: CSourceInput::DeclaredFile {
-                            spelled,
-                            directory: entry.directory.clone(),
-                        },
-                        function_scope: LegacyFunctionScope::MainSourceDefinitions,
-                    };
-                    let prepared = prepare_translation_unit(&unit);
-                    let receipt = extract_prepared_unit(
-                        &store,
-                        prepared,
-                        label.clone(),
-                        task_digest,
-                        contracts,
-                    )?;
-                    drop(source);
-                    let manifest = store.read_manifest(&receipt.manifest_id)?;
-                    Ok(ExtractedUnit {
-                        label,
-                        manifest,
-                        reused: false,
-                        fragment_bytes: receipt.total_fragment_bytes,
-                        elapsed_ms: unit_started.elapsed().as_millis(),
-                        note: None,
-                    })
+                    TaskInput::Absent(file) => {
+                        let manifest = UnitFragmentManifest {
+                            unit_identity: UnitIdentity {
+                                unit_label: label.clone(),
+                                source_path: (*file).to_owned(),
+                                raw_source_sha256: String::new(),
+                                preprocessed_sha256: None,
+                                compile_task_sha256: String::new(),
+                                dialect: "C11".into(),
+                            },
+                            preprocessing_error: Some("absent from compile database".into()),
+                            unit_contracts_digest: String::new(),
+                            functions: Vec::new(),
+                            unit_gate: None,
+                        };
+                        let id = store.write_manifest(&manifest)?;
+                        let manifest = store.read_manifest(&id)?;
+                        Ok(ExtractedUnit {
+                            label,
+                            manifest,
+                            reused: false,
+                            fragment_bytes: 0,
+                            elapsed_ms: unit_started.elapsed().as_millis(),
+                            note: Some("absent from compile database (Unknown)".into()),
+                        })
+                    }
+                    TaskInput::NotLinked(file, reason) => {
+                        let manifest = UnitFragmentManifest {
+                            unit_identity: UnitIdentity {
+                                unit_label: label.clone(),
+                                source_path: (*file).to_owned(),
+                                raw_source_sha256: String::new(),
+                                preprocessed_sha256: None,
+                                compile_task_sha256: String::new(),
+                                dialect: "C11".into(),
+                            },
+                            preprocessing_error: Some((*reason).to_owned()),
+                            unit_contracts_digest: String::new(),
+                            functions: Vec::new(),
+                            unit_gate: None,
+                        };
+                        let id = store.write_manifest(&manifest)?;
+                        let manifest = store.read_manifest(&id)?;
+                        Ok(ExtractedUnit {
+                            label,
+                            manifest,
+                            reused: false,
+                            fragment_bytes: 0,
+                            elapsed_ms: unit_started.elapsed().as_millis(),
+                            note: Some(format!("not linked ({reason})")),
+                        })
+                    }
                 }
-                TaskInput::Absent(file) => {
-                    let manifest = UnitFragmentManifest {
-                        unit_identity: UnitIdentity {
-                            unit_label: label.clone(),
-                            source_path: (*file).to_owned(),
-                            raw_source_sha256: String::new(),
-                            preprocessed_sha256: None,
-                            compile_task_sha256: String::new(),
-                            dialect: "C11".into(),
-                        },
-                        preprocessing_error: Some("absent from compile database".into()),
-                        unit_contracts_digest: String::new(),
-                        functions: Vec::new(),
-                    };
-                    let id = store.write_manifest(&manifest)?;
-                    let manifest = store.read_manifest(&id)?;
-                    Ok(ExtractedUnit {
-                        label,
-                        manifest,
-                        reused: false,
-                        fragment_bytes: 0,
-                        elapsed_ms: unit_started.elapsed().as_millis(),
-                        note: Some("absent from compile database (Unknown)".into()),
-                    })
+            },
+            |outcome| {
+                let extracted = outcome?;
+                let fn_count = extracted.manifest.functions.len();
+                total_functions += fn_count;
+                total_bytes = total_bytes.saturating_add(extracted.fragment_bytes);
+                if extracted.reused {
+                    reused_units += 1;
                 }
-                TaskInput::NotLinked(file, reason) => {
-                    let manifest = UnitFragmentManifest {
-                        unit_identity: UnitIdentity {
-                            unit_label: label.clone(),
-                            source_path: (*file).to_owned(),
-                            raw_source_sha256: String::new(),
-                            preprocessed_sha256: None,
-                            compile_task_sha256: String::new(),
-                            dialect: "C11".into(),
-                        },
-                        preprocessing_error: Some((*reason).to_owned()),
-                        unit_contracts_digest: String::new(),
-                        functions: Vec::new(),
-                    };
-                    let id = store.write_manifest(&manifest)?;
-                    let manifest = store.read_manifest(&id)?;
-                    Ok(ExtractedUnit {
-                        label,
-                        manifest,
-                        reused: false,
-                        fragment_bytes: 0,
-                        elapsed_ms: unit_started.elapsed().as_millis(),
-                        note: Some(format!("not linked ({reason})")),
-                    })
+                if verbose
+                    && (extracted.reused || extracted.note.is_some() || isolated_exe.is_none())
+                {
+                    let done = live_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                    if let Some(note) = extracted.note {
+                        eprintln!(
+                            "[function-linker] extract [{done}/{total_tasks}] {}: {note}",
+                            extracted.label
+                        );
+                    } else if extracted.reused {
+                        eprintln!(
+                            "[function-linker] extract [{done}/{total_tasks}] {}: reused binary .qc manifest ({fn_count} function(s), {} ms)",
+                            extracted.label, extracted.elapsed_ms
+                        );
+                    } else {
+                        eprintln!(
+                            "[function-linker] extract [{done}/{total_tasks}] {}: {fn_count} function(s), {} binary .qc byte(s) ({} ms)",
+                            extracted.label, extracted.fragment_bytes, extracted.elapsed_ms
+                        );
+                    }
                 }
-            }
-        },
-        |outcome| {
-            let extracted = outcome?;
-            let fn_count = extracted.manifest.functions.len();
-            total_functions += fn_count;
-            total_bytes = total_bytes.saturating_add(extracted.fragment_bytes);
-            if extracted.reused {
-                reused_units += 1;
-            }
-            if verbose && (extracted.reused || extracted.note.is_some() || isolated_exe.is_none()) {
-                let done = live_done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                if let Some(note) = extracted.note {
-                    eprintln!(
-                        "[function-linker] extract [{done}/{total_tasks}] {}: {note}",
-                        extracted.label
-                    );
-                } else if extracted.reused {
-                    eprintln!(
-                        "[function-linker] extract [{done}/{total_tasks}] {}: reused binary .qc manifest ({fn_count} function(s), {} ms)",
-                        extracted.label, extracted.elapsed_ms
-                    );
-                } else {
-                    eprintln!(
-                        "[function-linker] extract [{done}/{total_tasks}] {}: {fn_count} function(s), {} binary .qc byte(s) ({} ms)",
-                        extracted.label, extracted.fragment_bytes, extracted.elapsed_ms
-                    );
-                }
-            }
-            manifests.push(extracted.manifest);
-            Ok::<(), String>(())
-        },
-    )?;
+                manifests.push(extracted.manifest);
+                Ok::<(), String>(())
+            },
+        )?;
 
-    if verbose {
-        eprintln!(
-            "[function-linker] extraction complete: {} unit(s) ({reused_units} reused), {total_functions} function(s), {total_bytes} binary .qc byte(s) in {} ms",
-            manifests.len(),
-            started.elapsed().as_millis(),
-        );
-    }
-
-    let premise = match links {
-        Some(map) => {
-            let mut homes = BTreeMap::new();
-            for symbol in map.requested() {
-                if let Some(home) = map.home_for(&symbol) {
-                    homes.insert(symbol, home.to_owned());
-                }
-            }
-            ExternalLinkPremise {
-                premise: map.premise.clone(),
-                homes,
-            }
+        if verbose {
+            eprintln!(
+                "[function-linker] extraction complete: {} unit(s) ({reused_units} reused), {total_functions} function(s), {total_bytes} binary .qc byte(s) in {} ms",
+                manifests.len(),
+                started.elapsed().as_millis(),
+            );
         }
-        None => ExternalLinkPremise::default(),
-    };
 
-    let link_started = Instant::now();
-    if verbose {
-        eprintln!(
-            "[function-linker] planning and auditing SCCs from {} binary manifest(s)...",
-            manifests.len()
+        let premise = match links {
+            Some(map) => {
+                let mut homes = BTreeMap::new();
+                for symbol in map.requested() {
+                    if let Some(home) = map.home_for(&symbol) {
+                        homes.insert(symbol, home.to_owned());
+                    }
+                }
+                ExternalLinkPremise {
+                    premise: map.premise.clone(),
+                    homes,
+                }
+            }
+            None => ExternalLinkPremise::default(),
+        };
+
+        let link_started = Instant::now();
+        if verbose {
+            eprintln!(
+                "[function-linker] planning and auditing SCCs from {} binary manifest(s)...",
+                manifests.len()
+            );
+        }
+        let report = link_audit_verbose(&store, &manifests, contracts, &premise, verbose)?;
+        if verbose {
+            eprintln!(
+                "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} cached_components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
+                link_started.elapsed().as_millis(),
+                report.verdict,
+                report.stats.function_count,
+                report.stats.component_count,
+                report.stats.cached_components,
+                report.stats.peak_loaded_fragments,
+                report.stats.total_fragment_loads,
+                report.stats.relinked_components,
+                report.stats.relinked_functions,
+                report.refuted_contracts.len(),
+            );
+        }
+        Ok((report, reused_units))
+    };
+    let (mut report, mut reused_units) = run_phase(audit.contracts(), "")?;
+    if !report.refutation_table.is_empty() {
+        let table = report.refutation_table.clone();
+        let refuted = crate::refuted_contracts::with_table(audit.contracts(), &table);
+        let digest = qcore_schemas::sha256_hex(
+            &serde_json::to_vec(&table).map_err(|error| error.to_string())?,
         );
-    }
-    let report = link_audit_verbose(&store, &manifests, audit.contracts(), &premise, verbose)?;
-    if verbose {
-        eprintln!(
-            "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} cached_components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
-            link_started.elapsed().as_millis(),
-            report.verdict,
-            report.stats.function_count,
-            report.stats.component_count,
-            report.stats.cached_components,
-            report.stats.peak_loaded_fragments,
-            report.stats.total_fragment_loads,
-            report.stats.relinked_components,
-            report.stats.relinked_functions,
-            report.refuted_contracts.len(),
+        println!(
+            "function-linker: {} refuted declaration(s); every unit again under the refutation table (rule 110)",
+            table.len()
         );
+        (report, reused_units) = run_phase(&refuted, &digest)?;
     }
 
     let default_report_path = fragments_dir.join("audit-result.json");

@@ -1,0 +1,103 @@
+flb_unescape_string 9/9
+src/flb_parser_decoder.c:92:    len = flb_unescape_string(in_buf, in_size, &dec->buffer);
+plugins/out_chronicle/chronicle_conf.c:274:                flb_unescape_string(tmp, len,
+plugins/in_unix_socket/unix_socket_config.c:84:        ret = flb_unescape_string(ctx->raw_separator, len, &out);
+plugins/in_tail/tail_dockermode.c:192:    unesc_len = flb_unescape_string(str, len, &unesc);
+plugins/out_stackdriver/stackdriver_conf.c:150:                flb_unescape_string(tmp, flb_sds_len(tmp),
+plugins/in_udp/udp_config.c:105:        ret = flb_unescape_string(ctx->raw_separator, len, &out);
+plugins/out_gcs/gcs.c:415:                flb_unescape_string(tmp, len, &c->private_key);
+plugins/out_bigquery/bigquery_conf.c:148:                flb_unescape_string(tmp, len,
+plugins/in_tcp/tcp_config.c:105:        ret = flb_unescape_string(ctx->raw_separator, len, &out);
+flb_crypto_cleanup 8/1
+src/flb_crypto.c:299:        flb_crypto_cleanup(context);
+src/flb_crypto.c:309:        flb_crypto_cleanup(context);
+src/flb_crypto.c:491:        flb_crypto_cleanup(&context);
+src/flb_crypto.c:521:        flb_crypto_cleanup(&context);
+src/flb_crypto.c:550:        flb_crypto_cleanup(&context);
+src/flb_crypto.c:586:        flb_crypto_cleanup(context);
+src/flb_crypto.c:594:        flb_crypto_cleanup(context);
+src/flb_crypto.c:697:        flb_crypto_cleanup(&context);
+flb_utils_timer_consume 7/5
+src/flb_metrics_exporter.c:253:    flb_utils_timer_consume(fd);
+src/flb_engine.c:1121:            flb_utils_timer_consume(fd);
+src/flb_engine.c:1127:            flb_utils_timer_consume(fd);
+src/flb_input_thread.c:147:            flb_utils_timer_consume(fd);
+src/stream_processor/flb_sp.c:2223:            flb_utils_timer_consume(fd);
+src/stream_processor/flb_sp.c:2255:            flb_utils_timer_consume(fd);
+src/flb_input.c:3383:                flb_utils_timer_consume(fd);
+flb_crypto_sign_simple 6/6
+src/flb_oauth2.c:807:    ret = flb_crypto_sign_simple(FLB_CRYPTO_PRIVATE_KEY,
+plugins/out_chronicle/chronicle.c:151:    ret = flb_crypto_sign_simple(FLB_CRYPTO_PRIVATE_KEY,
+plugins/out_stackdriver/stackdriver.c:338:    ret = flb_crypto_sign_simple(FLB_CRYPTO_PRIVATE_KEY,
+plugins/out_oracle_log_analytics/oci_logan.c:111:    ret =   flb_crypto_sign_simple(FLB_CRYPTO_PRIVATE_KEY,
+plugins/out_gcs/gcs.c:585:    ret = flb_crypto_sign_simple(FLB_CRYPTO_PRIVATE_KEY, FLB_CRYPTO_PADDING_PKCS1,
+plugins/out_bigquery/bigquery.c:168:    ret = flb_crypto_sign_simple(FLB_CRYPTO_PRIVATE_KEY,
+flb_hmac_simple 6/6
+src/flb_signv4_ng.c:72:    result = flb_hmac_simple(FLB_HASH_SHA256,
+src/flb_signv4.c:71:    result = flb_hmac_simple(FLB_HASH_SHA256,
+src/aws/flb_aws_msk_iam.c:118:    result = flb_hmac_simple(FLB_HASH_SHA256,
+plugins/processor_fts/fts_crypto_api.c:172:    ret = flb_hmac_simple(FLB_HASH_SHA256, secret->bytes, secret->length,
+plugins/out_azure_blob/azure_blob_http.c:35:    return flb_hmac_simple(FLB_HASH_SHA256,
+plugins/out_azure/azure.c:279:    result = flb_hmac_simple(FLB_HASH_SHA256,
+flb_hash_simple_batch 6/3
+src/flb_hash.c:205:    return flb_hash_simple_batch(hash_type,
+plugins/in_forward/fw_prot.c:357:    ret = flb_hash_simple_batch(FLB_HASH_SHA512,
+plugins/in_forward/fw_prot.c:403:    result = flb_hash_simple_batch(FLB_HASH_SHA512,
+plugins/in_forward/fw_prot.c:443:    result = flb_hash_simple_batch(FLB_HASH_SHA512,
+plugins/out_forward/forward.c:413:    result = flb_hash_simple_batch(FLB_HASH_SHA512,
+plugins/out_forward/forward.c:462:    result = flb_hash_simple_batch(FLB_HASH_SHA512,
+flb_utils_split_free_entry 6/3
+src/flb_signv4.c:174:            flb_utils_split_free_entry(entry);
+src/flb_signv4.c:180:                flb_utils_split_free_entry(entry);
+src/flb_signv4.c:183:            flb_utils_split_free_entry(entry);
+src/flb_utils.c:524:        flb_utils_split_free_entry(entry);
+plugins/in_http/http_prot.c:433:            flb_utils_split_free_entry(cur);
+plugins/in_http/http_prot.c:443:            flb_utils_split_free_entry(cur);
+flb_sds_list_destroy_str_array 6/2
+src/flb_cfl_record_accessor.c:405:                flb_sds_list_destroy_str_array(strs);
+src/flb_cfl_record_accessor.c:413:                flb_sds_list_destroy_str_array(strs);
+src/flb_cfl_record_accessor.c:421:    flb_sds_list_destroy_str_array(strs);
+src/flb_record_accessor.c:406:                flb_sds_list_destroy_str_array(strs);
+src/flb_record_accessor.c:414:                flb_sds_list_destroy_str_array(strs);
+src/flb_record_accessor.c:422:    flb_sds_list_destroy_str_array(strs);
+flb_utils_uuid_v4_gen 4/4
+src/flb_oauth2.c:858:    if (flb_utils_uuid_v4_gen(jti) != 0) {
+src/flb_utils.c:2462:    ret = flb_utils_uuid_v4_gen(uuid);
+plugins/custom_calyptia/calyptia.c:462:    if (flb_utils_uuid_v4_gen(uuid) != 0 || strlen(uuid) == 0) {
+plugins/filter_record_modifier/filter_modifier.c:289:    ret = flb_utils_uuid_v4_gen(uuid);
+flb_time_msleep 5/4
+src/flb_pipe.c:169:                flb_time_msleep(50);
+src/flb_pipe.c:201:                flb_time_msleep(50);
+src/flb_reload.c:433:        flb_time_msleep(100);
+plugins/in_dummy/in_dummy.c:503:        flb_time_msleep(1000 * 1000);
+plugins/filter_multiline/ml.c:91:        flb_time_msleep(1);
+flb_time_diff 5/4
+src/aws/flb_aws_credentials_process.c:579:        if (flb_time_diff(&deadline, &now, &remaining) < 0) {
+plugins/filter_checklist/checklist.c:254:    flb_time_diff(&t1, &t0, &t_diff);
+plugins/filter_checklist/checklist.c:519:                flb_time_diff(&t1, &t0, &t_diff);
+plugins/in_dummy/in_dummy.c:58:            flb_time_diff(&current_timestamp,
+plugins/out_exit/exit.c:130:            flb_time_diff(&now, &ctx->start_time, &run);
+== definitions, macros, static inlines
+src/flb_unescape.c:279:int flb_unescape_string(const char *buf, int buf_len, char **unesc_buf)
+include/fluent-bit/flb_unescape.h:23:int flb_unescape_string(const char *buf, int buf_len, char **unesc_buf);
+src/flb_crypto.c:324:int flb_crypto_cleanup(struct flb_crypto *context)
+include/fluent-bit/flb_crypto.h:50:int flb_crypto_cleanup(struct flb_crypto *context);
+src/flb_utils.c:531:int flb_utils_timer_consume(flb_pipefd_t fd)
+include/fluent-bit/flb_utils.h:50:int flb_utils_timer_consume(flb_pipefd_t fd);
+src/flb_crypto.c:466:int flb_crypto_sign_simple(int key_type,
+include/fluent-bit/flb_crypto.h:77:int flb_crypto_sign_simple(int key_type,
+src/flb_hmac.c:367:int flb_hmac_simple(int hash_type,
+include/fluent-bit/flb_hmac.h:66:int flb_hmac_simple(int hash_type,
+src/flb_hash.c:156:int  flb_hash_simple_batch(int hash_type,
+include/fluent-bit/flb_hash.h:78:int flb_hash_simple_batch(int hash_type,
+src/flb_utils.c:509:void flb_utils_split_free_entry(struct flb_split_entry *entry)
+include/fluent-bit/flb_utils.h:48:void flb_utils_split_free_entry(struct flb_split_entry *entry);
+src/flb_sds_list.c:106:int flb_sds_list_destroy_str_array(char **array)
+include/fluent-bit/flb_sds_list.h:41:int flb_sds_list_destroy_str_array(char **array);
+src/flb_utils.c:2153:int flb_utils_uuid_v4_gen(char *buf)
+src/flb_utils.c:2186:int flb_utils_uuid_v4_gen(char *buf)
+include/fluent-bit/flb_utils.h:79:int flb_utils_uuid_v4_gen(char *buf);
+src/flb_time.c:82:int flb_time_msleep(uint32_t ms)
+include/fluent-bit/flb_time.h:159:int flb_time_msleep(uint32_t ms);
+src/flb_time.c:129:int flb_time_diff(struct flb_time *time1,
+include/fluent-bit/flb_time.h:165:int flb_time_diff(struct flb_time *time1,

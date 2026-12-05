@@ -254,7 +254,7 @@
       "function": "cmt_cat",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "9d194c27fe63b364baf4dba5b413629beb07516a0151a5356b76cbd180d89e83",
-      "pinned_at": "2026-12-03T15:36:59Z",
+      "pinned_at": "2026-12-05T08:36:10Z",
       "identities": [
         {
           "reviewed_at": [
@@ -274,6 +274,27 @@
               "kind": "definition",
               "declaration_sha256": "2f6e05a9e9a20ef8ccad6336d543f70111c9b50eb2762fb12f6124af64669600",
               "body_sha256": "9ac02a1da3884abc0eb3b7f82bfa4de78f880496bdde57900b1ac8a43c5f3542"
+            }
+          ]
+        },
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_cat.h",
+              "kind": "declaration",
+              "declaration_sha256": "2f6e05a9e9a20ef8ccad6336d543f70111c9b50eb2762fb12f6124af64669600"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_cat.c",
+              "kind": "definition",
+              "declaration_sha256": "2f6e05a9e9a20ef8ccad6336d543f70111c9b50eb2762fb12f6124af64669600",
+              "body_sha256": "539e3086b1a1bf510d123fd7e8c94d4ee496b3d40052cad955783d3793b73fae"
             }
           ]
         }
@@ -494,8 +515,37 @@
       "function": "cmt_decode_msgpack_create",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "2da507d0828decaf848d46967c130251108bbf95364e961fce248d329d43c5dc",
-      "pinned_at": "2026-12-04T05:33:08Z",
+      "pinned_at": "2026-12-05T08:36:11Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_decode_msgpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "b206951a238d9507dfb540b7f2d9cf4ba3b77a4f966c0435206d727008c79298"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_decode_msgpack.c",
+              "kind": "definition",
+              "declaration_sha256": "b206951a238d9507dfb540b7f2d9cf4ba3b77a4f966c0435206d727008c79298",
+              "body_sha256": "7094fba95d22194e106322550252e530be47840319250d0859034db85e54a3de"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {
@@ -523,8 +573,37 @@
       "function": "cmt_decode_msgpack_destroy",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "976317a76169c435af8153f632083988a7662ad79e13589185d2c97271659632",
-      "pinned_at": "2026-12-04T05:33:08Z",
+      "pinned_at": "2026-12-05T08:36:11Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_decode_msgpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "be9bb2d28273355dd2d7b837e3911818d4a0230de170146f38e49a0e11edb9d0"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_decode_msgpack.c",
+              "kind": "definition",
+              "declaration_sha256": "be9bb2d28273355dd2d7b837e3911818d4a0230de170146f38e49a0e11edb9d0",
+              "body_sha256": "d3b4c475e8544f1ad870c28087c96bfd27f089d18aca35300837f5e145ee98fb"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {

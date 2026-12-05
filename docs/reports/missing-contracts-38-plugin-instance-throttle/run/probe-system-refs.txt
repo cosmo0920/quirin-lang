@@ -1,0 +1,26 @@
+plugins/in_storage_backlog/sb.c 0
+src/flb_input_chunk.c 1
+3723:int flb_input_chunk_append_raw(struct flb_input_instance *in,
+src/flb_storage.c 0
+src/flb_task.c 0
+src/flb_engine.c 4
+657:        flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+666:    flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+810:            flb_output_throttle_snapshot(&ins->throttle,
+1763:                if (flb_output_throttle_admit(&dispatch->out->throttle,
+src/flb_engine_dispatch.c 2
+109:    if (flb_output_throttle_admit(&ins->throttle,
+354:                        flb_output_throttle_metrics_update(
+src/flb_scheduler.c 0
+src/flb_output.c 11
+69:        flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+121:    flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());
+123:    if (flb_output_throttle_admit(&ins->throttle,
+204:    flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+267:        flb_output_throttle_metrics_update(ins, now_ms);
+272:        flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+294:void flb_output_throttle_metrics_update(struct flb_output_instance *ins,
+308:    flb_output_throttle_snapshot(&ins->throttle, &snapshot);
+635:    if (flb_output_throttle_admit(&queued_task->out_instance->throttle,
+841:    if (flb_output_throttle_admit(&out_ins->throttle,
+972:    flb_output_throttle_metrics_update(ins, flb_output_throttle_now_ms());

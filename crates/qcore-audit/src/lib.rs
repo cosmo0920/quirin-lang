@@ -41,6 +41,7 @@ pub mod evidence;
 pub mod function_audit;
 mod ir_capture;
 pub mod link_audit;
+pub mod linker_parity;
 pub mod native_platform_matrix;
 pub mod no_build;
 pub mod observed_wait;

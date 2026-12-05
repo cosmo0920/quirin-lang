@@ -1,0 +1,14 @@
+== plugins/in_storage_backlog/sb.c
+== src/flb_input_chunk.c
+== src/flb_storage.c
+== src/flb_task.c
+== src/flb_engine.c
+  flb_engine_evl_set: 1338 
+  flb_engine_flush: 1100 1122 1697 
+  flb_notification_cleanup: 1847 2021 
+== src/flb_engine_dispatch.c
+== src/flb_scheduler.c
+  flb_sched_timer_invalidate: 346 
+  flb_sched_destroy: 799 
+== src/flb_output.c
+  flb_callback_destroy: 1024 1435 1479 

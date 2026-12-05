@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit stream-processor aggregation-node teardown
+// (`src/stream_processor/`; queue row 41) — resource-projection vocabulary
+// version 1 (`resource_view`). The row's other functions live in
+// `fluent_bit/parser_lua_sp_blob.qv` and
+// `fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv`.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`src/stream_processor/flb_sp.c` is in the Linux compile database of the
+// prepared build; `FLB_STREAM_PROCESSOR` ON):
+// - `flb_sp_aggregate_node_destroy` (`src/stream_processor/flb_sp.c:589-623`):
+//   no guard; destroys every string `aggr_node->nums[i]`, then
+//   `groupby_nums_destroy(aggr_node->groupby_nums, ...)` (`:605`, `:572-583`:
+//   frees the strings and the array), then for every aggregating key of
+//   `cmd->keys` calls the fixed static table entry
+//   `aggregate_func_destroy[ckey->aggr_func - 1]`
+//   (`src/stream_processor/flb_sp_aggregate_func.c:357-364`: either a no-op or
+//   `flb_free(aggr_node->aggregate_data[key_id])`, `:310-319`; not a plugin
+//   callback), then frees `aggr_node->nums`, `aggr_node->aggregate_data` and
+//   `flb_free(aggr_node)` (`:620-622`) on every path: releases a non-NULL
+//   `aggr_node`. `cmd` is only read (its key list): borrowed.
+//
+// ABI (`include/fluent-bit/stream_processor/flb_sp.h:187-188`, agreeing with
+// the definition): struct pointers are `ptr<mut, u8>`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - That `aggr_node` is unlinked from its task's `aggregate_list` / red-black
+//   tree before the call: the function's comment requires the caller to do so
+//   (`:585-588`) and the body does not; that obligation is not stated.
+// - The interior of `aggr_node` (strings, aggregate data) and the producer
+//   of `aggr_node`, which is not declared.
+// - Nullability of either argument beyond the unguarded dereferences cited.
+
+extern fn flb_sp_aggregate_node_destroy(cmd: ptr<mut, u8>,
+                                        aggr_node: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_released(aggr_node, nonnull);
+    ensures normal resource_return_none();
+};

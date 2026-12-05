@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-37-ENGINE-SCHED-ROUTER",
+ "base": "99e33064a",
+ "measured_tip": "13d493950",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-37-ENGINE-SCHED-ROUTER** (USER DECISION 2026-12-04; queue row #37; [report](../../reports/missing-contracts-37-engine-sched-router/README.md)). New provider module `quirin-provider-fluent-bit:fluent_bit/engine_sched_router.qv` (every candidate is defined directly in Fluent Bit `src/`, so the module is flat) declares four of the ten row-37 candidates in resource contract v1, each body read at `1a9b0d532`: `flb_router_match` borrows every argument (a read-only tag/pattern match); `flb_env_destroy` and `flb_callback_destroy` release a non-NULL argument on their only path (neither calls a callback); `flb_sched_destroy` releases a nullable `sched` on every non-NULL path after tearing down its requests, timers and channel. Six are omitted fail-closed: `flb_config_exit` (invokes every registered plugin's `cb_destroy`, joins the log worker, `dlclose`s DSO plugins), `flb_engine_flush` (dispatches tasks, starts output flushes and test-formatter callbacks), `flb_notification_cleanup` (a `destructor` function pointer and a free conditional on `dynamically_allocated`), `flb_sched_timer_invalidate` (a deferred transfer of the timer to `sched->timers_drop`), and `flb_engine_evl_get` / `flb_engine_evl_set` (a thread-local pointer; row-11 precedent). Call sites re-measured at `1a9b0d532` (9/2, 7/5, 7/4, 8/5, 7/5, 6/5, 6/5, 6/4, 5/3, 5/4; none a macro or static inline). Pinned with 0 flexible (372 pinned, 368 before; no existing entry changed); `contracts.py sync`/`check` exit 0. Not measured by this card (batch brief: the fluent-bit-system route stalls on this host; the integrator measures the batch once): no moved row and no Unknown -> Safe is claimed. The prediction (`route system` / `none`) rests on the probe: the declared releases reach the system rows `flb_sched_create`, `flb_output_instance_destroy` and `flb_output_new`, each expected to keep other refusals.",
+ "status_edits": [],
+ "ledger": []
+}

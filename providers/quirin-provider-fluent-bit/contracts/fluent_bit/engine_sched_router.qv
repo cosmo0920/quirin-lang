@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit engine, scheduler, router and environment lifecycle: tag/match
+// routing test, environment and callback-table teardown, and scheduler
+// teardown — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e (every
+// function below is defined directly in `src/`):
+// - `flb_router_match` (`src/flb_router.c:144-148`): returns
+//   `router_match(tag, tag_len, match, match_regex)`, a `static inline`
+//   (`:38-142`) that only reads `tag` (up to `tag_len` bytes), the
+//   NUL-terminated `match` and, under `FLB_HAVE_REGEX`, `match_regex->regex`
+//   (`onig_match`, `:69-73`); it allocates nothing, stores nothing and frees
+//   nothing. Every argument is borrowed; the `int` result is a match flag.
+// - `flb_env_destroy` (`src/flb_env.c:97-119`): dereferences `env`
+//   unconditionally (`&env->vars`, `:103`), frees every variable node and its
+//   `name`/`value`/`uri` strings (`:103-115`, the member tests decide only
+//   which interior strings exist), destroys `env->ht`
+//   (`flb_hash_table_destroy`, `:117`) and calls `flb_free(env)` (`:118`) on
+//   the only path. `env` is released, non-NULL. No callback is invoked.
+// - `flb_callback_destroy` (`src/flb_callback.c:118-134`): destroys `ctx->ht`
+//   (`:124`, whose values are by-value copies of entry pointers,
+//   `flb_callback_set`, `:67-68`), unlinks and frees every entry and its
+//   `name` (`:126-131`), and calls `flb_free(ctx)` (`:133`) on the only path.
+//   No entry's `cb` is called (only `flb_callback_do`, `:114`, calls one).
+//   `ctx` is released, non-NULL (no guard; `ctx->ht` is read first).
+// - `flb_sched_destroy` (`src/flb_scheduler.c:815-866`): returns `0` when
+//   `sched` is `NULL` (`:823-825`); otherwise destroys every request on
+//   `requests` and `requests_wait` (`flb_sched_request_destroy`,
+//   `:827-838`, declared in `teardown_destroy.qv`; each request's timer is
+//   moved onto `timers_drop`), every timer on `timers` (event removed from
+//   `sched->evl`, `mk_event_timeout_destroy`, then `flb_sched_timer_destroy`,
+//   `:841-846`) and on `timers_drop` (`:849-853`), the notification channel
+//   when open (`mk_event_channel_destroy`, `:855-862`), and calls
+//   `flb_free(sched)` (`:864`) on every non-NULL path. No timer callback is
+//   called. `sched` is released, nullable; the `int` result is a count.
+//
+// Fail-closed omissions (not declarable faithfully in resource contract v1):
+// - `flb_config_exit` (`src/flb_config.c:613-817`): frees `config`
+//   (`:816`) on its only path, but on the way invokes every registered
+//   custom/input/output/filter/processor plugin's `cb_destroy` function
+//   pointer (`flb_plugins_unregister`, `include/fluent-bit/flb_plugins.h.in:55-103`,
+//   e.g. `:67-68`, `:76-77`, `:85-86`), joins the log worker thread
+//   (`flb_log_destroy`, `src/flb_log.c:1342-1347`) and `dlclose`s each DSO
+//   plugin (`flb_plugin_destroy`, `src/flb_plugin.c:174-180`, `:468-495`):
+//   callbacks with unproven effects.
+// - `flb_engine_flush` (`src/flb_engine.c:206-224`): calls
+//   `flb_engine_dispatch` for each (selected) input instance
+//   (`src/flb_engine_dispatch.c:412-519`), which creates tasks from the
+//   instance's chunks, starts output flushes (`tasks_start`, `:280`,
+//   `flb_output_task_flush`, `:380`), invokes an output's
+//   `test_formatter.callback` (`:332`) and destroys finished test tasks
+//   (`:510-517`): callbacks and task custody with unproven effects.
+// - `flb_notification_cleanup` (`src/flb_notification.c:372-381`): calls
+//   `notification->destructor` when set (`:374-376`, a function pointer) and
+//   frees `notification` only when `dynamically_allocated` (`:378-380`):
+//   a callback with unproven effects and a conditional free.
+// - `flb_sched_timer_invalidate` (`src/flb_scheduler.c:894-902`): disables
+//   the timer's event (`flb_sched_timer_cb_disable`) and moves it onto
+//   `timer->sched->timers_drop`, where `flb_sched_timer_cleanup` frees it
+//   after the event-loop round: a deferred ownership transfer to a holder
+//   reached through `timer`, not through a parameter (the declared
+//   `flb_sched_request_destroy` models the same step as `#moved`).
+// - `flb_engine_evl_get` / `flb_engine_evl_set` (`src/flb_engine.c:127-138`):
+//   `FLB_TLS_GET` / `FLB_TLS_SET` of the thread-local `flb_engine_evl`: a
+//   thread-local pointer, read or stored, not owned by the caller and not tied
+//   to a parameter (precedent: `flb_sched_ctx_get`, `cf_env_kv_parser.qv`).
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_router_match`: the match semantics and the result value; that
+//   `match_regex`, when non-NULL, is a `struct flb_regex *`; the
+//   `flb_error` log-callback reach on a regex failure (`:75`).
+// - `flb_env_destroy`, `flb_callback_destroy`: that no holder still points at
+//   the released object (`config->env`, `ins->callback`,
+//   `aws_client->http_cb_ctx` are not cleared here), and the interior
+//   strings beyond the member tests cited. `flb_callback`'s `name` and
+//   `config` members are neither initialised by `flb_callback_create` nor
+//   released here.
+// - `flb_sched_destroy`: the coroutine timer lists (`timer_coro_list`,
+//   `timer_coro_list_drop`, initialised at `:764-765`) are not destroyed;
+//   timer and request `data` pointers are not released; `sched->evl` and
+//   `sched->config` are borrowed from the creator and not released; that no
+//   holder (`config->sched`, a thread's TLS scheduler) still points at
+//   `sched`.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_router_match(tag: ptr<const, u8>,
+                           tag_len: i32,
+                           match: ptr<const, u8>,
+                           match_regex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(match);
+    ensures normal resource_borrowed(match_regex);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_env_destroy(env: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(env, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_callback_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sched_destroy(sched: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sched, nullable);
+    ensures normal resource_return_none();
+};

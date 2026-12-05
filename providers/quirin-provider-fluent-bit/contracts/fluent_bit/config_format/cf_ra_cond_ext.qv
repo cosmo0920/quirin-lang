@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit config-format context construction, key translation and group
+// creation (`src/config_format/`) — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_cf_create` (`src/config_format/flb_config_format.c:104-149`):
+//   `flb_calloc`s a `struct flb_cf` (`:108`) and returns `NULL` on failure
+//   (`:109-112`); otherwise sets `format` and initialises its embedded list
+//   heads in place (`:113-146`) and returns the fresh context: owned, nullable.
+//   Its release is `flb_cf_destroy` (`:151-174`, declared in
+//   `fluent_bit/mp_pack_aws_sqldb.qv` as `resource_released(cf, nonnull)`),
+//   which walks `cf->env`, releases metas and sections and calls
+//   `flb_free(cf)` on every path.
+// - `flb_cf_key_translate` (`src/config_format/flb_config_format.c:38-102`):
+//   returns `NULL` when `key` is `NULL` or `len <= 0` (`:45-47`, before any
+//   read of `cf`); otherwise reads `cf->format` (`:50`) and every non-NULL
+//   result is a fresh `flb_sds_t` created in this call
+//   (`flb_sds_create_len`, `:51`, `:69`; `flb_sds_create_size`, `:73`, grown
+//   in place by `flb_sds_cat_safe`, which keeps `out` valid on failure,
+//   `src/flb_sds.c:204-214`); `NULL` on each allocation failure (`:52-54`,
+//   `:74-76`). `key` is only read: owned, nullable result, released by the
+//   declared `flb_sds_destroy` (`fluent_bit/resource_memory.qv`). `cf` and
+//   `len` borrowed.
+// - `flb_cf_group_create` (`src/config_format/flb_config_format.c:640-680`):
+//   returns `NULL` when `name` is `NULL`, empty or `len < 1` (`:645-647`), or
+//   on any allocation failure, each failure arm freeing the partial group
+//   (`:651-654`, `:658-661`, `:670-674`). On success it links the group into
+//   `s->groups` (`mk_list_add`, `:677`) before returning it, so every non-NULL
+//   result is owned by the section (released by `flb_cf_section_destroy`,
+//   `:813-839`, which calls `flb_cf_group_destroy` on every entry of
+//   `s->groups`): a container-held child borrowed from `s` (C04.3.4 rule 4).
+//   `name` is copied with `flb_sds_create_len` (`:669`): borrowed. `cf` is not
+//   used. `len` is a scalar.
+//
+// ABI (`include/fluent-bit/config_format/flb_cf.h:140,142,181-182`, agreeing
+// with the definitions): struct pointers, `char *` and `flb_sds_t` are
+// `ptr<mut, u8>`, `int` is `i32`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_cf_create`: anything about the context's later contents (sections,
+//   env entries, metas added by other calls are released by `flb_cf_destroy`
+//   but are not stated here).
+// - `flb_cf_key_translate`: that `key[0..len]` is readable, and the result's
+//   string content (lower-cased or camelCase-to-snake_case translated).
+// - `flb_cf_group_create`: the borrowed group's validity beyond the borrow
+//   rule (it dies with `s`, or with an explicit `flb_cf_group_destroy`, which
+//   is not declared). In `flb_config_format.c` itself the body returns a
+//   local rather than a member read of `s`, so gateway rule 13a withdraws the
+//   declaration in that unit (fail-closed). A caller release of the result
+//   refuses (Unknown), never accuses.
+// - The omitted row-39 candidate `flb_cf_create_from_file`
+//   (`:998-1032`): it returns the caller's `cf` when `cf` is non-NULL and a
+//   fresh owned context only when `cf` is `NULL`
+//   (`flb_cf_fluentbit_create`, `src/config_format/flb_cf_fluentbit.c:819-861`;
+//   `flb_cf_yaml_create`, `src/config_format/flb_cf_yaml.c:4224-4273`):
+//   ownership of the result depends on an argument, so it is not declared.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_cf_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_cf_key_translate(cf: ptr<mut, u8>,
+                               key: ptr<mut, u8>,
+                               len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_cf_group_create(cf: ptr<mut, u8>,
+                              s: ptr<mut, u8>,
+                              name: ptr<mut, u8>,
+                              len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};

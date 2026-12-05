@@ -656,6 +656,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-mbl-pinned-bodies](fb-mbl-pinned-bodies/README.md) | FB-MBL-PINNED-BODIES: route T over the pinned mem_buf_limit bodies |
 
+| [fb-plugin-chunk-lifecycle-audit](fb-plugin-chunk-lifecycle-audit/README.md) | FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT |
+
 | [fb-plugin-descriptor-nonnull](archive/contracts-and-premises/fb-plugin-descriptor-nonnull/README.md) | FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE |
 
 | [fb-processor-instance-allocation-size](archive/contracts-and-premises/fb-processor-instance-allocation-size/README.md) | FB-PROCESSOR-INSTANCE-ALLOCATION-SIZE: a processor instance allocated by the filter instance's size |
@@ -934,6 +936,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-36-multiline-lifecycle](missing-contracts-36-multiline-lifecycle/README.md) | MISSING-CONTRACTS-36-MULTILINE-LIFECYCLE |
 
+| [missing-contracts-37-engine-sched-router](missing-contracts-37-engine-sched-router/README.md) | MISSING-CONTRACTS-37-ENGINE-SCHED-ROUTER |
+
+| [missing-contracts-38-plugin-instance-throttle](missing-contracts-38-plugin-instance-throttle/README.md) | MISSING-CONTRACTS-38-PLUGIN-INSTANCE-THROTTLE |
+
+| [missing-contracts-39-cf-ra-cond-ext](missing-contracts-39-cf-ra-cond-ext/README.md) | MISSING-CONTRACTS-39-CF-RA-COND-EXT |
+
+| [missing-contracts-40-crypto-hmac-utils](missing-contracts-40-crypto-hmac-utils/README.md) | MISSING-CONTRACTS-40-CRYPTO-HMAC-UTILS |
+
+| [missing-contracts-41-parser-lua-sp-blob](missing-contracts-41-parser-lua-sp-blob/README.md) | MISSING-CONTRACTS-41-PARSER-LUA-SP-BLOB |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
@@ -1073,6 +1085,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [package-bytes-depend-on-checkout](archive/language-and-tooling/package-bytes-depend-on-checkout/README.md) | PACKAGE-BYTES-DEPEND-ON-CHECKOUT |
 
+| [pin-live-route-revisions](pin-live-route-revisions/README.md) | PIN-LIVE-ROUTE-REVISIONS |
+
 | [pin-regenerate-stamp-monotonicity](archive/language-and-tooling/pin-regenerate-stamp-monotonicity/README.md) | PIN-REGENERATE-STAMP-MONOTONICITY |
 
 | [pipe-drop-stage](archive/language-and-tooling/pipe-drop-stage/README.md) | PIPE-DROP-STAGE — the releasing pipeline stage (wave 23) |
@@ -1170,6 +1184,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r126-integration](r126-integration/README.md) | R126-INTEGRATION: integration decisions for batch r126 |
 
 | [r127-integration](r127-integration/README.md) | R127-INTEGRATION: integration decisions for batch r127 |
+
+| [r128-integration](r128-integration/README.md) | R128-INTEGRATION: integration decisions for batch r128 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
