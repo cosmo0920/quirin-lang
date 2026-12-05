@@ -177,4 +177,23 @@ the ChunkIO bullet of `missing-contracts-queue.md`.
 
 ## Gate
 
-GATE_PLACEHOLDER
+Every command through `private/toolchain/env.sh`, builds under
+`scripts/gate_slot.py`; logs under the worktree's `private/mccio/` and
+`private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 10716d0c9 --out private/gate` (scoped; started on the module commit `f189bedd3`; the records commit `1e57918be`, docs only, landed while it ran) | 0 | 17 steps passed; rust-suite 280 units, 3,544 passed, 0 failed, 10 ignored (1,445 s; includes `contract_views`, `neighbours`, `prod_contracts`); Python 861 tests OK (176 s); fmt and Clippy (root) 0; probes 0; provider packages built and verified; provider workspace tests 190 passed, 0 failed, 1 ignored (14,055 s); provider fmt 0, provider Clippy 0 (6,571 s) |
+| `cargo test --manifest-path providers/Cargo.toml -p qcore-provider-chunkio --locked --offline` | 0 | 1 passed |
+| `quirin-audit pin --crate qcore-provider-chunkio` at `1a9b0d532` | 0 | 48 pinned, 0 flexible (+5, insertions only) |
+| `quirin-audit views --sync` / `--check` | 0 / 0 | 59 multi-module functions, 63 checked relations |
+| `providers/contracts.py sync` / `check` (after the pin) | 0 / 0 | |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` | 1 / 1 / 1 | as designed (entries not recorded at that revision); this card's 5 in force at each, 0 not in force, 0 stale |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | `INDEX.md`, `README.md` regenerated |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+No Rust code changed, so no Windows-target Clippy; no test fixture changed,
+so no LLP64 scan. The fluent-bit-system route, opt-in current and pinned
+routes were not run (batch brief). No Lean change.
