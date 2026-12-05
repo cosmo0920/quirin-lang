@@ -1163,6 +1163,72 @@
       "premises": {},
       "sha256": "39a237673b5b308f334458f340f96774d5a72254ca57a6d7e93dda64c086ef9b"
     },
+    "chunkio/resource_lifecycle.qv": {
+      "clause_count": 20,
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "cio_memfs_close",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_counter_total_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_counter_total_sub",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_counter_total_up_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_counter_total_up_sub",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "bce8a6c605d5672961063537dd24c7e4dd5bcced6c578225d141c959b94644c8"
+    },
     "chunkio/resource_open_close.qv": {
       "clause_count": 12,
       "declaration_count": 2,
@@ -1329,6 +1395,7 @@
     "chunkio/logging.qv",
     "chunkio/resource_content.qv",
     "chunkio/resource_destructor.qv",
+    "chunkio/resource_lifecycle.qv",
     "chunkio/resource_open_close.qv"
   ],
   "schema_version": 2

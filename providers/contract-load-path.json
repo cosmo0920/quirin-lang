@@ -51,6 +51,7 @@
         "chunkio/parent_teardown.qv",
         "chunkio/resource_content.qv",
         "chunkio/resource_destructor.qv",
+        "chunkio/resource_lifecycle.qv",
         "chunkio/resource_open_close.qv",
         "chunkio/stream_destructor.qv",
         "chunkio/teardown_observation.qv",
@@ -66,6 +67,7 @@
         "chunkio/logging.qv",
         "chunkio/resource_content.qv",
         "chunkio/resource_destructor.qv",
+        "chunkio/resource_lifecycle.qv",
         "chunkio/resource_open_close.qv"
       ],
       "bounds_view": [

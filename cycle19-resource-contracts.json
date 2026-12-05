@@ -132,6 +132,7 @@
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_destructor.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/logging.qv",
-    "providers/qcore-provider-chunkio/contracts/chunkio/resource_content.qv"
+    "providers/qcore-provider-chunkio/contracts/chunkio/resource_content.qv",
+    "providers/qcore-provider-chunkio/contracts/chunkio/resource_lifecycle.qv"
   ]
 }
