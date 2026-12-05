@@ -210,6 +210,23 @@ implementation commit.
 | Data-only units: `Unknown` on the linker | None in the selection |
 | Stage 1 time within 10 % of base | **Missed**: the linker took 3:31 against 1:44, because the two refutation phases re-extract every unit (2 declarations refuted). A single phase costs about the same as base |
 
+## Gate
+
+All three checks below passed:
+
+- **Scoped gate.** `python3 scripts/gate_scope.py --base 99e33064a` passed
+  all 7 steps:
+  - fmt;
+  - Clippy;
+  - the Rust suite: 733 units, 10,801 passed, 0 failed, 25 ignored;
+  - both reevaluation probes;
+  - the Python suite: 861 tests.
+
+  Lean was out of scope, and the provider gate was not selected.
+- **Windows Clippy.** The `x86_64-pc-windows-msvc` run with
+  `--all-targets -D warnings` exited 0 with no warnings.
+- **LLP64 fixture scan.** 0 counted.
+
 ## Files
 
 - `crates/qcore-audit/src/linker_parity.rs` (new)
