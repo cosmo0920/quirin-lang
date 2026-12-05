@@ -56,6 +56,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/cfl/null_deref.qv"),
     ),
     (
+        "cfl/overlap_projections.qv",
+        include_str!("../contracts/cfl/overlap_projections.qv"),
+    ),
+    (
         "cfl/resource_arena.qv",
         include_str!("../contracts/cfl/resource_arena.qv"),
     ),

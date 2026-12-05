@@ -8693,6 +8693,35 @@
       ]
     },
     {
+      "function": "flb_output_net_default",
+      "module": "fluent_bit/overlap_projections.qv",
+      "contract_sha256": "0685cf89ca102ab3a1ff141f892f669289fdd07dbbd5780ac8eee2b8acf82f77",
+      "pinned_at": "2026-12-05T14:13:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_output.h",
+              "kind": "declaration",
+              "declaration_sha256": "68030077e03f882f9ea1aa1c23c489aed97bff9e772729723f06205e4695d0d4"
+            },
+            {
+              "path": "src/flb_output.c",
+              "kind": "definition",
+              "declaration_sha256": "fa403d968fbb122180bb27d125e51a765300740f2f196db6733cce9b8be6c5f2",
+              "body_sha256": "8d772b8ad9176272b085836581fb28861f4486bdb9660694ff27512f4577a926"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_output_set_http_debug_callbacks",
       "module": "fluent_bit/ingest_filter_task_sqldb.qv",
       "contract_sha256": "ea54b6b1cfa83cda9a9bb777e6b1222320ca6580f0c37c7d0f3d10c81086f8df",

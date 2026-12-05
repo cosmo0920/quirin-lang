@@ -4245,6 +4245,30 @@
       },
       "sha256": "486820d59ff4a03c18f01dc50d2756bb20533b8e898da085aa4c6d2a28cd0d35"
     },
+    "fluent_bit/overlap_projections.qv": {
+      "clause_count": 6,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 6,
+          "name": "flb_output_net_default",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
+    },
     "fluent_bit/parser_lua_sp_blob.qv": {
       "clause_count": 30,
       "declaration_count": 7,
@@ -6451,6 +6475,7 @@
     "fluent_bit/oauth2_lifecycle.qv",
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
+    "fluent_bit/overlap_projections.qv",
     "fluent_bit/parser_lua_sp_blob.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
     "fluent_bit/plugin_instance_throttle.qv",

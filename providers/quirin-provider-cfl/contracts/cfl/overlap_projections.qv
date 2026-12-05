@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CFL atomics, which already carry the conditional own-event model
+// `cfl/atomic.qv`, projected to resource-projection vocabulary version 1
+// (`resource_view`; queue row #46 and the CFL bullet of "Existing detailed
+// `.qv` models not yet projected"). Each declaration names that model with
+// `quant #view_of`, checked by `contract_views` and recorded in
+// `providers/contract-views.lock`.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e. The
+// build selects one backend by compiler (`lib/cfl/src/CMakeLists.txt:36-49`):
+// Clang `lib/cfl/src/cfl_atomic_clang.c` (the prepared build), GNU
+// `cfl_atomic_gcc.c`, MSVC `cfl_atomic_msvc.c`, otherwise
+// `cfl_atomic_generic.c`. Every backend agrees on custody:
+// - `cfl_atomic_store(storage, new_value)` (clang `:34-37`, gcc `:34-37`):
+//   one `__atomic_store_n(storage, new_value, __ATOMIC_SEQ_CST)`. Generic
+//   (`:80-98`) and MSVC (`:93-106`, `:150-153`) write `*storage` under the
+//   backend's static lock or with `_InterlockedExchange64`, or return early.
+//   Borrows `storage` and `new_value`; returns nothing.
+// - `cfl_atomic_load(storage)` (clang `:39-42`, gcc `:39-42`): one
+//   `__atomic_load_n(storage, __ATOMIC_SEQ_CST)`. Generic (`:100-121`) and
+//   MSVC (`:108-125`, `:155-158`) read `*storage` likewise, or return 0.
+//   Borrows `storage`; the result is a `uint64_t` scalar.
+// - `cfl_atomic_compare_exchange(storage, old_value, new_value)` (clang
+//   `:27-32`, gcc `:27-32`): one `__atomic_compare_exchange` on `storage`
+//   with the two values copied to the stack. Generic (`:50-78`) and MSVC
+//   (`:66-91`, `:134-148`) compare and write `*storage` likewise, or return
+//   0. Borrows every argument; the result is an `int` scalar.
+// No backend allocates, frees or stores a caller pointer; the generic and
+// MSVC backends touch only their own static lock and status words.
+//
+// NOT CLAIMED: atomicity, ordering or the own-event value effects (those are
+// `cfl/atomic.qv`'s, under its backend premise); that `storage` is non-NULL,
+// live or aligned; the generic/MSVC early-return values.
+//
+// Omitted fail-closed (reasons in
+// docs/reports/missing-contracts-46-overlap-projections/README.md):
+// - `cfl_list_init` (`lib/cfl/include/cfl/cfl_list.h:75`): a header
+//   `static inline`, not a declarable function.
+// - `cfl_hash_64bits_reset`, `cfl_hash_64bits_update`, `cfl_hash_64bits_digest`
+//   (`lib/cfl/include/cfl/cfl_hash.h:30-32`): macros naming
+//   `XXH3_64bits_reset`/`_update`/`_digest`; no call site keeps the name.
+// - `cfl_arena_create_with_options` (`lib/cfl/src/cfl_arena.c:236`): calls
+//   the caller-supplied `options->malloc_fn` and retains
+//   `options->allocator_context` and `free_fn` in the arena: a callback with
+//   unproven effects and a retained pointer; its model
+//   (`cfl/lifetime/arena_lifetime.qv`) also has no `options` parameter, so no
+//   view signature can agree with it.
+
+extern fn cfl_atomic_store(storage: ptr<mut, u8>, new_value: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cfl/atomic.qv;
+    ensures normal resource_borrowed(storage);
+    ensures normal resource_borrowed(new_value);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_atomic_load(storage: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    quant #view_of cfl/atomic.qv;
+    ensures normal resource_borrowed(storage);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_atomic_compare_exchange(storage: ptr<mut, u8>, old_value: u64, new_value: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cfl/atomic.qv;
+    ensures normal resource_borrowed(storage);
+    ensures normal resource_borrowed(old_value);
+    ensures normal resource_borrowed(new_value);
+    ensures normal resource_return_none();
+};
