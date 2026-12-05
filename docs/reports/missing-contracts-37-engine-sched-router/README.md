@@ -132,6 +132,26 @@ this host. No moved row and no Unknown -> Safe move is claimed.
   position (after `engine_blockers.qv`).
 - No host path in `providers/`.
 
+### Live routes' revisions (USER DECISION 2026-12-05, "Pin at audited revisions")
+
+`quirin-audit pin --source-root <tree> --check --crate
+quirin-provider-fluent-bit` (read only) at each live revision, after the
+1a9b0d532 pin:
+
+| Revision (route) | Crate summary | This card's four declarations |
+|---|---|---|
+| `66910c10` (corpus / twelve-home) | exit 1: 82 recorded, 242 in force through another revision, 48 not in force, 0 stale | all 4 in force through the identity reviewed at `1a9b0d532` |
+| `046accf6` (system) | exit 1: 147 recorded, 184 in force through another revision, 41 not in force, 0 stale | all 4 in force through the identity reviewed at `1a9b0d532` |
+| `6d12f29c` (slice) | exit 1: 0 recorded, 331 in force through another revision, 41 not in force, 0 stale | all 4 in force through the identity reviewed at `1a9b0d532` |
+
+The audited sites of `flb_router_match`, `flb_env_destroy`,
+`flb_callback_destroy` and `flb_sched_destroy` match the reviewed `1a9b0d532`
+identity at every live revision. None of the four is listed not in force,
+so no `--function` pin and no revision-specific omission was needed, and
+`contracts.lock` is unchanged by this step. Each nonzero exit comes only from
+other modules' entries that are not in force at that revision. Logs:
+`private/mc37/check-{66910c10,046accf6,6d12f29c}.log`.
+
 ## Files likely to conflict
 
 `providers/quirin-provider-fluent-bit/{contracts.lock,contract-inventory.lock,src/lib.rs}`,
