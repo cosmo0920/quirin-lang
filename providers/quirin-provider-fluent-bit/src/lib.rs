@@ -56,6 +56,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
     ),
     (
+        "fluent_bit/crypto_hmac_utils.qv",
+        include_str!("../contracts/fluent_bit/crypto_hmac_utils.qv"),
+    ),
+    (
         "fluent_bit/downstream_tls_session.qv",
         include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
     ),
