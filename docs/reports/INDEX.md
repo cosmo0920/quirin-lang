@@ -942,6 +942,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-40-crypto-hmac-utils](missing-contracts-40-crypto-hmac-utils/README.md) | MISSING-CONTRACTS-40-CRYPTO-HMAC-UTILS |
 
+| [missing-contracts-41-parser-lua-sp-blob](missing-contracts-41-parser-lua-sp-blob/README.md) | MISSING-CONTRACTS-41-PARSER-LUA-SP-BLOB |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |

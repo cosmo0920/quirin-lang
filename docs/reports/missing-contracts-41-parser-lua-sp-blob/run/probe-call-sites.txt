@@ -1,0 +1,113 @@
+flb_sp_aggregate_node_destroy 9/2
+src/stream_processor/flb_sp.c:645:        flb_sp_aggregate_node_destroy(task->cmd, aggr_node);
+src/stream_processor/flb_sp.c:653:            flb_sp_aggregate_node_destroy(task->cmd, aggr_node);
+src/stream_processor/flb_sp.c:1376:            flb_sp_aggregate_node_destroy(cmd, aggr_node);
+src/stream_processor/flb_sp.c:1384:                flb_sp_aggregate_node_destroy(cmd, aggr_node);
+src/stream_processor/flb_sp.c:1402:                flb_sp_aggregate_node_destroy(cmd, aggr_node);
+src/stream_processor/flb_sp.c:1922:        flb_sp_aggregate_node_destroy(cmd, aggr_node);
+src/stream_processor/flb_sp_window.c:47:                flb_sp_aggregate_node_destroy(cmd, aggr_node);
+src/stream_processor/flb_sp_window.c:72:                    flb_sp_aggregate_node_destroy(cmd, aggr_node);
+src/stream_processor/flb_sp_window.c:97:            flb_sp_aggregate_node_destroy(cmd, aggr_node_hs);
+flb_lua_tompack 8/1
+src/flb_lua.c:507:        flb_lua_tompack(l, writer, 0, l2cc);
+src/flb_lua.c:575:                flb_lua_tompack(l, writer, -1, l2cc);
+src/flb_lua.c:588:                flb_lua_tompack(l, writer, -1, l2cc);
+src/flb_lua.c:596:    flb_lua_tompack(l, writer, -1, l2cc);
+src/flb_lua.c:597:    flb_lua_tompack(l, writer, 0, l2cc);
+src/flb_lua.c:679:            flb_lua_tompack(l, writer, -1, l2cc);
+src/flb_lua.c:680:            flb_lua_tompack(l, writer, 0, l2cc);
+src/flb_lua.c:750:                    flb_lua_tompack(l, writer, 0, l2cc);
+flb_parser_decoder_list_destroy 7/2
+src/flb_parser_decoder.c:645:            flb_parser_decoder_list_destroy(list);
+src/flb_parser_decoder.c:654:            flb_parser_decoder_list_destroy(list);
+src/flb_parser_decoder.c:692:            flb_parser_decoder_list_destroy(list);
+src/flb_parser_decoder.c:702:            flb_parser_decoder_list_destroy(list);
+src/flb_parser_decoder.c:711:            flb_parser_decoder_list_destroy(list);
+src/flb_parser.c:1114:        flb_parser_decoder_list_destroy(parser->decoders);
+src/flb_parser.c:1425:        flb_parser_decoder_list_destroy(decoders);
+flb_blob_db_unlock 7/1
+plugins/out_s3/s3.c:3996:                    flb_blob_db_unlock(&ctx->blob_db);
+plugins/out_s3/s3.c:4042:                    flb_blob_db_unlock(&ctx->blob_db);
+plugins/out_s3/s3.c:4122:                flb_blob_db_unlock(&ctx->blob_db);
+plugins/out_s3/s3.c:4135:                flb_blob_db_unlock(&ctx->blob_db);
+plugins/out_s3/s3.c:4152:                flb_blob_db_unlock(&ctx->blob_db);
+plugins/out_s3/s3.c:4170:                    flb_blob_db_unlock(&ctx->blob_db);
+plugins/out_s3/s3.c:4247:    flb_blob_db_unlock(&ctx->blob_db);
+flb_lua_pushmsgpack 6/2
+src/flb_lua.c:310:                    flb_lua_pushmsgpack(l, p+i);
+src/flb_lua.c:327:                    flb_lua_pushmsgpack(l, &(p+i)->key);
+src/flb_lua.c:333:                    flb_lua_pushmsgpack(l, &(p+i)->val);
+plugins/filter_lua/lua.c:561:                flb_lua_pushmsgpack(ctx->lua->state, log_event.group_attributes);
+plugins/filter_lua/lua.c:568:                flb_lua_pushmsgpack(ctx->lua->state, log_event.metadata);
+plugins/filter_lua/lua.c:575:        flb_lua_pushmsgpack(ctx->lua->state, log_event.body);
+flb_sp_cmd_stream_prop_get 6/3
+src/stream_processor/flb_sp_stream.c:87:    tmp = flb_sp_cmd_stream_prop_get(task->cmd, "tag");
+src/stream_processor/flb_sp_stream.c:107:    tmp = flb_sp_cmd_stream_prop_get(task->cmd, "routable");
+src/stream_processor/flb_sp_stream.c:116:    tmp = flb_sp_cmd_stream_prop_get(task->cmd, "storage.type");
+src/stream_processor/flb_sp.c:408:    if (flb_sp_cmd_stream_prop_get(cmd, "seconds") != NULL) {
+src/stream_processor/flb_sp.c:409:        snapshot->time_limit = atoi(flb_sp_cmd_stream_prop_get(cmd, "seconds"));
+src/stream_processor/parser/flb_sp_parser.c:429:    tmp = flb_sp_cmd_stream_prop_get(cmd, "tag");
+flb_sp_cmd_destroy 6/2
+src/stream_processor/flb_sp.c:446:        flb_sp_cmd_destroy(cmd);
+src/stream_processor/flb_sp.c:454:        flb_sp_cmd_destroy(cmd);
+src/stream_processor/flb_sp.c:460:        flb_sp_cmd_destroy(cmd);
+src/stream_processor/flb_sp.c:468:        flb_sp_cmd_destroy(cmd);
+src/stream_processor/flb_sp.c:680:    flb_sp_cmd_destroy(task->cmd);
+src/stream_processor/parser/flb_sp_parser.c:402:        flb_sp_cmd_destroy(cmd);
+flb_blob_db_file_set_aborted_state 5/1
+plugins/out_s3/s3.c:4004:            flb_blob_db_file_set_aborted_state(&ctx->blob_db, file_id, 0);
+plugins/out_s3/s3.c:4053:                flb_blob_db_file_set_aborted_state(&ctx->blob_db, file_id, 0);
+plugins/out_s3/s3.c:4192:                    flb_blob_db_file_set_aborted_state(&ctx->blob_db, file_id, 1);
+plugins/out_s3/s3.c:4318:        flb_blob_db_file_set_aborted_state(&ctx->blob_db, file_id, 1);
+plugins/out_s3/s3.c:4567:            flb_blob_db_file_set_aborted_state(&ctx->blob_db, file_id, 1);
+flb_blob_db_file_fetch_part_count 4/1
+src/flb_blob_db.c:648:                    *part_count = flb_blob_db_file_fetch_part_count(context, *id);
+src/flb_blob_db.c:762:                        *part_count = flb_blob_db_file_fetch_part_count(context, *id);
+src/flb_blob_db.c:1019:        *part_count = flb_blob_db_file_fetch_part_count(context, *file_id);
+src/flb_blob_db.c:1235:            *part_count = flb_blob_db_file_fetch_part_count(context, *file_id);
+flb_luajit_destroy 5/3
+src/flb_luajit.c:92:        flb_luajit_destroy(lj);
+plugins/processor_fts/fts_runtime.c:187:        flb_luajit_destroy(ctx->vm);
+plugins/filter_lua/lua.c:143:    flb_luajit_destroy(ctx->lua);
+plugins/filter_lua/lua.c:266:    flb_luajit_destroy(ctx->lua);
+plugins/filter_lua/lua.c:770:    flb_luajit_destroy(ctx->lua);
+flb_parser_tm2time_parser 5/5
+src/flb_parser_logfmt.c:169:                    *time_lookup = flb_parser_tm2time_parser(&tm, parser);
+src/flb_parser_json.c:211:        time_lookup = flb_parser_tm2time_parser(&tm, parser);
+src/flb_parser_ltsv.c:142:                    *time_lookup = flb_parser_tm2time_parser(&tm, parser);
+src/flb_parser_cri.c:172:            time_lookup = flb_parser_tm2time_parser(&tm, parser);
+src/flb_parser_regex.c:90:            pcb->time_lookup = flb_parser_tm2time_parser(&tm, parser);
+flb_parser_time_lookup 5/5
+src/flb_parser_logfmt.c:162:                    ret = flb_parser_time_lookup((const char *) value, value_len,
+src/flb_parser_json.c:196:    ret = flb_parser_time_lookup(v->via.str.ptr, v->via.str.size,
+src/flb_parser_ltsv.c:135:                    ret = flb_parser_time_lookup((const char *) field, field_len,
+src/flb_parser_cri.c:160:        ret = flb_parser_time_lookup(vals[time_field], lens[time_field],
+src/flb_parser_regex.c:75:            ret = flb_parser_time_lookup(value, vlen,
+macros / static inlines:
+definitions:
+src/flb_luajit.c:76:void flb_luajit_destroy(struct flb_luajit *lj)
+src/flb_blob_db.c:341:int flb_blob_db_unlock(struct flb_blob_db *context)
+src/flb_blob_db.c:464:int flb_blob_db_file_set_aborted_state(struct flb_blob_db *context,
+src/flb_blob_db.c:1369:int flb_blob_db_file_fetch_part_count(struct flb_blob_db *context,
+src/flb_blob_db.c:1437:int flb_blob_db_file_set_aborted_state(struct flb_blob_db *context,
+src/flb_blob_db.c:1557:int flb_blob_db_file_fetch_part_count(struct flb_blob_db *context,
+src/flb_lua.c:244:void flb_lua_pushmsgpack(lua_State *l, msgpack_object *o)
+src/flb_lua.c:686:void flb_lua_tompack(lua_State *l,
+src/stream_processor/flb_sp.c:589:void flb_sp_aggregate_node_destroy(struct flb_sp_cmd *cmd,
+src/stream_processor/parser/flb_sp_parser.c:54:void flb_sp_cmd_destroy(struct flb_sp_cmd *cmd)
+src/stream_processor/parser/flb_sp_parser.c:494:const char *flb_sp_cmd_stream_prop_get(struct flb_sp_cmd *cmd, const char *key)
+src/flb_parser_decoder.c:747:int flb_parser_decoder_list_destroy(struct mk_list *list)
+src/flb_parser.c:685:time_t flb_parser_tm2time_parser(const struct flb_tm *src, struct flb_parser *parser)
+src/flb_parser.c:1907:int flb_parser_time_lookup(const char *time_str, size_t tsize,
+defining units in compile_commands.json:
+src/flb_parser.c 1
+src/flb_parser_decoder.c 1
+src/flb_lua.c 1
+src/flb_luajit.c 1
+src/flb_blob_db.c 1
+src/stream_processor/flb_sp.c 1
+src/stream_processor/parser/flb_sp_parser.c 1
+build options (CMakeCache.txt):
+FLB_LUAJIT:BOOL=ON
+FLB_SQLDB:BOOL=ON
+FLB_STREAM_PROCESSOR:BOOL=ON

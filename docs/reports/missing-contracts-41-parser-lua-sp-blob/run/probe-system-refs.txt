@@ -1,0 +1,12 @@
+plugins/in_storage_backlog/sb.c 0 0
+src/flb_input_chunk.c 0 1
+    3458:        flb_sp_do(in->config->stream_processor_ctx,
+src/flb_storage.c 0 0
+src/flb_task.c 0 0
+src/flb_engine.c 0 3
+    1154:            ret = flb_sp_fd_event(fd, config->stream_processor_ctx);
+    1521:    config->stream_processor_ctx = flb_sp_create(config);
+    1963:        flb_sp_destroy(config->stream_processor_ctx);
+src/flb_engine_dispatch.c 0 0
+src/flb_scheduler.c 0 0
+src/flb_output.c 0 0
