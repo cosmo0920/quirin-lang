@@ -170,4 +170,21 @@ routes move to a revision that has `flb_opentelemetry_logs_json.c`.
 
 ## Gate
 
-GATE_PLACEHOLDER
+Every command ran through `private/toolchain/env.sh`, with builds and tests
+under `scripts/gate_slot.py`. Logs are under the worktree's `private/mc42/`
+and `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 10716d0c9 --out private/gate` (scoped). It started on `841ba5719`, the semantic commit. The later commits are records only, and the gate was not rerun for them | 0 | 17 steps passed: fmt, clippy (5 targets), `rust-suite` 279 units / 3,540 passed / 0 failed / 10 ignored (43 selected test targets, incl. `neighbours`), both re-evaluation probes, Python 861 tests, provider package build/verify, provider workspace tests 190 passed / 1 ignored (19,784 s under contention), provider fmt, provider clippy |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 + 0 passed |
+| `providers/contracts.py check` | 0 | |
+| `quirin-audit pin --check` at `66910c10`, `046accf6`, `6d12f29c` (after the function pins) | 1 each | 17 / 16 / 16 not in force. Of this card's entries, only the absent `flb_opentelemetry_logs_json_cfl_destroy` is among them; the rest are other modules' known entries |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | |
+| `build_docs_index.py`, `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | the index rewrote `docs/reports/INDEX.md` and `docs/reports/README.md` (committed); the generators changed no file |
+
+No Rust code changed apart from the `src/lib.rs` `CONTRACTS` entries, so
+Windows-target Clippy was not run. No test fixture changed, so no LLP64 scan
+was needed. No Lean change, and no `#view_of`, so `views --check` was not
+required.
