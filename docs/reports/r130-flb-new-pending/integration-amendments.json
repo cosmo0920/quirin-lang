@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R130-FLB-NEW-PENDING",
+ "base": "9e1ef771a",
+ "measured_tip": "4d368c0f3",
+ "profiles": [],
+ "increment_paragraph": "**R130-FLB-NEW-PENDING** (USER DECISION 2026-12-06 (1), conditional on behaviour parity; queue row #46's last two omissions; [report](../../reports/r130-flb-new-pending/README.md)). The card wrote `quirin-provider-fluent-bit:fluent_bit/output_filter_instance.qv` on the `flb_input_new` precedent. In both declarations `config` and `data` are borrowed under `resource_review_pending(..., rewrite_before_acceptance)`, because both are retained (rule 10j). The name argument and the scalar are borrowed. The result is `resource_return_interior(config, nullable)`, also held. Each declaration carries `quant #view_of fluent_bit/null_deref.qv`. Parity failed on the standard `current` route at `046accf6`, over the nine units that define or call the two functions (16 configurations). Two functions of `src/flb_lib.c`, `flb_output` and `flb_filter`, move **Unknown -> Pending** (`awaiting-human-review`) in both configurations. The held call was their only open reason. The other 414 function rows and all 16 unit verdicts are identical. Only the unit reason texts change, in five files: fewer unsupported operations and more held calls. Under the brief the change is not landed. It is kept on local branch `r130-flb-new-pending-withheld` for the user's decision. Queue row #46 keeps both functions omitted.",
+ "status_edits": [],
+ "ledger": []
+}
