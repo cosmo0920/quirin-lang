@@ -1,0 +1,43 @@
+== 1a9b0d532
+512:int cio_chunk_is_locked(struct cio_chunk *ch)
+513-{
+514-    return ch->lock;
+515-}
+87:int cio_chunk_is_locked(struct cio_chunk *ch);
+src/flb_input_chunk.c:2801:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:530:    if (cio_chunk_is_locked(ch)) {
+lib/chunkio/tools/benchmarks/caller_allocation/bench.c:305:        if (!cio_chunk_is_locked(entry->chunk)) {
+lib/chunkio/tests/caller_allocation.c:201:            TEST_CHECK(!cio_chunk_is_locked(first->chunk));
+lib/chunkio/tests/caller_allocation.c:211:            TEST_CHECK(cio_chunk_is_locked(first->chunk));
+lib/chunkio/tests/caller_allocation.c:231:            TEST_CHECK(cio_chunk_is_locked(first->chunk));
+lib/chunkio/tests/fs.c:2693:    TEST_CHECK(cio_chunk_is_locked(chunk) == CIO_TRUE);
+lib/chunkio/tests/fs.c:2793:    if (cio_chunk_is_locked(chunk) == CIO_TRUE) {
+== 66910c10
+413:int cio_chunk_is_locked(struct cio_chunk *ch)
+414-{
+415-    return ch->lock;
+416-}
+73:int cio_chunk_is_locked(struct cio_chunk *ch);
+src/flb_input_chunk.c:2850:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:413:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:431:    if (cio_chunk_is_locked(ch)) {
+== 046accf6
+413:int cio_chunk_is_locked(struct cio_chunk *ch)
+414-{
+415-    return ch->lock;
+416-}
+73:int cio_chunk_is_locked(struct cio_chunk *ch);
+src/flb_input_chunk.c:2862:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:413:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:431:    if (cio_chunk_is_locked(ch)) {
+== 6d12f29c
+413:int cio_chunk_is_locked(struct cio_chunk *ch)
+414-{
+415-    return ch->lock;
+416-}
+73:int cio_chunk_is_locked(struct cio_chunk *ch);
+src/flb_input_chunk.c:2862:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:413:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:431:    if (cio_chunk_is_locked(ch)) {
+== provider corpus declarations
+providers/qcore-provider-chunkio/contracts/chunkio/lock_state.qv:21:extern fn cio_chunk_is_locked(

@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R130-CONST-REFINES-MUT",
+ "base": "9e1ef771a",
+ "measured_tip": "9e1ef771a",
+ "profiles": [],
+ "increment_paragraph": "**R130-CONST-REFINES-MUT** (USER DECISIONS 2026-12-06; batch r130; held; [report](../../reports/r130-const-refines-mut/README.md)). No semantic change. The probe re-reads `cio_chunk_is_locked` (`int cio_chunk_is_locked(struct cio_chunk *ch) { return ch->lock; }`, `lib/chunkio/src/cio_chunk.c:512` at `1a9b0d532`, `:413` at `66910c10`, `046accf6` and `6d12f29c`; two production call sites at each) and finds it declared only in `chunkio/lock_state.qv`. The base half of the parity evidence (the standard `current` route over R130-CIO-MODELS's four `046accf6` units, and the tests that load the model) is archived under `run/`. Three designs for letting a `borrow<'call, const, Chunk>` model agree with a `ptr<mut, u8>` C-typed projection are compared below: a built-in rule, a per-function trait impl that injects a checked contract, and a trait implemented for built-in types. The card recommends the built-in-type trait with a closed, Lean-witnessed set of impls, and lists what it needs from R130-INSTANCE-TRAIT.",
+ "status_edits": [],
+ "ledger": []
+}
