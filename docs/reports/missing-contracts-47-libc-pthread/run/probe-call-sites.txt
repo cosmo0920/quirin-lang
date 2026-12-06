@@ -1,0 +1,210 @@
+pthread_mutex_destroy 100/34
+src/flb_downstream_worker.c:91:        pthread_mutex_destroy(&worker->mutex);
+src/flb_downstream_worker.c:166:    pthread_mutex_destroy(&worker->mutex);
+src/flb_downstream_worker.c:383:        pthread_mutex_destroy(&runtime->lifecycle_mutex);
+src/flb_downstream_worker.c:391:        pthread_mutex_destroy(&runtime->lifecycle_mutex);
+src/flb_downstream_worker.c:399:        pthread_mutex_destroy(&runtime->foreach_mutex);
+src/flb_downstream_worker.c:401:        pthread_mutex_destroy(&runtime->lifecycle_mutex);
+src/flb_downstream_worker.c:525:    pthread_mutex_destroy(&runtime->foreach_mutex);
+src/flb_downstream_worker.c:527:    pthread_mutex_destroy(&runtime->lifecycle_mutex);
+src/flb_log.c:1028:    pthread_mutex_destroy(&log->queue_mutex);
+src/flb_log.c:1029:    pthread_mutex_destroy(&log->pipeline_queue.mutex);
+src/flb_log.c:1163:        pthread_mutex_destroy(&log->pth_mutex);
+src/flb_log.c:1354:    pthread_mutex_destroy(&log->queue_mutex);
+src/flb_log.c:1356:    pthread_mutex_destroy(&log->pipeline_queue.mutex);
+src/flb_processor.c:920:            pthread_mutex_destroy(&pu->lock);
+src/flb_processor.c:935:            pthread_mutex_destroy(&pu->lock);
+src/flb_processor.c:967:            pthread_mutex_destroy(&pu->lock);
+src/flb_processor.c:1368:    pthread_mutex_destroy(&pu->lock);
+src/flb_oauth2_jwt.c:1355:    pthread_mutex_destroy(&ctx->lock);
+src/flb_output_thread.c:756:            pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:757:            pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:766:            pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:767:            pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:792:            pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:793:            pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:807:            pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:808:            pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:822:            pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:823:            pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:847:                pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:848:                pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:877:            pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:878:            pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_output_thread.c:977:        pthread_mutex_destroy(&th_ins->dispatch_mutex);
+src/flb_output_thread.c:978:        pthread_mutex_destroy(&th_ins->flush_mutex);
+src/flb_lock.c:23:    result = pthread_mutex_destroy(lock);
+src/http_server/flb_hs.c:166:    pthread_mutex_destroy(&buffer->lock);
+src/http_server/flb_hs.c:423:        pthread_mutex_destroy(&hs->metrics.lock);
+src/http_server/flb_hs.c:429:        pthread_mutex_destroy(&hs->metrics_v2.lock);
+src/http_server/flb_hs.c:430:        pthread_mutex_destroy(&hs->metrics.lock);
+src/http_server/flb_hs.c:436:        pthread_mutex_destroy(&hs->storage_metrics.lock);
+src/http_server/flb_hs.c:437:        pthread_mutex_destroy(&hs->metrics_v2.lock);
+src/http_server/flb_hs.c:438:        pthread_mutex_destroy(&hs->metrics.lock);
+src/http_server/flb_hs.c:462:    pthread_mutex_destroy(&hs->health_metrics_lock);
+src/http_server/flb_http_server.c:936:        pthread_mutex_destroy(&balancer->slots[i].lock);
+src/flb_config.c:686:        pthread_mutex_destroy(&config->telemetry_metrics_logs_tag_records_lock);
+src/flb_ring_buffer.c:61:        pthread_mutex_destroy(&rb->lock);
+src/flb_ring_buffer.c:72:        pthread_mutex_destroy(&rb->lock);
+src/flb_ring_buffer.c:88:    pthread_mutex_destroy(&rb->lock);
+src/flb_upstream.c:824:        pthread_mutex_destroy(&u->base.list_mutex);
+src/flb_input.c:102:    pthread_mutex_destroy(&ins->ingress_queue_lock);
+src/flb_input.c:118:        pthread_mutex_destroy(&ins->ingress_queue_lock);
+src/flb_input.c:126:        pthread_mutex_destroy(&ins->ingress_queue_lock);
+src/flb_input.c:135:        pthread_mutex_destroy(&ins->ingress_queue_lock);
+src/flb_input.c:499:                pthread_mutex_destroy(&instance->metrics_chunk_lock);
+src/flb_input.c:558:            pthread_mutex_destroy(&instance->metrics_chunk_lock);
+src/flb_input.c:1343:    pthread_mutex_destroy(&ins->metrics_chunk_lock);
+src/flb_input.c:1372:    pthread_mutex_destroy(&ins->ingress_queue_lock);
+src/flb_output_throttle.c:94:    pthread_mutex_destroy(&throttle->lock);
+src/aws/flb_aws_credentials.c:783:        pthread_mutex_destroy(&provider->lock);
+src/tls/flb_tls.c:594:    pthread_mutex_destroy(&tls->reload_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1016:        pthread_mutex_destroy(&ctx->resources_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1017:        pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1018:        pthread_mutex_destroy(&ctx->blob_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1032:        pthread_mutex_destroy(&ctx->resources_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1033:        pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1034:        pthread_mutex_destroy(&ctx->blob_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1035:        pthread_mutex_destroy(&ctx->buffer_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1056:        pthread_mutex_destroy(&ctx->resources_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1057:        pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1058:        pthread_mutex_destroy(&ctx->blob_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1059:        pthread_mutex_destroy(&ctx->buffer_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1673:    pthread_mutex_destroy(&ctx->resources_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1674:    pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1675:    pthread_mutex_destroy(&ctx->blob_mutex);
+plugins/out_azure_kusto/azure_kusto.c:1676:    pthread_mutex_destroy(&ctx->buffer_mutex);
+plugins/filter_kubernetes/kubernetes.c:305:            pthread_mutex_destroy(&ctx->aws_pod_service_mutex);
+plugins/filter_kubernetes/kubernetes.c:319:            pthread_mutex_destroy(&ctx->aws_pod_service_mutex);
+plugins/filter_kubernetes/kubernetes.c:931:        pthread_mutex_destroy(&ctx->aws_pod_service_mutex);
+plugins/out_vivo_exporter/vivo_stream.c:121:    pthread_mutex_destroy(&vs->stream_mutex);
+plugins/out_chronicle/chronicle.c:464:    pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_gelf/gelf.c:572:        pthread_mutex_destroy(&ctx->udp_mutex);
+plugins/in_forward/fw_config.c:212:        pthread_mutex_destroy(&config->conn_mutex);
+plugins/filter_throttle_size/size_window.c:172:    pthread_mutex_destroy(ht->lock);
+plugins/in_etw/etw.c:1412:        pthread_mutex_destroy(&ctx->startup_lock);
+plugins/in_etw/etw.c:1621:        pthread_mutex_destroy(&ctx->startup_lock);
+plugins/out_stackdriver/stackdriver_conf.c:749:        pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_stackdriver/stackdriver.c:1484:        pthread_mutex_destroy(&ctx->token_mutex);
+plugins/in_exec/in_exec.c:495:    pthread_mutex_destroy(&ctx->child_mutex);
+plugins/out_forward/forward.c:1894:    pthread_mutex_destroy(&ctx->uds_connection_list_mutex);
+plugins/out_prometheus_exporter/prom_http.c:136:        pthread_mutex_destroy(&ph->metrics_mutex);
+plugins/out_prometheus_exporter/prom_http.c:153:        pthread_mutex_destroy(&ph->metrics_mutex);
+plugins/out_s3/s3.c:1052:        pthread_mutex_destroy(&ctx->files_mutex);
+plugins/out_gcs/gcs.c:2275:        pthread_mutex_destroy(&ctx->token_mutex);
+plugins/out_gcs/gcs.c:2278:        pthread_mutex_destroy(&ctx->upload_lock);
+plugins/out_kafka/kafka_config.c:66:        pthread_mutex_destroy(&ctx->topics_lock);
+plugins/out_kafka/kafka_config.c:109:        pthread_mutex_destroy(&ctx->topics_lock);
+plugins/out_kafka/kafka_config.c:373:    pthread_mutex_destroy(&ctx->topics_lock);
+plugins/out_kafka/kafka_schema_registry.c:780:        pthread_mutex_destroy(&ctx->schema_registry_lock);
+plugins/out_azure_blob/azure_blob_db.c:329:    pthread_mutex_destroy(&ctx->db_lock);
+plugins/out_azure_blob/azure_blob.c:2446:    pthread_mutex_destroy(&ctx->buffer_mutex);
+pthread_mutex_init 62/47
+src/flb_downstream_worker.c:84:    ret = pthread_mutex_init(&worker->mutex, NULL);
+src/flb_downstream_worker.c:375:    ret = pthread_mutex_init(&runtime->lifecycle_mutex, NULL);
+src/flb_downstream_worker.c:388:    ret = pthread_mutex_init(&runtime->foreach_mutex, NULL);
+src/flb_log.c:1083:    pthread_mutex_init(&log->queue_mutex, NULL);
+src/flb_log.c:1088:    pthread_mutex_init(&log->pipeline_queue.mutex, NULL);
+src/flb_log.c:1154:    pthread_mutex_init(&log->pth_mutex, NULL);
+src/flb_processor.c:906:    result = pthread_mutex_init(&pu->lock, NULL);
+src/flb_oauth2_jwt.c:1343:    pthread_mutex_init(&ctx->lock, NULL);
+src/flb_input_thread.c:255:    pthread_mutex_init(&thi->init_mutex, NULL);
+src/flb_output_thread.c:71:    pthread_mutex_init(&result_fallback_mutex, NULL);
+src/flb_output_thread.c:744:        pthread_mutex_init(&th_ins->flush_mutex, NULL);
+src/flb_output_thread.c:745:        pthread_mutex_init(&th_ins->dispatch_mutex, NULL);
+src/flb_lock.c:10:    result = pthread_mutex_init(lock, NULL);
+src/http_server/flb_hs.c:121:    return pthread_mutex_init(&buffer->lock, NULL);
+src/http_server/flb_hs.c:434:    ret = pthread_mutex_init(&hs->health_metrics_lock, NULL);
+src/http_server/flb_http_server.c:962:        if (pthread_mutex_init(&balancer->slots[i].lock, NULL) != 0) {
+src/flb_task.c:503:    pthread_mutex_init(&task->lock, NULL);
+src/flb_config.c:487:    pthread_mutex_init(&config->telemetry_metrics_logs_tag_records_lock, NULL);
+src/flb_config.c:530:    pthread_mutex_init(&config->collectors_mutex, NULL);
+src/flb_ring_buffer.c:55:    pthread_mutex_init(&rb->lock, NULL);
+src/flb_input.c:111:    result = pthread_mutex_init(&ins->ingress_queue_lock, NULL);
+src/flb_input.c:484:        pthread_mutex_init(&instance->metrics_chunk_lock, NULL);
+src/flb_input.c:621:        pthread_mutex_init(&instance->chunk_trace_lock, &attr);
+src/flb_output_throttle.c:84:    result = pthread_mutex_init(&throttle->lock, NULL);
+src/aws/flb_aws_credentials_http.c:307:    pthread_mutex_init(&provider->lock, NULL);
+src/aws/flb_aws_credentials_sts.c:311:    pthread_mutex_init(&provider->lock, NULL);
+src/aws/flb_aws_credentials_sts.c:584:    pthread_mutex_init(&provider->lock, NULL);
+src/aws/flb_aws_credentials.c:545:    pthread_mutex_init(&provider->lock, NULL);
+src/aws/flb_aws_credentials_profile.c:255:    pthread_mutex_init(&provider->lock, NULL);
+src/aws/flb_aws_credentials_ec2.c:243:    pthread_mutex_init(&provider->lock, NULL);
+src/tls/flb_tls.c:414:    pthread_mutex_init(&tls->reload_mutex, NULL);
+src/tls/openssl.c:1228:    pthread_mutex_init(&ctx->mutex, NULL);
+src/flb_chunk_trace.c:386:    pthread_mutex_init(&pipeline->lock, NULL);
+plugins/out_azure_logs_ingestion/azure_logs_ingestion_conf.c:190:    pthread_mutex_init(&ctx->token_mutex, NULL);
+plugins/out_azure_kusto/azure_kusto.c:1009:    pthread_mutex_init(&ctx->token_mutex, NULL);
+plugins/out_azure_kusto/azure_kusto.c:1010:    pthread_mutex_init(&ctx->resources_mutex, NULL);
+plugins/out_azure_kusto/azure_kusto.c:1011:    pthread_mutex_init(&ctx->blob_mutex, NULL);
+plugins/out_azure_kusto/azure_kusto.c:1012:    if (pthread_mutex_init(&ctx->buffer_mutex, NULL) != 0) {
+plugins/filter_kubernetes/kubernetes.c:293:        ret = pthread_mutex_init(&ctx->aws_pod_service_mutex, NULL);
+plugins/out_vivo_exporter/vivo_stream.c:49:    if (pthread_mutex_init(&vs->stream_mutex, NULL) != 0) {
+plugins/out_chronicle/chronicle.c:489:    ret = pthread_mutex_init(&ctx->token_mutex, NULL);
+plugins/out_gelf/gelf.c:517:        ret = pthread_mutex_init(&ctx->udp_mutex, NULL);
+plugins/in_forward/fw.c:701:    ret = pthread_mutex_init(&ctx->conn_mutex, NULL);
+plugins/filter_throttle_size/size_window.c:118:    if (pthread_mutex_init(lock, NULL) != 0) {
+plugins/filter_throttle/throttle.c:163:    pthread_mutex_init(&throttle_mut, NULL);
+plugins/out_splunk/splunk_conf.c:325:    pthread_mutex_init(&ctx->mutex_hec_token, NULL);
+plugins/in_etw/etw.c:1611:    ret = pthread_mutex_init(&ctx->startup_lock, NULL);
+plugins/in_kubernetes_events/kubernetes_events_conf.c:168:    pthread_mutex_init(&ctx->lock, &attr);
+plugins/out_stackdriver/stackdriver.c:1384:    ret = pthread_mutex_init(&ctx->token_mutex, NULL);
+plugins/in_exec/in_exec.c:516:    ret = pthread_mutex_init(&ctx->child_mutex, NULL);
+plugins/out_forward/forward.c:1281:    ret = pthread_mutex_init(&ctx->uds_connection_list_mutex, NULL);
+plugins/out_prometheus_exporter/prom_http.c:105:    pthread_mutex_init(&ph->metrics_mutex, NULL);
+plugins/out_s3/s3.c:1108:    ret = pthread_mutex_init(&ctx->files_mutex, NULL);
+plugins/out_gcs/gcs.c:1856:    if (pthread_mutex_init(&ctx->upload_lock, NULL) != 0) {
+plugins/out_gcs/gcs.c:1916:    if (pthread_mutex_init(&ctx->token_mutex, NULL) == 0) {
+plugins/out_loki/loki.c:1585:    result = pthread_mutex_init(&ctx->remove_mpa_list_lock, NULL);
+plugins/out_kafka/kafka_config.c:50:    ret = pthread_mutex_init(&ctx->topics_lock, NULL);
+plugins/out_kafka/kafka_schema_registry.c:193:    ret = pthread_mutex_init(&ctx->schema_registry_lock, NULL);
+plugins/out_azure_blob/azure_blob_db.c:299:    pthread_mutex_init(&ctx->db_lock, NULL);
+plugins/out_azure_blob/azure_blob_conf.c:809:    pthread_mutex_init(&ctx->file_upload_commit_file_parts, NULL);
+plugins/out_azure_blob/azure_blob.c:1411:    if (pthread_mutex_init(&ctx->buffer_mutex, NULL) != 0) {
+plugins/out_bigquery/bigquery.c:710:    pthread_mutex_init(&ctx->token_mutex, NULL);
+pthread_create 11/10
+src/flb_downstream_worker.c:425:        ret = pthread_create(&runtime->workers[i].thread,
+src/flb_reload.c:461:    ret = pthread_create(&watchdog_ctx->tid, NULL, hot_reload_watchdog_thread, watchdog_ctx);
+src/flb_chunk_trace.c:309:    rc = pthread_create(&pipeline->thread, NULL, trace_chunk_pipeline_thread,
+plugins/filter_kubernetes/kubernetes.c:311:        ret = pthread_create(&ctx->aws_pod_service_thread,
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1136:    ret = pthread_create(&pth, &ptha, do_reload, reload);
+plugins/filter_throttle_size/throttle_size.c:650:    pthread_create((pthread_t *) ctx->ticker_id, NULL, &size_time_ticker,
+plugins/filter_throttle/throttle.c:186:    pthread_create(&ctx->ticker_data.thr, NULL, &time_ticker, ctx);
+plugins/in_etw/etw.c:1363:    ret = pthread_create(&ctx->thread, NULL, etw_worker, ctx);
+plugins/filter_geoip2/libmaxminddb-1.12.2/bin/mmdblookup.c:678:        if (pthread_create(&tinfo[i].id, NULL, &thread, &tinfo[i]) != 0) {
+plugins/filter_geoip2/libmaxminddb-1.12.2/bin/mmdblookup.c:679:            fprintf(stderr, "pthread_create() failed\n");
+plugins/filter_geoip2/libmaxminddb-1.12.2/t/threads_t.c:142:            pthread_create(&threads[i], NULL, run_one_thread, &thread_args[i]);
+pthread_mutex_trylock 4/4
+src/flb_lock.c:42:        result = pthread_mutex_trylock(lock);
+src/aws/flb_aws_credentials.c:862:    ret = pthread_mutex_trylock(&provider->lock);
+plugins/in_kubernetes_events/kubernetes_events.c:978:    if (pthread_mutex_trylock(&ctx->lock) != 0) {
+plugins/out_stackdriver/stackdriver.c:466:    ret = pthread_mutex_trylock(&ctx->token_mutex);
+pthread_exit 4/3
+src/flb_worker.c:46:    pthread_exit(NULL);
+src/flb_log.c:569:    pthread_exit(NULL);
+plugins/filter_geoip2/libmaxminddb-1.12.2/t/threads_t.c:74:    pthread_exit((void *)result);
+plugins/filter_geoip2/libmaxminddb-1.12.2/t/threads_t.c:206:    pthread_exit(NULL);
+pthread_cond_broadcast 4/2
+src/flb_downstream_worker.c:184:        pthread_cond_broadcast(&worker->condition);
+src/flb_downstream_worker.c:330:        pthread_cond_broadcast(&worker->condition);
+src/flb_input_ingest.c:563:        pthread_cond_broadcast(&ins->ingress_queue_space_available);
+src/flb_input_ingest.c:652:    pthread_cond_broadcast(&ins->ingress_queue_space_available);
+pthread_mutexattr_init 2/2
+src/flb_input.c:370:    pthread_mutexattr_init(&attr);
+plugins/in_kubernetes_events/kubernetes_events_conf.c:167:    pthread_mutexattr_init(&attr);
+pthread_attr_destroy 2/1
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1132:        pthread_attr_destroy(&ptha);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1137:    pthread_attr_destroy(&ptha);  /* Always destroy attributes after use */
+pthread_condattr_destroy 2/1
+src/flb_input.c:125:        pthread_condattr_destroy(&attr);
+src/flb_input.c:132:    pthread_condattr_destroy(&attr);
+pthread_attr_init 1/1
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1125:    if (pthread_attr_init(&ptha) != 0) {
+== definitions, macros or wrappers of a candidate name in src/ include/ plugins/
+== first-argument shape of the in-place lifecycle calls (&NAME, &member, other)
+pthread_mutex_init &NAME=2 &member=58 other=2
+pthread_mutex_destroy &NAME=0 &member=98 other=2
+pthread_mutexattr_init &NAME=2 &member=0 other=0
+pthread_attr_init &NAME=1 &member=0 other=0
+pthread_attr_destroy &NAME=2 &member=0 other=0
+pthread_condattr_destroy &NAME=2 &member=0 other=0
