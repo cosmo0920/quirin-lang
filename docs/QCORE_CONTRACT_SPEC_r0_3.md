@@ -1826,6 +1826,30 @@ USER DECISION 2026-12-06: "we must permit to add trait based built-in types exte
 
 At most one impl may exist per (trait, type) on the load path. A generic impl overlapping a concrete one refuses, because there is no specialisation rule. The evidence names the type impl used. A type impl never turns a refusal or an `Unknown` into `Safe` without a checked item that justifies it.
 
+Two further USER DECISIONS of 2026-12-06 fix where those impls live and how they are enabled. Both came from R130-CONST-REFINES-MUT's `cio_chunk_is_locked` case:
+
+- **Closed prelude** (the user chose "Closed prelude"). A built-in-type impl is admitted only in one designated prelude module, and each one names the Lean theorem that proves it lawful. The `cio_chunk_is_locked` case gives an example pair:
+  - the impl `impl<'a, T, U> RefinesView<ptr<mut, U>> for type borrow<'a, const, T>` names its witness `const_borrow_refines_mut_ptr`;
+  - the reverse direction has no impl, and the theorem `mut_borrow_does_not_refine_const_ptr` states why.
+
+  A built-in-type impl in any other module, or one without a witness, invalidates the contract and fails the audit. The audit means the loader, `quirin-audit views --check` and `providers/contracts.py check`.
+- **Explicit enabling** ("it needs to enable explicitly per module or per function. That refine types are implemented by (type) trait"). This is resolution 1 at module or function granularity. The spellings follow `#via`:
+  - `quant #use TRAIT;` at module scope, after the `#include` directives, enables a prelude trait's type impls for every declaration of the module;
+  - `quant #via TRAIT;` in one declaration's contract enables them for that declaration. A declaration may then bind more than one trait, one `#via` per trait.
+
+  Without enabling, a category mismatch is refused exactly as before.
+- **Matching rule.** With a refinement enabled, a consumer such as the lifecycle-profiles relation of `contract_views.rs` accepts a category difference only when it finds exactly one enabled, lawful impl that matches. None, or several, refuses. A refinement relation is an item that a consumer reads. It is not lowered into resource v1 clauses.
+
+Implementing this layer needs five things:
+
+- type targets with lifetime and type variables;
+- a trait parameter (or associated type) for the view type;
+- relation items read by a named consumer;
+- the closed prelude with per-impl Lean witnesses;
+- the hard failure carried into `views --check` and `contracts.py check`.
+
+That is the next card's (R130-CONST-REFINES-MUT, on this card's tip). This card provides the target sum, the layered resolver, the injections, the notes, and the `QT013` refusal that keeps every type impl out until then.
+
 > **Implementation & Provenance.** `qcore_frontend::contract_trait` (scanner); `crates/qcore-contract/src/contract_trait.rs` (`TraitCode`, `check_trait`, `resolve_layers`, `lower_registration`, `injected_clauses`), `contract_inclusion.rs` (`resolve_traits`, evidence replay), `contract_registration.rs`, `contract_loader.rs` (`registrations_are_bound`); `qcore_schemas::retained_by::Registration`, `qcore_schemas::contract::ContractTraitBinding`; gateway `legacy_retained_by.rs`. Gateway rules [111](agents/gateway.md#constraint-111), [12t](agents/gateway.md#constraint-12t), [10j](agents/gateway.md#constraint-10j). Lean: `QCore.CustodyTrait`. Card: `R130-INSTANCE-TRAIT` ([report](reports/r130-instance-registration-trait/README.md)).
 
 ---
