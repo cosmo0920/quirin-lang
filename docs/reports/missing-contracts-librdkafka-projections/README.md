@@ -157,4 +157,27 @@ module list form) or `cycle19-resource-contracts.json`.
 
 ## Gate
 
-See the gate table below. It is filled in after the scoped gate.
+Every step ran through `private/toolchain/env.sh`. Logs are in the worktree's
+`private/gate/` and `private/gate-logs/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 9e1ef771a --out private/gate` (scoped; tree of `e92a51ee0`) | 0 | 3 steps passed: submodules (1 checked out), root fmt, Python suite (861 tests OK, 0 skipped, 136 s). The scope selected no crate, no Lean and no provider gate. |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | `INDEX.md` and `README.md` regenerated |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+The first gate attempt exited 1 before any step ran, because its `--out`
+directory already existed (`FileExistsError`). It was rerun with a fresh
+directory. The scoped gate was not rerun for the records-only commit after it
+(this table and the amendments' `measured_tip`).
+
+Not run, and why:
+- the crate's tests, `contracts.py sync`/`check`, `views --check`, pin and
+  `pin --check`: the card changes no file under `providers/`;
+- the fluent-bit-system route, opt-in current and `measure --declared`: per the
+  batch brief, and nothing can move;
+- behaviour parity: no existing model or declaration changes;
+- Windows-target Clippy, the LLP64 scan and Lean: no Rust code, fixture or Lean
+  change.
