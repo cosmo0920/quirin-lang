@@ -1,0 +1,41 @@
+== call sites (src/ + plugins/; lib/librdkafka-2.15.0/src/)
+rd_kafka_q_destroy_final src+plugins 0/0; librdkafka 1/1
+rd_refcnt_add0 src+plugins 0/0; librdkafka 4/1
+rd_refcnt_sub0 src+plugins 0/0; librdkafka 4/1
+rd_refcnt_destroy_final src+plugins 0/0; librdkafka 0/0
+rd_kafka_q_enq0 src+plugins 0/0; librdkafka 1/1
+rd_kafka_q_deq0 src+plugins 0/0; librdkafka 6/2
+== definitions, prototypes, macros, static inlines (lib/librdkafka-2.15.0/src/)
+-- rd_kafka_q_destroy_final
+lib/librdkafka-2.15.0/src/rdkafka_queue.c:57:void rd_kafka_q_destroy_final(rd_kafka_q_t *rkq) {
+lib/librdkafka-2.15.0/src/rdkafka_queue.h:152:void rd_kafka_q_destroy_final(rd_kafka_q_t *rkq);
+   files naming it anywhere under lib/ src/ include/ plugins/: 3
+-- rd_refcnt_add0
+lib/librdkafka-2.15.0/src/rd.h:343:static RD_INLINE RD_UNUSED int rd_refcnt_add0(rd_refcnt_t *R) {
+lib/librdkafka-2.15.0/src/rd.h:351:#define rd_refcnt_add0(R) rd_atomic32_add(R, 1)
+   files naming it anywhere under lib/ src/ include/ plugins/: 1
+-- rd_refcnt_sub0
+lib/librdkafka-2.15.0/src/rd.h:354:static RD_INLINE RD_UNUSED int rd_refcnt_sub0(rd_refcnt_t *R) {
+   files naming it anywhere under lib/ src/ include/ plugins/: 1
+-- rd_refcnt_destroy_final
+   files naming it anywhere under lib/ src/ include/ plugins/: 0
+-- rd_kafka_q_enq0
+lib/librdkafka-2.15.0/src/rdkafka_queue.h:399:rd_kafka_q_enq0(rd_kafka_q_t *rkq, rd_kafka_op_t *rko, int at_head) {
+lib/librdkafka-2.15.0/src/rdkafka_queue.h-398-static RD_INLINE RD_UNUSED void
+   files naming it anywhere under lib/ src/ include/ plugins/: 1
+-- rd_kafka_q_deq0
+lib/librdkafka-2.15.0/src/rdkafka_queue.h:513:static RD_INLINE RD_UNUSED void rd_kafka_q_deq0(rd_kafka_q_t *rkq,
+   files naming it anywhere under lib/ src/ include/ plugins/: 3
+== rd.h refcount arm selection
+5:#define HAVE_ATOMICS_32 1
+9:#if (HAVE_ATOMICS_32)
+289:#define RD_REFCNT_USE_LOCKS 1
+292:#ifdef RD_REFCNT_USE_LOCKS
+301:#ifdef RD_REFCNT_USE_LOCKS
+314:#ifdef RD_REFCNT_USE_LOCKS
+329:#ifdef RD_REFCNT_USE_LOCKS
+342:#ifdef RD_REFCNT_USE_LOCKS
+351:#define rd_refcnt_add0(R) rd_atomic32_add(R, 1)
+354:static RD_INLINE RD_UNUSED int rd_refcnt_sub0(rd_refcnt_t *R) {
+356:#ifdef RD_REFCNT_USE_LOCKS
+368:#ifdef RD_REFCNT_USE_LOCKS
