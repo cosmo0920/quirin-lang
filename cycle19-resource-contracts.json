@@ -93,7 +93,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_sizes.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_total_size.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_collector_registration.qv",
-    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_instance.qv",
+    "quirin-provider-fluent-bit:fluent_bit/input_instance.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/io_hash_metrics_fstore.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/json_mut.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/kv_fstore_lock_engine.qv",

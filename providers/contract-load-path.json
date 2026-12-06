@@ -493,7 +493,9 @@
         "fluent_bit/teardown_oauth_pipe_net.qv",
         "fluent_bit/time.qv"
       ],
-      "published": {},
+      "published": {
+        "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
+      },
       "contract_dependencies": [
         {
           "dependent_crate": "quirin-provider-fluent-bit",

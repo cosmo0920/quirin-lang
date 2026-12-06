@@ -2473,7 +2473,7 @@
       "sha256": "61c6cadf7a677504056768da400c500df69e0452d0a2a684868e6a5f4dbb7d9f"
     },
     "fluent_bit/input_instance.qv": {
-      "clause_count": 22,
+      "clause_count": 27,
       "declaration_count": 5,
       "declarations": [
         {
@@ -2489,10 +2489,10 @@
           "resource_table": "pending_review"
         },
         {
-          "clauses": 6,
+          "clauses": 11,
           "name": "flb_input_new",
           "resource_mode": null,
-          "resource_table": "pending_review"
+          "resource_table": "retaining"
         },
         {
           "clauses": 4,
@@ -2511,11 +2511,11 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "78350de70adc6a29be6eab582bcb1edbfc3834d3703c936df80c4deba701f627"
+      "sha256": "75406d6c8379c55c4ecb3694187939aadd5b5fa90f826b38c2960c8a3c46ea34"
     },
     "fluent_bit/instance_registry.qv": {
-      "clause_count": 22,
-      "declaration_count": 2,
+      "clause_count": 31,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 12,
@@ -2528,13 +2528,19 @@
           "name": "flb_filter_new",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_custom_new",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5ad7fe09b5b190a204c749c1e3d8e43fef01aceba9aa66ac8a37e120493f150e"
+      "sha256": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
     },
     "fluent_bit/io_hash_metrics_fstore.qv": {
       "clause_count": 33,
