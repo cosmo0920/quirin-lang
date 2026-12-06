@@ -1199,7 +1199,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
 
-| [r130-flb-new-pending](r130-flb-new-pending/README.md) | R130-FLB-NEW-PENDING: flb_output_new and flb_filter_new review-pending (stopped on parity) |
+| [r130-const-refines-mut](r130-const-refines-mut/README.md) | R130-CONST-REFINES-MUT (held: probe, base parity and design only) |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
