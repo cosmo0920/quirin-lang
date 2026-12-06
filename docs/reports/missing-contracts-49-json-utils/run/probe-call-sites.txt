@@ -1,0 +1,160 @@
+flb_pack_json 43/28
+src/wasm/inspect.c:295:    if (flb_pack_json(json, size, &mp_buf, &mp_size, &root_type, NULL) != 0) {
+src/flb_oauth2_jwt.c:402:    ret = flb_pack_json(json, json_len, &mp_buf, &mp_size,
+src/flb_oauth2_jwt.c:502:    ret = flb_pack_json(json, json_len, &mp_buf, &mp_size,
+src/flb_oauth2_jwt.c:867:    ret = flb_pack_json(jwks_json, flb_sds_len(jwks_json),
+src/flb_oauth2_jwt.c:1217:    ret = flb_pack_json(json, json_len, &mp_buf, &mp_size,
+src/flb_pack.c:770: * difference of this function and the previous flb_pack_json() is that it
+src/http_server/api/v1/trace.c:411:        if (flb_pack_json(request->body, cfl_sds_len(request->body), &buf, &buf_size,
+src/http_server/api/v1/trace.c:555:    ret = flb_pack_json(request->body, cfl_sds_len(request->body), &buf, &buf_size,
+src/opentelemetry/flb_opentelemetry_logs.c:992:    result = flb_pack_json(body, len, &msgpack_body, &msgpack_body_length
+src/opentelemetry/flb_opentelemetry_metrics.c:3792:    result = flb_pack_json(body, len, &msgpack_body, &msgpack_body_si
+src/opentelemetry/flb_opentelemetry_traces.c:1082:    result = flb_pack_json(body, len, &msgpack_body, &msgpack_body_len
+src/flb_json.c:1158:    if (flb_pack_json(input, length, &buffer, &buffer_size, &root_type, NULL) != 0) {
+src/flb_search_bulk.c:545:    result = flb_pack_json(response, response_size,
+plugins/filter_kubernetes/kubernetes_aws.c:134:    ret = flb_pack_json(api_buf, api_size, &buffer, &size, &root_type, NU
+plugins/filter_kubernetes/kube_meta.c:382:            packed = flb_pack_json(payload, payload_size,
+plugins/filter_kubernetes/kube_meta.c:472:    packed = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/out_calyptia/calyptia.c:432:    ret = flb_pack_json(buf, size, &out_buf, &out_size, &type, NULL);
+plugins/out_calyptia/calyptia.c:501:    ret = flb_pack_json(buf, size, &mp_buf, &mp_size, &type, NULL);
+plugins/out_chronicle/chronicle.c:308:    ret = flb_pack_json(body, len,
+plugins/in_dummy/in_dummy.c:105:        result = flb_pack_json(resolved_body,
+plugins/in_dummy/in_dummy.c:124:        result = flb_pack_json(resolved_metadata,
+plugins/in_dummy/in_dummy.c:346:    ret = flb_pack_json(resolved_msg,
+plugins/in_dummy/in_dummy.c:356:        ret = flb_pack_json(DEFAULT_DUMMY_MESSAGE,
+plugins/in_dummy/in_dummy.c:381:    ret = flb_pack_json(resolved_msg,
+plugins/in_dummy/in_dummy.c:391:        ret = flb_pack_json(DEFAULT_DUMMY_METADATA,
+plugins/in_kafka/in_kafka.c:48:    ret = flb_pack_json(rkm->payload, rkm->len, &buf, &bufsize, &root_type, NULL);
+plugins/out_kinesis_firehose/firehose_api.c:822:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/in_kubernetes_events/kubernetes_events.c:582:    ret = flb_pack_json(in_data, in_size, &buf_data, &buf_size, &ro
+plugins/in_kubernetes_events/kubernetes_events.c:826:        ret = flb_pack_json(token_start, token_size, &buf_data, &bu
+plugins/out_stackdriver/stackdriver.c:2863:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/in_mqtt/mqtt_prot.c:150:    ret = flb_pack_json(msg, msg_len, &pack, &out, &root_type, NULL);
+plugins/filter_ecs/ecs.c:438:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/filter_ecs/ecs.c:1044:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/out_opensearch/opensearch.c:990:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/out_loki/loki.c:796:    ret = flb_pack_json(buf, file_size, &msgp_buf, &ret_size, &root_type, NULL);
+plugins/out_kinesis_streams/kinesis_api.c:871:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/out_es/es.c:1251:    ret = flb_pack_json(c->resp.payload, c->resp.payload_size,
+plugins/out_azure_blob/azure_blob_conf.c:159:    result = flb_pack_json(payload,
+plugins/in_windows_exporter_metrics/we_config.c:69:        ret = flb_pack_json(ctx->raw_service_include,
+plugins/in_windows_exporter_metrics/we_config.c:83:        ret = flb_pack_json(ctx->raw_service_exclude,
+plugins/filter_wasm/filter_wasm.c:76:        ret = flb_pack_json(value, length, &packed, &packed_length, &root_type, &co
+plugins/filter_wasm/filter_wasm.c:300:                ret = flb_pack_json(ret_val, strlen(ret_val),
+plugins/filter_nightfall/nightfall_api.c:390:    ret = flb_pack_json(resp, resp_size, &buf, &size, &root_type, NULL);
+flb_utils_set_plugin_string_property 35/4
+src/flb_output.c:1533:        flb_utils_set_plugin_string_property("match", &ins->match, tmp);
+src/flb_output.c:1542:        flb_utils_set_plugin_string_property("alias", &ins->alias, tmp);
+src/flb_output.c:1561:        flb_utils_set_plugin_string_property("host", &ins->host.name, tmp);
+src/flb_output.c:1680:        flb_utils_set_plugin_string_property("browser.url", &ins->browser_url, tmp);
+src/flb_output.c:1715:        flb_utils_set_plugin_string_property("tls.vhost", &ins->tls_vhost, tmp);
+src/flb_output.c:1718:        flb_utils_set_plugin_string_property("tls.ca_path", &ins->tls_ca_path, tmp);
+src/flb_output.c:1721:        flb_utils_set_plugin_string_property("tls.ca_file", &ins->tls_ca_file, tmp);
+src/flb_output.c:1724:        flb_utils_set_plugin_string_property("tls.crt_file", &ins->tls_crt_file, tmp);
+src/flb_output.c:1727:        flb_utils_set_plugin_string_property("tls.key_file", &ins->tls_key_file, tmp);
+src/flb_output.c:1730:        flb_utils_set_plugin_string_property("tls.key_passwd", &ins->tls_key_passwd, tmp);
+src/flb_output.c:1733:        flb_utils_set_plugin_string_property("tls.crl_file", &ins->tls_crl_file, tmp);
+src/flb_output.c:1736:        flb_utils_set_plugin_string_property("tls.min_version", &ins->tls_min_version, tmp);
+src/flb_output.c:1739:        flb_utils_set_plugin_string_property("tls.max_version", &ins->tls_max_version, tmp);
+src/flb_output.c:1742:        flb_utils_set_plugin_string_property("tls.ciphers", &ins->tls_ciphers, tmp);
+src/flb_output.c:1753:        flb_utils_set_plugin_string_property("tls.proxy.ca_path", &ins->tls_proxy_ca_path, tmp);
+src/flb_output.c:1756:        flb_utils_set_plugin_string_property("tls.proxy.ca_file", &ins->tls_proxy_ca_file, tmp);
+src/flb_output.c:1760:        flb_utils_set_plugin_string_property("tls.windows.certstore_name", &ins->tls_win_certstore
+src/flb_output.c:1767:        flb_utils_set_plugin_string_property("tls.windows.client_thumbprints", &ins->tls_win_thumb
+src/flb_input.c:856:        flb_utils_set_plugin_string_property("tag", &ins->tag, tmp);
+src/flb_input.c:881:        flb_utils_set_plugin_string_property("alias", &ins->alias, tmp);
+src/flb_input.c:892:        flb_utils_set_plugin_string_property("listen", &ins->host.listen, tmp);
+src/flb_input.c:895:        flb_utils_set_plugin_string_property("host", &ins->host.name, tmp);
+src/flb_input.c:969:        flb_utils_set_plugin_string_property("tls.vhost", &ins->tls_vhost, tmp);
+src/flb_input.c:972:        flb_utils_set_plugin_string_property("tls.ca_path", &ins->tls_ca_path, tmp);
+src/flb_input.c:975:        flb_utils_set_plugin_string_property("tls.ca_file", &ins->tls_ca_file, tmp);
+src/flb_input.c:978:        flb_utils_set_plugin_string_property("tls.crt_file", &ins->tls_crt_file, tmp);
+src/flb_input.c:981:        flb_utils_set_plugin_string_property("tls.key_file", &ins->tls_key_file, tmp);
+src/flb_input.c:984:        flb_utils_set_plugin_string_property("tls.key_passwd", &ins->tls_key_passwd, tmp);
+src/flb_input.c:987:        flb_utils_set_plugin_string_property("tls.crl_file", &ins->tls_crl_file, tmp);
+src/flb_input.c:990:        flb_utils_set_plugin_string_property("tls.min_version", &ins->tls_min_version, tmp);
+src/flb_input.c:993:        flb_utils_set_plugin_string_property("tls.max_version", &ins->tls_max_version, tmp);
+src/flb_input.c:996:        flb_utils_set_plugin_string_property("tls.ciphers", &ins->tls_ciphers, tmp);
+src/flb_custom.c:75:        flb_utils_set_plugin_string_property("alias", &ins->alias, tmp);
+src/flb_filter.c:364:        flb_utils_set_plugin_string_property("match", &ins->match, tmp);
+src/flb_filter.c:367:        flb_utils_set_plugin_string_property("alias", &ins->alias, tmp);
+flb_utils_url_split 16/15
+src/flb_oauth2_jwt.c:1019:    ret = flb_utils_url_split(ctx->cfg.jwks_url, &protocol, &host, &port_str, &uri);
+src/flb_oauth2.c:371:    ret = flb_utils_url_split(auth_url, &prot, &host, &port, &uri);
+src/flb_upstream.c:538:    ret = flb_utils_url_split(url, &prot, &host, &port, &uri);
+plugins/out_azure_logs_ingestion/azure_logs_ingestion_conf.c:41:    ret = flb_utils_url_split(auth_url_override, &protoc
+plugins/out_azure_kusto/azure_kusto_conf.c:61:    ret = flb_utils_url_split(url, &prot, &host, &port, &uri);
+plugins/out_http/http_conf.c:125:        ret = flb_utils_url_split(tmp, &protocol, &host, &port, &uri);
+plugins/out_slack/slack.c:68:    ret = flb_utils_url_split(ctx->webhook, &protocol, &host, &port, &uri);
+plugins/out_oracle_log_analytics/oci_logan_conf.c:395:        ret = flb_utils_url_split(tmp, &protocol, &p_host, &p_port
+plugins/out_s3/s3.c:3148:    ret = flb_utils_url_split(context->authorization_endpoint_url,
+plugins/out_s3/s3.c:3263:    ret = flb_utils_url_split(url,
+plugins/out_kafka/kafka_schema_registry.c:102:    ret = flb_utils_url_split(url, &protocol, &host, &port_str, &uri);
+plugins/out_azure_blob/azure_blob_conf.c:322:    ret = flb_utils_url_split(context->configuration_endpoint_url,
+plugins/out_opentelemetry/opentelemetry_conf.c:202:        ret = flb_utils_url_split(tmp, &protocol, &host, &port, &uri)
+plugins/out_prometheus_remote_write/remote_write_conf.c:110:        ret = flb_utils_url_split(tmp, &protocol, &host, &po
+plugins/out_nrlogs/newrelic.c:287:    ret = flb_utils_url_split(ctx->base_uri,
+plugins/out_datadog/datadog_conf.c:62:        ret = flb_utils_url_split(tmp, &protocol, &host, &port, &uri);
+flb_pack_json_state 16/12
+src/flb_pack_json.c:66:            ret = flb_pack_json_state(json, len, out_buf,
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1230:    ret = flb_pack_json_state(payload, size,
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1285:    ret = flb_pack_json_state(payload, size,
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:2885:    ret = flb_pack_json_state(payload, size,
+plugins/in_unix_socket/unix_socket_conn.c:110:    ret = flb_pack_json_state(conn->buf_data, conn->buf_len,
+plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c:495:    ret = flb_pack_json_state(payload, size,
+plugins/in_nginx_exporter_metrics/nginx.c:397:    ret = flb_pack_json_state(payload, size,
+plugins/in_nginx_exporter_metrics/nginx.c:1217:    ret = flb_pack_json_state(payload, size, &pack, &out_size, &pack_stat
+plugins/in_nginx_exporter_metrics/nginx.c:1640:    rc = flb_pack_json_state(client->resp.payload, client->resp.payload_s
+plugins/in_stdin/in_stdin.c:282:            ret = flb_pack_json_state(ctx->buf, ctx->buf_len,
+plugins/in_lib/in_lib.c:98:    ret = flb_pack_json_state(ctx->buf_data, ctx->buf_len,
+plugins/in_serial/in_serial.c:231:            ret = flb_pack_json_state(ctx->buf_data, ctx->buf_len,
+plugins/in_udp/udp_conn.c:244:    ret = flb_pack_json_state(conn->buf_data, conn->buf_len,
+plugins/in_http/http_prot.c:798:    ret = flb_pack_json_state(payload, size,
+plugins/in_splunk/splunk_prot.c:454:    ret = flb_pack_json_state(payload, size,
+plugins/in_tcp/tcp_conn.c:184:    ret = flb_pack_json_state(conn->buf_data, conn->buf_len,
+flb_utils_error 15/4
+src/flb_engine.c:343:        flb_utils_error(FLB_ERR_CFG_FLUSH_CREATE);
+src/flb_plugin.c:412:        flb_utils_error(FLB_ERR_CFG_PLUGIN_FILE);
+src/flb_parser.c:1710:        flb_utils_error(FLB_ERR_CFG_PARSER_FILE);
+src/fluent-bit.c:716:            flb_utils_error(FLB_ERR_RELOADING_IN_PROGRESS);
+src/fluent-bit.c:762:            flb_utils_error(FLB_ERR_RELOADING_IN_PROGRESS);
+src/fluent-bit.c:1485:                flb_utils_error(FLB_ERR_CUSTOM_INVALID);
+src/fluent-bit.c:1493:                flb_utils_error(FLB_ERR_INPUT_INVALID);
+src/fluent-bit.c:1512:                flb_utils_error(FLB_ERR_OUTPUT_INVALID);
+src/fluent-bit.c:1532:                flb_utils_error(FLB_ERR_INPUT_INVALID);
+src/fluent-bit.c:1541:                flb_utils_error(FLB_ERR_FILTER_INVALID);
+src/fluent-bit.c:1775:            flb_utils_error(FLB_ERR_CFG_FILE);
+src/fluent-bit.c:1793:        flb_utils_error(FLB_ERR_CFG_FILE_STOP);
+src/fluent-bit.c:1800:        flb_utils_error(FLB_ERR_CFG_FILE_STOP);
+src/fluent-bit.c:1812:        flb_utils_error(FLB_ERR_CORO_STACK_SIZE);
+src/fluent-bit.c:1818:        flb_utils_error(FLB_ERR_CFG_FLUSH);
+flb_utils_read_file 7/6
+src/flb_oauth2.c:693:    ret = flb_utils_read_file((char *) certificate_file, &file_buf, &file_size);
+src/flb_oauth2.c:791:    ret = flb_utils_read_file((char *) private_key_file, &key_buf, &key_size);
+src/flb_utils.c:2301:    ret = flb_utils_read_file(path, &buf, &bytes);
+plugins/in_podman_metrics/podman_metrics.c:61:    flb_utils_read_file(ctx->config, &buffer, &read_bytes);
+plugins/filter_kubernetes/kubernetes_aws.c:330:    ret = flb_utils_read_file(FLB_KUBE_TOKEN, &token_buf, &token_size);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:394:        ret = flb_utils_read_file((char *) source_path, &buf, &size);
+plugins/in_node_exporter_metrics/ne_powersupply_linux.c:175:        if (flb_utils_read_file(path, &buf, &buf_size) == 0 
+flb_pack_json_recs 5/5
+src/wasm/sdk.c:371:    result = flb_pack_json_recs((const char *) data, size, &packed, &packed_size,
+src/flb_parser_json.c:64:    ret = flb_pack_json_recs(in_buf, in_size, &mp_buf, &mp_size,
+src/flb_parser_decoder.c:61:    ret = flb_pack_json_recs(p, len, &buf, &size, &root_type, &records, NULL);
+plugins/filter_kubernetes/kubernetes.c:235:        ret = flb_pack_json_recs(ctx->unesc_buf, ctx->unesc_buf_len,
+plugins/in_opentelemetry/opentelemetry_traces.c:121:    ret = flb_pack_json_recs(data, size,
+flb_msgpack_expand_map 4/4
+src/flb_msgpack_append_message.c:62:            result = flb_msgpack_expand_map(base_object_buffer,
+plugins/in_udp/udp_conn.c:78:            result = flb_msgpack_expand_map(base_object_buffer,
+plugins/filter_parser/filter_parser.c:384:                        ret = flb_msgpack_expand_map(out_buf, out_size,
+plugins/in_syslog/syslog_prot.c:76:            result = flb_msgpack_expand_map(base_object_buffer,
+macros / static inlines:
+definitions:
+src/flb_pack.c:686:int flb_pack_json(const char *js, size_t len, char **buffer, size_t *size,
+src/flb_pack.c:699:int flb_pack_json_recs(const char *js, size_t len, char **buffer, size_t *size,
+src/flb_pack.c:774:int flb_pack_json_state(const char *js, size_t len,
+src/flb_pack.c:1820:int flb_msgpack_expand_map(char *map_data, size_t map_size,
+src/flb_utils.c:105:void flb_utils_error(int err)
+src/flb_utils.c:1604:int flb_utils_url_split(const char *in_url, char **out_protocol,
+src/flb_utils.c:2274:int flb_utils_read_file(char *path, char **out_buf, size_t *out_size)
+src/flb_utils.c:2475:void flb_utils_set_plugin_string_property(const char *name,
+existing declarations (providers/*/contracts):
