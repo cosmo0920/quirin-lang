@@ -970,6 +970,13 @@ pub struct ResourceContracts {
     /// when empty, so every environment without one serializes as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     keep_or_deliver: BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>,
+    /// Card **R130-CFL-ARENA-EXT** (§C04.3.7, gateway rule 111): the
+    /// `resource_return_owned_unless` declarations, keyed by function name
+    /// and disjoint from `functions`. Never in [`Self::functions`]: only the
+    /// direct-call route that resolves the arm reads one. Omitted when empty,
+    /// so every environment without one serializes as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
 }
 
 /// Card MEASURE-LOOKUP-RECORD-REUSE: the derived `Debug` output, field for
@@ -1021,8 +1028,13 @@ impl std::fmt::Debug for ResourceContracts {
             .field("contract_conflict", &self.contract_conflict)
             .field("result_ranges", &self.result_ranges)
             .field("member_effects", &self.member_effects)
-            .field("keep_or_deliver", &self.keep_or_deliver)
-            .finish()
+            .field("keep_or_deliver", &self.keep_or_deliver);
+        // Card R130-CFL-ARENA-EXT: shown only when held, so every other
+        // environment formats as before.
+        if !self.owned_unless.is_empty() {
+            formatter.field("owned_unless", &self.owned_unless);
+        }
+        formatter.finish()
     }
 }
 
@@ -1088,6 +1100,11 @@ impl ResourceContracts {
             // Card QUIRIN-AUDIT-CONNECT: a name with declared dependencies
             // adds its entry; every other name hashes exactly as before.
             let mut tables = tables;
+            // Card R130-CFL-ARENA-EXT: likewise an owned-unless declaration.
+            if let Some(declaration) = self.owned_unless.get(name) {
+                tables["owned_unless"] =
+                    serde_json::to_value(declaration).map_err(|error| error.to_string())?;
+            }
             if let Some(dependencies) = self.contract_dependency.get(name) {
                 tables["contract_dependency"] =
                     serde_json::to_value(dependencies).map_err(|error| error.to_string())?;
@@ -1145,6 +1162,7 @@ impl ResourceContracts {
             || self.result_ranges.contains_key(name)
             || self.member_effects.contains_key(name)
             || self.keep_or_deliver.contains_key(name)
+            || self.owned_unless.contains_key(name)
     }
 
     #[must_use]
@@ -1180,6 +1198,7 @@ impl ResourceContracts {
             result_ranges: BTreeMap::new(),
             member_effects: BTreeMap::new(),
             keep_or_deliver: BTreeMap::new(),
+            owned_unless: BTreeMap::new(),
         }
     }
 
@@ -1253,6 +1272,38 @@ impl ResourceContracts {
             return;
         }
         self.keep_or_deliver.insert(name, summary);
+    }
+
+    /// Card **R130-CFL-ARENA-EXT** (§C04.3.7, rule 111): `name`'s
+    /// `resource_return_owned_unless` declaration, if it has one.
+    #[must_use]
+    pub fn owned_unless(&self, name: &str) -> Option<&crate::owned_unless::OwnedUnlessContract> {
+        let found = self.owned_unless.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card R130-CFL-ARENA-EXT: every owned-unless declaration in force.
+    #[must_use]
+    pub fn owned_unless_declarations(
+        &self,
+    ) -> &BTreeMap<String, crate::owned_unless::OwnedUnlessContract> {
+        self.lookups.whole("owned_unless");
+        &self.owned_unless
+    }
+
+    /// Card R130-CFL-ARENA-EXT: install `name`'s owned-unless declaration.
+    /// The name leaves the function map: one name has one reading. Only the
+    /// loader calls this; no inference produces one.
+    pub fn insert_owned_unless(
+        &mut self,
+        name: impl Into<String>,
+        declaration: crate::owned_unless::OwnedUnlessContract,
+    ) {
+        let name = name.into();
+        self.lookups.name(&name, self.functions.contains_key(&name));
+        self.functions.remove(&name);
+        self.owned_unless.insert(name, declaration);
     }
 
     /// Card CELL-GUARD-RESULT-RANGE-CHECKED (rule 38e): the pin-derived result
@@ -1847,7 +1898,10 @@ impl ResourceContracts {
     }
     #[must_use]
     pub fn has_guarded_interface(&self, name: &str) -> bool {
+        // Card R130-CFL-ARENA-EXT: an owned-unless declaration is an
+        // interface no inference may replace either.
         let found = self.declared_guarded.contains(name)
+            || self.owned_unless.contains_key(name)
             || self.guarded_retaining.contains_key(name)
             || self
                 .pin_mismatch
@@ -2091,6 +2145,13 @@ impl ResourceContracts {
                 self.insert_retaining(name.clone(), contract.clone());
             }
         }
+        // Card R130-CFL-ARENA-EXT: an owned-unless declaration a unit does
+        // not withdraw stays in force.
+        for (name, declaration) in &from.owned_unless {
+            if !withdrawn(name) {
+                self.owned_unless.insert(name.clone(), declaration.clone());
+            }
+        }
     }
 
     /// Card **SLOT-MOVE-AND-INTERIOR-BORROW** (gateway rule 13a): remove
@@ -2104,6 +2165,7 @@ impl ResourceContracts {
         self.functions.remove(name);
         self.retaining.remove(name);
         self.guarded_retaining.remove(name);
+        self.owned_unless.remove(name);
     }
 
     /// Install a retaining declaration for `name`. The name leaves the

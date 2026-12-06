@@ -520,6 +520,9 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
     // one body, so their frame standings agree; the union is kept.
     zero.cell_frames
         .extend(std::mem::take(&mut nonzero.cell_frames));
+    // Card R130-CFL-ARENA-EXT (rule 111): both halves read one environment.
+    zero.owned_unless
+        .extend(std::mem::take(&mut nonzero.owned_unless));
     let entries = vec![zero.entry, nonzero.entry + node_offset];
     // Both contexts are built from the same body, so their CTWIN-PUBLISH
     // destination sets agree; the union is taken rather than assumed so that a

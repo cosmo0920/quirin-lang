@@ -1961,12 +1961,18 @@ fn every_corpus_module_outside_the_v1_vocabulary_is_rejected_not_skipped() {
     // `quant cell` hosts (C04.6.3).
     assert_eq!(loaded.relational().len(), totals.relational);
     assert_eq!(loaded.retaining().len(), totals.retaining);
+    // Card R130-CFL-ARENA-EXT: the owned-unless declarations (C04.3.7).
+    assert_eq!(
+        loaded.owned_unless_declarations().len(),
+        totals.owned_unless
+    );
     assert_eq!(loaded.functions().len(), totals.functions);
     assert_eq!(
         loaded.functions().len()
             + loaded.pending_review().len()
             + loaded.relational().len()
-            + loaded.retaining().len(),
+            + loaded.retaining().len()
+            + loaded.owned_unless_declarations().len(),
         v1_declarations
     );
 

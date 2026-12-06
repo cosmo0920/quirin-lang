@@ -50,7 +50,7 @@ def load_path(repository):
 # from the providers' inventory locks. `tests/support/contract_locks.rs` is the
 # same reader for the Rust tests: the same fields, the same refusals.
 LOCK_SCHEMA = 2
-RESOURCE_TABLES = ("functions", "pending_review", "relational", "retaining")
+RESOURCE_TABLES = ("functions", "pending_review", "relational", "retaining", "owned_unless")
 LOCK_TOTAL_FIELDS = ("crates", "corpus_modules", "qcore_provider_modules",
                      "quirin_provider_modules", "resource_view_modules", "v1_declarations",
                      "rejected_declarations", *RESOURCE_TABLES)

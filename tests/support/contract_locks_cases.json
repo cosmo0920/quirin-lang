@@ -120,7 +120,8 @@
     "functions": 2,
     "pending_review": 1,
     "relational": 1,
-    "retaining": 1
+    "retaining": 1,
+    "owned_unless": 0
   },
   "refusals": [
     {

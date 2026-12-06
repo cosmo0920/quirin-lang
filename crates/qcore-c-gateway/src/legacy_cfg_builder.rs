@@ -78,6 +78,7 @@ impl CfgBuilder {
             cell_tests: builder.cell_tests,
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
+            owned_unless: Default::default(),
         }
     }
 

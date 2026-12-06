@@ -555,6 +555,8 @@ fn settle(
             let withdrawn =
                 refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
             let conditional = joined_provenance::release_site(node, &state, &joined[node_id]);
+            // Card R130-CFL-ARENA-EXT (rule 111): as in the work list.
+            let watched = super::owned_unless::watch(&state);
             let mut output = transfer(
                 &cfg.function,
                 node,
@@ -562,6 +564,13 @@ fn settle(
                 acquisition_lines,
                 context,
                 &alias[node_id],
+                &mut local,
+            );
+            super::owned_unless::after_node(
+                &cfg.function,
+                node.line,
+                watched,
+                &mut output,
                 &mut local,
             );
             joined_provenance::finish_release(conditional, &mut output, &local);
