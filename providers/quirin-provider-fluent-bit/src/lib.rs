@@ -252,6 +252,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/overlap_projections.qv"),
     ),
     (
+        "fluent_bit/pack_json_utils.qv",
+        include_str!("../contracts/fluent_bit/pack_json_utils.qv"),
+    ),
+    (
         "fluent_bit/parser_lua_sp_blob.qv",
         include_str!("../contracts/fluent_bit/parser_lua_sp_blob.qv"),
     ),
