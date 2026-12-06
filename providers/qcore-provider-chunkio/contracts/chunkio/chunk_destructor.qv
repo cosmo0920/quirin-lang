@@ -49,14 +49,40 @@ contract {
     quant normal live_chunks == old(live_chunks) - 1;
 };
 
+// Card R130-CIO-MODELS (USER DECISION 2026-12-06): `cio_chunk_delete` is a
+// by-name delete, not an operation on a chunk object. The C declaration is
+// `int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st,
+// const char *name)` (`lib/chunkio/include/chunkio/cio_chunk.h:63`,
+// `src/cio_chunk.c:141-179` at Fluent Bit 1a9b0d532; the same signature at
+// 66910c10, 046accf6 and 6d12f29c). The body refuses a NULL `st`, a NULL or
+// empty `name` and (without the filesystem backend) a filesystem stream,
+// each with `cio_log_error(ctx, ...)` and `CIO_ERROR`; for a filesystem
+// stream it returns `cio_file_delete(ctx, st, name)` (`src/cio_file.c:1073-1095`:
+// a file-name check, a path composed into a local `malloc` it frees, and
+// `unlink`), and `CIO_ERROR` for a memory stream. No chunk object is opened,
+// closed, freed or stored, and neither `ctx`, `st` nor `name` is freed or
+// retained. The model earlier declared one `chunk` parameter; it now has the
+// C signature. Claims, against the earlier text: the chunk liveness premise
+// (`#r024`) becomes the stream's (`#stream_live`); `backing_content_is_deleted`
+// is narrowed to the named file on a zero result
+// (`named_backing_file_is_unlinked_on_success`: the error paths delete
+// nothing); `chunk_object_remains_live` becomes
+// `context_and_stream_remain_live` (there is no chunk argument; neither
+// argument object is released); `delete_only_is_not_object_destruction`,
+// `live_chunks == old(live_chunks)` and `effects { io }` hold as before.
+// The log callback the argument checks may reach (`cio_options.log_cb`,
+// through `cio_log_print`) has no vocabulary here; the resource-v1 projection
+// (`chunkio/resource_lifecycle.qv`) declares it.
 extern fn cio_chunk_delete(
-    chunk: borrow<'call, mut, Chunk> use one
+    ctx: borrow<'call, mut, ChunkContext> use one,
+    stream: borrow<'call, mut, ChunkStream> use one,
+    name: ptr<const, u8>
 ) -> i32
 effects { io }
 contract {
-    quant condition entry #r024(#chunk: object, #env: environment, #live: predicate<environment, object>) = #live(#env,#chunk);
-    ensures normal backing_content_is_deleted;
-    ensures normal chunk_object_remains_live;
+    quant condition entry #stream_live(#env: environment, #live: predicate<environment, object>, #stream: object) = #live(#env,#stream);
+    ensures normal named_backing_file_is_unlinked_on_success;
+    ensures normal context_and_stream_remain_live;
     ensures any delete_only_is_not_object_destruction;
     quant any live_chunks == old(live_chunks);
 };

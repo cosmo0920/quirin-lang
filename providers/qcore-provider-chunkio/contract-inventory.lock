@@ -29,7 +29,7 @@
       ],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9f005b2a51c1f149825116b5efe4989394a7555fb174753ced2b36f4e7a8965e"
+      "sha256": "4dd2ba9f99a10d06892d452bc656d76dba593d264170608f59be4639715709f2"
     },
     "chunkio/chunk_residency.qv": {
       "clause_count": 56,
@@ -1164,8 +1164,8 @@
       "sha256": "39a237673b5b308f334458f340f96774d5a72254ca57a6d7e93dda64c086ef9b"
     },
     "chunkio/resource_lifecycle.qv": {
-      "clause_count": 20,
-      "declaration_count": 5,
+      "clause_count": 27,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 4,
@@ -1221,13 +1221,19 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cio_chunk_delete",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "bce8a6c605d5672961063537dd24c7e4dd5bcced6c578225d141c959b94644c8"
+      "sha256": "9e10d635c35016752feda1573bbe159e66a5f9d9e3cfb5ff35217c993c365fca"
     },
     "chunkio/resource_open_close.qv": {
       "clause_count": 12,

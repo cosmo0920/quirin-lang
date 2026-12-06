@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 75,
-  "relation_count": 79,
+  "multi_module_functions": 76,
+  "relation_count": 80,
   "relation_kinds": {
-    "lifecycle_profiles": 40,
+    "lifecycle_profiles": 41,
     "null_deref_beside": 22,
     "projection": 11,
     "renamed_equivalent": 1,
@@ -81,6 +81,10 @@
     ],
     "cio_chunk_counter_total_up_sub": [
       "chunkio/counters.qv",
+      "chunkio/resource_lifecycle.qv"
+    ],
+    "cio_chunk_delete": [
+      "chunkio/chunk_destructor.qv",
       "chunkio/resource_lifecycle.qv"
     ],
     "cio_chunk_unlock": [
@@ -450,6 +454,13 @@
     {
       "function": "cio_chunk_counter_total_up_sub",
       "detailed": "chunkio/counters.qv",
+      "view": "chunkio/resource_lifecycle.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cio_chunk_delete",
+      "detailed": "chunkio/chunk_destructor.qv",
       "view": "chunkio/resource_lifecycle.qv",
       "relation": "lifecycle_profiles",
       "source": "declared"
