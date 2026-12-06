@@ -5636,6 +5636,74 @@
       "premises": {},
       "sha256": "7ac3122c070711d03de36d620dd3ee88be2802fcea70a7e2ba8817c45829670e"
     },
+    "fluent_bit/sched_proxy_hs.qv": {
+      "clause_count": 14,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "flb_sched_timer_cb_destroy",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "effect": "unpublished"
+              }
+            },
+            "link_members": {
+              "0": "_head"
+            },
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_plugin_proxy_symbol",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_lock_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sqldb_last_id",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f1e9af9e8f3ab60a77dae1e3fef0f47f79a9784e9724071d482df5f7631b168e"
+    },
     "fluent_bit/sds_lifetime.qv": {
       "clause_count": 74,
       "declaration_count": 17,
@@ -6689,6 +6757,32 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "28b6847345ef0120a834f4e6da7e8d45faa5c8d57a100c5fa92aa1d3039b6728"
+    },
+    "fluent_bit/tls/sched_proxy_hs.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_tls_get_config_map",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a76c2f4f6a15c975e52a5c594e6d7942c9cd6917a69ac48b1c0e4abbeedf681a"
     }
   },
   "outer_view": [
@@ -6757,6 +6851,7 @@
     "fluent_bit/retry_lifecycle.qv",
     "fluent_bit/routes_mask.qv",
     "fluent_bit/scalar_helpers.qv",
+    "fluent_bit/sched_proxy_hs.qv",
     "fluent_bit/sds_lifetime.qv",
     "fluent_bit/storage_backlog.qv",
     "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
@@ -6765,7 +6860,8 @@
     "fluent_bit/task_users.qv",
     "fluent_bit/teardown_destroy.qv",
     "fluent_bit/teardown_oauth_pipe_net.qv",
-    "fluent_bit/time.qv"
+    "fluent_bit/time.qv",
+    "fluent_bit/tls/sched_proxy_hs.qv"
   ],
   "schema_version": 2
 }
