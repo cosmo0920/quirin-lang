@@ -1,0 +1,219 @@
+flb_otel_utils_find_map_entry_by_key 159/6
+src/opentelemetry/flb_opentelemetry_logs.c:74:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "time
+src/opentelemetry/flb_opentelemetry_logs.c:77:        result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "
+src/opentelemetry/flb_opentelemetry_logs.c:131:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "obs
+src/opentelemetry/flb_opentelemetry_logs.c:137:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "sev
+src/opentelemetry/flb_opentelemetry_logs.c:143:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "sev
+src/opentelemetry/flb_opentelemetry_logs.c:149:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "att
+src/opentelemetry/flb_opentelemetry_logs.c:165:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "dro
+src/opentelemetry/flb_opentelemetry_logs.c:171:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "tra
+src/opentelemetry/flb_opentelemetry_logs.c:209:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "spa
+src/opentelemetry/flb_opentelemetry_logs.c:247:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "fla
+src/opentelemetry/flb_opentelemetry_logs.c:249:        result = flb_otel_utils_find_map_entry_by_key(log_records_entry, 
+src/opentelemetry/flb_opentelemetry_logs.c:256:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "bod
+src/opentelemetry/flb_opentelemetry_logs.c:271:    result = flb_otel_utils_find_map_entry_by_key(log_records_entry, "eve
+src/opentelemetry/flb_opentelemetry_logs.c:494:    result = flb_otel_utils_find_map_entry_by_key(scope_logs_entry, "logR
+src/opentelemetry/flb_opentelemetry_logs.c:566:    result = flb_otel_utils_find_map_entry_by_key(&resource_logs_object->
+src/opentelemetry/flb_opentelemetry_logs.c:573:            result = flb_otel_utils_find_map_entry_by_key(resource, "attr
+src/opentelemetry/flb_opentelemetry_logs.c:596:    result = flb_otel_utils_find_map_entry_by_key(resource_logs_entry, "s
+src/opentelemetry/flb_opentelemetry_logs.c:605:    result = flb_otel_utils_find_map_entry_by_key(resource_logs_entry, "s
+src/opentelemetry/flb_opentelemetry_logs.c:638:        result = flb_otel_utils_find_map_entry_by_key(&scope_logs->ptr[in
+src/opentelemetry/flb_opentelemetry_logs.c:706:            result = flb_otel_utils_find_map_entry_by_key(resource, "drop
+src/opentelemetry/flb_opentelemetry_logs.c:726:        result = flb_otel_utils_find_map_entry_by_key(&scope_logs->ptr[in
+src/opentelemetry/flb_opentelemetry_logs.c:738:            result = flb_otel_utils_find_map_entry_by_key(&obj->via.map, 
+src/opentelemetry/flb_opentelemetry_logs.c:760:                result = flb_otel_utils_find_map_entry_by_key(&scope->via
+src/opentelemetry/flb_opentelemetry_logs.c:771:                result = flb_otel_utils_find_map_entry_by_key(&scope->via
+src/opentelemetry/flb_opentelemetry_logs.c:782:                result = flb_otel_utils_find_map_entry_by_key(&scope->via
+src/opentelemetry/flb_opentelemetry_logs.c:792:                result = flb_otel_utils_find_map_entry_by_key(&scope->via
+src/opentelemetry/flb_opentelemetry_logs.c:911:    result = flb_otel_utils_find_map_entry_by_key(root, "resourceLogs", 0
+src/opentelemetry/flb_opentelemetry_utils.c:632:            key_index = flb_otel_utils_find_map_entry_by_key(entry, "key
+src/opentelemetry/flb_opentelemetry_utils.c:644:                value_index = flb_otel_utils_find_map_entry_by_key(entry
+src/opentelemetry/flb_opentelemetry_utils.c:846:    key_index = flb_otel_utils_find_map_entry_by_key(entry_map, "key", 0
+src/opentelemetry/flb_opentelemetry_utils.c:847:    value_index = flb_otel_utils_find_map_entry_by_key(entry_map, "value
+src/opentelemetry/flb_opentelemetry_metrics.c:259:    help_index = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:294:    unit_index = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:626:        key_index = flb_otel_utils_find_map_entry_by_key(entry_map, "k
+src/opentelemetry/flb_opentelemetry_metrics.c:627:        value_index = flb_otel_utils_find_map_entry_by_key(entry_map, 
+src/opentelemetry/flb_opentelemetry_metrics.c:743:    result = flb_otel_utils_find_map_entry_by_key(point_map, "asDouble
+src/opentelemetry/flb_opentelemetry_metrics.c:749:    result = flb_otel_utils_find_map_entry_by_key(point_map, "asInt", 
+src/opentelemetry/flb_opentelemetry_metrics.c:767:    result = flb_otel_utils_find_map_entry_by_key(point_map, "timeUnix
+src/opentelemetry/flb_opentelemetry_metrics.c:833:        time_unix_nano_index = flb_otel_utils_find_map_entry_by_key(ex
+src/opentelemetry/flb_opentelemetry_metrics.c:850:        span_id_index = flb_otel_utils_find_map_entry_by_key(exemplar_
+src/opentelemetry/flb_opentelemetry_metrics.c:900:        trace_id_index = flb_otel_utils_find_map_entry_by_key(exemplar
+src/opentelemetry/flb_opentelemetry_metrics.c:950:        as_double_index = flb_otel_utils_find_map_entry_by_key(exempla
+src/opentelemetry/flb_opentelemetry_metrics.c:967:            as_int_index = flb_otel_utils_find_map_entry_by_key(exempl
+src/opentelemetry/flb_opentelemetry_metrics.c:1007:        filtered_attributes_index = flb_otel_utils_find_map_entry_by_
+src/opentelemetry/flb_opentelemetry_metrics.c:1062:    result = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1091:    result = flb_otel_utils_find_map_entry_by_key(point_map, "attribu
+src/opentelemetry/flb_opentelemetry_metrics.c:1115:    result = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1135:    metadata_index = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1204:    index = flb_otel_utils_find_map_entry_by_key(scope_map, "name", 0
+src/opentelemetry/flb_opentelemetry_metrics.c:1218:    index = flb_otel_utils_find_map_entry_by_key(scope_map, "version"
+src/opentelemetry/flb_opentelemetry_metrics.c:1232:    index = flb_otel_utils_find_map_entry_by_key(scope_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1248:    index = flb_otel_utils_find_map_entry_by_key(scope_map, "attribut
+src/opentelemetry/flb_opentelemetry_metrics.c:1282:    index = flb_otel_utils_find_map_entry_by_key(scope_metrics_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1341:    index = flb_otel_utils_find_map_entry_by_key(resource_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1357:    index = flb_otel_utils_find_map_entry_by_key(resource_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1394:    index = flb_otel_utils_find_map_entry_by_key(resource_metrics_map
+src/opentelemetry/flb_opentelemetry_metrics.c:1475:        result = flb_otel_utils_find_map_entry_by_key(point_map, "att
+src/opentelemetry/flb_opentelemetry_metrics.c:1662:        result = flb_otel_utils_find_map_entry_by_key(point_map, "att
+src/opentelemetry/flb_opentelemetry_metrics.c:1981:    offset_index = flb_otel_utils_find_map_entry_by_key(bucket_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:1993:    bucket_counts_index = flb_otel_utils_find_map_entry_by_key(bucket
+src/opentelemetry/flb_opentelemetry_metrics.c:2061:        quantile_index = flb_otel_utils_find_map_entry_by_key(entry_m
+src/opentelemetry/flb_opentelemetry_metrics.c:2065:        value_index = flb_otel_utils_find_map_entry_by_key(entry_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2192:        bucket_counts_index = flb_otel_utils_find_map_entry_by_key(po
+src/opentelemetry/flb_opentelemetry_metrics.c:2196:        explicit_bounds_index = flb_otel_utils_find_map_entry_by_key(
+src/opentelemetry/flb_opentelemetry_metrics.c:2200:        count_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2204:        sum_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2208:        min_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2212:        max_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2319:        attributes_index = flb_otel_utils_find_map_entry_by_key(point
+src/opentelemetry/flb_opentelemetry_metrics.c:2570:        quantile_values_index = flb_otel_utils_find_map_entry_by_key(
+src/opentelemetry/flb_opentelemetry_metrics.c:2574:        count_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2578:        sum_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2630:        attributes_index = flb_otel_utils_find_map_entry_by_key(point
+src/opentelemetry/flb_opentelemetry_metrics.c:2888:        scale_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2892:        count_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2896:        sum_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2900:        min_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2904:        max_index = flb_otel_utils_find_map_entry_by_key(point_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:2908:        zero_count_index = flb_otel_utils_find_map_entry_by_key(point
+src/opentelemetry/flb_opentelemetry_metrics.c:2912:        zero_threshold_index = flb_otel_utils_find_map_entry_by_key(p
+src/opentelemetry/flb_opentelemetry_metrics.c:2916:        positive_index = flb_otel_utils_find_map_entry_by_key(point_m
+src/opentelemetry/flb_opentelemetry_metrics.c:2920:        negative_index = flb_otel_utils_find_map_entry_by_key(point_m
+src/opentelemetry/flb_opentelemetry_metrics.c:3038:        attributes_index = flb_otel_utils_find_map_entry_by_key(point
+src/opentelemetry/flb_opentelemetry_metrics.c:3220:    result = flb_otel_utils_find_map_entry_by_key(metric_map, "gauge"
+src/opentelemetry/flb_opentelemetry_metrics.c:3231:    data_points_index = flb_otel_utils_find_map_entry_by_key(gauge_ma
+src/opentelemetry/flb_opentelemetry_metrics.c:3266:    result = flb_otel_utils_find_map_entry_by_key(metric_map, "sum", 
+src/opentelemetry/flb_opentelemetry_metrics.c:3277:    data_points_index = flb_otel_utils_find_map_entry_by_key(sum_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3293:    monotonic_index = flb_otel_utils_find_map_entry_by_key(sum_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3303:    temporality_index = flb_otel_utils_find_map_entry_by_key(sum_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3340:    result = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3354:    data_points_index = flb_otel_utils_find_map_entry_by_key(histogra
+src/opentelemetry/flb_opentelemetry_metrics.c:3368:    temporality_index = flb_otel_utils_find_map_entry_by_key(histogra
+src/opentelemetry/flb_opentelemetry_metrics.c:3403:    result = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3417:    data_points_index = flb_otel_utils_find_map_entry_by_key(summary_
+src/opentelemetry/flb_opentelemetry_metrics.c:3450:    result = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3464:    data_points_index = flb_otel_utils_find_map_entry_by_key(histogra
+src/opentelemetry/flb_opentelemetry_metrics.c:3478:    temporality_index = flb_otel_utils_find_map_entry_by_key(histogra
+src/opentelemetry/flb_opentelemetry_metrics.c:3523:    name_index = flb_otel_utils_find_map_entry_by_key(metric_map, "na
+src/opentelemetry/flb_opentelemetry_metrics.c:3533:    gauge_index = flb_otel_utils_find_map_entry_by_key(metric_map, "g
+src/opentelemetry/flb_opentelemetry_metrics.c:3534:    sum_index = flb_otel_utils_find_map_entry_by_key(metric_map, "sum
+src/opentelemetry/flb_opentelemetry_metrics.c:3535:    histogram_index = flb_otel_utils_find_map_entry_by_key(metric_map
+src/opentelemetry/flb_opentelemetry_metrics.c:3539:    summary_index = flb_otel_utils_find_map_entry_by_key(metric_map,
+src/opentelemetry/flb_opentelemetry_metrics.c:3543:    exponential_histogram_index = flb_otel_utils_find_map_entry_by_ke
+src/opentelemetry/flb_opentelemetry_metrics.c:3617:    scope_index = flb_otel_utils_find_map_entry_by_key(scope_metrics_
+src/opentelemetry/flb_opentelemetry_metrics.c:3628:    metrics_index = flb_otel_utils_find_map_entry_by_key(scope_metric
+src/opentelemetry/flb_opentelemetry_metrics.c:3661:    schema_index = flb_otel_utils_find_map_entry_by_key(scope_metrics
+src/opentelemetry/flb_opentelemetry_metrics.c:3710:    resource_index = flb_otel_utils_find_map_entry_by_key(resource_me
+src/opentelemetry/flb_opentelemetry_metrics.c:3721:    scope_metrics_index = flb_otel_utils_find_map_entry_by_key(resour
+src/opentelemetry/flb_opentelemetry_metrics.c:3753:        schema_index = flb_otel_utils_find_map_entry_by_key(resource_
+src/opentelemetry/flb_opentelemetry_metrics.c:3813:    resource_metrics_index = flb_otel_utils_find_map_entry_by_key(&ro
+src/opentelemetry/flb_opentelemetry_otlp_json.c:889:    index = flb_otel_utils_find_map_entry_by_key(map, (char *) key, 
+src/opentelemetry/flb_opentelemetry_otlp_json.c:911:    return flb_otel_utils_find_map_entry_by_key(map, (char *) key, 0
+src/opentelemetry/flb_opentelemetry_otlp_json.c:978:    index = flb_otel_utils_find_map_entry_by_key(map, (char *) key, 
+src/opentelemetry/flb_opentelemetry_otlp_json.c:1002:    index = flb_otel_utils_find_map_entry_by_key(map, (char *) key,
+src/opentelemetry/flb_opentelemetry_traces.c:162:        ret = flb_otel_utils_find_map_entry_by_key(&event.via.map, "nam
+src/opentelemetry/flb_opentelemetry_traces.c:182:        ret = flb_otel_utils_find_map_entry_by_key(&event.via.map, "tim
+src/opentelemetry/flb_opentelemetry_traces.c:216:        ret = flb_otel_utils_find_map_entry_by_key(&event.via.map, "att
+src/opentelemetry/flb_opentelemetry_traces.c:226:        ret = flb_otel_utils_find_map_entry_by_key(&event.via.map, "dro
+src/opentelemetry/flb_opentelemetry_traces.c:275:        ret = flb_otel_utils_find_map_entry_by_key(&link.via.map, "trac
+src/opentelemetry/flb_opentelemetry_traces.c:312:        ret = flb_otel_utils_find_map_entry_by_key(&link.via.map, "span
+src/opentelemetry/flb_opentelemetry_traces.c:349:        ret = flb_otel_utils_find_map_entry_by_key(&link.via.map, "trac
+src/opentelemetry/flb_opentelemetry_traces.c:355:        ret = flb_otel_utils_find_map_entry_by_key(&link.via.map, "attr
+src/opentelemetry/flb_opentelemetry_traces.c:362:        ret = flb_otel_utils_find_map_entry_by_key(&link.via.map, "drop
+src/opentelemetry/flb_opentelemetry_traces.c:368:        ret = flb_otel_utils_find_map_entry_by_key(&link.via.map, "flag
+src/opentelemetry/flb_opentelemetry_traces.c:428:    ret = flb_otel_utils_find_map_entry_by_key(&status->via.map, "code"
+src/opentelemetry/flb_opentelemetry_traces.c:465:    ret = flb_otel_utils_find_map_entry_by_key(&status->via.map, "messa
+src/opentelemetry/flb_opentelemetry_traces.c:525:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "name
+src/opentelemetry/flb_opentelemetry_traces.c:550:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "trac
+src/opentelemetry/flb_opentelemetry_traces.c:581:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "span
+src/opentelemetry/flb_opentelemetry_traces.c:611:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "trac
+src/opentelemetry/flb_opentelemetry_traces.c:620:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "flag
+src/opentelemetry/flb_opentelemetry_traces.c:626:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "pare
+src/opentelemetry/flb_opentelemetry_traces.c:659:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "flag
+src/opentelemetry/flb_opentelemetry_traces.c:665:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "star
+src/opentelemetry/flb_opentelemetry_traces.c:674:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "endT
+src/opentelemetry/flb_opentelemetry_traces.c:683:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "kind
+src/opentelemetry/flb_opentelemetry_traces.c:697:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "attr
+src/opentelemetry/flb_opentelemetry_traces.c:707:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "drop
+src/opentelemetry/flb_opentelemetry_traces.c:713:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "even
+src/opentelemetry/flb_opentelemetry_traces.c:722:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "drop
+src/opentelemetry/flb_opentelemetry_traces.c:728:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "drop
+src/opentelemetry/flb_opentelemetry_traces.c:734:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "link
+src/opentelemetry/flb_opentelemetry_traces.c:743:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "sche
+src/opentelemetry/flb_opentelemetry_traces.c:753:        ret = flb_otel_utils_find_map_entry_by_key(&span.via.map, "stat
+src/opentelemetry/flb_opentelemetry_traces.c:782:    ret = flb_otel_utils_find_map_entry_by_key(&scope_spans->via.map, "
+src/opentelemetry/flb_opentelemetry_traces.c:804:        ret = flb_otel_utils_find_map_entry_by_key(&scope.via.map, "nam
+src/opentelemetry/flb_opentelemetry_traces.c:811:        ret = flb_otel_utils_find_map_entry_by_key(&scope.via.map, "ver
+src/opentelemetry/flb_opentelemetry_traces.c:818:        ret = flb_otel_utils_find_map_entry_by_key(&scope.via.map, "att
+src/opentelemetry/flb_opentelemetry_traces.c:825:        ret = flb_otel_utils_find_map_entry_by_key(&scope.via.map, "dro
+src/opentelemetry/flb_opentelemetry_traces.c:854:    ret = flb_otel_utils_find_map_entry_by_key(&scope_spans->via.map, "
+src/opentelemetry/flb_opentelemetry_traces.c:869:    ret = flb_otel_utils_find_map_entry_by_key(&scope_spans->via.map, "
+src/opentelemetry/flb_opentelemetry_traces.c:925:    ret = flb_otel_utils_find_map_entry_by_key(&resource_span->via.map,
+src/opentelemetry/flb_opentelemetry_traces.c:931:        ret = flb_otel_utils_find_map_entry_by_key(&resource.via.map, "
+src/opentelemetry/flb_opentelemetry_traces.c:944:        ret = flb_otel_utils_find_map_entry_by_key(&resource.via.map, "
+src/opentelemetry/flb_opentelemetry_traces.c:951:        ret = flb_otel_utils_find_map_entry_by_key(&resource.via.map, "
+src/opentelemetry/flb_opentelemetry_traces.c:964:    ret = flb_otel_utils_find_map_entry_by_key(&resource_span->via.map,
+src/opentelemetry/flb_opentelemetry_traces.c:977:    ret = flb_otel_utils_find_map_entry_by_key(&resource_span->via.map,
+src/opentelemetry/flb_opentelemetry_traces.c:1029:    ret = flb_otel_utils_find_map_entry_by_key(&obj->via.map, "resourc
+plugins/out_opentelemetry/opentelemetry_logs.c:170:    index = flb_otel_utils_find_map_entry_by_key(map, (char *) key, 0
+flb_log_metrics_destroy 8/1
+src/flb_log.c:947:        flb_log_metrics_destroy(metrics);
+src/flb_log.c:958:        flb_log_metrics_destroy(metrics);
+src/flb_log.c:969:        flb_log_metrics_destroy(metrics);
+src/flb_log.c:980:        flb_log_metrics_destroy(metrics);
+src/flb_log.c:991:        flb_log_metrics_destroy(metrics);
+src/flb_log.c:1008:            flb_log_metrics_destroy(metrics);
+src/flb_log.c:1025:    flb_log_metrics_destroy(log->metrics);
+src/flb_log.c:1363:    flb_log_metrics_destroy(log->metrics);
+flb_otel_utils_json_payload_append_converted_value 7/2
+src/opentelemetry/flb_opentelemetry_logs.c:441:        result = flb_otel_utils_json_payload_append_converted_value(encod
+src/opentelemetry/flb_opentelemetry_utils.c:485:            result = flb_otel_utils_json_payload_append_converted_value(
+src/opentelemetry/flb_opentelemetry_utils.c:535:        result = flb_otel_utils_json_payload_append_converted_value(
+src/opentelemetry/flb_opentelemetry_utils.c:541:            result = flb_otel_utils_json_payload_append_converted_value(
+src/opentelemetry/flb_opentelemetry_utils.c:580:        result = flb_otel_utils_json_payload_append_converted_value(
+src/opentelemetry/flb_opentelemetry_utils.c:668:                result = flb_otel_utils_json_payload_append_converted_va
+src/opentelemetry/flb_opentelemetry_utils.c:693:                        result = flb_otel_utils_json_payload_append_conv
+flb_opentelemetry_logs_json_cfl_destroy 6/2
+src/opentelemetry/flb_opentelemetry_logs_json.c:1476:    flb_opentelemetry_logs_json_cfl_destroy(output);
+plugins/in_opentelemetry/opentelemetry_logs.c:56:        flb_opentelemetry_logs_json_cfl_destroy(result);
+plugins/in_opentelemetry/opentelemetry_logs.c:62:        flb_opentelemetry_logs_json_cfl_destroy(result);
+plugins/in_opentelemetry/opentelemetry_logs.c:73:    flb_opentelemetry_logs_json_cfl_destroy(result);
+plugins/in_opentelemetry/opentelemetry_logs.c:176:            flb_opentelemetry_logs_json_cfl_destroy(json_cfl_result);
+plugins/in_opentelemetry/opentelemetry_logs.c:190:        flb_opentelemetry_logs_json_cfl_destroy(json_cfl_result);
+flb_otel_utils_clone_kvlist_from_otlp_json_array 6/2
+src/opentelemetry/flb_opentelemetry_metrics.c:1021:            if (flb_otel_utils_clone_kvlist_from_otlp_json_array(
+src/opentelemetry/flb_opentelemetry_metrics.c:1094:        if ((result >= 0 && flb_otel_utils_clone_kvlist_from_otlp_jso
+src/opentelemetry/flb_opentelemetry_metrics.c:1158:    if (flb_otel_utils_clone_kvlist_from_otlp_json_array(
+src/opentelemetry/flb_opentelemetry_metrics.c:1255:        if (flb_otel_utils_clone_kvlist_from_otlp_json_array(attribut
+src/opentelemetry/flb_opentelemetry_metrics.c:1367:        if (flb_otel_utils_clone_kvlist_from_otlp_json_array(attribut
+src/opentelemetry/flb_opentelemetry_traces.c:39:    if (flb_otel_utils_clone_kvlist_from_otlp_json_array(attr->kv, attri
+flb_otel_utils_json_payload_get_wrapped_value 5/4
+src/opentelemetry/flb_opentelemetry_logs.c:427:        result = flb_otel_utils_json_payload_get_wrapped_value(body_objec
+src/opentelemetry/flb_opentelemetry_utils.c:379:    result = flb_otel_utils_json_payload_get_wrapped_value(object,
+src/opentelemetry/flb_opentelemetry_utils.c:941:    if (flb_otel_utils_json_payload_get_wrapped_value(wrapper_object,
+src/opentelemetry/flb_opentelemetry_metrics.c:539:    result = flb_otel_utils_json_payload_get_wrapped_value(wrapper, &v
+src/opentelemetry/flb_opentelemetry_logs_json.c:379: *   json_wrapped()          flb_otel_utils_json_payload_get_wrapped
+flb_json_mut_obj_add_int 5/1
+src/opentelemetry/flb_opentelemetry_otlp_json.c:2788:        !flb_json_mut_obj_add_int(doc, point, "scale", snapshot.sca
+src/opentelemetry/flb_opentelemetry_otlp_json.c:2815:            !flb_json_mut_obj_add_int(doc, positive, "offset", snap
+src/opentelemetry/flb_opentelemetry_otlp_json.c:2844:            !flb_json_mut_obj_add_int(doc, negative, "offset", snap
+src/opentelemetry/flb_opentelemetry_otlp_json.c:3538:    if (!flb_json_mut_obj_add_int(doc, json, "code", status->code))
+src/opentelemetry/flb_opentelemetry_otlp_json.c:3672:    if (!flb_json_mut_obj_add_int(doc, json, "kind", span->kind)) {
+flb_log_cache_destroy 5/2
+src/flb_worker.c:146:        flb_log_cache_destroy(worker->log_cache);
+src/flb_log.c:594:            flb_log_cache_destroy(cache);
+src/flb_log.c:602:            flb_log_cache_destroy(cache);
+src/flb_log.c:1043:        flb_log_cache_destroy(worker->log_cache);
+src/flb_log.c:1358:        flb_log_cache_destroy(log->worker->log_cache);
+macros / static inlines:
+definitions:
+src/flb_log.c:612:void flb_log_cache_destroy(struct flb_log_cache *cache)
+src/flb_log.c:916:void flb_log_metrics_destroy(struct flb_log_metrics *metrics)
+src/opentelemetry/flb_opentelemetry_utils.c:100:int flb_otel_utils_find_map_entry_by_key(msgpack_object_map *map,
+src/opentelemetry/flb_opentelemetry_utils.c:147:int flb_otel_utils_json_payload_get_wrapped_value(msgpack_object *wrapper,
+src/opentelemetry/flb_opentelemetry_utils.c:284:int flb_otel_utils_json_payload_append_converted_value(
+src/opentelemetry/flb_opentelemetry_utils.c:1217:int flb_otel_utils_clone_kvlist_from_otlp_json_array(struct cfl_kvlist *target,
+src/opentelemetry/flb_opentelemetry_logs_json.c:1499:void flb_opentelemetry_logs_json_cfl_destroy(
+src/flb_json.c:1716:int flb_json_mut_obj_add_int(struct flb_json_mut_doc *document,

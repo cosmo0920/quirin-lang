@@ -224,6 +224,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/oauth2_lifecycle.qv"),
     ),
     (
+        "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/otel_json_log_ext.qv"),
+    ),
+    (
+        "fluent_bit/otel_json_log_ext.qv",
+        include_str!("../contracts/fluent_bit/otel_json_log_ext.qv"),
+    ),
+    (
         "fluent_bit/outer.qv",
         include_str!("../contracts/fluent_bit/outer.qv"),
     ),
@@ -234,6 +242,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/output_singleplex.qv",
         include_str!("../contracts/fluent_bit/output_singleplex.qv"),
+    ),
+    (
+        "fluent_bit/overlap_projections.qv",
+        include_str!("../contracts/fluent_bit/overlap_projections.qv"),
     ),
     (
         "fluent_bit/parser_lua_sp_blob.qv",

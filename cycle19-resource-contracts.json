@@ -20,11 +20,14 @@
     "providers/quirin-provider-libc/contracts/libc/unistd.qv",
     "providers/quirin-provider-libc/contracts/libc/dirent.qv",
     "providers/quirin-provider-cfl/contracts/cfl/sds_lifetime.qv",
+    "providers/quirin-provider-cfl/contracts/cfl/cfl_constructors.qv",
+    "providers/quirin-provider-cfl/contracts/cfl/overlap_projections.qv",
     "providers/quirin-provider-cfl/contracts/cfl/resource_arena.qv",
     "providers/quirin-provider-cfl/contracts/cfl/resource_list.qv",
     "providers/quirin-provider-cfl/contracts/cfl/resource_object.qv",
     "providers/quirin-provider-cfl/contracts/cfl/time.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/context_lifetime.qv",
+    "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_codec_setters.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_map.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_metrics.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/metric_values.qv",
@@ -105,6 +108,8 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/mp_pack_aws_sqldb.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/multiline/multiline_lifecycle.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/oauth2_lifecycle.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/otel_json_log_ext.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/otel_json_log_ext.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_flush_id.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/ra_decoder_regex.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/record_accessor/cf_ra_cond_ext.qv",
@@ -121,6 +126,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/task_route_queries.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/task_users.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_singleplex.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/overlap_projections.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/parser_lua_sp_blob.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugin_ctx_slist_upstream.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugin_instance_throttle.qv",
@@ -132,6 +138,7 @@
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_destructor.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/logging.qv",
-    "providers/qcore-provider-chunkio/contracts/chunkio/resource_content.qv"
+    "providers/qcore-provider-chunkio/contracts/chunkio/resource_content.qv",
+    "providers/qcore-provider-chunkio/contracts/chunkio/resource_lifecycle.qv"
   ]
 }

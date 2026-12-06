@@ -84,6 +84,122 @@
       ]
     },
     {
+      "function": "cio_chunk_counter_total_add",
+      "module": "chunkio/resource_lifecycle.qv",
+      "contract_sha256": "939e7ae0fe76f625c5b579b3aab19a0e1b25d1ea2ea9ceba53ba05c407674bfb",
+      "pinned_at": "2026-12-05T14:04:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "6f4a72b9fe5c7105e8f2b904292ce81da80922ac27f34bc2de0998d4e376f03c"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "6f4a72b9fe5c7105e8f2b904292ce81da80922ac27f34bc2de0998d4e376f03c",
+              "body_sha256": "5bd5b33118fb458b25d54f6a8f20623eca39e535197dafd5283811de7f007294"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_chunk_counter_total_sub",
+      "module": "chunkio/resource_lifecycle.qv",
+      "contract_sha256": "12df32a84ad03be69428b7c8b4b2dff8d046ec9f2af3e55f97fb2cc205edd5c8",
+      "pinned_at": "2026-12-05T14:04:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "b243acd0dff21b088ccaa8e105f7ef9f1d922e203572f85a53fd3d3f693d3ff3"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "b243acd0dff21b088ccaa8e105f7ef9f1d922e203572f85a53fd3d3f693d3ff3",
+              "body_sha256": "991a9e705548f29cc7635c5325b8992f4af1f137933f84ebf0467d8e18411c12"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_chunk_counter_total_up_add",
+      "module": "chunkio/resource_lifecycle.qv",
+      "contract_sha256": "aeee15e3c0718fa9b4494ce2de9865e40718de8a6c6deea8b8825314c5c5ef8a",
+      "pinned_at": "2026-12-05T14:04:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "3cd87905b3f001d8bfdbf82aeff6796236eb408789786f7337487528f1b2db66"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "3cd87905b3f001d8bfdbf82aeff6796236eb408789786f7337487528f1b2db66",
+              "body_sha256": "d2b346c84026b8b3a40387f7dae9b9b3edb844a776d9ab63a1f92a6d6347f706"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_chunk_counter_total_up_sub",
+      "module": "chunkio/resource_lifecycle.qv",
+      "contract_sha256": "faa0fda5fd5c1e9aaf4b663bb63404a61b39d6dc8d5ce1073b55baab9074a92a",
+      "pinned_at": "2026-12-05T14:04:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "f54e97657a7d3ddd8f39ddc8b5b6afa2541960c83f6153c3870131552e6ecc63"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "f54e97657a7d3ddd8f39ddc8b5b6afa2541960c83f6153c3870131552e6ecc63",
+              "body_sha256": "0de9804d27e4337b965074e62f9bb772cf59ef2552b1e941eb93ff34494767d0"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_chunk_down",
       "module": "chunkio/chunk_residency.qv",
       "contract_sha256": "77bd6f3c09d8eb104d87d0941f009ec0b94d855eb42455dd019c8663caa8a894",
@@ -1263,6 +1379,35 @@
               "kind": "definition",
               "declaration_sha256": "0a106b0627cf5936bfa3749d7c491fdee20ebddc5bee0973a46508958d7ca06e",
               "body_sha256": "b8973590bcb4da08294df259e4ff866adf857a93576524bde1305470929e0041"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_memfs_close",
+      "module": "chunkio/resource_lifecycle.qv",
+      "contract_sha256": "4f2a6d75fc764b9ac8c6b47eba5545adb133b42df605a5afd26db19e07d74a28",
+      "pinned_at": "2026-12-05T14:04:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_memfs.h",
+              "kind": "declaration",
+              "declaration_sha256": "cd4ba1f3536a8c9ca077185e0c4c3a165eb8595fb8c065ce2c0301ae024c0fb5"
+            },
+            {
+              "path": "lib/chunkio/src/cio_memfs.c",
+              "kind": "definition",
+              "declaration_sha256": "cd4ba1f3536a8c9ca077185e0c4c3a165eb8595fb8c065ce2c0301ae024c0fb5",
+              "body_sha256": "2c3df723e4a3ece06d8c198c078004b7a88a1fa10ce19db908656d3e29890080"
             }
           ]
         }

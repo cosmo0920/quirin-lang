@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CMetrics OpenTelemetry decoder teardown and metric / typed setters —
+// resource-projection vocabulary version 1 (`resource_view`). Card
+// MISSING-CONTRACTS-44-CMETRICS-REMAINDER (queue row #44 remainder and the
+// CMetrics bullet of "Existing detailed `.qv` models not yet projected").
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`lib/cmetrics`). Every declaration borrows every argument and returns no
+// custody; every scalar is passed by value; no parameter is a by-value struct.
+//
+// - `cmt_decode_opentelemetry_destroy`
+//   (`src/cmt_decode_opentelemetry.c:2244-2249`): NULL-guarded; calls the
+//   static `destroy_context_list` (`:2162-2175`), which unlinks every
+//   `struct cmt` of the caller's list head with `cfl_list_del` and
+//   `cmt_destroy`s it. The list head `context_list` itself is never freed and
+//   is left a valid empty list -> `resource_borrowed(context_list)`. No
+//   detailed model exists; this is a new resource declaration.
+//
+// Projections (`quant #view_of`) of `cmetrics/metric_setters.qv`, whose
+// `#custody_frame` states that no event of the call releases, transfers or
+// escapes `metric` or any object nested in it:
+// - `cmt_metric_set_exp_hist_count` (`src/cmt_metric.c:280-283`): one atomic
+//   store into `metric`.
+// - `cmt_metric_set_exp_hist_sum` (`src/cmt_metric.c:285-295`): two atomic
+//   stores into `metric`.
+// - `cmt_metric_hist_count_set`, `cmt_metric_hist_sum_set`,
+//   `cmt_metric_hist_set` (`src/cmt_metric_histogram.c:108-122`, `:139-152`,
+//   `:154-168`): CAS loops through the static inline exchange helpers
+//   (`:25-76`) storing scalars into `metric` (and `metric->hist_buckets`).
+// - `cmt_summary_quantile_set` (`src/cmt_summary.c:217-235`): returns without
+//   a store when `metric` or `metric->sum_quantiles` is NULL or `quantile_id`
+//   is out of range; otherwise a CAS loop storing scalars.
+// - `cmt_summary_sum_set`, `cmt_summary_count_set` (`src/cmt_summary.c:237-249`,
+//   `:251-265`): CAS loops storing scalars into `metric`.
+//
+// Projections (`quant #view_of`) of `cmetrics/typed_setters.qv`, whose
+// `#root_custody`, metric custody and active-input custody conditions state
+// that the owner, its map, the looked-up metric and the caller's input arrays
+// are neither released, transferred nor escaped:
+// - `cmt_untyped_set` (`src/cmt_untyped.c:100-117`): `cmt_map_metric_get`
+//   (borrowed result inside `untyped->map`, declared borrow-all in
+//   `cmetrics/resource_map.qv`), then `cmt_metric_set`; returns `0` or `-1`.
+// - `cmt_histogram_set_default` (`src/cmt_histogram.c:370-403`): the static
+//   `histogram_get_metric` (`:302-331`, map lookup plus a map-owned
+//   `hist_buckets` allocation stored in the metric), then reads
+//   `bucket_defaults[0..count]` and stores scalars; returns `0` or `-1`.
+// - `cmt_summary_set_default` (`src/cmt_summary.c:267-312`): map lookup, a
+//   map-owned `sum_quantiles` allocation stored in the metric, reads
+//   `quantile_values`, stores scalars; returns `0` or `-1`.
+// - `cmt_exp_histogram_set_default` (`src/cmt_exp_histogram.c:102-200`): map
+//   lookup, copies the caller's bucket arrays into fresh allocations that are
+//   either freed before a `-1` return or stored into the metric (whose
+//   previous arrays it frees); the caller's arrays are only read. The
+//   `size_t` counts are spelled `u64` as in the model, under its `#size_abi`
+//   premise.
+//
+// Data-array pointers (`uint64_t *`, `double *`) are spelled `ptr<mut, u8>`,
+// the only non-pointer pointee the resource-v1 ABI table admits; the
+// `contract_views` signature check reads every non-pointer pointee as one
+// ABI category, so the spelling agrees with the models' `ptr<mut, u64>` /
+// `ptr<mut, f64>`.
+//
+// NOT CLAIMED: the release of the `struct cmt` contexts held by the list
+// passed to `cmt_decode_opentelemetry_destroy` (container contents, not
+// expressible in v1); allocations and releases internal to a metric or map
+// (`hist_buckets`, `sum_quantiles`, exponential bucket arrays, map-created
+// metrics); nonnull preconditions of borrowed parameters (v1 carries
+// nullability only on released parameters); array extents, bucket/quantile
+// index ranges, atomic-backend correctness, CAS-loop termination and
+// caller-side exclusion (premises of the detailed models).
+//
+// Omitted fail-closed (see the card report):
+// - `cmt_decode_opentelemetry_create` (`:2203-2242`): moves freshly decoded
+//   `struct cmt` contexts into the caller's list head on success and destroys
+//   them on failure; ownership is transferred into a container the v1
+//   vocabulary cannot name, so a borrow-all declaration would hide the
+//   allocations.
+// - `cmt_histogram_create` (`src/cmt_histogram.c:209-283`): the caller's
+//   `buckets` is left unfreed on the early NULL returns (`:217-241`) but freed
+//   through `cmt_histogram_destroy` on the later failures (`:258-279`):
+//   conditional ownership transfer.
+
+extern fn cmt_decode_opentelemetry_destroy(context_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context_list);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_set_exp_hist_count(metric: ptr<mut, u8>, count: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_set_exp_hist_sum(metric: ptr<mut, u8>, sum_set: i32, sum: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(sum_set);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_count_set(metric: ptr<mut, u8>, timestamp: u64, count: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_sum_set(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_set(metric: ptr<mut, u8>, timestamp: u64, bucket_id: i32, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(bucket_id);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_quantile_set(metric: ptr<mut, u8>, timestamp: u64, quantile_id: i32, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(quantile_id);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_sum_set(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_count_set(metric: ptr<mut, u8>, timestamp: u64, count: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_untyped_set(untyped: ptr<mut, u8>, timestamp: u64, val: f64,
+                          labels_count: i32, label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/typed_setters.qv;
+    ensures normal resource_borrowed(untyped);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_histogram_set_default(histogram: ptr<mut, u8>, timestamp: u64,
+                                    bucket_defaults: ptr<mut, u8>, sum: f64, count: u64,
+                                    labels_count: i32, label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/typed_setters.qv;
+    ensures normal resource_borrowed(histogram);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(bucket_defaults);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_set_default(summary: ptr<mut, u8>, timestamp: u64,
+                                  quantile_values: ptr<mut, u8>, sum: f64, count: u64,
+                                  labels_count: i32, label_vars: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/typed_setters.qv;
+    ensures normal resource_borrowed(summary);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(quantile_values);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vars);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_exp_histogram_set_default(exp_histogram: ptr<mut, u8>, timestamp: u64,
+    scale: i32, zero_count: u64, zero_threshold: f64,
+    positive_offset: i32, positive_bucket_count: u64, positive_bucket_counts: ptr<mut, u8>,
+    negative_offset: i32, negative_bucket_count: u64, negative_bucket_counts: ptr<mut, u8>,
+    sum_set: i32, sum: f64, count: u64,
+    labels_count: i32, label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/typed_setters.qv;
+    ensures normal resource_borrowed(exp_histogram);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(scale);
+    ensures normal resource_borrowed(zero_count);
+    ensures normal resource_borrowed(zero_threshold);
+    ensures normal resource_borrowed(positive_offset);
+    ensures normal resource_borrowed(positive_bucket_count);
+    ensures normal resource_borrowed(positive_bucket_counts);
+    ensures normal resource_borrowed(negative_offset);
+    ensures normal resource_borrowed(negative_bucket_count);
+    ensures normal resource_borrowed(negative_bucket_counts);
+    ensures normal resource_borrowed(sum_set);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};

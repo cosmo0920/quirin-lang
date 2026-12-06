@@ -1,0 +1,73 @@
+cmt_decode_opentelemetry_destroy fluent-bit 8/4 lib/cmetrics/src 0
+src/wasm/sdk.c:429:            cmt_decode_opentelemetry_destroy(&metrics);
+src/wasm/sdk.c:460:        cmt_decode_opentelemetry_destroy(&metrics);
+plugins/processor_fts/fts_metrics.c:573:    cmt_decode_opentelemetry_destroy(&contexts);
+plugins/processor_fts/fts_metrics.c:614:    cmt_decode_opentelemetry_destroy(&contexts);
+plugins/processor_fts/fts_metric_window.c:283:        cmt_decode_opentelemetry_destroy(&contexts);
+plugins/processor_fts/fts_metric_window.c:290:    cmt_decode_opentelemetry_destroy(&contexts);
+plugins/in_opentelemetry/opentelemetry_prot.c:477:                cmt_decode_opentelemetry_destroy(&decoded_contexts);
+plugins/in_opentelemetry/opentelemetry_prot.c:485:        cmt_decode_opentelemetry_destroy(&decoded_contexts);
+cmt_decode_opentelemetry_create fluent-bit 3/3 lib/cmetrics/src 0
+plugins/processor_fts/fts_metrics.c:564:    ret = size ? cmt_decode_opentelemetry_create(&contexts, buffer, size, &offse
+plugins/processor_fts/fts_metric_window.c:281:    result = cmt_decode_opentelemetry_create(&contexts, (char *) payload, 
+plugins/in_opentelemetry/opentelemetry_prot.c:438:        result = cmt_decode_opentelemetry_create(&decoded_contexts,
+cmt_histogram_create fluent-bit 6/5 lib/cmetrics/src 5
+src/flb_output.c:2229:        ins->cmt_latency = cmt_histogram_create(ins->cmt,
+src/flb_output.c:2245:        ins->cmt_backpressure_wait = cmt_histogram_create(ins->cmt,
+src/opentelemetry/flb_opentelemetry_metrics.c:2377:            histogram = cmt_histogram_create(context,
+plugins/out_stackdriver/stackdriver_conf.c:639:    ctx->cmt_write_entries_latency = cmt_histogram_create(ins->cmt,
+plugins/filter_log_to_metrics/log_to_metrics.c:836:            ctx->h = cmt_histogram_create(ctx->cmt, metric_namespace,
+plugins/in_event_type/event_type.c:173:    h1 = cmt_histogram_create(cmt,
+cmt_metric_set_exp_hist_count fluent-bit 1/1 lib/cmetrics/src 2
+src/opentelemetry/flb_opentelemetry_metrics.c:3170:            cmt_metric_set_exp_hist_count(sample, count);
+cmt_metric_set_exp_hist_sum fluent-bit 1/1 lib/cmetrics/src 2
+src/opentelemetry/flb_opentelemetry_metrics.c:3171:            cmt_metric_set_exp_hist_sum(sample, sum_set, sum);
+cmt_metric_hist_count_set fluent-bit 2/2 lib/cmetrics/src 4
+src/opentelemetry/flb_opentelemetry_metrics.c:2472:            cmt_metric_hist_count_set(sample, timestamp, count);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1290:    cmt_metric_hist_count_set(sample, timestamp, c
+cmt_metric_hist_sum_set fluent-bit 2/2 lib/cmetrics/src 3
+src/opentelemetry/flb_opentelemetry_metrics.c:2471:            cmt_metric_hist_sum_set(sample, timestamp, sum);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1291:    cmt_metric_hist_sum_set(sample, timestamp, sum
+cmt_metric_hist_set fluent-bit 1/1 lib/cmetrics/src 4
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1269:        cmt_metric_hist_set(sample, timestamp, buc
+cmt_summary_quantile_set fluent-bit 1/1 lib/cmetrics/src 2
+src/opentelemetry/flb_opentelemetry_metrics.c:2780:                cmt_summary_quantile_set(sample, timestamp, quantile_
+cmt_summary_sum_set fluent-bit 1/1 lib/cmetrics/src 2
+src/opentelemetry/flb_opentelemetry_metrics.c:2782:            cmt_summary_sum_set(sample, timestamp, sum);
+cmt_summary_count_set fluent-bit 1/1 lib/cmetrics/src 2
+src/opentelemetry/flb_opentelemetry_metrics.c:2783:            cmt_summary_count_set(sample, timestamp, count);
+cmt_untyped_set fluent-bit 1/1 lib/cmetrics/src 1
+plugins/in_node_exporter_metrics/ne_vmstat_linux.c:185:        cmt_untyped_set(u, ts, v, 0, NULL);
+cmt_histogram_set_default fluent-bit 0/0 lib/cmetrics/src 1
+cmt_summary_set_default fluent-bit 2/1 lib/cmetrics/src 1
+plugins/in_event_type/event_type.c:207:    cmt_summary_set_default(s1, ts, quantiles, 51.612894511314444, 10, 0, NULL);
+plugins/in_event_type/event_type.c:215:    cmt_summary_set_default(s1, ts, quantiles, 51.612894511314444, 10, 1, (char *
+cmt_exp_histogram_set_default fluent-bit 0/0 lib/cmetrics/src 0
+== definitions, macros, static inlines
+lib/cmetrics/src/cmt_decode_opentelemetry.c:2244:void cmt_decode_opentelemetry_destroy(struct cfl_list *context_list)
+lib/cmetrics/src/cmt_decode_opentelemetry.c:2203:int cmt_decode_opentelemetry_create(struct cfl_list *result_context_list,
+lib/cmetrics/include/cmetrics/cmt_decode_opentelemetry.h:42:int cmt_decode_opentelemetry_create(struct cfl_list *result_context_list,
+lib/cmetrics/src/cmt_histogram.c:209:struct cmt_histogram *cmt_histogram_create(struct cmt *cmt,
+lib/cmetrics/include/cmetrics/cmt_histogram.h:53:struct cmt_histogram *cmt_histogram_create(struct cmt *cmt,
+lib/cmetrics/src/cmt_metric.c:280:void cmt_metric_set_exp_hist_count(struct cmt_metric *metric, uint64_t count)
+lib/cmetrics/src/cmt_metric.c:285:void cmt_metric_set_exp_hist_sum(struct cmt_metric *metric, int sum_set, double sum)
+lib/cmetrics/src/cmt_metric_histogram.c:108:void cmt_metric_hist_count_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/include/cmetrics/cmt_metric.h:132:void cmt_metric_hist_count_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/src/cmt_metric_histogram.c:139:void cmt_metric_hist_sum_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/include/cmetrics/cmt_metric.h:160:void cmt_metric_hist_sum_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/src/cmt_metric_histogram.c:154:void cmt_metric_hist_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/include/cmetrics/cmt_metric.h:137:void cmt_metric_hist_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/src/cmt_summary.c:217:void cmt_summary_quantile_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/include/cmetrics/cmt_summary.h:66:void cmt_summary_quantile_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/src/cmt_summary.c:237:void cmt_summary_sum_set(struct cmt_metric *metric, uint64_t timestamp, double val)
+lib/cmetrics/include/cmetrics/cmt_summary.h:68:void cmt_summary_sum_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/src/cmt_summary.c:251:void cmt_summary_count_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/include/cmetrics/cmt_summary.h:70:void cmt_summary_count_set(struct cmt_metric *metric, uint64_t timestamp,
+lib/cmetrics/src/cmt_untyped.c:100:int cmt_untyped_set(struct cmt_untyped *untyped, uint64_t timestamp, double val,
+lib/cmetrics/include/cmetrics/cmt_untyped.h:40:int cmt_untyped_set(struct cmt_untyped *counter, uint64_t timestamp, double val,
+lib/cmetrics/src/cmt_histogram.c:370:int cmt_histogram_set_default(struct cmt_histogram *histogram,
+lib/cmetrics/include/cmetrics/cmt_histogram.h:62:int cmt_histogram_set_default(struct cmt_histogram *histogram,
+lib/cmetrics/src/cmt_summary.c:267:int cmt_summary_set_default(struct cmt_summary *summary,
+lib/cmetrics/include/cmetrics/cmt_summary.h:53:int cmt_summary_set_default(struct cmt_summary *summary,
+lib/cmetrics/src/cmt_exp_histogram.c:102:int cmt_exp_histogram_set_default(struct cmt_exp_histogram *exp_histogram,
+lib/cmetrics/include/cmetrics/cmt_exp_histogram.h:47:int cmt_exp_histogram_set_default(struct cmt_exp_histogram *exp_histogram,

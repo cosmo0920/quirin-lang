@@ -946,6 +946,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-41-parser-lua-sp-blob](missing-contracts-41-parser-lua-sp-blob/README.md) | MISSING-CONTRACTS-41-PARSER-LUA-SP-BLOB |
 
+| [missing-contracts-42-otel-json-log-ext](missing-contracts-42-otel-json-log-ext/README.md) | MISSING-CONTRACTS-42-OTEL-JSON-LOG-EXT |
+
+| [missing-contracts-43-cfl-constructors](missing-contracts-43-cfl-constructors/README.md) | MISSING-CONTRACTS-43-CFL-CONSTRUCTORS |
+
+| [missing-contracts-44-cmetrics-remainder](missing-contracts-44-cmetrics-remainder/README.md) | MISSING-CONTRACTS-44-CMETRICS-REMAINDER |
+
+| [missing-contracts-46-overlap-projections](missing-contracts-46-overlap-projections/README.md) | MISSING-CONTRACTS-46-OVERLAP-PROJECTIONS |
+
+| [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
@@ -1186,6 +1196,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r127-integration](r127-integration/README.md) | R127-INTEGRATION: integration decisions for batch r127 |
 
 | [r128-integration](r128-integration/README.md) | R128-INTEGRATION: integration decisions for batch r128 |
+
+| [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

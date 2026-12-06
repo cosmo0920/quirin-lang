@@ -40,6 +40,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     // to this index.
     ("cfl/atomic.qv", include_str!("../contracts/cfl/atomic.qv")),
     (
+        "cfl/cfl_constructors.qv",
+        include_str!("../contracts/cfl/cfl_constructors.qv"),
+    ),
+    (
         "cfl/hash_state.qv",
         include_str!("../contracts/cfl/hash_state.qv"),
     ),
@@ -54,6 +58,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "cfl/null_deref.qv",
         include_str!("../contracts/cfl/null_deref.qv"),
+    ),
+    (
+        "cfl/overlap_projections.qv",
+        include_str!("../contracts/cfl/overlap_projections.qv"),
     ),
     (
         "cfl/resource_arena.qv",

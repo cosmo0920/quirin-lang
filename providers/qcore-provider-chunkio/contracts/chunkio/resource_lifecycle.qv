@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// ChunkIO chunk lifecycle helpers — resource-projection vocabulary version 1
+// (`resource_view`). Each declaration is the projection of an existing
+// detailed model named by its `quant #view_of` clause and checked by
+// `contract_views` (`quirin-audit views --check`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_memfs_close` (`lib/chunkio/src/cio_memfs.c:71-83`): reads
+//   `ch->backend`; returns when it is NULL; otherwise frees `mf->name`,
+//   `mf->buf_data`, `mf->meta_data` and `mf`. It never frees `ch`, never
+//   stores a pointer and reaches no logging call, so `ch` is borrowed on
+//   every path. The freed backend is chunk-owned: it is stored into
+//   `ch->backend` by `cio_chunk_open` and is not a value the caller holds.
+//   Projection of `chunkio/memory_backend.qv` (`root_preserved`, borrowed
+//   chunk). Only caller: `cio_chunk_close` (`cio_chunk.c:126`).
+// - `cio_chunk_counter_total_add` / `_sub` / `_up_add` / `_up_sub`
+//   (`lib/chunkio/src/cio_chunk.c:724-749`): each increments or decrements
+//   `ctx->total_chunks` or `ctx->total_chunks_up` and returns the new
+//   `size_t` value (`usize`). Borrow `ctx`. Projection of
+//   `chunkio/counters.qv` (`only_selected_field_written`).
+//
+// `cio_chunk_is_locked` is not projected here: its model
+// (`chunkio/lock_state.qv`) types the chunk `borrow<'call, const, Chunk>`,
+// while the C parameter is `struct cio_chunk *` (`cio_chunk.c:512`), so no
+// view can agree with both (see the card report).
+//
+// None of these five functions can reach `cio_options.log_cb` (no
+// `cio_log_*` call in their bodies), so no `resource_callback_member_invoked`
+// clause is owed (r128 lifecycle census).
+//
+// NOT CLAIMED: pointer nullability (none of the five checks its argument
+// except `cio_memfs_close`'s backend guard; `ch`/`ctx` are dereferenced
+// unconditionally); that `ch->backend` is reset (it is not: it dangles after
+// `cio_memfs_close` until `cio_chunk_close` frees `ch`); the counters'
+// unsigned wrap (the C does not check; `counters.qv` carries the bounds as
+// entry premises); the counter values; thread safety (the counters
+// are unsynchronised read-modify-writes); the Windows bodies.
+
+extern fn cio_memfs_close(ch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/memory_backend.qv;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_add(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_sub(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_up_add(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_up_sub(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

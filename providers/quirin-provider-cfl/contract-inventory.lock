@@ -40,6 +40,66 @@
       "premises": {},
       "sha256": "0e8d41e4a7fc36920c066460a2c253e39556fd433e6b3322c9883a06b1c0123a"
     },
+    "cfl/cfl_constructors.qv": {
+      "clause_count": 11,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "cfl_array_resizable",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cfl_variant_create_from_null",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_sds_alloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cfl_object_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "4a0979f1ec3a6ebfd0972ebe0455090cc315065a054399df4826d41f42fdd5b9"
+    },
     "cfl/hash_state.qv": {
       "clause_count": 13,
       "declaration_count": 3,
@@ -144,6 +204,53 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "6b4156c7b048fae8159a8b1485c9a3767db9ba4d99e61b2ea5eb45cba99ca249"
+    },
+    "cfl/overlap_projections.qv": {
+      "clause_count": 15,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "cfl_atomic_store",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_atomic_load",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "cfl_atomic_compare_exchange",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "36d6b99aca20da8f474fa7d655ca4e379594eef19321bc58af943ca57ec3f281"
     },
     "cfl/resource_arena.qv": {
       "clause_count": 3,
@@ -897,6 +1004,8 @@
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
+    "cfl/cfl_constructors.qv",
+    "cfl/overlap_projections.qv",
     "cfl/resource_arena.qv",
     "cfl/resource_list.qv",
     "cfl/resource_object.qv",

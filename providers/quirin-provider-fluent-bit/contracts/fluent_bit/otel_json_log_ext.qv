@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit log cache and log metrics teardown (`src/flb_log.c`) and the
+// mutable JSON signed-integer member (`src/flb_json.c`) — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_log_cache_destroy` (`src/flb_log.c:612-629`): returns at once when
+//   `cache` is `NULL` (`:618-620`); otherwise walks `cache->entries`
+//   (`:622-627`), destroying each entry's own `buf` (`flb_sds_destroy`,
+//   `:624`), unlinking and freeing the entry (`:625-626`), and frees `cache`
+//   (`:628`) on every non-NULL path: releases a nullable `cache`. The entries
+//   and their buffers are created by `flb_log_cache_create` (`:572-610`) and
+//   belong to the cache.
+// - `flb_log_metrics_destroy` (`src/flb_log.c:916-925`): returns at once when
+//   `metrics` is `NULL` (`:918-920`); otherwise destroys its own
+//   `metrics->cmt` when it is set (`:921-923`) and frees `metrics` (`:924`)
+//   on every non-NULL path: releases a nullable `metrics`. The function has
+//   external linkage without a header prototype; its only callers are in
+//   `src/flb_log.c` (`flb_log_metrics_create`'s failure arms and the logger
+//   teardown).
+// - `flb_json_mut_obj_add_int` (`src/flb_json.c:1716-1735`): returns `0` when
+//   `document`, `object` or `key` is `NULL` (`:1723-1725`); otherwise
+//   allocates a value with `mut_value_create` (`:730-747`), which links it
+//   into `document->values` (`:742-744`) so the document owns it, stores the
+//   integer (`:1732`) and returns `flb_json_mut_obj_add_val(document, object,
+//   key, entry)` (`:1869-1880`, already declared borrow-all in
+//   `json_mut.qv`), which links a key/value entry into `object`. The same
+//   shape as the declared `flb_json_mut_obj_add_uint` (`:1810-1829`). Nothing
+//   of the caller's is released, stored as caller-owned or returned: every
+//   argument borrowed; the result is an `int` status.
+//
+// ABI (`include/fluent-bit/flb_log.h:192`, `include/fluent-bit/flb_json.h:71-74`
+// and the definition of `flb_log_metrics_destroy`): struct pointers are
+// `ptr<mut, u8>`, `const char *` is `ptr<const, u8>`, `long long` is `i64`,
+// `int` is `i32`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_log_cache_destroy`, `flb_log_metrics_destroy`: that no holder still
+//   points at the released object (the logger holds them as `log->cache` and
+//   `log->metrics`), nor anything about `metrics->cmt` beyond its being
+//   destroyed with `metrics`.
+// - `flb_json_mut_obj_add_int`: the status value, duplicate-key behaviour
+//   and the lifetime of the value node, which is the document's.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_log_cache_destroy(cache: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cache, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_metrics_destroy(metrics: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metrics, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_int(document: ptr<mut, u8>,
+                                   object: ptr<mut, u8>,
+                                   key: ptr<const, u8>,
+                                   value: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

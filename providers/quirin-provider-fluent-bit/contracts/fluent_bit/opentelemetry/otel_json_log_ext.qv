@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit OpenTelemetry JSON helpers (`src/opentelemetry/`) —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`src/opentelemetry/flb_opentelemetry_utils.c` unless stated):
+// - `flb_otel_utils_find_map_entry_by_key` (`:100-145`): returns `-1` when
+//   `key` is `NULL` (`:109-111`); otherwise only reads `map->ptr[*].key`
+//   and `key` (`strlen`, `strncmp`/`strncasecmp`) and returns an index or
+//   `-1`. Nothing is allocated, freed, stored or returned by pointer: every
+//   argument borrowed; the result is an `int` index.
+// - `flb_otel_utils_json_payload_get_wrapped_value` (`:147-282`): reads the
+//   one-entry map in `wrapper` (`:160`). On its success path only, and only
+//   when `value` is non-NULL (`:273`), it writes `*value = kv_value`
+//   (`:274`), where `kv_value` is `&map->ptr[0].val` of `wrapper`'s map
+//   (`:166`) or, one level down, of that value's own map (`:239`, `:248`):
+//   an interior pointer reached from `wrapper` by member reads, never
+//   allocated. Every other path returns `-1`, `-2` or `-3` with `*value`
+//   untouched. `*type` is an `int` written only when `type` is non-NULL
+//   (`:234-236`). The only other effect is a `printf` (`:229`). So `value`
+//   is a nullable derived out slot of `wrapper` (C04.16: "or leave `*endptr`
+//   untouched"); `wrapper` and `type` (declared as `out_type`) are
+//   borrowed; the result is a status.
+// - `flb_otel_utils_json_payload_append_converted_value` (`:284-363`):
+//   switches on `object->type` and appends to `encoder` through the
+//   log-event encoder primitives (`src/flb_log_event_encoder_primitives.c`:
+//   `flb_log_event_encoder_append_value`, `:35-160`, copies every value into
+//   the target field's msgpack packer by `msgpack_pack_*`, retaining no
+//   pointer to it) or recurses through
+//   `flb_otel_utils_json_payload_append_converted_array` (`:558-594`),
+//   `..._append_converted_map` (`:497-556`),
+//   `..._append_unwrapped_value` (`:365-495`) and
+//   `..._append_converted_kvlist` (`:596-711`), which do the same over the
+//   members of `object` and open, commit or roll back encoder-owned scopes
+//   (`include/fluent-bit/flb_log_event_encoder_primitives.h:210-310`). The
+//   one allocation on these paths, the `bytesValue` decode buffer
+//   (`otlp_json_bytes_decode`, `:36-98`), is freed after it is appended
+//   (`:428`). Nothing of `object` is retained by `encoder`; nothing is
+//   released or returned by pointer: every argument borrowed; the result is
+//   an encoder status.
+// - `flb_otel_utils_clone_kvlist_from_otlp_json_array` (`:1217-1256`):
+//   returns `-1` when `target` or `attributes_object` is `NULL` or not an
+//   array (`:1225-1231`); otherwise, for each element,
+//   `clone_kvlist_entry_from_otlp_json` (`:829-874`) builds a fresh variant
+//   with `convert_otlp_anyvalue_wrapper_to_cfl_variant` (`:921-1102`) and
+//   `flb_otel_utils_msgpack_object_to_cfl_variant` (`:1104-1215`), copying
+//   strings and bytes (`cfl_variant_create_from_string_s`/`..._bytes` with
+//   `referenced` `CFL_FALSE`, `:956`, `:987`, `:996`, `:1188`, `:1193`;
+//   `lib/cfl/src/cfl_variant.c:209-253`, `:255-287`), and inserts it into
+//   `target` with `cfl_kvlist_insert_s` (`:865`), which copies the key
+//   (`lib/cfl/src/cfl_kvlist.c:465`) and never frees the value on failure
+//   (`:439-496`); the entry helper destroys its own variant on that failure
+//   (`:865-869`). A temporary decode buffer is freed (`:989`). `target`
+//   gains only entries it owns and no pointer into `attributes_object`;
+//   nothing of the caller's is released or returned: both borrowed; the
+//   result is `0` or `-1`.
+// - `flb_opentelemetry_logs_json_cfl_destroy`
+//   (`src/opentelemetry/flb_opentelemetry_logs_json.c:1499-1509`): returns at
+//   once when `result` is `NULL` (`:1502-1504`); otherwise destroys the
+//   result's own chunk (`flb_mp_chunk_cobj_destroy`, NULL-tolerant,
+//   `src/flb_mp.c:2872-2881`), arena (`cfl_arena_destroy`,
+//   `lib/cfl/src/cfl_arena.c:308-317`, whose free callback is the fixed
+//   static `json_arena_free`, `flb_opentelemetry_logs_json.c:72-76`, set by
+//   `json_arena_create`, `:78-89`, the only arena creator for this opaque
+//   struct, `:57-63`, `:1378`) and JSON tree (`flb_json_tree_destroy`,
+//   `src/flb_json.c:1899-1902`), and frees `result` (`:1508`) on every
+//   non-NULL path: releases a nullable `result`.
+//
+// ABI (`include/fluent-bit/flb_opentelemetry.h:241-242`, `:361-372`,
+// `:394-395`, agreeing with the definitions): struct and msgpack object
+// pointers are `ptr<mut, u8>`, `char *` is `ptr<mut, u8>`,
+// `msgpack_object **` is `ptr<mut, ptr<mut, u8>>`, `int *` is
+// `ptr<mut, u8>`, `size_t` is `usize`, `int` is `i32`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The index, status and encoder-result values, the encoded bytes, and the
+//   `flb_warn` and `printf` reach.
+// - `flb_otel_utils_json_payload_get_wrapped_value`: that `*value` is written
+//   on any particular call, or what `*type` holds. In its own defining unit
+//   the derived-slot declaration is withdrawn by rule 13a (the body tests
+//   `value` before writing it); it stands in caller units.
+// - `flb_otel_utils_clone_kvlist_from_otlp_json_array`: which attributes are
+//   inserted (an invalid element, or a `target` with an arena, inserts
+//   nothing for that element) or the keys' uniqueness.
+// - `flb_opentelemetry_logs_json_cfl_destroy`: that no holder still points at
+//   `result` or at a chunk not yet taken from it.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_otel_utils_find_map_entry_by_key(map: ptr<mut, u8>,
+                                               key: ptr<mut, u8>,
+                                               match_index: usize,
+                                               case_insensitive: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(match_index);
+    ensures normal resource_borrowed(case_insensitive);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_json_payload_get_wrapped_value(wrapper: ptr<mut, u8>,
+                                                        value: ptr<mut, ptr<mut, u8>>,
+                                                        out_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(wrapper);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_out_derived(value, wrapper, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_json_payload_append_converted_value(encoder: ptr<mut, u8>,
+                                                             target_field: i32,
+                                                             object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_clone_kvlist_from_otlp_json_array(target: ptr<mut, u8>,
+                                                           attributes_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(target);
+    ensures normal resource_borrowed(attributes_object);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_json_cfl_destroy(result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(result, nullable);
+    ensures normal resource_return_none();
+};

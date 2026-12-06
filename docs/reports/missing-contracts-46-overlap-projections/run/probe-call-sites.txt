@@ -1,0 +1,274 @@
+flb_output_net_default 24/23 (lib/: 0)
+plugins/out_http/http_conf.c:141:        flb_output_net_default("127.0.0.1", 80, ins);
+plugins/out_vivo_exporter/vivo.c:584:    flb_output_net_default("127.0.0.1", 2025, ins);
+plugins/out_tcp/tcp_conf.c:52:    flb_output_net_default("127.0.0.1", 5170, ins);
+plugins/out_skywalking/skywalking.c:70:    flb_output_net_default(DEFAULT_SW_OAP_HOST, DEFAULT_SW_OAP_PORT, ctx->ins);
+plugins/out_gelf/gelf.c:426:    flb_output_net_default("127.0.0.1", 12201, ins);
+plugins/out_splunk/splunk_conf.c:114:    flb_output_net_default(FLB_SPLUNK_DEFAULT_HOST, FLB_SPLUNK_DEFAULT_PORT, ins);
+plugins/out_influxdb/influxdb.c:327:    flb_output_net_default(FLB_INFLUXDB_HOST, FLB_INFLUXDB_PORT, ins);
+plugins/out_pgsql/pgsql.c:59:    flb_output_net_default(FLB_PGSQL_HOST, FLB_PGSQL_PORT, ins);
+plugins/out_td/td.c:121:        flb_output_net_default("api.treasuredata.com", 443, ins);
+plugins/out_td/td.c:124:        flb_output_net_default("api.treasuredata.co.jp", 443, ins);
+plugins/out_udp/udp_conf.c:50:    flb_output_net_default("127.0.0.1", 5170, ins);
+plugins/out_logdna/logdna.c:442:    flb_output_net_default(FLB_LOGDNA_HOST, atoi(FLB_LOGDNA_PORT), ins);
+plugins/out_oracle_log_analytics/oci_logan_conf.c:390:    flb_output_net_default(host, default_port, ins);
+plugins/out_websocket/websocket_conf.c:56:    flb_output_net_default("127.0.0.1", 80, ins);
+plugins/out_forward/forward.c:1162:    flb_output_net_default("127.0.0.1", 24224, ins);
+plugins/out_opensearch/os_conf.c:68:    flb_output_net_default("127.0.0.1", 9200, ins);
+plugins/out_prometheus_exporter/prom.c:68:    flb_output_net_default("0.0.0.0", 2021 , ins);
+plugins/out_loki/loki.c:1122:    flb_output_net_default(FLB_LOKI_HOST, FLB_LOKI_PORT, ins);
+plugins/out_es/es_conf.c:559:    flb_output_net_default("127.0.0.1", 9200, ins);
+plugins/out_nats/nats.c:45:    flb_output_net_default("127.0.0.1", 4222, ins);
+plugins/out_opentelemetry/opentelemetry_conf.c:220:        flb_output_net_default("127.0.0.1", 80, ins);
+plugins/out_kafka_rest/kafka_conf.c:54:    flb_output_net_default("127.0.0.1", 8082, ins);
+plugins/out_prometheus_remote_write/remote_write_conf.c:126:        flb_output_net_default("127.0.0.1", 80, ins);
+plugins/out_syslog/syslog.c:1035:    flb_output_net_default("127.0.0.1", 514, ins);
+cfl_atomic_store 23/8 (lib/: 4)
+src/flb_downstream_worker.c:507:        cfl_atomic_store(&runtime->workers[i].should_exit, FLB_TRUE);
+src/flb_output_thread.c:943:            cfl_atomic_store(&th_ins->shutdown_requested, FLB_TRUE);
+src/http_server/flb_http_server.c:241:    cfl_atomic_store(&session->active_connections, 0);
+src/http_server/flb_http_server.c:1012:    cfl_atomic_store(&slot->ready, FLB_TRUE);
+src/http_server/flb_http_server.c:1030:    cfl_atomic_store(&slot->ready, FLB_FALSE);
+src/http_server/flb_http_server.c:1041:    cfl_atomic_store(&slot->pending, 0);
+plugins/in_forward/fw.c:786:            cfl_atomic_store(&ctx->pause_requested, FLB_TRUE);
+plugins/in_forward/fw.c:840:            cfl_atomic_store(&ctx->pause_requested, FLB_FALSE);
+plugins/filter_multiline/ml.c:89:    cfl_atomic_store(&ctx->shutdown_flush_requested, FLB_TRUE);
+plugins/out_s3/s3_store.c:291:    cfl_atomic_store(&file->size, ctx->rollback_size);
+plugins/out_s3/s3_store.c:510:        cfl_atomic_store(&file->size, (uint64_t) size);
+plugins/out_s3/s3_store.c:603:                cfl_atomic_store(&s3_file->size, (uint64_t) file_size);
+plugins/out_s3/s3_store.c:608:                        cfl_atomic_store(&ctx->quarantine_buffer_size,
+plugins/out_s3/s3_store.c:614:                    cfl_atomic_store(&ctx->current_buffer_size, UINT64_MAX);
+plugins/out_kafka/kafka_config.c:57:    cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+plugins/out_kafka/kafka.c:464:        cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+plugins/out_kafka/kafka.c:494:            cfl_atomic_store(&ctx->blocked, FLB_TRUE);
+plugins/out_kafka/kafka.c:513:        cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+plugins/out_kafka/kafka.c:532:    cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+plugins/out_kafka/kafka.c:600:        cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+plugins/out_kafka/kafka.c:623:            cfl_atomic_store(&ctx->blocked, FLB_TRUE);
+plugins/out_kafka/kafka.c:630:        cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+plugins/out_kafka/kafka.c:638:    cfl_atomic_store(&ctx->blocked, FLB_FALSE);
+cfl_atomic_load 21/6 (lib/: 10)
+src/flb_downstream_worker.c:276:    while (cfl_atomic_load(&worker->should_exit) == FLB_FALSE) {
+src/flb_downstream_worker.c:287:        if (cfl_atomic_load(&worker->should_exit) == FLB_TRUE) {
+src/flb_output_thread.c:498:        if (cfl_atomic_load(&th_ins->shutdown_requested) == FLB_TRUE) {
+src/flb_output_thread.c:586:        if (cfl_atomic_load(&th_ins->shutdown_requested) == FLB_TRUE) {
+src/http_server/flb_http_server.c:154:        value = cfl_atomic_load(counter);
+src/http_server/flb_http_server.c:175:        connection_count = cfl_atomic_load(server->connection_counter);
+src/http_server/flb_http_server.c:198:        connection_count = cfl_atomic_load(server->connection_counter);
+src/http_server/flb_http_server.c:708:    start = (int) (cfl_atomic_load(&balancer->next) % balancer->workers);
+src/http_server/flb_http_server.c:715:        if (cfl_atomic_load(&slot->ready) == FLB_FALSE) {
+src/http_server/flb_http_server.c:719:        load = cfl_atomic_load(&slot->connections) + cfl_atomic_load(&slot->pendin
+plugins/filter_multiline/ml.c:48:        active = cfl_atomic_load(&ctx->active_callbacks);
+plugins/filter_multiline/ml.c:57:    while (cfl_atomic_load(&ctx->shutdown_flush_requested) == FLB_FALSE) {
+plugins/filter_multiline/ml.c:58:        active = cfl_atomic_load(&ctx->active_callbacks);
+plugins/filter_multiline/ml.c:64:        if (cfl_atomic_load(&ctx->shutdown_flush_requested) == FLB_FALSE) {
+plugins/filter_multiline/ml.c:90:    while (cfl_atomic_load(&ctx->active_callbacks) > 0) {
+plugins/out_s3/s3_store.c:37:        current_value = cfl_atomic_load(counter);
+plugins/out_s3/s3_store.c:60:        current_value = cfl_atomic_load(counter);
+plugins/out_s3/s3_store.c:89:        buffer_size = cfl_atomic_load(&ctx->current_buffer_size);
+plugins/out_s3/s3_store.c:123:        buffer_size = cfl_atomic_load(&ctx->quarantine_buffer_size);
+plugins/out_s3/s3_store.c:867:    return cfl_atomic_load(&s3_file->size);
+plugins/out_kafka/kafka.c:1350:    if (cfl_atomic_load(&ctx->blocked) == FLB_TRUE) {
+cfl_atomic_compare_exchange 9/3 (lib/: 6)
+src/http_server/flb_http_server.c:160:        if (cfl_atomic_compare_exchange(counter, value, value + delta)) {
+src/http_server/flb_http_server.c:181:        if (cfl_atomic_compare_exchange(server->connection_counter,
+src/http_server/flb_http_server.c:204:        if (cfl_atomic_compare_exchange(server->connection_counter,
+plugins/filter_multiline/ml.c:49:    } while (cfl_atomic_compare_exchange(&ctx->active_callbacks,
+plugins/filter_multiline/ml.c:59:        if (cfl_atomic_compare_exchange(&ctx->active_callbacks,
+plugins/out_s3/s3_store.c:43:        if (cfl_atomic_compare_exchange(counter, current_value, updated_value)) {
+plugins/out_s3/s3_store.c:69:        if (cfl_atomic_compare_exchange(counter, current_value, updated_value)) {
+plugins/out_s3/s3_store.c:107:        if (cfl_atomic_compare_exchange(&ctx->current_buffer_size,
+plugins/out_s3/s3_store.c:134:        if (cfl_atomic_compare_exchange(&ctx->quarantine_buffer_size,
+flb_input_instance_exit 8/4 (lib/: 0)
+src/stream_processor/flb_sp_stream.c:125:        flb_input_instance_exit(in, sp->config);
+src/stream_processor/flb_sp_stream.c:169:    flb_input_instance_exit(stream->in, sp->config);
+src/flb_input.c:2098:                flb_input_instance_exit(ins, config);
+src/flb_input.c:2233:        flb_input_instance_exit(ins, config);
+plugins/filter_multiline/ml.c:153:        flb_input_instance_exit(ins, ctx->config);
+plugins/filter_multiline/ml.c:172:        flb_input_instance_exit(ins, ctx->config);
+plugins/filter_rewrite_tag/rewrite_tag.c:84:        flb_input_instance_exit(ins, ctx->config);
+plugins/filter_rewrite_tag/rewrite_tag.c:103:        flb_input_instance_exit(ins, ctx->config);
+flb_input_pause 7/3 (lib/: 0)
+src/flb_input_chunk.c:2997:        flb_input_pause(i);
+src/flb_input_chunk.c:3032:        flb_input_pause(i);
+src/flb_input.c:2846:        flb_input_pause(ins);
+src/flb_input.c:3083:    flb_input_pause(ins);
+src/flb_input.c:3222:        ret = flb_input_pause(ins);
+plugins/in_emitter/emitter.c:245:            flb_input_pause(i_ins);
+plugins/in_emitter/emitter.c:538:        flb_input_pause(i_ref->i_ins);
+flb_output_new 7/7 (lib/: 0)
+src/flb_help.c:691:        o = flb_output_new(config, name, 0, FLB_TRUE);
+src/flb_output.c:1221:struct flb_output_instance *flb_output_new(struct flb_config *config,
+src/flb_config.c:1417:            ins = flb_output_new(config, tmp, NULL, FLB_TRUE);
+src/flb_lib.c:287:    o_ins = flb_output_new(ctx->config, output, cb, FLB_TRUE);
+src/fluent-bit.c:589:        o = flb_output_new(config, name, 0, FLB_TRUE);
+src/flb_chunk_trace.c:203:    output = flb_output_new(ctx->flb->config, ctx->output_name, ctx->data, 1);
+plugins/custom_calyptia/calyptia.c:282:    cloud = flb_output_new(config, "calyptia", ctx, FLB_FALSE);
+flb_filter_new 6/6 (lib/: 0)
+src/flb_help.c:682:        f = flb_filter_new(config, name, 0);
+src/flb_processor.c:917:        f_ins = flb_filter_new(config, effective_unit_name, NULL);
+src/flb_config.c:1414:            ins = flb_filter_new(config, tmp, NULL);
+src/flb_lib.c:300:    f_ins = flb_filter_new(ctx->config, filter, data);
+src/fluent-bit.c:579:        f = flb_filter_new(config, name, 0);
+src/flb_filter.c:447:struct flb_filter_instance *flb_filter_new(struct flb_config *config,
+cfl_list_init 79/39 (lib/: 61)
+src/flb_router_config.c:442:        cfl_list_init(&prop->_head);
+src/flb_router_config.c:502:        cfl_list_init(&processor->_head);
+src/flb_router_config.c:503:        cfl_list_init(&processor->properties);
+src/flb_router_config.c:618:    cfl_list_init(&rule->_head);
+src/flb_router_config.c:751:    cfl_list_init(&condition->rules);
+src/flb_router_config.c:862:    cfl_list_init(&output->_head);
+src/flb_router_config.c:1000:    cfl_list_init(&route->_head);
+src/flb_router_config.c:1001:    cfl_list_init(&route->outputs);
+src/flb_router_config.c:1002:    cfl_list_init(&route->processors);
+src/flb_router_config.c:1210:    cfl_list_init(&input->_head);
+src/flb_router_config.c:1211:    cfl_list_init(&input->processors);
+src/flb_router_config.c:1212:    cfl_list_init(&input->routes);
+src/flb_router_config.c:1295:    cfl_list_init(input_routes);
+src/flb_router_config.c:1303:            cfl_list_init(input_routes);
+src/flb_router_config.c:1315:            cfl_list_init(input_routes);
+src/flb_mp.c:2564:    cfl_list_init(&chunk_cobj->records);
+src/flb_http_client.c:2393:    cfl_list_init(&client->sessions);
+src/flb_http_client.c:2531:    cfl_list_init(&session->streams);
+src/flb_http_client.c:2532:    cfl_list_init(&session->response_queue);
+src/flb_input_ingest.c:309:    cfl_list_init(&event->metrics);
+src/multiline/flb_ml.c:1185:    cfl_list_init(deduplication_list);
+src/config_format/flb_cf_yaml.c:4212:    cfl_list_init(&ctx->states);
+src/flb_log_event_encoder_dynamic_field.c:260:    cfl_list_init(&field->scopes);
+src/flb_scheduler.c:764:    cfl_list_init(&sched->timer_coro_list);
+src/flb_scheduler.c:765:    cfl_list_init(&sched->timer_coro_list_drop);
+src/http_server/flb_http_server_http2.c:418:    cfl_list_init(&session->streams);
+src/http_server/flb_http_server.c:260:    cfl_list_init(&session->clients);
+src/http_server/flb_http_server.c:261:    cfl_list_init(&session->detached_clients);
+src/http_server/flb_http_server.c:1729:    cfl_list_init(&session->request_queue);
+src/flb_config.c:545:    cfl_list_init(&config->input_routes);
+src/flb_input_log.c:1234:    cfl_list_init(&payloads);
+src/opentelemetry/flb_opentelemetry_metrics.c:3790:    cfl_list_init(context_list);
+src/flb_input.c:540:        cfl_list_init(&instance->routes_direct);
+src/flb_input.c:541:        cfl_list_init(&instance->routes);
+plugins/processor_fts/fts_snapshot_window.c:220:    cfl_list_init(&window->all);
+plugins/processor_fts/fts_snapshot_window.c:221:    cfl_list_init(&window->open);
+plugins/processor_fts/fts_snapshot_window.c:222:    cfl_list_init(&window->ready);
+plugins/processor_fts/fts_snapshot_window.c:223:    cfl_list_init(&window->transaction);
+plugins/processor_fts/fts_metrics.c:527:    cfl_list_init(&contexts);
+plugins/processor_fts/fts_logs.c:1608:    cfl_list_init(&borrowed);
+plugins/processor_fts/fts_logs.c:1632:    cfl_list_init(&out->records);
+plugins/processor_fts/fts_window.c:233:    cfl_list_init(&window->all_keys);
+plugins/processor_fts/fts_window.c:234:    cfl_list_init(&window->open);
+plugins/processor_fts/fts_window.c:235:    cfl_list_init(&window->ready);
+plugins/processor_fts/fts_window.c:236:    cfl_list_init(&window->closed);
+plugins/processor_fts/fts_window.c:237:    cfl_list_init(&window->transactions);
+plugins/processor_fts/fts_metric_window.c:279:    cfl_list_init(&contexts);
+plugins/in_opentelemetry/opentelemetry_prot.c:930:    cfl_list_init(&frames);
+plugins/in_gpu_metrics/gpu_metrics.c:72:    cfl_list_init(&ctx->cards);
+plugins/processor_journald_otel/journald_otel.c:306:    cfl_list_init(&start->_head);
+plugins/processor_journald_otel/journald_otel.c:307:    cfl_list_init(&end->_head);
+plugins/out_chronicle/chronicle.c:1299:    cfl_list_init(&entry_list);
+plugins/in_forward/fw_prot.c:1270:    cfl_list_init(&contexts);
+plugins/processor_labels/labels.c:151:    cfl_list_init(&metric->labels);
+plugins/processor_labels/labels.c:403:    cfl_list_init(&context->update_labels);
+plugins/processor_labels/labels.c:404:    cfl_list_init(&context->insert_labels);
+plugins/processor_labels/labels.c:405:    cfl_list_init(&context->upsert_labels);
+plugins/processor_labels/labels.c:874:    cfl_list_init(&metric->_hash_head);
+plugins/in_blob/win32_glob.c:512:    cfl_list_init(&context->inner_context->results);
+plugins/in_blob/blob.c:638:    cfl_list_init(&ctx->files);
+plugins/out_forward/forward.c:1290:    cfl_list_init(&ctx->uds_connection_list);
+plugins/out_loki/loki.c:1593:    cfl_list_init(&ctx->remove_mpa_list);
+plugins/processor_sql/parser/sql_parser.c:121:    cfl_list_init(&query->keys);
+plugins/processor_sql/parser/sql_parser.c:122:    cfl_list_init(&query->cond_list);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:533:    cfl_list_init(&state->_head);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1782:    cfl_list_init(&context->series_list);
+plugins/processor_sampling/sampling_cond_trace_state.c:145:    cfl_list_init(&cond->list_states);
+plugins/processor_sampling/sampling_conditions.c:169:    cfl_list_init(&sampling_cond->list);
+plugins/processor_sampling/sampling_span_registry.c:40:    cfl_list_init(&reg->trace_list);
+plugins/processor_sampling/sampling_span_registry.c:41:    cfl_list_init(&reg->trace_list_complete);
+plugins/processor_sampling/sampling_span_registry.c:42:    cfl_list_init(&reg->trace_list_incomplete);
+plugins/processor_sampling/sampling_span_registry.c:158:        cfl_list_init(&t_entry->span_list);
+plugins/processor_sampling/sampling_cond_numeric_attribute.c:41:    cfl_list_init(&cond->list_values);
+plugins/processor_sampling/sampling_tail.c:486:    cfl_list_init(&resource_cache);
+plugins/processor_sampling/sampling_tail.c:487:    cfl_list_init(&scope_cache);
+plugins/processor_sampling/sampling_tail.c:841:    cfl_list_init(&settings->list_ctraces);
+plugins/processor_sampling/sampling_conf.c:215:    cfl_list_init(&ctx->plugins);
+plugins/processor_sampling/sampling_cond_boolean_attribute.c:41:    cfl_list_init(&cond->list_values);
+plugins/processor_sampling/sampling_cond_string_attribute.c:44:    cfl_list_init(&cond->list_values);
+cfl_hash_64bits_reset 5/4 (lib/: 5)
+src/multiline/flb_ml.c:1150:    cfl_hash_64bits_reset(&hash_state);
+src/opentelemetry/flb_opentelemetry_metrics.c:375:    cfl_hash_64bits_reset(&hash_state);
+plugins/processor_labels/labels.c:816:    cfl_hash_64bits_reset(&state);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:201:        cfl_hash_64bits_reset(&entry_state);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:313:    cfl_hash_64bits_reset(&hash_state);
+cfl_hash_64bits_update 31/4 (lib/: 11)
+src/multiline/flb_ml.c:1069:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1074:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1080:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1087:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1092:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1123:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1128:        cfl_hash_64bits_update(state,
+src/multiline/flb_ml.c:1132:        cfl_hash_64bits_update(state,
+src/opentelemetry/flb_opentelemetry_metrics.c:376:    cfl_hash_64bits_update(&hash_state,
+src/opentelemetry/flb_opentelemetry_metrics.c:382:        cfl_hash_64bits_update(&hash_state,
+plugins/processor_labels/labels.c:818:    cfl_hash_64bits_update(&state,
+plugins/processor_labels/labels.c:824:            cfl_hash_64bits_update(&state,
+plugins/processor_labels/labels.c:829:            cfl_hash_64bits_update(&state,
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:144:        cfl_hash_64bits_update(state, &count, sizeo
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:149:    cfl_hash_64bits_update(state, &count, sizeof(co
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:174:        cfl_hash_64bits_update(state, &count, sizeo
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:186:    cfl_hash_64bits_update(state, &count, sizeof(co
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:205:            cfl_hash_64bits_update(&entry_state, &k
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:209:            cfl_hash_64bits_update(&entry_state, &k
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:210:            cfl_hash_64bits_update(&entry_state, pa
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:220:            cfl_hash_64bits_update(state, &value_ha
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:230:            cfl_hash_64bits_update(state,
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:248:        cfl_hash_64bits_update(state, &type, sizeof
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:253:    cfl_hash_64bits_update(state, &type, sizeof(typ
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:257:        cfl_hash_64bits_update(state,
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:262:        cfl_hash_64bits_update(state,
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:267:        cfl_hash_64bits_update(state,
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:272:        cfl_hash_64bits_update(state,
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:280:            cfl_hash_64bits_update(state, &data_len
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:281:            cfl_hash_64bits_update(state, variant->
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:285:            cfl_hash_64bits_update(state, &data_len
+cfl_hash_64bits_digest 5/4 (lib/: 5)
+src/multiline/flb_ml.c:1172:        *hash = cfl_hash_64bits_digest(&hash_state);
+src/opentelemetry/flb_opentelemetry_metrics.c:387:    return cfl_hash_64bits_digest(&hash_state);
+plugins/processor_labels/labels.c:835:    hash = cfl_hash_64bits_digest(&state);
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:214:        value_hash = cfl_hash_64bits_digest(&entry_
+plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:328:    return cfl_hash_64bits_digest(&hash_state);
+cfl_arena_create_with_options 4/4 (lib/: 11)
+src/flb_mp.c:2262:    chunk->value_pool = cfl_arena_create_with_options(&options);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:113:    arena = cfl_arena_create_with_options(&options);
+src/opentelemetry/flb_opentelemetry_logs_json.c:88:    return cfl_arena_create_with_options(&options);
+src/opentelemetry/flb_opentelemetry_otlp_proto.c:100:    arena->backend = cfl_arena_create_with_options(&options);
+== definitions, macros, static inlines
+src/flb_output.c:1828:void flb_output_net_default(const char *host, const int port,
+include/fluent-bit/flb_output.h:1579:void flb_output_net_default(const char *host, int port,
+lib/cfl/src/cfl_atomic_clang.c:34:void cfl_atomic_store(uint64_t *storage, uint64_t new_value)
+lib/cfl/src/cfl_atomic_msvc.c:93:void cfl_atomic_store(uint64_t *storage, uint64_t new_value)
+lib/cfl/src/cfl_atomic_msvc.c:150:void cfl_atomic_store(uint64_t *storage, uint64_t new_value)
+lib/cfl/src/cfl_atomic_generic.c:80:void cfl_atomic_store(uint64_t *storage, uint64_t new_value)
+lib/cfl/src/cfl_atomic_gcc.c:34:void cfl_atomic_store(uint64_t *storage, uint64_t new_value)
+lib/cfl/src/cfl_atomic_clang.c:39:uint64_t cfl_atomic_load(uint64_t *storage)
+lib/cfl/src/cfl_atomic_msvc.c:108:uint64_t cfl_atomic_load(uint64_t *storage)
+lib/cfl/src/cfl_atomic_msvc.c:155:uint64_t cfl_atomic_load(uint64_t *storage)
+lib/cfl/src/cfl_atomic_generic.c:100:uint64_t cfl_atomic_load(uint64_t *storage)
+lib/cfl/src/cfl_atomic_gcc.c:39:uint64_t cfl_atomic_load(uint64_t *storage)
+lib/cfl/src/cfl_atomic_clang.c:27:int cfl_atomic_compare_exchange(uint64_t *storage,
+lib/cfl/src/cfl_atomic_msvc.c:66:int cfl_atomic_compare_exchange(uint64_t *storage,
+lib/cfl/src/cfl_atomic_msvc.c:134:int cfl_atomic_compare_exchange(uint64_t *storage,
+lib/cfl/src/cfl_atomic_generic.c:50:int cfl_atomic_compare_exchange(uint64_t *storage,
+lib/cfl/src/cfl_atomic_gcc.c:27:int cfl_atomic_compare_exchange(uint64_t *storage,
+lib/cfl/include/cfl/cfl_atomic.h:26:int cfl_atomic_compare_exchange(uint64_t *storage, uint64_t old_value,
+src/flb_input.c:2200:void flb_input_instance_exit(struct flb_input_instance *ins,
+include/fluent-bit/flb_input.h:904:void flb_input_instance_exit(struct flb_input_instance *ins,
+src/flb_input.c:3158:int flb_input_pause(struct flb_input_instance *ins)
+src/flb_output.c:1221:struct flb_output_instance *flb_output_new(struct flb_config *config,
+include/fluent-bit/flb_output.h:1569:struct flb_output_instance *flb_output_new(struct flb_config *config,
+src/flb_filter.c:447:struct flb_filter_instance *flb_filter_new(struct flb_config *config,
+include/fluent-bit/flb_filter.h:136:struct flb_filter_instance *flb_filter_new(struct flb_config *config,
+lib/cfl/include/cfl/cfl_list.h:75:static inline void cfl_list_init(struct cfl_list *list)
+lib/cfl/include/cfl/cfl_hash.h:30:#define cfl_hash_64bits_reset  XXH3_64bits_reset
+lib/cfl/include/cfl/cfl_hash.h:31:#define cfl_hash_64bits_update XXH3_64bits_update
+lib/cfl/include/cfl/cfl_hash.h:32:#define cfl_hash_64bits_digest XXH3_64bits_digest
+lib/cfl/src/cfl_arena.c:236:struct cfl_arena *cfl_arena_create_with_options(
+lib/cfl/include/cfl/cfl_arena.h:37:struct cfl_arena *cfl_arena_create_with_options(
