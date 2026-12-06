@@ -1767,7 +1767,7 @@ The injected clauses (the trait's, then the impl's) follow the lowering. The ela
 <a id="c04234-the-registration-capability"></a>
 ##### C04.23.4. The `resource_registration` capability
 
-`resource_registration` states that the call creates one instance, links it into the list `list` of the object at the formal `owner`, and returns it, or NULL. Its items, and whether each admits `none`:
+`resource_registration` states that the call creates one or more instances, links each into the list `list` of the object at the formal `owner`, and returns one of them, or NULL. `flb_input_new` creates one instance per matching plugin and returns the last. The lowering does not depend on the count: every instance keeps the owner and the kept argument the same way, and the result is an interior of the owner either way. Its items, and whether each admits `none`:
 
 | Item | Kind | Admits `none` | Meaning |
 |---|---|---|---|
@@ -1848,7 +1848,22 @@ Implementing this layer needs five things:
 - the closed prelude with per-impl Lean witnesses;
 - the hard failure carried into `views --check` and `contracts.py check`.
 
-That is the next card's (R130-CONST-REFINES-MUT, on this card's tip). This card provides the target sum, the layered resolver, the injections, the notes, and the `QT013` refusal that keeps every type impl out until then.
+That is the next card's (R130-CONST-REFINES-MUT, on this card's tip).
+
+**Design requirements for relation traits** (USER DECISION 2026-12-06, approving the integrator's five points for mathematical consistency). These bind the card that implements C04.23.6, and nothing in this version contradicts them:
+
+1. **One ordering.** A contract is a pair (precondition `P`, guarantee `Q`). `V ⊑ M`, read "M refines V", holds iff `P_V ⇒ P_M` and `Q_M ⇒ Q_V`. The refining side is always written on the right. The spec, the Lean model, the rule docs and the diagnostics use only this ordering under this name. The `borrow const` model needs only shared access (a weaker precondition) and promises no write through the pointer (a stronger guarantee), so `ptr<mut> ⊑ borrow<const>`: the model refines the view. The reverse is unsound and has no impl. Its absence is stated as a theorem.
+2. **Variance by role.** A refinement applies at a position, never to a bare type. A callee guarantee (no write through a `const` borrow) is covariant, and a caller requirement is contravariant. The relation and its Lean statement range over (role, model type, view type), and the consumer checks the role at each parameter and at the result. A covariant relation used at a contravariant position refuses.
+3. **Terminology: the refinement-type reading.** `borrow<'a, const, T>` denotes `{p : ptr<mut, T> | no write through p during the call}`. `borrow const ≤ ptr mut` is implication between those predicates, and the Lean statement says exactly that. The phrase "refinement type" is used only in this sense.
+4. **Relation traits are propositional.** A relation trait carries no data items. A use is admitted when at least one enabled, lawful derivation exists; several derivations of the same proposition are not ambiguous. The "exactly one impl, otherwise refuse" rule of C04.23.2 stays for data-carrying traits such as `InstanceRegistry`. The prelude relation is proved a preorder (reflexive, transitive). The lookup either composes chains (`A ⊑ B ⊑ C`) or states that it does not, which is sound but incomplete; the implementing card records which.
+5. **Relation items are always sealed.** Overriding a proof is meaningless, so `quant #overwritable` on a relation item is ill-formed: the contract is invalid and the audit fails. Enabling, per module or per declaration, restricts only where a true relation may be used. It never changes which relations hold: enabling is monotone, and the Lean model states that.
+
+Their tests belong to that card:
+
+- `#overwritable` on a relation item fails the audit;
+- two derivations of one relation are admitted;
+- the reverse relation has no impl and is refused;
+- a covariant relation at a contravariant position is refused. This card provides the target sum, the layered resolver, the injections, the notes, and the `QT013` refusal that keeps every type impl out until then.
 
 > **Implementation & Provenance.** `qcore_frontend::contract_trait` (scanner); `crates/qcore-contract/src/contract_trait.rs` (`TraitCode`, `check_trait`, `resolve_layers`, `lower_registration`, `injected_clauses`), `contract_inclusion.rs` (`resolve_traits`, evidence replay), `contract_registration.rs`, `contract_loader.rs` (`registrations_are_bound`); `qcore_schemas::retained_by::Registration`, `qcore_schemas::contract::ContractTraitBinding`; gateway `legacy_retained_by.rs`. Gateway rules [111](agents/gateway.md#constraint-111), [12t](agents/gateway.md#constraint-12t), [10j](agents/gateway.md#constraint-10j). Lean: `QCore.CustodyTrait`. Card: `R130-INSTANCE-TRAIT` ([report](reports/r130-instance-registration-trait/README.md)).
 

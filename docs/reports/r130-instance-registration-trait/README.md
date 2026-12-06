@@ -75,6 +75,19 @@ By hand, the declarations state only `output` / `filter` borrowed and `public_on
 
 **Not changed:** the landed `flb_input_new` (see Follow-ups).
 
+**Four instance kinds** (USER DECISION 2026-12-06: r131 declares `flb_custom_new`, `flb_output_new`, `flb_input_new` and `flb_filter_new` through this trait, converting the landed `flb_input_new`). The trait accommodates all four without a new opening. Bodies read at `1a9b0d532`:
+
+| Constructor | `config` slot | `data` slot | List | Processor (`owner_keeper`) | Teardown | Impl it needs |
+|---|---|---|---|---|---|---|
+| `flb_input_new` (`src/flb_input.c`) | `:437` | `:525` | `config->inputs` `:707` | yes `:710` | `flb_input_exit_all` `:2219` | `{ owner_keeper = processor; }` |
+| `flb_output_new` | `src/flb_output.c:1313` | `:1365` | `config->outputs` `:1485` | yes `:1488` | `flb_output_exit` `:1084` | this card |
+| `flb_filter_new` | `src/flb_filter.c:496` | `:519` | `config->filters` `:528` | no | `flb_filter_exit` `:429` | this card |
+| `flb_custom_new` (`src/flb_custom.c:157-223`) | `:187` | `:215` | `config->customs` `:220` | no | `flb_custom_exit` `:139` | `{ list = customs; teardown = flb_custom_exit; }` |
+
+The sealed items (`owner`, `owner_slot`, `retained`, `retained_slot`) are the same for all four: `config`, `config`, `data`, `data`. The three marked items cover every difference.
+
+One wording point: `flb_input_new` creates one instance per matching plugin and returns the last. C04.23.4 now says "one or more instances", and the lowering does not depend on the count. The schema doc comment on `qcore_schemas::retained_by::Registration` still says "one instance". It was left untouched while the gate's Rust suite was running, and is a one-line follow-up.
+
 ## Omissions
 
 None of the two candidates is omitted. The trait's `teardown` item is recorded and never consulted: a registration lives, for the analyser, until `config` is released. That is never earlier than the library ends it, so it is fail-closed.
@@ -217,6 +230,14 @@ The root and provider tests that load the module (`qcore_contract_corpus`, `cont
   5. **Hard failure in `views --check` and `contracts.py check`.** The loader's refusal already fails both, because both load through the elaborator. A relation consumer's own refusal is the next card's.
 
   Enabling is `quant #use TRAIT;` per module or `quant #via TRAIT;` per declaration. The matching rule is exactly one enabled, lawful impl. The next card must also lift `#via`'s at-most-once rule to once per trait.
+- **Relation-trait requirements** (USER DECISION 2026-12-06, the five mathematical-consistency points). They are recorded in C04.23.6 for the card that implements relation traits:
+  - one ordering: `V ⊑ M`, with the refining side on the right;
+  - variance by role;
+  - the refinement-type reading of `borrow const`;
+  - propositional relation traits, admitted on at least one derivation, with a preorder proof and a stated chain policy;
+  - relation items always sealed, with monotone enabling.
+
+  Nothing in this card contradicts them. `InstanceRegistry` is data-carrying and keeps the exactly-one-impl rule.
 - **CFL arena allocator trait.** C04.23.5 records the mapping: a selector item with per-call dispatch on the nullness of `arena`, beside this section's static binding. The integrator unifies it with R130-CFL-ARENA-EXT's mode.
 - **`premise_metadata_bridge::inspection_probe`** blanks inclusion forms but not trait forms. No module that uses traits is in its premise-migration set. It would need the same blanking before one is added.
 - `flb_output_new`'s failure arms leave instance members unreleased at `1a9b0d532` (R130-FLB-NEW-PENDING's source observation, not a validated defect).
