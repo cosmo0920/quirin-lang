@@ -27,6 +27,7 @@
     "providers/quirin-provider-cfl/contracts/cfl/resource_object.qv",
     "providers/quirin-provider-cfl/contracts/cfl/time.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/context_lifetime.qv",
+    "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_codec_setters.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_map.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_metrics.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/metric_values.qv",

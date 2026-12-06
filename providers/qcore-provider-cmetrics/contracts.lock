@@ -633,6 +633,35 @@
       ]
     },
     {
+      "function": "cmt_decode_opentelemetry_destroy",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "5030d950bbbc9de703eaa0b8f3ac76cdb80a5878e1d4453481583f22cc60dc47",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_decode_opentelemetry.h",
+              "kind": "declaration",
+              "declaration_sha256": "93c944838c57cc68dfeacc69594ed2e7c0f4b378d405ee120d3adc4392cd5bfe"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "93c944838c57cc68dfeacc69594ed2e7c0f4b378d405ee120d3adc4392cd5bfe",
+              "body_sha256": "09e962b99ce71dbbaa4aba84c397b6e6836307cafcb69b0cafab7358b3de4f8e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_destroy",
       "module": "cmetrics/context_lifetime.qv",
       "contract_sha256": "78afe929cbda4c4e30f9b70d537943e41cba9ee4ddf2e99231968df25a6cd54d",
@@ -693,6 +722,35 @@
               "kind": "definition",
               "declaration_sha256": "468a2c8dd14247425a06f035750509d20627f53a02ecdf87293356b462fe5812",
               "body_sha256": "03348e048c5fa3e44f472faef94cc54667c15948a258c6809e592747a593a974"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_exp_histogram_set_default",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "b6cbeb0bec9b803dd6e0a78b3830560dfb2cd96570c8b6481c292e3d85f92be0",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_exp_histogram.h",
+              "kind": "declaration",
+              "declaration_sha256": "018e6fe9116ae6237dd31001cb96d64348f80d215c7a12ac55c4c0bb261f78cd"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_exp_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "018e6fe9116ae6237dd31001cb96d64348f80d215c7a12ac55c4c0bb261f78cd",
+              "body_sha256": "ba39b642e960a29d65d53451360aba7a8975198880dbb809e2d30b6ee7bd5ff4"
             }
           ]
         }
@@ -962,6 +1020,35 @@
               "kind": "definition",
               "declaration_sha256": "02f6d6bdcc1988874feec3a141b5e75d2a8fa643cee99f783da83edeb7e8af81",
               "body_sha256": "beb9b21482c3415532b9f4a180dd28f3e5add80715db334f3411f42a5c00b634"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_histogram_set_default",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "e425f1377045681f26675fe8f355eb933e70773eee8485cb4f2d5c57027ecbc2",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_histogram.h",
+              "kind": "declaration",
+              "declaration_sha256": "dc36f3b3f70d1defa92590f537adf42ea2fcf1856718a0534b04300a3f0c114b"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "dc36f3b3f70d1defa92590f537adf42ea2fcf1856718a0534b04300a3f0c114b",
+              "body_sha256": "d56282daaf399ab95c5e3f72586944cdc7809fe7df88e0040659134930826b41"
             }
           ]
         }
@@ -1697,6 +1784,35 @@
       ]
     },
     {
+      "function": "cmt_metric_hist_count_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "d369ca851137850eaad477473b7f06136219731b04d26856dfdd306381ce7a2d",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_metric.h",
+              "kind": "declaration",
+              "declaration_sha256": "dc7bb7cf8b711d9b8eebb33b64a1de10f6f0513ca68e547d41110e25724e4846"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_metric_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "dc7bb7cf8b711d9b8eebb33b64a1de10f6f0513ca68e547d41110e25724e4846",
+              "body_sha256": "6c4dac17c68a9b959b9534806560f9bbd5b4a824a4e92cf827c9c7bc43ac9344"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_metric_hist_get_count_value",
       "module": "cmetrics/metric_values.qv",
       "contract_sha256": "5d87eec9b7af60a6492ef442f1e9a99213a3498ede130fdcd3dbe84dbc1f1cf7",
@@ -1808,6 +1924,64 @@
       ]
     },
     {
+      "function": "cmt_metric_hist_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "ade0ac2766e96debde3689cf7ef8aced0577393955307fcd28328e21a65b7389",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_metric.h",
+              "kind": "declaration",
+              "declaration_sha256": "f7ae9179e611f22aed1c97d583f5c63fbaf46c592af795335907ecaefb53ed0c"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_metric_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "f7ae9179e611f22aed1c97d583f5c63fbaf46c592af795335907ecaefb53ed0c",
+              "body_sha256": "11fed05200108417da09cf61423ff007d7d7493798d2ce3877c6bbd48bbbe9a0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_metric_hist_sum_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "de7275e2989a3d7cd5de5719b9abd024f9b16d932acfb85f635ac23861bce882",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_metric.h",
+              "kind": "declaration",
+              "declaration_sha256": "7183f56b03e5946097b9d0349d23e3eb878967737cb599770471ad9a5a988b1c"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_metric_histogram.c",
+              "kind": "definition",
+              "declaration_sha256": "7183f56b03e5946097b9d0349d23e3eb878967737cb599770471ad9a5a988b1c",
+              "body_sha256": "1ce234708457f7efbe4ee1bf7b6ddf35f9fd8a3564a48eb085ace03c85773d7c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_metric_set",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "7478c4e1a7ec10f0da5501ea31135346988c894fa933616ddd9dd317822ae177",
@@ -1868,6 +2042,64 @@
               "kind": "definition",
               "declaration_sha256": "e0f39cbef81e61fa55f5f85b24ffd8d5c73fa6add2c91747bd76bb6bf968eb9e",
               "body_sha256": "6043219ed768e6d9e92782bdf2d68f50d79c4f0d71da1373c22a3bcb4e2fe71e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_metric_set_exp_hist_count",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "328eaa995a83d80fbbffc75ce3b0f1f2abef9da2144d3674f5c0a0061ebdc5c2",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_metric.h",
+              "kind": "declaration",
+              "declaration_sha256": "25e39d2243c3fc0210d49faf497864881d9af2f2a4f0157d5c1b6a79a0aa5cf0"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_metric.c",
+              "kind": "definition",
+              "declaration_sha256": "25e39d2243c3fc0210d49faf497864881d9af2f2a4f0157d5c1b6a79a0aa5cf0",
+              "body_sha256": "71420309044dd19efdb8f114c450c545a74c22090c0dafbd81a0a6cedb599298"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_metric_set_exp_hist_sum",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "ed47e1bc9e1a9fa8222d9089ef4dc917117d5ec4229c4eaa6ba0fb8410f25e58",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_metric.h",
+              "kind": "declaration",
+              "declaration_sha256": "1a95781a4fbf92ccc9b8467c434f9005f4c25d04d521dc4935d78674e50a026c"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_metric.c",
+              "kind": "definition",
+              "declaration_sha256": "1a95781a4fbf92ccc9b8467c434f9005f4c25d04d521dc4935d78674e50a026c",
+              "body_sha256": "a58880342557049c43904663f2c6e6959ff45082736d275ef1c14be2b24e1cef"
             }
           ]
         }
@@ -2340,6 +2572,35 @@
       ]
     },
     {
+      "function": "cmt_summary_count_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "2dc0ba871b24c3d6058bc2bca305ece73ce87096968c82e8f54a564b82e674bb",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_summary.h",
+              "kind": "declaration",
+              "declaration_sha256": "8af0f4ca652bb19b80a53711b1461cc19c334a70fd76536861eccf3484e83f44"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_summary.c",
+              "kind": "definition",
+              "declaration_sha256": "8af0f4ca652bb19b80a53711b1461cc19c334a70fd76536861eccf3484e83f44",
+              "body_sha256": "56abfeadd80c95330235cec4652ffad79eee2141443ea31b3d8c75759ccc3e6c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_summary_get_count_value",
       "module": "cmetrics/metric_values.qv",
       "contract_sha256": "f2863da0a79d44e02e623da446430aec487168e04006ef73ea6180e348e30d44",
@@ -2451,6 +2712,93 @@
       ]
     },
     {
+      "function": "cmt_summary_quantile_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "c1bff82b30723d1db2fb44d8aa361ad5e5cfab265aa491643d035b000ef31ce1",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_summary.h",
+              "kind": "declaration",
+              "declaration_sha256": "820485d13d7e297ea7ef3e2595cf1fcda35d0e5096039c0e54ad56873d3aadf8"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_summary.c",
+              "kind": "definition",
+              "declaration_sha256": "820485d13d7e297ea7ef3e2595cf1fcda35d0e5096039c0e54ad56873d3aadf8",
+              "body_sha256": "1f50b3bb741da14fcbd3cf183f03cfcdfdaa799afdadb8b672e5445c35db7e4d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_summary_set_default",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "1fb383075f37ec4a332242b7068444e90402bcfeade08b64b10cd3e753e8cf41",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_summary.h",
+              "kind": "declaration",
+              "declaration_sha256": "8eee36735723ada4a10803dd6d09d0444e14bdf5bf32cf4d71f8d3d085a9f56d"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_summary.c",
+              "kind": "definition",
+              "declaration_sha256": "8eee36735723ada4a10803dd6d09d0444e14bdf5bf32cf4d71f8d3d085a9f56d",
+              "body_sha256": "83fe0d0db06562d7757e8600ec756599a90899a8613eb61b83c5d09eee3cd276"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_summary_sum_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "f7332ae69ee881fe3afbbac9945603f28fc053153bd4ab7abef0400d84416d9e",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_summary.h",
+              "kind": "declaration",
+              "declaration_sha256": "f3706c9906ef39463d2b905ca26ae952e3a6db58be6d4887bc6cf9b829d4e911"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_summary.c",
+              "kind": "definition",
+              "declaration_sha256": "f3706c9906ef39463d2b905ca26ae952e3a6db58be6d4887bc6cf9b829d4e911",
+              "body_sha256": "3cd7e35beb82005a8cb9ca3689041542f8ef8b37101ef728c4e9c644d0d4adf3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_untyped_destroy",
       "module": "cmetrics/resource_metrics.qv",
       "contract_sha256": "992e39f8e0a0501e3e3069530abd15679a2ce96785aaa9669e58bdf5c2719fb7",
@@ -2474,6 +2822,35 @@
               "kind": "definition",
               "declaration_sha256": "ef224379426d96ba7b40d0c5f40488d19268fb908a7a8f49b9b3f6c272c95504",
               "body_sha256": "2342c0d6bd3dc3a6b0d328fad230fb572924bdb5adf13d9946527818f3d6d287"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_untyped_set",
+      "module": "cmetrics/resource_codec_setters.qv",
+      "contract_sha256": "2ef445c163da2c9892a4fdb07935a7a7db6ab81bc6af7d9c4e96c91f270fda3a",
+      "pinned_at": "2026-12-05T14:23:57Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_untyped.h",
+              "kind": "declaration",
+              "declaration_sha256": "525d83abb6d9d302577035ad151d6e46a1f1a339970eb84f5d653e99abe58718"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_untyped.c",
+              "kind": "definition",
+              "declaration_sha256": "c45827935d5be33d30f38065c6849932b54324fbec6e72fb1c6fe9c352d883b9",
+              "body_sha256": "0add5d40f680e6d697a18d7757cdff3e7a0e877251c5239c87286c042158a597"
             }
           ]
         }

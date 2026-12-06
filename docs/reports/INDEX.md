@@ -950,6 +950,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-43-cfl-constructors](missing-contracts-43-cfl-constructors/README.md) | MISSING-CONTRACTS-43-CFL-CONSTRUCTORS |
 
+| [missing-contracts-44-cmetrics-remainder](missing-contracts-44-cmetrics-remainder/README.md) | MISSING-CONTRACTS-44-CMETRICS-REMAINDER |
+
 | [missing-contracts-46-overlap-projections](missing-contracts-46-overlap-projections/README.md) | MISSING-CONTRACTS-46-OVERLAP-PROJECTIONS |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
