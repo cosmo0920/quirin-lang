@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card R131-48 (MISSING-CONTRACTS-48-LIBC-STDIO), queue row #48: stream
+// writers and path helpers from <stdio.h>, <unistd.h> and <stdlib.h>.
+//
+// Every contract in this module is `revision flexible` (contract spec C06.2,
+// gateway rule 10j): it binds by name and declared signature at any revision
+// of the audited project, under the libc/C-standard ABI premise. Every
+// declaration is a TRUSTED ASSUMPTION about the C library (trust boundary
+// 28); no libc body is analysed. Each was read from the documented POSIX/C11
+// contract and from the prototype the analysed units declare on the audited
+// host, after preprocessing. No unit of the audited Fluent Bit build
+// (`1a9b0d532`) defines `_FORTIFY_SOURCE` (70 of its compile commands pass
+// `-U_FORTIFY_SOURCE`, none passes `-D`), so no unit sees a fortify inline
+// wrapper of any function declared here.
+//
+//   /usr/include/stdio.h:615
+//     extern int fputc (int __c, FILE *__stream) __nonnull ((2));
+//   /usr/include/stdio.h:711-712
+//     extern int fputs (const char *__restrict __s, FILE *__restrict __stream)
+//       __nonnull ((2));
+//   /usr/include/unistd.h:862-863
+//     extern int unlinkat (int __fd, const char *__name, int __flag)
+//          __THROW __nonnull ((2));
+//   /usr/include/stdlib.h:962-963
+//     extern char *realpath (const char *__restrict __name,
+//                            char *__restrict __resolved) __THROW __wur;
+//
+// ## The custody statements
+//
+// - `fputs` writes the string `s` to `stream` and returns a non-negative
+//   number or `EOF` (C11 7.21.7.4); `fputc` writes the character `c` to
+//   `stream` and returns it or `EOF` (C11 7.21.7.3). Each USES a stream the
+//   caller keeps, `fwrite`'s statement in `libc/stdio.qv`: nothing is opened,
+//   closed, allocated or retained, and the string is read, not kept. Every
+//   parameter is `resource_borrowed` and the `int` result is
+//   `resource_return_none()`. A stream (`stream` kind) handed to either after
+//   its `fclose` is a `use_after_release` candidate (C04.6 rule 6).
+// - `unlinkat` removes the directory entry `name` relative to the directory
+//   descriptor `fd` (or the working directory for `AT_FDCWD`), as `unlink` or
+//   `rmdir` per `flag` (POSIX.1-2008). It neither opens nor closes `fd` and
+//   keeps no pointer to `name`: every parameter `resource_borrowed`, the
+//   status `int` `resource_return_none()`, `unlink`'s statement in
+//   `libc/unistd.qv`. A tracked descriptor handed to it after its `close` is
+//   a `use_after_release` candidate (C04.6 rule 6).
+// - `realpath(name, NULL)`: POSIX.1-2008 requires that with a null
+//   `resolved` the result is allocated "as if by a call to malloc()" and
+//   released by `free()`, or is NULL on failure (glibc 2.3+). That arm is
+//   `resource_return_owned(nullable)` of the heap kind, released by `free`
+//   (`libc/memory.qv`) and Fluent Bit's `flb_free`. `name` is read, not kept.
+//   The declaration carries `resource_literal_argument(resolved, 0)` (C04.5):
+//   it applies only at call sites passing a null pointer constant, and every
+//   other call (a caller buffer at `resolved`, where the result is that
+//   buffer or NULL) stays uncontracted (`Unknown`).
+//
+// ## NOT CLAIMED
+//
+// Short writes, the stream's error indicator, buffering, `errno`, that a
+// result is checked, the file system's state, `AT_FDCWD` or any `flag`
+// value, the path's contents or length (`PATH_MAX`), and anything about
+// `realpath` with a non-null `resolved`.
+//
+// ## Deliberately NOT declared (row #48 omissions, recorded in the report)
+//
+//   `fgets` and `readdir` return a derived result (`fgets`: exactly `s` or
+//   NULL; `readdir`: storage owned by the directory stream, invalidated by
+//   the next `readdir` and by `closedir`). The native descriptor binding
+//   (`descriptor_contract_binding.rs`) refuses every result mode but `none`
+//   and `owned`, and the pinned native runs record both calls
+//   (`crates/qcore-contract/tests/fixtures/descriptor/`), so a declaration
+//   would leave those runs unbindable (the reason `libc/stdio.qv` and
+//   `libc/dirent.qv` already record).
+//   `fscanf` writes through its variadic tail, and a `%ms`/`%m[` conversion
+//   stores a fresh `malloc` allocation there: neither variadic tail clause
+//   states a created custody, and C04.5 cannot restrict a declaration to a
+//   format string.
+//   `strtok` keeps a hidden static pointer: `strtok(NULL, d)` returns a
+//   pointer into the string an EARLIER call received, which no derived mode
+//   can bind (global state).
+//   `getaddrinfo` delivers a list through `res` exactly when it returns `0`
+//   (a C04.13 disposition could say so), but the list is released only by
+//   `freeaddrinfo`, which frees each node and its `ai_canonname`: under the
+//   heap kind `free(res)` would discharge it, and the closed kind set
+//   (C04.6) has no `addrinfo` kind. `freeaddrinfo` without its acquisition
+//   decides nothing.
+
+extern fn fputs(s: ptr<const, u8>, stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn fputc(c: i32, stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn unlinkat(fd: i32, name: ptr<const, u8>, flag: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_return_none();
+};
+
+extern fn realpath(name: ptr<const, u8>, resolved: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_literal_argument(resolved, 0);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(resolved);
+    ensures normal resource_return_owned(nullable);
+};
