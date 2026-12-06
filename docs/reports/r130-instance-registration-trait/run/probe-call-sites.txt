@@ -1,0 +1,32 @@
+== /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source
+call flb_output_new plugins/custom_calyptia/calyptia.c:282: cloud = flb_output_new(config, "calyptia", ctx, FLB_FALSE);
+call flb_output_new src/flb_chunk_trace.c:203: output = flb_output_new(ctx->flb->config, ctx->output_name, ctx->data, 1);
+call flb_filter_new src/flb_config.c:1414: ins = flb_filter_new(config, tmp, NULL);
+call flb_output_new src/flb_config.c:1417: ins = flb_output_new(config, tmp, NULL, FLB_TRUE);
+definition src/flb_filter.c:447
+call flb_filter_new src/flb_help.c:682: f = flb_filter_new(config, name, 0);
+call flb_output_new src/flb_help.c:691: o = flb_output_new(config, name, 0, FLB_TRUE);
+call flb_output_new src/flb_lib.c:287: o_ins = flb_output_new(ctx->config, output, cb, FLB_TRUE);
+call flb_filter_new src/flb_lib.c:300: f_ins = flb_filter_new(ctx->config, filter, data);
+definition src/flb_output.c:1221
+call flb_filter_new src/flb_processor.c:917: f_ins = flb_filter_new(config, effective_unit_name, NULL);
+call flb_filter_new src/fluent-bit.c:579: f = flb_filter_new(config, name, 0);
+call flb_output_new src/fluent-bit.c:589: o = flb_output_new(config, name, 0, FLB_TRUE);
+total flb_filter_new: files 5
+total flb_output_new: files 6
+== /home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source
+call flb_output_new plugins/custom_calyptia/calyptia.c:281: cloud = flb_output_new(config, "calyptia", ctx, FLB_FALSE);
+call flb_output_new src/flb_chunk_trace.c:203: output = flb_output_new(ctx->flb->config, ctx->output_name, ctx->data, 1);
+call flb_filter_new src/flb_config.c:1340: ins = flb_filter_new(config, tmp, NULL);
+call flb_output_new src/flb_config.c:1343: ins = flb_output_new(config, tmp, NULL, FLB_TRUE);
+definition src/flb_filter.c:436
+call flb_filter_new src/flb_help.c:674: f = flb_filter_new(config, name, 0);
+call flb_output_new src/flb_help.c:683: o = flb_output_new(config, name, 0, FLB_TRUE);
+call flb_output_new src/flb_lib.c:285: o_ins = flb_output_new(ctx->config, output, cb, FLB_TRUE);
+call flb_filter_new src/flb_lib.c:298: f_ins = flb_filter_new(ctx->config, filter, data);
+definition src/flb_output.c:755
+call flb_filter_new src/flb_processor.c:734: f_ins = flb_filter_new(config, effective_unit_name, NULL);
+call flb_filter_new src/fluent-bit.c:514: f = flb_filter_new(config, name, 0);
+call flb_output_new src/fluent-bit.c:524: o = flb_output_new(config, name, 0, FLB_TRUE);
+total flb_filter_new: files 5
+total flb_output_new: files 6
