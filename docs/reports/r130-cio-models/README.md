@@ -198,7 +198,7 @@ Logs under the worktree's `private/cio/` and `private/gate/`.
 
 | Step | Exit | Counts |
 |---|---|---|
-| `scripts/gate_scope.py --base 9e1ef771a --out private/gate` (scoped; started on `058d4a830`) | running | to be recorded |
+| `scripts/gate_scope.py --base 9e1ef771a --out private/gate` (scoped; ran on the tree of `6b8afcf7a`, the change `058d4a830` plus the docs-only records commit; one earlier attempt refused at once because `private/gate` existed, nothing ran) | 0 | 17 steps passed; rust-suite 280 units, 3,544 passed, 0 failed, 10 ignored (797 s; includes `contract_views`, `source_effect*`, `composition_bounds`); Python 861 tests OK (131 s); fmt and Clippy (root, scoped crates) 0; probes 0; provider packages built and verified; provider workspace tests 190 passed, 0 failed, 1 ignored (6,252 s); provider fmt 0, provider Clippy 0 |
 | Referring tests (above), delete-only change | 0 each | 90 passed, 0 failed |
 | Referring tests with the withheld `lock_state.qv` correction | 101 (source-analysis), 101 (conformance), 0 others | 2 failed (the parity failure) |
 | `quirin-audit pin` at `1a9b0d532` | 0 | 49 pinned, 0 flexible |
