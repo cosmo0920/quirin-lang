@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "r130-cio-models-parity",
+  "description": "Card R130-CIO-MODELS: the Fluent Bit 046accf6 units that call or define cio_chunk_is_locked or cio_chunk_delete.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "cio-models-fb",
+      "files": [
+        "src/flb_input_chunk.c"
+      ]
+    },
+    {
+      "library": "chunkio",
+      "label": "cio-models-chunkio",
+      "files": [
+        "lib/chunkio/src/cio_chunk.c",
+        "lib/chunkio/src/cio_scan.c"
+      ]
+    }
+  ]
+}
