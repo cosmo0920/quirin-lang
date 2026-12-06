@@ -1,0 +1,83 @@
+{
+ "diagnostic_counts": {
+  "base": {
+   "leak": 3,
+   "unknown_alias": 523,
+   "unsupported": 1479
+  },
+  "tip": {
+   "leak": 3,
+   "unknown_alias": 522,
+   "unsupported": 1473
+  }
+ },
+ "functions": [
+  {
+   "base": "Unknown",
+   "function": "cfl_array_create",
+   "tip": "Safe",
+   "unit": "cfl-arena-callers/lib/cfl/src/cfl_array.c"
+  },
+  {
+   "base": "Unknown",
+   "function": "cfl_kvlist_create",
+   "tip": "Safe",
+   "unit": "cfl-arena-callers/lib/cfl/src/cfl_kvlist.c"
+  }
+ ],
+ "totals": {
+  "base": {
+   "Safe": 48,
+   "Unknown": 280,
+   "Unsafe": 2
+  },
+  "tip": {
+   "Safe": 50,
+   "Unknown": 278,
+   "Unsafe": 2
+  }
+ },
+ "units": {
+  "cfl-arena-callers/lib/cfl/src/cfl_array.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "cfl-arena-callers/lib/cfl/src/cfl_kvlist.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "cfl-arena-callers/lib/cfl/src/cfl_variant.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "fb-arena-callers/plugins/processor_content_modifier/cm_logs.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "fb-arena-callers/plugins/processor_fts/fts_values.c": {
+   "base": "Unsafe",
+   "moved": false,
+   "tip": "Unsafe"
+  },
+  "fb-arena-callers/src/flb_mp.c": {
+   "base": "Unsafe",
+   "moved": false,
+   "tip": "Unsafe"
+  },
+  "fb-arena-callers/src/opentelemetry/flb_opentelemetry_logs_json.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "fb-arena-callers/src/opentelemetry/flb_opentelemetry_logs_proto.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  }
+ },
+ "unmatched": []
+}

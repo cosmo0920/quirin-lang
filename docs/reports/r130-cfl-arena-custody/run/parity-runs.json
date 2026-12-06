@@ -1,0 +1,52 @@
+[
+ {
+  "side": "base",
+  "revision": "046accf6",
+  "exit": 0,
+  "started": "2026-12-06T06:17:34Z",
+  "finished": "2026-12-06T06:17:51Z",
+  "binary_sha256": "4a4a74e6cc8ab4463bc4f16bd4a711449184514c89efafe9cfee880cbaaac464",
+  "report_sha256": "0f6f80a25e9b0e0f25953765b655f33c864bf61e126164043e4c59b905ac4160",
+  "report_bytes": 339155
+ },
+ {
+  "side": "base",
+  "revision": "1a9b0d532",
+  "exit": 0,
+  "started": "2026-12-06T06:18:08Z",
+  "finished": "2026-12-06T06:19:27Z",
+  "binary_sha256": "4a4a74e6cc8ab4463bc4f16bd4a711449184514c89efafe9cfee880cbaaac464",
+  "report_sha256": "0982319af5ba2f9ab32d04380f8844b4ce7f100a2ecf9132b38360400abb2391",
+  "report_bytes": 1556314
+ },
+ {
+  "side": "tip",
+  "revision": "046accf6",
+  "exit": 0,
+  "started": "2026-12-06T07:03:04Z",
+  "finished": "2026-12-06T07:03:15Z",
+  "binary_sha256": "373a05ee4f52016bac253f97e0afe06e1ff68a82193e2f62af328a13a466b381",
+  "report_sha256": "9feeee85e26337bb2cd9c465b383e954a2588c2e3fc505214048f18d50cfa3e5",
+  "report_bytes": 342388
+ },
+ {
+  "side": "tip",
+  "revision": "1a9b0d532",
+  "exit": 0,
+  "started": "2026-12-06T07:03:15Z",
+  "finished": "2026-12-06T07:04:21Z",
+  "binary_sha256": "373a05ee4f52016bac253f97e0afe06e1ff68a82193e2f62af328a13a466b381",
+  "report_sha256": "fc0f5bbcf90d958b30ae0ce62895f954d8f7e903e734b329599e112299c9aff0",
+  "report_bytes": 1562951
+ },
+ {
+  "database": "046accf6",
+  "sha256": "a5b6346e81e8dc1aeb3a264be2c9eb6165321df68861d97919913561599e663e",
+  "entries": 3
+ },
+ {
+  "database": "1a9b0d532",
+  "sha256": "56ea06b5b0682a807a4754b24e1e514ac825b7fcd0611f5ba2bb6a8f45ba3472",
+  "entries": 8
+ }
+]
