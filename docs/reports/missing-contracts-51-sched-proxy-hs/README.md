@@ -128,7 +128,40 @@ the batch once. No moved row and no Unknown -> Safe is claimed.
 
 ## Pin and provider checks
 
-PIN_PLACEHOLDER
+- First `python3 providers/contracts.py sync`, before the pin: exit 1,
+  asking for the pin for the new declarations, as designed.
+- `quirin-audit pin --source-root <prepared 1a9b0d532 checkout> --crate
+  quirin-provider-fluent-bit`: exit 0, 421 pinned, 0 flexible (416 before).
+  The five new entries were added (`flb_lock_init`,
+  `flb_plugin_proxy_symbol`, `flb_sched_timer_cb_destroy`,
+  `flb_sqldb_last_id`, `flb_tls_get_config_map`). No existing entry changed:
+  the `contracts.lock` diff is additions only.
+- `python3 providers/contracts.py sync`, then `check`: exit 0 / 0.
+- `contract-inventory.lock` has `fluent_bit/sched_proxy_hs.qv` with 4
+  declarations and 14 clauses (4 + 4 + 3 + 3), and
+  `fluent_bit/tls/sched_proxy_hs.qv` with 1 declaration and 3 clauses. All
+  are in `functions`.
+- `src/lib.rs` `CONTRACTS` gained both modules in sorted position by hand.
+  So did the end of the fluent-bit group in `cycle19-resource-contracts.json`
+  (140 to 142 modules).
+- No host path in the files this card changed under `providers/`.
+- No `#view_of`, so no `views --sync`/`--check`.
+
+### Live routes' revisions (USER DECISION 2026-12-05)
+
+After the `1a9b0d532` pin, `quirin-audit pin --source-root <tree> --check
+--crate quirin-provider-fluent-bit` (read only) ran at each live revision:
+
+| Revision (route) | Crate summary | This card's five declarations |
+|---|---|---|
+| `66910c10` | exit 1: 120 recorded, 284 in force through another revision, 17 not in force, 0 stale | all 5 in force through the identity reviewed at `1a9b0d532` |
+| `046accf6` | exit 1: 179 recorded, 226 in force through another revision, 16 not in force, 0 stale | all 5 in force through the `1a9b0d532` identity |
+| `6d12f29c` | exit 1: 32 recorded, 373 in force through another revision, 16 not in force, 0 stale | all 5 in force through the `1a9b0d532` identity |
+
+The not-in-force counts are r130's (17 / 16 / 16), and none of them belongs
+to this card. So no `--function` pin and no revision-specific omission was
+needed. Each exit 1 comes only from "not recorded" lines. Logs are at
+`private/mc51/check-{66910c10,046accf6,6d12f29c}.log`.
 
 ## Files likely to conflict
 
@@ -168,4 +201,25 @@ instance constructors) add neighbouring entries.
 
 ## Gate
 
-GATE_PLACEHOLDER
+Every command ran through `private/toolchain/env.sh`, with builds and tests
+under `scripts/gate_slot.py`. Logs are under the worktree's `private/mc51/`
+and `private/gate/`; the gate record is `private/gate/gate.json`, not
+committed because of its size (432 KB), as for the r129 cards.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `cargo build --release --locked -p qcore-audit` (build slot) | 0 | |
+| `providers/contracts.py sync` (before the pin) | 1 | asks for the pin, as designed |
+| `quirin-audit pin --source-root <1a9b0d532> --crate quirin-provider-fluent-bit` | 0 | 421 pinned, 0 flexible; +5, no entry changed |
+| `providers/contracts.py sync` / `check` (after the pin) | 0 / 0 | |
+| `quirin-audit pin --check` at `66910c10`, `046accf6`, `6d12f29c` | 1 / 1 / 1 | the five declarations are in force at each; only "not recorded" lines (table above) |
+| `scripts/gate_scope.py --base 79563be2f` (scoped; run on `1750c1036`) | 0 | 17 steps passed: fmt, Clippy (4 scoped targets), `rust-suite` 279 units, 3,541 passed, 0 failed, 10 ignored (1,212 s); both reevaluation probes; Python 861 tests; provider package build (483 s), verify-all and verify `qcore.libevent`; provider workspace tests (including `quirin-provider-fluent-bit`) 190 passed, 0 failed, 1 ignored (8,869 s); provider fmt and Clippy |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | would write `docs/development/increments/wave-48-part13.md` |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+The gated tree was `1750c1036` plus this README's uncommitted pin section,
+also prose. The only commits after it are this report's pin and gate
+sections, all under `docs/reports/`. The only Rust change is the `src/lib.rs`
+`CONTRACTS` entries, so Windows-target Clippy was not run. No test fixture
+changed, so there was no LLP64 scan. There is no Lean change.
