@@ -17075,4 +17075,73 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     is `QCore`'s existing lattice join. Report:
     [FB plugin and chunk lifecycle audit](../reports/fb-plugin-chunk-lifecycle-audit/README.md).
 
+<a id="constraint-111"></a>
+
+111. **An owned-unless result is read on the arms its selecting actual
+    leaves in force, and no accusation rests on an undecided arm.** Card
+    R130-CFL-ARENA-EXT (`legacy_owned_unless.rs`, `qcore_schemas::owned_unless`,
+    contract spec [C04.3.7](../QCORE_CONTRACT_SPEC_r0_3.md#c0437-owned-unless-results)).
+    USER DECISION 2026-12-06: "We need to cover the contracts of CFL as much
+    as we can hold the information of their custody. if there's lack of
+    capability to handle them. we can extend the capability of custody."
+    The whole reading is in `legacy_owned_unless.rs`; the hooks are the
+    minted environment and `settle` in `build_function_cfg_unscoped`, the
+    statement fallback after rule 85, the whole-call return route
+    (`return_call_instruction`), the `ContractCall` arm of the transfer, the
+    state join, the loop-generation renaming, `report_leaks`, the node
+    watch in the work list and the exit pass, `observe_exit`, and the
+    settled-diagnostics pass before the status is classified.
+
+    (1) **Where it lives.** The declaration (selecting position `p`, heap
+    contract `Owned { n }`, every parameter `Borrowed`) is in the
+    environment's owned-unless table, never the function map; every
+    consumer that does not read it sees an uncontracted callee. It is an
+    interface no inference replaces (`has_guarded_interface`), it is compared
+    with the unit's C declaration (rule 12u's `LOADER-ABI`) and its call
+    sites withdrawn on a mismatch, and a literal-argument premise restricts
+    it (rule 57's rewrite reads the table).
+
+    (2) **The lowering.** A whole-statement call `F(…);` or `D = F(…);` and a
+    whole-call `return F(…);` that the classifier refused are classified
+    again with `F` spelled under the reserved prefix
+    `qcore_owned_unless_heap__`, which the minted environment binds to the
+    heap contract. A null pointer constant at `p` decides the heap arm there:
+    the node keeps the minted name and is an ordinary owned call. Otherwise
+    the node is renamed `F`, and the CFG records `F`'s selecting position.
+    Every other call (inside an expression, a condition, a callback) keeps
+    the classifier's refusal.
+
+    (3) **The arms.** After the call's ordinary `Owned` effect, the selecting
+    actual's binding *before* the call decides: definitely null (no target,
+    known, may be null) is the heap arm and records nothing; otherwise the
+    produced site is recorded with `heap` (the actual may be null, is
+    unknown or has no target) and its base (the actual's identities, or
+    unknown). Records join by union and follow their site through the
+    loop-generation renaming.
+
+    (4) **What a record changes.** A release once, a hand-off to a parent
+    and an escape keep their ordinary transitions, sound on both arms. A
+    recorded site with `heap` false is exempt from `report_leaks`. When a
+    tracked identity other than a recorded site leaves the body's custody
+    (was live before a node, is not after) while a recorded site is live: a
+    decided arena arm whose base names it becomes released; a site whose
+    heap arm may hold and whose base names it, or whose base is unknown,
+    refuses the node (`an identity that may be the arena of `F`'s live
+    result left this body's custody while that result's arm is not
+    decided`). From the settled states, every `Leak`, `DoubleRelease`,
+    `ReleaseAfterEscape`, `CustodyConflict`, `InvalidRelease`,
+    `UseAfterRelease`, `KindMismatchedRelease` and `UseAfterClose` whose
+    acquisition line is a recorded site's is published as `Unsupported`
+    naming the callee. An exit returning a recorded site, or delivering one
+    through an out slot, is observed as ambiguous, so no summary hands it on.
+
+    **Do not** put the declaration in the function map, read an undecided
+    site as owned at a leak, accuse a double release or a use after release
+    of a recorded site, or publish a summary from one. Premises stated, not
+    proved: faithful token and Clang extraction (trust boundary 28), that
+    the binding read before the call is the value the callee tests, and the
+    declaration's two arms (C04.4.4). `QCore.OwnedUnlessResult`
+    (`safe_is_correct_on_every_arm`, `unsafe_only_on_the_decided_heap_arm`,
+    `owned_unless_vectors_hold`, 17 audited theorems).
+
 <!-- generated:rules:end -->

@@ -1199,7 +1199,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
 
-| [r130-const-refines-mut](r130-const-refines-mut/README.md) | R130-CONST-REFINES-MUT (held: probe, base parity and design only) |
+| [r130-cfl-arena-custody](r130-cfl-arena-custody/README.md) | R130-CFL-ARENA-EXT |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

@@ -259,6 +259,9 @@ fn rename(state: &mut AbstractState, from: usize, into: usize) {
             pointer.unknown = true;
         }
     }
+    // Card R130-CFL-ARENA-EXT (rule 111): an owned-unless record follows its
+    // site, and a base its arena.
+    super::owned_unless::rename(state, from, into);
 }
 
 /// Shift the generations of every site `node` produces that `state` already

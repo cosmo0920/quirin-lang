@@ -49,6 +49,7 @@ pub mod mechanism;
 pub mod member_effect;
 pub mod member_path;
 pub mod obligation;
+pub mod owned_unless;
 pub mod plugin;
 pub mod profile;
 pub mod reactor;

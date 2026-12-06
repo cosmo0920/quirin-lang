@@ -497,6 +497,9 @@ impl AbiAgreement {
             .chain(contracts.relational().keys())
             .chain(contracts.retaining().keys())
             .chain(contracts.guarded_retaining().keys())
+            // Card R130-CFL-ARENA-EXT (§C04.3.7): an owned-unless
+            // declaration is compared like every other declaration.
+            .chain(contracts.owned_unless_declarations().keys())
             .map(String::as_str)
             .collect::<BTreeSet<_>>();
         if names.is_empty() {

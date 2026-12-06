@@ -755,7 +755,7 @@ def maintain_views_lock(root, sync=False):
 # Card CONTRACT-COUNT-PINS-FROM-LOCKS (schema 2): each declaration also records
 # its `resource_table`, the resource-contract table it lands in when the v1
 # loader loads its module alone (`functions`, `pending_review`, `relational`,
-# `retaining`; null when the loader refuses the module) with, for a
+# `retaining`, `owned_unless` (card R130-CFL-ARENA-EXT); null when the loader refuses the module) with, for a
 # `functions` declaration, its `resource_mode` (the loaded contract,
 # serialized; the function-map mode pin), and each file its
 # `other_declarations`, the non-`extern fn` declaration names. The corpus
@@ -764,7 +764,7 @@ def maintain_views_lock(root, sync=False):
 # `lock_totals`) instead of pinning literals outside `providers/`.
 INVENTORY_LOCK = "contract-inventory.lock"
 INVENTORY_SCHEMA = 2
-RESOURCE_TABLES = ("functions", "pending_review", "relational", "retaining")
+RESOURCE_TABLES = ("functions", "pending_review", "relational", "retaining", "owned_unless")
 
 
 def probe_inventories(root, load_path_file):

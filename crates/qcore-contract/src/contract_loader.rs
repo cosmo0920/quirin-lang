@@ -641,6 +641,11 @@ pub struct DeclaredLifecycle {
 }
 
 /// The lifecycle obligation's name.
+/// Card **R130-CFL-ARENA-EXT** (contract spec §C04.3.7): the result
+/// predicate `resource_return_owned_unless(p, n)` -- an owned result when the
+/// argument at `p` is NULL, a block the argument keeps otherwise.
+pub const OWNED_UNLESS: &str = "resource_return_owned_unless";
+
 pub const LIFECYCLE_CLAUSE: &str = "resource_lifecycle";
 
 /// The declared C ABI projection of one admitted declaration (card
@@ -724,6 +729,10 @@ struct LoadedDeclaration {
     /// (§C04.14). When set, the declaration is installed only as a retaining
     /// contract, never in the function map.
     retaining: Option<qcore_schemas::retained_by::RetainingContract>,
+    /// Card R130-CFL-ARENA-EXT (§C04.3.7): the declaration's owned-unless
+    /// result. When set, the declaration is installed only in the
+    /// owned-unless table, never in the function map.
+    owned_unless: Option<qcore_schemas::owned_unless::OwnedUnlessContract>,
 }
 
 /// The parameter vocabulary: every scalar, every pointer, `fnptr` and
@@ -1042,6 +1051,9 @@ fn load_resource_contract_sources_strict(
                 || contracts.relational().contains_key(&decl.name)
                 || contracts.retaining().contains_key(&decl.name)
                 || contracts.guarded_retaining().contains_key(&decl.name)
+                || contracts
+                    .owned_unless_declarations()
+                    .contains_key(&decl.name)
             {
                 return Ok(Err(context));
             }
@@ -1077,6 +1089,11 @@ fn load_resource_contract_sources_strict(
                 // function map; a consumer that knows nothing of return-code
                 // dispositions sees an uncontracted callee.
                 contracts.insert_relational(&decl.name, relational);
+            } else if let Some(owned_unless) = loaded.owned_unless {
+                // Card R130-CFL-ARENA-EXT (§C04.3.7): never an entry of the
+                // function map; a consumer that knows nothing of the mode
+                // sees an uncontracted callee.
+                contracts.insert_owned_unless(&decl.name, owned_unless);
             } else if let Some(retaining) = loaded.retaining {
                 // Card CALLEE-RETENTION-CLASS1: never an entry of the function
                 // map; a consumer that knows nothing of retention sees an
@@ -2046,6 +2063,10 @@ fn load_function_in(
     // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the slot a
     // `resource_return_slot_pointee(s)` result names, as written.
     let mut slot_result: Option<String> = None;
+    // Card R130-CFL-ARENA-EXT (§C04.3.7): the selecting parameter of a
+    // `resource_return_owned_unless(p, n)` result, validated below once the
+    // whole declaration is read.
+    let mut owned_unless: Option<usize> = None;
     // Card REFCOUNT-RESOURCE-KIND: every `resource_reference_kept(p)` and
     // `resource_reference_dropped(p)`, as written, in clause order.
     let mut reference_clauses: Vec<reference_count::WrittenReference> = Vec::new();
@@ -2539,6 +2560,14 @@ fn load_function_in(
             }
             ["resource_return_owned", null] => {
                 let (nullable, word) = validity(null)?;
+                Some((ResourceReturnMode::Owned { nullable }, Some(word)))
+            }
+            // Card R130-CFL-ARENA-EXT (§C04.3.7): the heap arm's reading is
+            // `Owned`; the selecting parameter rides beside it and moves the
+            // declaration out of the function map.
+            [OWNED_UNLESS, parameter, null] => {
+                let (nullable, word) = validity(null)?;
+                owned_unless = Some(index(parameter)?);
                 Some((ResourceReturnMode::Owned { nullable }, Some(word)))
             }
             ["resource_return_removed", parameter, null] => {
@@ -3568,6 +3597,50 @@ fn load_function_in(
         declared.descriptor_cells = cells;
         Some(declared)
     };
+    // Card R130-CFL-ARENA-EXT (§C04.3.7): an owned-unless result names a
+    // depth-one pointer parameter and returns a mutable depth-one pointer;
+    // every parameter is borrowed, the result is heap-kinded, and nothing but
+    // literal-argument premises and revision markers stands beside it.
+    let owned_unless = match owned_unless {
+        None => None,
+        Some(parameter) => {
+            const DEPTH_ONE: [&str; 2] = ["ptr<mut, u8>", "ptr<const, u8>"];
+            if !DEPTH_ONE.contains(&parameter_types[parameter].as_str())
+                || return_type != "ptr<mut, u8>"
+                || contract
+                    .parameters
+                    .iter()
+                    .any(|mode| *mode != ResourceParameterMode::Borrowed)
+                || !contract.result_kind.is_heap()
+                || !contract.parameter_kinds.is_empty()
+                || contract.has_container_effect()
+                || !contract.counted_users.is_empty()
+                || !contract.link_members.is_empty()
+                || !contract.link_preconditions.is_empty()
+                || !contract.failure_uses.is_empty()
+                || relational.is_some()
+                || retaining.is_some()
+                || loop_owner.is_some()
+                || thread_sync.is_some()
+                || lifecycle.is_some()
+                || variadic_data_tail
+                || no_return
+                || body_checked
+                || !review.is_empty()
+                || !premises.is_empty()
+            {
+                return Err(format!(
+                    "{OWNED_UNLESS} names a depth-one pointer parameter, returns `ptr<mut, u8>`, \
+                     borrows every parameter and stands beside no clause but literal-argument \
+                     premises and revision markers"
+                ));
+            }
+            Some(qcore_schemas::owned_unless::OwnedUnlessContract {
+                parameter,
+                heap: contract.clone(),
+            })
+        }
+    };
     if matches!(contract.result, ResourceReturnMode::Removed { .. })
         && (retaining.is_some()
             || loop_owner.is_some()
@@ -3616,6 +3689,7 @@ fn load_function_in(
     Ok(LoadedDeclaration {
         relational,
         retaining,
+        owned_unless,
         contract,
         variadic_data_tail,
         variadic_borrowed_tail,
@@ -3830,6 +3904,7 @@ fn load_ffi_function(decl: &SourceDeclaration) -> Result<LoadedDeclaration, Stri
     Ok(LoadedDeclaration {
         relational: None,
         retaining: None,
+        owned_unless: None,
         contract,
         variadic_data_tail: false,
         variadic_borrowed_tail: false,

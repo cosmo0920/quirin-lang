@@ -161,6 +161,8 @@ impl Replay<'_, '_> {
         let conditional_release =
             joined_provenance::release_site(node, &state, &self.joined[node_id]);
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
+        // Card R130-CFL-ARENA-EXT (rule 111): as in the work list.
+        let watched = super::owned_unless::watch(&state);
         let mut output = transfer(
             &cfg.function,
             node,
@@ -170,6 +172,7 @@ impl Replay<'_, '_> {
             &self.alias[node_id],
             &mut local,
         );
+        super::owned_unless::after_node(&cfg.function, node.line, watched, &mut output, &mut local);
         joined_provenance::finish_release(conditional_release, &mut output, &local);
         refused_operands::apply(&mut output, &handed, &local);
         loop_generations_route::settle_refused(&shifted, &mut output, &local);

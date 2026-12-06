@@ -407,6 +407,7 @@ import QCore.OwnedFieldCopyReach
 import QCore.OwnedOutFormalDelivery
 import QCore.OwnedOutMemberSlot
 import QCore.OwnedTaskExecution
+import QCore.OwnedUnlessResult
 import QCore.Ownership
 import QCore.PackageIdentity
 import QCore.PackageTemplateBinding

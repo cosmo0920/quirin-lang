@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "r130-cfl-arena-custody-046accf6",
+  "description": "Card R130-CFL-ARENA-EXT: the units that call an arena-taking CFL constructor at 046accf6 (only the CFL library's own units do), measured once on the base binary and once on the card's binary.",
+  "groups": [
+    {
+      "library": "cfl",
+      "label": "cfl-arena-callers",
+      "files": [
+        "lib/cfl/src/cfl_kvlist.c",
+        "lib/cfl/src/cfl_array.c",
+        "lib/cfl/src/cfl_variant.c"
+      ]
+    }
+  ]
+}

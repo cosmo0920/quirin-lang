@@ -652,6 +652,7 @@ mod tests {
             cell_tests: Default::default(),
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
+            owned_unless: Default::default(),
         }
     }
 
@@ -705,6 +706,7 @@ mod tests {
             cell_tests: Default::default(),
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
+            owned_unless: Default::default(),
         }
     }
 
@@ -1105,6 +1107,7 @@ mod tests {
             cell_tests: Default::default(),
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
+            owned_unless: Default::default(),
         };
         assert_eq!(
             derive(&cfg)[2].get(&7),

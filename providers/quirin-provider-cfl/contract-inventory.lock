@@ -40,6 +40,71 @@
       "premises": {},
       "sha256": "0e8d41e4a7fc36920c066460a2c253e39556fd433e6b3322c9883a06b1c0123a"
     },
+    "cfl/cfl_arena_constructors.qv": {
+      "clause_count": 40,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_bool_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_int64_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_uint64_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_double_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_variant_create_from_null_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_variant_create_from_string_s_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_variant_create_from_bytes_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kvlist_create_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_array_create_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "4414c1d1704ebfdca2115db44e103cbd67fbd86b8233ace08ab89400fb353a0f"
+    },
     "cfl/cfl_constructors.qv": {
       "clause_count": 11,
       "declaration_count": 4,
@@ -1004,6 +1069,7 @@
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
+    "cfl/cfl_arena_constructors.qv",
     "cfl/cfl_constructors.qv",
     "cfl/overlap_projections.qv",
     "cfl/resource_arena.qv",

@@ -90,6 +90,11 @@ fn resource_tables(
             ),
             ("relational", contracts.relational().contains_key(name)),
             ("retaining", contracts.retaining().contains_key(name)),
+            // Card R130-CFL-ARENA-EXT (C04.3.7).
+            (
+                "owned_unless",
+                contracts.owned_unless_declarations().contains_key(name),
+            ),
         ]
         .into_iter()
         .filter_map(|(table, present)| present.then_some(table))

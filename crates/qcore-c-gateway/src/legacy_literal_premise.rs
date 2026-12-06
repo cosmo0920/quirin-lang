@@ -506,7 +506,12 @@ pub(super) fn restrict_to_declared_literals(
         // read directly: this test is not a consultation of the contract.
         if !is_c_identifier(callee)
             || (contracts.contract(callee).is_none()
-                && !contracts.retaining().contains_key(callee.as_str()))
+                && !contracts.retaining().contains_key(callee.as_str())
+                // Card R130-CFL-ARENA-EXT (rule 111): an owned-unless
+                // declaration is withheld from the map and may carry one.
+                && !contracts
+                    .owned_unless_declarations()
+                    .contains_key(callee.as_str()))
         {
             continue;
         }

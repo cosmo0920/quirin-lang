@@ -128,6 +128,11 @@ impl Parser<'_> {
         synthetic.extend_from_slice(expression);
         let restore = self.probe_state();
         let instruction = self.classify_simple(&synthetic);
+        // Card R130-CFL-ARENA-EXT (rule 111): a refused call to an
+        // owned-unless function, classified again under its heap reading.
+        let instruction = self
+            .owned_unless_reclassified(&synthetic, 2, &instruction, &restore)
+            .unwrap_or(instruction);
         // Card GAPO-RETURN-CORRECTNESS (rule 15z): rule 12h's H-U0, asked as
         // at a statement: a cast actual of a place is that place.
         let instruction = self
