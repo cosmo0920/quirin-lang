@@ -86,7 +86,7 @@ By hand, the declarations state only `output` / `filter` borrowed and `public_on
 
 The sealed items (`owner`, `owner_slot`, `retained`, `retained_slot`) are the same for all four: `config`, `config`, `data`, `data`. The three marked items cover every difference.
 
-One wording point: `flb_input_new` creates one instance per matching plugin and returns the last. C04.23.4 now says "one or more instances", and the lowering does not depend on the count. The schema doc comment on `qcore_schemas::retained_by::Registration` still says "one instance". It was left untouched while the gate's Rust suite was running, and is a one-line follow-up.
+One wording point: `flb_input_new` creates one instance per matching plugin and returns the last. C04.23.4 now says "one or more instances", and the lowering does not depend on the count. The schema doc comment on `qcore_schemas::retained_by::Registration` says the same.
 
 ## Omissions
 

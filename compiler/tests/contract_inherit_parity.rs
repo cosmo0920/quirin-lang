@@ -43,7 +43,11 @@ fn every_corpus_module_without_inclusion_elaborates_to_itself() {
     let mut modules = BTreeMap::new();
     for (logical, path) in &sources {
         let text = fs::read_to_string(path).unwrap();
-        if contains_contract_inclusion_syntax(&text) {
+        // Card R130-INSTANCE-TRAIT: a custody-trait module is elaborated
+        // against a load path too (C04.23.3), so it is skipped the same way.
+        if contains_contract_inclusion_syntax(&text)
+            || qcore_contract::contract_inclusion::uses_contract_inclusion(&text)
+        {
             // Adopted later; resolved against a real load path, not here.
             continue;
         }

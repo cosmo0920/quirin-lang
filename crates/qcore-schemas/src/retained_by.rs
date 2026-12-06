@@ -352,10 +352,10 @@ pub struct RetainingContract {
 
 /// Card **R130-INSTANCE-TRAIT** (§C04.23): `resource_registered(TRAIT,
 /// OWNER, LIST, TEARDOWN)` with its `resource_registered_slot(P, FIELD)`
-/// clauses. The call creates one instance, links it into the list `LIST` of
-/// the object at `owner` and returns it (the result is an interior of the
-/// owner, `resource_return_interior(owner, nullable)`); each slot says which
-/// argument the instance keeps and in which member. A slot of the owner
+/// clauses. The call creates one or more instances, links each into the list
+/// `LIST` of the object at `owner` and returns one of them (the result is an
+/// interior of the owner, `resource_return_interior(owner, nullable)`); each
+/// slot says which argument every instance keeps and in which member. A slot of the owner
 /// itself is an instance (or an object it owns) keeping its own owner, which
 /// cannot outlive the owner and discharges; every other slot's parameter is
 /// retained by the owner (`resource_retained_by(P, owner)`), so the
