@@ -264,6 +264,8 @@ fn the_resource_manifest_selects_the_adopted_module_with_equal_meaning() {
         [
             &"qcore-provider-libevent:monkey/memory.qv".to_owned(),
             &"qcore-provider-librdkafka:librdkafka/memory.qv".to_owned(),
+            // Card R130-INSTANCE-TRAIT: the custody-trait module (C04.23.3).
+            &format!("{FLB}:fluent_bit/instance_registry.qv"),
             &key,
             &strings
         ]

@@ -372,6 +372,9 @@ fn the_resource_manifest_selects_the_converted_modules_with_equal_meaning() {
         [
             "qcore-provider-libevent:monkey/memory.qv",
             "qcore-provider-librdkafka:librdkafka/memory.qv",
+            // Card R130-INSTANCE-TRAIT: a custody-trait module is elaborated
+            // and selected by reference like an inclusion module (C04.23.3).
+            "quirin-provider-fluent-bit:fluent_bit/instance_registry.qv",
             "quirin-provider-fluent-bit:fluent_bit/resource_memory.qv",
             "quirin-provider-fluent-bit:fluent_bit/resource_string.qv",
         ]

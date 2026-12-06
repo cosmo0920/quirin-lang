@@ -1522,7 +1522,13 @@ decided with no identity refusal; every other unknown binding keeps it.
     the header text (rule 10g checks only an analysed body). **Do not** declare
     an effect v1 cannot state exactly to obtain a `Safe`: an in-place
     reallocation through a `T **` (`cfl_sds_cat_safe`), a refcounted keep or
-    release, a retained pointer, a callback, an in-place lifecycle, a
+    release, a retained pointer (**amended by R130-INSTANCE-TRAIT, rule
+    112**: a constructor that links its result into an owner's list and
+    keeps arguments in it is declared through a custody trait's
+    `resource_registration`, C04.23, which lowers to rule 12t's retention by
+    the owner; a pointer kept any other way is declared with rule 12t's
+    clauses where they state it exactly, and otherwise stays undeclared), a
+    callback, an in-place lifecycle, a
     no-return call (**amended by CG21-CALL-EXITS-AND-BOUNDARIES, rule 11o**:
     a terminating exit is declared with `resource_no_return()`; a non-local
     exit stays undeclarable) or a handle kind stays undeclared with its reason, and a
@@ -17143,5 +17149,121 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     declaration's two arms (C04.4.4). `QCore.OwnedUnlessResult`
     (`safe_is_correct_on_every_arm`, `unsafe_only_on_the_decided_heap_arm`,
     `owned_unless_vectors_hold`, 17 audited theorems).
+
+<a id="constraint-112"></a>
+
+112. **A custody trait is opt-in, sealed by default and total-or-reject; it
+    adds no permission of its own, only clauses the existing rules decide.**
+    Card R130-INSTANCE-TRAIT, on the user's decisions of 2026-12-06 ("A:
+    impl per function"; impls in the declaring module; trait defaults with
+    overrides; "quant #overwritable attribute is needed to enable overriding
+    properties"; a missing required item invalidates the contract and fails
+    the audit; injected notes and contract clauses; built-in type targets;
+    `#sealed` valid only after `#overwritable`). Contract specification
+    C04.23. The logic lives in these
+    places:
+
+    * the scanner, `qcore_frontend::contract_trait`;
+    * resolution and lowering, `crates/qcore-contract/src/contract_trait.rs`,
+      wired into the inclusion elaborator (`contract_inclusion.rs`,
+      `resolve_traits`);
+    * the registration clauses, `contract_registration.rs`;
+    * the opt-in recheck, `check_source_assumptions` (`QT012`);
+    * the holder trace, `legacy_retained_by.rs` and
+      `retained_by::registration_holder_description`.
+
+    The rule has five parts.
+
+    (1) **Opt-in only.** A declaration receives a trait's items only through
+    its own `quant #via TRAIT;`, with exactly one impl visible to it: in its
+    own module or in a module it includes directly. None refuses (`QT004`),
+    and so do several (`QT005`). An impl for a declaration of its own module
+    that states no `#via` of that trait refuses (`QT011`). A function with no
+    `#via` receives nothing: an undeclared one stays uncontracted, as before.
+
+    (2) **Closed by default, opened, re-closed.** An impl may supply an item
+    with no default. That is not an override and needs no attribute.
+
+    * An impl may override a default only where the trait marks the item
+      `quant #overwritable;`. Otherwise it refuses (`QT008`).
+    * An override marked `quant #sealed;` closes the item to every later
+      layer. A later override refuses (`QT015`).
+    * `quant #sealed;` with nothing open to close refuses (`QT014`). That
+      covers a trait item and the supply of a required item.
+    * A marked default the impl leaves alone applies.
+    * Layers run most general first. This version has one layer, the
+      function impl. A built-in type target is read and refused (`QT013`);
+      its opt-in, relations-only layer is C04.23.6.
+
+    A trait or impl may also inject:
+
+    * a `quant #note`, which is inert and kept in the evidence only;
+    * a `quant #inject` clause, appended to the contract and loaded like a
+      declared clause. It is never a registration clause (`QT016`).
+
+    (3) **Total-or-reject.** These all refuse the whole load, with the
+    trait, the item and the function named:
+
+    * a missing required item (`QT009`);
+    * an unknown or repeated item (`QT006`);
+    * an ill-kinded value (`QT007`);
+    * a violated capability obligation (`QT010`);
+    * an ill-formed trait (`QT002`), an unresolved trait (`QT003`) or a
+      malformed form (`QT001`).
+
+    `quirin-audit` and `providers/contracts.py check` therefore exit
+    non-zero. The contract is never published with a degraded reading, and
+    the function is never read as uncontracted. An entry point without a
+    load path refuses the forms (`QI013`).
+
+    (4) **Lowering, not a new decision.** The only capability,
+    `resource_registration`, lowers a binding to these clauses:
+
+    * `resource_borrowed(OWNER)`. The instance, and any object it owns such
+      as a processor, keeps its own owner. It cannot outlive the owner, so
+      this is discharged.
+    * `resource_borrowed(KEPT)` and `resource_retained_by(KEPT, OWNER)` for
+      the kept argument.
+    * `resource_return_interior(OWNER, nullable)`.
+    * The trace: `resource_registered(TRAIT, OWNER, LIST, TEARDOWN)` and
+      `resource_registered_slot(P, FIELD)`.
+
+    The loader admits the trace only when it agrees exactly with those
+    clauses. On a checked route it admits the trace only on a declaration
+    whose evidence names the binding (`QT012`). Rule 12t then decides the
+    retention against the owner as holder, by its own table:
+
+    * NULL or static data discharges;
+    * a tracked owner records the retention until the owner is released;
+    * releasing the kept object while it is recorded refuses
+      (`retention-released-while-held`, never Unsafe);
+    * a caller-supplied or member-path owner refuses
+      (`retention-undecided`).
+
+    The holder's description carries the trace: owner, trait, list and slot.
+    `TEARDOWN` is a trace only. No consumer ends a registration on it, so a
+    registration lives as long as its owner, which is never shorter than
+    the library's.
+
+    (5) **Lean.** `QCore.CustodyTrait` has the following theorems:
+
+    * `resolve_ok_sound`, `override_admitted_only_for_marked` and
+      `sealed_override_refused`;
+    * `required_item_supplied` and `missing_required_item_invalidates`;
+    * `marked_default_applies` and `every_resolved_impl_is_lawful`;
+    * `soundness_for_every_lawful_impl` and
+      `a_safe_path_never_releases_kept_data`, composed with
+      `QCore.RetainedBy`;
+    * `override_needs_an_opening`, `sealed_supply_closes_nothing`,
+      `no_override_of_a_sealed_item`, `sealed_then_overridden_is_refused`
+      and `the_later_open_layer_wins`, for the layers;
+    * `notes_are_inert`, `injections_keep_the_lowering` and
+      `injected_clause_is_loaded`, for injections;
+    * the shipped `InstanceRegistry` checks.
+
+    The tests are in `crates/qcore-contract/tests/contract_inherit.rs`,
+    `crates/qcore-c-gateway/tests/retention_guard.rs` and
+    `crates/qcore-audit/tests/contract_inherit_identity.rs`
+    ([report](../reports/r130-instance-registration-trait/README.md)).
 
 <!-- generated:rules:end -->

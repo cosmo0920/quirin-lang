@@ -540,5 +540,6 @@ pub(super) fn declaration(
         overwritten_paths: Vec::new(),
         descriptor_cells: Default::default(),
         lifetime: None,
+        registration: None,
     })
 }

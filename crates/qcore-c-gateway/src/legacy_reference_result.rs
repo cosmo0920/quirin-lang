@@ -389,6 +389,7 @@ pub(super) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
                         overwritten_paths: Vec::new(),
                         descriptor_cells: Default::default(),
                         lifetime: None,
+                        registration: None,
                     },
                 )
             })
@@ -492,6 +493,7 @@ mod tests {
                 overwritten_paths: Vec::new(),
                 descriptor_cells: Default::default(),
                 lifetime: None,
+                registration: None,
             },
         );
         contracts.insert_retaining(
@@ -527,6 +529,7 @@ mod tests {
                 overwritten_paths: Vec::new(),
                 descriptor_cells: Default::default(),
                 lifetime: None,
+                registration: None,
             },
         );
         contracts

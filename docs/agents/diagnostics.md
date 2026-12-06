@@ -287,6 +287,48 @@ libc/POSIX callee outside `quirin-provider-libc`, or of a non-libc callee
 inside it (`cx_refuse_libc_effect_elsewhere`,
 `cx_refuse_foreign_effect_in_libc`), and a missing libc names list.
 
+<a id="custody-trait-namespace-qt"></a>
+
+### Custody trait namespace (`QT`)
+
+Card `R130-INSTANCE-TRAIT` (user decisions 2026-12-06) opens `QT001`–`QT016`.
+The contract loader's custody-trait reader owns them
+(`qcore_contract::contract_trait::TraitCode`), and the elaborator carries them
+as `InclusionCode::Trait`. The codes follow the `QI`/`QL` precedent: no `Q`
+route code is allocated. Every code refuses the whole load, so the audit and
+`providers/contracts.py check` exit non-zero. The full text is in contract
+specification C04.23. Conditions:
+
+- `QT001`: a malformed `trait`, `impl` or `quant #via` form, or a `#via`
+  outside an `extern fn` contract or stated twice.
+- `QT002`: an ill-formed trait. This covers an unknown capability, and an
+  item that the capability does not have, has another kind, is repeated or
+  is left out. It also covers an ill-kinded default, `quant #overwritable`
+  on an item with no default, and a trait declared twice.
+- `QT003`: an unresolved or ambiguous trait name.
+- `QT004`: no visible impl for a bound declaration.
+- `QT005`: two visible impls.
+- `QT006`: an impl item the trait does not declare, or a repeated one.
+- `QT007`: an ill-kinded impl value.
+- `QT008`: an override of a default the trait does not mark
+  `quant #overwritable` (closed by default).
+- `QT009`: a required item (no default) the impl leaves out, which
+  invalidates the contract.
+- `QT010`: a violated capability obligation.
+- `QT011`: an impl for a same-module declaration without that trait's
+  `#via`.
+- `QT012`: a registration clause on a declaration that no trait binding of
+  the evidence names.
+- `QT013`: an impl for a built-in type (`impl T for type TYPE`). This is
+  the designed extension point of C04.23.6, not admitted yet.
+- `QT014`: `quant #sealed` with nothing open to close. This covers a trait
+  item (nothing is open before the trait) and an impl's supply of a required
+  item.
+- `QT015`: an override of an item that an earlier override closed with
+  `quant #sealed`.
+- `QT016`: an injected clause (`quant #inject`) that restates a registration
+  clause or a trait form.
+
 <a id="premise-formula-namespace-qf"></a>
 
 ### Premise formula namespace (`QF`)

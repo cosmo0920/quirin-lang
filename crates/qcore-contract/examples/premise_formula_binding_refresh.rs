@@ -51,7 +51,7 @@ use serde_json::json;
 use std::{collections::BTreeMap, env, fs, path::Path};
 
 fn materialized(path: &str, text: &str, load_path: &ContractLoadPath) -> Result<String, String> {
-    if !qcore_frontend::contract_inclusion::contains_contract_inclusion_syntax(text) {
+    if !qcore_contract::contract_inclusion::uses_contract_inclusion(text) {
         return Ok(text.into());
     }
     let (prefix, module) = path

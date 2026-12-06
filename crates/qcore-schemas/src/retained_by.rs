@@ -341,6 +341,60 @@ pub struct RetainingContract {
     /// without a scoped discharge must refuse, never use only custody modes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifetime: Option<crate::loop_lifetime::LoopLifetimeContract>,
+    /// Card **R130-INSTANCE-TRAIT** (contract specification §C04.23, gateway
+    /// rule 12t): the registration a custody trait's `resource_registration`
+    /// capability states, elaborated from `quant #via TRAIT;`. Omitted when
+    /// absent, so every retaining declaration before the card serializes as
+    /// it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration: Option<Registration>,
+}
+
+/// Card **R130-INSTANCE-TRAIT** (§C04.23): `resource_registered(TRAIT,
+/// OWNER, LIST, TEARDOWN)` with its `resource_registered_slot(P, FIELD)`
+/// clauses. The call creates one or more instances, links each into the list
+/// `LIST` of the object at `owner` and returns one of them (the result is an
+/// interior of the owner, `resource_return_interior(owner, nullable)`); each
+/// slot says which argument every instance keeps and in which member. A slot of the owner
+/// itself is an instance (or an object it owns) keeping its own owner, which
+/// cannot outlive the owner and discharges; every other slot's parameter is
+/// retained by the owner (`resource_retained_by(P, owner)`), so the
+/// retention ends only when the owner is released. `teardown` names what
+/// ends a registration in the library and is a trace: no consumer ends a
+/// registration on it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct Registration {
+    /// The custody trait the declaration bound.
+    pub trait_name: String,
+    /// The owner formal (the registration list's container).
+    pub owner: usize,
+    /// The owner's member list the instance is linked into.
+    pub list: String,
+    /// The library function that tears a registration down (trace only).
+    pub teardown: String,
+    /// In clause order; each `(parameter, field)` at most once.
+    pub slots: Vec<RegisteredSlot>,
+}
+
+/// One `resource_registered_slot(P, FIELD)`: the created instance keeps the
+/// parameter `P` in its member `FIELD` (or, for the owner, through the
+/// member object `FIELD` the instance owns).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct RegisteredSlot {
+    pub parameter: usize,
+    pub field: String,
+}
+
+impl Registration {
+    /// The slot through which the instance keeps the parameter at `index`,
+    /// if any (the first in clause order).
+    #[must_use]
+    pub fn slot_of(&self, index: usize) -> Option<&str> {
+        self.slots
+            .iter()
+            .find(|slot| slot.parameter == index)
+            .map(|slot| slot.field.as_str())
+    }
 }
 
 impl RetainingContract {
@@ -377,6 +431,7 @@ impl RetainingContract {
             overwritten_paths: Vec::new(),
             descriptor_cells: crate::descriptor_cell::DescriptorCells::default(),
             lifetime: None,
+            registration: None,
         }
     }
     /// Whether the declaration retains a pointer or resets a holder (rule
@@ -384,6 +439,7 @@ impl RetainingContract {
     #[must_use]
     pub fn retains(&self) -> bool {
         self.lifetime.is_some()
+            || self.registration.is_some()
             || !self.retentions.is_empty()
             || !self.resets.is_empty()
             || !self.path_retentions.is_empty()

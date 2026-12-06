@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card R130-INSTANCE-TRAIT (USER DECISIONS 2026-12-06; queue row #46's last
+// two omissions, after R130-FLB-NEW-PENDING's parity stop and
+// R130-INSTANCE-SLOTS). Fluent Bit's plugin-instance constructors through
+// one custody trait (contract specification C04.23): `InstanceRegistry`
+// refines the `resource_registration` capability, and each constructor binds
+// it with `quant #via InstanceRegistry;` and its own impl, which overrides
+// only what differs. The loader elaborates each binding into the resource v1
+// clauses of C04.23.4: `config` borrowed (the instance and its processor
+// keep their own owner, which they cannot outlive), `data` borrowed and
+// retained by `config` (`resource_retained_by(data, config)`: releasing it
+// while `config` lives refuses; NULL and static `data` discharge), the result
+// `resource_return_interior(config, nullable)`, and the registration trace
+// (`resource_registered`, `resource_registered_slot`). Each declaration also
+// names its existing null-dereference model with
+// `quant #view_of fluent_bit/null_deref.qv`.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e (both
+// functions are defined directly in `src/`):
+//
+// - `flb_output_new` (`src/flb_output.c:1221-1496`). Returns NULL for a NULL
+//   `output` (:1235-1237), a private plugin under `public_only` (:1249-1251,
+//   :1275-1277), no matching plugin (:1283-1285), or a failed allocation
+//   (:1288-1292).
+//   Otherwise it stores `instance->config = config` (:1313) and
+//   `instance->data = data` (:1365), links the instance into
+//   `config->outputs` (`mk_list_add`, :1485) and hands `config` and the
+//   instance to `flb_processor_create` (:1488), which keeps both in the new
+//   processor (`src/flb_processor.c:772-798`: `proc->config = config` :786,
+//   `proc->data = source_plugin_instance` :788), stored as
+//   `instance->processor`; then returns the instance (:1495). `output` is
+//   read, not kept (`check_protocol` :1244, `flb_plugin_alias_get` :1263, and
+//   `flb_net_host_set` copying its parts, :1421-1427). `public_only` is a
+//   scalar. The instance stays in `config->outputs` and is released by
+//   `flb_output_exit` through `flb_output_instance_destroy`. Every failure arm
+//   after the allocation returns NULL and frees the instance; none frees,
+//   unlinks or stores anything `config` or `data` owns (the arms at
+//   :1298-1302, :1332-1339, :1348-1356, :1429-1444, :1451-1456, :1475-1483
+//   release different instance members; see NOT CLAIMED). No plugin callback
+//   runs.
+// - `flb_filter_new` (`src/flb_filter.c:447-530`). Returns NULL for a NULL
+//   `filter` (:457-459), no matching plugin (:487-489) or a failed allocation
+//   (:492-495). Otherwise it stores `instance->config = config` (:496) and
+//   `instance->data = data` (:519), links the instance into `config->filters`
+//   (:528) and returns it (:529). `filter` is read by `strcasecmp` and
+//   `flb_plugin_alias_get`, not kept. It creates no processor and calls no
+//   callback. The instance is released by `flb_filter_exit` through
+//   `flb_filter_instance_destroy`.
+//
+// The registration ends, for the analyser, only when `config` is released:
+// the teardown item is a trace, never a point where a retention ends early.
+//
+// NOT CLAIMED: that the result is non-NULL; which plugin the instance runs;
+// that the failure arms of `flb_output_new` release every member they
+// allocated (they do not: the callback context, the proxy context and the
+// host strings are left on some arms); that the instance's processor is
+// non-NULL (`flb_processor_create` may fail and is not checked); that
+// `flb_output_exit` / `flb_filter_exit` is the only teardown (the trace names
+// the list's own exit; `flb_config_exit` reaches it).
+
+trait InstanceRegistry: resource_registration {
+    owner: formal = config;
+    owner_slot: field = config;
+    retained: formal = data;
+    retained_slot: field = data;
+    quant #overwritable;
+    list: field = inputs;
+    quant #overwritable;
+    owner_keeper: field = none;
+    quant #overwritable;
+    teardown: function = flb_input_exit_all;
+};
+
+impl InstanceRegistry for flb_output_new {
+    list = outputs;
+    owner_keeper = processor;
+    teardown = flb_output_exit;
+};
+
+impl InstanceRegistry for flb_filter_new {
+    list = filters;
+    teardown = flb_filter_exit;
+};
+
+extern fn flb_output_new(config: ptr<mut, u8>, output: ptr<const, u8>, data: ptr<mut, u8>, public_only: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #view_of fluent_bit/null_deref.qv;
+    quant #via InstanceRegistry;
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(public_only);
+};
+
+extern fn flb_filter_new(config: ptr<mut, u8>, filter: ptr<const, u8>, data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #view_of fluent_bit/null_deref.qv;
+    quant #via InstanceRegistry;
+    ensures normal resource_borrowed(filter);
+};

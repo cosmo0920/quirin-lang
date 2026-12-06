@@ -22,6 +22,7 @@
 pub mod check;
 pub mod contract_inclusion;
 pub mod contract_lifecycle;
+pub mod contract_trait;
 // Card COPY-BIND-SOCKET-SHAPE-COLLISION: the copy bind and the socket creation form told apart by a token.
 pub mod copy_bind_shape;
 pub mod frontend;

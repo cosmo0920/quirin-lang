@@ -210,3 +210,264 @@ int g_set(struct st *state, unsigned kind, const void *src) {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Card R130-INSTANCE-TRAIT (contract specification §C04.23.4, rule 12t): the
+// clauses a custody trait's registration elaborates into, decided on route G
+// by the ordinary retention table against the owner as holder. Synthetic
+// trusted assumptions, in the elaborated form a `quant #via` produces (the
+// trait forms themselves need a load path; `qcore-contract`'s
+// `contract_inherit` tests cover the elaboration).
+// ---------------------------------------------------------------------------
+
+const REGISTRATION_CONTRACT: &str = "module contract;
+
+extern fn cfg_new() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cfg_free(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(config, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn buf_new() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn buf_free(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn ins_new(config: ptr<mut, u8>, name: ptr<const, u8>, data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, config);
+    ensures normal resource_return_interior(config, nullable);
+    ensures normal resource_registered(InstanceRegistry, config, outputs, out_exit);
+    ensures normal resource_registered_slot(config, config);
+    ensures normal resource_registered_slot(config, processor);
+    ensures normal resource_registered_slot(data, data);
+    ensures normal resource_borrowed(name);
+};
+";
+
+const REGISTRATION_PRELUDE: &str = "\
+#define NULL ((void *) 0)
+struct cfg;
+struct ins;
+struct cfg *cfg_new(void);
+void cfg_free(struct cfg *config);
+void *buf_new(void);
+void buf_free(void *data);
+struct ins *ins_new(struct cfg *config, const char *name, void *data);
+";
+
+fn registration_rows(source: &str) -> BTreeMap<String, (AnalysisStatus, Vec<String>)> {
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "registration.qcore".to_owned(),
+        REGISTRATION_CONTRACT.to_owned(),
+    )]))
+    .expect("the registration fixture loads");
+    let registration = contracts
+        .retaining_contract("ins_new")
+        .and_then(|declaration| declaration.registration.clone())
+        .expect("the registration is read");
+    assert_eq!(registration.slots.len(), 3);
+    let text = format!("{REGISTRATION_PRELUDE}\n{source}\n");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        },
+        "owner_slots_and_null_data",
+        &contracts,
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
+    if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
+        check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
+    }
+    let summary = summary_of(&outcome).unwrap_or_else(|| panic!("no summary: {outcome:?}"));
+    summary
+        .functions
+        .iter()
+        .map(|(name, row)| {
+            (
+                name.clone(),
+                (
+                    row.status,
+                    row.diagnostics
+                        .iter()
+                        .filter_map(|d| match &d.kind {
+                            LegacyDiagnosticKind::Unsupported { description } => {
+                                Some(description.clone())
+                            }
+                            _ => None,
+                        })
+                        .collect(),
+                ),
+            )
+        })
+        .collect()
+}
+
+const REGISTRATION_CALLERS: &str = "\
+int owner_slots_and_null_data(void) {
+    struct cfg *config = cfg_new();
+    if (!config) return -1;
+    struct ins *ins = ins_new(config, \"out\", NULL);
+    (void) ins;
+    cfg_free(config);
+    return 0;
+}
+int literal_data(void) {
+    struct cfg *config = cfg_new();
+    if (!config) return -1;
+    struct ins *ins = ins_new(config, \"out\", \"static\");
+    (void) ins;
+    cfg_free(config);
+    return 0;
+}
+int data_outlives_owner(void) {
+    struct cfg *config;
+    void *data;
+    config = cfg_new();
+    if (!config) return -1;
+    data = buf_new();
+    if (!data) { cfg_free(config); return -1; }
+    struct ins *ins = ins_new(config, \"out\", data);
+    (void) ins;
+    cfg_free(config);
+    buf_free(data);
+    return 0;
+}
+int data_released_while_registered(void) {
+    struct cfg *config;
+    void *data;
+    config = cfg_new();
+    if (!config) return -1;
+    data = buf_new();
+    if (!data) { cfg_free(config); return -1; }
+    struct ins *ins = ins_new(config, \"out\", data);
+    (void) ins;
+    buf_free(data);
+    cfg_free(config);
+    return 0;
+}
+int released_on_the_failure_arm_only(void) {
+    struct cfg *config;
+    void *data;
+    config = cfg_new();
+    if (!config) return -1;
+    data = buf_new();
+    if (!data) { cfg_free(config); return -1; }
+    struct ins *ins = ins_new(config, \"out\", data);
+    if (!ins) {
+        buf_free(data);
+        cfg_free(config);
+        return -1;
+    }
+    cfg_free(config);
+    buf_free(data);
+    return 0;
+}
+int caller_supplied_owner(struct cfg *config, void *data) {
+    return ins_new(config, \"out\", data) != NULL;
+}
+int owner_kept_past_exit(void *data_unused) {
+    struct cfg *config;
+    void *data;
+    (void) data_unused;
+    config = cfg_new();
+    if (!config) return -1;
+    data = buf_new();
+    if (!data) { cfg_free(config); return -1; }
+    struct ins *ins = ins_new(config, \"out\", data);
+    (void) ins;
+    buf_free(data);
+    return 0;
+}
+";
+
+fn has(rows: &BTreeMap<String, (AnalysisStatus, Vec<String>)>, name: &str, text: &str) -> bool {
+    rows[name]
+        .1
+        .iter()
+        .any(|description| description.contains(text))
+}
+
+#[test]
+fn a_registration_discharges_its_owner_slots_and_null_or_static_data() {
+    if !clang_available() {
+        return;
+    }
+    let rows = registration_rows(REGISTRATION_CALLERS);
+    // The owner kept by its own instance and processor discharges; NULL and
+    // a string literal retain nothing.
+    for name in ["owner_slots_and_null_data", "literal_data"] {
+        assert_eq!(
+            rows[name].0,
+            AnalysisStatus::Safe,
+            "{name}: {:?}",
+            rows[name]
+        );
+    }
+    // Releasing the owner first ends the registration.
+    assert_eq!(
+        rows["data_outlives_owner"].0,
+        AnalysisStatus::Safe,
+        "{:?}",
+        rows["data_outlives_owner"]
+    );
+}
+
+#[test]
+fn releasing_kept_data_while_registered_refuses_with_the_registration_trace() {
+    if !clang_available() {
+        return;
+    }
+    let rows = registration_rows(REGISTRATION_CALLERS);
+    let name = "data_released_while_registered";
+    assert_ne!(rows[name].0, AnalysisStatus::Safe, "{:?}", rows[name]);
+    assert_ne!(rows[name].0, AnalysisStatus::Unsafe, "{:?}", rows[name]);
+    assert!(
+        has(&rows, name, "retention-released-while-held"),
+        "{:?}",
+        rows[name]
+    );
+    // Registration on one arm only: the retention is recorded at the call,
+    // on both outcomes, so a release on the NULL arm still refuses.
+    let arm = "released_on_the_failure_arm_only";
+    assert_ne!(rows[arm].0, AnalysisStatus::Safe, "{:?}", rows[arm]);
+    assert!(
+        has(&rows, arm, "retention-released-while-held"),
+        "{:?}",
+        rows[arm]
+    );
+    // An owner the body does not track, and an owner still holding at exit.
+    let caller = "caller_supplied_owner";
+    assert!(
+        has(&rows, caller, "retention-undecided"),
+        "{:?}",
+        rows[caller]
+    );
+    assert!(
+        has(&rows, caller, "registration via InstanceRegistry")
+            && has(&rows, caller, "config->outputs")
+            && has(&rows, caller, "->data"),
+        "{:?}",
+        rows[caller]
+    );
+    assert_ne!(rows["owner_kept_past_exit"].0, AnalysisStatus::Safe);
+}

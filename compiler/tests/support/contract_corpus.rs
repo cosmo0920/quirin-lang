@@ -122,7 +122,7 @@ pub fn owning_crate(load_path: &LoadPathManifest, logical: &str, path: &Path) ->
 #[allow(dead_code)]
 pub fn text(logical: &str, path: &Path) -> String {
     let written = fs::read_to_string(path).unwrap();
-    if !qcore_frontend::contract_inclusion::contains_contract_inclusion_syntax(&written) {
+    if !qcore_contract::contract_inclusion::uses_contract_inclusion(&written) {
         return written;
     }
     let load_path = load_path().expect("a module uses inclusion but the corpus names no load path");
