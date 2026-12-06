@@ -956,6 +956,10 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
+| [missing-contracts-librdkafka-projections](missing-contracts-librdkafka-projections/README.md) | R130-RDKAFKA: librdkafka projections |
+
+| [missing-contracts-queue-refill-r130](missing-contracts-queue-refill-r130/README.md) | R130-REFILL: refill the missing-contracts queue |
+
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
@@ -1199,7 +1203,17 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
 
+| [r130-cfl-arena-custody](r130-cfl-arena-custody/README.md) | R130-CFL-ARENA-EXT |
+
+| [r130-cio-models](r130-cio-models/README.md) | R130-CIO-MODELS |
+
+| [r130-const-refines-mut](r130-const-refines-mut/README.md) | R130-CONST-REFINES-MUT (held: probe, base parity and design only) |
+
+| [r130-flb-new-pending](r130-flb-new-pending/README.md) | R130-FLB-NEW-PENDING: flb_output_new and flb_filter_new review-pending (stopped on parity) |
+
 | [r130-instance-registration-trait](r130-instance-registration-trait/README.md) | R130-INSTANCE-TRAIT: custody traits, and `flb_output_new` / `flb_filter_new` through `InstanceRegistry` |
+
+| [r130-integration](r130-integration/README.md) | R130-INTEGRATION: integration decisions for batch r130 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
