@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit AWS client generator, credential-provider lock helpers, endpoint
+// protocol stripping, error-reporter switch, compression helpers, whole-file
+// read and XML error code (all defined under `src/aws/`) — resource-projection
+// vocabulary version 1 (`resource_view`). Queue row #50, card R131-50.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e. Every
+// function has external linkage: a plain definition in `src/aws/` and a
+// prototype in `include/fluent-bit/` (`flb_aws_util.h:144`, `:147`, `:155`,
+// `:198`; `flb_aws_credentials.h:350`, `:352`; `aws/flb_aws_compress.h:35`,
+// `:44`; `aws/flb_aws_error_reporter.h:81`). ABI: struct pointers, `char *`,
+// `void *` and `size_t *` are `ptr<mut, u8>`, `const char *` is
+// `ptr<const, u8>`, `char **` and `void **` are `ptr<mut, ptr<mut, u8>>`,
+// `size_t` is `usize`, `int` is `i32`. The two `()` prototypes take no
+// parameters.
+//
+// - `flb_aws_client_generator` (`src/aws/flb_aws_util.c:318-321`): returns
+//   `&default_generator`, the address of a file-static object
+//   (`:314-316`); no allocation, no thread-local read, nothing for the caller
+//   to release: `resource_return_none()` (the `getenv` precedent,
+//   `libc/stdlib.qv`).
+// - `try_lock_provider` (`src/aws/flb_aws_credentials.c:859-867`):
+//   `pthread_mutex_trylock(&provider->lock)` and returns `FLB_TRUE` /
+//   `FLB_FALSE` by its result; `unlock_provider` (`:869-872`):
+//   `pthread_mutex_unlock(&provider->lock)`. Neither allocates, frees or
+//   stores: `provider` is borrowed, as in `libc/pthread_mutex.qv`.
+// - `removeProtocol` (`src/aws/flb_aws_util.c:195-200`): returns `endpoint`,
+//   advanced by `strlen(protocol)` when `endpoint` starts with `protocol`: a
+//   pointer inside `endpoint`'s object (offset 0 or the prefix length),
+//   owning nothing: `resource_return_interior(endpoint, nullable)`.
+//   `protocol` is only read (`strncmp`, `strlen`).
+// - `is_error_reporting_enabled` (`src/aws/flb_aws_error_reporter.c:305-308`):
+//   `getenv(STATUS_MESSAGE_FILE_PATH_ENV) != NULL`
+//   (`include/fluent-bit/aws/flb_aws_error_reporter.h:30`); an `int`.
+// - `flb_aws_compression_get_type` (`src/aws/flb_aws_compress.c:79-96`):
+//   walks the file-static `compression_options` table (`:59-77`) comparing
+//   `compression_keyword` with `strcmp`; returns the matching type or logs
+//   the keyword (`flb_error`, `:94`) and returns -1. Borrows the keyword.
+// - `flb_aws_compression_compress` (`src/aws/flb_aws_compress.c:98-115`):
+//   finds `compression_type` in the same `static const` table and returns
+//   `o->compress(in_data, in_len, out_data, out_len)` (`:107`), else logs and
+//   returns -1 without touching `*out_data` (`:112-114`). The indirect call
+//   has exactly three targets, the table's entries (`:64`, `:69`, `:74`):
+//   - `flb_gzip_compress` (`src/flb_gzip.c:160-255`): `flb_malloc` of
+//     `out_buf` (`:178`); returns -1 on allocation failure (`:183`), on a
+//     deflate error (`:226`) and on a failed `deflateEnd` (`:231-232`),
+//     never writing `*out_data`; on success `*out_data = out_buf` (`:252`),
+//     `return 0` (`:254`).
+//   - `flb_zstd_compress` (`src/flb_zstd.c:37-61`): `flb_malloc` (`:44`);
+//     -1 on allocation failure (`:47`) or compression error after
+//     `flb_free` (`:53-54`); on success `*out_data = buf` (`:57`),
+//     `return 0` (`:60`).
+//   - `flb_snappy_compress_wrapper` (`src/aws/flb_aws_compress.c:32-46`)
+//     maps every negative result of `flb_snappy_compress`
+//     (`src/flb_snappy.c:33-73`: -1/-2/-3 on failure without writing
+//     `*out_data`, `:48`, `:56`, `:64`; `*out_data = tmp_data` from
+//     `flb_malloc` (`:43`, `:69`) and `return 0` (`:72`) on success) to -1
+//     and returns 0 otherwise.
+//   So a `0` return writes a fresh, non-NULL `flb_malloc` block through
+//   `out_data`, released by `flb_free` (`resource_memory.qv`); every other
+//   return is -1 and leaves `*out_data` unwritten. `in_data` is only read
+//   and not retained; `out_len` is written as data.
+// - `flb_read_file` (`src/aws/flb_aws_util.c:149-192`): every failure
+//   (`open`, `fstat`, `flb_calloc`, `read`) returns -1 without writing
+//   `*out_buf` (`:159`, `:166`, `:173`, `:181`; the `read` failure frees the
+//   buffer first, `:179`); success writes the non-NULL `flb_calloc` buffer
+//   (`:169`) to `*out_buf` and the size to `*out_size` (`:188-189`) and
+//   returns 0 (`:191`). The descriptor is closed on every path after `open`
+//   succeeds. The buffer is released by `flb_free` (`resource_memory.qv`);
+//   `path` is only read.
+// - `flb_aws_xml_error` (`src/aws/flb_aws_util.c:629-632`): returns
+//   `flb_aws_xml_get_val(response, response_len, "<Code>", "</Code>")`
+//   (`:639-671`): `NULL` when `response_len` is 0 or either tag is missing,
+//   or when `flb_sds_create_len` fails; otherwise that fresh copy (`:664`),
+//   unstored. An owned `flb_sds_t` released by `flb_sds_destroy`
+//   (`resource_memory.qv`), or `NULL`; `response` is only read.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - Mutual exclusion, lock ownership, deadlock or trylock success for
+//   `try_lock_provider` / `unlock_provider`: these are custody statements
+//   only. The thread-synchronization census (rule 10q) reads bodies and its
+//   own program table, not these declarations; `pthread_mutex_trylock`
+//   itself stays undeclared in `libc/pthread_sync.qv`.
+// - That the generator object may be written or freed by a caller (it may
+//   not), or anything about `generator->create`.
+// - That `removeProtocol`'s result differs from `endpoint`; passing it to a
+//   release is not a release of `endpoint`.
+// - The counted-user / log-callback reach of the `flb_error` calls on the
+//   failure arms (W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT), as the other
+//   `missing-contracts-queue.md` modules record.
+// - That the compressors release their internal scratch state on every
+//   failure arm: `flb_gzip_compress` returns at `src/flb_gzip.c:226`
+//   without freeing `out_buf`, and `flb_snappy_compress` returns at
+//   `src/flb_snappy.c:64` without `snappy_free_env`. Neither reaches the
+//   caller's custody (the caller receives nothing on -1); recorded for the
+//   callees' own analysis, not as a validated upstream defect.
+// - The compressed bytes, `*out_len`, `*out_size`, the file's content, the
+//   returned type values, `errno`.
+// - Nullability of any argument.
+
+extern fn flb_aws_client_generator() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn try_lock_provider(provider: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(provider);
+    ensures normal resource_return_none();
+};
+
+extern fn unlock_provider(provider: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(provider);
+    ensures normal resource_return_none();
+};
+
+extern fn removeProtocol(endpoint: ptr<mut, u8>,
+                         protocol: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(endpoint);
+    ensures normal resource_borrowed(protocol);
+    ensures normal resource_return_interior(endpoint, nullable);
+};
+
+extern fn is_error_reporting_enabled() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_compression_get_type(compression_keyword: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(compression_keyword);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_compression_compress(compression_type: i32,
+                                       in_data: ptr<mut, u8>,
+                                       in_len: usize,
+                                       out_data: ptr<mut, ptr<mut, u8>>,
+                                       out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(compression_type);
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_read_file(path: ptr<const, u8>,
+                        out_buf: ptr<mut, ptr<mut, u8>>,
+                        out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_aws_xml_error(response: ptr<mut, u8>,
+                            response_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_return_owned(nullable);
+};

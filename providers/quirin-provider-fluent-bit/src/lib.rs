@@ -40,6 +40,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/aws/aws_client_sigv4.qv"),
     ),
     (
+        "fluent_bit/aws/aws_generator_locks_compress.qv",
+        include_str!("../contracts/fluent_bit/aws/aws_generator_locks_compress.qv"),
+    ),
+    (
         "fluent_bit/busy_state.qv",
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),

@@ -118,6 +118,115 @@
       "premises": {},
       "sha256": "57297815b7c97275c028ef4330c5e118a926c1306dd02f608c1c97b23fdab064"
     },
+    "fluent_bit/aws/aws_generator_locks_compress.qv": {
+      "clause_count": 35,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "flb_aws_client_generator",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "try_lock_provider",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "unlock_provider",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "removeProtocol",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "is_error_reporting_enabled",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_aws_compression_get_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_aws_compression_compress",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_read_file",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_aws_xml_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a798b6734e8ad2a7776379f610d9ec8dadca330e0b89700f9e042181f8133bae"
+    },
     "fluent_bit/busy_state.qv": {
       "clause_count": 7,
       "declaration_count": 1,
@@ -6697,6 +6806,7 @@
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
     "fluent_bit/aws/aws_client_sigv4.qv",
+    "fluent_bit/aws/aws_generator_locks_compress.qv",
     "fluent_bit/cf_env_kv_parser.qv",
     "fluent_bit/cf_ra_cond_ext.qv",
     "fluent_bit/config_format/cf_ra_cond_ext.qv",
