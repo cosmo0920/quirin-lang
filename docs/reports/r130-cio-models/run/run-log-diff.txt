@@ -1,0 +1,22 @@
+1,2c1,2
+< gate_slot: queue position 1 (ticket 956; 0 ahead, 0 behind)
+< gate_slot: audit slot 1, budget 7168 MiB, admitted at 7168 MiB; stall timeout 2h, deadline none
+---
+> gate_slot: queue position 1 (ticket 959; 0 ahead, 0 behind)
+> gate_slot: audit slot 0, budget 7168 MiB, admitted at 7168 MiB; stall timeout 2h, deadline none
+34c34
+< preparation: 4 unit(s), 12 Clang invocation(s); -E -P 130377 us / syntax 231211 us / line markers 124848 us
+---
+> preparation: 4 unit(s), 12 Clang invocation(s); -E -P 132678 us / syntax 200889 us / line markers 127295 us
+36c36
+< contract revision: 1062 pinned (1045 in force, 17 not in force), 0 flexible checked, 0 flexible trusted, 178 libc under the standing assumption; 0 function(s) and 0 call site(s) held Pending (contract-pin-mismatch); 1 tracking the tip of an unreleased branch (0 in force, 1 not in force)
+---
+> contract revision: 1063 pinned (1046 in force, 17 not in force), 0 flexible checked, 0 flexible trusted, 178 libc under the standing assumption; 0 function(s) and 0 call site(s) held Pending (contract-pin-mismatch); 1 tracking the tip of an unreleased branch (0 in force, 1 not in force)
+38c38
+< contract dependencies: 67 Safe row(s): 8 on no declaration, 9 only on validated declarations, 10 on a partly validated declaration, 40 on a declared assumption, 0 consulting a held or withdrawn declaration, 0 only on a null premise (9 carrying one); 118 declaration(s) consulted (20 validated, 8 partly validated)
+---
+> contract dependencies: 67 Safe row(s): 8 on no declaration, 9 only on validated declarations, 10 on a partly validated declaration, 40 on a declared assumption, 0 consulting a held or withdrawn declaration, 0 only on a null premise (9 carrying one); 119 declaration(s) consulted (20 validated, 8 partly validated)
+40c40
+< gate_slot: exit 0; receipt /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a45b2dbaef0416398/private/gate-slot/20261206T030111Z-3986894-audit.json
+---
+> gate_slot: exit 0; receipt /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a45b2dbaef0416398/private/gate-slot/20261206T035425Z-4027077-audit.json
