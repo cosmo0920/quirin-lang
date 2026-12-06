@@ -956,7 +956,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
-| [missing-contracts-queue-refill-r130](missing-contracts-queue-refill-r130/README.md) | R130-REFILL: refill the missing-contracts queue |
+| [missing-contracts-librdkafka-projections](missing-contracts-librdkafka-projections/README.md) | R130-RDKAFKA: librdkafka projections |
 
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
