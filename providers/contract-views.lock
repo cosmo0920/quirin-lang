@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 59,
-  "relation_count": 63,
+  "multi_module_functions": 63,
+  "relation_count": 67,
   "relation_kinds": {
-    "lifecycle_profiles": 25,
-    "null_deref_beside": 21,
+    "lifecycle_profiles": 28,
+    "null_deref_beside": 22,
     "projection": 11,
     "renamed_equivalent": 1,
     "source_shape": 5
@@ -37,6 +37,18 @@
     "cfl_arena_destroy": [
       "cfl/lifetime/arena_lifetime.qv",
       "cfl/resource_arena.qv"
+    ],
+    "cfl_atomic_compare_exchange": [
+      "cfl/atomic.qv",
+      "cfl/overlap_projections.qv"
+    ],
+    "cfl_atomic_load": [
+      "cfl/atomic.qv",
+      "cfl/overlap_projections.qv"
+    ],
+    "cfl_atomic_store": [
+      "cfl/atomic.qv",
+      "cfl/overlap_projections.qv"
     ],
     "cfl_list_add": [
       "cfl/intrusive_list.qv",
@@ -180,6 +192,10 @@
       "fluent_bit/null_deref.qv",
       "fluent_bit/retry_lifecycle.qv"
     ],
+    "flb_output_net_default": [
+      "fluent_bit/null_deref.qv",
+      "fluent_bit/overlap_projections.qv"
+    ],
     "flb_output_set_property": [
       "fluent_bit/cf_env_kv_parser.qv",
       "fluent_bit/null_deref.qv"
@@ -298,6 +314,27 @@
       "view": "cfl/resource_arena.qv",
       "relation": "projection",
       "source": "registry"
+    },
+    {
+      "function": "cfl_atomic_compare_exchange",
+      "detailed": "cfl/atomic.qv",
+      "view": "cfl/overlap_projections.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cfl_atomic_load",
+      "detailed": "cfl/atomic.qv",
+      "view": "cfl/overlap_projections.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
+    },
+    {
+      "function": "cfl_atomic_store",
+      "detailed": "cfl/atomic.qv",
+      "view": "cfl/overlap_projections.qv",
+      "relation": "lifecycle_profiles",
+      "source": "declared"
     },
     {
       "function": "cfl_list_add",
@@ -571,6 +608,13 @@
       "view": "fluent_bit/retry_lifecycle.qv",
       "relation": "null_deref_beside",
       "source": "registry"
+    },
+    {
+      "function": "flb_output_net_default",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/overlap_projections.qv",
+      "relation": "null_deref_beside",
+      "source": "declared"
     },
     {
       "function": "flb_output_set_property",

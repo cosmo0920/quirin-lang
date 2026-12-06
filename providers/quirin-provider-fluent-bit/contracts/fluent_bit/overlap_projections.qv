@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit functions that already carry a non-`resource_view` model,
+// projected to resource-projection vocabulary version 1 (`resource_view`;
+// queue row #46). Each declaration names its existing model with
+// `quant #view_of`, checked by `contract_views` and recorded in
+// `providers/contract-views.lock`.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e (the
+// function below is defined directly in `src/`):
+// - `flb_output_net_default` (`src/flb_output.c:1828-1838`): when
+//   `ins->host.name` is NULL, stores `flb_sds_create(host)` there (`:1832-1834`;
+//   `flb_sds_create`, `src/flb_sds.c:78-90`, copies `host` into a fresh SDS
+//   through `flb_sds_create_len`, `:58-76`, and keeps no pointer to it);
+//   when `ins->host.port` is 0, stores the scalar `port` (`:1835-1837`). The
+//   member SDS is owned by `ins` and released by
+//   `flb_output_instance_destroy` (`src/flb_output.c:985`), as with the
+//   member writes of `flb_output_set_property` (`cf_env_kv_parser.qv`). It
+//   frees nothing, stores neither `host` nor `ins`, and calls no callback.
+//   Borrows every argument; returns nothing. Existing model:
+//   `fluent_bit/null_deref.qv` (`quant null-deref #ins`).
+//
+// NOT CLAIMED: that `ins` is non-NULL (the null-deref model states that
+// check); that `ins->host.name` is set after the call (`flb_sds_create` may
+// fail and leave it NULL); the member state of `ins->host.name`.
+//
+// Omitted fail-closed (reasons in
+// docs/reports/missing-contracts-46-overlap-projections/README.md):
+// - `flb_input_instance_exit` (`src/flb_input.c:2200-2217`): runs the plugin's
+//   `cb_exit` on `ins->context` (`:2213-2216`) or signals the input thread
+//   (`:2206-2209`): callbacks with unproven effects.
+// - `flb_input_pause` (`src/flb_input.c:3158-3186`): reaches the plugin's
+//   pause callback through `flb_input_plugin_pause` (`:3179`) or signals the
+//   input thread (`:3168`, `:3175`): callbacks with unproven effects.
+// - `flb_output_new` (`src/flb_output.c:1221-1496`): retains `config`
+//   (`instance->config`, `:1313`) and `data` (`instance->data`, `:1365`) and
+//   links the instance into `config->outputs` (`:1485`): retained pointers
+//   (rule 10j), and its failure arms after `flb_net_host_set` and the
+//   singleplex queue release different member sets.
+// - `flb_filter_new` (`src/flb_filter.c:447-530`): retains `config` (`:496`)
+//   and `data` (`:519`) and links the instance into `config->filters`
+//   (`:528`): retained pointers (rule 10j).
+
+extern fn flb_output_net_default(host: ptr<const, u8>, port: i32, ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of fluent_bit/null_deref.qv;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,14 @@
+plugins/in_storage_backlog/sb.c 0
+src/flb_input_chunk.c 2
+2997:        flb_input_pause(i);
+3032:        flb_input_pause(i);
+src/flb_storage.c 0
+src/flb_task.c 0
+src/flb_engine.c 0
+src/flb_engine_dispatch.c 0
+src/flb_scheduler.c 2
+764:    cfl_list_init(&sched->timer_coro_list);
+765:    cfl_list_init(&sched->timer_coro_list_drop);
+src/flb_output.c 2
+1221:struct flb_output_instance *flb_output_new(struct flb_config *config,
+1828:void flb_output_net_default(const char *host, const int port,

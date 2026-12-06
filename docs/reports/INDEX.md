@@ -950,6 +950,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-43-cfl-constructors](missing-contracts-43-cfl-constructors/README.md) | MISSING-CONTRACTS-43-CFL-CONSTRUCTORS |
 
+| [missing-contracts-46-overlap-projections](missing-contracts-46-overlap-projections/README.md) | MISSING-CONTRACTS-46-OVERLAP-PROJECTIONS |
+
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
