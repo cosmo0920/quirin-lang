@@ -46,7 +46,14 @@ const INVENTORY_LOCK: &str = "contract-inventory.lock";
 // `resource_table` and each file's `other_declarations`, from which the
 // aggregate counts are derived (`tests/support/contract_locks.rs`).
 const INVENTORY_SCHEMA: u64 = 2;
-const RESOURCE_TABLES: [&str; 4] = ["functions", "pending_review", "relational", "retaining"];
+const RESOURCE_TABLES: [&str; 5] = [
+    "functions",
+    "pending_review",
+    "relational",
+    "retaining",
+    // Card R130-CFL-ARENA-EXT (C04.3.7).
+    "owned_unless",
+];
 const BINDING_MARKER: &str = "// qcore-premise-binding-manifest-v1 ";
 
 /// Every load-path crate's inventory lock, parsed: crate to document, and
@@ -162,6 +169,7 @@ fn tree_record(logical: &str, path: &Path) -> Value {
             contracts.pending_review().contains_key(name),
             contracts.relational().contains_key(name),
             contracts.retaining().contains_key(name),
+            contracts.owned_unless_declarations().contains_key(name),
         ];
         let tables = RESOURCE_TABLES
             .iter()

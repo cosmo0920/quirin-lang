@@ -973,6 +973,7 @@ mod tests {
                 overwritten_paths: Vec::new(),
                 descriptor_cells: Default::default(),
                 lifetime: None,
+                registration: None,
             },
         );
         let clauses = declaration_clauses(&environment, "keep");

@@ -125,3 +125,94 @@ fn an_environment_without_inclusion_derives_the_identity_it_always_did() {
     assert_eq!(written.functions(), inherited.functions());
     assert_ne!(identity(&written), identity(&inherited));
 }
+
+/// Card R130-INSTANCE-TRAIT (contract specification C04.23, rule 112): an
+/// impl that leaves out a required item invalidates the contract, and the
+/// audit fails: `quirin-audit pin --check` over a load path whose crate holds
+/// that module exits non-zero naming `QT009`; the complete impl loads.
+#[test]
+fn a_missing_required_trait_item_fails_the_audit() {
+    use std::process::Command;
+    let module = |items: &str| {
+        format!(
+            "module contract;\n\
+             trait Registry: resource_registration {{\n    \
+             owner: formal = config;\n    owner_slot: field = config;\n    \
+             retained: formal = data;\n    retained_slot: field = data;\n    \
+             list: field;\n    owner_keeper: field = none;\n    teardown: function;\n}};\n\
+             impl Registry for ins_new {{ {items} }};\n\
+             extern fn ins_new(config: ptr<mut, u8>, data: ptr<mut, u8>) -> ptr<mut, u8>\n\
+             contract {{\n    requires resource_contract_v1;\n    quant #via Registry;\n}};\n"
+        )
+    };
+    let root = std::env::temp_dir().join(format!("qcore-trait-audit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::create_dir_all(root.join("traitfix/contracts/traitfix")).unwrap();
+    std::fs::write(root.join("src/unit.c"), "int unit(void) { return 0; }\n").unwrap();
+    std::fs::write(
+        root.join("load-path.json"),
+        serde_json::json!({
+            "schema_version": 1,
+            "crates": [{
+                "name": "quirin-provider-traitfix", "namespace": "traitfix",
+                "version": "0.1.0", "contracts": "traitfix/contracts",
+                "dependencies": [], "modules": ["traitfix/registry.qv"], "published": {},
+                "resource_view": ["traitfix/registry.qv"], "bounds_view": [], "outer_view": [],
+            }],
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let audit = || {
+        Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+            .current_dir(&root)
+            .args([
+                "pin",
+                "--source-root",
+                "src",
+                "--load-path",
+                "load-path.json",
+                "--crate",
+                "quirin-provider-traitfix",
+                "--check",
+            ])
+            .output()
+            .unwrap()
+    };
+    let write = |text: String| {
+        std::fs::write(root.join("traitfix/contracts/traitfix/registry.qv"), text).unwrap()
+    };
+    // `teardown` has no default and the impl leaves it out.
+    write(module("list = outputs;"));
+    let refused = audit();
+    let stderr = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(!refused.status.success(), "stderr: {stderr}");
+    assert!(
+        stderr.contains("QT009") && stderr.contains("teardown") && stderr.contains("ins_new"),
+        "stderr: {stderr}"
+    );
+    // Overriding a sealed default fails the audit the same way.
+    write(module(
+        "list = outputs; teardown = ins_exit; owner_slot = cfg;",
+    ));
+    let sealed = audit();
+    assert!(!sealed.status.success());
+    assert!(String::from_utf8_lossy(&sealed.stderr).contains("QT008"));
+    // `#sealed` with nothing an `#overwritable` opened fails it too.
+    write(module(
+        "list = outputs; quant #sealed; teardown = ins_exit;",
+    ));
+    let closes_nothing = audit();
+    assert!(!closes_nothing.status.success());
+    assert!(String::from_utf8_lossy(&closes_nothing.stderr).contains("QT014"));
+    // Supplied, the contract loads: no trait refusal.
+    write(module("list = outputs; teardown = ins_exit;"));
+    let loaded = audit();
+    assert!(
+        !String::from_utf8_lossy(&loaded.stderr).contains("QT0"),
+        "stderr: {}",
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

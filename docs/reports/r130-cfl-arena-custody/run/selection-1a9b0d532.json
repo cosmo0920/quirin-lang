@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "r130-cfl-arena-custody-1a9b0d532",
+  "description": "Card R130-CFL-ARENA-EXT: the units that call an arena-taking CFL constructor at 1a9b0d532 (the pin revision), measured once on the base binary and once on the card's binary. Supplementary to the 046accf6 selection.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fb-arena-callers",
+      "files": [
+        "src/flb_mp.c",
+        "src/opentelemetry/flb_opentelemetry_logs_proto.c",
+        "src/opentelemetry/flb_opentelemetry_logs_json.c",
+        "plugins/processor_fts/fts_values.c",
+        "plugins/processor_content_modifier/cm_logs.c"
+      ]
+    },
+    {
+      "library": "cfl",
+      "label": "cfl-arena-callers",
+      "files": [
+        "lib/cfl/src/cfl_kvlist.c",
+        "lib/cfl/src/cfl_array.c",
+        "lib/cfl/src/cfl_variant.c"
+      ]
+    }
+  ]
+}

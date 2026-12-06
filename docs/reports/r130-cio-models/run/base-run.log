@@ -1,0 +1,40 @@
+gate_slot: queue position 1 (ticket 956; 0 ahead, 0 behind)
+gate_slot: audit slot 1, budget 7168 MiB, admitted at 7168 MiB; stall timeout 2h, deadline none
+r130-cio-models-parity 046accf6aded7906f66a1baf0202da349e521736 (current checkout)
+Historical source/native/provider evidence: Unknown; use quirin-audit pinned for historical replay
+member facts pre-pass: 4 unit(s), 4 read, 0 unread
+cio-models-fb: 2 selected compilation configuration(s)
+  cio-models-fb/src/flb_input_chunk.c: Unknown (64/66): resource projection unresolved: 251 unsupported operation(s), 137 unresolved alias(es), 0 custody summary conflict(s)
+    resource diagnostics: unknown_alias=137, unsupported=251
+    append_to_ring_buffer: src/flb_input_chunk.c:3632: unsupported: unmodeled call, aggregate or indirect access in branch condition
+    append_to_ring_buffer: src/flb_input_chunk.c:3641: unsupported: indirect memory access is outside the resource projection
+    append_to_ring_buffer: src/flb_input_chunk.c:3642: unknown_alias: unresolved resource identity `cr`
+    385 more diagnostic(s); full inventory in optional resource report
+  cio-models-fb/src/flb_input_chunk.c: Unknown (64/66): resource projection unresolved: 251 unsupported operation(s), 137 unresolved alias(es), 0 custody summary conflict(s)
+    resource diagnostics: unknown_alias=137, unsupported=251
+    append_to_ring_buffer: src/flb_input_chunk.c:3632: unsupported: unmodeled call, aggregate or indirect access in branch condition
+    append_to_ring_buffer: src/flb_input_chunk.c:3641: unsupported: indirect memory access is outside the resource projection
+    append_to_ring_buffer: src/flb_input_chunk.c:3642: unknown_alias: unresolved resource identity `cr`
+    385 more diagnostic(s); full inventory in optional resource report
+cio-models-chunkio: 2 selected compilation configuration(s)
+  cio-models-chunkio/lib/chunkio/src/cio_chunk.c: Unknown (30/30): resource projection unresolved: 26 unsupported operation(s), 11 unresolved alias(es), 0 custody summary conflict(s)
+    resource diagnostics: unknown_alias=11, unsupported=26
+    chunk_state_sync: lib/chunkio/src/cio_chunk.c:546: unsupported: unlink by `mk_list_del` of `ch`, which this function has not published
+    chunk_state_sync: lib/chunkio/src/cio_chunk.c:549: unknown_alias: unresolved resource identity `ch`
+    chunk_state_sync: lib/chunkio/src/cio_chunk.c:552: unknown_alias: unresolved resource identity `ch`
+    34 more diagnostic(s); full inventory in optional resource report
+  cio-models-chunkio/lib/chunkio/src/cio_scan.c: Unknown (3/3): resource projection unresolved: 16 unsupported operation(s), 2 unresolved alias(es), 0 custody summary conflict(s)
+    resource diagnostics: unknown_alias=2, unsupported=16
+    cio_scan_dump: lib/chunkio/src/cio_scan.c:176: unsupported: indirect memory access is outside the resource projection
+    cio_scan_dump: lib/chunkio/src/cio_scan.c:181: unsupported: indirect memory access is outside the resource projection
+    cio_scan_dump: lib/chunkio/src/cio_scan.c:185: unsupported: call to uncontracted function `cio_memfs_scan_dump`
+    15 more diagnostic(s); full inventory in optional resource report
+callback members: 0 demoted
+current revision: 3 source file(s), 4 configuration(s): 0 Safe / 0 Pending / 0 provisional Unsafe / 4 Unknown / 0 data-only / 0 gateway failures
+preparation: 4 unit(s), 12 Clang invocation(s); -E -P 130377 us / syntax 231211 us / line markers 124848 us
+pending human review: 11 declaration(s), 14 marker(s); 0 function(s) and 0 call site(s) held Pending (awaiting-human-review); 5 marker(s) must be rewritten before acceptance
+contract revision: 1062 pinned (1045 in force, 17 not in force), 0 flexible checked, 0 flexible trusted, 178 libc under the standing assumption; 0 function(s) and 0 call site(s) held Pending (contract-pin-mismatch); 1 tracking the tip of an unreleased branch (0 in force, 1 not in force)
+contract revision notice [warning]: the contract for `mk_vhost_set` targets a future, unreleased release (a release candidate), not a released version: it tracks the tip of `refs/heads/cosmo0920-missing-va_end-on-null` in repository `monkey` (https://github.com/cosmo0920/monkey) (release: Monkey release after the va_end fix (release candidate)), unresolved; NOT in force for the audited source: the tip cannot be resolved (repository-missing): repository `monkey` is not a Git repository at /home/cosmo/Documents/GitHub/monkey (located by the lock)
+contract dependencies: 67 Safe row(s): 8 on no declaration, 9 only on validated declarations, 10 on a partly validated declaration, 40 on a declared assumption, 0 consulting a held or withdrawn declaration, 0 only on a null premise (9 carrying one); 118 declaration(s) consulted (20 validated, 8 partly validated)
+refuted contracts: 0 declaration(s) refuted by their own bodies, 1 phase(s); 0 function(s) and 0 call site(s) held Unknown (contract-refuted-by-body)
+gate_slot: exit 0; receipt /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a45b2dbaef0416398/private/gate-slot/20261206T030111Z-3986894-audit.json

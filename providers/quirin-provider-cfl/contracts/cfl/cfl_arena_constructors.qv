@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CFL arena constructors — resource-projection vocabulary version 1, result
+// mode `resource_return_owned_unless` (contract spec C04.3.7, gateway rule
+// 111). Card R130-CFL-ARENA-EXT (USER DECISION 2026-12-06: "We need to cover
+// the contracts of CFL as much as we can hold the information of their
+// custody. if there's lack of capability to handle them. we can extend the
+// capability of custody.").
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e, the
+// bundled CFL definitions (all in `lib/cfl/src/`, so the module is flat
+// under `cfl/`). Every result is either arm of one split on `arena`:
+//
+// - The variant constructors go through `cfl_variant_create_in`
+//   (`lib/cfl/src/cfl_variant.c:420-435`). With a NULL `arena` it is
+//   `cfl_variant_create` (`:405-418`): one `calloc`ed variant with
+//   `arena = NULL`, NULL on failure. Otherwise it is
+//   `cfl_arena_alloc_variant(arena, ...)` (`:428`), NULL on failure, with
+//   `instance->arena = arena` (`:431`).
+//   * `cfl_variant_create_from_bool_in` (`:497-508`), `_int64_in`
+//     (`:510-521`), `_uint64_in` (`:523-534`), `_double_in` (`:536-547`) and
+//     `_null_in` (`:549-558`) store the scalar (or nothing) in the variant
+//     and return it: no payload is allocated.
+//   * `cfl_variant_create_from_string_s_in` (`:437-473`) returns NULL for a
+//     NULL `value` with a non-zero size (`:444-446`) or a failed variant
+//     (`:448-451`). When `referenced` is non-zero it STORES `value` itself
+//     (`:453-455`), which `cfl_variant_destroy` then never frees (`:624-626`):
+//     a retention of the caller's buffer by the result, which v1 cannot guard
+//     by a non-zero test (C04.14.1 admits no `!=`). So the declaration states
+//     the copying arm only, under `resource_literal_argument(referenced, 0)`
+//     (C04.5): at every other call site the callee stays undeclared. On that
+//     arm a size above `INT_MAX` releases the variant and returns NULL
+//     (`:458-461`); otherwise the bytes are copied by
+//     `cfl_sds_create_len_in(arena, value, size)` (`:462-463`), from the same
+//     arena or the heap, and a failed copy releases the variant and returns
+//     NULL (`:464-467`). `value` is only read.
+//   * `cfl_variant_create_from_bytes_in` (`:484-495`) is
+//     `cfl_variant_create_from_string_s_in(arena, value, length, referenced)`
+//     with the type set to bytes: the same two arms, the same premise.
+// - `cfl_kvlist_create_in` (`lib/cfl/src/cfl_kvlist.c:94-116`): `malloc` with
+//   a NULL `arena` (`:98-99`), `cfl_arena_alloc_object` otherwise (`:101`),
+//   NULL on failure (`:104-107`), then `list->arena = arena` (`:113`).
+// - `cfl_array_create_in` (`lib/cfl/src/cfl_array.c:34-86`): NULL on a slot
+//   count overflow (`:44-46`); the struct is `malloc`ed (`:48-49`) or
+//   `cfl_arena_alloc_object`ed (`:52`), the entry table `calloc`ed (`:63-64`)
+//   or `cfl_arena_calloc_object`ed (`:67`); a failed table frees the heap
+//   struct (`:70-76`) and returns NULL; `array->arena = arena` (`:83`).
+//
+// The two arms, against the already declared destructors (no declaration
+// of them changes):
+// - Heap arm (`arena` NULL): a fresh object the caller owns. `cfl_variant_destroy`
+//   (`cfl_variant.c:615-637`, `cfl/sds_lifetime.qv`) frees a non-referenced
+//   string's sds (`cfl_sds_destroy`, `cfl_sds.c:250-275`, whose heap arm is
+//   `free`) and the variant (`variant_instance_release`, `:26-39`, `free` for
+//   `arena == NULL`); `cfl_kvlist_destroy` (`cfl_kvlist.c:127-160`) frees the
+//   list (`:157-159`); `cfl_array_destroy` (`cfl_array.c:98-120`) frees the
+//   table and the array (`:113-119`). Each is `resource_released(_, nullable)`.
+// - Arena arm (`arena` non-NULL): a fresh block the arena keeps. The same
+//   destructors return it to the arena (`cfl_arena_free_variant`,
+//   `cfl_arena.c:775-779`; an arena sds through `cfl_arena_free_sds`,
+//   `cfl_sds.c:263-274`) or leave it to the arena (a list or array struct,
+//   `cfl_kvlist.c:157`, `cfl_array.c:113-119`); `cfl_arena_destroy`
+//   (`cfl_arena.c:308-317`, `cfl/resource_arena.qv`) frees every chunk.
+//
+// Every declaration: every parameter `resource_borrowed` (no constructor
+// keeps or frees `arena`, and the copying arm only reads `value`), the
+// result `resource_return_owned_unless(arena, nullable)`.
+//
+// ABI: `struct cfl_arena *`, `struct cfl_variant *`, `struct cfl_kvlist *`,
+// `struct cfl_array *` and `char *` are `ptr<mut, u8>`; `size_t` is `usize`;
+// `int` is `i32`; `int64_t` / `uint64_t` are `i64` / `u64`; `double` is
+// `f64`. Prototypes `lib/cfl/include/cfl/cfl_variant.h:94-109`,
+// `cfl_kvlist.h:55`, `cfl_array.h:44`. Parameter names follow the
+// definitions (the header spells `_string_s_in`'s size `value_length`).
+//
+// Omitted fail-closed:
+// - `cfl_variant_create_from_array_in` (`cfl_variant.c:573-592`) and
+//   `cfl_variant_create_from_kvlist_in` (`:594-613`) also hand the caller's
+//   `value` to the result exactly when the result is non-NULL
+//   (`cfl_container_claim_array` / `_kvlist`, `:583`, `:604`); a NULL result
+//   leaves it the caller's. v1 has no disposition keyed on a pointer
+//   result's nullness (C04.13; the non-arena pair is undeclared for the same
+//   reason, follow-up CFL-RESULT-NULLNESS-HANDOFF).
+// - The retaining arm (`referenced` non-zero) of `_string_s_in` and
+//   `_bytes_in`, as above.
+//
+// NOT CLAIMED: which arm a call takes beyond what the gateway reads of the
+// `arena` argument; the arena's own custody; what an arena-kept block's
+// destructor does beyond returning it; the contents of the result; `errno`;
+// the Windows bodies (platform-independent C; every parameter and result is
+// a pointer, an `int`, a fixed-width integer, a `double` or a `size_t`
+// spelled `usize`).
+
+extern fn cfl_variant_create_from_bool_in(arena: ptr<mut, u8>, value: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_variant_create_from_int64_in(arena: ptr<mut, u8>, value: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_variant_create_from_uint64_in(arena: ptr<mut, u8>, value: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_variant_create_from_double_in(arena: ptr<mut, u8>, value: f64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_variant_create_from_null_in(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_variant_create_from_string_s_in(arena: ptr<mut, u8>, value: ptr<mut, u8>, value_size: usize, referenced: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(referenced, 0);
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_borrowed(referenced);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_variant_create_from_bytes_in(arena: ptr<mut, u8>, value: ptr<mut, u8>, length: usize, referenced: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(referenced, 0);
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(referenced);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_kvlist_create_in(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_array_create_in(arena: ptr<mut, u8>, slot_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(slot_count);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};

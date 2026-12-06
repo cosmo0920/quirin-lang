@@ -448,6 +448,10 @@ mod pointer_store_flow;
 // Card OUT-SLOT-CONDITIONAL-DELIVERY (gateway rule 85).
 #[path = "legacy_keep_or_deliver.rs"]
 pub(crate) mod keep_or_deliver;
+// Card R130-CFL-ARENA-EXT (gateway rule 111): a result owned unless its
+// selecting pointer argument is non-NULL.
+#[path = "legacy_owned_unless.rs"]
+pub(crate) mod owned_unless;
 // Card OUT-SLOT-MEMBER-THEN-FRESH (gateway rule 96).
 #[path = "legacy_member_move_out.rs"]
 pub(crate) mod member_move_out;
@@ -1489,6 +1493,13 @@ pub struct LegacyCfg {
         skip_serializing_if = "crate::thread_local_read::ThreadLocalReads::is_empty"
     )]
     pub thread_local_reads: crate::thread_local_read::ThreadLocalReads,
+    /// Card **R130-CFL-ARENA-EXT** (rule 111): the owned-unless callees this
+    /// body's direct calls were lowered under, each with the position of its
+    /// selecting parameter. Empty (and omitted) in every environment
+    /// declaring no `resource_return_owned_unless`. Derived from the
+    /// environment's declarations and this body's lowered calls.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub owned_unless: BTreeMap<String, usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4176,6 +4187,11 @@ fn build_function_cfg_unscoped(
     // keep-or-deliver summary the stream names, read only by its call route.
     let keep_or_deliver_environment = keep_or_deliver::minted_environment(tokens, contracts);
     let contracts = keep_or_deliver_environment.as_ref().unwrap_or(contracts);
+    // Card R130-CFL-ARENA-EXT (rule 111): the heap reading of every
+    // owned-unless declaration the stream names, under its minted name, read
+    // only by its direct-call route.
+    let owned_unless_environment = owned_unless::minted_environment(tokens, contracts);
+    let contracts = owned_unless_environment.as_ref().unwrap_or(contracts);
     let normalized = out_alias::normalize(tokens, function, contracts);
     census_stage("out-alias", tokens, normalized.as_ref());
     let tokens = normalized.as_deref().unwrap_or(tokens);
@@ -4559,6 +4575,9 @@ fn build_function_cfg_unscoped(
     // Card CELL-PROTOCOL-RELEASE-WINDOW-FRAMES (rule 38g): the standing of
     // every declared frame of a callee this body calls.
     cell_frames_route::settle_frames(&mut cfg, contracts);
+    // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
+    // body's calls were lowered under.
+    owned_unless::settle(&mut cfg, contracts);
     // Card W45-CALLEE-SUMMARY-CASCADE (`AGGREGATE-NULL-TEST-AFTER-RELEASE`):
     // a null test of a member place keeps the dereference obligation of
     // every pointer it reads through.
@@ -6415,6 +6434,11 @@ impl Parser<'_> {
         // Card OUT-SLOT-CONDITIONAL-DELIVERY (rule 85), likewise: a direct call
         // to a keep-or-deliver function, branched on its slot actual.
         if let Some(statement) = self.keep_or_deliver_call(tokens, line, &instruction) {
+            return statement;
+        }
+        // Card R130-CFL-ARENA-EXT (rule 111), likewise: a direct call to an
+        // owned-unless function, lowered under its heap reading.
+        if let Some(statement) = self.owned_unless_call(tokens, line, &instruction) {
             return statement;
         }
         Statement::Instruction(instruction, line)

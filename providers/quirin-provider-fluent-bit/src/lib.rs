@@ -156,6 +156,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/input_instance.qv"),
     ),
     (
+        "fluent_bit/instance_registry.qv",
+        include_str!("../contracts/fluent_bit/instance_registry.qv"),
+    ),
+    (
         "fluent_bit/io_hash_metrics_fstore.qv",
         include_str!("../contracts/fluent_bit/io_hash_metrics_fstore.qv"),
     ),

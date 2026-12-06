@@ -810,6 +810,8 @@ fn in_force(environment: &ResourceContracts, name: &str) -> bool {
         || environment.retaining().contains_key(name)
         || environment.guarded_retaining().contains_key(name)
         || environment.lifetime_summary(name).is_some()
+        // Card R130-CFL-ARENA-EXT (§C04.3.7).
+        || environment.owned_unless_declarations().contains_key(name)
 }
 
 /// Whether `environment` holds `name` for a human act.
@@ -872,6 +874,7 @@ fn read(spelling: &str, environment: &ResourceContracts) -> Spelling {
         crate::owned_out_member::MINTED_PREFIX,
         crate::legacy_c::keep_or_deliver::NULL_PREFIX,
         crate::legacy_c::keep_or_deliver::KEPT_PREFIX,
+        crate::legacy_c::owned_unless::MINTED_PREFIX,
     ];
     for prefix in held {
         if let Some(rest) = spelling.strip_prefix(prefix) {
@@ -1089,6 +1092,7 @@ pub(crate) fn withdrawn_between(
         .chain(before.relational().keys())
         .chain(before.retaining().keys())
         .chain(before.guarded_retaining().keys())
+        .chain(before.owned_unless_declarations().keys())
         .filter(|name| !in_force(after, name))
         .cloned()
         .collect::<BTreeSet<_>>();

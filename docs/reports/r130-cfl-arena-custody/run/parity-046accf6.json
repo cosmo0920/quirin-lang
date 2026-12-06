@@ -1,0 +1,54 @@
+{
+ "diagnostic_counts": {
+  "base": {
+   "unknown_alias": 100,
+   "unsupported": 200
+  },
+  "tip": {
+   "unknown_alias": 100,
+   "unsupported": 198
+  }
+ },
+ "functions": [
+  {
+   "base": "Unknown",
+   "function": "cfl_array_create",
+   "tip": "Safe",
+   "unit": "cfl-arena-callers/lib/cfl/src/cfl_array.c"
+  },
+  {
+   "base": "Unknown",
+   "function": "cfl_kvlist_create",
+   "tip": "Safe",
+   "unit": "cfl-arena-callers/lib/cfl/src/cfl_kvlist.c"
+  }
+ ],
+ "totals": {
+  "base": {
+   "Safe": 12,
+   "Unknown": 83
+  },
+  "tip": {
+   "Safe": 14,
+   "Unknown": 81
+  }
+ },
+ "units": {
+  "cfl-arena-callers/lib/cfl/src/cfl_array.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "cfl-arena-callers/lib/cfl/src/cfl_kvlist.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  },
+  "cfl-arena-callers/lib/cfl/src/cfl_variant.c": {
+   "base": "Unknown",
+   "moved": false,
+   "tip": "Unknown"
+  }
+ },
+ "unmatched": []
+}

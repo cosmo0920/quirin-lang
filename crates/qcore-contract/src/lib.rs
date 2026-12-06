@@ -36,11 +36,13 @@ pub mod bounds_hypotheses;
 pub mod bounds_quant;
 pub mod bundle;
 pub mod contract_inclusion;
+// Card R130-INSTANCE-TRAIT: custody traits (§C04.23).
 pub mod contract_lifecycle;
 pub mod contract_loader;
 pub mod contract_observation;
 pub mod contract_revision;
 pub mod contract_supersession;
+pub mod contract_trait;
 pub mod contract_views;
 pub mod deref_parts;
 pub mod descriptor_contract_binding;

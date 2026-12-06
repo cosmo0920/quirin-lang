@@ -34,14 +34,39 @@ module contract;
 //   `size_t` value (`usize`). Borrow `ctx`. Projection of
 //   `chunkio/counters.qv` (`only_selected_field_written`).
 //
-// `cio_chunk_is_locked` is not projected here: its model
-// (`chunkio/lock_state.qv`) types the chunk `borrow<'call, const, Chunk>`,
-// while the C parameter is `struct cio_chunk *` (`cio_chunk.c:512`), so no
-// view can agree with both (see the card report).
-//
 // None of these five functions can reach `cio_options.log_cb` (no
 // `cio_log_*` call in their bodies), so no `resource_callback_member_invoked`
 // clause is owed (r128 lifecycle census).
+//
+// `cio_chunk_is_locked` is not projected here: its model
+// (`chunkio/lock_state.qv`) types the chunk `borrow<'call, const, Chunk>`,
+// while the C parameter is `struct cio_chunk *` (`cio_chunk.c:512`), so no
+// view can agree with both. Card R130-CIO-MODELS withheld the model
+// correction: `const` is also the chunk-source checker's no-write claim, and
+// dropping it moved the verdicts of the tests that load the model (see the
+// card report).
+//
+// Card R130-CIO-MODELS (USER DECISION 2026-12-06), after correcting
+// `chunkio/chunk_destructor.qv` to the C signature, audited against Fluent Bit
+// 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_chunk_delete` (`lib/chunkio/src/cio_chunk.c:141-179`): reads
+//   `st->type`, checks `name` (`strlen`), and on a filesystem stream returns
+//   `cio_file_delete(ctx, st, name)` (`src/cio_file.c:1073-1095`), which
+//   checks the name, composes `root_path/stream/name` into a local `malloc`
+//   (`cio_file_unix.c:355-388`), `unlink`s it
+//   (`cio_file_native_delete_by_path`, `:454-467`) and frees the path on
+//   every path that allocated it. `ctx`, `st` and `name` are read and handed
+//   on, never freed, stored or returned: each borrowed; the `int` result
+//   carries no custody. The argument checks (`cio_chunk.c:146-158`, the
+//   non-filesystem-backend branch `:162-167`) and the name check in
+//   `cio_file_delete` (`cio_file.c:1080`) call `cio_log_error(ctx, ...)`,
+//   i.e. `cio_log_print` (`cio_log.c:28-53`), which calls the member
+//   `cio_options.log_cb` of `ctx`'s embedded options at most once per call
+//   with `(ctx, level, file, line, buf)`: `level`, `file` and `line` are
+//   constants and `buf` is `cio_log_print`'s own buffer, so only `ctx` is a
+//   formal (the `chunkio/logging.qv` clause, applied zero or more times).
+//   `cio_file_native_report_*` print through `cio_errno_print` (stderr), not
+//   the callback. Projection of `chunkio/chunk_destructor.qv`.
 //
 // NOT CLAIMED: pointer nullability (none of the five checks its argument
 // except `cio_memfs_close`'s backend guard; `ch`/`ctx` are dereferenced
@@ -49,7 +74,12 @@ module contract;
 // `cio_memfs_close` until `cio_chunk_close` frees `ch`); the counters'
 // unsigned wrap (the C does not check; `counters.qv` carries the bounds as
 // entry premises); the counter values; thread safety (the counters
-// are unsynchronised read-modify-writes); the Windows bodies.
+// are unsynchronised read-modify-writes); the Windows bodies. For the R130
+// projection: nullability (`cio_chunk_delete` refuses a NULL `st` or `name`
+// but its log path dereferences `ctx`); that any file is deleted or
+// which (`unlink` may fail; a memory stream deletes nothing); what the log
+// callback does (its candidates need their own contracts; a consumer decides
+// the member over the run's closed store set or refuses).
 
 extern fn cio_memfs_close(ch: ptr<mut, u8>) -> unit
 contract {
@@ -88,5 +118,17 @@ contract {
     requires resource_contract_v1;
     quant #view_of chunkio/counters.qv;
     ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+
+extern fn cio_chunk_delete(ctx: ptr<mut, u8>, st: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/chunk_destructor.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
     ensures normal resource_return_none();
 };

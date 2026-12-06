@@ -161,6 +161,7 @@ import QCore.Ct50LifetimeIdentity
 import QCore.CtReasons
 import QCore.CustodyFreeCopy
 import QCore.CustodySummary
+import QCore.CustodyTrait
 import QCore.Cycle18CallbackObligations
 import QCore.Cycle18Composition
 import QCore.DeclaredAbiAgreement
@@ -407,6 +408,7 @@ import QCore.OwnedFieldCopyReach
 import QCore.OwnedOutFormalDelivery
 import QCore.OwnedOutMemberSlot
 import QCore.OwnedTaskExecution
+import QCore.OwnedUnlessResult
 import QCore.Ownership
 import QCore.PackageIdentity
 import QCore.PackageTemplateBinding

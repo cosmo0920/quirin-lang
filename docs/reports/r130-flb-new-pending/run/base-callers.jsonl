@@ -1,0 +1,17 @@
+{"function": "flb_output_new", "reason": null, "status": "Unsafe", "unit": "src/flb_output.c#0"}
+{"function": "flb_output_new", "reason": null, "status": "Unsafe", "unit": "src/flb_output.c#1"}
+{"function": "flb_filter_new", "reason": null, "status": "Unknown", "unit": "src/flb_filter.c#0"}
+{"function": "flb_filter_new", "reason": null, "status": "Unknown", "unit": "src/flb_filter.c#1"}
+{"function": "configure_plugins_type", "reason": null, "status": "Unknown", "unit": "src/flb_config.c#0"}
+{"function": "configure_plugins_type", "reason": null, "status": "Unknown", "unit": "src/flb_config.c#1"}
+{"function": "flb_processor_unit_create", "reason": null, "status": "Unknown", "unit": "src/flb_processor.c#0"}
+{"function": "flb_processor_unit_create", "reason": null, "status": "Unknown", "unit": "src/flb_processor.c#1"}
+{"function": "build_plugin_help", "reason": null, "status": "Unknown", "unit": "src/flb_help.c#0"}
+{"function": "build_plugin_help", "reason": null, "status": "Unknown", "unit": "src/flb_help.c#1"}
+{"function": "flb_filter", "reason": null, "status": "Unknown", "unit": "src/flb_lib.c#0"}
+{"function": "flb_output", "reason": null, "status": "Unknown", "unit": "src/flb_lib.c#0"}
+{"function": "flb_filter", "reason": null, "status": "Unknown", "unit": "src/flb_lib.c#1"}
+{"function": "flb_output", "reason": null, "status": "Unknown", "unit": "src/flb_lib.c#1"}
+{"function": "trace_chunk_pipeline_thread", "reason": null, "status": "Unknown", "unit": "src/flb_chunk_trace.c#0"}
+{"function": "trace_chunk_pipeline_thread", "reason": null, "status": "Unknown", "unit": "src/flb_chunk_trace.c#1"}
+{"function": "setup_cloud_output", "reason": null, "status": "Unknown", "unit": "plugins/custom_calyptia/calyptia.c#0"}

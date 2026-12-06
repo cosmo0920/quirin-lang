@@ -347,6 +347,10 @@ mod relational;
 // Card CALLEE-RETENTION-CLASS1: the retention clauses (§C04.14).
 #[path = "contract_retained_by.rs"]
 mod retained_by;
+// Card R130-INSTANCE-TRAIT: the registration clauses a custody trait
+// elaborates into (§C04.23.4).
+#[path = "contract_registration.rs"]
+mod registration;
 // Card SLOT-MOVE-AND-INTERIOR-BORROW: the slot clauses (§C04.15, §C04.16) and
 // the borrowed result (§C04.3.4).
 #[path = "contract_slot_move.rs"]
@@ -641,6 +645,11 @@ pub struct DeclaredLifecycle {
 }
 
 /// The lifecycle obligation's name.
+/// Card **R130-CFL-ARENA-EXT** (contract spec §C04.3.7): the result
+/// predicate `resource_return_owned_unless(p, n)` -- an owned result when the
+/// argument at `p` is NULL, a block the argument keeps otherwise.
+pub const OWNED_UNLESS: &str = "resource_return_owned_unless";
+
 pub const LIFECYCLE_CLAUSE: &str = "resource_lifecycle";
 
 /// The declared C ABI projection of one admitted declaration (card
@@ -724,6 +733,10 @@ struct LoadedDeclaration {
     /// (§C04.14). When set, the declaration is installed only as a retaining
     /// contract, never in the function map.
     retaining: Option<qcore_schemas::retained_by::RetainingContract>,
+    /// Card R130-CFL-ARENA-EXT (§C04.3.7): the declaration's owned-unless
+    /// result. When set, the declaration is installed only in the
+    /// owned-unless table, never in the function map.
+    owned_unless: Option<qcore_schemas::owned_unless::OwnedUnlessContract>,
 }
 
 /// The parameter vocabulary: every scalar, every pointer, `fnptr` and
@@ -1042,6 +1055,9 @@ fn load_resource_contract_sources_strict(
                 || contracts.relational().contains_key(&decl.name)
                 || contracts.retaining().contains_key(&decl.name)
                 || contracts.guarded_retaining().contains_key(&decl.name)
+                || contracts
+                    .owned_unless_declarations()
+                    .contains_key(&decl.name)
             {
                 return Ok(Err(context));
             }
@@ -1077,6 +1093,11 @@ fn load_resource_contract_sources_strict(
                 // function map; a consumer that knows nothing of return-code
                 // dispositions sees an uncontracted callee.
                 contracts.insert_relational(&decl.name, relational);
+            } else if let Some(owned_unless) = loaded.owned_unless {
+                // Card R130-CFL-ARENA-EXT (§C04.3.7): never an entry of the
+                // function map; a consumer that knows nothing of the mode
+                // sees an uncontracted callee.
+                contracts.insert_owned_unless(&decl.name, owned_unless);
             } else if let Some(retaining) = loaded.retaining {
                 // Card CALLEE-RETENTION-CLASS1: never an entry of the function
                 // map; a consumer that knows nothing of retention sees an
@@ -1492,6 +1513,45 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
         let elaborated = replay_evidence(key, evidence, elaborated_source)?;
         inherited_declarations_agree(&elaborated)?;
     }
+    registrations_are_bound(contracts)?;
+    Ok(())
+}
+
+/// Card **R130-INSTANCE-TRAIT** (§C04.23.5, `QT012`): on a route that
+/// checks its source assumptions, a registration is admitted exactly on the
+/// declarations a custody-trait binding of the inclusion evidence names. The
+/// registration clauses are the elaborated form of `quant #via`; written by
+/// hand they bypass the trait's item checks, so they refuse.
+fn registrations_are_bound(contracts: &ResourceContracts) -> Result<(), String> {
+    let bound: BTreeSet<&String> = contracts
+        .inclusion_evidence()
+        .values()
+        .flat_map(|evidence| evidence.trait_bindings.keys())
+        .collect();
+    let registered: BTreeSet<&String> = contracts
+        .retaining()
+        .iter()
+        .chain(contracts.guarded_retaining().iter())
+        .filter(|(_, declaration)| declaration.registration.is_some())
+        .map(|(name, _)| name)
+        .collect();
+    let refuse = |name: &str, message: &str| -> String {
+        ContractInclusionError {
+            code: InclusionCode::Trait(crate::contract_trait::TraitCode::Qt012),
+            module: name.to_owned(),
+            message: message.to_owned(),
+        }
+        .into()
+    };
+    if let Some(name) = registered.difference(&bound).next() {
+        return Err(refuse(
+            name,
+            "a registration clause stands only where `quant #via TRAIT;` elaborated it",
+        ));
+    }
+    // The converse (a binding whose declaration is not in the retaining
+    // tables) is not refused: a pin mismatch or a supersession withholds a
+    // bound declaration at a revision, which withholds its registration too.
     Ok(())
 }
 
@@ -2046,6 +2106,10 @@ fn load_function_in(
     // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: the slot a
     // `resource_return_slot_pointee(s)` result names, as written.
     let mut slot_result: Option<String> = None;
+    // Card R130-CFL-ARENA-EXT (§C04.3.7): the selecting parameter of a
+    // `resource_return_owned_unless(p, n)` result, validated below once the
+    // whole declaration is read.
+    let mut owned_unless: Option<usize> = None;
     // Card REFCOUNT-RESOURCE-KIND: every `resource_reference_kept(p)` and
     // `resource_reference_dropped(p)`, as written, in clause order.
     let mut reference_clauses: Vec<reference_count::WrittenReference> = Vec::new();
@@ -2072,6 +2136,10 @@ fn load_function_in(
     // retentions and removals of one registration, as written.
     let mut path_retentions: Vec<retained_by::WrittenPath> = Vec::new();
     let mut removals: Vec<(String, String)> = Vec::new();
+    // Card R130-INSTANCE-TRAIT (§C04.23.4): the registration clauses, as
+    // written, in clause order.
+    let mut registrations: Vec<[String; 4]> = Vec::new();
+    let mut registered_slots: Vec<(String, String)> = Vec::new();
     // Card MK-EVENT-DESCRIPTOR-QUANT (§C04.6.2, rule 38): the descriptor
     // cell clauses (both levels), the guarded releases and the removal
     // guards, as written.
@@ -2444,6 +2512,21 @@ fn load_function_in(
                 resets.push((*h).to_owned());
                 continue;
             }
+            // Card R130-INSTANCE-TRAIT (§C04.23.4): validated below once every
+            // retaining clause is read.
+            [registration::REGISTERED, t, o, l, d] => {
+                registrations.push([
+                    (*t).to_owned(),
+                    (*o).to_owned(),
+                    (*l).to_owned(),
+                    (*d).to_owned(),
+                ]);
+                continue;
+            }
+            [registration::REGISTERED_SLOT, p, f] => {
+                registered_slots.push(((*p).to_owned(), (*f).to_owned()));
+                continue;
+            }
             _ => {}
         }
         // Card SLOT-MOVE-AND-INTERIOR-BORROW (§C04.15, §C04.16): the slot
@@ -2539,6 +2622,14 @@ fn load_function_in(
             }
             ["resource_return_owned", null] => {
                 let (nullable, word) = validity(null)?;
+                Some((ResourceReturnMode::Owned { nullable }, Some(word)))
+            }
+            // Card R130-CFL-ARENA-EXT (§C04.3.7): the heap arm's reading is
+            // `Owned`; the selecting parameter rides beside it and moves the
+            // declaration out of the function map.
+            [OWNED_UNLESS, parameter, null] => {
+                let (nullable, word) = validity(null)?;
+                owned_unless = Some(index(parameter)?);
                 Some((ResourceReturnMode::Owned { nullable }, Some(word)))
             }
             ["resource_return_removed", parameter, null] => {
@@ -3024,6 +3115,8 @@ fn load_function_in(
         && cell_clauses.is_empty()
         && cell_releases.is_empty()
         && removal_guards.is_empty()
+        && registrations.is_empty()
+        && registered_slots.is_empty()
     {
         None
     } else {
@@ -3566,7 +3659,63 @@ fn load_function_in(
             }
         }
         declared.descriptor_cells = cells;
+        // Card R130-INSTANCE-TRAIT (§C04.23.4): the registration, checked
+        // against every retaining clause read above.
+        declared.registration = registration::declaration(
+            &registrations,
+            &registered_slots,
+            &declared,
+            &contract,
+            return_type,
+            &parameter_types,
+            &parameter_kinds,
+            &names,
+        )?;
         Some(declared)
+    };
+    // Card R130-CFL-ARENA-EXT (§C04.3.7): an owned-unless result names a
+    // depth-one pointer parameter and returns a mutable depth-one pointer;
+    // every parameter is borrowed, the result is heap-kinded, and nothing but
+    // literal-argument premises and revision markers stands beside it.
+    let owned_unless = match owned_unless {
+        None => None,
+        Some(parameter) => {
+            const DEPTH_ONE: [&str; 2] = ["ptr<mut, u8>", "ptr<const, u8>"];
+            if !DEPTH_ONE.contains(&parameter_types[parameter].as_str())
+                || return_type != "ptr<mut, u8>"
+                || contract
+                    .parameters
+                    .iter()
+                    .any(|mode| *mode != ResourceParameterMode::Borrowed)
+                || !contract.result_kind.is_heap()
+                || !contract.parameter_kinds.is_empty()
+                || contract.has_container_effect()
+                || !contract.counted_users.is_empty()
+                || !contract.link_members.is_empty()
+                || !contract.link_preconditions.is_empty()
+                || !contract.failure_uses.is_empty()
+                || relational.is_some()
+                || retaining.is_some()
+                || loop_owner.is_some()
+                || thread_sync.is_some()
+                || lifecycle.is_some()
+                || variadic_data_tail
+                || no_return
+                || body_checked
+                || !review.is_empty()
+                || !premises.is_empty()
+            {
+                return Err(format!(
+                    "{OWNED_UNLESS} names a depth-one pointer parameter, returns `ptr<mut, u8>`, \
+                     borrows every parameter and stands beside no clause but literal-argument \
+                     premises and revision markers"
+                ));
+            }
+            Some(qcore_schemas::owned_unless::OwnedUnlessContract {
+                parameter,
+                heap: contract.clone(),
+            })
+        }
     };
     if matches!(contract.result, ResourceReturnMode::Removed { .. })
         && (retaining.is_some()
@@ -3616,6 +3765,7 @@ fn load_function_in(
     Ok(LoadedDeclaration {
         relational,
         retaining,
+        owned_unless,
         contract,
         variadic_data_tail,
         variadic_borrowed_tail,
@@ -3830,6 +3980,7 @@ fn load_ffi_function(decl: &SourceDeclaration) -> Result<LoadedDeclaration, Stri
     Ok(LoadedDeclaration {
         relational: None,
         retaining: None,
+        owned_unless: None,
         contract,
         variadic_data_tail: false,
         variadic_borrowed_tail: false,

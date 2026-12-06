@@ -394,6 +394,11 @@ pub(super) struct AbstractState {
     /// reaching path bound to the null constant since their last rebinding
     /// ([`null_join_route`]). Joined by union; rule 14n never premises them.
     pub(super) null_on_path: BTreeSet<String>,
+    /// Card **R130-CFL-ARENA-EXT** (rule 111): the sites an owned-unless call
+    /// produced whose arena arm may hold, with the arms in force
+    /// ([`super::owned_unless`]). Joined by union; empty in every function
+    /// that calls no owned-unless declaration, which keeps the join as it was.
+    pub(super) owned_unless: BTreeMap<usize, super::owned_unless::Arm>,
 }
 
 /// The scalar facts one abstract state proves: a name bound to the null
@@ -566,6 +571,8 @@ impl AbstractState {
         self.join_collections(&before, incoming);
         // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83).
         null_join_route::join(self, &before, incoming);
+        // Card R130-CFL-ARENA-EXT (rule 111).
+        super::owned_unless::join(&mut self.owned_unless, &incoming.owned_unless);
         *self != before
     }
 
@@ -1422,6 +1429,9 @@ pub(super) fn observe_exit(
         }
         other => other,
     };
+    // Card R130-CFL-ARENA-EXT (rule 111 (4)): no summary hands on a result
+    // an arena may keep.
+    let returned = super::owned_unless::observe_returned(state, returned);
     let exempt = entry.exempt_sites(state);
     ExitObservation {
         parameters: entry
@@ -1444,9 +1454,12 @@ pub(super) fn observe_exit(
             .out_slots
             .iter()
             .map(|place| {
-                place
-                    .as_deref()
-                    .map(|place| observe_out_slot(state, place, kinds))
+                place.as_deref().map(|place| {
+                    super::owned_unless::observe_out_slot(
+                        state,
+                        observe_out_slot(state, place, kinds),
+                    )
+                })
             })
             .collect(),
         caller_containment: caller_visible_containment(state)
@@ -1954,6 +1967,9 @@ pub(super) struct TransferContext<'a> {
     /// may write caller memory, which poison every bound sanctioned out slot;
     /// `None` in an analysis that sanctions no slot.
     pub(super) out_slot_call_write: Option<out_slot_call_write::Frame>,
+    /// Card **R130-CFL-ARENA-EXT** (rule 111): the CFG's owned-unless callees
+    /// with their selecting positions; empty elsewhere.
+    pub(super) owned_unless: BTreeMap<String, usize>,
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -2077,6 +2093,7 @@ fn analyze_cfg_with_entry_collected(
             .into_iter()
             .chain(entry_custody.site_kinds.clone())
             .collect(),
+        owned_unless: cfg.owned_unless.clone(),
     };
     // C02-P-ALIAS: computed once, before the custody work list starts, and only
     // read below. See [`alias_facts`].
@@ -2122,6 +2139,9 @@ fn analyze_cfg_with_entry_collected(
         // Card W44-LEAK-PIN-AUDIT: the live identities this statement hands
         // on, read from the state it runs in (`refused_operands`).
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
+        // Card R130-CFL-ARENA-EXT (rule 111): the statuses the arena's end
+        // is read against.
+        let watched = super::owned_unless::watch(&state);
         let mut output = transfer(
             &cfg.function,
             node,
@@ -2131,6 +2151,7 @@ fn analyze_cfg_with_entry_collected(
             &alias[node_id],
             &mut local,
         );
+        super::owned_unless::after_node(&cfg.function, node.line, watched, &mut output, &mut local);
         // A path that reached a refusal supports no per-exit custody claim.
         // Recorded before the local diagnostics are merged, so the flag tracks
         // *this* node rather than anything reported elsewhere in the function.
@@ -2435,6 +2456,7 @@ fn analyze_cfg_with_entry_collected(
         let conditional_release = joined_provenance::release_site(node, &state, &joined[node_id]);
         // Card W44-LEAK-PIN-AUDIT: the refused hand-on rule, as in the work list.
         let handed = refused_operands::read_sites(&state, &cfg.publications.line_reads, node);
+        let watched = super::owned_unless::watch(&state);
         let mut output = transfer(
             &cfg.function,
             node,
@@ -2442,6 +2464,13 @@ fn analyze_cfg_with_entry_collected(
             &acquisition_lines,
             &context,
             &alias[node_id],
+            &mut ignored,
+        );
+        super::owned_unless::after_node(
+            &cfg.function,
+            node.line,
+            watched,
+            &mut output,
             &mut ignored,
         );
         joined_provenance::finish_release(conditional_release, &mut output, &ignored);
@@ -2494,6 +2523,9 @@ fn analyze_cfg_with_entry_collected(
         );
     }
 
+    // Card R130-CFL-ARENA-EXT (rule 111 (3)): no accusation rests on an
+    // undecided arm, read from the settled states.
+    super::owned_unless::settle_diagnostics(&incoming, &acquisition_lines, &mut diagnostics);
     let diagnostics = diagnostics.into_iter().collect::<Vec<_>>();
     let status = classify_diagnostics(&diagnostics);
     // Card CG04-LOOP-SITE-GENERATIONS: the census of Safe results resting on
@@ -4838,19 +4870,38 @@ pub(super) fn transfer_base(
                         pointer.may_be_null = true;
                     }
                 }
-                None => apply_contract_call(
-                    function,
-                    node.line,
-                    called,
-                    destination.as_deref(),
-                    arguments,
-                    contract,
-                    produced_sites,
-                    &mut state,
-                    acquisition_lines,
-                    &context.site_kinds,
-                    diagnostics,
-                ),
+                None => {
+                    // Card R130-CFL-ARENA-EXT (rule 111): an owned-unless
+                    // call's selecting actual, read before the call.
+                    let selecting = context.owned_unless.get(called).map(|parameter| {
+                        arguments
+                            .get(*parameter)
+                            .and_then(Option::as_deref)
+                            .and_then(|actual| state.pointers.get(actual))
+                            .cloned()
+                    });
+                    apply_contract_call(
+                        function,
+                        node.line,
+                        called,
+                        destination.as_deref(),
+                        arguments,
+                        contract,
+                        produced_sites,
+                        &mut state,
+                        acquisition_lines,
+                        &context.site_kinds,
+                        diagnostics,
+                    );
+                    if let Some(selecting) = selecting {
+                        super::owned_unless::after_call(
+                            &mut state,
+                            called,
+                            selecting.as_ref(),
+                            produced_sites,
+                        );
+                    }
+                }
             }
             // Card W45-FB-RETRY-LIFETIME: the declared container effect, after
             // the call's borrowed reading.
@@ -6967,6 +7018,9 @@ pub(super) fn report_leaks(
             && !exempt.contains(&site)
             && !state.unresolved_effect_sites.contains(&site)
             && !state.references.contains_key(&site)
+            // Card R130-CFL-ARENA-EXT (rule 111 (1)): a block an arena keeps
+            // on the decided arena arm owes nothing.
+            && !super::owned_unless::leak_exempt(state, site)
         {
             // Card LOOP-REACQUISITION-LEAK-ACCUSATION (rule 42): an earlier
             // generation's report waits for the settled refusal.

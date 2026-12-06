@@ -59,6 +59,7 @@ To read or author Quirin contracts accurately, four orthogonal dimensions must a
     - [C04.7. Counted users](#c047-counted-users) · [C04.8. Container publication](#c048-container-publication) · [C04.9. The loop-owner obligation](#c049-the-loop-owner-obligation) · [C04.10. The thread-synchronization obligation](#c0410-the-thread-synchronization-obligation) · [C04.11. The paired lifecycle obligation](#c0411-the-paired-lifecycle-obligation)
     - [C04.21. Local conditional prerequisites and registered lifetimes](#c0421-local-conditional-prerequisites-and-registered-lifetimes)
     - [C04.22. The list-finiteness premise](#c0422-the-list-finiteness-premise)
+    - [C04.23. Custody traits](#c0423-custody-traits)
   - **[Cluster C04-C — Named Premises, Symbolic Formulas, and Hypothesis Graphs](#cluster-c04-c--named-premises-symbolic-formulas-and-hypothesis-graphs)**
     - [C04.18. Named premises: overview and evolution](#c0418-named-premises)
     - [C04.18.9. Symbolic premise statements (formula version 1)](#c04189-symbolic-premise-statements-formula-version-1)
@@ -288,7 +289,7 @@ Inclusion and inheritance are resolved **before** ordinary contract parsing by `
 
 1. **Textual elaboration:** Against an explicit, digest-pinned load path, `#include` and `contract inherit` are elaborated into the exact standalone `contract { ... }` text an author would have written by hand. Every downstream consumer parses that elaborated text, and the loaded environment retains both the elaborated text and the full inclusion provenance ([C05](#c05-manifests-and-immutable-assumptions)).
 2. **Structural parser refusal:** The ordinary structural parser `MUST` continue to reject both `#include` and `contract inherit`. Consequently, an unelaborated module can **never** slip past the parser into a consumer as an `extern fn` lacking a contract block.
-3. **Entry points without a load path:** Any loader entry point invoked without an explicit load path (raw file lists, schema-1 manifests, in-memory source maps) `MUST` reject inclusion/inheritance syntax with diagnostic **`QI013`** and `MUST NOT` skip the directive or declaration.
+3. **Entry points without a load path:** Any loader entry point invoked without an explicit load path (raw file lists, schema-1 manifests, in-memory source maps) `MUST` reject inclusion/inheritance syntax with diagnostic **`QI013`** and `MUST NOT` skip the directive or declaration. Custody-trait forms (`trait`, `impl`, `quant #via`; [C04.23](#c0423-custody-traits)) are elaborated by the same pass and refused the same way.
 
 ### Module inclusion rules (`#include "CRATE:MODULE";`)
 
@@ -399,7 +400,7 @@ The external resource contract loader (`crates/qcore-contract/src/contract_loade
 Loading is **total-or-reject** across the entire selection:
 
 1. **Nonempty module set:** The selected module list `MUST` be nonempty, and every selected module `MUST` begin with `module contract;` and contain at least one declaration.
-2. **Extern-function exclusivity:** Every item in a selected module `MUST` be an `extern fn` declaration (alongside optional module-local `@`-enumerator aliases `alias #NAME = @C_NAME;` under [C04.19.5](#c0419-callback-contracts)). Function names `MUST` be unique across the selection unless resolved by pin-stamp bundle supersession on an audit route ([C06.6](#c066-contract-supersession-across-bundles)). The loader never skips observation policies, `resource type` definitions, constants, error declarations, or unsupported C functions; if any single declaration fails validation, **no partial `ResourceContracts` environment escapes**.
+2. **Extern-function exclusivity:** Every item in a selected module `MUST` be an `extern fn` declaration (alongside optional module-local `@`-enumerator aliases `alias #NAME = @C_NAME;` under [C04.19.5](#c0419-callback-contracts), and custody-trait `trait` and `impl` items under [C04.23](#c0423-custody-traits), which elaboration removes before loading). Function names `MUST` be unique across the selection unless resolved by pin-stamp bundle supersession on an audit route ([C06.6](#c066-contract-supersession-across-bundles)). The loader never skips observation policies, `resource type` definitions, constants, error declarations, or unsupported C functions; if any single declaration fails validation, **no partial `ResourceContracts` environment escapes**.
 3. **Whole-declaration reconstruction:** Every `extern fn` declaration `MUST` satisfy four structural invariants simultaneously:
    - **Closed ABI signature:** Its entire parameter and return signature belongs to the admitted C ABI projection ([C04.1](#c041-abi-projection), or the `[| quant #c_ffi |]` struct projection of [C04.12](#c0412-ffi-function-definitions-quant-c_ffi)), with distinct parameter names and zero usage grades, generics, effect rows, or trailing tokens. The loader reconstructs the canonical declaration and compares it against the source token stream so a recognized prefix can never mask extra syntax.
    - **Mandatory version selector and closed preconditions:** It contains **exactly one** `requires resource_contract_v1;` clause. That marker is an interpreter and vocabulary version selector, not a caller-supplied Boolean runtime fact. Every other `requires` clause must belong to the closed set of admitted preconditions and governance markers: literal-argument premises ([C04.5](#c045-the-literal-argument-premise)), loop-owner ([C04.9](#c049-the-loop-owner-obligation)), thread-synchronization ([C04.10](#c0410-the-thread-synchronization-obligation)), paired lifecycle ([C04.11](#c0411-the-paired-lifecycle-obligation)), named premises and formal metadata ([C04.18](#c0418-named-premises)), union discriminants ([C04.19.2](#c0419-callback-contracts)), human-review holds ([C06.1](#c061-contracts-awaiting-human-review)), revision and library-version bounds ([C06.2](#c062-revision-modes-pinned-and-flexible-contracts)), checked-specification markers ([C06.3](#c063-checked-specifications)), or `[[local]]` conditional blocks ([C04.21](#c0421-local-conditional-prerequisites-and-registered-lifetimes)). Any other `requires` spelling rejects the module.
@@ -512,6 +513,7 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_borrowed_from(p, n)` | Parent-borrowed derived result (`C04.3.4`): returns an interior pointer or owned/lazily-created child of parent `p` (or `NULL` under `nullable`), owning nothing and invalidated by parent release or mutation. |
 | `resource_return_removed(p, n)` | Checked same-item detach result (`C04.3.5`): detaches `p` from its checked parent and returns that **exact same** identity (or transfers nothing on `NULL`), creating no fresh site. |
 | `resource_return_slot_pointee(s)` | Slot pointee result (`C04.3.6`): returns `*s` after the call, or `NULL`, owning nothing; `s` is a slot the same declaration moves (`C04.15`). |
+| `resource_return_owned_unless(p, n)` | Owned-unless result (`C04.3.7`): a fresh object the caller owns when the argument at `p` is NULL, otherwise a fresh block the object `p` designates (an arena) keeps; `n` governs `NULL` on both arms. |
 
 For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
@@ -714,6 +716,32 @@ contract {
 
 > **Implementation & Provenance.** Gateway `slot_move_forms`, `legacy_slot_move_forms`, `slot_pointee_stored_back`, `legacy_slot_pointee_stored_back`; Lean models: `QCore.SlotMoveForms`, `QCore.SlotPointeeStoredBack`. Cards: `CFL-SDS-PRINTF-SLOT-MOVE-FORMS` (decision 2026-11-29), `SLOT-POINTEE-RESULT-STORED-BACK` (decision 2026-11-30).
 
+<a id="c0437-owned-unless-results"></a>
+##### C04.3.7. Owned-unless results (`resource_return_owned_unless`)
+
+CFL's arena constructors (`cfl_variant_create_from_null_in(arena)` and its siblings) return a fresh heap object the caller owns when `arena` is NULL, and otherwise a block carved from the arena, which keeps it until `cfl_arena_destroy`; the family's destructor (`cfl_variant_destroy`) frees the first and returns the second to the arena's free list. No other result mode states both arms: `resource_return_owned` read on the arena arm accuses a correct caller of a leak, `resource_return_interior` accuses its legitimate release, and `resource_return_borrowed_from` is ended by every arena mutation, which C04.3.4 rule 6 says is wrong for an arena.
+
+```qv
+extern fn make_in(arena: ptr<mut, u8>, value: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+```
+
+USER DECISION 2026-12-06: "We need to cover the contracts of CFL as much as we can hold the information of their custody. if there's lack of capability to handle them. we can extend the capability of custody."
+
+- **Placement (total-or-reject).** `p` names a `ptr<mut, u8>` or `ptr<const, u8>` parameter; the result is `ptr<mut, u8>`; every parameter is `resource_borrowed`; the result is heap-kinded; and nothing stands beside it but literal-argument premises (`C04.5`) and revision markers (`C06.2`): no named premise, return-code disposition, retention, slot, reference, callback, container, counted-user, variadic, no-return, loop-owner, thread-synchronization, lifecycle, review or checked-specification clause. Anything else rejects the module. It is the declaration's one result predicate.
+- **Where it lives.** The declaration loads to `qcore_schemas::owned_unless::OwnedUnlessContract` (the selecting position and the heap arm's contract, `resource_return_owned(n)`) in its own table, never in the function map, so every consumer that does not read it (cross-unit records, callback candidates, indirect calls, the `.qr` bridge, the typed routes) sees an uncontracted callee. Its name is an interface no inference replaces (`has_guarded_interface`). It is compared with each unit's C declaration (`LOADER-ABI`) and withdrawn on a mismatch like every declaration, and a literal-argument premise restricts it like any other.
+- **The arms (gateway rule 111).** At a whole-statement call `F(…);` or `D = F(…);`, or a whole-call `return F(…);`, the call is lowered under the heap arm's contract. A null pointer constant at `p` decides the heap arm: the call is an ordinary owned call. Otherwise the argument's binding before the call decides: definitely NULL is the heap arm; a tracked non-null identity is the arena arm; anything else keeps both arms, fail-closed, as `resource_return_reallocated` keeps both outcomes. Every other call (inside an expression, a condition, a callback) stays uncontracted (`Unknown`).
+- **What each arm admits.** A release once, a hand-off to a parent (a declared `eq 0` consumption) and a return are sound on both arms and admitted. A result live at an exit owes nothing on the decided arena arm, is a leak on the decided heap arm, and is refused (`Unknown`) undecided. When the arena's identity leaves the body's custody while the result is live, the decided arena arm's block is dead (a later use or release is a use after release); with the heap arm possible, or an untracked arena and any tracked identity of the body leaving its custody, the call is refused. Every accusation whose acquisition is a result with the arena arm in force (leak, double release, release after escape, custody conflict, invalid release, use after release or close, kind mismatch) is published as `Unknown`, never `Unsafe`: on the arena arm a second release corrupts the arena's free list rather than the C heap, and a use after a container's destroy reads arena memory that is still mapped. The decided heap arm keeps every ordinary accusation.
+- **No summary.** A body returning such a result, or delivering it through an out slot, publishes no summary from it: an `Owned` summary would accuse its callers on the arena arm.
+- **Not claimed.** That the declaration's two arms are what the C body does (a trusted assumption, `C04.4.4`; no body check validates an owned-unless declaration in its defining unit); what the arena-held block's destructor does beyond returning it; the arena's own custody.
+
+> **Implementation & Provenance.** Loader: `crates/qcore-contract/src/contract_loader.rs` (`OWNED_UNLESS`); schema `qcore_schemas::owned_unless`; gateway `legacy_owned_unless.rs` (rule 111). Lean model: `QCore.OwnedUnlessResult`. Card: `R130-CFL-ARENA-EXT` (decision 2026-12-06). The two arms are two implementations of one allocator interface selected by the allocator argument; the mode is stated so that a declared interface binding can later construct the arm selection in place of the argument reading.
+
 ---
 
 <a id="c044-unsupported-semantics-and-false-declarations"></a>
@@ -723,7 +751,7 @@ Resource-contract v1 intentionally excludes constructs that cannot be represente
 
 1. **Normal C returns vs. typed exceptions:** Apart from `resource_no_return()` ([C04.3.3](#c0433-the-no-return-exit)), v1 models only normal C function returns (`ensures normal`). A C function returning `NULL` or `-1` has returned normally in C, not unwound via a Quirin `error(E)` path. Error-conditional custody is expressible only through modes that explicitly encode it: `nullable` acquisition, `sentinel` descriptor acquisition (`C04.6`), `resource_return_reallocated` (`C04.3`), in-place status witnesses (`C04.6.1`), descriptor cells (`C04.6.2`), return-code dispositions (`C04.13`), or callback return-code hand-offs (`C04.19.5`).
 2. **Excluded v1 constructs:** `ensures any`, `ensures error(E)`, quantitative axes other than counted users (`C04.7`), general memory effects and access shares, general concurrency synchronization (note that `C04.9`–`C04.11` are call-site refusal preconditions, not general synchronization logics), non-null pointer sentinels (`MAP_FAILED`), and integer failure sentinels other than `-1` on `i32` descriptors (`C04.6`) are rejected.
-3. **No value-dependent parameter custody modes:** A parameter's custody mode is never conditioned on another argument's runtime value. `requires resource_literal_argument(p, LITERAL)` ([C04.5](#c045-the-literal-argument-premise)) restricts *which call sites the entire declaration applies to* without altering any mode, and `when X OP K` ([C04.14.1](#c04141-guarded-retentions)) guards only a `resource_retained_by` clause (or member-path state in `C04.19.6`), never a custody mode.
+3. **No value-dependent parameter custody modes:** A parameter's custody mode is never conditioned on another argument's runtime value (the one value-selected *result* mode is `resource_return_owned_unless`, `C04.3.7`, whose arms the argument's nullness selects and whose undecided reading keeps both). `requires resource_literal_argument(p, LITERAL)` ([C04.5](#c045-the-literal-argument-premise)) restricts *which call sites the entire declaration applies to* without altering any mode, and `when X OP K` ([C04.14.1](#c04141-guarded-retentions)) guards only a `resource_retained_by` clause (or member-path state in `C04.19.6`), never a custody mode.
 4. **Syntactic validity cannot detect false trusted declarations:** While total-or-reject loading catches unsupported syntax, the loader cannot detect when an external declaration lies about an unanalyzed C library function. For instance, declaring a `mmap`-like routine with `resource_return_owned(nullable)` would silently treat `MAP_FAILED` (`(void *)-1`) as a valid non-null allocation — an invalid trusted assumption that violates conformance. Broader profiles must model non-null sentinels, generations, and failure residuals explicitly rather than reinterpreting `nullable`.
 
 ---
@@ -1680,6 +1708,191 @@ quant list flb_config.outputs |-> #finite;
 - **Recorded fact (never a verdict or progress claim):** When established, the consumer records `<= |H|` iterations (`|H|` denoting list length at loop entry) as an auxiliary loop-measure row beside the custody verdict (gateway rule 44). It never alters any `Safe`/`Pending`/`Unknown`/`Unsafe` verdict and is never a liveness, termination, latency, or throughput claim.
 
 > **Implementation & Provenance.** Gateway rules [44](agents/gateway.md#constraint-44), [48](agents/gateway.md#constraint-48); grammar [G05l](QCORE_IMPLEMENTED_GRAMMARS_r0_3.md#g05l-list-finiteness-premises); `QCORE_LIST_FINITENESS_PREMISES`; `crates/qcore-contract/src/frame_effects.rs`. Lean models: `QCore.ListLengthBound`, `QCore.FrameEffectBinding`. Cards: `W45-FB-LIST-FINITENESS-PREMISE` ([report](reports/archive/waves-40-47/w45-fb-list-finiteness-premise/README.md)), `RUST-SIDE-CONTRACT-MIGRATION` phase 2 ([report](reports/rust-side-contract-migration-2/README.md)).
+
+---
+
+<a id="c0423-custody-traits"></a>
+#### C04.23. Custody traits: per-function impls, sealed defaults and the registration capability
+
+Some callees keep what they are given according to a family shape that differs between members only in detail. Fluent Bit's plugin-instance constructors (`flb_input_new`, `flb_output_new`, `flb_filter_new`) are an example. Each allocates an instance, links it into one list of the configuration (`config->inputs`, `outputs` or `filters`), and keeps `config` and the caller's `data` in it. Some also create a processor that keeps `config`. A **custody trait** states such a family once as an interface. Each function binds it with its own implementation, which supplies or overrides only what differs (USER DECISIONS 2026-12-06: "A: impl per function"; an impl may live in the declaring module; trait default items with overrides; overriding is closed by default and opened by `quant #overwritable`; `quant #sealed` re-closes an override; a missing required item invalidates the contract; a trait or impl may inject a note or an additional contract clause; impl targets extend to built-in types, which opt in, carry relations rather than per-body facts, and take precedence through `#overwritable`/`#sealed`).
+
+```qv
+trait InstanceRegistry: resource_registration {
+    owner: formal = config;
+    owner_slot: field = config;
+    retained: formal = data;
+    retained_slot: field = data;
+    quant #overwritable;
+    list: field = inputs;
+    quant #overwritable;
+    owner_keeper: field = none;
+    quant #overwritable;
+    teardown: function = flb_input_exit_all;
+};
+
+impl InstanceRegistry for flb_output_new {
+    list = outputs;
+    owner_keeper = processor;
+    teardown = flb_output_exit;
+};
+
+extern fn flb_output_new(config: ptr<mut, u8>, output: ptr<const, u8>, data: ptr<mut, u8>, public_only: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #via InstanceRegistry;
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(public_only);
+};
+```
+
+<a id="c04231-forms"></a>
+##### C04.23.1. Forms (total-or-reject)
+
+- **Trait.** A trait is written `trait NAME: CAPABILITY { ENTRY* };` at a contract module's top level. An `ENTRY` is an item or an injection. An item is `NAME: KIND;` (a required item) or `NAME: KIND = VALUE;` (an item with a default). Either form may be preceded by `quant #overwritable;`, which opens that item's default to an override. `quant #sealed;` on a trait item is refused (`QT014`), because nothing is open before the trait to close.
+  - `KIND` is `formal` (a parameter of the bound function), `field` (a C member name) or `function` (a C function name).
+  - `VALUE` is one word. The word `none` means the item states nothing, and only items whose capability admits it may take it.
+  - A trait must declare every item of its capability, each exactly once and with the capability's kind, and no other item.
+  - `quant #overwritable;` on an item with no default refuses, because such an item is supplied, never overridden. A default must be well kinded.
+  - A trait name is declared at most once per module.
+- **Impl.** An impl is written `impl [NS::]TRAIT for TARGET { ENTRY* };` at the top level, and may be empty. Each `ENTRY` is an item, `[quant #sealed;] NAME = VALUE;`, or an injection.
+  - `TARGET` is an extensible sum: a function name, or `type TYPE` for a built-in contract type (`ptr<mut, u8>`, `borrow<...>`, a scalar). The type target is read and refused in this version (`QT013`; C04.23.6).
+- **Injection.** In a trait or an impl, an injection is either of two forms:
+  - `quant #note "TEXT";` is documentation only. It is recorded in the binding's evidence, never written into the contract and never read by a consumer.
+  - `quant #inject CLAUSE;` takes one `requires`, `ensures` or `quant` clause. The clause is appended to the bound declaration's contract, so it loads and is checked exactly like a clause written there by hand. A registration clause or a trait form is never injected (`QT016`): what a capability lowers comes only from its items.
+- **Binding.** A binding is written `quant #via [NS::]TRAIT;` inside an `extern fn` contract block, at most once per declaration.
+- **Reserved words.** None of these words is reserved. `trait` and `impl` are read only at the top level, followed by a name and then `:` or `for`. `#via`, `#overwritable`, `#sealed`, `#note` and `#inject` are read only directly after `quant`. The structural parser keeps refusing all three forms, so an unelaborated module parses for no consumer. An entry point without a load path refuses them (`QI013`, [C15](#c15-contract-inclusion-and-inheritance)).
+
+<a id="c04232-resolution"></a>
+##### C04.23.2. Resolution (fail-closed)
+
+1. **Opt-in only.** A declaration receives a trait's items only through its own `quant #via`. A function without one receives nothing: no default reaches it, and an undeclared function stays uncontracted (`Unknown`).
+2. **Trait scope.** An unqualified trait is one of the module's own traits. `NS::TRAIT` is a trait of a module the module includes directly from the crate whose namespace is `NS`, by the `contract inherit` rule of C15. Exactly one must match (`QT003`).
+3. **Impl scope.** The impls visible to a declaration are those of its own module and those of the modules it includes directly. Exactly one impl for the (trait, function) pair must be visible. None refuses (`QT004`), and so do two (`QT005`), for example one in the declaring module and one in an included module. An impl for a declaration of the same module that states no `#via` of that trait refuses (`QT011`).
+4. **Items: closed by default, opened by `#overwritable`, re-closed by `#sealed`.** A binding applies its layers to the trait's items, most general first. In this version a binding has one layer, its function impl. A type-impl layer before it is the extension point of C04.23.6. Each item starts at its default, and it is *open* only when the trait marks it `quant #overwritable;`. For each item a layer writes:
+   - **A required item not yet supplied.** The layer supplies it. That is not an override, and needs no attribute. `#sealed` on that supply closes nothing and refuses (`QT014`).
+   - **An item an earlier override sealed.** It refuses (`QT015`).
+   - **An item that is not open.** It refuses as an override of a sealed default (`QT008`). An impl defined later cannot override a trait's default unless the trait marks it `#overwritable` (user-confirmed).
+   - **An open item.** The layer overrides it, and the later layer wins. An override marked `quant #sealed;` closes the item again to every later layer, like `final` after `open`.
+
+   After every layer, an item with no value is a required item nobody supplied. The binding is refused and the contract is invalid (`QT009`). A marked default that no layer overrides applies.
+
+   Each value must be well kinded (`QT007`): a `formal` must be a parameter of the bound function, and `none` stands only where admitted. An impl that names an item the trait does not declare, or names one twice, is refused (`QT006`). The resolved assignment must meet the capability's obligations (`QT010`). Overrides meet them exactly as defaults do.
+5. **Coherence.** There is at most one impl per (trait, function). Within a binding, the only chain is the layer order of item 4. There is no specialisation or preference rule beyond it: an override that the order does not admit refuses.
+
+Every refusal refuses the whole load. The module is never published with a degraded reading, and the bound function is never read as uncontracted. So `quirin-audit` and `providers/contracts.py check` exit non-zero.
+
+<a id="c04233-elaboration-and-provenance"></a>
+##### C04.23.3. Elaboration and provenance
+
+Like inclusion (C15), a module that uses traits is elaborated before anything parses it:
+
+- every `trait` and `impl` item is blanked;
+- each `quant #via` clause is replaced by the clauses its capability lowers to (C04.23.4).
+
+The injected clauses (the trait's, then the impl's) follow the lowering. The elaborated text is the environment's source assumption. The module's `ContractInclusionEvidence` carries a `trait_bindings` record per bound declaration. The record holds the trait and its module, the capability, the impl's module, every resolved item, the items the impl supplied, the notes and the injected clauses. A recheck replays the elaboration from the retained texts and refuses any difference (`QI016`). A bound declaration may not be an inheritance parent whose child loads differently (`QI012`).
+
+<a id="c04234-the-registration-capability"></a>
+##### C04.23.4. The `resource_registration` capability
+
+`resource_registration` states that the call creates one or more instances, links each into the list `list` of the object at the formal `owner`, and returns one of them, or NULL. `flb_input_new` creates one instance per matching plugin and returns the last. The lowering does not depend on the count: every instance keeps the owner and the kept argument the same way, and the result is an interior of the owner either way. Its items, and whether each admits `none`:
+
+| Item | Kind | Admits `none` | Meaning |
+|---|---|---|---|
+| `owner` | `formal` | no | The list's container. |
+| `list` | `field` | no | The owner's member list the instance is linked into. |
+| `owner_slot` | `field` | yes | The instance member that keeps the owner. |
+| `owner_keeper` | `field` | yes | An object the instance owns that also keeps the owner (a processor). |
+| `retained` | `formal` | yes | The argument the instance keeps. |
+| `retained_slot` | `field` | yes | The instance member that keeps it. |
+| `teardown` | `function` | no | What ends a registration in the library (a trace). |
+
+The obligations (`QT010`) are that `owner` and `retained` differ, and that `retained` is `none` exactly when `retained_slot` is. A binding lowers to:
+
+```qv
+ensures normal resource_borrowed(OWNER);
+ensures normal resource_borrowed(RETAINED);            // when RETAINED is not none
+ensures normal resource_retained_by(RETAINED, OWNER);  // when RETAINED is not none
+ensures normal resource_return_interior(OWNER, nullable);
+ensures normal resource_registered(TRAIT, OWNER, LIST, TEARDOWN);
+ensures normal resource_registered_slot(OWNER, OWNER_SLOT);        // when not none
+ensures normal resource_registered_slot(OWNER, OWNER_KEEPER);      // when not none
+ensures normal resource_registered_slot(RETAINED, RETAINED_SLOT);  // when not none
+```
+
+The declaration states every other parameter's mode by hand. A mode it states for `OWNER`, `RETAINED` or the result duplicates a lowered one, which refuses.
+
+- **The owner's own slots discharge.** The instance, or the processor it owns, keeping its own owner cannot dangle. The instance lives in the owner's list and is released by the owner's teardown, no later than the owner. The owner therefore stays borrowed and is retained by nothing.
+- **Every other kept argument is retained by the owner.** The retention lasts until the owner is released, which is never earlier than the library ends the registration. Rule 12t decides it as an ordinary retention by a parameter holder:
+  - NULL and static data discharge;
+  - a tracked owner records the retention;
+  - releasing the kept object while the record lives refuses (`retention-released-while-held`, never Unsafe);
+  - a caller-supplied or member-path owner refuses (`retention-undecided`);
+  - an owner still holding at exit refuses.
+
+  The record is made at the call on both outcomes, so a registration that happens on one arm only is read cautiously. The holder's description carries the trace: the owner's actual, the trait, `owner->list` and the slot.
+- **The result is an interior of the owner.** It owns nothing, and it is invalidated when the owner is released.
+- **`teardown` is a trace.** No consumer ends a registration early on it.
+
+The loader reads `resource_registered` and `resource_registered_slot` only beside exactly this lowering. The result must be `resource_return_interior(OWNER, nullable)` with result type `ptr<mut, u8>`. The owner must be a depth-one, unkinded, `resource_borrowed` pointer that nothing retains. Each non-owner slot must name such a pointer, retained unguarded by the owner, and every retention must be one of those. No other retaining clause may stand beside them. A route that checks its source assumptions admits a registration only on a declaration that the evidence's `trait_bindings` names (`QT012`). Written by hand, the clauses would bypass the trait's item checks.
+
+<a id="c04235-what-this-is-not"></a>
+##### C04.23.5. What this is not, and other capabilities
+
+A trait is a trusted assumption of the same strength as the clauses it lowers to. Its provenance is recorded, but nothing is proved against the C body beyond what those clauses already check. `resource_registration` is the only capability.
+
+An allocator capability for the CFL arena constructors (R130-CFL-ARENA-EXT's mode) would add a **selector** item. Its impls would be chosen per call by the nullness of an argument (`arena`) instead of statically: a heap impl for a NULL `arena` and an arena impl otherwise. An undecided call would take both, fail-closed, like `resource_return_reallocated`. Static binding (this section) and that per-call selection (C04.14.1 guards, C04.19.2 discriminants) would then be two dispatch modes of one mechanism. That unification is not specified here.
+
+<a id="c04236-built-in-type-targets"></a>
+##### C04.23.6. Built-in type targets (extension point)
+
+USER DECISION 2026-12-06: "we must permit to add trait based built-in types extensions in contracts". The user then confirmed the integrator's three resolutions ("these sequence of dicisions seem really good to me"). The impl target is therefore an extensible sum, `FUNCTION | type TYPE`. This version scans the type target and refuses it (`QT013`), and the whole load fails. The admitted design, for the card that adds it, is fixed by those decisions:
+
+1. **Opt-in.** A type impl takes effect only in a declaration that opts into it, never implicitly wherever its module loads.
+2. **Relations, not facts.** A type impl carries relations and conditions only. An example is when a `borrow const` model's checked no-write claim carries over to a `ptr<mut>` view. It never carries a fact that would need checking against each function body. That fact comes from the function's own model or contract, possibly through an injected clause (C04.23.1).
+3. **Precedence.** The type impl is the more general layer and the function impl the later one (C04.23.2 item 4). A function impl overrides a type impl's item only where the item is open. A `#sealed` override in the type impl closes it, and a combination the order does not admit refuses.
+
+At most one impl may exist per (trait, type) on the load path. A generic impl overlapping a concrete one refuses, because there is no specialisation rule. The evidence names the type impl used. A type impl never turns a refusal or an `Unknown` into `Safe` without a checked item that justifies it.
+
+Two further USER DECISIONS of 2026-12-06 fix where those impls live and how they are enabled. Both came from R130-CONST-REFINES-MUT's `cio_chunk_is_locked` case:
+
+- **Closed prelude** (the user chose "Closed prelude"). A built-in-type impl is admitted only in one designated prelude module, and each one names the Lean theorem that proves it lawful. The `cio_chunk_is_locked` case gives an example pair:
+  - the impl `impl<'a, T, U> RefinesView<ptr<mut, U>> for type borrow<'a, const, T>` names its witness `const_borrow_refines_mut_ptr`;
+  - the reverse direction has no impl, and the theorem `mut_borrow_does_not_refine_const_ptr` states why.
+
+  A built-in-type impl in any other module, or one without a witness, invalidates the contract and fails the audit. The audit means the loader, `quirin-audit views --check` and `providers/contracts.py check`.
+- **Explicit enabling** ("it needs to enable explicitly per module or per function. That refine types are implemented by (type) trait"). This is resolution 1 at module or function granularity. The spellings follow `#via`:
+  - `quant #use TRAIT;` at module scope, after the `#include` directives, enables a prelude trait's type impls for every declaration of the module;
+  - `quant #via TRAIT;` in one declaration's contract enables them for that declaration. A declaration may then bind more than one trait, one `#via` per trait.
+
+  Without enabling, a category mismatch is refused exactly as before.
+- **Matching rule.** With a refinement enabled, a consumer such as the lifecycle-profiles relation of `contract_views.rs` accepts a category difference only when it finds exactly one enabled, lawful impl that matches. None, or several, refuses. A refinement relation is an item that a consumer reads. It is not lowered into resource v1 clauses.
+
+Implementing this layer needs five things:
+
+- type targets with lifetime and type variables;
+- a trait parameter (or associated type) for the view type;
+- relation items read by a named consumer;
+- the closed prelude with per-impl Lean witnesses;
+- the hard failure carried into `views --check` and `contracts.py check`.
+
+That is the next card's (R130-CONST-REFINES-MUT, on this card's tip).
+
+**Design requirements for relation traits** (USER DECISION 2026-12-06, approving the integrator's five points for mathematical consistency). These bind the card that implements C04.23.6, and nothing in this version contradicts them:
+
+1. **One ordering.** A contract is a pair (precondition `P`, guarantee `Q`). `V ⊑ M`, read "M refines V", holds iff `P_V ⇒ P_M` and `Q_M ⇒ Q_V`. The refining side is always written on the right. The spec, the Lean model, the rule docs and the diagnostics use only this ordering under this name. The `borrow const` model needs only shared access (a weaker precondition) and promises no write through the pointer (a stronger guarantee), so `ptr<mut> ⊑ borrow<const>`: the model refines the view. The reverse is unsound and has no impl. Its absence is stated as a theorem.
+2. **Variance by role.** A refinement applies at a position, never to a bare type. A callee guarantee (no write through a `const` borrow) is covariant, and a caller requirement is contravariant. The relation and its Lean statement range over (role, model type, view type), and the consumer checks the role at each parameter and at the result. A covariant relation used at a contravariant position refuses.
+3. **Terminology: the refinement-type reading.** `borrow<'a, const, T>` denotes `{p : ptr<mut, T> | no write through p during the call}`. `borrow const ≤ ptr mut` is implication between those predicates, and the Lean statement says exactly that. The phrase "refinement type" is used only in this sense.
+4. **Relation traits are propositional.** A relation trait carries no data items. A use is admitted when at least one enabled, lawful derivation exists; several derivations of the same proposition are not ambiguous. The "exactly one impl, otherwise refuse" rule of C04.23.2 stays for data-carrying traits such as `InstanceRegistry`. The prelude relation is proved a preorder (reflexive, transitive). The lookup either composes chains (`A ⊑ B ⊑ C`) or states that it does not, which is sound but incomplete; the implementing card records which.
+5. **Relation items are always sealed.** Overriding a proof is meaningless, so `quant #overwritable` on a relation item is ill-formed: the contract is invalid and the audit fails. Enabling, per module or per declaration, restricts only where a true relation may be used. It never changes which relations hold: enabling is monotone, and the Lean model states that.
+
+Their tests belong to that card:
+
+- `#overwritable` on a relation item fails the audit;
+- two derivations of one relation are admitted;
+- the reverse relation has no impl and is refused;
+- a covariant relation at a contravariant position is refused. This card provides the target sum, the layered resolver, the injections, the notes, and the `QT013` refusal that keeps every type impl out until then.
+
+> **Implementation & Provenance.** `qcore_frontend::contract_trait` (scanner); `crates/qcore-contract/src/contract_trait.rs` (`TraitCode`, `check_trait`, `resolve_layers`, `lower_registration`, `injected_clauses`), `contract_inclusion.rs` (`resolve_traits`, evidence replay), `contract_registration.rs`, `contract_loader.rs` (`registrations_are_bound`); `qcore_schemas::retained_by::Registration`, `qcore_schemas::contract::ContractTraitBinding`; gateway `legacy_retained_by.rs`. Gateway rules [112](agents/gateway.md#constraint-112), [12t](agents/gateway.md#constraint-12t), [10j](agents/gateway.md#constraint-10j). Lean: `QCore.CustodyTrait`. Card: `R130-INSTANCE-TRAIT` ([report](reports/r130-instance-registration-trait/README.md)).
 
 ---
 

@@ -1,0 +1,36 @@
+R130-FLB-NEW-PENDING probe (base 9e1ef771a).
+grep -rnE '\b(flb_output_new|flb_filter_new)\s*\(' src plugins include
+
+At 1a9b0d532 (private/fb-1a9b0d532/fluent-bit-clang-source):
+flb_output_new: defined src/flb_output.c:1221 (prototype include/fluent-bit/flb_output.h:1569); 6 calls / 6 files
+  src/flb_help.c:691  src/flb_chunk_trace.c:203  src/flb_lib.c:287
+  src/flb_config.c:1417  src/fluent-bit.c:589  plugins/custom_calyptia/calyptia.c:282
+flb_filter_new: defined src/flb_filter.c:447 (prototype include/fluent-bit/flb_filter.h:136); 5 calls / 5 files
+  src/flb_help.c:682  src/flb_processor.c:917  src/flb_lib.c:300
+  src/flb_config.c:1414  src/fluent-bit.c:579
+(r129 counted 7/7 and 6/6: the same sites plus the definition.)
+Neither is a macro or a static inline. Neither is declared in resource v1 at
+the base: the only declarations are the bounds models in
+providers/quirin-provider-fluent-bit/contracts/fluent_bit/null_deref.qv:100,106
+(bounds_contract_v1, nonnull_member p), so the new declarations carry
+`quant #view_of fluent_bit/null_deref.qv`.
+
+At 046accf6 (private/fb-046accf6/fluent-bit-clang-source), the parity inputs:
+flb_output_new: defined src/flb_output.c:755; calls src/flb_config.c:1343,
+  src/flb_help.c:683, src/flb_lib.c:285, src/flb_chunk_trace.c:203,
+  src/fluent-bit.c:524, plugins/custom_calyptia/calyptia.c:281
+flb_filter_new: defined src/flb_filter.c:436; calls src/flb_config.c:1340,
+  src/flb_processor.c:734, src/flb_help.c:674, src/flb_lib.c:298, src/fluent-bit.c:514
+Enclosing functions: configure_plugins_type (flb_config.c),
+  flb_processor_unit_create, build_plugin_help, flb_output and flb_filter
+  (flb_lib.c), trace_chunk_pipeline_thread, setup_cloud_output (calyptia.c).
+
+Parity selection: run/selection.json (the 9 files that define or call either
+function); database: every configuration of those files from the prepared
+046accf6 database, 16 entries, sha256
+e2e24a041749e2d39df10114dd45951ed4f83ae7d8985fa17fe52c6c8bb07232
+(scripts/make_db.py). Route: standard `quirin-audit current` (scripts/run-current.sh).
+src/fluent-bit.c is a gateway Unknown on that route (`-fPIE` cannot be
+preserved by the bounded gateway), so its two calls are never analysed.
+Root/provider tests that load the module (qcore_contract_corpus,
+contract_views, the provider crate tests) run in the card's scoped gate.

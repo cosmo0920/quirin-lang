@@ -379,6 +379,7 @@
       "dependencies": [],
       "modules": [
         "cfl/atomic.qv",
+        "cfl/cfl_arena_constructors.qv",
         "cfl/cfl_constructors.qv",
         "cfl/hash_state.qv",
         "cfl/intrusive_list.qv",
@@ -393,6 +394,7 @@
       ],
       "published": {},
       "resource_view": [
+        "cfl/cfl_arena_constructors.qv",
         "cfl/cfl_constructors.qv",
         "cfl/overlap_projections.qv",
         "cfl/resource_arena.qv",
@@ -445,6 +447,7 @@
         "fluent_bit/input_chunk_total_size.qv",
         "fluent_bit/input_collector_registration.qv",
         "fluent_bit/input_instance.qv",
+        "fluent_bit/instance_registry.qv",
         "fluent_bit/io_hash_metrics_fstore.qv",
         "fluent_bit/json_mut.qv",
         "fluent_bit/kv_fstore_lock_engine.qv",
@@ -875,6 +878,7 @@
         "fluent_bit/input_chunk_total_size.qv",
         "fluent_bit/input_collector_registration.qv",
         "fluent_bit/input_instance.qv",
+        "fluent_bit/instance_registry.qv",
         "fluent_bit/io_hash_metrics_fstore.qv",
         "fluent_bit/json_mut.qv",
         "fluent_bit/kv_fstore_lock_engine.qv",

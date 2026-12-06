@@ -1,0 +1,806 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Custody traits (card **R130-INSTANCE-TRAIT**, contract specification
+//! §C04.23; USER DECISIONS 2026-12-06: "A: impl per function", impls in the
+//! declaring module, trait default items with overrides, items sealed unless
+//! marked `quant #overwritable`, a missing required item invalidates the
+//! contract).
+//!
+//! ```text
+//! trait InstanceRegistry: resource_registration {
+//!     owner: formal = config;
+//!     quant #overwritable;
+//!     list: field = inputs;
+//!     ...
+//! };
+//! impl InstanceRegistry for flb_output_new { list = outputs; };
+//! extern fn flb_output_new(...) -> ptr<mut, u8>
+//! contract { requires resource_contract_v1; quant #via InstanceRegistry; ... };
+//! ```
+//!
+//! # What a trait is
+//!
+//! A trait refines one built-in **capability**, whose item schema (each
+//! item's name and kind) and lowering into resource v1 clauses are fixed
+//! here: a trait chooses defaults and which defaults an impl may override,
+//! never what an item means. The only capability is `resource_registration`
+//! (§C04.23.4): the call creates one instance, links it into a list of an
+//! owner object and keeps arguments in it.
+//!
+//! # Resolution (fail-closed)
+//!
+//! * **Opt-in only.** A declaration receives a trait's items only through
+//!   its own `quant #via TRAIT;` clause, and only together with exactly one
+//!   `impl TRAIT for FUNCTION { ... };` (which may be empty). A declaration
+//!   without the clause receives nothing; an undeclared function stays
+//!   uncontracted.
+//! * **Scope.** An unqualified trait is looked up among the module's own
+//!   traits; `NS::TRAIT` among the traits of the modules it includes directly
+//!   from the crate whose namespace that is (the `contract inherit` rule).
+//!   The impls visible to a declaration are those of its own module and of
+//!   the modules it includes directly. None, or more than one, for the
+//!   (trait, function) pair refuses (`QT004`, `QT005`).
+//! * **Items.** An impl may supply an item with no default (a required
+//!   item) and may override a default only where the trait marks the item
+//!   `quant #overwritable;`. Overriding a sealed item (`QT008`), leaving out a
+//!   required one (`QT009`), naming an item the trait does not declare or
+//!   naming one twice (`QT006`), and a value of the wrong kind (`QT007`) each
+//!   refuse the whole load: a contract with an invalid impl is never
+//!   published, never read as uncontracted.
+//!
+//! The elaborated text (the module with every trait and impl item blanked
+//! and each `quant #via TRAIT;` replaced by the lowered clauses) is what every
+//! consumer parses; the bindings travel as [`ContractTraitBinding`] in the
+//! module's inclusion evidence and replay with it.
+//!
+//! Lean model: `proof/QCore/CustodyTrait.lean`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use qcore_frontend::contract_trait::{
+    ContractImplDecl, ContractInjection, ContractTraitDecl, ContractTraitItem,
+};
+use qcore_schemas::contract::ContractTraitBinding;
+
+/// The trait refusals, in their own loader-owned `QT` namespace (the `QI` /
+/// `QL` precedent; no `Q` route code is allocated). Meanings:
+/// `docs/agents/diagnostics.md` and contract specification §C04.23.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TraitCode {
+    /// A malformed `trait`, `impl` or `quant #via` form, or a `#via` clause
+    /// outside a declaration's contract or stated twice by one declaration.
+    Qt001,
+    /// An ill-formed trait: an unknown capability; an item the capability
+    /// does not have, of another kind, declared twice or left out; a default
+    /// of the wrong kind; `quant #overwritable;` on an item with no default;
+    /// a trait name declared twice in one module.
+    Qt002,
+    /// A trait no scope resolves (unqualified and not declared in this
+    /// module, or `NS::TRAIT` and not in exactly one directly included module
+    /// of that namespace).
+    Qt003,
+    /// A declaration binds a trait and no impl for it is visible.
+    Qt004,
+    /// More than one impl of one trait for one function is visible, or one
+    /// module states two.
+    Qt005,
+    /// An impl names an item its trait does not declare, or names one twice.
+    Qt006,
+    /// An impl (or default) value of the wrong kind: a formal that is no
+    /// parameter of the bound function, a non-identifier, or `none` where the
+    /// item admits no `none`.
+    Qt007,
+    /// An impl overrides a default item its trait does not mark
+    /// `quant #overwritable;` (sealed).
+    Qt008,
+    /// An impl leaves out an item its trait declares with no default: the
+    /// contract is invalid.
+    Qt009,
+    /// A resolved impl violates its capability's obligations (for
+    /// `resource_registration`: the owner and a kept parameter are distinct,
+    /// a kept parameter has a slot and only then).
+    Qt010,
+    /// An impl for a declaration of the same module that does not bind its
+    /// trait with `quant #via`.
+    Qt011,
+    /// A registration clause on a declaration no trait binding states: the
+    /// registration clauses are the elaborated form of `quant #via`, never
+    /// written by hand on a published route.
+    Qt012,
+    /// An impl for a built-in type (`impl TRAIT for type TYPE`): the target
+    /// is read, but type targets are a designed extension point this card
+    /// does not admit (USER DECISION 2026-12-06; contract specification
+    /// C04.23.6).
+    Qt013,
+    /// `quant #sealed;` with nothing to close: on a trait item (nothing is
+    /// open before the trait), or on an impl's supply of a required item
+    /// (USER DECISION 2026-12-06: `#sealed` is valid only after
+    /// `#overwritable` opened the item).
+    Qt014,
+    /// An override of an item an earlier override closed with
+    /// `quant #sealed;`.
+    Qt015,
+    /// An injected clause (`quant #inject`) that is a registration clause or
+    /// a trait form: what a capability lowers is never injected by hand.
+    Qt016,
+}
+
+impl TraitCode {
+    /// The stable spelling.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Qt001 => "QT001",
+            Self::Qt002 => "QT002",
+            Self::Qt003 => "QT003",
+            Self::Qt004 => "QT004",
+            Self::Qt005 => "QT005",
+            Self::Qt006 => "QT006",
+            Self::Qt007 => "QT007",
+            Self::Qt008 => "QT008",
+            Self::Qt009 => "QT009",
+            Self::Qt010 => "QT010",
+            Self::Qt011 => "QT011",
+            Self::Qt012 => "QT012",
+            Self::Qt013 => "QT013",
+            Self::Qt014 => "QT014",
+            Self::Qt015 => "QT015",
+            Self::Qt016 => "QT016",
+        }
+    }
+}
+
+impl fmt::Display for TraitCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// A trait refusal before it is placed in a module.
+pub(crate) type Refusal = (TraitCode, String);
+
+/// An item's kind: what a value of it denotes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ItemKind {
+    /// A parameter of the bound function, by name.
+    Formal,
+    /// A C member name.
+    Field,
+    /// A C function name.
+    Function,
+}
+
+impl ItemKind {
+    const fn spelling(self) -> &'static str {
+        match self {
+            Self::Formal => "formal",
+            Self::Field => "field",
+            Self::Function => "function",
+        }
+    }
+
+    fn from_spelling(spelling: &str) -> Option<Self> {
+        Some(match spelling {
+            "formal" => Self::Formal,
+            "field" => Self::Field,
+            "function" => Self::Function,
+            _ => return None,
+        })
+    }
+}
+
+/// One item of a capability's fixed schema.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CapabilityItem {
+    pub(crate) name: &'static str,
+    pub(crate) kind: ItemKind,
+    /// Whether the value `none` (the item states nothing) is admitted.
+    pub(crate) none: bool,
+}
+
+/// The word an item's value takes to state nothing.
+pub(crate) const NONE: &str = "none";
+
+/// The registration capability (§C04.23.4).
+pub(crate) const RESOURCE_REGISTRATION: &str = "resource_registration";
+
+const REGISTRATION_ITEMS: [CapabilityItem; 7] = [
+    CapabilityItem {
+        name: "owner",
+        kind: ItemKind::Formal,
+        none: false,
+    },
+    CapabilityItem {
+        name: "list",
+        kind: ItemKind::Field,
+        none: false,
+    },
+    CapabilityItem {
+        name: "owner_slot",
+        kind: ItemKind::Field,
+        none: true,
+    },
+    CapabilityItem {
+        name: "owner_keeper",
+        kind: ItemKind::Field,
+        none: true,
+    },
+    CapabilityItem {
+        name: "retained",
+        kind: ItemKind::Formal,
+        none: true,
+    },
+    CapabilityItem {
+        name: "retained_slot",
+        kind: ItemKind::Field,
+        none: true,
+    },
+    CapabilityItem {
+        name: "teardown",
+        kind: ItemKind::Function,
+        none: false,
+    },
+];
+
+/// The capabilities a trait may refine, with their item schemas.
+pub(crate) fn capability(name: &str) -> Option<&'static [CapabilityItem]> {
+    (name == RESOURCE_REGISTRATION).then_some(&REGISTRATION_ITEMS[..])
+}
+
+fn identifier(word: &str) -> bool {
+    let mut chars = word.chars();
+    chars
+        .next()
+        .is_some_and(|c| c == '_' || c.is_ascii_alphabetic())
+        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+}
+
+/// A trait that passed [`check_trait`]: its items in capability order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CheckedTrait {
+    pub(crate) name: String,
+    pub(crate) capability: &'static str,
+    pub(crate) items: Vec<(CapabilityItem, ContractTraitItem)>,
+    /// What every binding of the trait receives besides the lowering.
+    pub(crate) injections: Vec<ContractInjection>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qcore_frontend::contract_trait::{
+        ContractImplItem, ContractImplTarget, scan_contract_traits,
+    };
+
+    fn trait_and_impls(text: &str) -> (CheckedTrait, Vec<ContractImplDecl>) {
+        let syntax = scan_contract_traits(text).expect("scans");
+        (
+            check_trait(&syntax.traits[0]).expect("checks"),
+            syntax.impls,
+        )
+    }
+
+    const TRAIT: &str = "module contract;
+trait T: resource_registration {
+    owner: formal = config;
+    owner_slot: field = config;
+    retained: formal = data;
+    retained_slot: field = data;
+    quant #overwritable;
+    list: field = inputs;
+    owner_keeper: field = none;
+    teardown: function;
+};
+";
+
+    fn layer(items: &[(&str, &str, bool)]) -> ContractImplDecl {
+        ContractImplDecl {
+            span: qcore_frontend::lexer::Span { start: 0, end: 0 },
+            namespace: None,
+            trait_name: "T".into(),
+            target: ContractImplTarget::Function("f".into()),
+            items: items
+                .iter()
+                .map(|(name, value, sealed)| ContractImplItem {
+                    name: (*name).into(),
+                    value: (*value).into(),
+                    sealed: *sealed,
+                })
+                .collect(),
+            injections: Vec::new(),
+        }
+    }
+
+    fn params() -> Vec<String> {
+        vec!["config".into(), "data".into()]
+    }
+
+    #[test]
+    fn a_sealed_override_closes_the_item_to_every_later_layer() {
+        let (checked, _) = trait_and_impls(TRAIT);
+        // The more general layer overrides the open `list` and seals it.
+        let general = layer(&[("list", "outputs", true), ("teardown", "out_exit", false)]);
+        let specific = layer(&[("list", "filters", false)]);
+        let refused = resolve_layers(&checked, &[&general, &specific], &params()).unwrap_err();
+        assert_eq!(refused.0, TraitCode::Qt015, "{}", refused.1);
+        // Unsealed, the later layer wins.
+        let open = layer(&[("list", "outputs", false), ("teardown", "out_exit", false)]);
+        let resolved = resolve_layers(&checked, &[&open, &specific], &params()).unwrap();
+        assert_eq!(resolved.values["list"], "filters");
+        // A sealed override with nothing after it resolves.
+        let resolved = resolve_layers(&checked, &[&general], &params()).unwrap();
+        assert_eq!(resolved.values["list"], "outputs");
+    }
+
+    #[test]
+    fn sealed_with_nothing_to_close_refuses() {
+        // On the supply of a required item.
+        let (checked, _) = trait_and_impls(TRAIT);
+        let required = layer(&[("teardown", "out_exit", true)]);
+        let refused = resolve_layers(&checked, &[&required], &params()).unwrap_err();
+        assert_eq!(refused.0, TraitCode::Qt014);
+        // On a sealed (unmarked) default: an override, refused as such.
+        let unmarked = layer(&[
+            ("owner_keeper", "processor", true),
+            ("teardown", "x", false),
+        ]);
+        assert_eq!(
+            resolve_layers(&checked, &[&unmarked], &params())
+                .unwrap_err()
+                .0,
+            TraitCode::Qt008
+        );
+        // On a trait item.
+        let syntax = scan_contract_traits(&TRAIT.replace(
+            "    quant #overwritable;\n    list",
+            "    quant #sealed;\n    list",
+        ))
+        .unwrap();
+        assert_eq!(
+            check_trait(&syntax.traits[0]).unwrap_err().0,
+            TraitCode::Qt014
+        );
+        let both = scan_contract_traits(&TRAIT.replace(
+            "    quant #overwritable;\n    list",
+            "    quant #overwritable;\n    quant #sealed;\n    list",
+        ))
+        .unwrap();
+        assert_eq!(
+            check_trait(&both.traits[0]).unwrap_err().0,
+            TraitCode::Qt014
+        );
+    }
+}
+
+impl PartialEq for CapabilityItem {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.kind == other.kind && self.none == other.none
+    }
+}
+impl Eq for CapabilityItem {}
+
+/// Whether `value` is a well-kinded value of `item` *before* the bound
+/// function is known (a formal is checked against the parameters when an
+/// impl resolves).
+fn value_shape(item: &CapabilityItem, value: &str) -> bool {
+    if value == NONE {
+        return item.none;
+    }
+    identifier(value)
+}
+
+/// Check one trait against its capability (`QT002`).
+pub(crate) fn check_trait(declaration: &ContractTraitDecl) -> Result<CheckedTrait, Refusal> {
+    let refuse = |message: String| (TraitCode::Qt002, message);
+    let name = &declaration.name;
+    let schema = capability(&declaration.capability).ok_or_else(|| {
+        refuse(format!(
+            "trait `{name}` refines `{}`, which is no capability (the only one is \
+             `{RESOURCE_REGISTRATION}`)",
+            declaration.capability
+        ))
+    })?;
+    let mut seen = BTreeSet::new();
+    for item in &declaration.items {
+        if item.sealed {
+            return Err((
+                TraitCode::Qt014,
+                format!(
+                    "trait `{name}` marks `{}` `quant #sealed;`: nothing is open before the \
+                     trait, so it closes nothing (an impl seals its own override)",
+                    item.name
+                ),
+            ));
+        }
+        let Some(slot) = schema.iter().find(|slot| slot.name == item.name) else {
+            return Err(refuse(format!(
+                "trait `{name}` declares `{}`, which `{}` does not have",
+                item.name, declaration.capability
+            )));
+        };
+        if !seen.insert(item.name.as_str()) {
+            return Err(refuse(format!(
+                "trait `{name}` declares `{}` twice",
+                item.name
+            )));
+        }
+        if ItemKind::from_spelling(&item.kind) != Some(slot.kind) {
+            return Err(refuse(format!(
+                "trait `{name}` declares `{}: {}`; the capability's `{}` is a `{}`",
+                item.name,
+                item.kind,
+                item.name,
+                slot.kind.spelling()
+            )));
+        }
+        match &item.default {
+            None if item.overwritable => {
+                return Err(refuse(format!(
+                    "trait `{name}` marks `{}` `quant #overwritable;` but gives it no default: \
+                     an item with no default is supplied by every impl, never overridden",
+                    item.name
+                )));
+            }
+            Some(value) if !value_shape(slot, value) => {
+                return Err(refuse(format!(
+                    "trait `{name}`'s default `{} = {value}` is not a `{}`{}",
+                    item.name,
+                    slot.kind.spelling(),
+                    if slot.none { " or `none`" } else { "" }
+                )));
+            }
+            _ => {}
+        }
+    }
+    let mut items = Vec::with_capacity(schema.len());
+    for slot in schema {
+        let Some(item) = declaration.items.iter().find(|item| item.name == slot.name) else {
+            return Err(refuse(format!(
+                "trait `{name}` leaves out the capability's item `{}`",
+                slot.name
+            )));
+        };
+        items.push((*slot, item.clone()));
+    }
+    for injected in &declaration.injections {
+        check_injection(injected)?;
+    }
+    Ok(CheckedTrait {
+        name: name.clone(),
+        capability: RESOURCE_REGISTRATION,
+        items,
+        injections: declaration.injections.clone(),
+    })
+}
+
+/// The values one impl resolves to: every item's value by name, and the
+/// items the impl supplied.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ResolvedItems {
+    pub(crate) values: BTreeMap<String, String>,
+    pub(crate) supplied: Vec<String>,
+}
+
+/// Resolve an impl's items against its trait for a function whose
+/// parameters are `parameters` (`QT006`-`QT010`).
+pub(crate) fn resolve_items(
+    checked: &CheckedTrait,
+    implementation: &ContractImplDecl,
+    parameters: &[String],
+) -> Result<ResolvedItems, Refusal> {
+    resolve_layers(checked, &[implementation], parameters)
+}
+
+/// What one item is while the layers apply: its value (none for a required
+/// item not yet supplied), whether it is open to an override, and whether a
+/// `#sealed` override closed it.
+struct ItemState {
+    value: Option<String>,
+    open: bool,
+    sealed: bool,
+}
+
+/// Resolve the impl layers of one binding over the trait, most general first
+/// (USER DECISIONS 2026-12-06): an item is closed unless the trait marks it
+/// `quant #overwritable;`; a later layer may override an open item, and the
+/// later layer wins; an override marked `quant #sealed;` closes the item to
+/// every later layer (`QT015`); `#sealed` on anything no `#overwritable`
+/// opened closes nothing and refuses (`QT014`), and so does `#sealed` on the
+/// supply of a required item. This card's bindings have one layer, the
+/// function impl; a type-impl layer before it is the designed extension
+/// point (C04.23.6).
+pub(crate) fn resolve_layers(
+    checked: &CheckedTrait,
+    layers: &[&ContractImplDecl],
+    parameters: &[String],
+) -> Result<ResolvedItems, Refusal> {
+    let trait_name = &checked.name;
+    let function = layers.last().map_or_else(
+        || "?".to_owned(),
+        |implementation| implementation.target.written(),
+    );
+    let function = &function;
+    let mut states: BTreeMap<&str, ItemState> = checked
+        .items
+        .iter()
+        .map(|(slot, item)| {
+            (
+                slot.name,
+                ItemState {
+                    value: item.default.clone(),
+                    open: item.overwritable && item.default.is_some(),
+                    sealed: false,
+                },
+            )
+        })
+        .collect();
+    let mut supplied: Vec<String> = Vec::new();
+    for implementation in layers {
+        let target = implementation.target.written();
+        for injected in &implementation.injections {
+            check_injection(injected)?;
+        }
+        let mut seen = BTreeSet::new();
+        for written in &implementation.items {
+            let name = written.name.as_str();
+            let Some(state) = states.get_mut(name) else {
+                return Err((
+                    TraitCode::Qt006,
+                    format!(
+                        "impl {trait_name} for {target} names `{name}`, which the trait does not \
+                         declare"
+                    ),
+                ));
+            };
+            if !seen.insert(name) {
+                return Err((
+                    TraitCode::Qt006,
+                    format!("impl {trait_name} for {target} names `{name}` twice"),
+                ));
+            }
+            let required = checked
+                .items
+                .iter()
+                .any(|(slot, item)| slot.name == name && item.default.is_none());
+            if required && state.value.is_none() {
+                // Supplying a required item is not an override: nothing was
+                // open, so nothing can be sealed.
+                if written.sealed {
+                    return Err((
+                        TraitCode::Qt014,
+                        format!(
+                            "impl {trait_name} for {target} marks its supply of the required \
+                             item `{name}` `quant #sealed;`, which closes nothing no \
+                             `#overwritable` opened"
+                        ),
+                    ));
+                }
+            } else if state.sealed {
+                return Err((
+                    TraitCode::Qt015,
+                    format!(
+                        "impl {trait_name} for {target} overrides `{name}`, which an earlier \
+                         override closed with `quant #sealed;`"
+                    ),
+                ));
+            } else if !state.open {
+                return Err((
+                    TraitCode::Qt008,
+                    format!(
+                        "impl {trait_name} for {target} overrides `{name}`, which the trait \
+                         seals: only an item marked `quant #overwritable;` may be overridden"
+                    ),
+                ));
+            } else if written.sealed {
+                state.open = false;
+                state.sealed = true;
+            }
+            state.value = Some(written.value.clone());
+            if !supplied.iter().any(|known| known == name) {
+                supplied.push(name.to_owned());
+            }
+        }
+    }
+    let mut values = BTreeMap::new();
+    for (slot, _) in &checked.items {
+        let Some(value) = states[slot.name].value.clone() else {
+            return Err((
+                TraitCode::Qt009,
+                format!(
+                    "impl {trait_name} for {function} leaves out `{}`, which the trait declares \
+                     with no default: the contract of `{function}` is invalid",
+                    slot.name
+                ),
+            ));
+        };
+        let well_kinded = value_shape(slot, &value)
+            && (slot.kind != ItemKind::Formal || value == NONE || parameters.contains(&value));
+        if !well_kinded {
+            return Err((
+                TraitCode::Qt007,
+                format!(
+                    "impl {trait_name} for {function}: `{} = {value}` is not a `{}`{}{}",
+                    slot.name,
+                    slot.kind.spelling(),
+                    if slot.kind == ItemKind::Formal {
+                        format!(" of `{function}`")
+                    } else {
+                        String::new()
+                    },
+                    if slot.none { " or `none`" } else { "" }
+                ),
+            ));
+        }
+        values.insert(slot.name.to_owned(), value);
+    }
+    // Keep the trait's item order in the supplied list.
+    supplied.sort_by_key(|name| {
+        checked
+            .items
+            .iter()
+            .position(|(slot, _)| slot.name == name.as_str())
+    });
+    registration_obligations(trait_name, function, &values)?;
+    Ok(ResolvedItems { values, supplied })
+}
+
+/// The `resource_registration` obligations every resolved impl meets,
+/// defaults and overrides alike (`QT010`; Lean `CustodyTrait.Lawful`).
+fn registration_obligations(
+    trait_name: &str,
+    function: &str,
+    values: &BTreeMap<String, String>,
+) -> Result<(), Refusal> {
+    let refuse = |message: &str| {
+        (
+            TraitCode::Qt010,
+            format!("impl {trait_name} for {function}: {message}"),
+        )
+    };
+    let get = |name: &str| values.get(name).map_or(NONE, String::as_str);
+    if get("owner") == get("retained") {
+        return Err(refuse(
+            "the owner is not also the kept parameter (an owner keeping itself is an owner slot)",
+        ));
+    }
+    if (get("retained") == NONE) != (get("retained_slot") == NONE) {
+        return Err(refuse(
+            "a kept parameter has exactly one slot, and a slot exactly one kept parameter",
+        ));
+    }
+    Ok(())
+}
+
+/// The resource v1 clauses a resolved registration lowers to, as
+/// `(introducer, expression)` pairs, in the order the specification gives
+/// (§C04.23.4).
+pub(crate) fn lower_registration(
+    trait_name: &str,
+    values: &BTreeMap<String, String>,
+) -> Vec<(String, String)> {
+    let get = |name: &str| values.get(name).map_or(NONE, String::as_str).to_owned();
+    let owner = get("owner");
+    let retained = get("retained");
+    let ensures = |expression: String| ("ensures normal".to_owned(), expression);
+    let mut clauses = vec![ensures(format!("resource_borrowed({owner})"))];
+    if retained != NONE {
+        clauses.push(ensures(format!("resource_borrowed({retained})")));
+        clauses.push(ensures(format!(
+            "resource_retained_by({retained}, {owner})"
+        )));
+    }
+    clauses.push(ensures(format!(
+        "resource_return_interior({owner}, nullable)"
+    )));
+    clauses.push(ensures(format!(
+        "resource_registered({trait_name}, {owner}, {}, {})",
+        get("list"),
+        get("teardown")
+    )));
+    for slot in ["owner_slot", "owner_keeper"] {
+        let field = get(slot);
+        if field != NONE {
+            clauses.push(ensures(format!(
+                "resource_registered_slot({owner}, {field})"
+            )));
+        }
+    }
+    if retained != NONE {
+        clauses.push(ensures(format!(
+            "resource_registered_slot({retained}, {})",
+            get("retained_slot")
+        )));
+    }
+    clauses
+}
+
+/// The words of an injected clause that would restate a capability's
+/// lowering or a trait form.
+const UNINJECTABLE: [&str; 2] = ["resource_registered", "resource_registered_slot"];
+
+/// An injected clause may be any clause the declaration could state by
+/// hand, except a registration clause (`QT016`): what a capability lowers
+/// comes only from its items. A note is inert and always admitted.
+fn check_injection(injected: &ContractInjection) -> Result<(), Refusal> {
+    let ContractInjection::Clause(text) = injected else {
+        return Ok(());
+    };
+    let words = text
+        .split(|c: char| !(c == '_' || c.is_ascii_alphanumeric()))
+        .collect::<Vec<_>>();
+    if words.iter().any(|word| UNINJECTABLE.contains(word))
+        || text.contains("#via")
+        || text.contains("#sealed")
+    {
+        return Err((
+            TraitCode::Qt016,
+            format!(
+                "`quant #inject {text};` restates a registration clause or a trait form; those \
+                 come only from the capability's items"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The clauses a binding injects, in order: the trait's, then the impl's.
+pub(crate) fn injected_clauses(
+    checked: &CheckedTrait,
+    implementation: &ContractImplDecl,
+) -> Vec<String> {
+    checked
+        .injections
+        .iter()
+        .chain(&implementation.injections)
+        .filter_map(|injected| match injected {
+            ContractInjection::Clause(text) => Some(text.clone()),
+            ContractInjection::Note(_) => None,
+        })
+        .collect()
+}
+
+/// The notes a binding carries, in the same order. Inert.
+fn notes(checked: &CheckedTrait, implementation: &ContractImplDecl) -> Vec<String> {
+    checked
+        .injections
+        .iter()
+        .chain(&implementation.injections)
+        .filter_map(|injected| match injected {
+            ContractInjection::Note(text) => Some(text.clone()),
+            ContractInjection::Clause(_) => None,
+        })
+        .collect()
+}
+
+/// The binding record of one resolved declaration.
+pub(crate) fn binding(
+    checked: &CheckedTrait,
+    trait_module: &str,
+    implementation: &ContractImplDecl,
+    impl_module: &str,
+    resolved: &ResolvedItems,
+) -> ContractTraitBinding {
+    ContractTraitBinding {
+        trait_name: checked.name.clone(),
+        trait_module: trait_module.to_owned(),
+        capability: checked.capability.to_owned(),
+        impl_module: impl_module.to_owned(),
+        items: resolved.values.clone(),
+        supplied: resolved.supplied.clone(),
+        notes: notes(checked, implementation),
+        injected: injected_clauses(checked, implementation),
+    }
+}

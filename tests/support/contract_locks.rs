@@ -48,7 +48,14 @@ use serde_json::Value;
 pub const LOCK_SCHEMA: u64 = 2;
 /// The resource-contract tables a declaration of a module the v1 loader
 /// accepts lands in, as the lock spells them.
-pub const RESOURCE_TABLES: [&str; 4] = ["functions", "pending_review", "relational", "retaining"];
+pub const RESOURCE_TABLES: [&str; 5] = [
+    "functions",
+    "pending_review",
+    "relational",
+    "retaining",
+    // Card R130-CFL-ARENA-EXT (C04.3.7).
+    "owned_unless",
+];
 
 /// The aggregate counts the inventory locks state. Field names are
 /// `contract_corpus.LOCK_TOTAL_FIELDS`'.
@@ -76,11 +83,12 @@ pub struct LockTotals {
     pub pending_review: usize,
     pub relational: usize,
     pub retaining: usize,
+    pub owned_unless: usize,
 }
 
 impl LockTotals {
     /// The totals as `(field, value)` pairs, in `LOCK_TOTAL_FIELDS` order.
-    pub fn fields(&self) -> [(&'static str, usize); 11] {
+    pub fn fields(&self) -> [(&'static str, usize); 12] {
         [
             ("crates", self.crates),
             ("corpus_modules", self.corpus_modules),
@@ -93,6 +101,7 @@ impl LockTotals {
             ("pending_review", self.pending_review),
             ("relational", self.relational),
             ("retaining", self.retaining),
+            ("owned_unless", self.owned_unless),
         ]
     }
 }
@@ -247,6 +256,7 @@ pub fn try_lock_contents(
                     "functions" => &mut totals.functions,
                     "pending_review" => &mut totals.pending_review,
                     "relational" => &mut totals.relational,
+                    "owned_unless" => &mut totals.owned_unless,
                     _ => &mut totals.retaining,
                 } += 1;
             }

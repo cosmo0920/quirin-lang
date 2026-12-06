@@ -422,9 +422,7 @@ pub fn read_corpus(index: &Path) -> Result<BTreeMap<String, String>, String> {
                         "ambiguous contract module aliases `{other}` and `{logical}`"
                     ));
                 }
-                let text = if qcore_frontend::contract_inclusion::contains_contract_inclusion_syntax(
-                    &written,
-                ) {
+                let text = if crate::contract_inclusion::uses_contract_inclusion(&written) {
                     let load_path = load_path
                         .as_ref()
                         .ok_or("a module uses inclusion but the corpus names no load path")?;

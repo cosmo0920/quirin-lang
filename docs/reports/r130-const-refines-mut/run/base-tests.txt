@@ -1,0 +1,13 @@
+R130-CONST-REFINES-MUT: base (9e1ef771a) referring tests, scripts/tests.sh base
+step             exit  passed failed ignored
+corpus             0      6      0      0   qcore-compiler --test qcore_contract_corpus
+loader             0     11      0      0   qcore-compiler --test contract_loader
+views              0     17      0      0   qcore-contract --test contract_views
+source-analysis    0     25      0      0   quirin-source-analysis --lib chunk_ (101 filtered out)
+verification       0     29      0      0   qcore-verification --test source_effect --test source_effect_obligations --test composition_bounds --test source_effect_helper_target --test source_effect_mutations (five binaries, printed results 2, 9, 1, 11, 6)
+conformance        0      1      0      0   qcore-provider-conformance --test source_effect (519 s)
+chunkio            0      1      0      0   qcore-provider-chunkio
+total                    90      0      0
+Named by R130-CIO-MODELS, both ok on the base:
+  chunk_contract::tests::const_contract_rejects_even_an_idempotent_c_write ... ok
+  real_package_proposes_source_effects_without_admitting_false_contracts ... ok

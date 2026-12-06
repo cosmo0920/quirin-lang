@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "r130-flb-new-pending",
+  "description": "Card R130-FLB-NEW-PENDING behaviour parity: the units that define or call flb_output_new / flb_filter_new at 046accf6.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fb-flb-new",
+      "files": [
+        "src/flb_output.c",
+        "src/flb_filter.c",
+        "src/flb_config.c",
+        "src/flb_processor.c",
+        "src/flb_help.c",
+        "src/flb_lib.c",
+        "src/flb_chunk_trace.c",
+        "src/fluent-bit.c",
+        "plugins/custom_calyptia/calyptia.c"
+      ]
+    }
+  ]
+}

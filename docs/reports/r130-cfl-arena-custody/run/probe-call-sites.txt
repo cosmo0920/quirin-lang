@@ -1,0 +1,239 @@
+#### revision 1a9b0d532
+cfl_variant_create_from_bytes_in 7/5
+src/flb_mp.c:2107:        return cfl_variant_create_from_bytes_in(arena, (char *) object->via.bin.ptr,
+src/opentelemetry/flb_opentelemetry_logs_proto.c:997:    return cfl_variant_create_from_bytes_in(builder->arena,
+src/opentelemetry/flb_opentelemetry_logs_json.c:676:            *out_variant = cfl_variant_create_from_bytes_in(builder->arena, (char *) byt
+src/opentelemetry/flb_opentelemetry_logs_json.c:1034:                    cfl_variant_create_from_bytes_in(builder->arena,
+src/opentelemetry/flb_opentelemetry_logs_json.c:1045:                    cfl_variant_create_from_bytes_in(builder->arena,
+plugins/processor_fts/fts_values.c:219:            return cfl_variant_create_from_bytes_in(arena, v->data.as_bytes,
+plugins/processor_content_modifier/cm_logs.c:281:            arena_converted = cfl_variant_create_from_bytes_in(
+cfl_variant_create_from_bool_in 6/5
+src/flb_mp.c:2095:        return cfl_variant_create_from_bool_in(arena, object->via.boolean);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1170:        return cfl_variant_create_from_bool_in(builder->arena, value->bool_value);
+src/opentelemetry/flb_opentelemetry_logs_json.c:224:    return cfl_variant_create_from_bool_in(builder->arena, value);
+plugins/processor_fts/fts_values.c:205:        return cfl_variant_create_from_bool_in(arena, v->data.as_bool);
+plugins/processor_fts/fts_values.c:965:        v = cfl_variant_create_from_bool_in(arena, lua_toboolean(l, index));
+plugins/processor_content_modifier/cm_logs.c:286:            arena_converted = cfl_variant_create_from_bool_in(
+cfl_variant_create_from_double_in 6/5
+src/flb_mp.c:2102:        return cfl_variant_create_from_double_in(arena, object->via.f64);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1179:        return cfl_variant_create_from_double_in(builder->arena, value->double_value);
+src/opentelemetry/flb_opentelemetry_logs_json.c:216:    return cfl_variant_create_from_double_in(builder->arena, value);
+plugins/processor_fts/fts_values.c:211:        return cfl_variant_create_from_double_in(arena, v->data.as_double);
+plugins/processor_fts/fts_values.c:976:        v = cfl_variant_create_from_double_in(arena, number);
+plugins/processor_content_modifier/cm_logs.c:298:            arena_converted = cfl_variant_create_from_double_in(
+cfl_variant_create_from_null_in 6/5
+src/flb_mp.c:2093:        return cfl_variant_create_from_null_in(arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1159:        return cfl_variant_create_from_null_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1206:        return cfl_variant_create_from_null_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_json.c:232:    return cfl_variant_create_from_null_in(builder->arena);
+plugins/processor_fts/fts_values.c:203:        return cfl_variant_create_from_null_in(arena);
+plugins/processor_content_modifier/cm_logs.c:302:            arena_converted = cfl_variant_create_from_null_in(kvlist->arena);
+cfl_kvlist_create_in 7/4
+src/flb_mp.c:2130:        map = cfl_kvlist_create_in(arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1071:    return cfl_kvlist_create_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1082:    return cfl_kvlist_create_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_json.c:240:    return cfl_kvlist_create_in(builder->arena);
+src/opentelemetry/flb_opentelemetry_logs_json.c:793:        kvlist = cfl_kvlist_create_in(builder->arena);
+plugins/processor_fts/fts_values.c:262:        map = cfl_kvlist_create_in(arena);
+plugins/processor_fts/fts_values.c:1263:        map = cfl_kvlist_create_in(container_arena(v));
+cfl_array_create_in 6/4
+src/flb_mp.c:2110:        array = cfl_array_create_in(arena, object->via.array.size);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1125:    entries = cfl_array_create_in(builder->arena, array->n_values);
+src/opentelemetry/flb_opentelemetry_logs_json.c:510:    result = cfl_array_create_in(builder->arena, flb_json_node_arr_size(array));
+src/opentelemetry/flb_opentelemetry_logs_json.c:689:        array = cfl_array_create_in(builder->arena, 0);
+src/opentelemetry/flb_opentelemetry_logs_json.c:816:        array = cfl_array_create_in(builder->arena, flb_json_node_arr_size(value));
+plugins/processor_fts/fts_values.c:242:        array = cfl_array_create_in(arena, v->data.as_array->entry_count);
+cfl_variant_create_from_string_s_in 6/5
+src/flb_mp.c:2104:        return cfl_variant_create_from_string_s_in(arena, (char *) object->via.str.ptr,
+src/opentelemetry/flb_opentelemetry_logs_proto.c:985:    return cfl_variant_create_from_string_s_in(builder->arena, str, len, CFL_TRUE);
+src/opentelemetry/flb_opentelemetry_logs_json.c:185:    return cfl_variant_create_from_string_s_in(builder->arena,
+plugins/processor_fts/fts_values.c:216:                return cfl_variant_create_from_string_s_in(arena, v->data.as_string,
+plugins/processor_fts/fts_values.c:969:        v = cfl_variant_create_from_string_s_in(arena, (char *) str, length, CFL_FALSE);
+plugins/processor_content_modifier/cm_logs.c:276:            arena_converted = cfl_variant_create_from_string_s_in(
+cfl_variant_create_from_int64_in 5/5
+src/flb_mp.c:2099:        return cfl_variant_create_from_int64_in(arena, object->via.i64);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1021:    return cfl_variant_create_from_int64_in(builder->arena, val);
+src/opentelemetry/flb_opentelemetry_logs_json.c:207:    return cfl_variant_create_from_int64_in(builder->arena, value);
+plugins/processor_fts/fts_values.c:207:        return cfl_variant_create_from_int64_in(arena, v->data.as_int64);
+plugins/processor_content_modifier/cm_logs.c:290:            arena_converted = cfl_variant_create_from_int64_in(
+cfl_variant_create_from_uint64_in 5/5
+src/flb_mp.c:2097:        return cfl_variant_create_from_uint64_in(arena, object->via.u64);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1007:    return cfl_variant_create_from_uint64_in(builder->arena, val);
+src/opentelemetry/flb_opentelemetry_logs_json.c:195:    return cfl_variant_create_from_uint64_in(builder->arena, value);
+plugins/processor_fts/fts_values.c:209:        return cfl_variant_create_from_uint64_in(arena, v->data.as_uint64);
+plugins/processor_content_modifier/cm_logs.c:294:            arena_converted = cfl_variant_create_from_uint64_in(
+cfl_variant_create_from_array_in 6/4
+src/flb_mp.c:2124:        value = cfl_variant_create_from_array_in(arena, array);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1141:    variant = cfl_variant_create_from_array_in(builder->arena, entries);
+src/opentelemetry/flb_opentelemetry_logs_json.c:524:    variant = cfl_variant_create_from_array_in(builder->arena, result);
+src/opentelemetry/flb_opentelemetry_logs_json.c:691:            *out_variant = cfl_variant_create_from_array_in(builder->arena, array);
+src/opentelemetry/flb_opentelemetry_logs_json.c:830:        variant = cfl_variant_create_from_array_in(builder->arena, array);
+plugins/processor_fts/fts_values.c:256:        copy = cfl_variant_create_from_array_in(arena, array);
+cfl_variant_create_from_kvlist_in 10/4
+src/flb_mp.c:2153:        value = cfl_variant_create_from_kvlist_in(arena, map);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1055:    variant = cfl_variant_create_from_kvlist_in(builder->arena, value);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1191:        variant = cfl_variant_create_from_kvlist_in(builder->arena, kvlist);
+src/opentelemetry/flb_opentelemetry_logs_proto.c:1230:    object->variant = cfl_variant_create_from_kvlist_in(builder->arena, kvlist);
+src/opentelemetry/flb_opentelemetry_logs_json.c:270:    variant = cfl_variant_create_from_kvlist_in(builder->arena, value);
+src/opentelemetry/flb_opentelemetry_logs_json.c:291:    object->variant = cfl_variant_create_from_kvlist_in(builder->arena, kvlist);
+src/opentelemetry/flb_opentelemetry_logs_json.c:539:    variant = cfl_variant_create_from_kvlist_in(builder->arena, kvlist);
+src/opentelemetry/flb_opentelemetry_logs_json.c:805:        variant = cfl_variant_create_from_kvlist_in(builder->arena, kvlist);
+plugins/processor_fts/fts_values.c:278:        copy = cfl_variant_create_from_kvlist_in(arena, map);
+plugins/processor_fts/fts_values.c:1264:        child = map ? cfl_variant_create_from_kvlist_in(container_arena(v), map) : NULL;
+== total calls 70
+== arena argument spelled NULL (or 0) at the call
+cfl_variant_create_from_bytes_in 0
+cfl_variant_create_from_bool_in 0
+cfl_variant_create_from_double_in 0
+cfl_variant_create_from_null_in 0
+cfl_kvlist_create_in 0
+cfl_array_create_in 0
+cfl_variant_create_from_string_s_in 0
+cfl_variant_create_from_int64_in 0
+cfl_variant_create_from_uint64_in 0
+cfl_variant_create_from_array_in 0
+cfl_variant_create_from_kvlist_in 0
+== calls whose arena argument is a member ->arena, in a file testing '->arena != NULL'
+plugins/processor_content_modifier/cm_logs.c:276:            arena_converted = cfl_variant_create_from_string_s_in(
+plugins/processor_content_modifier/cm_logs.c:281:            arena_converted = cfl_variant_create_from_bytes_in(
+plugins/processor_content_modifier/cm_logs.c:286:            arena_converted = cfl_variant_create_from_bool_in(
+plugins/processor_content_modifier/cm_logs.c:290:            arena_converted = cfl_variant_create_from_int64_in(
+plugins/processor_content_modifier/cm_logs.c:294:            arena_converted = cfl_variant_create_from_uint64_in(
+plugins/processor_content_modifier/cm_logs.c:298:            arena_converted = cfl_variant_create_from_double_in(
+plugins/processor_content_modifier/cm_logs.c:302:            arena_converted = cfl_variant_create_from_null_in(kvlist->arena);
+== calls inside lib/cfl/src (units of the prepared database)
+lib/cfl/src/cfl_kvlist.c:91:    return cfl_kvlist_create_in(NULL);
+lib/cfl/src/cfl_kvlist.c:124:    return cfl_kvlist_create_in(parent->arena);
+lib/cfl/src/cfl_kvlist.c:174:    value_instance = cfl_variant_create_from_string_s_in(list->arena, value,
+lib/cfl/src/cfl_kvlist.c:202:    value_instance = cfl_variant_create_from_bytes_in(list->arena, value,
+lib/cfl/src/cfl_kvlist.c:255:    value_instance = cfl_variant_create_from_bool_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:282:    value_instance = cfl_variant_create_from_int64_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:309:    value_instance = cfl_variant_create_from_uint64_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:336:    value_instance = cfl_variant_create_from_double_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:363:    value_instance = cfl_variant_create_from_array_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:393:    value = cfl_array_create_in(list->arena, size);
+lib/cfl/src/cfl_kvlist.c:421:    value_instance = cfl_variant_create_from_kvlist_in(list->arena, value);
+lib/cfl/src/cfl_array.c:31:    return cfl_array_create_in(NULL, slot_count);
+lib/cfl/src/cfl_array.c:95:    return cfl_array_create_in(parent->arena, slot_count);
+lib/cfl/src/cfl_array.c:282:    value_instance = cfl_variant_create_from_string_s_in(
+lib/cfl/src/cfl_array.c:306:    value_instance = cfl_variant_create_from_bytes_in(
+lib/cfl/src/cfl_array.c:352:    value_instance = cfl_variant_create_from_bool_in(
+lib/cfl/src/cfl_array.c:375:    value_instance = cfl_variant_create_from_int64_in(
+lib/cfl/src/cfl_array.c:397:    value_instance = cfl_variant_create_from_uint64_in(
+lib/cfl/src/cfl_array.c:420:    value_instance = cfl_variant_create_from_double_in(
+lib/cfl/src/cfl_array.c:443:    value_instance = cfl_variant_create_from_null_in(
+lib/cfl/src/cfl_array.c:471:    value_instance = cfl_variant_create_from_array_in(array->arena, value);
+lib/cfl/src/cfl_array.c:498:    value = cfl_array_create_in(array->arena, size);
+lib/cfl/src/cfl_array.c:521:    value_instance = cfl_variant_create_from_kvlist_in(array->arena, value);
+lib/cfl/src/cfl_variant.c:481:    return cfl_variant_create_from_string_s_in(arena, value, strlen(value), CFL_FALSE);
+lib/cfl/src/cfl_variant.c:490:    instance = cfl_variant_create_from_string_s_in(arena, value, length, referenced);
+== definitions, macros, static inlines under lib/cfl
+lib/cfl/src/cfl_variant.c:484:struct cfl_variant *cfl_variant_create_from_bytes_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:98:struct cfl_variant *cfl_variant_create_from_bytes_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:497:struct cfl_variant *cfl_variant_create_from_bool_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:101:struct cfl_variant *cfl_variant_create_from_bool_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:536:struct cfl_variant *cfl_variant_create_from_double_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:107:struct cfl_variant *cfl_variant_create_from_double_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:549:struct cfl_variant *cfl_variant_create_from_null_in(struct cfl_arena *arena)
+lib/cfl/include/cfl/cfl_variant.h:109:struct cfl_variant *cfl_variant_create_from_null_in(struct cfl_arena *arena);
+lib/cfl/src/cfl_kvlist.c:94:struct cfl_kvlist *cfl_kvlist_create_in(struct cfl_arena *arena)
+lib/cfl/include/cfl/cfl_kvlist.h:55:struct cfl_kvlist *cfl_kvlist_create_in(struct cfl_arena *arena);
+lib/cfl/src/cfl_array.c:34:struct cfl_array *cfl_array_create_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_array.h:44:struct cfl_array *cfl_array_create_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:437:struct cfl_variant *cfl_variant_create_from_string_s_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:94:struct cfl_variant *cfl_variant_create_from_string_s_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:510:struct cfl_variant *cfl_variant_create_from_int64_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:103:struct cfl_variant *cfl_variant_create_from_int64_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:523:struct cfl_variant *cfl_variant_create_from_uint64_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:105:struct cfl_variant *cfl_variant_create_from_uint64_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:573:struct cfl_variant *cfl_variant_create_from_array_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:112:struct cfl_variant *cfl_variant_create_from_array_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:594:struct cfl_variant *cfl_variant_create_from_kvlist_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:114:struct cfl_variant *cfl_variant_create_from_kvlist_in(struct cfl_arena *arena,
+#### revision 046accf6
+cfl_variant_create_from_bytes_in 0/0
+cfl_variant_create_from_bool_in 0/0
+cfl_variant_create_from_double_in 0/0
+cfl_variant_create_from_null_in 0/0
+cfl_kvlist_create_in 0/0
+cfl_array_create_in 0/0
+cfl_variant_create_from_string_s_in 0/0
+cfl_variant_create_from_int64_in 0/0
+cfl_variant_create_from_uint64_in 0/0
+cfl_variant_create_from_array_in 0/0
+cfl_variant_create_from_kvlist_in 0/0
+== total calls 0
+== arena argument spelled NULL (or 0) at the call
+cfl_variant_create_from_bytes_in 0
+cfl_variant_create_from_bool_in 0
+cfl_variant_create_from_double_in 0
+cfl_variant_create_from_null_in 0
+cfl_kvlist_create_in 0
+cfl_array_create_in 0
+cfl_variant_create_from_string_s_in 0
+cfl_variant_create_from_int64_in 0
+cfl_variant_create_from_uint64_in 0
+cfl_variant_create_from_array_in 0
+cfl_variant_create_from_kvlist_in 0
+== calls whose arena argument is a member ->arena, in a file testing '->arena != NULL'
+== calls inside lib/cfl/src (units of the prepared database)
+lib/cfl/src/cfl_kvlist.c:91:    return cfl_kvlist_create_in(NULL);
+lib/cfl/src/cfl_kvlist.c:124:    return cfl_kvlist_create_in(parent->arena);
+lib/cfl/src/cfl_kvlist.c:174:    value_instance = cfl_variant_create_from_string_s_in(list->arena, value,
+lib/cfl/src/cfl_kvlist.c:202:    value_instance = cfl_variant_create_from_bytes_in(list->arena, value,
+lib/cfl/src/cfl_kvlist.c:255:    value_instance = cfl_variant_create_from_bool_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:282:    value_instance = cfl_variant_create_from_int64_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:309:    value_instance = cfl_variant_create_from_uint64_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:336:    value_instance = cfl_variant_create_from_double_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:363:    value_instance = cfl_variant_create_from_array_in(list->arena, value);
+lib/cfl/src/cfl_kvlist.c:393:    value = cfl_array_create_in(list->arena, size);
+lib/cfl/src/cfl_kvlist.c:421:    value_instance = cfl_variant_create_from_kvlist_in(list->arena, value);
+lib/cfl/src/cfl_array.c:31:    return cfl_array_create_in(NULL, slot_count);
+lib/cfl/src/cfl_array.c:95:    return cfl_array_create_in(parent->arena, slot_count);
+lib/cfl/src/cfl_array.c:282:    value_instance = cfl_variant_create_from_string_s_in(
+lib/cfl/src/cfl_array.c:306:    value_instance = cfl_variant_create_from_bytes_in(
+lib/cfl/src/cfl_array.c:352:    value_instance = cfl_variant_create_from_bool_in(
+lib/cfl/src/cfl_array.c:375:    value_instance = cfl_variant_create_from_int64_in(
+lib/cfl/src/cfl_array.c:397:    value_instance = cfl_variant_create_from_uint64_in(
+lib/cfl/src/cfl_array.c:420:    value_instance = cfl_variant_create_from_double_in(
+lib/cfl/src/cfl_array.c:443:    value_instance = cfl_variant_create_from_null_in(
+lib/cfl/src/cfl_array.c:471:    value_instance = cfl_variant_create_from_array_in(array->arena, value);
+lib/cfl/src/cfl_array.c:498:    value = cfl_array_create_in(array->arena, size);
+lib/cfl/src/cfl_array.c:521:    value_instance = cfl_variant_create_from_kvlist_in(array->arena, value);
+lib/cfl/src/cfl_variant.c:481:    return cfl_variant_create_from_string_s_in(arena, value, strlen(value), CFL_FALSE);
+lib/cfl/src/cfl_variant.c:490:    instance = cfl_variant_create_from_string_s_in(arena, value, length, referenced);
+== definitions, macros, static inlines under lib/cfl
+lib/cfl/src/cfl_variant.c:484:struct cfl_variant *cfl_variant_create_from_bytes_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:98:struct cfl_variant *cfl_variant_create_from_bytes_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:497:struct cfl_variant *cfl_variant_create_from_bool_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:101:struct cfl_variant *cfl_variant_create_from_bool_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:536:struct cfl_variant *cfl_variant_create_from_double_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:107:struct cfl_variant *cfl_variant_create_from_double_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:549:struct cfl_variant *cfl_variant_create_from_null_in(struct cfl_arena *arena)
+lib/cfl/include/cfl/cfl_variant.h:109:struct cfl_variant *cfl_variant_create_from_null_in(struct cfl_arena *arena);
+lib/cfl/src/cfl_kvlist.c:94:struct cfl_kvlist *cfl_kvlist_create_in(struct cfl_arena *arena)
+lib/cfl/include/cfl/cfl_kvlist.h:55:struct cfl_kvlist *cfl_kvlist_create_in(struct cfl_arena *arena);
+lib/cfl/src/cfl_array.c:34:struct cfl_array *cfl_array_create_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_array.h:44:struct cfl_array *cfl_array_create_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:437:struct cfl_variant *cfl_variant_create_from_string_s_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:94:struct cfl_variant *cfl_variant_create_from_string_s_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:510:struct cfl_variant *cfl_variant_create_from_int64_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:103:struct cfl_variant *cfl_variant_create_from_int64_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:523:struct cfl_variant *cfl_variant_create_from_uint64_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:105:struct cfl_variant *cfl_variant_create_from_uint64_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:573:struct cfl_variant *cfl_variant_create_from_array_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:112:struct cfl_variant *cfl_variant_create_from_array_in(struct cfl_arena *arena,
+lib/cfl/src/cfl_variant.c:594:struct cfl_variant *cfl_variant_create_from_kvlist_in(struct cfl_arena *arena,
+lib/cfl/include/cfl/cfl_variant.h:114:struct cfl_variant *cfl_variant_create_from_kvlist_in(struct cfl_arena *arena,
+#### already declared under providers/*/contracts
+cfl_variant_create_from_bytes_in 0
+cfl_variant_create_from_bool_in 0
+cfl_variant_create_from_double_in 0
+cfl_variant_create_from_null_in 0
+cfl_kvlist_create_in 0
+cfl_array_create_in 0
+cfl_variant_create_from_string_s_in 0
+cfl_variant_create_from_int64_in 0
+cfl_variant_create_from_uint64_in 0
+cfl_variant_create_from_array_in 0
+cfl_variant_create_from_kvlist_in 0

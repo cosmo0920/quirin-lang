@@ -1,0 +1,9 @@
+pin: quirin-provider-fluent-bit at git 046accf6aded7906f66a1baf0202da349e521736: 178 recorded, 221 in force through another revision, 17 not in force, 0 stale (<worktree>/providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_filter_new: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 046accf6aded7906f66a1baf0202da349e521736 not recorded
+  x flb_output_new: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in src/flb_output.c)
+pin: quirin-provider-fluent-bit at git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97: 119 recorded, 279 in force through another revision, 18 not in force, 0 stale (<worktree>/providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_filter_new: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 66910c10a4d7eafa810b84229cf2dcf7b0f26f97 not recorded
+  x flb_output_new: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in src/flb_output.c)
+pin: quirin-provider-fluent-bit at git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e: 31 recorded, 368 in force through another revision, 17 not in force, 0 stale (<worktree>/providers/quirin-provider-fluent-bit/contracts.lock)
+  = flb_filter_new: in force through the identity reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e; git 6d12f29c43b6b84fde91f1f124f53a67cf5be08e not recorded
+  x flb_output_new: not in force (source-changed): the audited source's sites match no reviewed identity (reviewed at git 1a9b0d532ff372562f215e69d83555599bbaa06e: differs in src/flb_output.c)

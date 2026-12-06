@@ -574,6 +574,7 @@ mod exact_formal_tests {
             cell_tests: Default::default(),
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
+            owned_unless: Default::default(),
         };
         let facts = FunctionFacts {
             volatile_objects: BTreeSet::from(["p".into()]),

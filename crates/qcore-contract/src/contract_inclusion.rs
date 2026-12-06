@@ -87,6 +87,9 @@ use qcore_frontend::contract_inclusion::{
     ContractIncludeDirective, ContractInclusionSyntaxErrorKind, contains_contract_inclusion_syntax,
     scan_contract_inclusion, valid_contract_crate_name, valid_contract_module_path,
 };
+use qcore_frontend::contract_trait::{
+    ContractImplDecl, ContractViaSite, contains_contract_trait_syntax, scan_contract_traits,
+};
 use qcore_frontend::frontend::{
     DeclarationKind, SourceContractClauseKind, SourceContractExitSelector, SourceDeclaration,
     SourceModuleMode, parse_source_program,
@@ -95,7 +98,12 @@ use qcore_frontend::lexer::{TokenKind, lex};
 use qcore_frontend::source_extension::validate_source_extension;
 use qcore_schemas::contract::{
     ContractInclusionEvidence, ContractInheritanceLink, ContractModuleIdentity,
-    IncludedContractModule,
+    ContractTraitBinding, IncludedContractModule,
+};
+
+use crate::contract_trait::{
+    CheckedTrait, TraitCode, binding, check_trait, injected_clauses, lower_registration,
+    resolve_items,
 };
 use qcore_schemas::sha256_hex;
 
@@ -155,6 +163,9 @@ pub enum InclusionCode {
     /// refusal the elaborator meets (a module-level link import), in its own
     /// loader-owned `QL` namespace.
     Linkage(crate::contract_dependency::LinkageCode),
+    /// Card R130-INSTANCE-TRAIT: a custody-trait refusal (contract
+    /// specification §C04.23), in its own loader-owned `QT` namespace.
+    Trait(crate::contract_trait::TraitCode),
 }
 
 impl InclusionCode {
@@ -182,6 +193,7 @@ impl InclusionCode {
             Self::Qi019 => "QI019",
             Self::Qi020 => "QI020",
             Self::Linkage(code) => code.as_str(),
+            Self::Trait(code) => code.as_str(),
         }
     }
 }
@@ -240,16 +252,17 @@ impl From<ContractInclusionError> for String {
 /// reference (card **W44-QUIRIN-AUDIT-PROVIDERS**).
 #[must_use]
 pub fn uses_contract_inclusion(source: &str) -> bool {
-    contains_contract_inclusion_syntax(source)
+    contains_contract_inclusion_syntax(source) || contains_contract_trait_syntax(source)
 }
 
 pub(crate) fn reject_unresolved_inclusion(path: &str, source: &str) -> Result<(), String> {
-    if contains_contract_inclusion_syntax(source) {
+    if uses_contract_inclusion(source) {
         return Err(ContractInclusionError::new(
             InclusionCode::Qi013,
             path,
-            "contract inclusion (`#include` or `contract inherit`) is resolved only against a \
-             published contract load path; this entry point has none",
+            "contract inclusion (`#include`, `contract inherit`, or a custody trait's `trait`, \
+             `impl` and `quant #via`) is resolved only against a published contract load path; \
+             this entry point has none",
         )
         .into());
     }
@@ -652,8 +665,16 @@ pub(crate) struct Elaborated {
     pub(crate) included: BTreeMap<String, IncludedContractModule>,
     /// Directly included modules, by key.
     pub(crate) direct: BTreeMap<String, Rc<Elaborated>>,
-    /// Whether the module uses either inclusion form.
+    /// Whether the module uses either inclusion form or a custody trait.
     pub(crate) uses_inclusion: bool,
+    /// Card R130-INSTANCE-TRAIT: the module's own checked traits, by name.
+    pub(crate) traits: BTreeMap<String, CheckedTrait>,
+    /// Card R130-INSTANCE-TRAIT: the module's own impls, each with the
+    /// `(module key, trait name)` its trait resolved to in this module.
+    pub(crate) impls: Vec<(ContractImplDecl, (String, String))>,
+    /// Card R130-INSTANCE-TRAIT: per declaration binding a trait, how it
+    /// resolved.
+    pub(crate) trait_bindings: BTreeMap<String, ContractTraitBinding>,
 }
 
 impl Elaborated {
@@ -677,6 +698,7 @@ impl Elaborated {
             source: self.source.clone(),
             included: self.included.clone(),
             inherited: self.chains.clone(),
+            trait_bindings: self.trait_bindings.clone(),
         }
     }
 }
@@ -987,7 +1009,10 @@ impl<'r> Elaborator<'r> {
         let error = |code, message: String| ContractInclusionError::new(code, key, message);
         let syntax = scan_contract_inclusion(source)
             .map_err(|e| error(syntax_code(e.kind), e.to_string()))?;
-        if syntax.is_empty() {
+        // Card R130-INSTANCE-TRAIT: the custody-trait forms.
+        let trait_syntax = scan_contract_traits(source)
+            .map_err(|e| error(InclusionCode::Trait(TraitCode::Qt001), e.to_string()))?;
+        if syntax.is_empty() && trait_syntax.is_empty() {
             let parsed = parse_source_program(source).map_err(|e| {
                 error(
                     InclusionCode::Qi015,
@@ -1012,6 +1037,9 @@ impl<'r> Elaborator<'r> {
                 included: BTreeMap::new(),
                 direct: BTreeMap::new(),
                 uses_inclusion: false,
+                traits: BTreeMap::new(),
+                impls: Vec::new(),
+                trait_bindings: BTreeMap::new(),
             });
         }
 
@@ -1055,6 +1083,15 @@ impl<'r> Elaborator<'r> {
             blank(&mut probe, site.span.start, site.span.end);
             probe[site.span.start] = b'{';
             probe[site.span.end - 1] = b'}';
+        }
+        for item in &trait_syntax.traits {
+            blank(&mut probe, item.span.start, item.span.end);
+        }
+        for item in &trait_syntax.impls {
+            blank(&mut probe, item.span.start, item.span.end);
+        }
+        for site in &trait_syntax.vias {
+            blank(&mut probe, site.span.start, site.span.end);
         }
         let probe =
             String::from_utf8(probe).map_err(|e| error(InclusionCode::Qi001, e.to_string()))?;
@@ -1159,6 +1196,10 @@ impl<'r> Elaborator<'r> {
         }
         let resolved = resolution.resolved;
 
+        // Card R130-INSTANCE-TRAIT: traits, impls and `quant #via` bindings.
+        let (traits, impls, trait_replacements, trait_bindings) =
+            resolve_traits(key, &trait_syntax, &own, &direct)?;
+
         // Elaborated text: directives blanked; each `inherit NAME` replaced by
         // the renamed clause block. Replacements are applied back to front.
         let mut text = source.as_bytes().to_vec();
@@ -1167,6 +1208,12 @@ impl<'r> Elaborator<'r> {
         }
         for import in &syntax.link_imports {
             blank(&mut text, import.span.start, import.span.end);
+        }
+        for item in &trait_syntax.traits {
+            blank(&mut text, item.span.start, item.span.end);
+        }
+        for item in &trait_syntax.impls {
+            blank(&mut text, item.span.start, item.span.end);
         }
         let mut text =
             String::from_utf8(text).map_err(|e| error(InclusionCode::Qi001, e.to_string()))?;
@@ -1198,6 +1245,7 @@ impl<'r> Elaborator<'r> {
                 ));
             }
         }
+        replacements.extend(trait_replacements);
         replacements.sort_by_key(|replacement| std::cmp::Reverse(replacement.0));
         for (start, end, block) in replacements {
             text.replace_range(start..end, &block);
@@ -1239,8 +1287,268 @@ impl<'r> Elaborator<'r> {
             included,
             direct,
             uses_inclusion: true,
+            traits,
+            impls,
+            trait_bindings,
         })
     }
+}
+
+/// What [`resolve_traits`] returns: the own checked traits, the own impls
+/// with their resolved trait keys, the text replacements of every
+/// `quant #via` site, and the bindings.
+type ResolvedTraits = (
+    BTreeMap<String, CheckedTrait>,
+    Vec<(ContractImplDecl, (String, String))>,
+    Vec<(usize, usize, String)>,
+    BTreeMap<String, ContractTraitBinding>,
+);
+
+/// Card R130-INSTANCE-TRAIT (§C04.23): check the module's own traits,
+/// resolve its impls' traits, and resolve every `quant #via TRAIT;` site to
+/// exactly one visible impl, lowered into resource v1 clauses.
+fn resolve_traits(
+    key: &str,
+    syntax: &qcore_frontend::contract_trait::ContractTraitSyntax,
+    own: &[SourceDeclaration],
+    direct: &BTreeMap<String, Rc<Elaborated>>,
+) -> Result<ResolvedTraits, ContractInclusionError> {
+    let refuse = |code: TraitCode, message: String| {
+        ContractInclusionError::new(InclusionCode::Trait(code), key, message)
+    };
+    let mut traits: BTreeMap<String, CheckedTrait> = BTreeMap::new();
+    for declaration in &syntax.traits {
+        let checked = check_trait(declaration).map_err(|(code, message)| refuse(code, message))?;
+        if traits.insert(declaration.name.clone(), checked).is_some() {
+            return Err(refuse(
+                TraitCode::Qt002,
+                format!("trait `{}` is declared twice", declaration.name),
+            ));
+        }
+    }
+    // The scope of a trait name: unqualified, this module's own traits;
+    // `NS::TRAIT`, the traits of the directly included modules of the crate
+    // whose namespace that is. Exactly one must match.
+    let lookup = |namespace: &Option<String>,
+                  name: &str|
+     -> Result<(String, CheckedTrait), ContractInclusionError> {
+        match namespace {
+            None => traits
+                .get(name)
+                .map(|checked| (key.to_owned(), checked.clone()))
+                .ok_or_else(|| {
+                    refuse(
+                        TraitCode::Qt003,
+                        format!(
+                            "no trait `{name}` is declared in this module (a trait of an \
+                             included module is named `NS::{name}`)"
+                        ),
+                    )
+                }),
+            Some(namespace) => {
+                let found: Vec<(String, CheckedTrait)> = direct
+                    .values()
+                    .filter(|child| {
+                        derive_contract_namespace(&child.identity.crate_name).as_deref()
+                            == Some(namespace.as_str())
+                    })
+                    .filter_map(|child| {
+                        child
+                            .traits
+                            .get(name)
+                            .map(|checked| (module_key(&child.identity), checked.clone()))
+                    })
+                    .collect();
+                match <[_; 1]>::try_from(found) {
+                    Ok([one]) => Ok(one),
+                    Err(found) => Err(refuse(
+                        TraitCode::Qt003,
+                        format!(
+                            "`{namespace}::{name}` names {} traits among the directly included \
+                             modules of namespace `{namespace}`; exactly one is required",
+                            found.len()
+                        ),
+                    )),
+                }
+            }
+        }
+    };
+    let mut impls: Vec<(ContractImplDecl, (String, String))> = Vec::new();
+    for implementation in &syntax.impls {
+        // USER DECISION 2026-12-06 ("trait based built-in types extensions"):
+        // the target is an extensible sum. A type target is read and refused
+        // here: its layer (opt-in, relations only, precedence through
+        // `#overwritable` / `#sealed`) is the designed extension point of
+        // C04.23.6, not admitted by this card.
+        if implementation.target.function().is_none() {
+            return Err(refuse(
+                TraitCode::Qt013,
+                format!(
+                    "impl {} for {}: an impl for a built-in type is not admitted yet (contract \
+                     specification C04.23.6)",
+                    implementation.trait_name,
+                    implementation.target.written()
+                ),
+            ));
+        }
+        let (module, checked) = lookup(&implementation.namespace, &implementation.trait_name)?;
+        let trait_key = (module, checked.name.clone());
+        if impls
+            .iter()
+            .any(|(known, k)| known.target == implementation.target && *k == trait_key)
+        {
+            return Err(refuse(
+                TraitCode::Qt005,
+                format!(
+                    "two impls of `{}` for `{}` in one module",
+                    checked.name,
+                    implementation.target.written()
+                ),
+            ));
+        }
+        impls.push((implementation.clone(), trait_key));
+    }
+    // Each `quant #via` lies in exactly one own declaration's contract block;
+    // a declaration binds at most one trait.
+    let mut vias: BTreeMap<usize, &ContractViaSite> = BTreeMap::new();
+    for site in &syntax.vias {
+        let index = own
+            .iter()
+            .position(|declaration| {
+                declaration.kind == DeclarationKind::ExternFunction
+                    && declaration
+                        .function_contract
+                        .as_ref()
+                        .is_some_and(|contract| {
+                            contract.span.start <= site.span.start
+                                && site.span.end <= contract.span.end
+                        })
+            })
+            .ok_or_else(|| {
+                refuse(
+                    TraitCode::Qt001,
+                    format!(
+                        "`quant #via {}` is not a clause of an `extern fn` contract",
+                        site.written_trait()
+                    ),
+                )
+            })?;
+        if vias.insert(index, site).is_some() {
+            return Err(refuse(
+                TraitCode::Qt001,
+                format!("`{}` binds more than one trait", own[index].name),
+            ));
+        }
+    }
+    let mut via_keys: BTreeMap<usize, (String, CheckedTrait)> = BTreeMap::new();
+    for (index, site) in &vias {
+        via_keys.insert(*index, lookup(&site.namespace, &site.trait_name)?);
+    }
+    // An impl for a declaration of this module needs that declaration's
+    // `quant #via` of the same trait: no impl is read without the opt-in.
+    for (implementation, trait_key) in &impls {
+        for (index, declaration) in own.iter().enumerate() {
+            if implementation.target.function() != Some(declaration.name.as_str()) {
+                continue;
+            }
+            let bound = via_keys.get(&index).is_some_and(|(module, checked)| {
+                (module.clone(), checked.name.clone()) == *trait_key
+            });
+            if !bound {
+                return Err(refuse(
+                    TraitCode::Qt011,
+                    format!(
+                        "impl {} for {} binds a declaration of this module that states no \
+                         `quant #via {}`",
+                        implementation.trait_name,
+                        implementation.target.written(),
+                        implementation.trait_name
+                    ),
+                ));
+            }
+        }
+    }
+    let mut replacements = Vec::new();
+    let mut bindings = BTreeMap::new();
+    for (index, site) in &vias {
+        let declaration = &own[*index];
+        let (trait_module, checked) = &via_keys[index];
+        let trait_key = (trait_module.clone(), checked.name.clone());
+        let mut found: Vec<(String, &ContractImplDecl)> = impls
+            .iter()
+            .filter(|(implementation, k)| {
+                implementation.target.function() == Some(declaration.name.as_str())
+                    && *k == trait_key
+            })
+            .map(|(implementation, _)| (key.to_owned(), implementation))
+            .collect();
+        for child in direct.values() {
+            found.extend(
+                child
+                    .impls
+                    .iter()
+                    .filter(|(implementation, k)| {
+                        implementation.target.function() == Some(declaration.name.as_str())
+                            && *k == trait_key
+                    })
+                    .map(|(implementation, _)| (module_key(&child.identity), implementation)),
+            );
+        }
+        let (impl_module, implementation) = match found.as_slice() {
+            [one] => one.clone(),
+            [] => {
+                return Err(refuse(
+                    TraitCode::Qt004,
+                    format!(
+                        "`{}` binds `{}` and no `impl {} for {}` is visible (own module or a \
+                         directly included one)",
+                        declaration.name,
+                        site.written_trait(),
+                        checked.name,
+                        declaration.name
+                    ),
+                ));
+            }
+            many => {
+                return Err(refuse(
+                    TraitCode::Qt005,
+                    format!(
+                        "`{}` binds `{}` and {} impls are visible ({}); exactly one is required",
+                        declaration.name,
+                        site.written_trait(),
+                        many.len(),
+                        many.iter()
+                            .map(|(module, _)| module.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                ));
+            }
+        };
+        let resolved = resolve_items(checked, implementation, &parameter_names(declaration))
+            .map_err(|(code, message)| refuse(code, message))?;
+        // The capability's lowering, then the injected clauses (the trait's,
+        // then the impl's), which load and are checked like clauses written
+        // here by hand; notes travel in the evidence only.
+        let mut clauses = render_clauses(&lower_registration(&checked.name, &resolved.values));
+        for injected in injected_clauses(checked, implementation) {
+            clauses.push(' ');
+            clauses.push_str(&injected);
+            clauses.push(';');
+        }
+        replacements.push((site.span.start, site.span.end, clauses));
+        bindings.insert(
+            declaration.name.clone(),
+            binding(
+                checked,
+                trait_module,
+                implementation,
+                &impl_module,
+                &resolved,
+            ),
+        );
+    }
+    Ok((traits, impls, replacements, bindings))
 }
 
 /// In-module parent resolution with memoization and a cycle check.
@@ -1542,6 +1850,11 @@ pub(crate) fn replay_evidence(
     if elaborated.chains != evidence.inherited {
         return Err(refuse(
             "replayed inheritance chains differ from the evidence".into(),
+        ));
+    }
+    if elaborated.trait_bindings != evidence.trait_bindings {
+        return Err(refuse(
+            "replayed custody-trait bindings differ from the evidence".into(),
         ));
     }
     if *resolver.used.borrow() != evidence.included.keys().cloned().collect::<BTreeSet<_>>()

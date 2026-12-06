@@ -54,7 +54,7 @@ use qcore_contract::{
     load_path_manifest::load_contract_load_path_manifest,
 };
 use qcore_frontend::{
-    contract_inclusion::{contains_contract_inclusion_syntax, scan_contract_inclusion},
+    contract_inclusion::scan_contract_inclusion,
     frontend::{DeclarationKind, parse_source_program},
 };
 use serde_json::{Value, json};
@@ -90,6 +90,11 @@ fn resource_tables(
             ),
             ("relational", contracts.relational().contains_key(name)),
             ("retaining", contracts.retaining().contains_key(name)),
+            // Card R130-CFL-ARENA-EXT (C04.3.7).
+            (
+                "owned_unless",
+                contracts.owned_unless_declarations().contains_key(name),
+            ),
         ]
         .into_iter()
         .filter_map(|(table, present)| present.then_some(table))
@@ -115,7 +120,7 @@ fn module_record(
     written: &str,
 ) -> Result<Value, String> {
     let at = |error: String| format!("{krate}:{logical}: {error}");
-    let text = if contains_contract_inclusion_syntax(written) {
+    let text = if qcore_contract::contract_inclusion::uses_contract_inclusion(written) {
         elaborate_contract_module(load_path, krate, logical)
             .map_err(|e| at(e.to_string()))?
             .text

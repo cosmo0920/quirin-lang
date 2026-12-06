@@ -1,0 +1,62 @@
+{
+ "units": 16,
+ "functions": 418,
+ "row_differences": [
+  {
+   "unit": "fb-flb-new/plugins/custom_calyptia/calyptia.c",
+   "base": [
+    "Unknown",
+    "resource projection unresolved: 87 unsupported operation(s), 55 unresolved alias(es), 0 custody summary conflict(s), 2 call(s) held awaiting human review"
+   ],
+   "change": [
+    "Unknown",
+    "resource projection unresolved: 87 unsupported operation(s), 56 unresolved alias(es), 0 custody summary conflict(s), 2 call(s) held awaiting human review"
+   ]
+  },
+  {
+   "unit": "fb-flb-new/src/flb_help.c",
+   "base": [
+    "Unknown",
+    "resource projection unresolved: 204 unsupported operation(s), 114 unresolved alias(es), 0 custody summary conflict(s), 1 call(s) held awaiting human review"
+   ],
+   "change": [
+    "Unknown",
+    "resource projection unresolved: 202 unsupported operation(s), 112 unresolved alias(es), 0 custody summary conflict(s), 1 call(s) held awaiting human review"
+   ]
+  },
+  {
+   "unit": "fb-flb-new/src/flb_help.c#1",
+   "base": [
+    "Unknown",
+    "resource projection unresolved: 204 unsupported operation(s), 114 unresolved alias(es), 0 custody summary conflict(s), 1 call(s) held awaiting human review"
+   ],
+   "change": [
+    "Unknown",
+    "resource projection unresolved: 202 unsupported operation(s), 112 unresolved alias(es), 0 custody summary conflict(s), 1 call(s) held awaiting human review"
+   ]
+  },
+  {
+   "unit": "fb-flb-new/src/flb_lib.c",
+   "base": [
+    "Unknown",
+    "resource projection unresolved: 74 unsupported operation(s), 31 unresolved alias(es), 0 custody summary conflict(s), 4 call(s) held awaiting human review"
+   ],
+   "change": [
+    "Unknown",
+    "resource projection unresolved: 76 unsupported operation(s), 31 unresolved alias(es), 0 custody summary conflict(s), 4 call(s) held awaiting human review"
+   ]
+  },
+  {
+   "unit": "fb-flb-new/src/flb_lib.c#1",
+   "base": [
+    "Unknown",
+    "resource projection unresolved: 74 unsupported operation(s), 31 unresolved alias(es), 0 custody summary conflict(s), 4 call(s) held awaiting human review"
+   ],
+   "change": [
+    "Unknown",
+    "resource projection unresolved: 76 unsupported operation(s), 31 unresolved alias(es), 0 custody summary conflict(s), 4 call(s) held awaiting human review"
+   ]
+  }
+ ],
+ "top_level_differences": {}
+}

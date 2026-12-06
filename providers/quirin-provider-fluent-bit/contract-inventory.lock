@@ -2513,6 +2513,29 @@
       "premises": {},
       "sha256": "78350de70adc6a29be6eab582bcb1edbfc3834d3703c936df80c4deba701f627"
     },
+    "fluent_bit/instance_registry.qv": {
+      "clause_count": 22,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 12,
+          "name": "flb_output_new",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 10,
+          "name": "flb_filter_new",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "5ad7fe09b5b190a204c749c1e3d8e43fef01aceba9aa66ac8a37e120493f150e"
+    },
     "fluent_bit/io_hash_metrics_fstore.qv": {
       "clause_count": 33,
       "declaration_count": 8,
@@ -6584,6 +6607,7 @@
     "fluent_bit/input_chunk_total_size.qv",
     "fluent_bit/input_collector_registration.qv",
     "fluent_bit/input_instance.qv",
+    "fluent_bit/instance_registry.qv",
     "fluent_bit/io_hash_metrics_fstore.qv",
     "fluent_bit/json_mut.qv",
     "fluent_bit/kv_fstore_lock_engine.qv",

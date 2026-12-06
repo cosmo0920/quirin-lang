@@ -207,6 +207,7 @@ fn row(status: AnalysisStatus, diagnostics: Vec<LegacyDiagnostic>) -> LegacyFunc
             cell_tests: Default::default(),
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
+            owned_unless: Default::default(),
         },
         exits: Vec::new(),
         counted_users: Vec::new(),
