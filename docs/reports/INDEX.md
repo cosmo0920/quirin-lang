@@ -956,8 +956,6 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
-| [missing-contracts-librdkafka-projections](missing-contracts-librdkafka-projections/README.md) | R130-RDKAFKA: librdkafka projections |
-
 | [mk-event-cell-array-slots](archive/language-and-tooling/mk-event-cell-array-slots/README.md) | MK-EVENT-CELL-ARRAY-SLOTS |
 
 | [mk-event-cell-cross-function](archive/language-and-tooling/mk-event-cell-cross-function/README.md) | MK-EVENT-CELL-CROSS-FUNCTION |
@@ -1201,7 +1199,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r129-integration](r129-integration/README.md) | R129-INTEGRATION: integration decisions for batch r129 |
 
-| [r130-cio-models](r130-cio-models/README.md) | R130-CIO-MODELS |
+| [r130-flb-new-pending](r130-flb-new-pending/README.md) | R130-FLB-NEW-PENDING: flb_output_new and flb_filter_new review-pending (stopped on parity) |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

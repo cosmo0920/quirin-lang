@@ -1,0 +1,330 @@
+diff --git a/cycle19-resource-contracts.json b/cycle19-resource-contracts.json
+index 2ea6656d0..a8c70a03e 100644
+--- a/cycle19-resource-contracts.json
++++ b/cycle19-resource-contracts.json
+@@ -133,6 +133,7 @@
+     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/teardown_destroy.qv",
+     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/teardown_oauth_pipe_net.qv",
+     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/time.qv",
++    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_filter_instance.qv",
+     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_residency.qv",
+     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_sizes.qv",
+     "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
+diff --git a/providers/contract-load-path.json b/providers/contract-load-path.json
+index 7b49150fb..ca3f6dfc2 100644
+--- a/providers/contract-load-path.json
++++ b/providers/contract-load-path.json
+@@ -465,6 +465,7 @@
+         "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+         "fluent_bit/otel_json_log_ext.qv",
+         "fluent_bit/outer.qv",
++        "fluent_bit/output_filter_instance.qv",
+         "fluent_bit/output_flush_id.qv",
+         "fluent_bit/output_singleplex.qv",
+         "fluent_bit/overlap_projections.qv",
+@@ -892,6 +893,7 @@
+         "fluent_bit/oauth2_lifecycle.qv",
+         "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+         "fluent_bit/otel_json_log_ext.qv",
++        "fluent_bit/output_filter_instance.qv",
+         "fluent_bit/output_flush_id.qv",
+         "fluent_bit/output_singleplex.qv",
+         "fluent_bit/overlap_projections.qv",
+diff --git a/providers/contract-views.lock b/providers/contract-views.lock
+index 6c15199f3..2a5cef40e 100644
+--- a/providers/contract-views.lock
++++ b/providers/contract-views.lock
+@@ -1,10 +1,10 @@
+ {
+   "schema_version": 1,
+-  "multi_module_functions": 75,
+-  "relation_count": 79,
++  "multi_module_functions": 77,
++  "relation_count": 81,
+   "relation_kinds": {
+     "lifecycle_profiles": 40,
+-    "null_deref_beside": 22,
++    "null_deref_beside": 24,
+     "projection": 11,
+     "renamed_equivalent": 1,
+     "source_shape": 5
+@@ -212,6 +212,10 @@
+       "fluent_bit/memory.qv",
+       "fluent_bit/resource_memory.qv"
+     ],
++    "flb_filter_new": [
++      "fluent_bit/null_deref.qv",
++      "fluent_bit/output_filter_instance.qv"
++    ],
+     "flb_free": [
+       "fluent_bit/memory.qv",
+       "fluent_bit/resource_memory.qv"
+@@ -244,6 +248,10 @@
+       "fluent_bit/null_deref.qv",
+       "fluent_bit/overlap_projections.qv"
+     ],
++    "flb_output_new": [
++      "fluent_bit/null_deref.qv",
++      "fluent_bit/output_filter_instance.qv"
++    ],
+     "flb_output_set_property": [
+       "fluent_bit/cf_env_kv_parser.qv",
+       "fluent_bit/null_deref.qv"
+@@ -692,6 +700,13 @@
+       "relation": "projection",
+       "source": "registry"
+     },
++    {
++      "function": "flb_filter_new",
++      "detailed": "fluent_bit/null_deref.qv",
++      "view": "fluent_bit/output_filter_instance.qv",
++      "relation": "null_deref_beside",
++      "source": "declared"
++    },
+     {
+       "function": "flb_free",
+       "detailed": "fluent_bit/memory.qv",
+@@ -748,6 +763,13 @@
+       "relation": "null_deref_beside",
+       "source": "declared"
+     },
++    {
++      "function": "flb_output_new",
++      "detailed": "fluent_bit/null_deref.qv",
++      "view": "fluent_bit/output_filter_instance.qv",
++      "relation": "null_deref_beside",
++      "source": "declared"
++    },
+     {
+       "function": "flb_output_set_property",
+       "detailed": "fluent_bit/null_deref.qv",
+diff --git a/providers/quirin-provider-fluent-bit/contract-inventory.lock b/providers/quirin-provider-fluent-bit/contract-inventory.lock
+index 258ff9d68..830773c0d 100644
+--- a/providers/quirin-provider-fluent-bit/contract-inventory.lock
++++ b/providers/quirin-provider-fluent-bit/contract-inventory.lock
+@@ -4268,6 +4268,29 @@
+       "premises": {},
+       "sha256": "52fc0da6ae8f01d5ee02d44289a5286010ad12a3d79ec8a9b6d50da4151579e1"
+     },
++    "fluent_bit/output_filter_instance.qv": {
++      "clause_count": 13,
++      "declaration_count": 2,
++      "declarations": [
++        {
++          "clauses": 7,
++          "name": "flb_output_new",
++          "resource_mode": null,
++          "resource_table": "pending_review"
++        },
++        {
++          "clauses": 6,
++          "name": "flb_filter_new",
++          "resource_mode": null,
++          "resource_table": "pending_review"
++        }
++      ],
++      "inherits": [],
++      "other_declarations": [],
++      "premise_bindings": [],
++      "premises": {},
++      "sha256": "c9f626cc873b5507440e1f602064bd454713a2a6824b216980a46a51492fba9c"
++    },
+     "fluent_bit/output_flush_id.qv": {
+       "clause_count": 4,
+       "declaration_count": 1,
+@@ -6601,6 +6624,7 @@
+     "fluent_bit/oauth2_lifecycle.qv",
+     "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+     "fluent_bit/otel_json_log_ext.qv",
++    "fluent_bit/output_filter_instance.qv",
+     "fluent_bit/output_flush_id.qv",
+     "fluent_bit/output_singleplex.qv",
+     "fluent_bit/overlap_projections.qv",
+diff --git a/providers/quirin-provider-fluent-bit/contracts.lock b/providers/quirin-provider-fluent-bit/contracts.lock
+index b6e626b9a..6ef413940 100644
+--- a/providers/quirin-provider-fluent-bit/contracts.lock
++++ b/providers/quirin-provider-fluent-bit/contracts.lock
+@@ -2017,6 +2017,35 @@
+         }
+       ]
+     },
++    {
++      "function": "flb_filter_new",
++      "module": "fluent_bit/output_filter_instance.qv",
++      "contract_sha256": "c325716bf668cbdd821a9deebf2558f421c36ecd0f12f98fc852b68c32303cf7",
++      "pinned_at": "2026-12-06T03:14:24Z",
++      "identities": [
++        {
++          "reviewed_at": [
++            {
++              "kind": "git",
++              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
++            }
++          ],
++          "sites": [
++            {
++              "path": "include/fluent-bit/flb_filter.h",
++              "kind": "declaration",
++              "declaration_sha256": "eebcd47eaee9506eeca18fb1cd1a5f8fb1d8a5394bc8304af39cfd0e5004720b"
++            },
++            {
++              "path": "src/flb_filter.c",
++              "kind": "definition",
++              "declaration_sha256": "eebcd47eaee9506eeca18fb1cd1a5f8fb1d8a5394bc8304af39cfd0e5004720b",
++              "body_sha256": "f3362afb524ff16e77458ebc628c7e4aa10e3be90fc4a325b29d88f49b47833c"
++            }
++          ]
++        }
++      ]
++    },
+     {
+       "function": "flb_filter_set_property",
+       "module": "fluent_bit/ingest_filter_task_sqldb.qv",
+@@ -9006,6 +9035,35 @@
+         }
+       ]
+     },
++    {
++      "function": "flb_output_new",
++      "module": "fluent_bit/output_filter_instance.qv",
++      "contract_sha256": "e71589e88061ab6317fc5120199696d66081d582013615d86f8d11c232695e81",
++      "pinned_at": "2026-12-06T03:14:24Z",
++      "identities": [
++        {
++          "reviewed_at": [
++            {
++              "kind": "git",
++              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
++            }
++          ],
++          "sites": [
++            {
++              "path": "include/fluent-bit/flb_output.h",
++              "kind": "declaration",
++              "declaration_sha256": "9c040299393082346695e6c04029e215ad753192ae5ac9d42e8b3cd8e8762a80"
++            },
++            {
++              "path": "src/flb_output.c",
++              "kind": "definition",
++              "declaration_sha256": "9c040299393082346695e6c04029e215ad753192ae5ac9d42e8b3cd8e8762a80",
++              "body_sha256": "4a101c4acbf3d8f10475b5709bbbc5e3c4e585f1e8c934322ed90e68b7f838b2"
++            }
++          ]
++        }
++      ]
++    },
+     {
+       "function": "flb_output_set_http_debug_callbacks",
+       "module": "fluent_bit/ingest_filter_task_sqldb.qv",
+diff --git a/providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_filter_instance.qv b/providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_filter_instance.qv
+new file mode 100644
+index 000000000..bf0dd0d57
+--- /dev/null
++++ b/providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_filter_instance.qv
+@@ -0,0 +1,91 @@
++// SPDX-License-Identifier: Apache-2.0
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++module contract;
++
++// Card R130-FLB-NEW-PENDING (USER DECISION 2026-12-06 (1); queue row #46's
++// last two omissions). The output and filter instance constructors, held for
++// human review on the shape of the landed `flb_input_new`
++// (`fluent_bit/input_instance.qv`): each retained argument and the result's
++// list membership are wrapped in `resource_review_pending` (contract
++// specification C06.1), because resource v1 has no retained-pointer mode
++// (rule 10j). A held clause discharges nothing and accuses nothing; a call
++// site that would apply it is held as `awaiting-human-review`. Each
++// declaration also names its existing null-dereference model with
++// `quant #view_of fluent_bit/null_deref.qv`.
++//
++// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e (both
++// functions are defined directly in `src/`):
++//
++// - `flb_output_new` (`src/flb_output.c:1221-1496`). Returns NULL for a NULL
++//   `output` (:1236), a private plugin under `public_only` (:1250, :1276) or
++//   no matching plugin (:1284). Otherwise allocates the instance (`flb_calloc`,
++//   :1288), stores `instance->config = config` (:1313) and
++//   `instance->data = data` (:1365), links the instance into
++//   `config->outputs` (`mk_list_add`, :1485) and hands `config` and the
++//   instance to `flb_processor_create` (:1488;
++//   `src/flb_processor.c:772-798` keeps both in the new processor, :786,
++//   :788), then returns it (:1495). `output` is
++//   read, not kept: `check_protocol` (:435-455) and `flb_plugin_alias_get`
++//   (`src/flb_plugin_alias.c:63`) compare it, and `flb_net_host_set`
++//   (`src/flb_network.c:162-224`) copies its parts into fresh SDS strings.
++//   `public_only` is a scalar. The instance stays in `config->outputs` and is
++//   released by `flb_output_exit` (:1084-1095) through
++//   `flb_output_instance_destroy` (:951), so a non-NULL result points into
++//   storage `config` owns. Every failure arm after the allocation returns
++//   NULL and frees the instance and `http_server_config`, but the arms
++//   release different member sets: the proxy-context arm (:1347-1355) leaves
++//   the callback context of `flb_callback_create` (:1331); the singleplex
++//   arm (:1450-1455) leaves the callback, the proxy context and the
++//   `flb_net_host_set` strings; the throttle arm (:1474-1482) leaves the
++//   proxy context and the host strings; the host-set arm (:1423-1443)
++//   releases the callback, the proxy context, `http_server_config` and the
++//   instance. None of those members is an argument, and no arm frees or
++//   unlinks anything `config` or `data` owns. It calls no plugin callback.
++// - `flb_filter_new` (`src/flb_filter.c:447-530`). Returns NULL for a NULL
++//   `filter` (:458), no matching plugin (:488) or a failed allocation
++//   (:494). Otherwise allocates the instance (:491), stores
++//   `instance->config = config` (:496) and `instance->data = data` (:519),
++//   links it into `config->filters` (:528) and returns it (:529). `filter`
++//   is read by `strcasecmp` and `flb_plugin_alias_get`, not kept. The
++//   instance is released by `flb_filter_exit` (:429) through
++//   `flb_filter_instance_destroy` (:737). It calls no callback.
++//
++// NOT CLAIMED: that `config` or `data` is borrowed (both are retained; the
++// clauses say so and must not be unwrapped as written); that the result is
++// non-NULL; which plugin the instance runs or that it is the only one
++// created; that the failure arms of `flb_output_new` release every member
++// they allocated (they do not; see above); that the instance's processor is
++// non-NULL (`flb_processor_create` may fail and is not checked).
++
++extern fn flb_output_new(config: ptr<mut, u8>, output: ptr<const, u8>, data: ptr<mut, u8>, public_only: i32) -> ptr<mut, u8>
++contract {
++    requires resource_contract_v1;
++    quant #view_of fluent_bit/null_deref.qv;
++    ensures normal resource_review_pending(resource_borrowed(config), "retained, not borrowed: the created instance keeps config (instance->config, src/flb_output.c:1313), is linked into config->outputs (:1485) and its processor keeps config too (:1488, src/flb_processor.c:786); v1 has no retained-pointer mode (rule 10j), so this clause must not be unwrapped as written", rewrite_before_acceptance);
++    ensures normal resource_borrowed(output);
++    ensures normal resource_review_pending(resource_borrowed(data), "retained, not borrowed: data is stored in the instance (instance->data, src/flb_output.c:1365); v1 has no retained-pointer mode (rule 10j), so this clause must not be unwrapped as written", rewrite_before_acceptance);
++    ensures normal resource_borrowed(public_only);
++    ensures normal resource_review_pending(resource_return_interior(config, nullable), "creation: a non-NULL result is one new instance of the first registered output plugin matching output (or its alias), appended to config->outputs (src/flb_output.c:1485) and released by flb_output_exit through flb_output_instance_destroy (:1084-1095, :951); every failure arm returns NULL without touching config or data, but the arms after flb_callback_create (:1347-1355, :1450-1455, :1474-1482) leave different instance members unreleased; v1 states neither list membership nor those arms");
++};
++
++extern fn flb_filter_new(config: ptr<mut, u8>, filter: ptr<const, u8>, data: ptr<mut, u8>) -> ptr<mut, u8>
++contract {
++    requires resource_contract_v1;
++    quant #view_of fluent_bit/null_deref.qv;
++    ensures normal resource_review_pending(resource_borrowed(config), "retained, not borrowed: the created instance keeps config (instance->config, src/flb_filter.c:496) and is linked into config->filters (:528); v1 has no retained-pointer mode (rule 10j), so this clause must not be unwrapped as written", rewrite_before_acceptance);
++    ensures normal resource_borrowed(filter);
++    ensures normal resource_review_pending(resource_borrowed(data), "retained, not borrowed: data is stored in the instance (instance->data, src/flb_filter.c:519); v1 has no retained-pointer mode (rule 10j), so this clause must not be unwrapped as written", rewrite_before_acceptance);
++    ensures normal resource_review_pending(resource_return_interior(config, nullable), "creation: a non-NULL result is one new instance of the registered filter plugin matching filter (or its alias) ignoring case, appended to config->filters (src/flb_filter.c:528) and released by flb_filter_exit through flb_filter_instance_destroy (:429, :737); v1 does not state list membership");
++};
+diff --git a/providers/quirin-provider-fluent-bit/src/lib.rs b/providers/quirin-provider-fluent-bit/src/lib.rs
+index 8c63553f6..d46604162 100644
+--- a/providers/quirin-provider-fluent-bit/src/lib.rs
++++ b/providers/quirin-provider-fluent-bit/src/lib.rs
+@@ -235,6 +235,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
+         "fluent_bit/outer.qv",
+         include_str!("../contracts/fluent_bit/outer.qv"),
+     ),
++    (
++        "fluent_bit/output_filter_instance.qv",
++        include_str!("../contracts/fluent_bit/output_filter_instance.qv"),
++    ),
+     (
+         "fluent_bit/output_flush_id.qv",
+         include_str!("../contracts/fluent_bit/output_flush_id.qv"),

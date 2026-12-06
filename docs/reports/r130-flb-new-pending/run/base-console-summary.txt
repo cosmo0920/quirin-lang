@@ -1,0 +1,8 @@
+current revision: 9 source file(s), 16 configuration(s): 0 Safe / 0 Pending / 6 provisional Unsafe / 10 Unknown / 0 data-only / 0 gateway failures
+pending human review: 11 declaration(s), 14 marker(s); 10 function(s) and 32 call site(s) held Pending (awaiting-human-review); 5 marker(s) must be rewritten before acceptance
+contract revision: 1062 pinned (1045 in force, 17 not in force), 0 flexible checked, 0 flexible trusted, 178 libc under the standing assumption; 0 function(s) and 0 call site(s) held Pending (contract-pin-mismatch); 1 tracking the tip of an unreleased branch (0 in force, 1 not in force)
+contract dependencies: 114 Safe row(s): 42 on no declaration, 2 only on validated declarations, 0 on a partly validated declaration, 62 on a declared assumption, 8 consulting a held or withdrawn declaration, 0 only on a null premise (0 carrying one); 213 declaration(s) consulted (9 validated, 6 partly validated)
+refuted contracts: 2 declaration(s) refuted by their own bodies, 2 phase(s); 1 function(s) and 2 call site(s) held Unknown (contract-refuted-by-body)
+fd842636aee076aa943a4f232e08cf8726cc6fb2a7da32a42af492e46477b921  private/parity/run-base/resource-diagnostics.json
+e2e24a041749e2d39df10114dd45951ed4f83ae7d8985fa17fe52c6c8bb07232  private/parity/compile_commands.json
+90727c2593cdf7d2c1d5c1945b5b9b5193d67b4473699016762178ea49557bac  private/parity/quirin-audit-base
