@@ -141,5 +141,19 @@ or `views --check` step is needed.
 
 ## Gate
 
-The scoped card gate on the final tree: see [gate.json](gate.json) and the
-table below.
+The scoped card gate ran on `40fbecd8a`, the tree with every change and
+record. Command: `sh private/toolchain/env.sh python3 scripts/gate_scope.py
+--base 9e1ef771a --out private/gate/run2`. Exit 0. The record is
+[gate.json](gate.json), and the logs are in the worktree-private
+`private/gate/run2/`. The selection reached no crate, Lean module or provider
+gate.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules | 0 | 1 submodule, none moved |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| Python suite (`unittest discover -s scripts/tests`) | 0 | 861 tests, 0 skipped |
+
+The first attempt was refused before any step ran (exit 1): its `--out` named
+an existing directory. The later commit adds only this table and `gate.json`
+(records only), so the gate was not rerun.
