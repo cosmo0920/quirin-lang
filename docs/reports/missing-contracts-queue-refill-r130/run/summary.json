@@ -1,0 +1,132 @@
+{
+ "source_root": "private/fb-1a9b0d532/fluent-bit-clang-source (Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e)",
+ "declared_resource_v1_functions": 1424,
+ "candidates": 2836,
+ "candidate_call_sites": 10714,
+ "by_crate": {
+  "quirin-provider-fluent-bit": {
+   "functions": 927,
+   "calls": 3130
+  },
+  "plugin-internal": {
+   "functions": 691,
+   "calls": 2464
+  },
+  "external-unclassified": {
+   "functions": 517,
+   "calls": 1646
+  },
+  "no-provider-crate:lib/luajit-c6ffc141": {
+   "functions": 66,
+   "calls": 874
+  },
+  "quirin-provider-libc": {
+   "functions": 106,
+   "calls": 581
+  },
+  "no-provider-crate:lib/sqlite": {
+   "functions": 24,
+   "calls": 525
+  },
+  "quirin-provider-msgpack": {
+   "functions": 10,
+   "calls": 245
+  },
+  "quirin-provider-cfl": {
+   "functions": 39,
+   "calls": 200
+  },
+  "quirin-provider-openssl": {
+   "functions": 100,
+   "calls": 178
+  },
+  "qcore-provider-cmetrics": {
+   "functions": 49,
+   "calls": 110
+  },
+  "qcore-provider-ctraces": {
+   "functions": 50,
+   "calls": 101
+  },
+  "no-provider-crate:lib/yyjson-0.13.0": {
+   "functions": 40,
+   "calls": 93
+  },
+  "quirin-provider-mpack": {
+   "functions": 21,
+   "calls": 91
+  },
+  "qcore-provider-librdkafka": {
+   "functions": 25,
+   "calls": 71
+  },
+  "no-provider-crate:lib/wasm-micro-runtime-WAMR-2.4.1": {
+   "functions": 33,
+   "calls": 69
+  },
+  "no-provider-crate:lib/nghttp2-1.65.0": {
+   "functions": 24,
+   "calls": 53
+  },
+  "no-provider-crate:lib/jansson-e23f558": {
+   "functions": 6,
+   "calls": 35
+  },
+  "qcore-provider-libevent": {
+   "functions": 17,
+   "calls": 31
+  },
+  "no-provider-crate:lib/jsmn": {
+   "functions": 2,
+   "calls": 29
+  },
+  "no-provider-crate:lib/zstd-1.5.7": {
+   "functions": 12,
+   "calls": 29
+  },
+  "no-provider-crate:lib/miniz": {
+   "functions": 4,
+   "calls": 28
+  },
+  "qcore-provider-chunkio": {
+   "functions": 15,
+   "calls": 28
+  },
+  "no-provider-crate:lib/cprofiles": {
+   "functions": 11,
+   "calls": 20
+  },
+  "no-provider-crate:lib/lwrb": {
+   "functions": 6,
+   "calls": 18
+  },
+  "no-provider-crate:lib/avro": {
+   "functions": 15,
+   "calls": 17
+  },
+  "no-provider-crate:lib/monkey,lib/rbtree": {
+   "functions": 6,
+   "calls": 13
+  },
+  "no-provider-crate:lib/c-ares-1.34.6": {
+   "functions": 9,
+   "calls": 11
+  },
+  "no-provider-crate:lib/snappy-fef67ac": {
+   "functions": 6,
+   "calls": 9
+  },
+  "no-provider-crate:lib/flb_libco,lib/monkey": {
+   "functions": 3,
+   "calls": 8
+  },
+  "no-provider-crate:lib/cfl,lib/zstd-1.5.7": {
+   "functions": 1,
+   "calls": 6
+  },
+  "quirin-provider-onigmo": {
+   "functions": 1,
+   "calls": 1
+  }
+ }
+}

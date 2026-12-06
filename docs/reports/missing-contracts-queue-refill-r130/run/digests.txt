@@ -1,0 +1,3 @@
+# SHA-256 of the full outputs kept in the worktree-private private/refill/run7/ (not committed)
+78ce764073337e288b2790d19b7b47fbaea0be81cd20b346600d34b93f7327e8  candidates.tsv (329,899 bytes, 2,836 rows)
+46d396bc48536a714c5734d0ca0ab75c909d5c4bc33a1946905d03a4a152175a  sites.tsv (608,636 bytes, 10,714 sites)
