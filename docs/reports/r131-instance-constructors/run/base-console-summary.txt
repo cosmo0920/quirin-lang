@@ -1,0 +1,7 @@
+callback members: 0 demoted
+current revision: 16 source file(s), 26 configuration(s): 0 Safe / 0 Pending / 9 provisional Unsafe / 17 Unknown / 0 data-only / 0 gateway failures
+preparation: 25 unit(s), 75 Clang invocation(s); -E -P 1177891 us / syntax 1953712 us / line markers 1149143 us
+pending human review: 11 declaration(s), 14 marker(s); 16 function(s) and 40 call site(s) held Pending (awaiting-human-review); 5 marker(s) must be rewritten before acceptance
+contract revision: 1065 pinned (1048 in force, 17 not in force), 0 flexible checked, 0 flexible trusted, 178 libc under the standing assumption; 0 function(s) and 0 call site(s) held Pending (contract-pin-mismatch); 1 tracking the tip of an unreleased branch (0 in force, 1 not in force)
+contract dependencies: 172 Safe row(s): 74 on no declaration, 2 only on validated declarations, 2 on a partly validated declaration, 84 on a declared assumption, 10 consulting a held or withdrawn declaration, 0 only on a null premise (0 carrying one); 263 declaration(s) consulted (9 validated, 8 partly validated)
+refuted contracts: 2 declaration(s) refuted by their own bodies, 2 phase(s); 1 function(s) and 2 call site(s) held Unknown (contract-refuted-by-body)
