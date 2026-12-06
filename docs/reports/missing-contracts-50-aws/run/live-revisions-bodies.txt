@@ -1,0 +1,24 @@
+=== private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source
+same ^int flb_gzip_compress\(
+same ^int flb_zstd_compress\(
+same ^int flb_snappy_compress\(
+same ^int try_lock_provider\(
+same ^void unlock_provider\(
+same ^static int flb_snappy_compress_wrapper\(
+same ^int flb_aws_compression_compress\(
+=== private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source
+same ^int flb_gzip_compress\(
+same ^int flb_zstd_compress\(
+same ^int flb_snappy_compress\(
+same ^int try_lock_provider\(
+same ^void unlock_provider\(
+same ^static int flb_snappy_compress_wrapper\(
+same ^int flb_aws_compression_compress\(
+=== private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source
+same ^int flb_gzip_compress\(
+same ^int flb_zstd_compress\(
+same ^int flb_snappy_compress\(
+same ^int try_lock_provider\(
+same ^void unlock_provider\(
+same ^static int flb_snappy_compress_wrapper\(
+same ^int flb_aws_compression_compress\(
