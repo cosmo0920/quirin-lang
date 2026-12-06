@@ -798,6 +798,7 @@ fn clauses_of(declaration: &SourceDeclaration) -> Vec<Clause> {
                             crate::contract_dependency::LINK_INTRODUCER.into()
                         }
                         SourceContractClauseKind::QuantViewOf => "quant #view_of".into(),
+                        SourceContractClauseKind::QuantViaRelation => "quant #via".into(),
                     };
                     (introducer, clause.value.expression_source.clone())
                 })
@@ -1093,6 +1094,9 @@ impl<'r> Elaborator<'r> {
         for site in &trait_syntax.vias {
             blank(&mut probe, site.span.start, site.span.end);
         }
+        for site in &trait_syntax.uses {
+            blank(&mut probe, site.span.start, site.span.end);
+        }
         let probe =
             String::from_utf8(probe).map_err(|e| error(InclusionCode::Qi001, e.to_string()))?;
         let parsed = parse_source_program(&probe).map_err(|e| {
@@ -1199,6 +1203,9 @@ impl<'r> Elaborator<'r> {
         // Card R130-INSTANCE-TRAIT: traits, impls and `quant #via` bindings.
         let (traits, impls, trait_replacements, trait_bindings) =
             resolve_traits(key, &trait_syntax, &own, &direct)?;
+        // Card R131-CONST-REFINES-MUT: each `quant #use TRAIT;` enables a
+        // prelude relation trait for every declaration of the module.
+        let use_insertions = resolve_uses(key, source, &syntax, &trait_syntax, &own)?;
 
         // Elaborated text: directives blanked; each `inherit NAME` replaced by
         // the renamed clause block. Replacements are applied back to front.
@@ -1214,6 +1221,9 @@ impl<'r> Elaborator<'r> {
         }
         for item in &trait_syntax.impls {
             blank(&mut text, item.span.start, item.span.end);
+        }
+        for site in &trait_syntax.uses {
+            blank(&mut text, site.span.start, site.span.end);
         }
         let mut text =
             String::from_utf8(text).map_err(|e| error(InclusionCode::Qi001, e.to_string()))?;
@@ -1246,6 +1256,7 @@ impl<'r> Elaborator<'r> {
             }
         }
         replacements.extend(trait_replacements);
+        replacements.extend(use_insertions);
         replacements.sort_by_key(|replacement| std::cmp::Reverse(replacement.0));
         for (start, end, block) in replacements {
             text.replace_range(start..end, &block);
@@ -1375,17 +1386,49 @@ fn resolve_traits(
     };
     let mut impls: Vec<(ContractImplDecl, (String, String))> = Vec::new();
     for implementation in &syntax.impls {
-        // USER DECISION 2026-12-06 ("trait based built-in types extensions"):
-        // the target is an extensible sum. A type target is read and refused
-        // here: its layer (opt-in, relations only, precedence through
-        // `#overwritable` / `#sealed`) is the designed extension point of
-        // C04.23.6, not admitted by this card.
+        // Card R131-CONST-REFINES-MUT (C04.23.6 point 5): a relation trait's
+        // items are sealed propositions, so no module impls one; its impls
+        // live in the closed prelude only.
+        if implementation.namespace.is_none()
+            && qcore_frontend::contract_trait::is_prelude_relation(&implementation.trait_name)
+        {
+            return Err(refuse(
+                TraitCode::Qt017,
+                format!(
+                    "impl {} for {}: `{}` is a relation trait of the closed prelude; its items \
+                     are sealed, and its impls live only in the prelude",
+                    implementation.trait_name,
+                    implementation.target.written(),
+                    implementation.trait_name
+                ),
+            ));
+        }
+        // USER DECISIONS 2026-12-06 ("trait based built-in types extensions";
+        // "Closed prelude"): the target is an extensible sum, and an impl for
+        // a built-in type is admitted only in the closed refinement prelude
+        // (`crate::view_refinement`), each with its Lean witness. Here it
+        // refuses.
         if implementation.target.function().is_none() {
             return Err(refuse(
                 TraitCode::Qt013,
                 format!(
-                    "impl {} for {}: an impl for a built-in type is not admitted yet (contract \
-                     specification C04.23.6)",
+                    "impl {} for {}: an impl for a built-in type is admitted only in the closed \
+                     refinement prelude (contract specification C04.23.6)",
+                    implementation.trait_name,
+                    implementation.target.written()
+                ),
+            ));
+        }
+        if !implementation.generics.is_empty()
+            || !implementation.trait_args.is_empty()
+            || implementation.witness.is_some()
+            || implementation.role.is_some()
+        {
+            return Err(refuse(
+                TraitCode::Qt001,
+                format!(
+                    "impl {} for {}: generics, trait arguments, `quant #witness` and `quant \
+                     #role` belong to the prelude's relation impls",
                     implementation.trait_name,
                     implementation.target.written()
                 ),
@@ -1549,6 +1592,105 @@ fn resolve_traits(
         );
     }
     Ok((traits, impls, replacements, bindings))
+}
+
+/// Card R131-CONST-REFINES-MUT (§C04.23.6): check the module's `quant #use
+/// TRAIT;` sites and return the text insertions that enable each named
+/// prelude relation trait in every own `extern fn` contract: ` quant #via
+/// TRAIT;` right after the contract's `{`, unless the declaration already
+/// states it (enabling is idempotent and monotone). A `#use` names a prelude
+/// relation trait (`QT003`), at most once, after every `#include` directive
+/// and before the first declaration (`QT001`); a module with `contract
+/// inherit` sites refuses it (`QT001`), so an inherited block is never edited.
+fn resolve_uses(
+    key: &str,
+    source: &str,
+    syntax: &qcore_frontend::contract_inclusion::ContractInclusionSyntax,
+    trait_syntax: &qcore_frontend::contract_trait::ContractTraitSyntax,
+    own: &[SourceDeclaration],
+) -> Result<Vec<(usize, usize, String)>, ContractInclusionError> {
+    let refuse = |code: TraitCode, message: String| {
+        ContractInclusionError::new(InclusionCode::Trait(code), key, message)
+    };
+    let mut insertions = Vec::new();
+    let mut seen = BTreeSet::new();
+    for site in &trait_syntax.uses {
+        let name = &site.trait_name;
+        if !qcore_frontend::contract_trait::is_prelude_relation(name) {
+            return Err(refuse(
+                TraitCode::Qt003,
+                format!(
+                    "`quant #use {name};` names no relation trait of the closed refinement prelude"
+                ),
+            ));
+        }
+        if !seen.insert(name.as_str()) {
+            return Err(refuse(
+                TraitCode::Qt001,
+                format!("`quant #use {name};` is stated twice"),
+            ));
+        }
+        let after_includes = syntax
+            .includes
+            .iter()
+            .all(|directive| directive.span.end <= site.span.start);
+        let before_declarations = own.iter().all(|declaration| {
+            declaration
+                .function_contract
+                .as_ref()
+                .is_none_or(|contract| site.span.end <= contract.span.start)
+        }) && trait_syntax
+            .traits
+            .iter()
+            .map(|item| item.span.start)
+            .chain(trait_syntax.impls.iter().map(|item| item.span.start))
+            .all(|start| site.span.end <= start);
+        if !after_includes || !before_declarations {
+            return Err(refuse(
+                TraitCode::Qt001,
+                format!(
+                    "`quant #use {name};` stands after the `#include` directives and before the \
+                     module's first item"
+                ),
+            ));
+        }
+        if !syntax.inherits.is_empty() {
+            return Err(refuse(
+                TraitCode::Qt001,
+                format!("`quant #use {name};` in a module with `contract inherit` sites"),
+            ));
+        }
+        for declaration in own {
+            if declaration.kind != DeclarationKind::ExternFunction {
+                continue;
+            }
+            let Some(contract) = &declaration.function_contract else {
+                continue;
+            };
+            let stated = contract.clauses.iter().any(|clause| {
+                clause.value.kind == SourceContractClauseKind::QuantViaRelation
+                    && clause.value.expression_source == *name
+            });
+            if stated {
+                continue;
+            }
+            let open = source[contract.span.start..contract.span.end]
+                .find('{')
+                .map(|offset| contract.span.start + offset)
+                .filter(|open| source[contract.span.start..*open].trim() == "contract")
+                .ok_or_else(|| {
+                    refuse(
+                        TraitCode::Qt001,
+                        format!(
+                            "`quant #use {name};`: the contract of `{}` is not `contract {{ ... }}`",
+                            declaration.name
+                        ),
+                    )
+                })?;
+            insertions.push((open + 1, open + 1, format!(" quant #via {name};")));
+        }
+    }
+    Ok(insertions)
 }
 
 /// In-module parent resolution with memoization and a cycle check.

@@ -319,15 +319,26 @@ specification C04.23. Conditions:
   `#via`.
 - `QT012`: a registration clause on a declaration that no trait binding of
   the evidence names.
-- `QT013`: an impl for a built-in type (`impl T for type TYPE`). This is
-  the designed extension point of C04.23.6, not admitted yet.
+- `QT013`: an impl for a built-in type (`impl T for type TYPE`) outside
+  the closed refinement prelude (C04.23.6; card `R131-CONST-REFINES-MUT`
+  admits such impls only in the prelude).
 - `QT014`: `quant #sealed` with nothing open to close. This covers a trait
   item (nothing is open before the trait) and an impl's supply of a required
   item.
 - `QT015`: an override of an item that an earlier override closed with
   `quant #sealed`.
 - `QT016`: an injected clause (`quant #inject`) that restates a registration
-  clause or a trait form.
+  clause or a trait form, or any injected clause in a relation trait or
+  impl.
+
+Card `R131-CONST-REFINES-MUT` (C04.23.6, gateway rule 113) adds two codes:
+
+- `QT017`: a relation item opened or written. This covers `quant
+  #overwritable` on a relation item, a prelude impl that writes one, and any
+  impl of a prelude relation trait outside the prelude (a function impl
+  included): relation items are always sealed.
+- `QT018`: a prelude impl that names no Lean witness (`quant #witness
+  THEOREM;`), or names one that is not a theorem of `QCore.ViewRefinement`.
 
 <a id="premise-formula-namespace-qf"></a>
 

@@ -2015,6 +2015,7 @@ fn load_function_in(
                 // Card CONNECT-ADOPT-DECLARED-DEPENDENCIES: a link.
                 SourceContractClauseKind::QuantLink => crate::contract_dependency::LINK_INTRODUCER,
                 SourceContractClauseKind::QuantViewOf => "quant #view_of",
+                SourceContractClauseKind::QuantViaRelation => "quant #via",
                 _ => return Err("unsupported error, any-exit, or quantitative clause"),
             };
             Ok(format!("{prefix} {};", c.value.expression_source))
@@ -2165,6 +2166,12 @@ fn load_function_in(
             // Declarative contract view-linkage (`quant #view_of dir/module.qv;`),
             // verified by `contract_views` and `quirin-audit views`; adds no
             // runtime custody obligation.
+            continue;
+        }
+        if clause.value.kind == SourceContractClauseKind::QuantViaRelation {
+            // Card R131-CONST-REFINES-MUT: a prelude relation's enabling
+            // (`quant #via RefinesView;`, C04.23.6), read only by
+            // `contract_views`; it adds no custody obligation.
             continue;
         }
         if clause.value.kind == SourceContractClauseKind::QuantLive {
