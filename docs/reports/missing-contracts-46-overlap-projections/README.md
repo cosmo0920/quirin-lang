@@ -202,4 +202,29 @@ row #46, and the CFL bullet of the queue.
 
 ## Gate
 
-Scoped gate running on the module commit `be0e3d362`; results recorded when it ends.
+Every command ran through `private/toolchain/env.sh`, and every build ran
+under `scripts/gate_slot.py`. Logs are in the worktree's `private/mc46/` and
+`private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 10716d0c9` (scoped; tree of `be0e3d362`) | 0 | 17 steps passed. Rust suite (selected targets include `neighbours`, `contract_loader`, `qcore_contract_corpus`, `prod_contracts`, `provider_selection`): 279 units, 3,540 passed, 0 failed, 10 ignored, 2,260 s. Python: 861 tests OK. Root fmt and Clippy: 0. Probes: 0. Provider packages built (6,500 s) and verified. Provider workspace tests: 190 passed, 0 failed, 1 ignored, 19,297 s. Provider fmt: 0. Provider Clippy: 0 (6,154 s). |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 passed |
+| `cargo test ... -p quirin-provider-cfl --locked --offline` | 0 | 2 passed |
+| `providers/contracts.py sync` / `check` (after the pin) | 0 / 0 | |
+| `quirin-audit views --check` | 0 | 58 multi-module functions, 62 checked relations |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c`, both crates | 1 each | This card's 4 declarations are in force at each revision (see above). |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | `INDEX.md` and `README.md` regenerated |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+The scoped gate ran on the module commit `be0e3d362`. It was not rerun for the
+records-only commits after it (report, queue row, index, gate table).
+
+Not run, per the batch brief:
+- the fluent-bit-system route, opt-in current and the pinned routes;
+- Windows-target Clippy: no Rust code changed, apart from the `CONTRACTS`
+  entries;
+- the LLP64 scan: no fixture changed;
+- Lean: no Lean change.
