@@ -1,0 +1,20 @@
+10:test chunk_contract::tests::const_contract_rejects_even_an_idempotent_c_write ... FAILED
+11-test chunk_contract::tests::missing_assumptions_unknown_predicates_and_wrong_types_fail_closed ... ok
+12-test chunkio::chunk_source::tests::typed_ast_preserves_else_and_ordered_writes ... ok
+13-test chunkio::chunk_source::tests::exact_ast_definition_selection_does_not_confuse_name_prefixes ... ok
+14-test chunkio::chunk_source::tests::profile_models_route_unrelated_records_and_retain_their_assumptions ... ok
+15-test chunkio::chunk_source::tests::native_helper_contract_checks_values_footprint_and_signature ... ok
+16-test chunk_contract::tests::changing_qcore_postconditions_changes_the_verdict ... ok
+--
+35:---- chunk_contract::tests::const_contract_rejects_even_an_idempotent_c_write stdout ----
+36-
+37:thread 'chunk_contract::tests::const_contract_rejects_even_an_idempotent_c_write' (4009434) panicked at crates/quirin-source-analysis/src/../tests/unit/chunk_contract.rs:149:14:
+38-called `Result::unwrap_err()` on an `Ok` value: ChunkContractCertificate(ChunkContractEvaluation { function: "cio_chunk_is_locked", contract_source: "// SPDX-License-Identifier: Apache-2.0\n//\n// Licensed under the Apache License, Version 2.0 (the \"License\");\n// you may not use this file except in compliance with the License.\n// You may obtain a copy of the License at\n//\n//     http://ww ...[certificate dump truncated]
+39-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+40-
+41-
+42-failures:
+43:    chunk_contract::tests::const_contract_rejects_even_an_idempotent_c_write
+44-
+45-test result: FAILED. 24 passed; 1 failed; 0 ignored; 0 measured; 101 filtered out; finished in 2.81s
+46-

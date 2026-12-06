@@ -1,0 +1,32 @@
+== private/fb-1a9b0d532/fluent-bit-clang-source
+src/flb_input_chunk.c:2801:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:141:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name)
+lib/chunkio/src/cio_chunk.c:512:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:530:    if (cio_chunk_is_locked(ch)) {
+lib/chunkio/src/cio_scan.c:116:                    cio_chunk_delete(ctx, st, ent->d_name);
+63:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name);
+87:int cio_chunk_is_locked(struct cio_chunk *ch);
+== private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source
+src/flb_input_chunk.c:2850:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:140:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name)
+lib/chunkio/src/cio_chunk.c:413:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:431:    if (cio_chunk_is_locked(ch)) {
+lib/chunkio/src/cio_scan.c:115:                    cio_chunk_delete(ctx, st, ent->d_name);
+57:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name);
+73:int cio_chunk_is_locked(struct cio_chunk *ch);
+== private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source
+src/flb_input_chunk.c:2862:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:140:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name)
+lib/chunkio/src/cio_chunk.c:413:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:431:    if (cio_chunk_is_locked(ch)) {
+lib/chunkio/src/cio_scan.c:115:                    cio_chunk_delete(ctx, st, ent->d_name);
+57:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name);
+73:int cio_chunk_is_locked(struct cio_chunk *ch);
+== private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source
+src/flb_input_chunk.c:2862:        if (ic->busy == FLB_TRUE || cio_chunk_is_locked(ic->chunk)) {
+lib/chunkio/src/cio_chunk.c:140:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name)
+lib/chunkio/src/cio_chunk.c:413:int cio_chunk_is_locked(struct cio_chunk *ch)
+lib/chunkio/src/cio_chunk.c:431:    if (cio_chunk_is_locked(ch)) {
+lib/chunkio/src/cio_scan.c:115:                    cio_chunk_delete(ctx, st, ent->d_name);
+57:int cio_chunk_delete(struct cio_ctx *ctx, struct cio_stream *st, const char *name);
+73:int cio_chunk_is_locked(struct cio_chunk *ch);

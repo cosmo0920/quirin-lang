@@ -1,0 +1,21 @@
+test real_package_proposes_source_effects_without_admitting_false_contracts has been running for over 60 seconds
+test real_package_proposes_source_effects_without_admitting_false_contracts ... FAILED
+
+failures:
+
+---- real_package_proposes_source_effects_without_admitting_false_contracts stdout ----
+
+thread 'real_package_proposes_source_effects_without_admitting_false_contracts' (4015924) panicked at conformance/tests/source_effect.rs:112:13:
+assertion `left == right` failed
+  left: Safe
+ right: Unknown
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    real_package_proposes_source_effects_without_admitting_false_contracts
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 460.14s
+
+error: test failed, to rerun pass `-p qcore-provider-conformance --test source_effect`
+gate_slot: exit 101; receipt /home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a45b2dbaef0416398/private/gate-slot/20261206T032318Z-4011729-build.json

@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R130-CIO-MODELS",
+ "base": "9e1ef771a",
+ "measured_tip": "058d4a830",
+ "profiles": [],
+ "increment_paragraph": "**R130-CIO-MODELS** (USER DECISION 2026-12-06, decision 2, conditional on behaviour parity; batch r130; [report](../../reports/r130-cio-models/README.md)). `qcore-provider-chunkio:chunkio/chunk_destructor.qv` now models `cio_chunk_delete` with its C signature `(ctx, st, name)` (it declared one `chunk` parameter): the chunk liveness premise becomes the stream's, `backing_content_is_deleted` narrows to `named_backing_file_is_unlinked_on_success`, `chunk_object_remains_live` becomes `context_and_stream_remain_live`, and `delete_only_is_not_object_destruction`, `live_chunks == old(live_chunks)` and `effects { io }` are kept. `chunkio/resource_lifecycle.qv` adds its `resource_view` projection (`quant #view_of chunkio/chunk_destructor.qv`; body read at `1a9b0d532`): `ctx`, `st` and `name` borrowed, `resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _)` for the `cio_log_error` calls on its argument checks and in `cio_file_delete`, no custody result. Pinned with 0 flexible (48 -> 49, one insertion), in force at `66910c10`, `046accf6` and `6d12f29c` through the `1a9b0d532` identity; `views --sync` 79 -> 80 relations. Behaviour parity: the standard `current` route on the four 046accf6 units that call or define either function (same binary, same database) publishes identical unit and function verdicts and diagnostics before and after, and every test that loads the two models passes. The `cio_chunk_is_locked` correction (`chunkio/lock_state.qv`, `borrow<'call, const, Chunk>` -> `mut`) is withheld: `const` is the chunk-source checker's checked no-write claim, and dropping it moved two referring test verdicts (a writing body Unknown -> Safe); the model and the omission of its projection are unchanged, options recorded for the user.",
+ "status_edits": [],
+ "ledger": []
+}

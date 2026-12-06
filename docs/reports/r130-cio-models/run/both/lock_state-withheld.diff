@@ -1,0 +1,22 @@
+diff --git a/providers/qcore-provider-chunkio/contracts/chunkio/lock_state.qv b/providers/qcore-provider-chunkio/contracts/chunkio/lock_state.qv
+index 8979c2bc0..d019babd7 100644
+--- a/providers/qcore-provider-chunkio/contracts/chunkio/lock_state.qv
++++ b/providers/qcore-provider-chunkio/contracts/chunkio/lock_state.qv
+@@ -18,8 +18,16 @@ module contract;
+ // Bounded chunk-source profile: old_* names are entry ghost values and the
+ // unprefixed fields are exit ghost values. Reading lock preserves both fields.
+ 
++// Card R130-CIO-MODELS (USER DECISION 2026-12-06): the chunk is borrowed
++// `mut`, not `const`. The C declaration is `int cio_chunk_is_locked(struct
++// cio_chunk *ch)` (`lib/chunkio/include/chunkio/cio_chunk.h:87`,
++// `src/cio_chunk.c:512-515` at Fluent Bit 1a9b0d532), a non-const pointer;
++// the checked view relation refused the disagreement (card
++// MISSING-CONTRACTS-CHUNKIO-PROJECTIONS), as it did for `cio_chunk_close`'s
++// `bool` (card CONTRACT-VIEW-PROJECTION-CHECK). The body only reads
++// `ch->lock`; `#exit_2` and `#exit_3` still state that neither field changes.
+ extern fn cio_chunk_is_locked(
+-    chunk: borrow<'call, const, Chunk> use one
++    chunk: borrow<'call, mut, Chunk> use one
+ ) -> i32
+ contract {
+     quant condition entry #live(#env: environment, #modeled: predicate<environment,object>, #live: predicate<environment,object>) = forall (#o: object) { (#modeled(#env,#o) => #live(#env,#o)) };
