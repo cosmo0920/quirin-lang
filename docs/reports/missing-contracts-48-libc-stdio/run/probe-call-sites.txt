@@ -1,0 +1,163 @@
+fputs	29	3
+fgets	24	18
+fputc	24	5
+readdir	15	10
+freeaddrinfo	13	5
+fscanf	10	7
+strtok	10	6
+getaddrinfo	10	5
+unlinkat	10	5
+realpath	8	5
+fgets src/config_format/flb_cf_fluentbit.c:558:  while (fgets(fgets_ptr, bufsize - (fgets_ptr - buf), f)) {
+fgets plugins/filter_kubernetes/kube_meta.c:127:  while (fgets(buf, sizeof(buf), fp) != NULL) {
+fgets plugins/in_gpu_metrics/amd_gpu.c:312:  while (fgets(line, sizeof(line), fp)) {
+fgets plugins/in_gpu_metrics/gpu_common.c:68:  if (!fgets(buf, size, fp)) {
+fgets plugins/in_calyptia_fleet/in_calyptia_fleet.c:302:  if (fgets(line, sizeof(line), ref_file_ptr) != NULL) {
+fgets plugins/filter_checklist/checklist.c:147:  while (fgets(buf, size - 1, f)) {
+fgets plugins/in_cpu/cpu.c:108:  if (fgets(line, sizeof(line) - 1, f)) {
+fgets plugins/in_cpu/cpu.c:196:  if (fgets(line, sizeof(line) - 1, f) == NULL) {
+fgets plugins/in_exec_wasi/in_exec_wasi.c:102:  while (fgets(ctx->buf, ctx->buf_size, stdoutp) != NULL) {
+fgets plugins/in_exec_wasi/in_exec_wasi.c:159:  while (fgets(ctx->buf, ctx->buf_size, stdoutp) != NULL) {
+fgets plugins/in_thermal/in_thermal.c:126:  if (fgets(type, IN_THERMAL_TYPE_LEN, f) &&
+fgets plugins/in_thermal/in_thermal.c:241:  if (f && fgets(info[i].type, IN_THERMAL_TYPE_LEN, f) &&
+fgets plugins/in_disk/in_disk.c:83:  while (fgets(line, LINE_SIZE-1, fp) != NULL) {
+fgets plugins/in_disk/in_disk.c:223:  while(fgets(line, LINE_SIZE-1, fp) != NULL) {
+fgets plugins/in_exec/in_exec.c:217:  while (fgets(ctx->buf, ctx->buf_size, cmdp) != NULL) {
+fgets plugins/in_exec/in_exec.c:272:  while (fgets(ctx->buf, ctx->buf_size, cmdp) != NULL) {
+fgets plugins/filter_geoip2/libmaxminddb-1.12.2/bin/mmdblookup.c:416:  if (fgets(buf, sizeof(buf), fh) == NULL) {
+fgets plugins/in_docker/cgroup_v2.c:96:  while (fgets(buffer, bufsize - read_chars, fin)) {
+fgets plugins/in_docker/cgroup_v1.c:84:  while (fgets(buffer, bufsize - read_chars, fin)) {
+fgets plugins/in_node_exporter_metrics/ne_utils.c:228:  while (fgets(line, sizeof(line) - 1, f)) {
+fgets plugins/in_netif/in_netif.c:202:  while(fgets(line, LINE_LEN-1, fp) != NULL){
+fgets plugins/in_head/in_head.c:57:  ret_buf = fgets(buf, BUF_SIZE_MAX-1, fp);
+fgets plugins/in_head/in_head.c:207:  ret_buf = fgets(ctx->buf, ctx->buf_size, fp);
+fgets plugins/in_process_exporter_metrics/pe_utils.c:165:  while (fgets(line, sizeof(line) - 1, f)) {
+fputc src/flb_lua.c:933:  fputc(' ', stdout);
+fputc src/flb_lua.c:948:  fputc(' ', stdout);
+fputc src/flb_lua.c:953:  fputc(' ', stdout);
+fputc src/fluent-bit.c:1066:  fputc(' ', stream);
+fputc src/fluent-bit.c:1074:  fputc('"', stream);
+fputc src/fluent-bit.c:1114:  fputc(character, stream);
+fputc src/fluent-bit.c:1121:  fputc('"', stream);
+fputc src/fluent-bit.c:1187:  fputc('\n', stream);
+fputc src/fluent-bit.c:1196:  fputc('\n', stream);
+fputc src/fluent-bit.c:1245:  fputc('\n', stream);
+fputc src/fluent-bit.c:1268:  fputc('\n', stream);
+fputc plugins/in_calyptia_fleet/in_calyptia_fleet.c:518:  fputc('\n', temp_file_ptr);
+fputc plugins/out_file/file.c:908:  fputc('"', fp);
+fputc plugins/out_file/file.c:910:  fputc((unsigned char) value[i], fp);
+fputc plugins/out_file/file.c:917:  fputc('[', fp);
+fputc plugins/out_file/file.c:924:  fputc(']', fp);
+fputc plugins/out_file/file.c:927:  fputc('{', fp);
+fputc plugins/out_file/file.c:936:  fputc('}', fp);
+fputc plugins/out_file/file.c:960:  fputc('"', fp);
+fputc plugins/out_file/file.c:964:  fputc('"', fp);
+fputc plugins/out_file/file.c:1020:  fputc(c, fp);
+fputc plugins/out_file/file.c:1202:  fputc(*pos, fp);
+fputc plugins/out_file/file.c:1429:  fputc(*cursor, fp);
+fputc plugins/out_stdout/stdout.c:248:  fputc('\n', stdout);
+fputs src/fluent-bit.c:1089:  fputs("\\\\", stream);
+fputs src/fluent-bit.c:1092:  fputs("\\\"", stream);
+fputs src/fluent-bit.c:1095:  fputs("\\n", stream);
+fputs src/fluent-bit.c:1098:  fputs("\\r", stream);
+fputs src/fluent-bit.c:1101:  fputs("\\t", stream);
+fputs src/fluent-bit.c:1104:  fputs("\\b", stream);
+fputs src/fluent-bit.c:1107:  fputs("\\f", stream);
+fputs src/fluent-bit.c:1137:  fputs("- {}\n", stream);
+fputs src/fluent-bit.c:1172:  fputs("- ", stream);
+fputs src/fluent-bit.c:1175:  fputs(" ", stream);
+fputs src/fluent-bit.c:1180:  fputs(":\n", stream);
+fputs src/fluent-bit.c:1185:  fputs("- ", stream);
+fputs src/fluent-bit.c:1194:  fputs(": ", stream);
+fputs src/fluent-bit.c:1243:  fputs(" - ", stream);
+fputs src/fluent-bit.c:1262:  fputs("stream_processor:\n", stream);
+fputs src/fluent-bit.c:1266:  fputs(" exec: ", stream);
+fputs src/fluent-bit.c:1319:  fputs("service:\n", stream);
+fputs src/fluent-bit.c:1339:  fputs("pipeline:\n", stream);
+fputs src/fluent-bit.c:1359:  fputs("{}\n", stream);
+fputs plugins/out_file/file.c:899:  fputs("\"\"", fp);
+fputs plugins/out_file/file.c:913:  fputs("\"\"", fp);
+fputs plugins/out_file/file.c:920:  fputs(", ", fp);
+fputs plugins/out_file/file.c:930:  fputs(", ", fp);
+fputs plugins/out_file/file.c:933:  fputs("=>", fp);
+fputs plugins/out_file/file.c:940:  fputs("\"\"", fp);
+fputs plugins/out_file/file.c:944:  fputs("\"\"", fp);
+fputs plugins/out_file/file.c:1209:  fputs(inbrace, fp);
+fputs plugins/out_file/file.c:1211:  fputs(NEWLINE, fp);
+fputs plugins/filter_geoip2/libmaxminddb-1.12.2/src/maxminddb.c:2139:  fputs(buffer, stream);
+freeaddrinfo src/flb_network.c:1316:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1419:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1437:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1453:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1577:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1653:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1683:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1751:  freeaddrinfo(res);
+freeaddrinfo src/flb_network.c:1823:  freeaddrinfo(res);
+freeaddrinfo plugins/filter_kubernetes/kube_meta.c:2263:  freeaddrinfo(res);
+freeaddrinfo plugins/filter_geoip2/libmaxminddb-1.12.2/t/maxminddb_test_helper.c:167:  freeaddrinfo(addresses);
+freeaddrinfo plugins/filter_geoip2/libmaxminddb-1.12.2/t/ipv6_lookup_in_ipv4_t.c:39:  freeaddrinfo(addresses);
+freeaddrinfo plugins/filter_geoip2/libmaxminddb-1.12.2/src/maxminddb.c:888:  freeaddrinfo(addresses);
+fscanf plugins/in_podman_metrics/podman_metrics_data.c:48:  c = fscanf(fp, "%lu", &value);
+fscanf plugins/in_gpu_metrics/gpu_common.c:41:  if (fscanf(fp, "%" PRIu64, value) != 1) {
+fscanf plugins/in_thermal/in_thermal.c:164:  if (fscanf(f, "%d", &temp) != 1) {
+fscanf plugins/in_thermal/in_thermal.c:266:  if (f && fscanf(f, "%d", &temp) == 1) {
+fscanf plugins/out_s3/s3.c:828:  ret = fscanf(fp, "%"PRIu64, seq_index);
+fscanf plugins/out_gcs/gcs.c:162:  if (fscanf(fp, "%llu", &val) != 1) {
+fscanf plugins/in_docker/cgroup_v2.c:340:  c = fscanf(fp, "%lu", &value);
+fscanf plugins/in_docker/cgroup_v1.c:275:  c = fscanf(f, "%ld", &cpu_used);
+fscanf plugins/in_docker/cgroup_v1.c:321:  c = fscanf(f, "%ld", &mem_used);
+fscanf plugins/in_docker/cgroup_v1.c:354:  fscanf(f, "%ld", &mem_limit);
+getaddrinfo src/flb_network.c:1307:  ret = getaddrinfo(source_addr, NULL, &hint, &res);
+getaddrinfo src/flb_network.c:1396:  ret = getaddrinfo(host, _port, &hints, &res);
+getaddrinfo src/flb_network.c:1608:  ret = getaddrinfo(host, _port, &hints, &res);
+getaddrinfo src/flb_network.c:1675:  ret = getaddrinfo(host, _port, &hints, &res);
+getaddrinfo src/flb_network.c:1718:  ret = getaddrinfo(normalized_listen_addr, port, &hints, &res);
+getaddrinfo src/flb_network.c:1793:  ret = getaddrinfo(normalized_listen_addr, port, &hints, &res);
+getaddrinfo plugins/filter_kubernetes/kube_meta.c:2262:  if (getaddrinfo(ctx->api_host, NULL, &hints, &res) == 0) {
+getaddrinfo plugins/filter_geoip2/libmaxminddb-1.12.2/t/maxminddb_test_helper.c:159:  int gai_error = getaddrinfo(ip, NULL, &hints, &addresses);
+getaddrinfo plugins/filter_geoip2/libmaxminddb-1.12.2/t/ipv6_lookup_in_ipv4_t.c:23:  gai_error = getaddrinfo(
+getaddrinfo plugins/filter_geoip2/libmaxminddb-1.12.2/src/maxminddb.c:901:  int gai_status = getaddrinfo(ipstr, NULL, &hints, addresses);
+readdir plugins/in_podman_metrics/podman_metrics_data.c:344:  while ((entry = readdir(dir)) != NULL) {
+readdir plugins/in_gpu_metrics/amd_gpu.c:89:  while ((entry = readdir(dir))) {
+readdir plugins/in_gpu_metrics/amd_gpu.c:170:  while ((entry = readdir(dir))) {
+readdir plugins/in_calyptia_fleet/in_calyptia_fleet.c:1871:  entry = readdir(directory);
+readdir plugins/out_file/file_rotate.c:500:  while ((entry = readdir(dir)) != NULL) {
+readdir plugins/in_thermal/in_thermal.c:97:  while (temp_info_i<n && (hwmon_e = readdir(sysfs_hwmon_d))) {
+readdir plugins/in_thermal/in_thermal.c:210:  while (i<n && (e = readdir(d))) {
+readdir plugins/in_proc/in_proc.c:373:  entry = readdir(dirp);
+readdir plugins/in_proc/in_proc.c:376:  entry = readdir(dirp);
+readdir plugins/in_docker/cgroup_v2.c:51:  ep = readdir(dp);
+readdir plugins/in_docker/cgroup_v2.c:72:  ep = readdir(dp);
+readdir plugins/in_docker/cgroup_v1.c:48:  ep = readdir(dp);
+readdir plugins/in_docker/cgroup_v1.c:60:  ep = readdir(dp);
+readdir plugins/in_node_exporter_metrics/ne_powersupply_linux.c:222:  while ((ent = readdir(dir)) != NULL) {
+readdir plugins/in_process_exporter_metrics/pe_process.c:769:  while ((ent = readdir(dir)) != NULL) {
+realpath src/flb_file.c:136:  if (realpath(root, canonical_root) == NULL) {
+realpath src/flb_file.c:140:  if (realpath(full_path, canonical_path) != NULL &&
+realpath src/flb_lib.c:736:  real_path = realpath(cfg, NULL);
+realpath src/fluent-bit.c:822:  path = realpath(file, NULL);
+realpath src/config_format/flb_cf_fluentbit.c:308:  p = realpath(file, path);
+realpath src/config_format/flb_cf_fluentbit.c:500:  full_path = realpath(cfg_file, NULL);
+realpath src/config_format/flb_cf_yaml.c:4087:  full_path = realpath(include_dir, NULL);
+realpath src/config_format/flb_cf_yaml.c:4139:  fstate.directory_context = realpath(fstate.path, NULL);
+strtok plugins/filter_aws/aws.c:495:  token = strtok(tags, ",");
+strtok plugins/filter_aws/aws.c:500:  token = strtok(NULL, ",");
+strtok plugins/out_oracle_log_analytics/oci_logan_conf.c:112:  line = strtok(content, "\n");
+strtok plugins/out_oracle_log_analytics/oci_logan_conf.c:167:  line = strtok(NULL, "\n");
+strtok plugins/out_es/es_conf.c:410:  region = strtok(buf, dollar);
+strtok plugins/out_es/es_conf.c:414:  host = strtok(NULL, dollar);
+strtok plugins/in_docker/cgroup_v2.c:64:  container_id = strtok(p+1, ".");
+strtok plugins/in_node_exporter_metrics/ne_uname_darwin.c:63:  tmp = strtok(u.nodename, ".");
+strtok plugins/in_node_exporter_metrics/ne_uname_darwin.c:69:  tmp = strtok(NULL, ".");
+strtok plugins/in_process_exporter_metrics/pe_process.c:310:  tmp_name = strtok(tmp, ")");
+unlinkat src/flb_file.c:372:  ret = unlinkat(fd, name, 0);
+unlinkat plugins/in_calyptia_fleet/in_calyptia_fleet.c:1860:  return unlinkat(parent_fd, name, 0) == 0 ? FLB_TRUE : FLB_FALSE;
+unlinkat plugins/in_calyptia_fleet/in_calyptia_fleet.c:1886:  if (ret == FLB_TRUE && unlinkat(parent_fd, name, AT_REMOVEDIR) != 0) {
+unlinkat plugins/in_unix_socket/unix_socket.c:316:  unlinkat(staging_fd, "s", 0);
+unlinkat plugins/in_unix_socket/unix_socket.c:332:  unlinkat(staging_fd, "s", 0);
+unlinkat plugins/in_unix_socket/unix_socket.c:359:  unlinkat(staging_fd, "s", 0);
+unlinkat plugins/in_forward/fw.c:190:  unlinkat(staging_fd, "s", 0);
+unlinkat plugins/in_forward/fw.c:205:  unlinkat(staging_fd, "s", 0);
+unlinkat plugins/in_syslog/syslog_server.c:189:  unlinkat(staging_fd, "s", 0);
+unlinkat plugins/in_syslog/syslog_server.c:201:  unlinkat(staging_fd, "s", 0);
