@@ -107,4 +107,22 @@ Ledger operations are in [integration-amendments.json](integration-amendments.js
 
 ## Gate
 
-See the gate table appended in the records commit.
+Every command ran through `private/toolchain/env.sh`, and builds ran under
+`scripts/gate_slot.py`. Logs are under the worktree's `private/mc47/` and
+`private/gate/`. The scoped gate ran on tree `f9cd4f1f1` (records commit);
+only this gate table was added after it.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 79563be2f --out private/gate` (scoped: 0 affected crates, no Lean, no provider gate) | 0 | 3 steps: submodules 0, fmt 0, Python 861 tests OK (136.8 s) |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-libc --locked --offline` (unchanged crate) | 0 | 3 passed, 0 failed (doc-tests 0) |
+| `providers/contracts.py check` (unchanged providers; run before the gate) | 0 | |
+| `quirin-audit pin` / `--check` at `66910c10`, `046accf6`, `6d12f29c` | not run | no declaration added: 0 to pin at each revision |
+| `quirin-audit views --check` | not run | no `#view_of` added |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (3 appends, 1 register; would write `wave-48-part13.md` and the matrix) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | 10 index files written |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+No Rust code or test fixture changed, so no Windows-target Clippy and no
+LLP64 scan were needed. No Lean change.
