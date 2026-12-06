@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 75,
-  "relation_count": 79,
+  "multi_module_functions": 77,
+  "relation_count": 81,
   "relation_kinds": {
     "lifecycle_profiles": 40,
-    "null_deref_beside": 22,
+    "null_deref_beside": 24,
     "projection": 11,
     "renamed_equivalent": 1,
     "source_shape": 5
@@ -212,6 +212,10 @@
       "fluent_bit/memory.qv",
       "fluent_bit/resource_memory.qv"
     ],
+    "flb_filter_new": [
+      "fluent_bit/instance_registry.qv",
+      "fluent_bit/null_deref.qv"
+    ],
     "flb_free": [
       "fluent_bit/memory.qv",
       "fluent_bit/resource_memory.qv"
@@ -243,6 +247,10 @@
     "flb_output_net_default": [
       "fluent_bit/null_deref.qv",
       "fluent_bit/overlap_projections.qv"
+    ],
+    "flb_output_new": [
+      "fluent_bit/instance_registry.qv",
+      "fluent_bit/null_deref.qv"
     ],
     "flb_output_set_property": [
       "fluent_bit/cf_env_kv_parser.qv",
@@ -693,6 +701,13 @@
       "source": "registry"
     },
     {
+      "function": "flb_filter_new",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/instance_registry.qv",
+      "relation": "null_deref_beside",
+      "source": "declared"
+    },
+    {
       "function": "flb_free",
       "detailed": "fluent_bit/memory.qv",
       "view": "fluent_bit/resource_memory.qv",
@@ -745,6 +760,13 @@
       "function": "flb_output_net_default",
       "detailed": "fluent_bit/null_deref.qv",
       "view": "fluent_bit/overlap_projections.qv",
+      "relation": "null_deref_beside",
+      "source": "declared"
+    },
+    {
+      "function": "flb_output_new",
+      "detailed": "fluent_bit/null_deref.qv",
+      "view": "fluent_bit/instance_registry.qv",
       "relation": "null_deref_beside",
       "source": "declared"
     },

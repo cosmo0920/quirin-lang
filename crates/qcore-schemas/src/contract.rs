@@ -776,6 +776,42 @@ pub struct ContractInclusionEvidence {
     /// For each inheriting declaration, its chain from the immediate parent to
     /// the declaration whose contract is written out.
     pub inherited: BTreeMap<String, Vec<ContractInheritanceLink>>,
+    /// Card **R130-INSTANCE-TRAIT** (contract specification §C04.23): for each
+    /// declaration that binds a custody trait (`quant #via TRAIT;`), the trait
+    /// and impl it resolved to and which items the impl supplied. Omitted
+    /// when empty, so every record before the card serializes as it did.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub trait_bindings: BTreeMap<String, ContractTraitBinding>,
+}
+
+/// Card **R130-INSTANCE-TRAIT** (§C04.23): how one declaration's
+/// `quant #via TRAIT;` resolved. The elaborated clauses are in the
+/// environment's source assumption; this is their provenance.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContractTraitBinding {
+    /// The trait's name and the `crate:module` key of the module declaring it.
+    pub trait_name: String,
+    pub trait_module: String,
+    /// The capability the trait refines (`resource_registration`).
+    pub capability: String,
+    /// The `crate:module` key of the module holding the one impl.
+    pub impl_module: String,
+    /// Every item's resolved value, by item name.
+    pub items: BTreeMap<String, String>,
+    /// The items the impl supplied: a required item, or an override of an
+    /// item the trait marks `quant #overwritable;`. Every other item took the
+    /// trait's default.
+    pub supplied: Vec<String>,
+    /// `quant #note` texts the trait and the impl attach, in order: inert
+    /// documentation, never part of the contract and never read by a
+    /// consumer. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// `quant #inject` clauses the trait and the impl attach, in order, as
+    /// appended to the elaborated contract (where they load like any
+    /// declared clause). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub injected: Vec<String>,
 }
 
 /// Independently expected home identity for one conditional cross-unit import.

@@ -1,0 +1,116 @@
+=== src/flb_output.c struct flb_output_instance *flb_output_new( : /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source -> /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source
+--- 
++++ 
+@@ -74,3 +73,0 @@
+-    instance->ch_events[0] = FLB_UNINITIALIZED_SOCKET;
+-    instance->ch_events[1] = FLB_UNINITIALIZED_SOCKET;
+-
+@@ -99,4 +95,0 @@
+-#ifdef __EMSCRIPTEN__
+-    /* The browser engine worker executes output coroutines cooperatively. */
+-    instance->tp_workers = 0;
+-#endif
+@@ -173,5 +165,0 @@
+-#ifdef __EMSCRIPTEN__
+-    if (instance->flags & FLB_OUTPUT_NET) {
+-        instance->use_tls = FLB_TRUE;
+-    }
+-#endif
+@@ -189 +176,0 @@
+-    instance->tls_crl_file          = NULL;
+@@ -247,18 +233,0 @@
+-    mk_list_init(&instance->throttle_deferred_routes);
+-    instance->throttle_deferred_count = 0;
+-    instance->dispatches_inflight = 0;
+-    instance->throttle_wakeup = NULL;
+-    instance->throttle_wakeup_pending = FLB_FALSE;
+-    instance->throttle_duration_accounted_ms = 0;
+-
+-    ret = flb_output_throttle_init(&instance->throttle, FLB_FALSE, 1000, 60000);
+-    if (ret != 0) {
+-        if (instance->singleplex_queue != NULL) {
+-            flb_task_queue_destroy(instance->singleplex_queue);
+-        }
+-        flb_callback_destroy(instance->callback);
+-        flb_free(instance->http_server_config);
+-        flb_free(instance);
+-        return NULL;
+-    }
+-
+=== src/flb_processor.c struct flb_processor *flb_processor_create( : /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source -> /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source
+=== src/flb_output.c struct flb_output_instance *flb_output_new( : /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source -> /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source
+--- 
++++ 
+@@ -74,3 +73,0 @@
+-    instance->ch_events[0] = FLB_UNINITIALIZED_SOCKET;
+-    instance->ch_events[1] = FLB_UNINITIALIZED_SOCKET;
+-
+@@ -99,4 +95,0 @@
+-#ifdef __EMSCRIPTEN__
+-    /* The browser engine worker executes output coroutines cooperatively. */
+-    instance->tp_workers = 0;
+-#endif
+@@ -173,5 +165,0 @@
+-#ifdef __EMSCRIPTEN__
+-    if (instance->flags & FLB_OUTPUT_NET) {
+-        instance->use_tls = FLB_TRUE;
+-    }
+-#endif
+@@ -247,18 +234,0 @@
+-    mk_list_init(&instance->throttle_deferred_routes);
+-    instance->throttle_deferred_count = 0;
+-    instance->dispatches_inflight = 0;
+-    instance->throttle_wakeup = NULL;
+-    instance->throttle_wakeup_pending = FLB_FALSE;
+-    instance->throttle_duration_accounted_ms = 0;
+-
+-    ret = flb_output_throttle_init(&instance->throttle, FLB_FALSE, 1000, 60000);
+-    if (ret != 0) {
+-        if (instance->singleplex_queue != NULL) {
+-            flb_task_queue_destroy(instance->singleplex_queue);
+-        }
+-        flb_callback_destroy(instance->callback);
+-        flb_free(instance->http_server_config);
+-        flb_free(instance);
+-        return NULL;
+-    }
+-
+=== src/flb_processor.c struct flb_processor *flb_processor_create( : /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source -> /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source
+=== src/flb_output.c struct flb_output_instance *flb_output_new( : /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source -> /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source
+--- 
++++ 
+@@ -74,3 +73,0 @@
+-    instance->ch_events[0] = FLB_UNINITIALIZED_SOCKET;
+-    instance->ch_events[1] = FLB_UNINITIALIZED_SOCKET;
+-
+@@ -99,4 +95,0 @@
+-#ifdef __EMSCRIPTEN__
+-    /* The browser engine worker executes output coroutines cooperatively. */
+-    instance->tp_workers = 0;
+-#endif
+@@ -173,5 +165,0 @@
+-#ifdef __EMSCRIPTEN__
+-    if (instance->flags & FLB_OUTPUT_NET) {
+-        instance->use_tls = FLB_TRUE;
+-    }
+-#endif
+@@ -247,18 +234,0 @@
+-    mk_list_init(&instance->throttle_deferred_routes);
+-    instance->throttle_deferred_count = 0;
+-    instance->dispatches_inflight = 0;
+-    instance->throttle_wakeup = NULL;
+-    instance->throttle_wakeup_pending = FLB_FALSE;
+-    instance->throttle_duration_accounted_ms = 0;
+-
+-    ret = flb_output_throttle_init(&instance->throttle, FLB_FALSE, 1000, 60000);
+-    if (ret != 0) {
+-        if (instance->singleplex_queue != NULL) {
+-            flb_task_queue_destroy(instance->singleplex_queue);
+-        }
+-        flb_callback_destroy(instance->callback);
+-        flb_free(instance->http_server_config);
+-        flb_free(instance);
+-        return NULL;
+-    }
+-
+=== src/flb_processor.c struct flb_processor *flb_processor_create( : /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source -> /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source

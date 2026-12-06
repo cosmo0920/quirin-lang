@@ -423,6 +423,23 @@ pub fn undecided_description(callee: &str, retained: &str, holder: &str) -> Stri
     )
 }
 
+/// Card **R130-INSTANCE-TRAIT** (contract specification §C04.23.4): the
+/// holder of a retention a custody trait's registration states, spelled with
+/// its trace: the owner's actual, the trait, the owner's list the created
+/// instance is linked into, and the instance member that keeps the pointer.
+#[must_use]
+pub fn registration_holder_description(
+    owner: &str,
+    trait_name: &str,
+    list: &str,
+    slot: &str,
+) -> String {
+    format!(
+        "{owner} (registration via {trait_name}: the instance linked into {owner}->{list} keeps \
+         it as ->{slot})"
+    )
+}
+
 /// The refusal of a release or transfer of a held object.
 #[must_use]
 pub fn released_while_held_description(name: &str) -> String {

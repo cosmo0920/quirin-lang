@@ -347,6 +347,10 @@ mod relational;
 // Card CALLEE-RETENTION-CLASS1: the retention clauses (§C04.14).
 #[path = "contract_retained_by.rs"]
 mod retained_by;
+// Card R130-INSTANCE-TRAIT: the registration clauses a custody trait
+// elaborates into (§C04.23.4).
+#[path = "contract_registration.rs"]
+mod registration;
 // Card SLOT-MOVE-AND-INTERIOR-BORROW: the slot clauses (§C04.15, §C04.16) and
 // the borrowed result (§C04.3.4).
 #[path = "contract_slot_move.rs"]
@@ -1492,6 +1496,45 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
         let elaborated = replay_evidence(key, evidence, elaborated_source)?;
         inherited_declarations_agree(&elaborated)?;
     }
+    registrations_are_bound(contracts)?;
+    Ok(())
+}
+
+/// Card **R130-INSTANCE-TRAIT** (§C04.23.5, `QT012`): on a route that
+/// checks its source assumptions, a registration is admitted exactly on the
+/// declarations a custody-trait binding of the inclusion evidence names. The
+/// registration clauses are the elaborated form of `quant #via`; written by
+/// hand they bypass the trait's item checks, so they refuse.
+fn registrations_are_bound(contracts: &ResourceContracts) -> Result<(), String> {
+    let bound: BTreeSet<&String> = contracts
+        .inclusion_evidence()
+        .values()
+        .flat_map(|evidence| evidence.trait_bindings.keys())
+        .collect();
+    let registered: BTreeSet<&String> = contracts
+        .retaining()
+        .iter()
+        .chain(contracts.guarded_retaining().iter())
+        .filter(|(_, declaration)| declaration.registration.is_some())
+        .map(|(name, _)| name)
+        .collect();
+    let refuse = |name: &str, message: &str| -> String {
+        ContractInclusionError {
+            code: InclusionCode::Trait(crate::contract_trait::TraitCode::Qt012),
+            module: name.to_owned(),
+            message: message.to_owned(),
+        }
+        .into()
+    };
+    if let Some(name) = registered.difference(&bound).next() {
+        return Err(refuse(
+            name,
+            "a registration clause stands only where `quant #via TRAIT;` elaborated it",
+        ));
+    }
+    // The converse (a binding whose declaration is not in the retaining
+    // tables) is not refused: a pin mismatch or a supersession withholds a
+    // bound declaration at a revision, which withholds its registration too.
     Ok(())
 }
 
@@ -2072,6 +2115,10 @@ fn load_function_in(
     // retentions and removals of one registration, as written.
     let mut path_retentions: Vec<retained_by::WrittenPath> = Vec::new();
     let mut removals: Vec<(String, String)> = Vec::new();
+    // Card R130-INSTANCE-TRAIT (§C04.23.4): the registration clauses, as
+    // written, in clause order.
+    let mut registrations: Vec<[String; 4]> = Vec::new();
+    let mut registered_slots: Vec<(String, String)> = Vec::new();
     // Card MK-EVENT-DESCRIPTOR-QUANT (§C04.6.2, rule 38): the descriptor
     // cell clauses (both levels), the guarded releases and the removal
     // guards, as written.
@@ -2442,6 +2489,21 @@ fn load_function_in(
             }
             [retained_by::HOLDER_RESET, h] => {
                 resets.push((*h).to_owned());
+                continue;
+            }
+            // Card R130-INSTANCE-TRAIT (§C04.23.4): validated below once every
+            // retaining clause is read.
+            [registration::REGISTERED, t, o, l, d] => {
+                registrations.push([
+                    (*t).to_owned(),
+                    (*o).to_owned(),
+                    (*l).to_owned(),
+                    (*d).to_owned(),
+                ]);
+                continue;
+            }
+            [registration::REGISTERED_SLOT, p, f] => {
+                registered_slots.push(((*p).to_owned(), (*f).to_owned()));
                 continue;
             }
             _ => {}
@@ -3024,6 +3086,8 @@ fn load_function_in(
         && cell_clauses.is_empty()
         && cell_releases.is_empty()
         && removal_guards.is_empty()
+        && registrations.is_empty()
+        && registered_slots.is_empty()
     {
         None
     } else {
@@ -3566,6 +3630,18 @@ fn load_function_in(
             }
         }
         declared.descriptor_cells = cells;
+        // Card R130-INSTANCE-TRAIT (§C04.23.4): the registration, checked
+        // against every retaining clause read above.
+        declared.registration = registration::declaration(
+            &registrations,
+            &registered_slots,
+            &declared,
+            &contract,
+            return_type,
+            &parameter_types,
+            &parameter_kinds,
+            &names,
+        )?;
         Some(declared)
     };
     if matches!(contract.result, ResourceReturnMode::Removed { .. })

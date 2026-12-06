@@ -843,6 +843,27 @@ impl Parser<'_> {
                 RetentionHolder::Result => Some("the returned object".to_owned()),
             }
             .unwrap_or_else(|| "?".to_owned());
+            // Card R130-INSTANCE-TRAIT (§C04.23.4, rule 12t): a retention a
+            // custody trait's registration states names its owner, list and
+            // slot, so the trace of what keeps the pointer survives into
+            // every refusal and record description. The decision is the
+            // ordinary one against the owner as holder.
+            let holder_text = match &declaration.registration {
+                Some(registration)
+                    if retention.holder
+                        == (RetentionHolder::Parameter {
+                            index: registration.owner,
+                        }) =>
+                {
+                    crate::retained_by::registration_holder_description(
+                        &holder_text,
+                        &registration.trait_name,
+                        &registration.list,
+                        registration.slot_of(retention.retained).unwrap_or("?"),
+                    )
+                }
+                _ => holder_text,
+            };
             let retained_text = retained_text.unwrap_or_else(|| "?".to_owned());
             match (retained, held) {
                 // A static `P` outlives every holder; a non-static one in the

@@ -1097,3 +1097,504 @@ fn a_refused_module_leaves_no_partial_environment() {
     );
     assert_code(result, "QI008");
 }
+
+// ---------------------------------------------------------------------------
+// Card R130-INSTANCE-TRAIT: custody traits (contract specification §C04.23)
+// ---------------------------------------------------------------------------
+
+const TRAITLIB: &str = "quirin-provider-traitlib";
+const TRAITAPP: &str = "quirin-provider-traitapp";
+
+/// The trait of the shipped `fluent_bit/instance_registry.qv`, verbatim in
+/// shape: four sealed defaults and three marked `quant #overwritable;`.
+const REGISTRY_TRAIT: &str = "trait InstanceRegistry: resource_registration {
+    owner: formal = config;
+    owner_slot: field = config;
+    retained: formal = data;
+    retained_slot: field = data;
+    quant #overwritable;
+    list: field = inputs;
+    quant #overwritable;
+    owner_keeper: field = none;
+    quant #overwritable;
+    teardown: function = flb_input_exit_all;
+};
+";
+
+fn output_new(clauses: &str) -> String {
+    format!(
+        "extern fn out_new(config: ptr<mut, u8>, name: ptr<const, u8>, data: ptr<mut, u8>, \
+         public_only: i32) -> ptr<mut, u8>\ncontract {{\n    requires resource_contract_v1;\n\
+         {clauses}    ensures normal resource_borrowed(name);\n    \
+         ensures normal resource_borrowed(public_only);\n}};\n"
+    )
+}
+
+fn filter_new(clauses: &str) -> String {
+    format!(
+        "extern fn fil_new(config: ptr<mut, u8>, name: ptr<const, u8>, data: ptr<mut, u8>) \
+         -> ptr<mut, u8>\ncontract {{\n    requires resource_contract_v1;\n{clauses}    \
+         ensures normal resource_borrowed(name);\n}};\n"
+    )
+}
+
+/// The shipped module's shape: one trait, two impls overriding what differs,
+/// two bound declarations.
+fn registry_module() -> String {
+    format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for out_new {{\n    \
+         list = outputs;\n    owner_keeper = processor;\n    teardown = out_exit;\n}};\n\
+         impl InstanceRegistry for fil_new {{\n    list = filters;\n    teardown = fil_exit;\n}};\n{}{}",
+        output_new("    quant #via InstanceRegistry;\n"),
+        filter_new("    quant #via InstanceRegistry;\n"),
+    )
+}
+
+/// A load path with `traitlib` (a published trait-only module with one
+/// remote impl) and `traitapp` (depending on it) owning `modules`.
+fn trait_load_path(app_modules: &[(&str, String)]) -> ContractLoadPath {
+    let traitlib = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for remote_new {{\n    \
+         list = remotes;\n    teardown = remote_exit;\n}};\n"
+    );
+    ContractLoadPath::new(vec![
+        krate(
+            TRAITLIB,
+            &[],
+            BTreeMap::from([("traitlib/registry.qv".to_owned(), traitlib)]),
+            &["traitlib/registry.qv"],
+        ),
+        krate(
+            TRAITAPP,
+            &[TRAITLIB],
+            app_modules
+                .iter()
+                .map(|(module, text)| ((*module).to_owned(), text.clone()))
+                .collect(),
+            &[],
+        ),
+    ])
+    .unwrap()
+}
+
+fn load_trait_module(text: String) -> Result<ResourceContracts, String> {
+    load(
+        &trait_load_path(&[("traitapp/module.qv", text)]),
+        &[(TRAITAPP, "traitapp/module.qv")],
+    )
+}
+
+#[test]
+fn a_bound_declaration_elaborates_into_its_registration_and_plain_clauses() {
+    use qcore_schemas::contract::{DerivedExtent, ResourceParameterMode, ResourceReturnMode};
+    use qcore_schemas::retained_by::{RegisteredSlot, Retention, RetentionHolder};
+    let contracts = load_trait_module(registry_module()).unwrap();
+    check_source_assumptions(&contracts).unwrap();
+    // Withheld from the function map, like every retaining declaration.
+    assert!(!contracts.functions().contains_key("out_new"));
+    let output = contracts.retaining_contract("out_new").unwrap();
+    assert_eq!(
+        output.contract.parameters,
+        vec![ResourceParameterMode::Borrowed; 4]
+    );
+    assert_eq!(
+        output.contract.result,
+        ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: false,
+        }
+    );
+    // `data` is retained by the owner; the owner by nothing.
+    assert_eq!(
+        output.retentions,
+        vec![Retention {
+            retained: 2,
+            holder: RetentionHolder::Parameter { index: 0 },
+            guard: None,
+        }]
+    );
+    let registration = output.registration.as_ref().unwrap();
+    assert_eq!(
+        (
+            registration.trait_name.as_str(),
+            registration.owner,
+            registration.list.as_str(),
+            registration.teardown.as_str()
+        ),
+        ("InstanceRegistry", 0, "outputs", "out_exit")
+    );
+    // The marked override `owner_keeper = processor` adds the processor slot.
+    assert_eq!(
+        registration.slots,
+        vec![
+            RegisteredSlot {
+                parameter: 0,
+                field: "config".into()
+            },
+            RegisteredSlot {
+                parameter: 0,
+                field: "processor".into()
+            },
+            RegisteredSlot {
+                parameter: 2,
+                field: "data".into()
+            },
+        ]
+    );
+    // The provenance names what the impl supplied; every other item is the
+    // trait's default.
+    let evidence = &contracts.inclusion_evidence()[&format!("{TRAITAPP}:traitapp/module.qv")];
+    let binding = &evidence.trait_bindings["out_new"];
+    assert_eq!(binding.supplied, vec!["list", "owner_keeper", "teardown"]);
+    assert_eq!(binding.items["owner_slot"], "config");
+    assert_eq!(
+        binding.impl_module,
+        format!("{TRAITAPP}:traitapp/module.qv")
+    );
+    // The elaborated text is the hand-written equivalent.
+    let text = &contracts.source_assumptions()[&format!("{TRAITAPP}:traitapp/module.qv")];
+    assert!(text.contains("ensures normal resource_retained_by(data, config);"));
+    assert!(text.contains(
+        "ensures normal resource_registered(InstanceRegistry, config, outputs, out_exit);"
+    ));
+    assert!(!text.contains("quant #via") && !text.contains("trait ") && !text.contains("impl "));
+}
+
+#[test]
+fn a_marked_default_applies_when_the_impl_does_not_override_it() {
+    let contracts = load_trait_module(registry_module()).unwrap();
+    let filter = contracts.retaining_contract("fil_new").unwrap();
+    let registration = filter.registration.as_ref().unwrap();
+    // `owner_keeper` keeps its default `none`: no processor slot.
+    assert_eq!(registration.slots.len(), 2);
+    assert!(
+        registration
+            .slots
+            .iter()
+            .all(|slot| slot.field != "processor")
+    );
+    assert_eq!(registration.list, "filters");
+    let evidence = &contracts.inclusion_evidence()[&format!("{TRAITAPP}:traitapp/module.qv")];
+    assert_eq!(
+        evidence.trait_bindings["fil_new"].supplied,
+        vec!["list", "teardown"]
+    );
+    assert_eq!(
+        evidence.trait_bindings["fil_new"].items["owner_keeper"],
+        "none"
+    );
+}
+
+#[test]
+fn an_override_of_a_marked_item_is_admitted() {
+    // The marked `list` overridden alone; every other item from its default.
+    let module = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ list = filters; }};\n{}",
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    let contracts = load_trait_module(module).unwrap();
+    let registration = contracts
+        .retaining_contract("fil_new")
+        .unwrap()
+        .registration
+        .clone()
+        .unwrap();
+    assert_eq!(
+        (registration.list.as_str(), registration.teardown.as_str()),
+        ("filters", "flb_input_exit_all")
+    );
+}
+
+#[test]
+fn an_override_of_a_sealed_item_refuses_the_load() {
+    let module = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ retained_slot = payload; }};\n{}",
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    let error = assert_code(load_trait_module(module), "QT008");
+    assert!(error.contains("retained_slot") && error.contains("quant #overwritable"));
+}
+
+#[test]
+fn a_missing_required_item_invalidates_the_contract() {
+    // `teardown` declared with no default: every impl must supply it.
+    let module = format!(
+        "module contract;\n{}\nimpl InstanceRegistry for fil_new {{ list = filters; }};\n{}",
+        REGISTRY_TRAIT
+            .replace(
+                "teardown: function = flb_input_exit_all;",
+                "teardown: function;"
+            )
+            .replace("quant #overwritable;\n    teardown", "teardown"),
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    let error = assert_code(load_trait_module(module.clone()), "QT009");
+    assert!(
+        error.contains("InstanceRegistry")
+            && error.contains("teardown")
+            && error.contains("fil_new"),
+        "{error}"
+    );
+    // Supplying the required item is not an override: no attribute needed.
+    let supplied = module.replace(
+        "{ list = filters; }",
+        "{ list = filters; teardown = fil_exit; }",
+    );
+    load_trait_module(supplied).unwrap();
+}
+
+#[test]
+fn an_unknown_item_a_repeated_item_and_a_wrong_kind_refuse_the_load() {
+    let with_impl = |items: &str| {
+        format!(
+            "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ {items} }};\n{}",
+            filter_new("    quant #via InstanceRegistry;\n")
+        )
+    };
+    assert_code(load_trait_module(with_impl("lists = filters;")), "QT006");
+    assert_code(
+        load_trait_module(with_impl("list = filters; list = more;")),
+        "QT006",
+    );
+    // A formal of the wrong function, and `none` where the item admits none.
+    let module = with_impl("list = none;");
+    assert_code(load_trait_module(module), "QT007");
+    let wrong_formal = format!(
+        "module contract;\n{}\nimpl InstanceRegistry for fil_new {{ }};\n{}",
+        REGISTRY_TRAIT.replace("owner: formal = config;", "owner: formal = cfg;"),
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(wrong_formal), "QT007");
+    // The trait itself: an item of another kind, an unknown item, a marked
+    // item with no default, an unknown capability, a missing item.
+    for broken in [
+        REGISTRY_TRAIT.replace("list: field", "list: formal"),
+        REGISTRY_TRAIT.replace(
+            "owner_slot: field = config;",
+            "owner_slot: field = config;\n    extra: field = x;",
+        ),
+        REGISTRY_TRAIT.replace("list: field = inputs;", "list: field;"),
+        REGISTRY_TRAIT.replace("resource_registration", "resource_allocation"),
+        REGISTRY_TRAIT.replace("    owner_slot: field = config;\n", ""),
+    ] {
+        let module = format!(
+            "module contract;\n{broken}\nimpl InstanceRegistry for fil_new {{ }};\n{}",
+            filter_new("    quant #via InstanceRegistry;\n")
+        );
+        assert_code(load_trait_module(module), "QT002");
+    }
+}
+
+#[test]
+fn obligations_hold_for_overrides_too() {
+    // A kept parameter without its slot violates the capability's law.
+    let module = format!(
+        "module contract;\n{}\nimpl InstanceRegistry for fil_new {{ retained_slot = none; }};\n{}",
+        REGISTRY_TRAIT.replace(
+            "    retained_slot: field = data;\n",
+            "    quant #overwritable;\n    retained_slot: field = data;\n"
+        ),
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(module), "QT010");
+}
+
+#[test]
+fn bindings_resolve_to_exactly_one_visible_impl_and_only_by_opt_in() {
+    // No impl visible.
+    let missing = format!(
+        "module contract;\n{REGISTRY_TRAIT}\n{}",
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(missing), "QT004");
+    // An impl without the declaration's opt-in: refused, never applied.
+    let orphan = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ }};\n{}",
+        filter_new("    ensures normal resource_borrowed(config);\n    ensures normal resource_borrowed(data);\n    ensures normal resource_return_none();\n")
+            .replace("-> ptr<mut, u8>", "-> unit")
+    );
+    assert_code(load_trait_module(orphan), "QT011");
+    // An unknown trait, and a `#via` stated twice.
+    let unknown = format!(
+        "module contract;\n{}",
+        filter_new("    quant #via NoSuchTrait;\n")
+    );
+    assert_code(load_trait_module(unknown), "QT003");
+    let twice = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ }};\n{}",
+        filter_new("    quant #via InstanceRegistry;\n    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(twice), "QT001");
+}
+
+#[test]
+fn a_trait_and_an_impl_of_an_included_module_resolve_and_ambiguity_refuses() {
+    let include = "#include \"quirin-provider-traitlib:traitlib/registry.qv\";\n";
+    let remote = "extern fn remote_new(config: ptr<mut, u8>, data: ptr<mut, u8>) -> ptr<mut, u8>\n\
+         contract {\n    requires resource_contract_v1;\n    quant #via traitlib::InstanceRegistry;\n};\n";
+    let module = format!("module contract;\n{include}{remote}");
+    let contracts = load_trait_module(module).unwrap();
+    check_source_assumptions(&contracts).unwrap();
+    let registration = contracts
+        .retaining_contract("remote_new")
+        .unwrap()
+        .registration
+        .clone()
+        .unwrap();
+    assert_eq!(registration.list, "remotes");
+    let evidence = &contracts.inclusion_evidence()[&format!("{TRAITAPP}:traitapp/module.qv")];
+    assert_eq!(
+        evidence.trait_bindings["remote_new"].impl_module,
+        format!("{TRAITLIB}:traitlib/registry.qv")
+    );
+    // A second impl in the declaring module makes two visible: ambiguous.
+    let two = format!(
+        "module contract;\n{include}impl traitlib::InstanceRegistry for remote_new {{ list = other; teardown = x; }};\n{remote}"
+    );
+    assert_code(load_trait_module(two), "QT005");
+}
+
+#[test]
+fn trait_forms_need_a_load_path_and_hand_written_registrations_refuse_on_it() {
+    // An entry point without a load path refuses the forms by name.
+    let error = load_resource_contract_sources(&BTreeMap::from([(
+        "registry.qcore".to_owned(),
+        registry_module(),
+    )]))
+    .expect_err("trait forms need a load path");
+    assert!(error.contains("QI013"), "{error}");
+    // The elaborated clauses written by hand on the published route.
+    let hand = format!(
+        "module contract;\n{}",
+        filter_new(
+            "    ensures normal resource_borrowed(config);\n    ensures normal resource_borrowed(data);\n    \
+             ensures normal resource_retained_by(data, config);\n    \
+             ensures normal resource_return_interior(config, nullable);\n    \
+             ensures normal resource_registered(InstanceRegistry, config, filters, fil_exit);\n    \
+             ensures normal resource_registered_slot(data, data);\n"
+        )
+    );
+    assert_code(load_trait_module(hand), "QT012");
+}
+
+#[test]
+fn malformed_registration_clauses_refuse() {
+    let base = "    ensures normal resource_borrowed(config);\n    ensures normal resource_borrowed(data);\n";
+    for clauses in [
+        // A kept slot without the owner's retention.
+        format!(
+            "{base}    ensures normal resource_return_interior(config, nullable);\n    ensures normal resource_registered(T, config, filters, fil_exit);\n    ensures normal resource_registered_slot(data, data);\n"
+        ),
+        // A result that is not the owner's interior.
+        format!(
+            "{base}    ensures normal resource_retained_by(data, config);\n    ensures normal resource_return_interior(data, nullable);\n    ensures normal resource_registered(T, config, filters, fil_exit);\n    ensures normal resource_registered_slot(data, data);\n"
+        ),
+        // A retention by the owner no slot names.
+        format!(
+            "{base}    ensures normal resource_retained_by(data, config);\n    ensures normal resource_return_interior(config, nullable);\n    ensures normal resource_registered(T, config, filters, fil_exit);\n"
+        ),
+        // A slot without a registration.
+        format!(
+            "{base}    ensures normal resource_return_none();\n    ensures normal resource_registered_slot(config, config);\n"
+        ),
+    ] {
+        let module = format!("module contract;\n{}", filter_new(&clauses));
+        let result = load_resource_contract_sources(&BTreeMap::from([(
+            "registration.qcore".to_owned(),
+            module,
+        )]));
+        assert!(result.is_err(), "{clauses}");
+    }
+}
+
+#[test]
+fn a_sealed_override_of_a_marked_item_is_admitted_and_sealing_nothing_refuses() {
+    // `#sealed` after `#overwritable` opened `list`: admitted, recorded.
+    let sealed = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ quant #sealed; list = filters; }};\n{}",
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    let contracts = load_trait_module(sealed).unwrap();
+    assert_eq!(
+        contracts
+            .retaining_contract("fil_new")
+            .unwrap()
+            .registration
+            .as_ref()
+            .unwrap()
+            .list,
+        "filters"
+    );
+    // `#sealed` on a trait item: nothing is open before the trait.
+    let on_trait = format!(
+        "module contract;\n{}\nimpl InstanceRegistry for fil_new {{ }};\n{}",
+        REGISTRY_TRAIT.replace("    owner: formal", "    quant #sealed;\n    owner: formal"),
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(on_trait), "QT014");
+    // `#sealed` on an override of an unmarked item is an override of a
+    // sealed default first.
+    let unmarked = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ quant #sealed; owner_slot = cfg; }};\n{}",
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(unmarked), "QT008");
+}
+
+#[test]
+fn injected_clauses_load_as_declared_and_notes_are_inert() {
+    // The trait's note and the impl's clause; `name` is borrowed only by the
+    // injection.
+    let module = format!(
+        "module contract;\n{}\nimpl InstanceRegistry for fil_new {{\n    list = filters;\n    \
+         quant #note \"filter instances\";\n    quant #inject ensures normal resource_borrowed(name);\n}};\n{}",
+        REGISTRY_TRAIT.replace(
+            "    teardown: function = flb_input_exit_all;\n",
+            "    teardown: function = flb_input_exit_all;\n    quant #note \"plugin instances\";\n"
+        ),
+        filter_new("    quant #via InstanceRegistry;\n")
+            .replace("    ensures normal resource_borrowed(name);\n", "")
+    );
+    let contracts = load_trait_module(module.clone()).unwrap();
+    check_source_assumptions(&contracts).unwrap();
+    let key = format!("{TRAITAPP}:traitapp/module.qv");
+    let binding = &contracts.inclusion_evidence()[&key].trait_bindings["fil_new"];
+    assert_eq!(binding.notes, vec!["plugin instances", "filter instances"]);
+    assert_eq!(
+        binding.injected,
+        vec!["ensures normal resource_borrowed(name)"]
+    );
+    let text = &contracts.source_assumptions()[&key];
+    assert!(text.contains("ensures normal resource_borrowed(name);"));
+    assert!(!text.contains("plugin instances") && !text.contains("filter instances"));
+    // A note changes nothing the consumer reads.
+    let without_notes = module
+        .replace("    quant #note \"plugin instances\";\n", "")
+        .replace("    quant #note \"filter instances\";\n", "");
+    let plain = load_trait_module(without_notes).unwrap();
+    assert_eq!(plain.retaining(), contracts.retaining());
+    // An injected clause is checked like a declared one: a second mode for
+    // `name` refuses, and a registration clause is never injected.
+    let duplicate = module.replace(
+        "    quant #via InstanceRegistry;\n",
+        "    quant #via InstanceRegistry;\n    ensures normal resource_borrowed(name);\n",
+    );
+    assert!(load_trait_module(duplicate).is_err());
+    let registration = module.replace(
+        "resource_borrowed(name);\n}",
+        "resource_borrowed(name);\n    quant #inject ensures normal resource_registered_slot(data, payload);\n}",
+    );
+    assert_code(load_trait_module(registration), "QT016");
+}
+
+#[test]
+fn a_built_in_type_target_is_read_and_refused() {
+    let module = format!(
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for type ptr<mut, u8> {{ }};\n\
+         impl InstanceRegistry for fil_new {{ }};\n{}",
+        filter_new("    quant #via InstanceRegistry;\n")
+    );
+    assert_code(load_trait_module(module), "QT013");
+}
