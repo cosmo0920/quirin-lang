@@ -244,4 +244,16 @@ The root and provider tests that load the module (`qcore_contract_corpus`, `cont
 
 ## Gate
 
-The scoped gate runs on `83f4ba490` (see the hand-back for its exits, counts and log paths).
+| Command | Exit | Counts / notes |
+|---|---|---|
+| `gate_scope.py --base 9e1ef771a --out private/gate` (first, on `83f4ba490`) | 1 | rust-suite 10822 passed, 3 failed, 25 ignored (733 units). The failures were pinned expectations, now fixed in `1665d23db`: `contract_inherit_parity`, `contract_inherit_qcore_provider` and `contract_inherit_adoption` did not count the custody-trait module among the elaborated manifest modules. Every other step exited 0, including provider-test (190 passed). Its logs were overwritten by the rerun. |
+| `gate_scope.py --base 9e1ef771a --out private/gate` (rerun, on `1665d23db`) | **0** | fmt 0, clippy 0. rust-suite 0: 10825 passed, 0 failed, 25 ignored, 733 units. probes 0, 0. lean 0: 583 audits. python 0: 861 tests. provider package build/verify 0. provider-test 0: 190 passed, 1 ignored. provider fmt/clippy 0. Log `private/gate/gate.json`. |
+| Windows-target Clippy (`CARGO_TARGET_DIR=private/win-target cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings`, via `gate_slot.py build`) | 0 | `private/winclippy.log` |
+| LLP64 fixture scan over the changed test files | 0 | 0 counted |
+| Targeted tests before the gate: `contract_inherit` (qcore-contract, 43), `retention_guard` (qcore-c-gateway, 4), `contract_inherit_identity` (qcore-audit, 3), `contract_trait` unit tests (frontend 3, contract 2) | 0 | `private/t*.log` |
+| `lake build QCore.CustodyTrait`; axioms of `AuditCustodyTrait.lean` | 0 | `propext` only (24 theorems), the rest none |
+| `contracts.py sync` (x3) / `check` | 1 (asks for the pin), 0, 0 / 0 | `private/sync{1,2,3}.log`, `private/check1.log` |
+| `quirin-audit views --check` | 0 | 77 functions, 81 relations |
+| `pin` at `1a9b0d532`; `pin --function flb_output_new` at three live revisions; `pin --check` there | 0; 0, 0, 0; 1, 1, 1 (only "not recorded" / "not in force") | `private/pin-*.log`, `private/check2-*.log` |
+| `current` parity runs (base, change) and `compare_current.py` | 0, 0; 1 (unit reason texts only) | `private/parity/run-{base,change}/` |
+| `apply_amendments.py --check`, `check_report_hygiene.py` | 0, 0 | |
