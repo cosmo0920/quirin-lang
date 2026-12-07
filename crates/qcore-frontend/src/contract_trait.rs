@@ -54,8 +54,33 @@
 //! after `quant`. The census found no use of any of them in the tracked
 //! `.qv`/`.qcore`/`.qc`/`.qr`/`.qcorelib` files
 //! (`docs/reports/r130-instance-registration-trait/`).
+//!
+//! **Relation traits of the closed prelude** (card **R131-CONST-REFINES-MUT**,
+//! contract specification §C04.23.6). A relation trait is declared only in
+//! the refinement prelude the checker ships
+//! (`qcore_contract::view_refinement`), whose names are
+//! [`PRELUDE_RELATION_TRAITS`]. Enabling one for a declaration, `quant #via
+//! RefinesView;`, is an ordinary contract clause that the structural parser
+//! reads (`SourceContractClauseKind::QuantViaRelation`): it needs no load
+//! path, so this scanner neither counts nor records it. Enabling one for a
+//! whole module, `quant #use RefinesView;`, is a trait form: the elaborator
+//! rewrites it into that clause in each declaration. The scanner also reads
+//! the prelude's own forms: a trait's type parameters (`trait NAME<V>:`), an
+//! impl's generics and trait arguments (`impl<'a, T, U> NAME<TYPE> for type
+//! TYPE`), and an impl's `quant #witness THEOREM;` and `quant #role ROLE;`.
 
 use crate::lexer::{Span, Symbol, Token, TokenKind, lex};
+
+/// The relation traits of the closed refinement prelude (contract
+/// specification §C04.23.6). The prelude declares exactly these, and no
+/// other module may declare a trait of one of these names.
+pub const PRELUDE_RELATION_TRAITS: [&str; 1] = ["RefinesView"];
+
+/// Whether `name` is a relation trait of the closed prelude.
+#[must_use]
+pub fn is_prelude_relation(name: &str) -> bool {
+    PRELUDE_RELATION_TRAITS.contains(&name)
+}
 
 /// One item of a trait: `NAME: KIND [= DEFAULT];`, optionally preceded by
 /// `quant #overwritable;`.
@@ -101,6 +126,9 @@ pub struct ContractTraitDecl {
     /// From `trait` through the terminating `;`.
     pub span: Span,
     pub name: String,
+    /// The type parameters of `trait NAME<V, ...>:`, as written (the
+    /// prelude's relation traits; empty otherwise).
+    pub params: Vec<String>,
     pub capability: String,
     pub items: Vec<ContractTraitItem>,
     /// Injections every binding of the trait receives, in source order.
@@ -145,7 +173,17 @@ pub struct ContractImplDecl {
     pub span: Span,
     pub namespace: Option<String>,
     pub trait_name: String,
+    /// The generics of `impl<'a, T, U> ...`, as written (`'a`, `T`).
+    pub generics: Vec<String>,
+    /// The trait arguments of `TRAIT<TYPE, ...>`, each as written.
+    pub trait_args: Vec<String>,
     pub target: ContractImplTarget,
+    /// `quant #witness THEOREM;`: the Lean theorem that proves a prelude
+    /// impl lawful (C04.23.6).
+    pub witness: Option<String>,
+    /// `quant #role ROLE;`: the position role a prelude relation impl is
+    /// stated at (`parameter` or `result`; C04.23.6 point 2).
+    pub role: Option<String>,
     /// In source order, as written.
     pub items: Vec<ContractImplItem>,
     /// Injections this impl adds to its declaration, in source order.
@@ -177,15 +215,31 @@ impl ContractViaSite {
 pub struct ContractTraitSyntax {
     pub traits: Vec<ContractTraitDecl>,
     pub impls: Vec<ContractImplDecl>,
+    /// Every `quant #via` of a trait that is not a prelude relation trait
+    /// (those are contract clauses; see the module documentation).
     pub vias: Vec<ContractViaSite>,
+    /// Every module-scope `quant #use TRAIT;`.
+    pub uses: Vec<ContractUseSite>,
 }
 
 impl ContractTraitSyntax {
     /// Whether the module uses any form at all.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.traits.is_empty() && self.impls.is_empty() && self.vias.is_empty()
+        self.traits.is_empty()
+            && self.impls.is_empty()
+            && self.vias.is_empty()
+            && self.uses.is_empty()
     }
+}
+
+/// One module-scope `quant #use TRAIT;` (card R131-CONST-REFINES-MUT): it
+/// enables a prelude relation trait for every declaration of the module.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContractUseSite {
+    /// From `quant` through the terminating `;`.
+    pub span: Span,
+    pub trait_name: String,
 }
 
 /// A malformed trait form.
@@ -223,25 +277,94 @@ fn word_at(tokens: &[Token], index: usize) -> Option<&str> {
 }
 
 /// The `#` attributes only the trait layer reads.
-const ATTRIBUTES: [&str; 5] = ["via", "overwritable", "sealed", "note", "inject"];
+const ATTRIBUTES: [&str; 8] = [
+    "via",
+    "overwritable",
+    "sealed",
+    "note",
+    "inject",
+    "use",
+    "witness",
+    "role",
+];
 
-/// Whether the tokens at `index` start a trait form: `trait NAME :`,
-/// `impl NAME for` / `impl NS :: NAME for`, or `quant # ATTRIBUTE`.
+/// Whether the tokens at `index` are `quant # via NAME ;` with `NAME` a
+/// prelude relation trait: a contract clause, not a trait form.
+fn is_relation_via(tokens: &[Token], index: usize) -> bool {
+    is_word(tokens, index, "quant")
+        && is_symbol(tokens, index + 1, Symbol::Hash)
+        && is_word(tokens, index + 2, "via")
+        && word_at(tokens, index + 3).is_some_and(is_prelude_relation)
+        && is_symbol(tokens, index + 4, Symbol::Semicolon)
+}
+
+/// Whether the tokens at `index` start a trait form: `trait NAME :` or
+/// `trait NAME <`, `impl NAME for` / `impl NS :: NAME for` / `impl NAME <` /
+/// `impl <`, or `quant # ATTRIBUTE` (except a prelude relation's `#via`).
 fn starts_form(tokens: &[Token], index: usize) -> bool {
     (is_word(tokens, index, "trait")
         && word_at(tokens, index + 1).is_some()
-        && is_symbol(tokens, index + 2, Symbol::Colon))
+        && (is_symbol(tokens, index + 2, Symbol::Colon)
+            || is_symbol(tokens, index + 2, Symbol::Less)))
         || (is_word(tokens, index, "impl")
-            && word_at(tokens, index + 1).is_some()
-            && (is_word(tokens, index + 2, "for")
-                || (is_symbol(tokens, index + 2, Symbol::ColonColon)
-                    && word_at(tokens, index + 3).is_some()
-                    && is_word(tokens, index + 4, "for"))))
+            && (is_symbol(tokens, index + 1, Symbol::Less)
+                || (word_at(tokens, index + 1).is_some()
+                    && (is_word(tokens, index + 2, "for")
+                        || is_symbol(tokens, index + 2, Symbol::Less)
+                        || (is_symbol(tokens, index + 2, Symbol::ColonColon)
+                            && word_at(tokens, index + 3).is_some()
+                            && is_word(tokens, index + 4, "for"))))))
         || (is_word(tokens, index, "quant")
             && is_symbol(tokens, index + 1, Symbol::Hash)
             && ATTRIBUTES
                 .iter()
-                .any(|word| is_word(tokens, index + 2, word)))
+                .any(|word| is_word(tokens, index + 2, word))
+            && !is_relation_via(tokens, index))
+}
+
+/// The comma-separated entries of the angle list opening at `open` (a `<`),
+/// each as its source text, and the index after the closing `>`.
+fn angle_list(
+    tokens: &[Token],
+    source: &str,
+    open: usize,
+) -> Result<(Vec<String>, usize), ContractTraitSyntaxError> {
+    let malformed = |index: usize, message: &str| ContractTraitSyntaxError {
+        span: tokens.get(index).map_or(
+            Span {
+                start: source.len(),
+                end: source.len(),
+            },
+            |token| token.span,
+        ),
+        message: message.to_owned(),
+    };
+    let mut entries = Vec::new();
+    let mut depth = 0_i64;
+    let mut start = open + 1;
+    let mut cursor = open + 1;
+    loop {
+        match tokens.get(cursor).map(|t| &t.kind) {
+            None | Some(TokenKind::Symbol(Symbol::LeftBrace | Symbol::Semicolon)) => {
+                return Err(malformed(cursor, "unclosed `<` list"));
+            }
+            Some(TokenKind::Symbol(Symbol::Less)) => depth += 1,
+            Some(TokenKind::Symbol(Symbol::Greater)) if depth > 0 => depth -= 1,
+            Some(TokenKind::Symbol(symbol @ (Symbol::Greater | Symbol::Comma))) if depth == 0 => {
+                if cursor == start {
+                    return Err(malformed(cursor, "an empty entry in a `<` list"));
+                }
+                entries
+                    .push(source[tokens[start].span.start..tokens[cursor - 1].span.end].to_owned());
+                if *symbol == Symbol::Greater {
+                    return Ok((entries, cursor + 1));
+                }
+                start = cursor + 1;
+            }
+            _ => {}
+        }
+        cursor += 1;
+    }
 }
 
 /// Whether `source` contains a trait form anywhere, by token shape alone. A
@@ -395,14 +518,19 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                 }
                 let start = index;
                 let name = word(index + 1, "a trait name")?;
-                expect(index + 2, Symbol::Colon, "`:` after the trait name")?;
-                let capability = word(index + 3, "the capability the trait refines")?;
+                let (params, colon) = if is_symbol(&tokens, index + 2, Symbol::Less) {
+                    angle_list(&tokens, source, index + 2)?
+                } else {
+                    (Vec::new(), index + 2)
+                };
+                expect(colon, Symbol::Colon, "`:` after the trait name")?;
+                let capability = word(colon + 1, "the capability the trait refines")?;
                 expect(
-                    index + 4,
+                    colon + 2,
                     Symbol::LeftBrace,
                     "`{` opening the trait's items",
                 )?;
-                let mut cursor = index + 5;
+                let mut cursor = colon + 3;
                 let mut items = Vec::new();
                 let mut injections = Vec::new();
                 let mut overwritable = false;
@@ -480,6 +608,7 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                         end: tokens[cursor + 1].span.end,
                     },
                     name,
+                    params,
                     capability,
                     items,
                     injections,
@@ -491,18 +620,31 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                     return Err(malformed(index, "an `impl` item stands at the top level"));
                 }
                 let start = index;
+                let (generics, head) = if is_symbol(&tokens, index + 1, Symbol::Less) {
+                    angle_list(&tokens, source, index + 1)?
+                } else {
+                    (Vec::new(), index + 1)
+                };
                 let (namespace, trait_name, after) =
-                    if is_symbol(&tokens, index + 2, Symbol::ColonColon) {
+                    if is_symbol(&tokens, head + 1, Symbol::ColonColon) {
                         (
-                            Some(word(index + 1, "a namespace")?),
-                            word(index + 3, "a trait name")?,
-                            index + 4,
+                            Some(word(head, "a namespace")?),
+                            word(head + 2, "a trait name")?,
+                            head + 3,
                         )
                     } else {
-                        (None, word(index + 1, "a trait name")?, index + 2)
+                        (None, word(head, "a trait name")?, head + 1)
                     };
-                // `after` is the `for` that starts_form saw. A type target is
-                // every token up to the impl's `{`.
+                let (trait_args, after) = if is_symbol(&tokens, after, Symbol::Less) {
+                    angle_list(&tokens, source, after)?
+                } else {
+                    (Vec::new(), after)
+                };
+                if !is_word(&tokens, after, "for") {
+                    return Err(malformed(after, "expected `for` after the impl's trait"));
+                }
+                // `after` is the `for`. A type target is every token up to
+                // the impl's `{`.
                 let (target, open) = if is_word(&tokens, after + 1, "type") {
                     let mut open = after + 2;
                     while open < tokens.len() && !is_symbol(&tokens, open, Symbol::LeftBrace) {
@@ -528,11 +670,38 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                 let mut items = Vec::new();
                 let mut injections = Vec::new();
                 let mut sealed = false;
+                let mut witness = None;
+                let mut role = None;
                 while !is_symbol(&tokens, cursor, Symbol::RightBrace) {
                     if is_injection(cursor) && !sealed {
                         let (injected, next) = injection(cursor)?;
                         injections.push(injected);
                         cursor = next;
+                        continue;
+                    }
+                    // Card R131-CONST-REFINES-MUT: `quant #witness THEOREM;`
+                    // and `quant #role ROLE;`, each at most once.
+                    if !sealed
+                        && is_word(&tokens, cursor, "quant")
+                        && is_symbol(&tokens, cursor + 1, Symbol::Hash)
+                        && (is_word(&tokens, cursor + 2, "witness")
+                            || is_word(&tokens, cursor + 2, "role"))
+                    {
+                        let slot = if is_word(&tokens, cursor + 2, "witness") {
+                            &mut witness
+                        } else {
+                            &mut role
+                        };
+                        let value = word(cursor + 3, "one word after `quant #witness` or `#role`")?;
+                        expect(cursor + 4, Symbol::Semicolon, "`;` after the attribute")?;
+                        if slot.replace(value).is_some() {
+                            return Err(malformed(
+                                cursor,
+                                "an impl states `quant #witness` and `quant #role` at most once \
+                                 each",
+                            ));
+                        }
+                        cursor += 5;
                         continue;
                     }
                     if is_word(&tokens, cursor, "quant") {
@@ -577,7 +746,11 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                     },
                     namespace,
                     trait_name,
+                    generics,
+                    trait_args,
                     target,
+                    witness,
+                    role,
                     items,
                     injections,
                 });
@@ -585,11 +758,33 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
             }
             TokenKind::Word(w) if w == "quant" && starts_form(&tokens, index) => {
                 let attribute = word_at(&tokens, index + 2).unwrap_or_default();
+                if attribute == "use" {
+                    // Card R131-CONST-REFINES-MUT: `quant #use TRAIT;` at
+                    // module scope.
+                    if depth != 0 {
+                        return Err(malformed(
+                            index,
+                            "`quant #use TRAIT;` stands at module scope, after the `#include` \
+                             directives",
+                        ));
+                    }
+                    let trait_name = word(index + 3, "the trait a `#use` enables")?;
+                    expect(index + 4, Symbol::Semicolon, "`;` after `quant #use TRAIT`")?;
+                    result.uses.push(ContractUseSite {
+                        span: Span {
+                            start: tokens[index].span.start,
+                            end: tokens[index + 4].span.end,
+                        },
+                        trait_name,
+                    });
+                    index += 5;
+                    continue;
+                }
                 if attribute != "via" {
                     return Err(malformed(
                         index,
-                        "`quant #overwritable`, `#sealed`, `#note` and `#inject` stand in a \
-                         `trait` or an `impl`, nowhere else",
+                        "`quant #overwritable`, `#sealed`, `#note`, `#inject`, `#witness` and \
+                         `#role` stand in a `trait` or an `impl`, nowhere else",
                     ));
                 }
                 if depth < 1 {

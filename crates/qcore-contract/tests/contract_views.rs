@@ -922,3 +922,119 @@ contract {
         "unexpected errors: {err:#?}"
     );
 }
+
+/// Card R131-CONST-REFINES-MUT (contract specification C04.23.6, gateway rule
+/// 113): the lifecycle-profiles relation admits a category difference only
+/// where the view declaration enables `RefinesView` and a prelude impl at
+/// that position's role derives `view ⊑ detailed`.
+mod refines_view {
+    use super::*;
+
+    const DETAIL: &str = r#"
+module contract;
+
+extern fn demo_locked(chunk: borrow<'call, const, Chunk> use one) -> i32
+contract {
+    quant condition normal #exit_1(#result: integer, #old_lock: integer) = (#result == #old_lock);
+};
+"#;
+
+    const VIEW: &str = r#"
+module contract;
+
+extern fn demo_locked(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of demo/detail.qv;
+    quant #via RefinesView;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+"#;
+
+    fn pair(detail: &str, view: &str) -> BTreeMap<String, String> {
+        let mut modules = BTreeMap::new();
+        modules.insert("demo/detail.qv".to_owned(), detail.to_owned());
+        modules.insert("demo/resource.qv".to_owned(), view.to_owned());
+        modules
+    }
+
+    #[test]
+    fn enabled_refinement_admits_the_const_borrow_model() {
+        let report = check_registry(&pair(DETAIL, VIEW), &[]).expect("the refinement holds");
+        assert_eq!(report.relations.len(), 1);
+        let relation = &report.relations[0];
+        assert_eq!(relation.relation, "lifecycle_profiles_refined");
+        assert!(
+            relation.discharged[0]
+                .starts_with("parameter 0: ptr<mut,u8> ⊑ borrow<'call,const,Chunk> by impl<"),
+            "{:?}",
+            relation.discharged
+        );
+        assert!(
+            relation.discharged[0].contains("[const_borrow_refines_mut_ptr]"),
+            "{:?}",
+            relation.discharged
+        );
+    }
+
+    #[test]
+    fn without_enabling_the_difference_refuses_as_before() {
+        let view = VIEW.replace("    quant #via RefinesView;\n", "");
+        let errors = check_registry(&pair(DETAIL, &view), &[]).expect_err("no enabling");
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("parameter 0 disagrees") && !e.contains("RefinesView")),
+            "{errors:#?}"
+        );
+    }
+
+    #[test]
+    fn the_reverse_direction_is_refused() {
+        // A `mut` model under a `const` view: no impl derives it.
+        let detail = DETAIL.replace("const, Chunk", "mut, Chunk");
+        let view = VIEW.replace("ch: ptr<mut, u8>", "ch: ptr<const, u8>");
+        let errors = check_registry(&pair(&detail, &view), &[]).expect_err("reverse refused");
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("no prelude impl at role `parameter`")),
+            "{errors:#?}"
+        );
+    }
+
+    #[test]
+    fn a_parameter_relation_at_the_result_is_refused() {
+        // The covariant parameter relation does not apply at the result.
+        let detail = DETAIL.replace("use one) -> i32", "use one) -> borrow<'call, const, Chunk>");
+        let view = VIEW.replace(") -> i32", ") -> ptr<mut, u8>");
+        let errors = check_registry(&pair(&detail, &view), &[]).expect_err("result refused");
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("result disagrees") && e.contains("role `result`")),
+            "{errors:#?}"
+        );
+    }
+
+    #[test]
+    fn enabling_on_the_detailed_side_alone_enables_nothing() {
+        let detail = DETAIL.replace("contract {\n", "contract {\n    quant #via RefinesView;\n");
+        let view = VIEW.replace("    quant #via RefinesView;\n", "");
+        assert!(check_registry(&pair(&detail, &view), &[]).is_err());
+    }
+
+    #[test]
+    fn a_relation_is_enabled_at_most_once_per_declaration() {
+        let view = VIEW.replace(
+            "    quant #via RefinesView;\n",
+            "    quant #via RefinesView;\n    quant #via RefinesView;\n",
+        );
+        let errors = check_registry(&pair(DETAIL, &view), &[]).expect_err("twice refused");
+        assert!(
+            errors.iter().any(|e| e.contains("relation-via-once")),
+            "{errors:#?}"
+        );
+    }
+}

@@ -429,7 +429,8 @@ fn contract_surface_is_pinned_as_structured_clauses() {
                         | SourceContractClauseKind::QuantRegistered
                         | SourceContractClauseKind::QuantCell
                         | SourceContractClauseKind::QuantLink
-                        | SourceContractClauseKind::QuantViewOf => {}
+                        | SourceContractClauseKind::QuantViewOf
+                        | SourceContractClauseKind::QuantViaRelation => {}
                         SourceContractClauseKind::QuantCondition(selector) => {
                             qcore_frontend::quant_condition::parse(
                                 selector.clone(),

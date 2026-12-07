@@ -1755,12 +1755,12 @@ contract {
   - `quant #overwritable;` on an item with no default refuses, because such an item is supplied, never overridden. A default must be well kinded.
   - A trait name is declared at most once per module.
 - **Impl.** An impl is written `impl [NS::]TRAIT for TARGET { ENTRY* };` at the top level, and may be empty. Each `ENTRY` is an item, `[quant #sealed;] NAME = VALUE;`, or an injection.
-  - `TARGET` is an extensible sum: a function name, or `type TYPE` for a built-in contract type (`ptr<mut, u8>`, `borrow<...>`, a scalar). The type target is read and refused in this version (`QT013`; C04.23.6).
+  - `TARGET` is an extensible sum: a function name, or `type TYPE` for a built-in contract type (`ptr<mut, u8>`, `borrow<...>`, a scalar). A type target is admitted only in the closed refinement prelude, and refused anywhere else (`QT013`; C04.23.6).
 - **Injection.** In a trait or an impl, an injection is either of two forms:
   - `quant #note "TEXT";` is documentation only. It is recorded in the binding's evidence, never written into the contract and never read by a consumer.
   - `quant #inject CLAUSE;` takes one `requires`, `ensures` or `quant` clause. The clause is appended to the bound declaration's contract, so it loads and is checked exactly like a clause written there by hand. A registration clause or a trait form is never injected (`QT016`): what a capability lowers comes only from its items.
-- **Binding.** A binding is written `quant #via [NS::]TRAIT;` inside an `extern fn` contract block, at most once per declaration.
-- **Reserved words.** None of these words is reserved. `trait` and `impl` are read only at the top level, followed by a name and then `:` or `for`. `#via`, `#overwritable`, `#sealed`, `#note` and `#inject` are read only directly after `quant`. The structural parser keeps refusing all three forms, so an unelaborated module parses for no consumer. An entry point without a load path refuses them (`QI013`, [C15](#c15-contract-inclusion-and-inheritance)).
+- **Binding.** A binding is written `quant #via [NS::]TRAIT;` inside an `extern fn` contract block. A declaration binds at most one data-carrying trait (such as `InstanceRegistry`) and enables each prelude relation trait at most once; one `#via` per trait (C04.23.6).
+- **Reserved words.** None of these words is reserved. `trait` and `impl` are read only at the top level, followed by a name and then `:` or `for` (or, in the prelude, `<`). `#via`, `#overwritable`, `#sealed`, `#note`, `#inject`, `#use`, `#witness` and `#role` are read only directly after `quant`. The structural parser keeps refusing the forms, so an unelaborated module parses for no consumer. An entry point without a load path refuses them (`QI013`, [C15](#c15-contract-inclusion-and-inheritance)). The one exception is `quant #via NAME;` with `NAME` a prelude relation trait: it is an ordinary contract clause (C04.23.6).
 
 <a id="c04232-resolution"></a>
 ##### C04.23.2. Resolution (fail-closed)
@@ -1843,15 +1843,15 @@ A trait is a trusted assumption of the same strength as the clauses it lowers to
 An allocator capability for the CFL arena constructors (R130-CFL-ARENA-EXT's mode) would add a **selector** item. Its impls would be chosen per call by the nullness of an argument (`arena`) instead of statically: a heap impl for a NULL `arena` and an arena impl otherwise. An undecided call would take both, fail-closed, like `resource_return_reallocated`. Static binding (this section) and that per-call selection (C04.14.1 guards, C04.19.2 discriminants) would then be two dispatch modes of one mechanism. That unification is not specified here.
 
 <a id="c04236-built-in-type-targets"></a>
-##### C04.23.6. Built-in type targets (extension point)
+##### C04.23.6. Built-in type targets and the closed refinement prelude
 
-USER DECISION 2026-12-06: "we must permit to add trait based built-in types extensions in contracts". The user then confirmed the integrator's three resolutions ("these sequence of dicisions seem really good to me"). The impl target is therefore an extensible sum, `FUNCTION | type TYPE`. This version scans the type target and refuses it (`QT013`), and the whole load fails. The admitted design, for the card that adds it, is fixed by those decisions:
+USER DECISION 2026-12-06: "we must permit to add trait based built-in types extensions in contracts". The user then confirmed the integrator's three resolutions ("these sequence of dicisions seem really good to me"). The impl target is therefore an extensible sum, `FUNCTION | type TYPE`. R130-INSTANCE-TRAIT scanned the type target and refused it (`QT013`); card R131-CONST-REFINES-MUT implements the layer (see **Implemented layer** below), and a type target outside the prelude still refuses (`QT013`). The design is fixed by those decisions:
 
 1. **Opt-in.** A type impl takes effect only in a declaration that opts into it, never implicitly wherever its module loads.
 2. **Relations, not facts.** A type impl carries relations and conditions only. An example is when a `borrow const` model's checked no-write claim carries over to a `ptr<mut>` view. It never carries a fact that would need checking against each function body. That fact comes from the function's own model or contract, possibly through an injected clause (C04.23.1).
 3. **Precedence.** The type impl is the more general layer and the function impl the later one (C04.23.2 item 4). A function impl overrides a type impl's item only where the item is open. A `#sealed` override in the type impl closes it, and a combination the order does not admit refuses.
 
-At most one impl may exist per (trait, type) on the load path. A generic impl overlapping a concrete one refuses, because there is no specialisation rule. The evidence names the type impl used. A type impl never turns a refusal or an `Unknown` into `Safe` without a checked item that justifies it.
+For a data-carrying trait, at most one impl may exist per (trait, type) on the load path, and a generic impl overlapping a concrete one refuses, because there is no specialisation rule. A relation trait is propositional instead (design requirement 4 below): overlapping impls are several derivations of one proposition. The prelude holds relation traits only, so no data-carrying type impl, and no type-impl layer under a function impl, exists in this version. The evidence names the type impl used. A type impl never turns a refusal or an `Unknown` into `Safe` without a checked item that justifies it.
 
 Two further USER DECISIONS of 2026-12-06 fix where those impls live and how they are enabled. Both came from R130-CONST-REFINES-MUT's `cio_chunk_is_locked` case:
 
@@ -1865,7 +1865,7 @@ Two further USER DECISIONS of 2026-12-06 fix where those impls live and how they
   - `quant #via TRAIT;` in one declaration's contract enables them for that declaration. A declaration may then bind more than one trait, one `#via` per trait.
 
   Without enabling, a category mismatch is refused exactly as before.
-- **Matching rule.** With a refinement enabled, a consumer such as the lifecycle-profiles relation of `contract_views.rs` accepts a category difference only when it finds exactly one enabled, lawful impl that matches. None, or several, refuses. A refinement relation is an item that a consumer reads. It is not lowered into resource v1 clauses.
+- **Matching rule.** With a refinement enabled, a consumer such as the lifecycle-profiles relation of `contract_views.rs` accepts a category difference only when it finds an enabled, lawful impl that matches; none refuses. A refinement relation is an item that a consumer reads. It is not lowered into resource v1 clauses. (This bullet first said "exactly one … several refuses"; design requirement 4 below, approved later the same day, makes relation traits propositional, so R131-CONST-REFINES-MUT reads "several" as several *derivations*, admitted, and keeps a refusal only for an exact duplicate impl in the prelude, `QT005`.)
 
 Implementing this layer needs five things:
 
@@ -1875,7 +1875,7 @@ Implementing this layer needs five things:
 - the closed prelude with per-impl Lean witnesses;
 - the hard failure carried into `views --check` and `contracts.py check`.
 
-That is the next card's (R130-CONST-REFINES-MUT, on this card's tip).
+R131-CONST-REFINES-MUT (held over from R130-CONST-REFINES-MUT) provides all five.
 
 **Design requirements for relation traits** (USER DECISION 2026-12-06, approving the integrator's five points for mathematical consistency). These bind the card that implements C04.23.6, and nothing in this version contradicts them:
 
@@ -1890,9 +1890,42 @@ Their tests belong to that card:
 - `#overwritable` on a relation item fails the audit;
 - two derivations of one relation are admitted;
 - the reverse relation has no impl and is refused;
-- a covariant relation at a contravariant position is refused. This card provides the target sum, the layered resolver, the injections, the notes, and the `QT013` refusal that keeps every type impl out until then.
+- a covariant relation at a contravariant position is refused. R130-INSTANCE-TRAIT provided the target sum, the layered resolver, the injections, the notes, and the `QT013` refusal that kept every type impl out until R131-CONST-REFINES-MUT.
 
-> **Implementation & Provenance.** `qcore_frontend::contract_trait` (scanner); `crates/qcore-contract/src/contract_trait.rs` (`TraitCode`, `check_trait`, `resolve_layers`, `lower_registration`, `injected_clauses`), `contract_inclusion.rs` (`resolve_traits`, evidence replay), `contract_registration.rs`, `contract_loader.rs` (`registrations_are_bound`); `qcore_schemas::retained_by::Registration`, `qcore_schemas::contract::ContractTraitBinding`; gateway `legacy_retained_by.rs`. Gateway rules [112](agents/gateway.md#constraint-112), [12t](agents/gateway.md#constraint-12t), [10j](agents/gateway.md#constraint-10j). Lean: `QCore.CustodyTrait`. Card: `R130-INSTANCE-TRAIT` ([report](reports/r130-instance-registration-trait/README.md)).
+**Implemented layer** (card R131-CONST-REFINES-MUT; gateway rule [113](agents/gateway.md#constraint-113)). How each requirement holds:
+
+1. **The prelude.** The checker ships one prelude module (`qcore_contract::view_refinement::PRELUDE_SOURCE`). It declares the relation traits, whose names (`RefinesView`) no other module may use for a trait (`QT002`):
+
+   ```qv
+   trait RefinesView<V>: refinement {
+       refines: relation;
+   };
+
+   impl<'a, T, U> RefinesView<ptr<mut, U>> for type borrow<'a, const, T> {
+       quant #role parameter;
+       quant #witness const_borrow_refines_mut_ptr;
+       quant #note "no write through the pointer during the call (the model's const)";
+   };
+   ```
+
+   A relation trait refines the capability `refinement` and takes one type parameter, the view type. Its items are all `NAME: relation;`, a proposition with no value. An impl names its generics (lifetimes and type variables), the trait's argument, its role (`quant #role parameter|result`) and its witness (`quant #witness THEOREM;`), one of the theorems of `QCore.ViewRefinement` the checker lists (`WITNESSES`); a missing or unlisted witness refuses (`QT018`). The prelude is checked once; if it fails, every lookup refuses. A type impl in any other module refuses (`QT013`), and so does any impl of a relation trait outside the prelude, a function impl included (`QT017`).
+2. **Matching.** A derivation of `V ⊑ M` at a position is one prelude impl whose role is the position's role, whose target pattern matches the model's type and whose trait argument matches the view's type, with consistent variable bindings. A type variable binds only a non-pointer type (a scalar or a nominal), so a pointer-to-pointer position never matches; a raw `ptr<const, _>` model is not a `borrow const`.
+3. **The five points.** (1) The ordering is the one above, in the prelude, the matcher, the views evidence (`ptr<mut,u8> ⊑ borrow<'call,const,Chunk>`) and Lean (`Refines`, `refinesAt`). (2) Each impl states its role; the consumer asks for the parameter role at a parameter and the result role at the result, so the shipped parameter impl never admits a result difference (`const_borrow_does_not_refine_mut_ptr_at_result`). (3) `borrow_const_reading` states the refinement-type reading. (4) A use is admitted on at least one derivation; an overlapping second impl is a second derivation, admitted; an exact duplicate impl is a malformed prelude (`QT005`). The relation the impls generate, closed under reflexivity (equal categories) and transitivity, is proved a preorder contained in the semantic refinement (`chain_preorder`, `chain_sound`). **The lookup does not compose chains**: it is sound and incomplete (`lookup_is_incomplete`). (5) Relation items are sealed: `quant #overwritable` on one, an impl writing one and an impl outside the prelude refuse (`QT017`). Enabling is monotone and changes no relation (`enabling_monotone`, `not_enabled_is_exact`).
+4. **Enabling.** `quant #via RefinesView;` in a declaration's contract enables the relation for that declaration. It is an ordinary contract clause (`SourceContractClauseKind::QuantViaRelation`), stated at most once per declaration (`relation-via-once`), needs no load path, and every consumer but the view relation skips it. `quant #use RefinesView;` at module scope, after the `#include` directives and before the first item, is a trait form: the elaborator removes it and writes `quant #via RefinesView;` into every `extern fn` contract of the module that does not already state it (`QT003` for a name that is no prelude relation trait, `QT001` for a misplaced or repeated `#use`, or one in a module with `contract inherit` sites).
+
+<a id="c04237-the-view-relation"></a>
+##### C04.23.7. The multi-module view relation and its refinement
+
+A function declared in more than one contract module must be paired: a view declaration states `quant #view_of DETAILED;` naming the detailed module, or the pair is registered in `contract_views::REGISTERED_RELATIONS`. `quirin-audit views --check`, `providers/contracts.py check` and the corpus guard check every pair and pin it in `providers/contract-views.lock`. The view is the weaker declaration and the detailed module the refining one, so a checked pair states `view ⊑ detailed` in the ordering of C04.23.6. The relations:
+
+- `projection`: the detailed contract entails the resource v1 view under a registered bridge;
+- `lifecycle_profiles`: two profiles in different vocabularies, neither entailing the other; every parameter's ABI category and the result's agree;
+- `lifecycle_profiles_refined`: as `lifecycle_profiles`, except that at one or more positions the categories differ and the view declaration enables `RefinesView`; each such position is admitted on at least one prelude derivation at its role, recorded with the impl and its witness in the relation evidence;
+- `null_deref_beside`, `renamed_equivalent`, `source_shape`, `identical`: unchanged, with exact categories.
+
+Without enabling, a category difference refuses exactly as before. Only the view declaration's enabling counts. The reverse direction, a `mut` model under a `const` view, has no impl and refuses. The first refined pair is `cio_chunk_is_locked`: the view in `chunkio/resource_lifecycle.qv` is spelled as the C parameter, `ptr<mut, u8>`, and the model `chunkio/lock_state.qv` keeps `borrow<'call, const, Chunk>`, which is also the chunk-source checker's checked no-write claim.
+
+> **Implementation & Provenance.** `qcore_frontend::contract_trait` (scanner); `crates/qcore-contract/src/contract_trait.rs` (`TraitCode`, `check_trait`, `resolve_layers`, `lower_registration`, `injected_clauses`), `contract_inclusion.rs` (`resolve_traits`, `resolve_uses`, evidence replay), `contract_registration.rs`, `contract_loader.rs` (`registrations_are_bound`); `view_refinement.rs` (`PRELUDE_SOURCE`, `check_prelude`, `Prelude::derivations`), `contract_views.rs` (`check_lifecycle_profiles`, `agree_signatures`); `qcore_schemas::retained_by::Registration`, `qcore_schemas::contract::ContractTraitBinding`; gateway `legacy_retained_by.rs`. Gateway rules [112](agents/gateway.md#constraint-112), [113](agents/gateway.md#constraint-113), [12t](agents/gateway.md#constraint-12t), [10j](agents/gateway.md#constraint-10j). Lean: `QCore.CustodyTrait`, `QCore.ViewRefinement`. Cards: `R130-INSTANCE-TRAIT` ([report](reports/r130-instance-registration-trait/README.md)), `R131-CONST-REFINES-MUT` ([report](reports/r131-const-refines-mut/README.md)).
 
 ---
 

@@ -1,0 +1,5 @@
+unit cio-models-fb/src/flb_input_chunk.c: reason changed (verdict Unknown)
+unit cio-models-fb/src/flb_input_chunk.c#1: reason changed (verdict Unknown)
+base counts {'Safe': 67, 'Unknown': 94, 'not_projected': 4}
+change counts {'Safe': 67, 'Unknown': 94, 'not_projected': 4}
+moved verdicts: 0

@@ -38,14 +38,26 @@ module contract;
 // `cio_log_*` call in their bodies), so no `resource_callback_member_invoked`
 // clause is owed (r128 lifecycle census).
 //
-// `cio_chunk_is_locked` is not projected here: its model
-// (`chunkio/lock_state.qv`) types the chunk `borrow<'call, const, Chunk>`,
-// while the C parameter is `struct cio_chunk *` (`cio_chunk.c:512`), so no
-// view can agree with both. Card R130-CIO-MODELS withheld the model
-// correction: `const` is also the chunk-source checker's no-write claim, and
-// dropping it moved the verdicts of the tests that load the model (see the
-// card report).
+// Card R131-CONST-REFINES-MUT (USER DECISIONS 2026-12-06, "Teach
+// const-refines-mut"; contract specification C04.23.6), audited against
+// Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `cio_chunk_is_locked` (`lib/chunkio/src/cio_chunk.c:512-515`, prototype
+//   `include/chunkio/cio_chunk.h:87`): `return ch->lock;`. It reads one field,
+//   writes nothing, frees nothing, stores nothing, calls nothing and reaches
+//   no `cio_log_*` call, so `ch` is borrowed on every path and the `int`
+//   result carries no custody; no callback clause is owed. Production
+//   callers: `input_chunk_get`'s scan (`src/flb_input_chunk.c:2801`) and
+//   `cio_chunk_tx_begin` (`lib/chunkio/src/cio_chunk.c:530`). The body is the
+//   same at 66910c10, 046accf6 and 6d12f29c (`cio_chunk.c:413-416`).
+//   Projection of `chunkio/lock_state.qv`, which keeps its `borrow<'call,
+//   const, Chunk>` (the chunk-source checker's no-write claim). The view is
+//   spelled as the C parameter, `ptr<mut, u8>`, and the declaration enables
+//   the prelude relation `RefinesView` (`quant #via RefinesView;`), whose
+//   impl `impl<'a, T, U> RefinesView<ptr<mut, U>> for type borrow<'a, const,
+//   T>` (witness `const_borrow_refines_mut_ptr`) admits `ptr<mut, u8> ⊑
+//   borrow<'call, const, Chunk>` at the parameter: the model refines the view.
 //
+
 // Card R130-CIO-MODELS (USER DECISION 2026-12-06), after correcting
 // `chunkio/chunk_destructor.qv` to the C signature, audited against Fluent Bit
 // 1a9b0d532ff372562f215e69d83555599bbaa06e:
@@ -79,7 +91,10 @@ module contract;
 // but its log path dereferences `ctx`); that any file is deleted or
 // which (`unlink` may fail; a memory stream deletes nothing); what the log
 // callback does (its candidates need their own contracts; a consumer decides
-// the member over the run's closed store set or refuses).
+// the member over the run's closed store set or refuses). For the R131
+// projection: nullability (`ch` is dereferenced unconditionally); the lock
+// value or any write-freedom (the view states custody only; the no-write
+// claim stays the model's); thread safety (an unsynchronised read).
 
 extern fn cio_memfs_close(ch: ptr<mut, u8>) -> unit
 contract {
@@ -130,5 +145,14 @@ contract {
     ensures normal resource_borrowed(st);
     ensures normal resource_borrowed(name);
     ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_is_locked(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/lock_state.qv;
+    quant #via RefinesView;
+    ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };

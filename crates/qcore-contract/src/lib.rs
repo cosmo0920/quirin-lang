@@ -65,6 +65,9 @@ pub mod profile_loader;
 
 mod profile_json;
 pub mod typed_profile;
+// Card R131-CONST-REFINES-MUT: built-in type targets and the closed
+// refinement prelude (§C04.23.6).
+pub mod view_refinement;
 
 pub mod chunk_contract;
 
