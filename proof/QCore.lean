@@ -480,6 +480,7 @@ import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
 import QCore.RelationalRefusalLeak
 import QCore.RelationalStoredReturnObjectType
+import QCore.ReleasedBindingCorrelation
 import QCore.RemovedSelection
 import QCore.RemovedSelectionSwitch
 import QCore.RequestConsumption

@@ -85,7 +85,7 @@ const STANDARD_ONLY_SELECTIONS: [&str; 5] = [
 
 /// Refuse a function-linker run that asks for a property the route does not
 /// publish, rather than omitting it.
-pub fn refuse_unsupported_opt_ins(plugin_checkers: bool) -> Result<(), String> {
+pub fn refuse_unsupported_opt_ins() -> Result<(), String> {
     let set = STANDARD_ONLY_SELECTIONS
         .iter()
         .filter(|name| std::env::var_os(name).is_some())
@@ -97,12 +97,6 @@ pub fn refuse_unsupported_opt_ins(plugin_checkers: bool) -> Result<(), String> {
             set.join(", "),
             if set.len() == 1 { "is" } else { "are" }
         ));
-    }
-    if plugin_checkers {
-        return Err(
-            "--function-linker runs no user contract plugin checker (rule 110): run without --function-linker"
-                .into(),
-        );
     }
     Ok(())
 }

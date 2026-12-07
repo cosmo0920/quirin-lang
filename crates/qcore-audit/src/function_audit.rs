@@ -36,6 +36,8 @@ use qcore_schemas::verdict::Verdict;
 pub struct ContractsSidecarInput<'a> {
     pub contracts_manifest_sha256: String,
     pub provider_selection: Option<&'a serde_json::Value>,
+    pub library_provider_selection: Option<serde_json::Value>,
+    pub plugin_checks: Option<&'a serde_json::Value>,
 }
 
 /// Execute the final `function-audit` step: emit verbose per-function logs,
@@ -103,9 +105,10 @@ pub fn publish_step(
         .map_err(|error| format!("{}: {error}", report_path.display()))?;
 
     let mut sidecar_path_logged = None;
+    let mut plugin_checks_tally: Option<String> = None;
     if let Some(sidecar) = contracts_sidecar {
         let sidecar_path = report_path.with_extension("contracts.json");
-        let sidecar_value = serde_json::json!({
+        let mut sidecar_value = serde_json::json!({
             "schema_version": 1,
             "mode": "function-audit",
             "contracts_manifest_sha256": sidecar.contracts_manifest_sha256,
@@ -115,6 +118,13 @@ pub fn publish_step(
             "stats": &report.stats,
             "symbol_dependencies": &report.symbol_dependencies,
         });
+        if let Some(library_selection) = sidecar.library_provider_selection {
+            sidecar_value["library_provider_selection"] = library_selection;
+        }
+        if let Some(plugin_checks) = sidecar.plugin_checks {
+            sidecar_value["plugin_checks"] = plugin_checks.clone();
+            plugin_checks_tally = Some(crate::user_plugins::tally(plugin_checks));
+        }
         let sidecar_file = File::create(&sidecar_path)
             .map_err(|error| format!("{}: {error}", sidecar_path.display()))?;
         let mut sidecar_writer = BufWriter::new(sidecar_file);
@@ -175,6 +185,9 @@ pub fn publish_step(
             report.stats.relinked_functions,
             report_path.display(),
         );
+    }
+    if let Some(tally) = plugin_checks_tally {
+        println!("{tally}");
     }
     for unit in &report.units {
         println!(

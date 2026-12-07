@@ -28,6 +28,10 @@ pub(crate) mod out_slot_call_write;
 #[path = "legacy_null_join.rs"]
 pub(super) mod null_join_route;
 
+// Binding-status correlation for RELEASED sites across null-cleared joins.
+#[path = "legacy_released_binding.rs"]
+pub(super) mod released_binding_route;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct AbstractPointer {
     pub(super) targets: BTreeSet<usize>,
@@ -399,6 +403,10 @@ pub(super) struct AbstractState {
     /// ([`super::owned_unless`]). Joined by union; empty in every function
     /// that calls no owned-unless declaration, which keeps the join as it was.
     pub(super) owned_unless: BTreeMap<usize, super::owned_unless::Arm>,
+    /// Binding-status correlation ([`released_binding_route`]): `(var, site)`
+    /// pairs where some reaching path bound `var` to `site` (or `unknown`)
+    /// while `site` carried `RELEASED`. Joined by union.
+    pub(super) released_bindings: BTreeSet<(String, usize)>,
 }
 
 /// The scalar facts one abstract state proves: a name bound to the null
@@ -571,6 +579,8 @@ impl AbstractState {
         self.join_collections(&before, incoming);
         // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83).
         null_join_route::join(self, &before, incoming);
+        // Binding-status correlation for RELEASED sites across null-cleared joins.
+        released_binding_route::join(self, incoming);
         // Card R130-CFL-ARENA-EXT (rule 111).
         super::owned_unless::join(&mut self.owned_unless, &incoming.owned_unless);
         *self != before
@@ -3008,6 +3018,10 @@ pub(super) fn transfer(
     container_publication::link_member::before_nested(&node.instruction, &mut state);
     // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83).
     let null_on_path = state.null_on_path.clone();
+    // Binding-status correlation snapshots before transfer.
+    let before_pointers = state.pointers.clone();
+    let before_resources = state.resources.clone();
+    let before_released_bindings = state.released_bindings.clone();
     let mut output = transfer_dispatch(
         function,
         node,
@@ -3018,6 +3032,13 @@ pub(super) fn transfer(
         diagnostics,
     );
     null_join_route::transfer(&node.instruction, &null_on_path, &mut output);
+    released_binding_route::transfer(
+        &node.instruction,
+        &before_pointers,
+        &before_resources,
+        &before_released_bindings,
+        &mut output,
+    );
     container_publication::link_member::retain(&node.instruction, &mut output);
     container_publication::carried_link::retain(&node.instruction, &mut output);
     slot_move_route::after(node, &mut output);
@@ -3566,6 +3587,7 @@ pub(super) fn take_element_result(
     }
     let may_be_null = binding.may_be_null || state.nullable_sites.remove(&site);
     state.resources.remove(&site);
+    released_binding_route::remove_site(state, site);
     state.conditional_replacements.remove(&site);
     for alias in state.pointers.values_mut() {
         if alias.targets.remove(&site) {
@@ -6858,6 +6880,7 @@ pub(super) fn finalize_replacement_success(state: &mut AbstractState, site: usiz
         for old in replaced {
             let status = state.resources.get(&old).copied().unwrap_or(0);
             state.resources.insert(old, (status & !LIVE) | RELEASED);
+            released_binding_route::mark_released(state, old);
         }
     }
 }
@@ -6883,6 +6906,7 @@ pub(crate) const LOOP_EXIT_EDGE_RETAINED: &str =
 /// so the two cannot drift apart.
 pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
     state.resources.remove(&site);
+    released_binding_route::remove_site(state, site);
     // Card REFCOUNT-RESOURCE-KIND: a null reference holds no reference.
     state.references.remove(&site);
     state.nullable_sites.remove(&site);
@@ -6980,6 +7004,7 @@ pub(super) fn refine_pointer_null(
         remove_null_site(state, site);
     } else {
         finalize_replacement_success(state, site);
+        released_binding_route::refine_non_null(state, source, site);
         for alias in state.pointers.values_mut() {
             // Card W43-LIBC-RESULT-ALIAS: a non-null base does not make a
             // pointer derived from it non-null.
