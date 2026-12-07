@@ -390,7 +390,8 @@
         "cfl/resource_list.qv",
         "cfl/resource_object.qv",
         "cfl/sds_lifetime.qv",
-        "cfl/time.qv"
+        "cfl/time.qv",
+        "cfl/variant_kvlist_sds.qv"
       ],
       "published": {},
       "resource_view": [
@@ -401,7 +402,8 @@
         "cfl/resource_list.qv",
         "cfl/resource_object.qv",
         "cfl/sds_lifetime.qv",
-        "cfl/time.qv"
+        "cfl/time.qv",
+        "cfl/variant_kvlist_sds.qv"
       ],
       "bounds_view": [
         "cfl/null_deref.qv"
