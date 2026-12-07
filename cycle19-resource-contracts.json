@@ -19,6 +19,7 @@
     "providers/quirin-provider-libc/contracts/libc/time.qv",
     "providers/quirin-provider-libc/contracts/libc/unistd.qv",
     "providers/quirin-provider-libc/contracts/libc/dirent.qv",
+    "providers/quirin-provider-libc/contracts/libc/stream_path_helpers.qv",
     "providers/quirin-provider-cfl/contracts/cfl/sds_lifetime.qv",
     "providers/quirin-provider-cfl/contracts/cfl/cfl_constructors.qv",
     "providers/quirin-provider-cfl/contracts/cfl/overlap_projections.qv",

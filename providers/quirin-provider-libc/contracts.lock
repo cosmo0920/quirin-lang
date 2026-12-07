@@ -248,6 +248,18 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "fputc",
+      "module": "libc/stream_path_helpers.qv",
+      "contract_sha256": "5df34c29217853cd557226707414e9feef4d2059dabf8722af94b1f0960f84c1",
+      "pinned_at": "2026-12-06T16:35:46Z"
+    },
+    {
+      "function": "fputs",
+      "module": "libc/stream_path_helpers.qv",
+      "contract_sha256": "9f87ccc1a5a0b03c8e91beab4a5162302564e4f4919c1723d4cd48a50fd8e6ec",
+      "pinned_at": "2026-12-06T16:35:46Z"
+    },
+    {
       "function": "fread",
       "module": "libc/stdio.qv",
       "contract_sha256": "fe7c526694cddc77eeab75b20adef215f3ee506d6ff997e2509c9ade1bbb53ab",
@@ -722,6 +734,12 @@
       "pinned_at": "2026-11-04T16:14:29Z"
     },
     {
+      "function": "realpath",
+      "module": "libc/stream_path_helpers.qv",
+      "contract_sha256": "7c22f95cb12f0456372685dba42bc48e66eb28d5d7cc461c6fa7d933c2686706",
+      "pinned_at": "2026-12-06T16:35:46Z"
+    },
+    {
       "function": "recv",
       "module": "libc/socket.qv",
       "contract_sha256": "d5b2f4b329eb5c226bfa3be67fa56ac5ea8ea160f157b11bcebcba8816d67220",
@@ -1116,6 +1134,12 @@
       "module": "libc/unistd.qv",
       "contract_sha256": "8476f186d43a015c0e1b2cb18ed55f9bd63bbc11a6f3c7a693c650be817742db",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "unlinkat",
+      "module": "libc/stream_path_helpers.qv",
+      "contract_sha256": "52db8e291f7423758b79cc0e4af0987b56ce270c532d402d2a64dd65683abe49",
+      "pinned_at": "2026-12-06T16:35:46Z"
     },
     {
       "function": "usleep",

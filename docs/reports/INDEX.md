@@ -954,7 +954,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-46-overlap-projections](missing-contracts-46-overlap-projections/README.md) | MISSING-CONTRACTS-46-OVERLAP-PROJECTIONS |
 
-| [missing-contracts-49-json-utils](missing-contracts-49-json-utils/README.md) | MISSING-CONTRACTS-49-JSON-UTILS |
+| [missing-contracts-48-libc-stdio](missing-contracts-48-libc-stdio/README.md) | R131-48 (MISSING-CONTRACTS-48-LIBC-STDIO) |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 

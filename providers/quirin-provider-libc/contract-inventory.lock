@@ -1472,6 +1472,70 @@
       "premises": {},
       "sha256": "5855bab95868432e091a47d9090891d05a84be2009860d452867d054600c809c"
     },
+    "libc/stream_path_helpers.qv": {
+      "clause_count": 22,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "fputs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "fputc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "unlinkat",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "realpath",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f794881362c719a029ef947ac10a4fbffc85885f7cc7584c9bc74be9ab4dabc7"
+    },
     "libc/string.qv": {
       "clause_count": 107,
       "declaration_count": 20,
@@ -2790,6 +2854,7 @@
     "libc/socket.qv",
     "libc/stdio.qv",
     "libc/stdlib.qv",
+    "libc/stream_path_helpers.qv",
     "libc/string.qv",
     "libc/sys_stat.qv",
     "libc/threads.qv",
