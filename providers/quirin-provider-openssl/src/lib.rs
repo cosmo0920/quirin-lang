@@ -53,6 +53,10 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/openssl/bio_slots.qv"),
     ),
     (
+        "openssl/bn.qv",
+        include_str!("../contracts/openssl/bn.qv"),
+    ),
+    (
         "openssl/engine.qv",
         include_str!("../contracts/openssl/engine.qv"),
     ),

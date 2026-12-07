@@ -1544,7 +1544,9 @@ mod tests {
         // OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS); card
         // OPENSSL-RELEASED-PARAMETER-SLOTS: EVP_MD_CTX_free states every item
         // and drops its statement, PKCS12_free names the free statement.
-        assert_eq!(refused, 107);
+        // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
+        // names the ex_data premise (108).
+        assert_eq!(refused, 108);
     }
 
     #[test]
@@ -2920,8 +2922,9 @@ mod tests {
             }
         }
         // The audit's count: the 29 declarations this card premised and
-        // SSL_CTX_use_certificate_chain_file.
-        assert_eq!(runs, 30);
+        // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
+        // EVP_default_properties_is_fips_enabled.
+        assert_eq!(runs, 31);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {

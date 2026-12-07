@@ -243,6 +243,14 @@
     {
       "crate": "quirin-provider-openssl",
       "functions": [
+        "BN_free"
+      ],
+      "module": "openssl/bn.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
         "ENGINE_free"
       ],
       "module": "openssl/engine.qv",
@@ -260,6 +268,14 @@
       "crate": "quirin-provider-openssl",
       "functions": [
         "ERR_error_string_n"
+      ],
+      "module": "openssl/err.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ERR_get_error"
       ],
       "module": "openssl/err.qv",
       "package": "quirin-provider-openssl/checkers/openssl-check"
@@ -315,6 +331,14 @@
     {
       "crate": "quirin-provider-openssl",
       "functions": [
+        "EVP_md5"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
         "EVP_sha256"
       ],
       "module": "openssl/evp_digest.qv",
@@ -326,6 +350,14 @@
         "EVP_sha512"
       ],
       "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_default_properties_is_fips_enabled"
+      ],
+      "module": "openssl/init.qv",
       "package": "quirin-provider-openssl/checkers/openssl-check"
     },
     {
@@ -987,6 +1019,14 @@
     {
       "crate": "quirin-provider-openssl",
       "functions": [
+        "SSL_state_string_long"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
         "SSL_write"
       ],
       "module": "openssl/ssl_io.qv",
@@ -1243,6 +1283,14 @@
     {
       "crate": "quirin-provider-openssl",
       "functions": [
+        "X509_STORE_add_cert"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
         "X509_STORE_free"
       ],
       "module": "openssl/x509_store.qv",
@@ -1426,6 +1474,7 @@
       "modules": [
         "openssl/bio.qv",
         "openssl/bio_slots.qv",
+        "openssl/bn.qv",
         "openssl/engine.qv",
         "openssl/err.qv",
         "openssl/evp.qv",
@@ -1452,6 +1501,7 @@
       "resource_view": [
         "openssl/bio.qv",
         "openssl/bio_slots.qv",
+        "openssl/bn.qv",
         "openssl/engine.qv",
         "openssl/err.qv",
         "openssl/evp.qv",
