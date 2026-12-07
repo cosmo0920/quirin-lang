@@ -6,7 +6,7 @@ when the batch lands.
 
 ## Contents
 
-On main `79563be2f` (no later main commit to merge), seven cards: queue rows
+On main `1f8a9209b`, seven cards: queue rows
 #47–#51 of
 [missing-contracts-queue.md](../../plans/fluent-bit-system-coverage/missing-contracts-queue.md)
 and the two cards held over from r130 (USER DECISIONS 2026-12-06):
@@ -73,6 +73,18 @@ one tip and evaluated by one full gate on that tip. No card ran the full gate.
   declared with no custody result (the `getenv` precedent). The brief's
   "TLS/global pointers" omission class is read as covering stored caller data
   and thread-local getters, not a constant address. The declaration is kept.
+- **Rebase onto main.** The batch was first assembled on `79563be2f`. Main
+  then moved three times: to `4653b67cf` (five audit commits), to `fdb042981`
+  (`716223020` task-route contracts in `task_users.qv`; `fdb042981` released
+  binding correlation) and to `1f8a9209b` (`flb_output_dispatch_create`
+  custody contract). At the user's request (2026-12-07) the batch was
+  rebased with `--rebase-merges` instead of merging main in. Each card merge
+  kept its original conflict resolution. Main's commits and r131 overlap
+  only on `proof/QCore.lean` (separate import lines) and the two fluent-bit
+  locks, which merged without conflict. `contracts.py check` and
+  `quirin-audit views --check` exit 0 on the rebased tip. After each rebase the
+  new tip differed from the previous tip by exactly main's own diff, line
+  for line (last: `e43059606` against `a96fa2167`).
 - **Withheld branch.** R131-INSTANCE-CONSTRUCTORS confirms that
   `r130-flb-new-pending-withheld` (`f7bd1a709`) is fully superseded on main in
   the trait form. That branch and `worktree-agent-a1a0851f2d70fe75a` (the
@@ -81,7 +93,7 @@ one tip and evaluated by one full gate on that tip. No card ran the full gate.
 
   | Crate | Entries |
   |---|---|
-  | `quirin-provider-fluent-bit` | 416 → 438 (+7 R131-49, +9 R131-50, +5 R131-51, +1 `flb_custom_new`; `flb_input_new` re-recorded) |
+  | `quirin-provider-fluent-bit` | 422 → 444 (+7 R131-49, +9 R131-50, +5 R131-51, +1 `flb_custom_new`; `flb_input_new` re-recorded) |
   | `quirin-provider-libc` | 190 → 194 (+4 R131-48, all flexible) |
   | `qcore-provider-chunkio` | 49 → 50 (+1 `cio_chunk_is_locked`) |
 
@@ -97,8 +109,10 @@ one tip and evaluated by one full gate on that tip. No card ran the full gate.
 - **Hand-maintained lists.** `cycle19-resource-contracts.json` goes from 140
   to 145 modules. `input_instance.qv` switches to the reference form
   (option A).
-- **Lean.** Audits go from 584 to 585 (`proof/AuditViewRefinement.lean`), so
-  the landing regenerates the acceptance matrix. `instance_registry_impls_resolve`
+- **Lean.** r131 adds one audit (`proof/AuditViewRefinement.lean`): 585 to
+  586 on main `1f8a9209b` (`fdb042981` added
+  `proof/AuditReleasedBindingCorrelation.lean`). The landing regenerates the
+  acceptance matrix. `instance_registry_impls_resolve`
   covers the input and custom impls.
 - **Scoped gates.**
   - R131-48's first run failed four steps because its worktree had no
@@ -109,7 +123,26 @@ one tip and evaluated by one full gate on that tip. No card ran the full gate.
     publishes nothing. It was fixed in `1e57deefe`, and only the four affected
     binaries were rerun.
 
-  The full gate on this tip is the evidence.
+  The full gates on the batch are the evidence. They are listed under
+  **Landing gate**.
+- **Landing gate.** Each full gate below ran `gate_scope.py --full --landing`.
+  - On `f99b549c8` (base `79563be2f`): 13 of 14 steps exit 0. Python failed
+    only the two committed-matrix counts, which `build_matrix.py` regenerated.
+  - On `2e93b07ce` (base `4653b67cf`): all 14 steps exit 0. Rust: 10856
+    passed, 0 failed. Provider tests: 190 passed, 1 ignored. Python: 861.
+    Lean: 585 audits.
+  - The gates on `a96fa2167` (base `fdb042981`) and `e43059606` (base
+    `1f8a9209b`) were stopped before they finished. The first stopped
+    because main moved again. The second was stopped by USER DECISION
+    2026-12-08, and the user then asked to land ("Land r131 now").
+  - No full gate ran on the landed tree, and main's commits from
+    `716223020` to `1f8a9209b` were never gated together with r131.
+  - Landing: the user merged `e43059606` into main as `484a06c01`. Main
+    then gained `83e0c6719` (counted-users). This record follows on that
+    commit, where `check_lean_audits.py` passes 587 audits.
+  - Checks on the landed tree: `contracts.py check`, `quirin-audit views
+    --check` and `check_lean_audits.py` (586 audits) exit 0. The Python
+    suite was rerun on the records commit.
 
 ## Parity
 
