@@ -1,0 +1,6 @@
+import QCore.ReleasedBindingCorrelation
+
+#print axioms QCore.ReleasedBindingCorrelation.reachable_released_is_preserved
+#print axioms QCore.ReleasedBindingCorrelation.cleared_after_release_strips_released
+#print axioms QCore.ReleasedBindingCorrelation.summary_never_strips_released
+#print axioms QCore.ReleasedBindingCorrelation.refine_vectors_hold

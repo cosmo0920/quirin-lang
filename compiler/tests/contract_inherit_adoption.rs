@@ -102,7 +102,12 @@ fn the_real_load_path_reads_and_records_what_the_crates_declare() {
         flb.dependencies.iter().collect::<Vec<_>>(),
         [&LIBC.to_owned()]
     );
-    assert!(flb.published.is_empty());
+    // Card R131-INSTANCE-CONSTRUCTORS (USER DECISION 2026-12-07, option A)
+    // publishes the custody-trait module for a same-crate include.
+    assert_eq!(
+        flb.published.iter().collect::<Vec<_>>(),
+        ["fluent_bit/instance_registry.qv"]
+    );
     let libc = manifest.load_path.crate_named(LIBC).unwrap();
     assert!(libc.dependencies.is_empty());
     assert_eq!(
@@ -264,6 +269,9 @@ fn the_resource_manifest_selects_the_adopted_module_with_equal_meaning() {
         [
             &"qcore-provider-libevent:monkey/memory.qv".to_owned(),
             &"qcore-provider-librdkafka:librdkafka/memory.qv".to_owned(),
+            // Card R131-INSTANCE-CONSTRUCTORS: the module that binds the
+            // trait through a same-crate include, selected by reference.
+            &format!("{FLB}:fluent_bit/input_instance.qv"),
             // Card R130-INSTANCE-TRAIT: the custody-trait module (C04.23.3).
             &format!("{FLB}:fluent_bit/instance_registry.qv"),
             &key,

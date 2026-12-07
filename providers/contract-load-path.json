@@ -418,6 +418,7 @@
       ],
       "modules": [
         "fluent_bit/aws/aws_client_sigv4.qv",
+        "fluent_bit/aws/aws_generator_locks_compress.qv",
         "fluent_bit/busy_state.qv",
         "fluent_bit/cf_env_kv_parser.qv",
         "fluent_bit/cf_ra_cond_ext.qv",
@@ -471,6 +472,7 @@
         "fluent_bit/output_flush_id.qv",
         "fluent_bit/output_singleplex.qv",
         "fluent_bit/overlap_projections.qv",
+        "fluent_bit/pack_json_utils.qv",
         "fluent_bit/parser_lua_sp_blob.qv",
         "fluent_bit/plugin_ctx_slist_upstream.qv",
         "fluent_bit/plugin_instance_throttle.qv",
@@ -483,6 +485,7 @@
         "fluent_bit/retry_lifecycle.qv",
         "fluent_bit/routes_mask.qv",
         "fluent_bit/scalar_helpers.qv",
+        "fluent_bit/sched_proxy_hs.qv",
         "fluent_bit/sds_lifetime.qv",
         "fluent_bit/storage_backlog.qv",
         "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
@@ -491,9 +494,12 @@
         "fluent_bit/task_users.qv",
         "fluent_bit/teardown_destroy.qv",
         "fluent_bit/teardown_oauth_pipe_net.qv",
-        "fluent_bit/time.qv"
+        "fluent_bit/time.qv",
+        "fluent_bit/tls/sched_proxy_hs.qv"
       ],
-      "published": {},
+      "published": {
+        "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
+      },
       "contract_dependencies": [
         {
           "dependent_crate": "quirin-provider-fluent-bit",
@@ -850,6 +856,7 @@
       ],
       "resource_view": [
         "fluent_bit/aws/aws_client_sigv4.qv",
+        "fluent_bit/aws/aws_generator_locks_compress.qv",
         "fluent_bit/cf_env_kv_parser.qv",
         "fluent_bit/cf_ra_cond_ext.qv",
         "fluent_bit/config_format/cf_ra_cond_ext.qv",
@@ -899,6 +906,7 @@
         "fluent_bit/output_flush_id.qv",
         "fluent_bit/output_singleplex.qv",
         "fluent_bit/overlap_projections.qv",
+        "fluent_bit/pack_json_utils.qv",
         "fluent_bit/parser_lua_sp_blob.qv",
         "fluent_bit/plugin_ctx_slist_upstream.qv",
         "fluent_bit/plugin_instance_throttle.qv",
@@ -910,6 +918,7 @@
         "fluent_bit/retry_lifecycle.qv",
         "fluent_bit/routes_mask.qv",
         "fluent_bit/scalar_helpers.qv",
+        "fluent_bit/sched_proxy_hs.qv",
         "fluent_bit/sds_lifetime.qv",
         "fluent_bit/storage_backlog.qv",
         "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
@@ -918,7 +927,8 @@
         "fluent_bit/task_users.qv",
         "fluent_bit/teardown_destroy.qv",
         "fluent_bit/teardown_oauth_pipe_net.qv",
-        "fluent_bit/time.qv"
+        "fluent_bit/time.qv",
+        "fluent_bit/tls/sched_proxy_hs.qv"
       ],
       "bounds_view": [
         "fluent_bit/null_deref.qv",
@@ -973,6 +983,7 @@
         "libc/socket.qv",
         "libc/stdio.qv",
         "libc/stdlib.qv",
+        "libc/stream_path_helpers.qv",
         "libc/string.qv",
         "libc/sys_stat.qv",
         "libc/threads.qv",
@@ -997,6 +1008,7 @@
         "libc/socket.qv",
         "libc/stdio.qv",
         "libc/stdlib.qv",
+        "libc/stream_path_helpers.qv",
         "libc/string.qv",
         "libc/sys_stat.qv",
         "libc/threads.qv",

@@ -27,9 +27,12 @@
 pub const NAMESPACE: &str = "fluent_bit";
 
 /// The owned modules another contract module may `#include`, sorted: a
-/// subset of [`CONTRACTS`]' logical paths. None yet; publishing a module is
-/// a deliberate, reviewed act (card CONTRACT-INHERIT-ADOPTION).
-pub const PUBLISHED: &[&str] = &[];
+/// subset of [`CONTRACTS`]' logical paths. Publishing a module is a
+/// deliberate, reviewed act (card CONTRACT-INHERIT-ADOPTION). Card
+/// R131-INSTANCE-CONSTRUCTORS (USER DECISION 2026-12-07, option A) publishes
+/// the custody-trait module, so that `fluent_bit/input_instance.qv` can bind
+/// its `InstanceRegistry` trait through a same-crate include (C15, C04.23.2).
+pub const PUBLISHED: &[&str] = &["fluent_bit/instance_registry.qv"];
 
 /// Every contract module this crate owns, as `(logical path, source text)`,
 /// sorted by logical path. The logical path is relative to `contracts/`, which
@@ -38,6 +41,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/aws/aws_client_sigv4.qv",
         include_str!("../contracts/fluent_bit/aws/aws_client_sigv4.qv"),
+    ),
+    (
+        "fluent_bit/aws/aws_generator_locks_compress.qv",
+        include_str!("../contracts/fluent_bit/aws/aws_generator_locks_compress.qv"),
     ),
     (
         "fluent_bit/busy_state.qv",
@@ -252,6 +259,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/overlap_projections.qv"),
     ),
     (
+        "fluent_bit/pack_json_utils.qv",
+        include_str!("../contracts/fluent_bit/pack_json_utils.qv"),
+    ),
+    (
         "fluent_bit/parser_lua_sp_blob.qv",
         include_str!("../contracts/fluent_bit/parser_lua_sp_blob.qv"),
     ),
@@ -300,6 +311,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/scalar_helpers.qv"),
     ),
     (
+        "fluent_bit/sched_proxy_hs.qv",
+        include_str!("../contracts/fluent_bit/sched_proxy_hs.qv"),
+    ),
+    (
         "fluent_bit/sds_lifetime.qv",
         include_str!("../contracts/fluent_bit/sds_lifetime.qv"),
     ),
@@ -334,6 +349,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/time.qv",
         include_str!("../contracts/fluent_bit/time.qv"),
+    ),
+    (
+        "fluent_bit/tls/sched_proxy_hs.qv",
+        include_str!("../contracts/fluent_bit/tls/sched_proxy_hs.qv"),
     ),
 ];
 
@@ -435,6 +454,11 @@ mod tests {
     /// write names a module the libc crate publishes (the load path would
     /// refuse anything else with `QI004`/`QI005`), through the declared Cargo
     /// edge this test links, so the edge is load-bearing and not decorative.
+    /// Card R131-INSTANCE-CONSTRUCTORS (USER DECISION 2026-12-07, option A):
+    /// a same-crate include is admitted too, under the same publication gate
+    /// (C15: it must name one of this crate's own [`PUBLISHED`] modules, never
+    /// itself); any other crate is still refused, and at least one libc
+    /// include must remain.
     #[test]
     fn every_include_names_a_published_libc_module() {
         let mut includes = 0;
@@ -449,6 +473,15 @@ mod tests {
                     .and_then(|rest| rest.strip_suffix("\";"))
                     .unwrap_or_else(|| panic!("{name}: malformed directive `{line}`"));
                 let (krate, module) = target.split_once(':').unwrap();
+                if krate == env!("CARGO_PKG_NAME") {
+                    assert!(
+                        PUBLISHED.contains(&module),
+                        "{name}: {target} is not published"
+                    );
+                    assert_ne!(module, *name, "{name}: includes itself");
+                    assert!(contract(module).is_some(), "{name}: {target}");
+                    continue;
+                }
                 assert_eq!(krate, "quirin-provider-libc", "{name}: {target}");
                 assert!(
                     quirin_provider_libc::PUBLISHED.contains(&module),

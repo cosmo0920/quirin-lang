@@ -1,0 +1,114 @@
+flb_sched_timer_cb_create 23/19
+src/wasm/http.c:51:        if (flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_ONESHOT, 20,
+src/flb_output.c:225:    ret = flb_sched_timer_cb_create(ins->config->sched,
+src/flb_engine.c:1534:    ret = flb_sched_timer_cb_create(config->sched,
+src/flb_engine.c:1555:    ret = flb_sched_timer_cb_create(config->sched,
+src/multiline/flb_ml.c:1019:    ret = flb_sched_timer_cb_create(scheduler,
+src/flb_input_thread.c:362:    ret = flb_sched_timer_cb_create(sched,
+src/flb_network.c:1245:            result = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_ONESHOT,
+src/flb_output_thread.c:464:    ret = flb_sched_timer_cb_create(sched,
+src/flb_scheduler.c:707:    ret = flb_sched_timer_cb_create(sched, type, ms, cb, data, &timer);
+src/flb_storage.c:382:    ret = flb_sched_timer_cb_create(ctx->sched, FLB_SCHED_TIMER_CB_PERM, 5000,
+src/flb_input.c:2789:    ret = flb_sched_timer_cb_create(ins->config->sched,
+plugins/processor_fts/fts_window_runtime.c:199:    return flb_sched_timer_cb_create(flb_sched_ctx_get(), FLB_SCHED_TIMER_CB_PERM,
+plugins/processor_fts/fts_metric_window.c:379:    return flb_sched_timer_cb_create(flb_sched_ctx_get(), FLB_SCHED_TIMER_CB_PERM,
+plugins/out_azure_kusto/azure_kusto.c:1341:        ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/filter_multiline/ml.c:773:        ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/out_s3/s3.c:2908:    ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_ONESHOT,
+plugins/out_s3/s3.c:5148:    ret = flb_sched_timer_cb_create(flb_sched_ctx_get(), FLB_SCHED_TIMER_CB_PERM,
+plugins/out_s3/s3.c:5351:            ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/out_s3/s3.c:5355:            ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/out_gcs/gcs.c:1740:    ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/out_azure_blob/azure_blob.c:2199:        ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/filter_log_to_metrics/log_to_metrics.c:959:    ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+plugins/processor_sampling/sampling_tail.c:860:    ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_PERM,
+flb_plugin_proxy_symbol 23/2
+src/flb_plugin_proxy.c:172:    cb_pause = flb_plugin_proxy_symbol(proxy, "FLBPluginInputPause");
+src/flb_plugin_proxy.c:188:    cb_resume = flb_plugin_proxy_symbol(proxy, "FLBPluginInputResume");
+src/flb_plugin_proxy.c:209:    cb_pre_exit = flb_plugin_proxy_symbol(proxy, "FLBPluginOutputPreExit");
+src/flb_plugin_proxy.c:230:    cb_unregister = flb_plugin_proxy_symbol(proxy, "FLBPluginUnregister");
+src/flb_plugin_proxy.c:261:    cb_pre_exit = flb_plugin_proxy_symbol(proxy, "FLBPluginInputPreExit");
+src/flb_plugin_proxy.c:282:    cb_unregister = flb_plugin_proxy_symbol(proxy, "FLBPluginUnregister");
+src/flb_plugin_proxy.c:315:    cb_pre_run = flb_plugin_proxy_symbol(proxy, "FLBPluginInputPreRun");
+src/flb_plugin_proxy.c:336:    cb_pre_run = flb_plugin_proxy_symbol(proxy, "FLBPluginOutputPreRun");
+src/flb_plugin_proxy.c:489:    cb_pre_register = flb_plugin_proxy_symbol(proxy, "FLBPluginPreRegister");
+src/flb_plugin_proxy.c:499:    cb_register = flb_plugin_proxy_symbol(proxy, "FLBPluginRegister");
+src/proxy/go/go.c:79:    plugin->cb_init  = flb_plugin_proxy_symbol(proxy, "FLBPluginInit");
+src/proxy/go/go.c:86:    plugin->cb_flush = flb_plugin_proxy_symbol(proxy, "FLBPluginFlush");
+src/proxy/go/go.c:87:    plugin->cb_flush_ctx = flb_plugin_proxy_symbol(proxy, "FLBPluginFlushCtx");
+src/proxy/go/go.c:88:    plugin->cb_exit  = flb_plugin_proxy_symbol(proxy, "FLBPluginExit");
+src/proxy/go/go.c:89:    plugin->cb_exit_ctx = flb_plugin_proxy_symbol(proxy, "FLBPluginExitCtx");
+src/proxy/go/go.c:195:    plugin->cb_init  = flb_plugin_proxy_symbol(proxy, "FLBPluginInit");
+src/proxy/go/go.c:202:    plugin->cb_collect = flb_plugin_proxy_symbol(proxy, "FLBPluginInputCallback");
+src/proxy/go/go.c:203:    plugin->cb_collect_ctx = flb_plugin_proxy_symbol(proxy, "FLBPluginInputCallbackCtx");
+src/proxy/go/go.c:204:    plugin->cb_cleanup = flb_plugin_proxy_symbol(proxy, "FLBPluginInputCleanupCallback");
+src/proxy/go/go.c:205:    plugin->cb_cleanup_ctx = flb_plugin_proxy_symbol(proxy, "FLBPluginInputCleanupCallbackCtx");
+src/proxy/go/go.c:206:    plugin->cb_exit  = flb_plugin_proxy_symbol(proxy, "FLBPluginExit");
+src/proxy/go/go.c:322:    plugin->cb_init  = flb_plugin_proxy_symbol(proxy, "FLBPluginInit");
+src/proxy/go/go.c:329:    plugin->cb_exit  = flb_plugin_proxy_symbol(proxy, "FLBPluginExit");
+flb_hs_register_endpoint 13/10
+src/http_server/api/v2/health.c:104:    return flb_hs_register_endpoint(hs, "/api/v2/health",
+src/http_server/api/v2/reload.c:191:    return flb_hs_register_endpoint(hs, "/api/v2/reload",
+src/http_server/api/v2/metrics.c:125:    ret = flb_hs_register_endpoint(hs, "/api/v2/metrics/prometheus",
+src/http_server/api/v2/metrics.c:131:    return flb_hs_register_endpoint(hs, "/api/v2/metrics",
+src/http_server/api/v1/health.c:186:    return flb_hs_register_endpoint(hs, "/api/v1/health",
+src/http_server/api/v1/trace.c:732:        ret = flb_hs_register_endpoint(hs, "/api/v1/traces/",
+src/http_server/api/v1/trace.c:738:        ret = flb_hs_register_endpoint(hs, "/api/v1/trace/",
+src/http_server/api/v1/plugins.c:113:    return flb_hs_register_endpoint(hs, "/api/v1/plugins",
+src/http_server/api/v1/storage.c:66:    return flb_hs_register_endpoint(hs, "/api/v1/storage",
+src/http_server/api/v1/uptime.c:113:    return flb_hs_register_endpoint(hs, "/api/v1/uptime",
+src/http_server/api/v1/metrics.c:430:    ret = flb_hs_register_endpoint(hs, "/api/v1/metrics/prometheus",
+src/http_server/api/v1/metrics.c:436:    return flb_hs_register_endpoint(hs, "/api/v1/metrics",
+src/http_server/flb_hs.c:544:    ret = flb_hs_register_endpoint(hs, "/", FLB_HS_ROUTE_EXACT, cb_root);
+flb_lock_init 7/6
+src/flb_http_client.c:2394:    flb_lock_init(&client->lock);
+src/flb_sqldb.c:50:    ret = flb_lock_init(&db->lock);
+src/flb_blob_db.c:267:    result = flb_lock_init(&context->global_lock);
+src/flb_oauth2.c:1264:    ret = flb_lock_init(&ctx->lock);
+plugins/out_file/file_rotate.c:117:    if (flb_lock_init(&rot->index_lock) != 0) {
+plugins/out_file/file_rotate.c:686:    if (flb_lock_init(&entry->lock) != 0) {
+plugins/out_file/file.c:702:    if (flb_lock_init(&ctx->destination_lock) != 0) {
+flb_sqldb_last_id 6/6
+src/flb_blob_db.c:420:        id = flb_sqldb_last_id(context->db);
+plugins/filter_checklist/checklist.c:105:    return flb_sqldb_last_id(ctx->db);
+plugins/in_tail/tail_db.c:297:    return flb_sqldb_last_id(ctx->db);
+plugins/in_kubernetes_events/kubernetes_events.c:805:    return flb_sqldb_last_id(ctx->db);
+plugins/in_blob/blob_db.c:188:    id = flb_sqldb_last_id(ctx->db);
+plugins/out_azure_blob/azure_blob_db.c:410:    id = flb_sqldb_last_id(ctx->db);
+flb_upstream_get_config_map 5/4
+src/flb_help.c:319:        config_map = flb_upstream_get_config_map(ins->config);
+src/flb_help.c:603:        config_map = flb_upstream_get_config_map(ins->config);
+src/flb_output.c:1883:    ins->net_config_map = flb_upstream_get_config_map(config);
+src/flb_input.c:1456:        ins->net_config_map = flb_upstream_get_config_map(config);
+src/flb_custom.c:261:                ins->net_config_map = flb_upstream_get_config_map(config);
+flb_tls_get_config_map 5/3
+src/flb_help.c:333:        config_map = flb_tls_get_config_map(ins->config);
+src/flb_help.c:563:            tls_config_map = flb_tls_get_config_map(ins->config);
+src/flb_help.c:617:        config_map = flb_tls_get_config_map(ins->config);
+src/flb_output.c:2437:        ins->tls_config_map = flb_tls_get_config_map(config);
+src/flb_input.c:2004:    ins->tls_config_map = flb_tls_get_config_map(config);
+flb_sched_timer_cb_destroy 4/4
+src/wasm/http.c:80:            flb_sched_timer_cb_destroy(wait->timer);
+src/flb_output.c:254:    flb_sched_timer_cb_destroy(timer);
+src/flb_scheduler.c:615:        flb_sched_timer_cb_destroy(timer);
+src/flb_input.c:2719:    flb_sched_timer_cb_destroy(timer);
+macros / static inlines:
+definitions:
+src/flb_plugin_proxy.c:467:void *flb_plugin_proxy_symbol(struct flb_plugin_proxy *proxy,
+src/flb_sqldb.c:168:int64_t flb_sqldb_last_id(struct flb_sqldb *db)
+src/flb_lock.c:6:int flb_lock_init(flb_lock_t *lock)
+src/flb_scheduler.c:638:int flb_sched_timer_cb_create(struct flb_sched *sched, int type, int ms,
+src/flb_scheduler.c:730:int flb_sched_timer_cb_destroy(struct flb_sched_timer *timer)
+src/http_server/flb_hs.c:243:int flb_hs_register_endpoint(struct flb_hs *hs,
+src/flb_upstream.c:177:struct mk_list *flb_upstream_get_config_map(struct flb_config *config)
+src/tls/flb_tls.c:153:struct mk_list *flb_tls_get_config_map(struct flb_config *config)
+prototypes in include/:
+include/fluent-bit/flb_upstream.h:128:struct mk_list *flb_upstream_get_config_map(struct flb_config *config);
+include/fluent-bit/flb_sqldb.h:49:int64_t flb_sqldb_last_id(struct flb_sqldb *db);
+include/fluent-bit/http_server/flb_hs.h:111:int flb_hs_register_endpoint(struct flb_hs *hs,
+include/fluent-bit/flb_time_utils.h:62:    ret = flb_sched_timer_cb_create(sched, FLB_SCHED_TIMER_CB_ONESHOT,
+include/fluent-bit/flb_lock.h:39:int flb_lock_init(flb_lock_t *lock);
+include/fluent-bit/tls/flb_tls.h:197:struct mk_list *flb_tls_get_config_map(struct flb_config *config);
+include/fluent-bit/flb_plugin_proxy.h:76:void *flb_plugin_proxy_symbol(struct flb_plugin_proxy *proxy,
+include/fluent-bit/flb_scheduler.h:158:int flb_sched_timer_cb_create(struct flb_sched *sched, int type, int ms,
+include/fluent-bit/flb_scheduler.h:172:int flb_sched_timer_cb_destroy(struct flb_sched_timer *timer);

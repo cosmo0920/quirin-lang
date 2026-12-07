@@ -1318,10 +1318,10 @@ fn chained_current_arguments(
         .forwarded
         .iter()
         .any(|arg| arg == "--checkpoint-dir" || arg == "--function-linker");
-    // `--fluent-bit-core` wires user-crate checker plugins (OpenSSL, libcurl,
-    // Onigmo) and core sync/member-fact passes, which rule 110 refuses on the
-    // `--function-linker` route; run the standard per-unit route instead.
-    if !options.no_function_linker && !options.fluent_bit_core && !forwarded_selects_mode {
+    // Unified `.qc` function-linker route for both default and `--fb-core`
+    // runs unless explicitly disabled via `--no-function-linker` or overridden
+    // by a forwarded `--checkpoint-dir` / `--function-linker` argument.
+    if !options.no_function_linker && !forwarded_selects_mode {
         let fragments_dir = output.join("function-fragments");
         current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
     }
@@ -1832,9 +1832,23 @@ mod tests {
                 Path::new(&core_argv[lp_pos + 1]),
                 repo.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS)
             );
+            let fl_pos = core_argv
+                .iter()
+                .position(|arg| arg == "--function-linker")
+                .expect("core gate must pass --function-linker to emit binary .qc fragments");
+            assert_eq!(
+                Path::new(&core_argv[fl_pos + 1]),
+                out.join("function-fragments")
+            );
+            let no_fl_opts = parse(&args(&["--run", flag, "--no-function-linker"]))
+                .unwrap()
+                .1;
+            let no_fl_argv =
+                chained_current_arguments(repo, source, db, monkey, out, reports, &no_fl_opts)
+                    .unwrap();
             assert!(
-                !core_argv.iter().any(|arg| arg == "--function-linker"),
-                "core gate must use standard per-unit route for checker plugins and sync/member prepasses"
+                !no_fl_argv.iter().any(|arg| arg == "--function-linker"),
+                "--no-function-linker must disable --function-linker under {flag}"
             );
         }
 

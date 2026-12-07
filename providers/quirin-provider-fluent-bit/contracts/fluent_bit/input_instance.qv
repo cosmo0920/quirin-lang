@@ -13,6 +13,7 @@
 // limitations under the License.
 
 module contract;
+#include "quirin-provider-fluent-bit:fluent_bit/instance_registry.qv";
 
 // W47-LOOP-OWNER-INSTANCE-FLOW (gateway rule 10p's amendment). The Fluent
 // Bit facts the thread-entry census needed to tie the fixed in_tail pause
@@ -52,6 +53,9 @@ module contract;
 // holding the call publishes them as `must-be-rewritten-before-acceptance`;
 // the other markers are `acceptable-as-written-after-review`. The category
 // changes no verdict: a caller whose only open reason is a hold stays Pending.
+// R131-INSTANCE-CONSTRUCTORS replaced `flb_input_new`'s three held clauses
+// (two of those markers among them) by the custody-trait binding stated at
+// its declaration; `flb_input`'s `data` marker remains.
 
 // The context the test's list is read from (P-FRESH-CONTEXT,
 // P-REGISTERED-DESCRIPTORS). `flb_create` allocates the context
@@ -95,14 +99,49 @@ contract {
 // last one, or NULL. The instance is owned by the config's list and released
 // by `flb_input_exit_all` through the config's exit, so the result points
 // into storage `config` owns (rule 10j's W47-CALLEE-CLOSURE-R2 amendment).
+//
+// Card R131-INSTANCE-CONSTRUCTORS (USER DECISION 2026-12-06, which authorises
+// this change to a landed declaration): the three held clauses (`config` and
+// `data` retained, the result an interior of `config` linked into
+// `config->inputs`) are now stated through the `InstanceRegistry` custody
+// trait (contract specification C04.23, rule 112) of the included
+// `fluent_bit/instance_registry.qv`, whose retention vocabulary is what their
+// reasons asked for. The binding lowers to `config` borrowed (the instance
+// and its processor keep their own owner), `data` borrowed and
+// `resource_retained_by(data, config)`, the result
+// `resource_return_interior(config, nullable)`, and the registration trace;
+// the review holds are removed. Re-read at 1a9b0d532ff37 (`src/flb_input.c:352-717`):
+// for each plugin matching `input` (an exact name first, :380-386, else its
+// alias, :388-402) it allocates an instance (:420), stores
+// `instance->config = config` (:437) and `instance->data = data` (:525),
+// links it into `config->inputs` (:707) and hands `config` and the instance
+// to `flb_processor_create`, stored as `instance->processor` (:710); it
+// returns the last instance (:716) or NULL (:373-375, :398-400, :415-417, and
+// every allocation-failure arm, each freeing only that instance's own
+// members). An instance linked by an earlier iteration stays linked when a
+// later one returns NULL; the retention is recorded at the call on both
+// outcomes (C04.23.4), which covers it. `input` is read, not kept (its parts
+// are copied by `flb_net_host_set`, :589-617); `public_only` is a scalar. The
+// instance is released by `flb_input_exit_all` (:2219) through the config's
+// exit.
+//
+// NOT CLAIMED: that the result is non-NULL; how many instances one call
+// creates; which plugin an instance runs, or its `runs_in_coroutine` and
+// `is_threaded` flags (:530, :654-662: the thread-entry census reads them from
+// the body, rule 10p, not from this declaration); that the instance's
+// processor is non-NULL (`flb_processor_create` is not checked); that the
+// failure arms release every member they allocated; that `flb_input_exit_all`
+// is the only teardown.
+impl fluent_bit::InstanceRegistry for flb_input_new {
+    owner_keeper = processor;
+};
+
 extern fn flb_input_new(config: ptr<mut, u8>, input: ptr<const, u8>, data: ptr<mut, u8>, public_only: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
-    ensures normal resource_review_pending(resource_borrowed(config), "retained, not borrowed: the created instance keeps config (instance->config, src/flb_input.c:408) and is linked into config->inputs (:677); v1 has no retained-pointer mode (rule 10j), so this clause must not be unwrapped as written", rewrite_before_acceptance);
+    quant #via fluent_bit::InstanceRegistry;
     ensures normal resource_borrowed(input);
-    ensures normal resource_review_pending(resource_borrowed(data), "retained, not borrowed: data is stored in the instance (instance->data, src/flb_input.c:496); v1 has no retained-pointer mode (rule 10j), so this clause must not be unwrapped as written", rewrite_before_acceptance);
     ensures normal resource_borrowed(public_only);
-    ensures normal resource_review_pending(resource_return_interior(config, nullable), "creation: one instance per registered input plugin whose name matches input ignoring ASCII case, each appended to config->inputs (src/flb_input.c:677) with p set to that plugin (:490) and runs_in_coroutine set from its FLB_INPUT_CORO flag (:501, :626) and written nowhere else; the last is returned; v1 states neither list membership nor the flag");
 };
 
 // The call that held the fixed test's derivation at the 90978ac6 export.

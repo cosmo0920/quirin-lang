@@ -135,6 +135,93 @@
       ]
     },
     {
+      "function": "flb_aws_client_generator",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "93981cc1be2e1f24534f044cc712c1744109d3e98fb3c79bd41a057c937f9816",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_util.h",
+              "kind": "declaration",
+              "declaration_sha256": "134ba0a07d69ea57b8cc0ee372e9ab2881fd54fe73408c8588a2aa7efc8772ab"
+            },
+            {
+              "path": "src/aws/flb_aws_util.c",
+              "kind": "definition",
+              "declaration_sha256": "134ba0a07d69ea57b8cc0ee372e9ab2881fd54fe73408c8588a2aa7efc8772ab",
+              "body_sha256": "f060ee7d87b48447155a8e4589fa876338c4ce8ce278c947cc2c19268254868d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_aws_compression_compress",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "7b7267081aa76c528fdc120ff2c68f50bbefa34c4bbab3967fe2eca102206c28",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/aws/flb_aws_compress.h",
+              "kind": "declaration",
+              "declaration_sha256": "e4f3ac9f8a5c71c9f83f5f407331d250a9d406c3096b9a6f544d0610f521e5d5"
+            },
+            {
+              "path": "src/aws/flb_aws_compress.c",
+              "kind": "definition",
+              "declaration_sha256": "e4f3ac9f8a5c71c9f83f5f407331d250a9d406c3096b9a6f544d0610f521e5d5",
+              "body_sha256": "d367c0573d63e6700f2bf7ca96589846cee936576df74d93401583a37ecba439"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_aws_compression_get_type",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "5699db6a5bb2ff53d5c7c905307e15e04adecf0099440e5d21ecd4273c2ecd38",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/aws/flb_aws_compress.h",
+              "kind": "declaration",
+              "declaration_sha256": "a65bc3efbb983cf9e5948b1cb19eb833c2763c95ce7f015dd5c5398abb135bfb"
+            },
+            {
+              "path": "src/aws/flb_aws_compress.c",
+              "kind": "definition",
+              "declaration_sha256": "a65bc3efbb983cf9e5948b1cb19eb833c2763c95ce7f015dd5c5398abb135bfb",
+              "body_sha256": "54b637da95460a32578e7fafae6e19694eb610a66423a5ec0e1d40bf6271b5f6"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_aws_credentials_destroy",
       "module": "fluent_bit/mp_pack_aws_sqldb.qv",
       "contract_sha256": "b7810b1412eb8403c00575ef219365de712062c0864e207ebc83061344d57440",
@@ -332,6 +419,35 @@
               "kind": "definition",
               "declaration_sha256": "6ee721694a9f3e7f4a2337b98c655921cf96c3459e61dbe36321b1174f2882d3",
               "body_sha256": "d9d9755bf280c2164aea1859c97bc305518df9c9aef7988eaf4837384e23224a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_aws_xml_error",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "a5215d50811be241b4866299dff47269f03a7ff485bae18b7af529b616e88624",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_util.h",
+              "kind": "declaration",
+              "declaration_sha256": "e6f5efe82dc119e5df966eaab78f99bedbf7abc398f70480d00ffb76026c5cd9"
+            },
+            {
+              "path": "src/aws/flb_aws_util.c",
+              "kind": "definition",
+              "declaration_sha256": "e6f5efe82dc119e5df966eaab78f99bedbf7abc398f70480d00ffb76026c5cd9",
+              "body_sha256": "e1a9dc622dd77ba6db809e771e556e10845fe61f17e670065d3debe6fcee0fef"
             }
           ]
         }
@@ -1394,6 +1510,35 @@
               "kind": "definition",
               "declaration_sha256": "39009e83eb7abdb344ebb2af3390201e81618c286ee9e9270f7ecf5c01b7ca5c",
               "body_sha256": "6f2b22360c09e94067064b0e3792ef530998417acde6d2362a32ba23fbce6314"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_custom_new",
+      "module": "fluent_bit/instance_registry.qv",
+      "contract_sha256": "e43d43b62a04d54737e1c730745d063832c71973fe86b445ea77769139b563a7",
+      "pinned_at": "2026-12-06T17:06:48Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_custom.h",
+              "kind": "declaration",
+              "declaration_sha256": "3137cbab382ad4904086dbc0c2ddc6eaf7f79909aa01cbd94c43c8623d03ee80"
+            },
+            {
+              "path": "src/flb_custom.c",
+              "kind": "definition",
+              "declaration_sha256": "3137cbab382ad4904086dbc0c2ddc6eaf7f79909aa01cbd94c43c8623d03ee80",
+              "body_sha256": "9ac5de1931ab940046dab49b4cfbfe20e0de212adbe1f1f1af1875e1e31ba8f0"
             }
           ]
         }
@@ -4962,8 +5107,8 @@
     {
       "function": "flb_input_new",
       "module": "fluent_bit/input_instance.qv",
-      "contract_sha256": "a83b673aad72b7c83a855038111907b5aaceaa2a5955951f08b4fcbdcd341054",
-      "pinned_at": "2026-12-03T14:27:34Z",
+      "contract_sha256": "44d3673700d9e48db98e06e4de9b1a98d478e7552bf49facd2c08b6ae279e062",
+      "pinned_at": "2026-12-06T17:07:42Z",
       "identities": [
         {
           "reviewed_at": [
@@ -4973,7 +5118,7 @@
             },
             {
               "kind": "git",
-              "revision": "34155955e4962a56d94eb23c03a002880899a0d1"
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
             }
           ],
           "sites": [
@@ -5915,6 +6060,35 @@
               "kind": "definition",
               "declaration_sha256": "33ee9b4b30b66fe1527ecb7daa8dd1680f1eb7e060e2347cf7ddcc5c4bbad1cb",
               "body_sha256": "77cca7650608ee92690643ac9661cf67073190f76ef475243e92c3280629188f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_lock_init",
+      "module": "fluent_bit/sched_proxy_hs.qv",
+      "contract_sha256": "40921db03064d31ab56082ad696a69f4ac8f0e878eef055ff0f80d10c87de09d",
+      "pinned_at": "2026-12-06T16:34:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_lock.h",
+              "kind": "declaration",
+              "declaration_sha256": "f900063aab2d33609092bae30f878b059ae81d8c80554eb08a8abc9df6bff745"
+            },
+            {
+              "path": "src/flb_lock.c",
+              "kind": "definition",
+              "declaration_sha256": "f900063aab2d33609092bae30f878b059ae81d8c80554eb08a8abc9df6bff745",
+              "body_sha256": "5345684d7f033c87d49fed6d560d4630f2202595f8cf2ca0dc1fedb2faa2e90c"
             }
           ]
         }
@@ -7920,6 +8094,35 @@
       ]
     },
     {
+      "function": "flb_msgpack_expand_map",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "9db8c62e12468fa381909f4686f923b13db3b20fdd94e8046a6211a4c8c5d4a4",
+      "pinned_at": "2026-12-06T16:35:28Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "00ad5f4c7fdb4a66b12d0171a9a7e768a5bd5cf9b5feadf91c0e9f5a17d06f3d"
+            },
+            {
+              "path": "src/flb_pack.c",
+              "kind": "definition",
+              "declaration_sha256": "9664772223a5b14dfafcd3b19a586e75b4481667a616396673b0db4946013b02",
+              "body_sha256": "1cb04180e9795eaaecb751335c6b5f813519601036655bd3220e238a4d9b465e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_msgpack_raw_to_json_sds",
       "module": "fluent_bit/ra_decoder_regex.qv",
       "contract_sha256": "4cad2daf7036d4085c68a48044c27e0a87d186ffc2ea9b56309c1d735d2bf241",
@@ -8762,6 +8965,35 @@
               "kind": "definition",
               "declaration_sha256": "30a5a3474de10bdbd7cd5ccdcbbef903f699455f0cac8a115180433ee828a7ae",
               "body_sha256": "f6860c3e981aa0021499e91f5ed2483fa6ae446f24823b2a4108545b7851d8e9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_output_dispatch_create",
+      "module": "fluent_bit/teardown_oauth_pipe_net.qv",
+      "contract_sha256": "f84be912e65b628ea056b2f4dc671421389dbffb8110b5d9457ac3bf1e8ae516",
+      "pinned_at": "2026-12-07T10:57:21Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_output.h",
+              "kind": "declaration",
+              "declaration_sha256": "90c5d8109f8dd75cce28617779c9b2ebfd805e123adb9d5e4ac6ea0596fe442c"
+            },
+            {
+              "path": "src/flb_output.c",
+              "kind": "definition",
+              "declaration_sha256": "90c5d8109f8dd75cce28617779c9b2ebfd805e123adb9d5e4ac6ea0596fe442c",
+              "body_sha256": "97c70eb4692b3758775d9bb8c41b53071a835959f73e8afff4ec3f122f3daa4c"
             }
           ]
         }
@@ -9738,6 +9970,93 @@
       ]
     },
     {
+      "function": "flb_pack_json",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "49eb288c1066a0fc09c4bcd2073b9e117fe47109c00b77b7f3de70d4fe0b20ed",
+      "pinned_at": "2026-12-06T16:35:28Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "dbc5102fdb28369968b5145878f936c5a51bfe4f4f5980b464de491da7d225f7"
+            },
+            {
+              "path": "src/flb_pack.c",
+              "kind": "definition",
+              "declaration_sha256": "dbc5102fdb28369968b5145878f936c5a51bfe4f4f5980b464de491da7d225f7",
+              "body_sha256": "22b1e350366b0e939d7dec49ccb153ee567331bb19e10e77be6dc4c595ab370d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_pack_json_recs",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "4bf740a65b1a3c506b18a18ab721c6939b513c33b4d6206f8c13007d794469e0",
+      "pinned_at": "2026-12-06T16:35:28Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "39504c481cf8642c432097cf536825623c950d7e7a34355d6f88d6baa4078264"
+            },
+            {
+              "path": "src/flb_pack.c",
+              "kind": "definition",
+              "declaration_sha256": "39504c481cf8642c432097cf536825623c950d7e7a34355d6f88d6baa4078264",
+              "body_sha256": "9687f7717642268ff191c71585c518f444c42b58c680bfd28d6193772f610526"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_pack_json_state",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "31c26ab609060b0df49530b1efe014a3d3db4dfcef561d1ff5323ce766eee1fe",
+      "pinned_at": "2026-12-06T16:35:28Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "eadeb3b5ca5038905fbd8e60dc2dcd22df34a32c93951f77b2b76f7850f3c6f5"
+            },
+            {
+              "path": "src/flb_pack.c",
+              "kind": "definition",
+              "declaration_sha256": "eadeb3b5ca5038905fbd8e60dc2dcd22df34a32c93951f77b2b76f7850f3c6f5",
+              "body_sha256": "723874bc78326ff89d1002670f72aad53ef041b937b14d6f3020ad399dd5d130"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_pack_msgpack_to_json_format",
       "module": "fluent_bit/mp_chunk_record_pack.qv",
       "contract_sha256": "8979f252fc2b0b71cce791668f92dee3e2bf71b560c980a4ed1994c4b3aec7c9",
@@ -10090,6 +10409,35 @@
       ]
     },
     {
+      "function": "flb_plugin_proxy_symbol",
+      "module": "fluent_bit/sched_proxy_hs.qv",
+      "contract_sha256": "de801089adbbb47862f50185e799e35cb04bdd05437677696f233a76936bab38",
+      "pinned_at": "2026-12-06T16:34:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_plugin_proxy.h",
+              "kind": "declaration",
+              "declaration_sha256": "2852d010448511571c2da8021f6d6b39618b432bce8900e7b1b19268e9eb4392"
+            },
+            {
+              "path": "src/flb_plugin_proxy.c",
+              "kind": "definition",
+              "declaration_sha256": "2852d010448511571c2da8021f6d6b39618b432bce8900e7b1b19268e9eb4392",
+              "body_sha256": "d86d983c5d7dc292788b1f45e9d58f1792cadb225c089fa41292bd67f7379533"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_processor_instance_get_property",
       "module": "fluent_bit/plugin_instance_throttle.qv",
       "contract_sha256": "fbb949edcabb6bac5a80d21e485ee8f29dba354e05f0273e197be87f591cf54e",
@@ -10262,6 +10610,35 @@
               "kind": "definition",
               "declaration_sha256": "06eb8b9ae7801d6f08255048d10ffdcef3e148aa27e4b6403e67d9261dba784f",
               "body_sha256": "d3be4f63e1b52bb3565cae9c09c33f7feeec7ece940034ce79f4cab0248b96be"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_read_file",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "7310e4e0021035fb420fe4e8b422bf29cff0954056bee81beda0c64d7c96d486",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_util.h",
+              "kind": "declaration",
+              "declaration_sha256": "94c8f97e907079d2eb9369a61943bf6c734b1446586394c736898741670a4e8a"
+            },
+            {
+              "path": "src/aws/flb_aws_util.c",
+              "kind": "definition",
+              "declaration_sha256": "94c8f97e907079d2eb9369a61943bf6c734b1446586394c736898741670a4e8a",
+              "body_sha256": "1ab014545ec464dce67ad9d1cce5a22e9bf09a378aa986216db6cb4ce8990d5d"
             }
           ]
         }
@@ -10946,6 +11323,35 @@
               "kind": "definition",
               "declaration_sha256": "0dee9cf5abb098e7d2141f9ca5e373455ba5728cf19c6eab019200b176c2f327",
               "body_sha256": "0fc1f3d2d7b24410533dc4247bd35e97b0499d78fffc66a62102fb2fd9b4e15d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_sched_timer_cb_destroy",
+      "module": "fluent_bit/sched_proxy_hs.qv",
+      "contract_sha256": "819732016b52157484f0abe0ff1a26ff45c707062029250382dffcd337258337",
+      "pinned_at": "2026-12-06T16:34:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_scheduler.h",
+              "kind": "declaration",
+              "declaration_sha256": "a32b59f2f27515606ad9e4726ab716a14d29515aa85afc02cc57c8eee1c36d0f"
+            },
+            {
+              "path": "src/flb_scheduler.c",
+              "kind": "definition",
+              "declaration_sha256": "a32b59f2f27515606ad9e4726ab716a14d29515aa85afc02cc57c8eee1c36d0f",
+              "body_sha256": "9fee034e58f2175123472c94b25326bd11723e687a17773668b1f61e26e74bc7"
             }
           ]
         }
@@ -12052,6 +12458,35 @@
       ]
     },
     {
+      "function": "flb_sqldb_last_id",
+      "module": "fluent_bit/sched_proxy_hs.qv",
+      "contract_sha256": "f0982db94e1ae84e6e8be71e06341e5787905ba9d577e45dd088aa18d85217c1",
+      "pinned_at": "2026-12-06T16:34:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_sqldb.h",
+              "kind": "declaration",
+              "declaration_sha256": "76505d556c981d2163149fe90546d57ab32d7291c4da48d03eb6efe981f430d0"
+            },
+            {
+              "path": "src/flb_sqldb.c",
+              "kind": "definition",
+              "declaration_sha256": "76505d556c981d2163149fe90546d57ab32d7291c4da48d03eb6efe981f430d0",
+              "body_sha256": "ca3fb50e4b7732bfd08c940facfe50b133368b6272b11fd10f64020096975844"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_sqldb_lock",
       "module": "fluent_bit/io_hash_metrics_fstore.qv",
       "contract_sha256": "becc6838225ec05a812e4d1e910e41f1afc26f1a011ef082d6bed3ca2f57d0a9",
@@ -12740,6 +13175,93 @@
       ]
     },
     {
+      "function": "flb_task_route_cancel_deferred",
+      "module": "fluent_bit/task_users.qv",
+      "contract_sha256": "92f9cb9a9bcfa4d19bd488da80ed8df3a4adc6a0dc255b7a6dfdbd456a0c4422",
+      "pinned_at": "2026-12-07T08:16:37Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_task.h",
+              "kind": "declaration",
+              "declaration_sha256": "80fde00c3c4c50bee12be8d7bed8f10f04910f2192fe38577e2c022cc7de5fa6"
+            },
+            {
+              "path": "src/flb_task.c",
+              "kind": "definition",
+              "declaration_sha256": "80fde00c3c4c50bee12be8d7bed8f10f04910f2192fe38577e2c022cc7de5fa6",
+              "body_sha256": "81b101a018c98c8e5edb99f1419bcfcd22e372133eb639966cb266b9f98fc818"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_task_route_complete",
+      "module": "fluent_bit/task_users.qv",
+      "contract_sha256": "86c7cf1b69127947c02e774129cb5dbee41c2843ddb9b563ca6326e7f942e82c",
+      "pinned_at": "2026-12-07T08:16:37Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_task.h",
+              "kind": "declaration",
+              "declaration_sha256": "44956601eaa847981987cc3f813de0038a3050618c55833ccfad0e019f1d72a1"
+            },
+            {
+              "path": "src/flb_task.c",
+              "kind": "definition",
+              "declaration_sha256": "44956601eaa847981987cc3f813de0038a3050618c55833ccfad0e019f1d72a1",
+              "body_sha256": "0e132e4ba455aa5d346f173d51b725a115ff5359699d7c9051e88f636e598e23"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_task_route_defer",
+      "module": "fluent_bit/task_users.qv",
+      "contract_sha256": "886bd69804650055488e46be01f95180db28ff41e2b08558edd4782dcb5e4278",
+      "pinned_at": "2026-12-07T08:16:37Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_task.h",
+              "kind": "declaration",
+              "declaration_sha256": "ce1abb2e980642087ccf90e9c568179b75b4053c4ae08d245b6ea0ddd8f1f568"
+            },
+            {
+              "path": "src/flb_task.c",
+              "kind": "definition",
+              "declaration_sha256": "ce1abb2e980642087ccf90e9c568179b75b4053c4ae08d245b6ea0ddd8f1f568",
+              "body_sha256": "a41e922256dcfedbb0bd233ad2070946de65de3fd7734f2f286984db9da9b15b"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_task_route_get",
       "module": "fluent_bit/ingest_filter_task_sqldb.qv",
       "contract_sha256": "362747c92425106d38de8bf9571a345a35997652f713f5267a9631f4ee24285c",
@@ -12763,6 +13285,64 @@
               "kind": "definition",
               "declaration_sha256": "949920b791e5cb3f935481d5d84c9c7a865711d7f4dffef367565d77bf755db4",
               "body_sha256": "311ef56abad688a0751420fdf5c1f6c8ac4931166904273255dce41f81edd2b5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_task_route_queue",
+      "module": "fluent_bit/task_users.qv",
+      "contract_sha256": "b64e1d04e3fcdea5b1a55625de403f7c6ae448b8337cfb052113eba4ae30dfd1",
+      "pinned_at": "2026-12-07T08:16:37Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_task.h",
+              "kind": "declaration",
+              "declaration_sha256": "2a4d2bd8e5eae38dc704970ba52e098ef214eb3277a510bd35e3592bf7678a9c"
+            },
+            {
+              "path": "src/flb_task.c",
+              "kind": "definition",
+              "declaration_sha256": "2a4d2bd8e5eae38dc704970ba52e098ef214eb3277a510bd35e3592bf7678a9c",
+              "body_sha256": "4a0696029002093546c8878769ba94d1b9e7e8d73ff58f5204fde761241a3471"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_task_route_resume",
+      "module": "fluent_bit/task_users.qv",
+      "contract_sha256": "0176c004b567ce79a457a557f8d023f3ddc86df0c82ea1b1e4b545e3f70ad367",
+      "pinned_at": "2026-12-07T08:16:37Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_task.h",
+              "kind": "declaration",
+              "declaration_sha256": "dc46f81939f8be2617610d219c8f40b20d2a755b631016a461521a14cce6e5e2"
+            },
+            {
+              "path": "src/flb_task.c",
+              "kind": "definition",
+              "declaration_sha256": "dc46f81939f8be2617610d219c8f40b20d2a755b631016a461521a14cce6e5e2",
+              "body_sha256": "90c96517535d0d8fab492880f09e897403e8dda8bb3815197c0edf55601e8d6f"
             }
           ]
         }
@@ -13294,6 +13874,35 @@
               "kind": "definition",
               "declaration_sha256": "6304ef3690ae89cea87fa39607e8766a9eb82055e5f33e6b0c85cc6a387b36fd",
               "body_sha256": "9cc1c309eaac552ba0d27f7806d5fb510d4f689b9e050fdf704ff0b157d31f9f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_tls_get_config_map",
+      "module": "fluent_bit/tls/sched_proxy_hs.qv",
+      "contract_sha256": "fc650d6600af7f0bd5336385364243f139e16d9367b7d8ec51a196e0a6154d98",
+      "pinned_at": "2026-12-06T16:34:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/tls/flb_tls.h",
+              "kind": "declaration",
+              "declaration_sha256": "3c8a0d7a97bb22d7e5137801f0f57e7f0490f647b0bfb2c67a6c0a5ac5604b49"
+            },
+            {
+              "path": "src/tls/flb_tls.c",
+              "kind": "definition",
+              "declaration_sha256": "3c8a0d7a97bb22d7e5137801f0f57e7f0490f647b0bfb2c67a6c0a5ac5604b49",
+              "body_sha256": "ff53e80b373211e72ac91d671646f70403d471fce7cd3471089b0117429850cb"
             }
           ]
         }
@@ -13867,6 +14476,93 @@
       ]
     },
     {
+      "function": "flb_utils_error",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "d2305bb700e3a3b375978680b3ec6a10eee1ac3104049992f4e70f12ccd6eb0a",
+      "pinned_at": "2026-12-06T16:35:28Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "63b2615340faec430460fe15d2594fced4a7f846aafa5793076ebffb6e5d12f9"
+            },
+            {
+              "path": "src/flb_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "63b2615340faec430460fe15d2594fced4a7f846aafa5793076ebffb6e5d12f9",
+              "body_sha256": "4d31c27cae92dc571b372f4ac42bad2d26e4b69f3b0c379f50092a5d59cd5541"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_utils_read_file",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "4a146eda022b3708ff127748d02d1b281a09b8b0f782aed61104dd2b8bed0292",
+      "pinned_at": "2026-12-06T16:52:48Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "66910c10a4d7eafa810b84229cf2dcf7b0f26f97"
+            },
+            {
+              "kind": "git",
+              "revision": "6d12f29c43b6b84fde91f1f124f53a67cf5be08e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "8c860ed6be89ea3ef7df7be400b95a77896a1ab6e108ee504f48214dd8d7124f"
+            },
+            {
+              "path": "src/flb_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "8c860ed6be89ea3ef7df7be400b95a77896a1ab6e108ee504f48214dd8d7124f",
+              "body_sha256": "5851a0a513959107d0445e7492722b0194cd383bd079700f6755405470443227"
+            }
+          ]
+        },
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "8c860ed6be89ea3ef7df7be400b95a77896a1ab6e108ee504f48214dd8d7124f"
+            },
+            {
+              "path": "src/flb_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "8c860ed6be89ea3ef7df7be400b95a77896a1ab6e108ee504f48214dd8d7124f",
+              "body_sha256": "7ca842278b77ddad15c7c64802b8c65fc0dfd9677d8e4c715ee012a607d8a314"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_utils_size_to_bytes",
       "module": "fluent_bit/scalar_helpers.qv",
       "contract_sha256": "d53d35c0735da3864dd714c59bc2af3e206e52098f52ee84f900518d625b6720",
@@ -14020,6 +14716,35 @@
       ]
     },
     {
+      "function": "flb_utils_url_split",
+      "module": "fluent_bit/pack_json_utils.qv",
+      "contract_sha256": "9f623268a8eabeb8069294efb4fc8b8c8882d47e2de4252c3272111f63213f50",
+      "pinned_at": "2026-12-06T16:35:28Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "a884d0e77795419cc6c1d292b3ec848cb671bac4164b107a1b827a2363346737"
+            },
+            {
+              "path": "src/flb_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "a884d0e77795419cc6c1d292b3ec848cb671bac4164b107a1b827a2363346737",
+              "body_sha256": "ccf08ca037b9e409eaa0fd2951242d3583f84c305475fc86114ee7b768ad6502"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_utils_uuid_v4_gen",
       "module": "fluent_bit/crypto_hmac_utils.qv",
       "contract_sha256": "d47b1ca49f912f66e43030d374b0e1050f8e68eda786cc27158745cae591f17b",
@@ -14163,6 +14888,35 @@
       ]
     },
     {
+      "function": "is_error_reporting_enabled",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "a95e2aa23446771e19f85dffb9a68747cd0c3766b682353df6b6ba4049c00000",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/aws/flb_aws_error_reporter.h",
+              "kind": "declaration",
+              "declaration_sha256": "58fbe7626406ae1cd8e56885c2a49de7c868221ed46fc871fcd6d83950f16fdf"
+            },
+            {
+              "path": "src/aws/flb_aws_error_reporter.c",
+              "kind": "definition",
+              "declaration_sha256": "58fbe7626406ae1cd8e56885c2a49de7c868221ed46fc871fcd6d83950f16fdf",
+              "body_sha256": "318d31f5b775b43844dc9950e46607c62555ed96f29a72c18650d49ed384f13b"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "map_free_task_id",
       "module": "fluent_bit/retry_lifecycle.qv",
       "contract_sha256": "9f40b3c9eca03a3da39face790928ef7d7f3ede4af055991edfc83036bc0902f",
@@ -14185,6 +14939,35 @@
               "kind": "definition",
               "declaration_sha256": "4643217ddca3dd7ac672750eab57c35ccade5d61a6f13e3df6cd0ce9cb3aec65",
               "body_sha256": "2cd2c0294ef64ceac36c4ae3b03ad85936901417e3a77ed74bb5ad22c7c4679c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "removeProtocol",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "aea8c83a02599f907effccbecdddcfafb5239c59e26cfe7c8cb4cc2e5fb1b21e",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_util.h",
+              "kind": "declaration",
+              "declaration_sha256": "285562c1cc869916017f1264fbe852b28eb76f39d192e744a84cdef233faca9a"
+            },
+            {
+              "path": "src/aws/flb_aws_util.c",
+              "kind": "definition",
+              "declaration_sha256": "285562c1cc869916017f1264fbe852b28eb76f39d192e744a84cdef233faca9a",
+              "body_sha256": "02d20f32180cc874b01c7dfb316e63dda21094ef8c1b2da023d0dee1e1924be8"
             }
           ]
         }
@@ -14614,6 +15397,64 @@
               "kind": "definition",
               "declaration_sha256": "caf4c4cce5844eecf580737c35e37fe309e8f1351cf1c4db7b2debecbb76e79d",
               "body_sha256": "20e71c00b9e851b51487acb135b4ef4e57ba6a965874b9c0ef4e0634c3efa6be"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "try_lock_provider",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "98a14fbdfa5a0bf5e05c7b5af44e89e38b6463fc7459caa213c93a2d1ee5a6e6",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_credentials.h",
+              "kind": "declaration",
+              "declaration_sha256": "b822df15b71ccd3db66800b346288b69deb4ca2cce44724474b4a42f608a7790"
+            },
+            {
+              "path": "src/aws/flb_aws_credentials.c",
+              "kind": "definition",
+              "declaration_sha256": "b822df15b71ccd3db66800b346288b69deb4ca2cce44724474b4a42f608a7790",
+              "body_sha256": "391e332f819733f73c27f91cbfa1c346d85e51c2d2770902ef48f338b93f4f24"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "unlock_provider",
+      "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
+      "contract_sha256": "a6856dd357216aae159f67974919d644164e3c997f2a306a29e0237b82d7759e",
+      "pinned_at": "2026-12-06T16:35:31Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_aws_credentials.h",
+              "kind": "declaration",
+              "declaration_sha256": "6d5e9efc173cd711846f89e43a42798f73276e7f09db140e00015d2ab5f402ba"
+            },
+            {
+              "path": "src/aws/flb_aws_credentials.c",
+              "kind": "definition",
+              "declaration_sha256": "6d5e9efc173cd711846f89e43a42798f73276e7f09db140e00015d2ab5f402ba",
+              "body_sha256": "80627f18555430e02d4350ee46bc0e8031c52bc8759e3f2ab0bb305b9f00e7b4"
             }
           ]
         }

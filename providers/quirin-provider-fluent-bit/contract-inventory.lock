@@ -118,6 +118,115 @@
       "premises": {},
       "sha256": "57297815b7c97275c028ef4330c5e118a926c1306dd02f608c1c97b23fdab064"
     },
+    "fluent_bit/aws/aws_generator_locks_compress.qv": {
+      "clause_count": 35,
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "flb_aws_client_generator",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "try_lock_provider",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "unlock_provider",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "removeProtocol",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "is_error_reporting_enabled",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_aws_compression_get_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_aws_compression_compress",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_read_file",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_aws_xml_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a798b6734e8ad2a7776379f610d9ec8dadca330e0b89700f9e042181f8133bae"
+    },
     "fluent_bit/busy_state.qv": {
       "clause_count": 7,
       "declaration_count": 1,
@@ -2473,7 +2582,7 @@
       "sha256": "61c6cadf7a677504056768da400c500df69e0452d0a2a684868e6a5f4dbb7d9f"
     },
     "fluent_bit/input_instance.qv": {
-      "clause_count": 22,
+      "clause_count": 27,
       "declaration_count": 5,
       "declarations": [
         {
@@ -2489,10 +2598,10 @@
           "resource_table": "pending_review"
         },
         {
-          "clauses": 6,
+          "clauses": 11,
           "name": "flb_input_new",
           "resource_mode": null,
-          "resource_table": "pending_review"
+          "resource_table": "retaining"
         },
         {
           "clauses": 4,
@@ -2511,11 +2620,11 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "78350de70adc6a29be6eab582bcb1edbfc3834d3703c936df80c4deba701f627"
+      "sha256": "75406d6c8379c55c4ecb3694187939aadd5b5fa90f826b38c2960c8a3c46ea34"
     },
     "fluent_bit/instance_registry.qv": {
-      "clause_count": 22,
-      "declaration_count": 2,
+      "clause_count": 31,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 12,
@@ -2528,13 +2637,19 @@
           "name": "flb_filter_new",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_custom_new",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5ad7fe09b5b190a204c749c1e3d8e43fef01aceba9aa66ac8a37e120493f150e"
+      "sha256": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
     },
     "fluent_bit/io_hash_metrics_fstore.qv": {
       "clause_count": 33,
@@ -4418,6 +4533,64 @@
       "premises": {},
       "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
     },
+    "fluent_bit/pack_json_utils.qv": {
+      "clause_count": 56,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 9,
+          "name": "flb_pack_json",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 10,
+          "name": "flb_pack_json_recs",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_pack_json_state",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_msgpack_expand_map",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_utils_read_file",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 11,
+          "name": "flb_utils_url_split",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_utils_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "aa1bdb0fc5cae369a44df5a7db74d291cf4792ced0617cac9cca30aff9429966"
+    },
     "fluent_bit/parser_lua_sp_blob.qv": {
       "clause_count": 30,
       "declaration_count": 7,
@@ -5636,6 +5809,74 @@
       "premises": {},
       "sha256": "7ac3122c070711d03de36d620dd3ee88be2802fcea70a7e2ba8817c45829670e"
     },
+    "fluent_bit/sched_proxy_hs.qv": {
+      "clause_count": 14,
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "flb_sched_timer_cb_destroy",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "effect": "unpublished"
+              }
+            },
+            "link_members": {
+              "0": "_head"
+            },
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_plugin_proxy_symbol",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_lock_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_sqldb_last_id",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f1e9af9e8f3ab60a77dae1e3fef0f47f79a9784e9724071d482df5f7631b168e"
+    },
     "fluent_bit/sds_lifetime.qv": {
       "clause_count": 74,
       "declaration_count": 17,
@@ -6168,8 +6409,8 @@
       "sha256": "68fd67c4f09fe5b10344e0c1255693c72cbecd3dda27b383dba2c27abf7ce8a1"
     },
     "fluent_bit/task_users.qv": {
-      "clause_count": 21,
-      "declaration_count": 4,
+      "clause_count": 50,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 4,
@@ -6251,13 +6492,111 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_task_route_defer",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_task_route_resume",
+          "resource_mode": {
+            "counted_users": {
+              "exits": [
+                {
+                  "delta": 0,
+                  "parameter": 0,
+                  "returned": -1
+                },
+                {
+                  "delta": 1,
+                  "parameter": 0,
+                  "returned": 0
+                }
+              ]
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_task_route_cancel_deferred",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_task_route_queue",
+          "resource_mode": {
+            "counted_users": {
+              "exits": [
+                {
+                  "delta": 0,
+                  "parameter": 0,
+                  "returned": -1
+                },
+                {
+                  "delta": 1,
+                  "parameter": 0,
+                  "returned": 0
+                }
+              ]
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_task_route_complete",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "bfe88a73a94c1371007da844dc0898dec947237b6960799bc5171355521672b8"
+      "sha256": "d81db996c42989f29414ceacce6f64b4ae87940b3bb2c1ffdb9debb0fadc6266"
     },
     "fluent_bit/teardown_destroy.qv": {
       "clause_count": 174,
@@ -6402,8 +6741,8 @@
       "sha256": "2e8f644446ea81881d177969ad457378963dd39f4c5b3ea11f11987028debe2e"
     },
     "fluent_bit/teardown_oauth_pipe_net.qv": {
-      "clause_count": 38,
-      "declaration_count": 9,
+      "clause_count": 44,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 3,
@@ -6417,6 +6756,26 @@
               }
             ],
             "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_output_dispatch_create",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
           },
           "resource_table": "functions"
         },
@@ -6539,7 +6898,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e7471ea089c98f0cc5a2073a80dd56f4af1d50d1e6c49df67a32cee4d5dbb885"
+      "sha256": "2a565973d6cc468592391352731ac16225279596f89ae0ff070fc960ecb08d25"
     },
     "fluent_bit/time.qv": {
       "clause_count": 5,
@@ -6571,6 +6930,32 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "28b6847345ef0120a834f4e6da7e8d45faa5c8d57a100c5fa92aa1d3039b6728"
+    },
+    "fluent_bit/tls/sched_proxy_hs.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_tls_get_config_map",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "a76c2f4f6a15c975e52a5c594e6d7942c9cd6917a69ac48b1c0e4abbeedf681a"
     }
   },
   "outer_view": [
@@ -6579,6 +6964,7 @@
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
     "fluent_bit/aws/aws_client_sigv4.qv",
+    "fluent_bit/aws/aws_generator_locks_compress.qv",
     "fluent_bit/cf_env_kv_parser.qv",
     "fluent_bit/cf_ra_cond_ext.qv",
     "fluent_bit/config_format/cf_ra_cond_ext.qv",
@@ -6628,6 +7014,7 @@
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
     "fluent_bit/overlap_projections.qv",
+    "fluent_bit/pack_json_utils.qv",
     "fluent_bit/parser_lua_sp_blob.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
     "fluent_bit/plugin_instance_throttle.qv",
@@ -6639,6 +7026,7 @@
     "fluent_bit/retry_lifecycle.qv",
     "fluent_bit/routes_mask.qv",
     "fluent_bit/scalar_helpers.qv",
+    "fluent_bit/sched_proxy_hs.qv",
     "fluent_bit/sds_lifetime.qv",
     "fluent_bit/storage_backlog.qv",
     "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
@@ -6647,7 +7035,8 @@
     "fluent_bit/task_users.qv",
     "fluent_bit/teardown_destroy.qv",
     "fluent_bit/teardown_oauth_pipe_net.qv",
-    "fluent_bit/time.qv"
+    "fluent_bit/time.qv",
+    "fluent_bit/tls/sched_proxy_hs.qv"
   ],
   "schema_version": 2
 }

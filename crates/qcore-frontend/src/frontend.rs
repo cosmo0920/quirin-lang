@@ -235,6 +235,16 @@ pub enum SourceContractClauseKind {
     /// `qcore_contract::contract_views` and `quirin-audit views`; adds no
     /// runtime obligation).
     QuantViewOf,
+    /// Card R131-CONST-REFINES-MUT (contract specification §C04.23.6):
+    /// `quant #via NAME;` with `NAME` a relation trait of the closed
+    /// refinement prelude
+    /// (`crate::contract_trait::PRELUDE_RELATION_TRAITS`). It enables that
+    /// relation for this declaration; the expression is the trait name. Only
+    /// the contract-view checker reads it (`qcore_contract::contract_views`,
+    /// the lifecycle-profiles relation); it adds no obligation, and every
+    /// other consumer skips it. A `#via` of any other trait stays a custody
+    /// trait form, refused here as before.
+    QuantViaRelation,
 }
 
 /// Where a contract clause list is read (card
@@ -1488,6 +1498,43 @@ impl<'a> SourceParser<'a> {
                 }
                 clauses.push(self.view_of_clause(clause_start, close)?);
                 cursor = self.semicolon_before(cursor + 3, close)? + 1;
+                continue;
+            }
+            // Card R131-CONST-REFINES-MUT: a prelude relation's enabling.
+            if block == LinkageBlock::Contract
+                && self.word(cursor, "quant")
+                && self.symbol(cursor + 1, Symbol::Hash)
+                && self.word(cursor + 2, "via")
+                && self.symbol(cursor + 4, Symbol::Semicolon)
+                && matches!(
+                    self.tokens.get(cursor + 3).map(|t| &t.kind),
+                    Some(TokenKind::Word(name)) if crate::contract_trait::is_prelude_relation(name)
+                )
+            {
+                let expression_span = self.range_span(cursor + 3, cursor + 4);
+                let name = self.source[expression_span.start..expression_span.end].to_owned();
+                if clauses
+                    .iter()
+                    .any(|clause: &Located<SourceContractClause>| {
+                        clause.value.kind == SourceContractClauseKind::QuantViaRelation
+                            && clause.value.expression_source == name
+                    })
+                {
+                    return Err(self.error(
+                        cursor + 3,
+                        "relation-via-once: a declaration enables a prelude relation trait with \
+                         `quant #via NAME;` at most once",
+                    ));
+                }
+                clauses.push(Located {
+                    span: self.range_span(clause_start, cursor + 5),
+                    value: SourceContractClause {
+                        kind: SourceContractClauseKind::QuantViaRelation,
+                        expression_span,
+                        expression_source: name,
+                    },
+                });
+                cursor += 5;
                 continue;
             }
             if block == LinkageBlock::Link {

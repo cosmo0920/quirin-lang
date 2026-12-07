@@ -1598,3 +1598,187 @@ fn a_built_in_type_target_is_read_and_refused() {
     );
     assert_code(load_trait_module(module), "QT013");
 }
+
+// ---------------------------------------------------------------------------
+// Card R131-CONST-REFINES-MUT: built-in type targets and the closed
+// refinement prelude (contract specification C04.23.6, gateway rule 113)
+// ---------------------------------------------------------------------------
+
+const LOCKED: &str = "extern fn locked(ch: ptr<mut, u8>) -> i32\ncontract {\n    requires \
+                      resource_contract_v1;\n    ensures normal resource_borrowed(ch);\n    \
+                      ensures normal resource_return_none();\n};\n";
+
+fn elaborate_app(text: &str) -> Result<String, String> {
+    qcore_contract::contract_inclusion::elaborate_contract_module(
+        &trait_load_path(&[("traitapp/module.qv", text.to_owned())]),
+        TRAITAPP,
+        "traitapp/module.qv",
+    )
+    .map(|elaborated| elaborated.text)
+    .map_err(|error| error.to_string())
+}
+
+#[test]
+fn module_use_enables_the_relation_in_every_declaration() {
+    let second = LOCKED.replace("locked", "locked_too");
+    let module = format!("module contract;\nquant #use RefinesView;\n{LOCKED}{second}");
+    let text = elaborate_app(&module).unwrap();
+    assert_eq!(text.matches("quant #via RefinesView;").count(), 2, "{text}");
+    assert!(!text.contains("#use"));
+    // The elaborated module loads, and the enabling adds no custody.
+    let enabled = load_trait_module(module).unwrap();
+    let plain = load_resource_contract_sources(&BTreeMap::from([(
+        "traitapp/module.qv".to_owned(),
+        format!("module contract;\n{LOCKED}{second}"),
+    )]))
+    .unwrap();
+    assert_eq!(enabled.functions(), plain.functions());
+    // A per-declaration `#via` beside the module's `#use` enables once
+    // (enabling is monotone and idempotent).
+    let both = format!(
+        "module contract;\nquant #use RefinesView;\n{}",
+        LOCKED.replace("contract {\n", "contract {\n    quant #via RefinesView;\n")
+    );
+    let text = elaborate_app(&both).unwrap();
+    assert_eq!(text.matches("quant #via RefinesView;").count(), 1, "{text}");
+}
+
+#[test]
+fn a_declaration_via_needs_no_load_path() {
+    // The per-declaration enabling is a plain contract clause.
+    let module = format!(
+        "module contract;\n{}",
+        LOCKED.replace("contract {\n", "contract {\n    quant #via RefinesView;\n")
+    );
+    assert!(!qcore_contract::contract_inclusion::uses_contract_inclusion(&module));
+    load_resource_contract_sources(&BTreeMap::from([("traitapp/module.qv".to_owned(), module)]))
+        .unwrap();
+}
+
+#[test]
+fn malformed_enabling_is_refused() {
+    // An unknown relation trait.
+    let unknown = format!("module contract;\nquant #use RefinesNothing;\n{LOCKED}");
+    assert!(elaborate_app(&unknown).unwrap_err().contains("QT003"));
+    // Stated twice.
+    let twice =
+        format!("module contract;\nquant #use RefinesView;\nquant #use RefinesView;\n{LOCKED}");
+    assert!(elaborate_app(&twice).unwrap_err().contains("QT001"));
+    // Inside a declaration.
+    let inside = format!(
+        "module contract;\n{}",
+        LOCKED.replace("contract {\n", "contract {\n    quant #use RefinesView;\n")
+    );
+    assert!(elaborate_app(&inside).unwrap_err().contains("QT001"));
+}
+
+#[test]
+fn relation_traits_and_type_impls_stay_in_the_prelude() {
+    // A type impl outside the prelude refuses, even for the prelude trait.
+    let type_impl =
+        format!("module contract;\nimpl RefinesView for type ptr<mut, u8> {{ }};\n{LOCKED}");
+    assert!(elaborate_app(&type_impl).unwrap_err().contains("QT017"));
+    let generic = format!(
+        "module contract;\nimpl<'a, T, U> RefinesView<ptr<const, U>> for type borrow<'a, mut, \
+         T> {{ quant #role parameter; quant #witness const_borrow_refines_mut_ptr; }};\n{LOCKED}"
+    );
+    assert!(elaborate_app(&generic).unwrap_err().contains("QT017"));
+    // A function impl of the relation trait: its items are sealed.
+    let function_impl = format!("module contract;\nimpl RefinesView for locked {{ }};\n{LOCKED}");
+    assert!(elaborate_app(&function_impl).unwrap_err().contains("QT017"));
+    // A module trait reusing the prelude's name or capability.
+    let shadow = format!(
+        "module contract;\ntrait RefinesView<V>: refinement {{ refines: relation; }};\n{LOCKED}"
+    );
+    assert!(elaborate_app(&shadow).unwrap_err().contains("QT002"));
+}
+
+mod prelude {
+    use qcore_contract::contract_trait::TraitCode;
+    use qcore_contract::view_refinement::{PRELUDE_SOURCE, Role, WITNESSES, check_prelude};
+
+    fn code(source: &str) -> TraitCode {
+        check_prelude(source).unwrap_err().0
+    }
+
+    #[test]
+    fn an_impl_without_a_witness_is_refused() {
+        let source =
+            PRELUDE_SOURCE.replace("    quant #witness const_borrow_refines_mut_ptr;\n", "");
+        assert_ne!(source, PRELUDE_SOURCE);
+        assert_eq!(code(&source), TraitCode::Qt018);
+        let unproved = PRELUDE_SOURCE.replace(
+            "#witness const_borrow_refines_mut_ptr",
+            "#witness some_other_theorem",
+        );
+        assert_eq!(code(&unproved), TraitCode::Qt018);
+    }
+
+    #[test]
+    fn overwritable_on_a_relation_item_is_refused() {
+        let source = PRELUDE_SOURCE.replace(
+            "    refines: relation;",
+            "    quant #overwritable;\n    refines: relation;",
+        );
+        assert_ne!(source, PRELUDE_SOURCE);
+        assert_eq!(code(&source), TraitCode::Qt017);
+        // A relation item is never written by an impl either.
+        let written = PRELUDE_SOURCE.replace(
+            "    quant #role parameter;\n",
+            "    quant #role parameter;\n    refines = yes;\n",
+        );
+        assert_eq!(code(&written), TraitCode::Qt017);
+    }
+
+    #[test]
+    fn a_duplicate_impl_is_refused_and_two_derivations_are_admitted() {
+        let start = PRELUDE_SOURCE.find("impl<").unwrap();
+        let implementation = &PRELUDE_SOURCE[start..];
+        // The same impl twice is a malformed prelude.
+        let duplicate = format!("{PRELUDE_SOURCE}{implementation}");
+        assert_eq!(code(&duplicate), TraitCode::Qt005);
+        // A distinct, overlapping impl is a second derivation of the same
+        // proposition: admitted, not ambiguous (C04.23.6 point 4).
+        let concrete = implementation
+            .replace("impl<'a, T, U>", "impl<'a, U>")
+            .replace("borrow<'a, const, T>", "borrow<'a, const, Chunk>");
+        let prelude = check_prelude(&format!("{PRELUDE_SOURCE}{concrete}")).unwrap();
+        let derivations = prelude.derivations(
+            "RefinesView",
+            Role::Parameter,
+            "borrow<'call,const,Chunk>",
+            "ptr<mut,u8>",
+        );
+        assert_eq!(derivations.len(), 2);
+    }
+
+    #[test]
+    fn a_reverse_impl_is_not_lawful_and_has_no_witness() {
+        // The unsound reverse direction cannot enter: its theorem is the
+        // refutation, so no witness names it.
+        let reverse = PRELUDE_SOURCE
+            .replace("RefinesView<ptr<mut, U>>", "RefinesView<ptr<const, U>>")
+            .replace("borrow<'a, const, T>", "borrow<'a, mut, T>")
+            .replace(
+                "#witness const_borrow_refines_mut_ptr",
+                "#witness mut_borrow_does_not_refine_const_ptr",
+            );
+        assert_eq!(code(&reverse), TraitCode::Qt018);
+    }
+
+    #[test]
+    fn every_witness_is_a_theorem_of_the_lean_model() {
+        let lean = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../proof/QCore/ViewRefinement.lean"),
+        )
+        .unwrap()
+        .replace("\r\n", "\n");
+        for witness in WITNESSES {
+            assert!(
+                lean.contains(&format!("\ntheorem {witness} ")),
+                "{witness} is not a theorem of QCore.ViewRefinement"
+            );
+        }
+    }
+}

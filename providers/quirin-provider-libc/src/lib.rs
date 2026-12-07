@@ -106,6 +106,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/libc/stdlib.qv"),
     ),
     (
+        "libc/stream_path_helpers.qv",
+        include_str!("../contracts/libc/stream_path_helpers.qv"),
+    ),
+    (
         "libc/string.qv",
         include_str!("../contracts/libc/string.qv"),
     ),

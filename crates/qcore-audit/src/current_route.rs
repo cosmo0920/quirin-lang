@@ -1355,10 +1355,7 @@ fn run_function_linker_route(
     }
     // Card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT (rule 110): what the route does not
     // publish is refused, never silently omitted.
-    // A checker plugin ran exactly when the assumptions carry its section.
-    crate::linker_parity::refuse_unsupported_opt_ins(
-        audit.assumptions()["plugin_checks"].is_object(),
-    )?;
+    crate::linker_parity::refuse_unsupported_opt_ins()?;
     let store = BinaryFragmentStore::new(fragments_dir, MAX_OBJECT_BYTES)?;
     let compiler_identity =
         serde_json::to_value(audit.compiler()).map_err(|error| error.to_string())?;
@@ -1858,6 +1855,11 @@ fn run_function_linker_route(
                 route.contracts.manifest_text().as_bytes(),
             ),
             provider_selection: route.contracts.provider_record(),
+            library_provider_selection: route.library_providers.map(|table| table.record()),
+            plugin_checks: audit
+                .assumptions()
+                .get("plugin_checks")
+                .filter(|section| section.is_object()),
         }),
         verbose,
     )?;

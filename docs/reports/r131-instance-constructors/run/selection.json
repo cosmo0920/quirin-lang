@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "name": "r131-instance-constructors",
+  "description": "Card R131-INSTANCE-CONSTRUCTORS behaviour parity: R130-INSTANCE-TRAIT's nine files (the units that define or call flb_output_new / flb_filter_new) plus every unit that defines or calls flb_custom_new or flb_input_new at 046accf6.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fb-instance-constructors",
+      "files": [
+        "src/flb_output.c",
+        "src/flb_filter.c",
+        "src/flb_config.c",
+        "src/flb_processor.c",
+        "src/flb_help.c",
+        "src/flb_lib.c",
+        "src/flb_chunk_trace.c",
+        "src/fluent-bit.c",
+        "plugins/custom_calyptia/calyptia.c",
+        "src/flb_custom.c",
+        "src/flb_input.c",
+        "src/flb_storage.c",
+        "src/stream_processor/flb_sp_stream.c",
+        "plugins/filter_multiline/ml.c",
+        "plugins/filter_rewrite_tag/rewrite_tag.c",
+        "plugins/filter_log_to_metrics/log_to_metrics.c"
+      ]
+    }
+  ]
+}

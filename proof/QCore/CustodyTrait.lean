@@ -64,7 +64,9 @@ with no default makes the contract invalid.
   `RetainedBy.a_safe_path_never_releases_a_held_identity`.
 * `instance_registry_defaults_are_lawful`,
   `instance_registry_impls_resolve`, `instance_registry_sealed_override_refused`,
-  `instance_registry_missing_item_refused`: the shipped trait and its two impls.
+  `instance_registry_missing_item_refused`: the shipped trait and its four
+  impls (two since R130-INSTANCE-TRAIT; `flb_input_new` and `flb_custom_new`
+  since R131-INSTANCE-CONSTRUCTORS).
 
 ## What this is not
 
@@ -372,6 +374,9 @@ def instanceRegistry : List Item :=
 
 def outputParams : List String := ["config", "output", "data", "public_only"]
 def filterParams : List String := ["config", "filter", "data"]
+/-- Card R131-INSTANCE-CONSTRUCTORS: the other two constructors' formals. -/
+def inputParams : List String := ["config", "input", "data", "public_only"]
+def customParams : List String := ["config", "custom", "data"]
 
 /-- **The defaults are lawful**: an empty impl resolves to the defaults. -/
 theorem instance_registry_defaults_are_lawful :
@@ -381,7 +386,10 @@ theorem instance_registry_defaults_are_lawful :
         ("teardown", "flb_input_exit_all")] := by
   rfl
 
-/-- The two shipped impls resolve, overriding only marked items. -/
+/-- The four shipped impls resolve, overriding only marked items
+(`flb_output_new`, `flb_filter_new`; card R131-INSTANCE-CONSTRUCTORS adds
+`flb_input_new { owner_keeper = processor; }` and
+`flb_custom_new { list = customs; teardown = flb_custom_exit; }`). -/
 theorem instance_registry_impls_resolve :
     resolve outputParams instanceRegistry
         [("list", "outputs"), ("owner_keeper", "processor"), ("teardown", "flb_output_exit")] =
@@ -391,8 +399,16 @@ theorem instance_registry_impls_resolve :
     resolve filterParams instanceRegistry [("list", "filters"), ("teardown", "flb_filter_exit")] =
       .ok [("owner", "config"), ("list", "filters"), ("owner_slot", "config"),
         ("owner_keeper", "none"), ("retained", "data"), ("retained_slot", "data"),
-        ("teardown", "flb_filter_exit")] := by
-  exact ⟨rfl, rfl⟩
+        ("teardown", "flb_filter_exit")] ∧
+    resolve inputParams instanceRegistry [("owner_keeper", "processor")] =
+      .ok [("owner", "config"), ("list", "inputs"), ("owner_slot", "config"),
+        ("owner_keeper", "processor"), ("retained", "data"), ("retained_slot", "data"),
+        ("teardown", "flb_input_exit_all")] ∧
+    resolve customParams instanceRegistry [("list", "customs"), ("teardown", "flb_custom_exit")] =
+      .ok [("owner", "config"), ("list", "customs"), ("owner_slot", "config"),
+        ("owner_keeper", "none"), ("retained", "data"), ("retained_slot", "data"),
+        ("teardown", "flb_custom_exit")] := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 /-- Overriding a sealed item of the shipped trait refuses. -/
 theorem instance_registry_sealed_override_refused :

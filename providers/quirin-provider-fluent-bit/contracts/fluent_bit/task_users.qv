@@ -123,3 +123,73 @@ contract {
     ensures normal resource_user_neutral();
     ensures normal resource_return_none();
 };
+
+// ## Task-route dispatch custody transitions
+//
+// Defined in `src/flb_task.c` (`flb_task_route_defer`, `flb_task_route_resume`,
+// `flb_task_route_cancel_deferred`, `flb_task_route_queue`,
+// `flb_task_route_complete`). Each borrows `task` and `ins` without taking or
+// freeing either pointer.
+//
+// `flb_task_route_defer` is declared only for call sites passing the literal
+// `0` (`FLB_FALSE`), where it records deferred ownership on
+// `ins->throttle_deferred_routes` without touching `task->users`
+// (`resource_user_neutral`). Calls passing `FLB_TRUE` (`1`) drop a queued
+// execution owner via `flb_task_users_dec(task, FLB_FALSE)` and stay outside
+// this premise (fail-closed).
+//
+// `flb_task_route_resume` and `flb_task_route_queue` add one `task` user on a
+// `0` return (`flb_task_users_inc(task)`) and leave the count `restored` on
+// `-1`. Both exit clauses are checked against their bodies in `src/flb_task.c`.
+//
+// `flb_task_route_cancel_deferred` and `flb_task_route_complete` update route
+// list/state fields only and are counted-user neutral.
+
+extern fn flb_task_route_defer(task: ptr<mut, u8>, ins: ptr<mut, u8>, transfer_queued_owner: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(transfer_queued_owner, 0);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(transfer_queued_owner);
+    ensures normal resource_user_neutral();
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_route_resume(task: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_user_exit(task, -1, restored);
+    ensures normal resource_user_exit(task, 0, added);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_route_cancel_deferred(task: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_user_neutral();
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_route_queue(task: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_user_exit(task, -1, restored);
+    ensures normal resource_user_exit(task, 0, added);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_route_complete(task: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_user_neutral();
+    ensures normal resource_return_none();
+};

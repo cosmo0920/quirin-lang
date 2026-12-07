@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit TLS configuration-map constructor (`src/tls/`; queue row 51) —
+// resource-projection vocabulary version 1 (`resource_view`). The row's other
+// declared functions live in `fluent_bit/sched_proxy_hs.qv` (module placement
+// mirrors the source directory), which also records the row's omissions.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_tls_get_config_map` (`src/tls/flb_tls.c:153-159`): returns
+//   `flb_config_map_create(config, tls_configmap)` on its only path, with
+//   `tls_configmap` the global property table (`:38-151`), which this body
+//   does not write; nothing is written to `config` either.
+//   `flb_config_map_create` (`src/flb_config_map.c:273`, declared in
+//   `mp_pack_aws_sqldb.qv`: `config` and `map` borrowed, result owned,
+//   nullable) allocates a fresh `struct mk_list` and copies every entry
+//   (`flb_sds_create` of each name and default value, `:301-351`), returning
+//   it, or `NULL` after releasing what it built on an allocation failure
+//   (`:283-287`, `:302-305`). So `config` is borrowed and the result is
+//   owned, nullable, released by the declared `flb_config_map_destroy`
+//   (`engine_blockers.qv`). The landed `flb_http_server_get_config_map`
+//   (`http_client_ext.qv`) is the same shape.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - the map's contents and the `config->env` translation of default values
+//   (`flb_env_var_translate`, read-only on `config->env`);
+// - the `flb_env_warn_unused` toggle `flb_config_map_create` writes into
+//   `config->env` (a scalar flag, restored to on before return);
+// - nullability of `config` (dereferenced only when an entry has a default
+//   value).
+
+extern fn flb_tls_get_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

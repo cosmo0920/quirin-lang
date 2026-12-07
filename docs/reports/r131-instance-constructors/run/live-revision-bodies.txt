@@ -1,0 +1,41 @@
+== flb_input_new src/flb_input.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:352 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source:326
+--- reference
++++ other
+@@ -74,3 +73,0 @@
+-
+-        instance->ch_events[0] = FLB_UNINITIALIZED_SOCKET;
+-        instance->ch_events[1] = FLB_UNINITIALIZED_SOCKET;
+@@ -299 +295,0 @@
+-        instance->tls_crl_file          = NULL;
+@@ -352 +347,0 @@
+-        instance->rate_gate_deferred_routes = 0;
+== flb_input_new src/flb_input.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:352 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source:326
+--- reference
++++ other
+@@ -74,3 +73,0 @@
+-
+-        instance->ch_events[0] = FLB_UNINITIALIZED_SOCKET;
+-        instance->ch_events[1] = FLB_UNINITIALIZED_SOCKET;
+@@ -352 +348,0 @@
+-        instance->rate_gate_deferred_routes = 0;
+== flb_input_new src/flb_input.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:352 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source:326
+--- reference
++++ other
+@@ -74,3 +73,0 @@
+-
+-        instance->ch_events[0] = FLB_UNINITIALIZED_SOCKET;
+-        instance->ch_events[1] = FLB_UNINITIALIZED_SOCKET;
+@@ -352 +348,0 @@
+-        instance->rate_gate_deferred_routes = 0;
+== flb_custom_new src/flb_custom.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:157 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source:157
+(identical)
+== flb_custom_new src/flb_custom.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:157 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source:157
+(identical)
+== flb_custom_new src/flb_custom.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:157 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source:157
+(identical)
+== flb_processor_create src/flb_processor.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:772 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source:589
+(identical)
+== flb_processor_create src/flb_processor.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:772 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source:589
+(identical)
+== flb_processor_create src/flb_processor.c: /home/cosmo/Documents/GitHub/quirin-lang/private/fb-1a9b0d532/fluent-bit-clang-source:772 vs /home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source:589
+(identical)

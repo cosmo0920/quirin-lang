@@ -120,10 +120,11 @@ pub enum TraitCode {
     /// registration clauses are the elaborated form of `quant #via`, never
     /// written by hand on a published route.
     Qt012,
-    /// An impl for a built-in type (`impl TRAIT for type TYPE`): the target
-    /// is read, but type targets are a designed extension point this card
-    /// does not admit (USER DECISION 2026-12-06; contract specification
-    /// C04.23.6).
+    /// An impl for a built-in type (`impl TRAIT for type TYPE`) outside the
+    /// closed refinement prelude: built-in type impls are admitted only
+    /// there, each with its Lean witness (USER DECISION 2026-12-06,
+    /// "Closed prelude"; contract specification C04.23.6; card
+    /// R131-CONST-REFINES-MUT).
     Qt013,
     /// `quant #sealed;` with nothing to close: on a trait item (nothing is
     /// open before the trait), or on an impl's supply of a required item
@@ -136,6 +137,15 @@ pub enum TraitCode {
     /// An injected clause (`quant #inject`) that is a registration clause or
     /// a trait form: what a capability lowers is never injected by hand.
     Qt016,
+    /// Card R131-CONST-REFINES-MUT (C04.23.6 point 5): a relation item
+    /// opened or written. `quant #overwritable` on a relation item, an impl
+    /// that writes one, and a function impl (or any impl outside the
+    /// prelude) of a relation trait: relation items are always sealed.
+    Qt017,
+    /// Card R131-CONST-REFINES-MUT (C04.23.6): a prelude impl that names no
+    /// Lean witness (`quant #witness THEOREM;`), or names one that is not a
+    /// theorem of `QCore.ViewRefinement`.
+    Qt018,
 }
 
 impl TraitCode {
@@ -159,6 +169,8 @@ impl TraitCode {
             Self::Qt014 => "QT014",
             Self::Qt015 => "QT015",
             Self::Qt016 => "QT016",
+            Self::Qt017 => "QT017",
+            Self::Qt018 => "QT018",
         }
     }
 }
@@ -311,7 +323,11 @@ trait T: resource_registration {
             span: qcore_frontend::lexer::Span { start: 0, end: 0 },
             namespace: None,
             trait_name: "T".into(),
+            generics: Vec::new(),
+            trait_args: Vec::new(),
             target: ContractImplTarget::Function("f".into()),
+            witness: None,
+            role: None,
             items: items
                 .iter()
                 .map(|(name, value, sealed)| ContractImplItem {
@@ -406,6 +422,22 @@ fn value_shape(item: &CapabilityItem, value: &str) -> bool {
 pub(crate) fn check_trait(declaration: &ContractTraitDecl) -> Result<CheckedTrait, Refusal> {
     let refuse = |message: String| (TraitCode::Qt002, message);
     let name = &declaration.name;
+    // Card R131-CONST-REFINES-MUT (C04.23.6): relation traits live only in
+    // the closed refinement prelude, whose names no module may reuse.
+    if qcore_frontend::contract_trait::is_prelude_relation(name)
+        || declaration.capability == crate::view_refinement::REFINEMENT
+    {
+        return Err(refuse(format!(
+            "trait `{name}: {}` is a relation trait; relation traits are declared only in the \
+             closed refinement prelude (C04.23.6)",
+            declaration.capability
+        )));
+    }
+    if !declaration.params.is_empty() {
+        return Err(refuse(format!(
+            "trait `{name}` takes type parameters; only the prelude's relation traits do"
+        )));
+    }
     let schema = capability(&declaration.capability).ok_or_else(|| {
         refuse(format!(
             "trait `{name}` refines `{}`, which is no capability (the only one is \

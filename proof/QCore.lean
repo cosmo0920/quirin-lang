@@ -480,6 +480,7 @@ import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
 import QCore.RelationalRefusalLeak
 import QCore.RelationalStoredReturnObjectType
+import QCore.ReleasedBindingCorrelation
 import QCore.RemovedSelection
 import QCore.RemovedSelectionSwitch
 import QCore.RequestConsumption
@@ -646,6 +647,7 @@ import QCore.Variadics
 import QCore.VerdictSemigroup
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin
+import QCore.ViewRefinement
 import QCore.VoidViewReadback
 import QCore.WaitFailurePaths
 import QCore.WeakMemory

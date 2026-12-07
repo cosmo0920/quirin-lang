@@ -146,6 +146,7 @@ impl ViewDeclaration {
                     SourceContractClauseKind::QuantCell => "quant cell".into(),
                     SourceContractClauseKind::QuantLink => "quant #link".into(),
                     SourceContractClauseKind::QuantViewOf => "quant #view_of".into(),
+                    SourceContractClauseKind::QuantViaRelation => "quant #via".into(),
                 },
                 expression: clause.value.expression_source.trim().to_owned(),
             })
@@ -1093,6 +1094,83 @@ fn check_signature_agreement(
     left: &ViewDeclaration,
     right: &ViewDeclaration,
 ) -> Result<Vec<String>, String> {
+    agree_signatures(left, right, false).map(|(agreed, _)| agreed)
+}
+
+/// The prelude relation trait the lifecycle-profiles relation consults.
+pub const REFINES_VIEW: &str = "RefinesView";
+
+/// The relation label of a lifecycle-profiles pair that a prelude refinement
+/// admitted at some position (card R131-CONST-REFINES-MUT): kept apart from
+/// `lifecycle_profiles` so the views lock shows every use.
+pub const LIFECYCLE_PROFILES_REFINED: &str = "lifecycle_profiles_refined";
+
+/// The lifecycle-profiles relation (card R131-CONST-REFINES-MUT, contract
+/// specification §C04.23.6): every position's ABI category agrees, or, where
+/// the view declaration enables the prelude relation `RefinesView` (`quant
+/// #via RefinesView;`, directly or through its module's `quant #use`), at
+/// least one prelude impl at that position's role derives `view ⊑ detailed`
+/// (the detailed model refines the view). Without enabling, a category
+/// difference refuses exactly as before.
+fn check_lifecycle_profiles(
+    detailed: &ViewDeclaration,
+    view: &ViewDeclaration,
+) -> Result<RelationEvidence, String> {
+    let refinable = view
+        .clauses
+        .iter()
+        .any(|clause| clause.kind == "quant #via" && clause.expression == REFINES_VIEW);
+    agree_signatures(detailed, view, refinable).map(|(discharged, refined)| RelationEvidence {
+        function: detailed.name.clone(),
+        detailed: detailed.module.clone(),
+        view: view.module.clone(),
+        relation: if refined {
+            LIFECYCLE_PROFILES_REFINED
+        } else {
+            "lifecycle_profiles"
+        },
+        discharged,
+        assumed_premises: Vec::new(),
+        dropped_premises: Vec::new(),
+    })
+}
+
+/// Compare two signatures position by position. `left` is the detailed
+/// (refining) declaration and `right` the view. With `refinable`, a category
+/// difference at a position is admitted on at least one `RefinesView`
+/// derivation of the closed prelude at that position's role; the flag in the
+/// result says whether any position used one.
+fn agree_signatures(
+    left: &ViewDeclaration,
+    right: &ViewDeclaration,
+    refinable: bool,
+) -> Result<(Vec<String>, bool), String> {
+    let mut refined = false;
+    let mut refine = |role: crate::view_refinement::Role,
+                      model: &str,
+                      view: &str|
+     -> Result<Option<String>, String> {
+        if !refinable {
+            return Ok(None);
+        }
+        let derivations =
+            crate::view_refinement::prelude()?.derivations(REFINES_VIEW, role, model, view);
+        if derivations.is_empty() {
+            return Err(format!(
+                "`quant #via {REFINES_VIEW}` is enabled, but no prelude impl at role `{}` \
+                 derives `{view} ⊑ {model}` (the detailed model refining the view)",
+                role.spelling()
+            ));
+        }
+        refined = true;
+        Ok(Some(
+            derivations
+                .iter()
+                .map(|derivation| format!("{} [{}]", derivation.written, derivation.witness))
+                .collect::<Vec<_>>()
+                .join("; "),
+        ))
+    };
     if left.parameters.len() != right.parameters.len() {
         return Err(format!(
             "arity disagrees: {} has {}, {} has {}",
@@ -1106,22 +1184,52 @@ fn check_signature_agreement(
     for (index, (a, b)) in left.parameters.iter().zip(&right.parameters).enumerate() {
         let (ca, cb) = (abi_category(&a.type_source)?, abi_category(&b.type_source)?);
         if ca != cb {
-            return Err(format!(
+            let disagreement = format!(
                 "parameter {index} disagrees: `{}: {}` in {} is {ca}, `{}: {}` in {} is {cb}",
                 a.name, a.type_source, left.module, b.name, b.type_source, right.module
-            ));
+            );
+            match refine(
+                crate::view_refinement::Role::Parameter,
+                &a.type_source,
+                &b.type_source,
+            ) {
+                Ok(Some(by)) => {
+                    agreed.push(format!(
+                        "parameter {index}: {} ⊑ {} by {by}",
+                        b.type_source, a.type_source
+                    ));
+                    continue;
+                }
+                Ok(None) => return Err(disagreement),
+                Err(why) => return Err(format!("{disagreement}; {why}")),
+            }
         }
         agreed.push(format!("parameter {index}: {ca}"));
     }
     let (ra, rb) = (abi_category(&left.result)?, abi_category(&right.result)?);
     if ra != rb {
-        return Err(format!(
+        let disagreement = format!(
             "result disagrees: {} returns {ra}, {} returns {rb}",
             left.module, right.module
-        ));
+        );
+        match refine(
+            crate::view_refinement::Role::Result,
+            &left.result,
+            &right.result,
+        ) {
+            Ok(Some(by)) => {
+                agreed.push(format!(
+                    "result: {} ⊑ {} by {by}",
+                    right.result, left.result
+                ));
+                return Ok((agreed, refined));
+            }
+            Ok(None) => return Err(disagreement),
+            Err(why) => return Err(format!("{disagreement}; {why}")),
+        }
     }
     agreed.push(format!("result: {ra}"));
-    Ok(agreed)
+    Ok((agreed, refined))
 }
 
 // ---------------------------------------------------------------------------
@@ -2040,17 +2148,7 @@ fn check_relation_with_declarations(
             record,
             protected_sets,
         } => check_renamed_frame(detailed, view, renaming, record, protected_sets),
-        RelationCheck::LifecycleProfiles => {
-            check_signature_agreement(detailed, view).map(|discharged| RelationEvidence {
-                function: detailed.name.clone(),
-                detailed: detailed.module.clone(),
-                view: view.module.clone(),
-                relation: "lifecycle_profiles",
-                discharged,
-                assumed_premises: Vec::new(),
-                dropped_premises: Vec::new(),
-            })
-        }
+        RelationCheck::LifecycleProfiles => check_lifecycle_profiles(detailed, view),
         RelationCheck::NullDerefBeside => check_null_deref_only(detailed, view).and_then(|()| {
             check_signature_agreement(detailed, view).map(|discharged| RelationEvidence {
                 function: detailed.name.clone(),
@@ -2951,39 +3049,30 @@ fn check_registry_with_sources(
                 owned.function, owned.detailed, owned.view
             )
         };
-        let checked =
-            (|| -> Result<RelationEvidence, String> {
-                let detailed = find_declaration(&declarations, &owned.function, &owned.detailed)?;
-                let view = find_declaration(&declarations, &owned.function, &owned.view)?;
-                match owned.check {
-                    RelationCheck::LifecycleProfiles => check_signature_agreement(detailed, view)
-                        .map(|discharged| RelationEvidence {
-                            function: detailed.name.clone(),
-                            detailed: detailed.module.clone(),
-                            view: view.module.clone(),
-                            relation: "lifecycle_profiles",
-                            discharged,
-                            assumed_premises: Vec::new(),
-                            dropped_premises: Vec::new(),
-                        }),
-                    RelationCheck::NullDerefBeside => check_null_deref_only(detailed, view)
-                        .and_then(|()| {
-                            check_signature_agreement(detailed, view).map(|discharged| {
-                                RelationEvidence {
-                                    function: detailed.name.clone(),
-                                    detailed: detailed.module.clone(),
-                                    view: view.module.clone(),
-                                    relation: "null_deref_beside",
-                                    discharged,
-                                    assumed_premises: Vec::new(),
-                                    dropped_premises: Vec::new(),
-                                }
-                            })
-                        }),
-                    _ => Err("unsupported declarative view relation check".into()),
+        let checked = (|| -> Result<RelationEvidence, String> {
+            let detailed = find_declaration(&declarations, &owned.function, &owned.detailed)?;
+            let view = find_declaration(&declarations, &owned.function, &owned.view)?;
+            match owned.check {
+                RelationCheck::LifecycleProfiles => check_lifecycle_profiles(detailed, view),
+                RelationCheck::NullDerefBeside => {
+                    check_null_deref_only(detailed, view).and_then(|()| {
+                        check_signature_agreement(detailed, view).map(|discharged| {
+                            RelationEvidence {
+                                function: detailed.name.clone(),
+                                detailed: detailed.module.clone(),
+                                view: view.module.clone(),
+                                relation: "null_deref_beside",
+                                discharged,
+                                assumed_premises: Vec::new(),
+                                dropped_premises: Vec::new(),
+                            }
+                        })
+                    })
                 }
-                .map_err(context)
-            })();
+                _ => Err("unsupported declarative view relation check".into()),
+            }
+            .map_err(context)
+        })();
         match checked {
             Ok(evidence) => relations.push(evidence),
             Err(error) => errors.push(error),

@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R131-INSTANCE-CONSTRUCTORS",
+ "base": "79563be2f",
+ "measured_tip": "b58f91b57",
+ "profiles": [],
+ "increment_paragraph": "**R131-INSTANCE-CONSTRUCTORS** (USER DECISIONS 2026-12-06: all four plugin-instance constructors through the custody trait; 2026-12-07: option A, a same-crate include; [report](../../reports/r131-instance-constructors/README.md)). All four of Fluent Bit's plugin-instance constructors now bind the landed `InstanceRegistry` trait (contract specification C04.23, rule 112), each with its own impl that overrides only `#overwritable` items; there is no new opening and no change to the trait, the spec or the analyser. `flb_custom_new` is declared in `fluent_bit/instance_registry.qv` with `{ list = customs; teardown = flb_custom_exit; }`. The landed, review-held `flb_input_new` in `fluent_bit/input_instance.qv` now uses `quant #via fluent_bit::InstanceRegistry;` with `{ owner_keeper = processor; }`, through `#include \"quirin-provider-fluent-bit:fluent_bit/instance_registry.qv\";`, and its three `resource_review_pending` clauses are gone. `flb_output_new` and `flb_filter_new` were re-verified at `1a9b0d532` and are unchanged. Option A's edits: the trait module is published; the fluent-bit crate's include test admits a same-crate include of a published module; `cycle19-resource-contracts.json` selects `input_instance.qv` by reference; two `contract_inherit_*` expected module lists are updated; Lean `instance_registry_impls_resolve` covers the two new impls, with no axioms. The crate has 417 pinned and 0 flexible: `flb_custom_new` was added at `1a9b0d532` (in force at `66910c10`, `046accf6` and `6d12f29c` through that identity), and `flb_input_new` was re-pinned at `1a9b0d532` and with `--function` at the three live revisions. Behaviour parity at `046accf6` over the 16 defining and calling files (26 configurations) holds: all 26 unit verdicts are identical, and of 677 function rows only `src/flb_lib.c`'s `flb_input` moves (both configurations), Pending -> Unknown, because its held `flb_input_new` call is now `retention-undecided`, as predicted. Held calls go from 40 to 24, and held functions from 16 to 7.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W47-INSTANCE-FLOW-CONTRACT-REVIEW",
+   "operation": "amend",
+   "text": "AMENDED by R131-INSTANCE-CONSTRUCTORS (USER DECISIONS 2026-12-06 and 2026-12-07 option A): flb_input_new's three held clauses (config and data retained, the result's list membership) are discharged by the retention vocabulary their reasons asked for: the declaration binds the InstanceRegistry custody trait (C04.23, rule 112) through a same-crate include of fluent_bit/instance_registry.qv, lowering to config borrowed, resource_retained_by(data, config) and resource_return_interior(config, nullable) plus the registration trace; the coroutine flag stays NOT CLAIMED (the thread-entry census reads it from the body). Re-pinned at 1a9b0d532, 66910c10, 046accf6 and 6d12f29c; the 90978ac6-export identity was voided and not re-recorded. Four declarations stay held (flb_create, flb_input, flb_service_set, flb_config_set_property; flb_input's data marker still rewrite_before_acceptance), so 4 declarations and 5 held clauses remain. DISCHARGE unchanged for those.",
+   "source": "docs/reports/r131-instance-constructors/README.md"
+  }
+ ]
+}

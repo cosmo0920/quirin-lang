@@ -17192,8 +17192,9 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
       covers a trait item and the supply of a required item.
     * A marked default the impl leaves alone applies.
     * Layers run most general first. This version has one layer, the
-      function impl. A built-in type target is read and refused (`QT013`);
-      its opt-in, relations-only layer is C04.23.6.
+      function impl. A built-in type target outside the closed refinement
+      prelude is refused (`QT013`); the prelude's relations-only, opt-in
+      layer is [rule 113](gateway.md#constraint-113) (C04.23.6).
 
     A trait or impl may also inject:
 
@@ -17265,5 +17266,95 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `crates/qcore-c-gateway/tests/retention_guard.rs` and
     `crates/qcore-audit/tests/contract_inherit_identity.rs`
     ([report](../reports/r130-instance-registration-trait/README.md)).
+
+<a id="constraint-113"></a>
+
+113. **A refinement between built-in types is a closed, witnessed,
+    propositional relation that a declaration enables explicitly; it adds
+    no fact, only lets a true relation be used.** Card
+    R131-CONST-REFINES-MUT, on the user's decisions of 2026-12-06 ("Teach
+    const-refines-mut"; traits for built-in contract types; refinement types
+    implemented by (type) traits in a closed prelude, enabled explicitly per
+    module or per function; the five points of mathematical consistency).
+    Contract specification C04.23.6. The logic lives in these places:
+
+    * the prelude, its checks and the matcher,
+      `crates/qcore-contract/src/view_refinement.rs` (`PRELUDE_SOURCE`,
+      `check_prelude`, `Prelude::derivations`, `WITNESSES`);
+    * the scanner's prelude forms and `quant #use`,
+      `qcore_frontend::contract_trait`; the enabling clause
+      `SourceContractClauseKind::QuantViaRelation`, `qcore_frontend::frontend`;
+    * `quant #use` elaboration, `contract_inclusion.rs` (`resolve_uses`), and
+      the refusals of type and relation impls outside the prelude
+      (`resolve_traits`);
+    * the consumer, `contract_views.rs` (`check_lifecycle_profiles`,
+      `agree_signatures`).
+
+    The rule has five parts.
+
+    (1) **One ordering, by role.** A position's contract is a pair
+    (precondition `P`, guarantee `Q`), and `V ⊑ M` ("M refines V") holds iff
+    `P_V ⇒ P_M` and `Q_M ⇒ Q_V`; the refining (detailed) model is on the
+    right. A relation is stated at a role: `parameter`, where the callee acts
+    on the caller's argument, or `result`. `borrow<'a, const, T>` denotes
+    `{p : ptr<mut, T> | no write through p during the call}`, so at a
+    parameter `ptr<mut, _> ⊑ borrow<'a, const, _>`. The reverse, a `mut`
+    model under a `const` view, is unsound and has no impl; the same pair at
+    the result does not hold either.
+
+    (2) **Closed prelude.** Only the prelude may hold an impl for a built-in
+    type; anywhere else it refuses (`QT013`). Its relation traits refine the
+    capability `refinement`, declare only `NAME: relation;` items, and no
+    other module may declare a trait of their names or that capability
+    (`QT002`). Each impl names its role (`quant #role`) and the Lean theorem
+    that proves it lawful (`quant #witness`); a missing or unknown witness
+    refuses (`QT018`). The shipped impl is `impl<'a, T, U>
+    RefinesView<ptr<mut, U>> for type borrow<'a, const, T>`, role
+    `parameter`, witness `const_borrow_refines_mut_ptr`. A type variable
+    binds only a non-pointer, so a pointer-to-pointer position never
+    matches, and a raw `ptr<const, _>` model is not a `borrow const`.
+
+    (3) **Sealed and propositional.** A relation item is a proposition:
+    `quant #overwritable` on it, an impl that writes it, and any impl of a
+    relation trait outside the prelude (a function impl included) refuse
+    (`QT017`). A use is admitted on at least one enabled, lawful derivation;
+    several derivations of the same proposition are not ambiguous. Only an
+    exact duplicate impl in the prelude refuses (`QT005`). The lookup does
+    not compose chains (`A ⊑ B ⊑ C`): sound and incomplete.
+
+    (4) **Explicit, monotone enabling.** `quant #via RefinesView;` in a
+    declaration's contract (once per trait per declaration;
+    `relation-via-once`) or `quant #use RefinesView;` at module scope
+    (rewritten into each declaration) enables the relation; the former is
+    an ordinary contract clause and needs no load path, the latter is a
+    trait form and does. Enabling restricts only where a true relation is
+    used: without it every category difference refuses exactly as before,
+    and enabling never changes which relations hold. Only the view
+    declaration's enabling counts. The resource loader ignores the clause.
+
+    (5) **The consumer.** The lifecycle-profiles relation of a `quant
+    #view_of` pair, or a registered `LifecycleProfiles` relation, compares
+    every position's ABI category; where they differ and the view enables
+    `RefinesView`, it asks for a derivation at that position's role, records
+    the impl and its witness in the relation evidence, and labels the pair
+    `lifecycle_profiles_refined` in `providers/contract-views.lock`. The
+    projection, null-deref-beside and source-shape relations keep the exact
+    comparison. The first use is `cio_chunk_is_locked` in
+    `chunkio/resource_lifecycle.qv`, a projection of `chunkio/lock_state.qv`,
+    whose `borrow<'call, const, Chunk>` (the chunk-source checker's no-write
+    claim) is unchanged.
+
+    **Lean.** `QCore.ViewRefinement`: `refinesAt_preorder`, `refines_sound`,
+    `const_borrow_refines_mut_ptr`, `mut_borrow_does_not_refine_const_ptr`,
+    `const_borrow_does_not_refine_mut_ptr_at_result`, `borrow_const_reading`,
+    `prelude_lawful`, `accepts_sound`, `signature_sound`, `chain_preorder`,
+    `chain_sound`, `lookup_is_incomplete`, `not_enabled_is_exact`,
+    `enabling_monotone`, `derivations_are_propositional`,
+    `overwritable_relation_item_refused`, `unwitnessed_impl_refused` and the
+    `cio_chunk_is_locked` instances. The tests are in
+    `crates/qcore-contract/tests/contract_views.rs` (`refines_view`),
+    `crates/qcore-contract/tests/contract_inherit.rs` (the prelude and
+    enabling) and the corpus guard
+    ([report](../reports/r131-const-refines-mut/README.md)).
 
 <!-- generated:rules:end -->

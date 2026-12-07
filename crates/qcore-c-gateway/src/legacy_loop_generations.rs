@@ -192,6 +192,7 @@ fn rename(state: &mut AbstractState, from: usize, into: usize) {
     if state.refused_release_sites.remove(&from) {
         state.refused_release_sites.insert(into);
     }
+    super::released_binding_route::rename(state, from, into);
     replace_in(&mut state.published, from, into);
     // Card FORGET-PUBLISHED-STALE-MARK: the may-published set follows.
     replace_in(&mut state.published_may, from, into);

@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit scheduler callback-timer teardown, plugin-proxy symbol lookup,
+// lock initialisation and SQLite row id (queue row 51, functions defined
+// directly in `src/`) — resource-projection vocabulary version 1
+// (`resource_view`). The row's `src/tls/` function lives in
+// `fluent_bit/tls/sched_proxy_hs.qv` (module placement mirrors the source
+// directory).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_sched_timer_cb_destroy` (`src/flb_scheduler.c:730-734`): calls
+//   `flb_sched_timer_destroy(timer)` and returns `0` on its only path.
+//   `flb_sched_timer_destroy` (`:905-913`, declared in `teardown_destroy.qv`
+//   as an element destroyer: `resource_unpublished(timer, _head)` beside
+//   `resource_released(timer, nonnull)`) disables the timer's event
+//   (`flb_sched_timer_cb_disable`, `:720-728`, which reads
+//   `timer->timer_fd` first, so a NULL `timer` faults), unlinks
+//   `timer->_head` (`mk_list_del`, `:909`) and calls `flb_free(timer)`
+//   (`:910`). The wrapper therefore states the same two clauses: `timer` is
+//   unlinked from its `_head` list and released, non-NULL. No callback is
+//   invoked (the timer's `cb` is called only by `flb_sched_event_handler`,
+//   `:614`, `:624`). The `int` result is constant.
+// - `flb_plugin_proxy_symbol` (`src/flb_plugin_proxy.c:467-478`): clears the
+//   loader error (`dlerror()`), returns `dlsym(proxy->dso_handler, symbol)`
+//   or `NULL` when `dlerror()` then reports one. It allocates, stores and
+//   frees nothing. Both arguments are borrowed (`proxy` is dereferenced, so
+//   it must be non-NULL; `symbol` is only read by `dlsym`). The result is a
+//   symbol address inside the loaded object: no custody for the caller and no
+//   C object of an argument, so `resource_return_none()`, exactly the libc
+//   `dlsym` reading (`quirin-provider-libc:libc/dlfcn.qv`).
+// - `flb_lock_init` (`src/flb_lock.c:6-17`): `pthread_mutex_init(lock,
+//   NULL)`, mapping a nonzero result to `-1`. The mutex is initialised in
+//   place inside caller storage (every call site passes the address of a
+//   member, e.g. `&db->lock`, `src/flb_sqldb.c:50`); nothing is allocated,
+//   stored or freed. `lock` is borrowed, matching the landed
+//   `flb_lock_destroy` (`teardown_oauth_pipe_net.qv`), `flb_lock_acquire`
+//   (`ingest_filter_task_sqldb.qv`) and `flb_lock_release`
+//   (`kv_fstore_lock_engine.qv`).
+// - `flb_sqldb_last_id` (`src/flb_sqldb.c:168-171`): returns
+//   `sqlite3_last_insert_rowid(db->handler)`, an `int64_t` row id. `db` is
+//   borrowed (dereferenced, non-NULL); nothing is allocated, stored or freed.
+//
+// Fail-closed omissions of row 51 (not declarable faithfully in resource
+// contract v1; recorded in the card report and the queue):
+// - `flb_sched_timer_cb_create` (`src/flb_scheduler.c:638-693`): creates a
+//   timer linked into `sched->timers` (`flb_sched_timer_create`, `:869-892`),
+//   stores the caller's `cb` function pointer and `data` in it (`:659-660`)
+//   for later invocation by the event loop (`:614`, `:624`), registers its
+//   event with `sched->evl` (`mk_event_timeout_create`, `:672`), and writes
+//   `*out_timer` only on success and only when `out_timer` is non-NULL
+//   (`:688-690`). The callback store is into a timer the callee created, not
+//   into a parameter holder (`resource_callback_registered` needs `H->M = F`
+//   on a parameter `H`), `data` is retained by that timer, and the out slot
+//   is written on some paths only.
+// - `flb_hs_register_endpoint` (`src/http_server/flb_hs.c:243-264`): stores
+//   `path` and the `callback` function pointer in a fresh route linked into
+//   `hs->routes` (`:257-261`), invoked later by `flb_hs_request_handler`
+//   (`:105`): the same callback-into-a-child shape, plus a retained `path`.
+// - `flb_upstream_get_config_map` (`src/flb_upstream.c:177-217`): before
+//   creating the map it writes `config->dns_mode` and `config->dns_resolver`
+//   into the global `upstream_net` table's `def_value` (`:37`, `:189-199`),
+//   a global retention of `config`-owned strings past the return.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_sched_timer_cb_destroy`: the timer's `data` is not released; the
+//   holder that kept the timer (`ins->throttle_wakeup`, a wait record's
+//   `timer`) is not cleared here; the event-loop deregistration is the
+//   landed `flb_sched_timer_cb_disable` reading, not restated.
+// - `flb_plugin_proxy_symbol`: that the symbol stays valid only until the
+//   proxy's `dso_handler` is closed (`CG25-DLSYM-SYMBOL-LIFETIME`); the
+//   thread-local loader error state `dlerror` reads and clears.
+// - `flb_lock_init`: the mutex state (initialised or not) and its pairing
+//   with `flb_lock_destroy`; the result value.
+// - `flb_sqldb_last_id`: the value of the row id; `db->handler` validity.
+// - Nullability of any argument beyond the dereferences cited above.
+
+extern fn flb_sched_timer_cb_destroy(timer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(timer, _head);
+    ensures normal resource_released(timer, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_plugin_proxy_symbol(proxy: ptr<mut, u8>,
+                                  symbol: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(symbol);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lock_init(lock: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_last_id(db: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};

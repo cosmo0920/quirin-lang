@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// ## Card R131-49 (queue row #49): JSON pack, URL split, file read, error exit
+//
+// SEVEN TRUSTED ASSUMPTIONS, pinned (contract spec C06.2) after reading each
+// body at Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e. Six are
+// return-code dispositions (C04.13): on a `0` return each out slot holds a
+// fresh heap buffer; on a nonzero return the slot is unwritten (or, in
+// `flb_msgpack_expand_map`, written NULL), never left holding custody. Every
+// buffer comes from the malloc family: `flb_malloc`/`flb_calloc` (the audited
+// build has `FLB_JEMALLOC` OFF), msgpack-c's `msgpack_sbuffer_write`
+// (`realloc`), Monkey's `mk_mem_alloc` (`malloc` without `MALLOC_JEMALLOC`,
+// `lib/monkey/include/monkey/mk_core/mk_memory.h:48-53`) or `flb_strdup`. The
+// caller releases it with the declared `flb_free` (`fluent_bit/resource_memory.qv`).
+//
+// ### `flb_pack_json`, `flb_pack_json_recs` (`src/flb_pack.c:686-704`)
+//
+// Each is `return flb_pack_json_recs_ext(..., NULL)` (`src/flb_pack_json.c:112-119`),
+// which reaches `flb_pack_json_ext_internal` (`:28-100`) with `opts == NULL`:
+// the backend is yyjson (the audited build defines `FLB_HAVE_YYJSON`), and
+// `require_records` is true, so it returns `flb_pack_json_recs_yyjson`
+// (`src/flb_pack.c:716-720`), that is `pack_json_to_msgpack_yyjson`
+// (`:400-524`). There every failure returns `-1` with `*buffer` unwritten:
+// the argument guard (`:413-415`), the `flb_malloc` of the padded copy
+// (`:425-429`), a parse error before the first record (`:455-466`), a
+// zero-length read (`:469-478`), a NULL root (`:483-490`) and a conversion
+// failure (`:492-497`) each destroy the local `msgpack_sbuffer` and free the
+// copy. The success path stores `*buffer = sbuf.data` (`:519`) and frees
+// only the copy, returning `0`. `sbuf.data` is NULL when the input holds only
+// whitespace (the loop breaks before packing, `:442-449`): nullable. Without
+// yyjson the jsmn route (`pack_json_to_msgpack`, `:618-667`) has the same
+// shape with a non-NULL buffer; nullable covers both.
+//
+// ### `flb_pack_json_state` (`src/flb_pack.c:774-844`)
+//
+// `flb_json_tokenise` (`:123-166`) returns `0`, `-1`, `FLB_ERR_JSON_INVAL`
+// (`-501`) or `FLB_ERR_JSON_PART` (`-502`, `include/fluent-bit/flb_error.h:46-47`);
+// it may `flb_realloc` `state->tokens`, which stays owned by `state`. Every
+// nonzero return (`:808`, `:822`, `:827`, `:832`, `:837`)
+// leaves `*buffer` unwritten. On `0`, `*buffer` is the result of
+// `tokens_to_msgpack` (`:528-608`), which `flb_pack_json_state` tests non-NULL
+// first: a fresh `msgpack_sbuffer` block, nonnull. `state` is read and updated
+// in place (borrowed); its token array is not handed to the caller.
+//
+// ### `flb_msgpack_expand_map` (`src/flb_pack.c:1820-1894`)
+//
+// Every early failure returns `-1` with `*out_buf` unwritten (`:1832-1866`).
+// After packing into a local `msgpack_sbuffer`, it sets
+// `*out_buf = flb_malloc(sbuf.size)` (`:1883-1884`); on NULL it destroys the sbuffer and
+// returns `-1` with the slot written NULL (no custody); otherwise it copies,
+// destroys the sbuffer and returns `0`: nonnull. `map_data` is read through
+// `msgpack_unpack_next`; `kv_arr` (`msgpack_object_kv **`) is read, its
+// elements' objects copied by value into the packer: both borrowed.
+//
+// ### `flb_utils_read_file` (`src/flb_utils.c:2274-2277`)
+//
+// `return read_file_offset(path, 0, 0, out_buf, out_size, FLB_FALSE);`
+// (`:2193-2272`, static). Every failure returns `-1` with `*out_buf`
+// unwritten: `fopen` (`:2209-2212`), `fstat` (`:2216-2220`), the offset check
+// (`:2222-2226`), `fseek` (`:2229-2235`, not reached with offset 0), the
+// `flb_calloc` (`:2244-2248`) and a read error (`:2257-2261`, which frees the
+// buffer with `free`). The `FILE *` is closed on every path. On success
+// `*out_buf = buf` (`:2268`) (the checked `flb_calloc` block, nonnull) and `0`.
+//
+// ### `flb_utils_url_split` (`src/flb_utils.c:1604-1740`)
+//
+// Failures before the first allocation (`:1617-1628`) and the `goto error`
+// paths (`:1638`, `:1666`, `:1684`, `:1702`, handled at `:1725-1739`) free
+// every local string and return `-1` with all four slots unwritten. On `0`
+// (`:1718-1723`) it writes all four: `protocol` (tested non-NULL, `:1625-1628`)
+// and `host` (tested non-NULL on both arms, `:1663-1685`) are nonnull; `port`
+// is NULL when no port was given and the protocol is neither `http` nor
+// `https`, or when its unchecked copy fails (`:1690-1715`): nullable; `uri`
+// comes from the checked `create_uri_with_slash` (`:1699-1703`) or the
+// unchecked `flb_strdup("/")` (`:1706`): nullable. `in_url` is read only.
+//
+// ### `flb_utils_error` (`src/flb_utils.c:105-194`)
+//
+// Picks a message for `err`, logs it with `flb_error` (or prints to `stderr`)
+// and, when `err <= FLB_ERR_FILTER_INVALID` (`201`), calls `exit`. The
+// `FLB_HAVE_AWS_ERROR_REPORTER` arms are not compiled in the audited build.
+// It takes, stores and returns no pointer. The declaration keeps the
+// fallthrough edge after a possibly exiting call, a sound path
+// over-approximation (C04.3.3).
+//
+// ABI (`include/fluent-bit/flb_pack.h:80-83`, `:95-97`, `:115-117`,
+// `include/fluent-bit/flb_utils.h:35`, `:66-67`, `:71`, agreeing with the
+// definitions): `const char *` is `ptr<const, u8>`, `char *`, `size_t *`,
+// `int *` and `struct flb_pack_state *` are `ptr<mut, u8>`, `char **` and
+// `msgpack_object_kv **` are `ptr<mut, ptr<mut, u8>>`, `size_t` is `usize`,
+// `int` is `i32`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The packed bytes, `*size`, `*root_type`, `*out_records`, `*consumed`,
+//   `*out_size`, or that the input is valid JSON or a msgpack map.
+// - That a slot keeps its old value on a nonzero return
+//   (`flb_msgpack_expand_map` writes NULL there; C04.13 reads the slot as
+//   untracked after a nonzero return).
+// - The contents of `state` after `flb_pack_json_state`, or the custody of
+//   its token array (it stays with `state`, released by
+//   `flb_pack_state_reset`, not declared here).
+// - That `flb_utils_error` returns: it may exit the process.
+// - Liveness and nullability of any argument; the Windows bodies.
+//
+// OMITTED, fail-closed (see docs/reports/missing-contracts-49-json-utils/):
+// - `flb_utils_set_plugin_string_property` (`src/flb_utils.c:2475-2499`):
+//   with a NULL `field_storage` it returns without taking `new_value`;
+//   otherwise it destroys the slot's old string when it is non-NULL and
+//   stores `new_value` into `*field_storage`. That is a conditional transfer
+//   of `new_value` and a conditional release through the slot; v1 has no
+//   mode for "consume `new_value` into slot `s`, releasing `*s`".
+
+extern fn flb_pack_json(js: ptr<const, u8>, len: usize, buffer: ptr<mut, ptr<mut, u8>>, size: ptr<mut, u8>, root_type: ptr<mut, u8>, consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_json_recs(js: ptr<const, u8>, len: usize, buffer: ptr<mut, ptr<mut, u8>>, size: ptr<mut, u8>, root_type: ptr<mut, u8>, out_records: ptr<mut, u8>, consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_json_state(js: ptr<const, u8>, len: usize, buffer: ptr<mut, ptr<mut, u8>>, size: ptr<mut, u8>, state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_msgpack_expand_map(map_data: ptr<mut, u8>, map_size: usize, kv_arr: ptr<mut, ptr<mut, u8>>, kv_arr_len: usize, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map_data);
+    ensures normal resource_borrowed(map_size);
+    ensures normal resource_borrowed(kv_arr);
+    ensures normal resource_borrowed(kv_arr_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_read_file(path: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_url_split(in_url: ptr<const, u8>, out_protocol: ptr<mut, ptr<mut, u8>>, out_host: ptr<mut, ptr<mut, u8>>, out_port: ptr<mut, ptr<mut, u8>>, out_uri: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_url);
+    ensures normal resource_on_return(eq, 0, resource_out(out_protocol, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_protocol));
+    ensures normal resource_on_return(eq, 0, resource_out(out_host, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_host));
+    ensures normal resource_on_return(eq, 0, resource_out(out_port, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_port));
+    ensures normal resource_on_return(eq, 0, resource_out(out_uri, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_uri));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_error(err: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_none();
+};
