@@ -22,6 +22,10 @@ module contract;
 // - `flb_ml_parser_destroy` (`src/multiline/flb_ml_parser.c:348-383`): leading
 //   null guard `if (!ml_parser) return 0;`, destroys fields/rules, unlinks, and
 //   calls `flb_free(ml_parser)`.
+// - `flb_output_dispatch_create` (`src/flb_output.c:904-925`): allocates an
+//   owned `struct flb_output_dispatch *` via `flb_malloc` (nullable on OOM),
+//   borrows `task`, `out`, and `config`, initializes `_head`, and is
+//   user-count neutral.
 // - `flb_output_dispatch_destroy` (`src/flb_output.c:927-931`): dereferences
 //   `dispatch->magic` unconditionally and calls `flb_free(dispatch)`.
 // - `flb_oauth2_destroy` (`src/flb_oauth2.c:1279-1306`): leading null guard
@@ -44,6 +48,18 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_released(ml_parser, nullable);
     ensures normal resource_return_none();
+};
+
+extern fn flb_output_dispatch_create(task: ptr<mut, u8>,
+                                     out: ptr<mut, u8>,
+                                     config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_user_neutral();
+    ensures normal resource_return_owned(nullable);
 };
 
 extern fn flb_output_dispatch_destroy(dispatch: ptr<mut, u8>) -> unit

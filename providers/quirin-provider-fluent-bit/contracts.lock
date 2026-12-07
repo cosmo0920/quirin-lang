@@ -8768,6 +8768,35 @@
       ]
     },
     {
+      "function": "flb_output_dispatch_create",
+      "module": "fluent_bit/teardown_oauth_pipe_net.qv",
+      "contract_sha256": "f84be912e65b628ea056b2f4dc671421389dbffb8110b5d9457ac3bf1e8ae516",
+      "pinned_at": "2026-12-07T10:57:21Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_output.h",
+              "kind": "declaration",
+              "declaration_sha256": "90c5d8109f8dd75cce28617779c9b2ebfd805e123adb9d5e4ac6ea0596fe442c"
+            },
+            {
+              "path": "src/flb_output.c",
+              "kind": "definition",
+              "declaration_sha256": "90c5d8109f8dd75cce28617779c9b2ebfd805e123adb9d5e4ac6ea0596fe442c",
+              "body_sha256": "97c70eb4692b3758775d9bb8c41b53071a835959f73e8afff4ec3f122f3daa4c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_output_dispatch_destroy",
       "module": "fluent_bit/teardown_oauth_pipe_net.qv",
       "contract_sha256": "8d9d1dd3f0cb9e88524db205f594e8fc20482c3c0cc9456ea6717f90296d67f3",

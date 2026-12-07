@@ -6500,8 +6500,8 @@
       "sha256": "2e8f644446ea81881d177969ad457378963dd39f4c5b3ea11f11987028debe2e"
     },
     "fluent_bit/teardown_oauth_pipe_net.qv": {
-      "clause_count": 38,
-      "declaration_count": 9,
+      "clause_count": 44,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 3,
@@ -6515,6 +6515,26 @@
               }
             ],
             "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_output_dispatch_create",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
           },
           "resource_table": "functions"
         },
@@ -6637,7 +6657,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e7471ea089c98f0cc5a2073a80dd56f4af1d50d1e6c49df67a32cee4d5dbb885"
+      "sha256": "2a565973d6cc468592391352731ac16225279596f89ae0ff070fc960ecb08d25"
     },
     "fluent_bit/time.qv": {
       "clause_count": 5,
