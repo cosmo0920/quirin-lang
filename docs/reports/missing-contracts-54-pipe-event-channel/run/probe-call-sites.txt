@@ -1,0 +1,94 @@
+flb_pipe_event_channel_create 14/8
+src/flb_downstream_worker.c:248:    ret = flb_pipe_event_channel_create(worker->event_loop,
+src/flb_output.c:2090:        ret = flb_pipe_event_channel_create(config->evl,
+src/flb_engine.c:1304:    ret = flb_pipe_event_channel_create(config->evl,
+src/flb_engine.c:1373:    ret = flb_pipe_event_channel_create(config->evl,
+src/flb_engine.c:1382:    ret = flb_pipe_event_channel_create(config->evl,
+src/flb_input_thread.c:272:    ret = flb_pipe_event_channel_create(thi->evl,
+src/flb_input_thread.c:285:    ret = flb_pipe_event_channel_create(thi->evl,
+src/flb_input_thread.c:297:    ret = flb_pipe_event_channel_create(thi->evl,
+src/flb_output_thread.c:478:    ret = flb_pipe_event_channel_create(th_ins->evl,
+src/flb_output_thread.c:783:        ret = flb_pipe_event_channel_create(th_ins->evl,
+src/flb_output_thread.c:832:            ret = flb_pipe_event_channel_create(th_ins->evl,
+src/flb_scheduler.c:794:    ret = flb_pipe_event_channel_create(sched->evl,
+src/flb_lib.c:211:    ret = flb_pipe_event_channel_create(config->ch_evl,
+src/flb_input.c:1418:    ret = flb_pipe_event_channel_create(evl,
+flb_pipe_close 14/6
+src/flb_config.c:641:        flb_pipe_close(config->ch_data[0]);
+src/flb_config.c:645:        flb_pipe_close(config->ch_data[1]);
+src/aws/flb_aws_credentials_process.c:499:    flb_pipe_close(p->stdout_stream[0]);
+src/aws/flb_aws_credentials_process.c:500:    flb_pipe_close(p->stdout_stream[1]);
+src/aws/flb_aws_credentials_process.c:531:    flb_pipe_close(p->stdout_stream[1]);
+plugins/in_tail/tail_config.c:570:    flb_pipe_close(config->ch_manager[0]);
+plugins/in_tail/tail_config.c:571:    flb_pipe_close(config->ch_manager[1]);
+plugins/in_tail/tail_config.c:572:    flb_pipe_close(config->ch_pending[0]);
+plugins/in_tail/tail_config.c:573:    flb_pipe_close(config->ch_pending[1]);
+plugins/in_exec_wasi/in_exec_wasi.c:285:        flb_pipe_close(ctx->ch_manager[0]);
+plugins/in_exec_wasi/in_exec_wasi.c:289:        flb_pipe_close(ctx->ch_manager[1]);
+plugins/in_exec/in_exec.c:487:        flb_pipe_close(ctx->ch_manager[0]);
+plugins/in_exec/in_exec.c:491:        flb_pipe_close(ctx->ch_manager[1]);
+plugins/in_collectd/in_collectd.c:197:    flb_pipe_close(ctx->coll_fd);
+flb_pipe_create 13/11
+src/flb_log.c:864:    ret = flb_pipe_create(log->pipeline_ch);
+src/flb_log.c:1097:    ret = flb_pipe_create(log->ch_mng);
+src/flb_input_ingest.c:614:    result = flb_pipe_create(ins->ingress_queue_channels);
+src/http_server/flb_http_server.c:989:    result = flb_pipe_create(slot->channel);
+src/flb_lib.c:183:    ret = flb_pipe_create(config->ch_data);
+src/flb_ring_buffer.c:122:    result = flb_pipe_create(rb->signal_channels);
+src/flb_input.c:2293:    return flb_pipe_create(in->channel);
+src/aws/flb_aws_credentials_process.c:449:    if (flb_pipe_create(p->stdout_stream) < 0) {;
+plugins/in_event_test/event_test.c:290:    ret = flb_pipe_create(ctx->pipe);
+plugins/in_tail/tail_config.c:128:    ret = flb_pipe_create(ctx->ch_manager);
+plugins/in_tail/tail_config.c:138:    ret = flb_pipe_create(ctx->ch_pending);
+plugins/in_exec_wasi/in_exec_wasi.c:334:        if (flb_pipe_create(ctx->ch_manager)) {
+plugins/in_exec/in_exec.c:542:        if (flb_pipe_create(ctx->ch_manager)) {
+flb_pipe_set_nonblocking 12/7
+src/flb_log.c:869:    flb_pipe_set_nonblocking(log->pipeline_ch[0]);
+src/flb_log.c:870:    flb_pipe_set_nonblocking(log->pipeline_ch[1]);
+src/flb_engine.c:1895:    if (flb_pipe_set_nonblocking(config->ch_self_events[0]) == -1) {
+src/flb_engine.c:2017:        ret = flb_pipe_set_nonblocking(config->notification_channels[0]);
+src/flb_input_ingest.c:619:    flb_pipe_set_nonblocking(ins->ingress_queue_channels[0]);
+src/flb_input_ingest.c:620:    flb_pipe_set_nonblocking(ins->ingress_queue_channels[1]);
+src/flb_output_thread.c:797:        ret = flb_pipe_set_nonblocking(th_ins->ch_parent_events[0]);
+src/flb_output_thread.c:812:        ret = flb_pipe_set_nonblocking(th_ins->ch_parent_events[1]);
+src/flb_ring_buffer.c:129:    flb_pipe_set_nonblocking(rb->signal_channels[0]);
+src/flb_ring_buffer.c:130:    flb_pipe_set_nonblocking(rb->signal_channels[1]);
+plugins/in_tail/tail_config.c:146:        ret = flb_pipe_set_nonblocking(ctx->ch_pending[i]);
+plugins/in_lib/in_lib.c:245:    ret = flb_pipe_set_nonblocking(ctx->fd);
+flb_pipe_destroy 12/6
+src/flb_pipe.c:67:        flb_pipe_destroy(pipefd);
+src/flb_pipe.c:73:        flb_pipe_destroy(pipefd);
+src/flb_log.c:892:    flb_pipe_destroy(log->pipeline_ch);
+src/flb_log.c:1026:    flb_pipe_destroy(log->ch_mng);
+src/flb_log.c:1351:    flb_pipe_destroy(log->ch_mng);
+src/flb_input_ingest.c:628:        flb_pipe_destroy(ins->ingress_queue_channels);
+src/http_server/flb_http_server.c:1001:        flb_pipe_destroy(slot->channel);
+src/http_server/flb_http_server.c:1045:    flb_pipe_destroy(slot->channel);
+src/flb_ring_buffer.c:135:        flb_pipe_destroy(rb->signal_channels);
+src/flb_ring_buffer.c:150:        flb_pipe_destroy(rb->signal_channels);
+src/flb_ring_buffer.c:171:        flb_pipe_destroy(rb->signal_channels);
+plugins/in_lib/in_lib.c:248:        flb_pipe_destroy(in->channel);
+flb_pipe_write_all 4/3
+src/flb_output.c:886:        ret = flb_pipe_write_all(config->ch_self_events[1], &dispatch,
+src/flb_output.c:942:    written = flb_pipe_write_all(pipe_fd, &value, sizeof(value));
+src/flb_output_thread.c:190:    ret = flb_pipe_write_all(ch_parent, &val, sizeof(val));
+src/flb_ring_buffer.c:219:        flb_pipe_write_all(rb->signal_channels[1], ".", 1);
+macros / static inlines:
+definitions:
+src/flb_pipe.c:56:int flb_pipe_create(flb_pipefd_t pipefd[2])
+src/flb_pipe.c:80:void flb_pipe_destroy(flb_pipefd_t pipefd[2])
+src/flb_pipe.c:86:int flb_pipe_close(flb_pipefd_t fd)
+src/flb_pipe.c:91:int flb_pipe_set_nonblocking(flb_pipefd_t fd)
+src/flb_pipe.c:101:int flb_pipe_create(flb_pipefd_t pipefd[2])
+src/flb_pipe.c:106:void flb_pipe_destroy(flb_pipefd_t pipefd[2])
+src/flb_pipe.c:112:int flb_pipe_close(flb_pipefd_t fd)
+src/flb_pipe.c:125:int flb_pipe_set_nonblocking(flb_pipefd_t fd)
+src/flb_pipe.c:137:int flb_pipe_event_channel_create(struct mk_event_loop *loop,
+src/flb_pipe.c:187:ssize_t flb_pipe_write_all(int fd, const void *buf, size_t count)
+prototypes in include/:
+include/fluent-bit/flb_pipe.h:44:int flb_pipe_create(flb_pipefd_t pipefd[2]);
+include/fluent-bit/flb_pipe.h:45:int flb_pipe_event_channel_create(struct mk_event_loop *loop,
+include/fluent-bit/flb_pipe.h:48:void flb_pipe_destroy(flb_pipefd_t pipefd[2]);
+include/fluent-bit/flb_pipe.h:49:int flb_pipe_close(flb_pipefd_t fd);
+include/fluent-bit/flb_pipe.h:50:int flb_pipe_set_nonblocking(flb_pipefd_t fd);
+include/fluent-bit/flb_pipe.h:52:ssize_t flb_pipe_write_all(int fd, const void *buf, size_t count);
