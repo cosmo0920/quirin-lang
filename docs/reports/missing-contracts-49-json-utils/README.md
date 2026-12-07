@@ -135,8 +135,8 @@ claimed.
   of the later `nofollow` switch, and the same failure returns, `flb_calloc`
   check, `free` on a read error and `*out_buf = buf` before `0`. Custody is
   unchanged, so it was pinned with `--function flb_utils_read_file` at each
-  revision (exit 0 each). After that, sync and check were rerun; the results
-  are in the gate table.
+  revision (exit 0 each). Sync and check were then rerun (0/0), and the
+  read-only checks report all seven in force at each revision.
 - Hand-maintained lists: `providers/quirin-provider-fluent-bit/src/lib.rs`
   (`CONTRACTS`, sorted before `parser_lua_sp_blob.qv`) and
   `cycle19-resource-contracts.json` (end of the fluent-bit group).
@@ -174,4 +174,27 @@ Every command ran through `private/toolchain/env.sh`, and builds ran under
 `scripts/gate_slot.py`. Logs are under the worktree's `private/mc49/` and
 `private/gate/`.
 
-GATE-TABLE
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 79563be2f --out private/gate` (scoped; head `885bb5cf4`; the working tree equals records commit `b0bc6f55c`, before this table was added) | 0 | 17 steps passed. **Root:** fmt 0; Clippy 0 (4 scoped runs). **Rust suite:** 279 units, 3,541 passed, 0 failed, 10 ignored (2,076 s). **Probes:** 0 / 0. **Python:** 861 tests OK. **Provider packages:** built and verified. **Provider workspace tests:** 190 passed, 0 failed, 1 ignored (27,211 s under contention). **Provider fmt:** 0. **Provider Clippy:** 0 (13,195 s, mostly waiting in the queue). |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` (build slot, before the gate) | 0 | 4 passed (doc-tests 0) |
+| `providers/contracts.py sync`: before the pin / after the pin / after the live `--function` pins | 1 / 0 / 0 | The first run asks for the pin, as designed. |
+| `providers/contracts.py check`: after the first pin / after the live pins (final module text) | 0 / 0 | |
+| `quirin-audit pin` at `1a9b0d532` | 0 | 423 pinned, 0 flexible, 7 added |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` (first run) | 1 / 1 / 1 | This card: 6 in force; `flb_utils_read_file` not in force (source changed). |
+| `quirin-audit pin --function flb_utils_read_file` at the three revisions | 0 / 0 / 0 | recorded at each |
+| `quirin-audit pin --check` at the three revisions (after) | 1 / 1 / 1 | This card's 7 are in force at each. Crate-wide (recorded / via another revision / not in force): 121 / 285 / 17, 180 / 227 / 16, 33 / 374 / 16; 0 stale. The remaining not-in-force entries belong to other cards' declarations. |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py`, `scripts/build_docs_index.py` | 0 / 0 | |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+Logs:
+
+- `private/mc49/`: `build`, `sync1-3`, `pin`, `check`, `check2`, `check-<rev>`, `pinfn-<rev>`, `live2/`, `cratetest` and `gate.log`.
+- `private/gate/`: `gate.json` and the per-step logs.
+
+Other required checks:
+
+- **Windows-target Clippy:** not needed. The only Rust change is the `CONTRACTS` entry in `src/lib.rs`.
+- **LLP64 scan:** not needed. No test fixture changed.
+- **Lean:** no change.
