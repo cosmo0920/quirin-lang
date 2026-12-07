@@ -1,0 +1,12 @@
+plugins/in_storage_backlog/sb.c 0
+src/flb_input_chunk.c 0
+src/flb_storage.c 0
+src/flb_task.c 0
+src/flb_engine.c 1
+src/flb_engine_dispatch.c 0
+src/flb_scheduler.c 0
+src/flb_output.c 18
+src/flb_input.c 14
+src/flb_filter.c 2
+plugins/in_tail/tail.c 0
+lib/chunkio/src/cio_chunk.c 0

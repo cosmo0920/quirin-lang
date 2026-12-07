@@ -954,7 +954,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-46-overlap-projections](missing-contracts-46-overlap-projections/README.md) | MISSING-CONTRACTS-46-OVERLAP-PROJECTIONS |
 
-| [missing-contracts-50-aws](missing-contracts-50-aws/README.md) | MISSING-CONTRACTS-50-AWS |
+| [missing-contracts-49-json-utils](missing-contracts-49-json-utils/README.md) | MISSING-CONTRACTS-49-JSON-UTILS |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
@@ -1216,8 +1216,6 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r130-instance-registration-trait](r130-instance-registration-trait/README.md) | R130-INSTANCE-TRAIT: custody traits, and `flb_output_new` / `flb_filter_new` through `InstanceRegistry` |
 
 | [r130-integration](r130-integration/README.md) | R130-INTEGRATION: integration decisions for batch r130 |
-
-| [r131-const-refines-mut](r131-const-refines-mut/README.md) | R131-CONST-REFINES-MUT |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

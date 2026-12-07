@@ -4527,6 +4527,64 @@
       "premises": {},
       "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
     },
+    "fluent_bit/pack_json_utils.qv": {
+      "clause_count": 56,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 9,
+          "name": "flb_pack_json",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 10,
+          "name": "flb_pack_json_recs",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_pack_json_state",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_msgpack_expand_map",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_utils_read_file",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 11,
+          "name": "flb_utils_url_split",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_utils_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "aa1bdb0fc5cae369a44df5a7db74d291cf4792ced0617cac9cca30aff9429966"
+    },
     "fluent_bit/parser_lua_sp_blob.qv": {
       "clause_count": 30,
       "declaration_count": 7,
@@ -6950,6 +7008,7 @@
     "fluent_bit/output_flush_id.qv",
     "fluent_bit/output_singleplex.qv",
     "fluent_bit/overlap_projections.qv",
+    "fluent_bit/pack_json_utils.qv",
     "fluent_bit/parser_lua_sp_blob.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
     "fluent_bit/plugin_instance_throttle.qv",

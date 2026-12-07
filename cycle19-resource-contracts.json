@@ -138,6 +138,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/sched_proxy_hs.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/tls/sched_proxy_hs.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/aws_generator_locks_compress.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_residency.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_sizes.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
