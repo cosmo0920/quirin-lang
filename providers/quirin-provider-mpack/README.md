@@ -2,7 +2,7 @@
 
 Library crate `quirin-provider-mpack` (Rust library `quirin_provider_mpack`) in the separate
 `providers/` workspace. It owns the shared Quirin contract modules for
-the mpack MessagePack writer, under `contracts/mpack/` (1 modules). These are canonical
+the mpack MessagePack writer and reader, under `contracts/mpack/` (2 modules). These are canonical
 sources, not copies: the [corpus index](../../contract/corpus.json) names this
 crate's `contracts/` as a root and rejects duplicate logical names. The crate is
 data only; it links no provider runtime and is not an executable package.

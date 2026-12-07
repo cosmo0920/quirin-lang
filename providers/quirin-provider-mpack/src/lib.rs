@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Shared Quirin contract modules for the mpack MessagePack writer.
+//! Shared Quirin contract modules for the mpack MessagePack writer and reader.
 //!
 //! The `.qcore` sources under this crate's `contracts/` are canonical: the
 //! corpus index `contract/corpus.json` names that directory as one of its
@@ -34,10 +34,16 @@ pub const PUBLISHED: &[&str] = &[];
 /// Every contract module this crate owns, as `(logical path, source text)`,
 /// sorted by logical path. The logical path is relative to `contracts/`, which
 /// is the name `contract/corpus.json` resolves (for example `mpack/writer.qv`).
-pub const CONTRACTS: &[(&str, &str)] = &[(
-    "mpack/writer.qv",
-    include_str!("../contracts/mpack/writer.qv"),
-)];
+pub const CONTRACTS: &[(&str, &str)] = &[
+    (
+        "mpack/reader.qv",
+        include_str!("../contracts/mpack/reader.qv"),
+    ),
+    (
+        "mpack/writer.qv",
+        include_str!("../contracts/mpack/writer.qv"),
+    ),
+];
 
 /// The source text of one owned module, by logical path.
 pub fn contract(path: &str) -> Option<&'static str> {
