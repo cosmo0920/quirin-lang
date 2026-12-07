@@ -612,9 +612,13 @@ fn run(arguments: &[String]) -> Result<bool, String> {
     // carry the `monkey` label; the profile's per-library provider table
     // scopes only `monkey-libevent` (the standalone configuration), so a
     // linked run under per-library scoping refuses instead of reusing it.
+    // When `--monkey-database` is also passed with `--monkey-linked`, any
+    // standalone Monkey units not linked into `fluent-bit` still join under
+    // `monkey-libevent`, so both scopes must be resolved.
     if monkey_linked {
         audited_libraries.push(crate::current_route::LINKED_MONKEY_LABEL.into());
-    } else if monkey_database.is_some() {
+    }
+    if monkey_database.is_some() {
         audited_libraries.push("monkey-libevent".into());
     }
     let resolved_library_table = if has_library_providers {

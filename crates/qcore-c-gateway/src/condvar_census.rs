@@ -1798,9 +1798,18 @@ const PATH_BUDGET: usize = 4096;
 /// from there on unresolved: the budget bounds the reading, never a verdict.
 pub const ENTRY_STEP_BUDGET: usize = 200_000;
 
+/// Statement-state steps one test root's run may take. Fail-closed: exhausting
+/// it marks every remaining state unresolved (`Unknown`), bounding memory and
+/// wall time without ever admitting a site.
+pub const ROOT_STEP_BUDGET: usize = ENTRY_STEP_BUDGET;
+
 /// The reason an entry run past its step budget carries.
 pub const ENTRY_BUDGET_EXHAUSTED: &str =
     "the path reader's step budget for this entry's run was exhausted";
+
+/// The reason a test-root run past its step budget carries.
+pub const ROOT_BUDGET_EXHAUSTED: &str =
+    "the path reader's step budget for this root's run was exhausted";
 
 struct C5<'a> {
     scans: &'a [FileScan],
@@ -1823,9 +1832,10 @@ struct C5<'a> {
     stack: Vec<usize>,
     published: BTreeSet<String>,
     releases: BTreeMap<(String, usize, String, String), ReleaseReading>,
-    /// Remaining statement-state steps of a spawned entry's run; `None` for a
-    /// test root (unbounded, as before).
+    /// Remaining statement-state steps of a path run; exhausting it marks
+    /// remaining states unresolved with [`Self::budget_reason`].
     budget: Option<usize>,
+    budget_reason: &'static str,
     /// Card W47-FLB-LIB-LIFECYCLE: the declared lifecycle roles, tracked on a
     /// test root's paths only.
     roles: Option<&'a LifecycleRoles>,
@@ -1941,6 +1951,39 @@ impl C5<'_> {
             .collect()
     }
 
+    fn cap_returns(
+        &self,
+        returns: BTreeSet<(Global, Option<Val>, String)>,
+    ) -> BTreeSet<(Global, Option<Val>, String)> {
+        if returns.len() <= PATH_BUDGET {
+            return returns;
+        }
+        returns
+            .into_iter()
+            .take(PATH_BUDGET)
+            .map(|(mut g, v, site)| {
+                g.unresolved
+                    .insert("the path budget was exceeded".to_owned());
+                (g, v, site)
+            })
+            .collect()
+    }
+
+    fn cap_exits(&self, exits: BTreeSet<(Global, Option<Val>)>) -> BTreeSet<(Global, Option<Val>)> {
+        if exits.len() <= PATH_BUDGET {
+            return exits;
+        }
+        exits
+            .into_iter()
+            .take(PATH_BUDGET)
+            .map(|(mut g, v)| {
+                g.unresolved
+                    .insert("the path budget was exceeded".to_owned());
+                (g, v)
+            })
+            .collect()
+    }
+
     /// Run a root: a `return` records the scope end where it stands, the
     /// closing brace for every path that falls off the end.
     fn run_root(&mut self, root: usize) {
@@ -1948,13 +1991,13 @@ impl C5<'_> {
             let _ = self.run_function(root, Global::default());
             return;
         };
-        let tree = tree.clone();
+        let tree: &[Stmt] = tree.as_slice();
         let def = &self.definitions[root];
         self.types = struct_types(&self.scans[def.file].tokens, def);
         self.stack.push(root);
         let flow = self.block(
             root,
-            &tree,
+            tree,
             BTreeSet::from([(Global::default(), Env::new())]),
         );
         self.stack.pop();
@@ -1990,7 +2033,7 @@ impl C5<'_> {
             return BTreeSet::from([(g, None)]);
         }
         self.stack.push(definition);
-        let tree = tree.clone();
+        let tree: &[Stmt] = tree.as_slice();
         let def = &self.definitions[definition];
         let saved = std::mem::replace(
             &mut self.types,
@@ -2003,7 +2046,7 @@ impl C5<'_> {
             .filter(|(_, joined)| matches!(joined, Joined::Live(_)))
             .map(|(thread, _)| thread.clone())
             .collect();
-        let flow = self.block(definition, &tree, BTreeSet::from([(global, Env::new())]));
+        let flow = self.block(definition, tree, BTreeSet::from([(global, Env::new())]));
         self.types = saved;
         self.stack.pop();
         let mut out = BTreeSet::new();
@@ -2029,7 +2072,7 @@ impl C5<'_> {
         for (g, _) in flow.normal {
             out.insert((note(g, &close), None));
         }
-        out
+        self.cap_exits(out)
     }
 
     fn block(&mut self, definition: usize, list: &[Stmt], states: BTreeSet<PState>) -> PFlow {
@@ -2044,8 +2087,11 @@ impl C5<'_> {
             let inner = self.stmt(definition, stmt, std::mem::take(&mut flow.normal));
             flow.normal = self.cap(inner.normal);
             flow.breaks.extend(inner.breaks);
+            flow.breaks = self.cap(flow.breaks);
             flow.continues.extend(inner.continues);
+            flow.continues = self.cap(flow.continues);
             flow.returns.extend(inner.returns);
+            flow.returns = self.cap_returns(flow.returns);
         }
         flow
     }
@@ -2057,11 +2103,12 @@ impl C5<'_> {
         };
         if let Some(budget) = &mut self.budget {
             if *budget == 0 {
+                let reason = self.budget_reason;
                 return normal(
                     states
                         .into_iter()
                         .map(|(mut g, e)| {
-                            g.unresolved.insert(ENTRY_BUDGET_EXHAUSTED.to_owned());
+                            g.unresolved.insert(reason.to_owned());
                             (g, e)
                         })
                         .collect(),
@@ -2129,9 +2176,13 @@ impl C5<'_> {
                     None => normal(not_taken),
                 };
                 a.normal.extend(b.normal);
+                a.normal = self.cap(a.normal);
                 a.breaks.extend(b.breaks);
+                a.breaks = self.cap(a.breaks);
                 a.continues.extend(b.continues);
+                a.continues = self.cap(a.continues);
                 a.returns.extend(b.returns);
+                a.returns = self.cap_returns(a.returns);
                 a
             }
             Stmt::Loop {
@@ -2226,10 +2277,10 @@ impl C5<'_> {
                 }
                 after.extend(flow.breaks);
                 PFlow {
-                    normal: after,
+                    normal: self.cap(after),
                     breaks: BTreeSet::new(),
                     continues: BTreeSet::new(),
-                    returns: flow.returns,
+                    returns: self.cap_returns(flow.returns),
                 }
             }
         }
@@ -2575,7 +2626,23 @@ impl C5<'_> {
                         .push((ReadLifeEvent::Start(result), site.clone()));
                 }
             }
-            current = next;
+            if self.roles.is_none() {
+                let mut distinct: BTreeSet<(PState, Option<Val>)> = next.into_iter().collect();
+                if distinct.len() > PATH_BUDGET {
+                    distinct = distinct
+                        .into_iter()
+                        .take(PATH_BUDGET)
+                        .map(|((mut g, e), v)| {
+                            g.unresolved
+                                .insert("the path budget was exceeded".to_owned());
+                            ((g, e), v)
+                        })
+                        .collect();
+                }
+                current = distinct.into_iter().collect();
+            } else {
+                current = next;
+            }
             if current.is_empty() {
                 return vec![(None, None)];
             }
@@ -2952,16 +3019,23 @@ pub fn read_program_lifecycle(
     let (thread_sites, self_sites, wrappers) =
         stop_paths::thread_sites(&scans, &definitions, tables, &thread_fields);
     // C5: every test root, with the relevant bodies read.
+    // Run independent test roots in parallel (bounded, deterministic order).
+    let root_tasks: Vec<(usize, &str)> = census
+        .roots
+        .iter()
+        .filter_map(|(root_id, _thread)| {
+            let root_name = census.functions[*root_id].as_str();
+            let &root = by_census.get(root_name)?;
+            relevant.contains(&root).then_some((root, root_name))
+        })
+        .collect();
     let mut releases = Vec::new();
     let mut lifecycle_calls = Vec::new();
-    for (root_id, _thread) in &census.roots {
-        let root_name = &census.functions[*root_id];
-        let Some(&root) = by_census.get(root_name) else {
-            continue;
-        };
-        if !relevant.contains(&root) {
-            continue;
-        }
+    let worker_count = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(8)
+        .min(root_tasks.len().max(1));
+    let run_one_root = |root: usize, root_name: &str| {
         let mut c5 = C5 {
             scans: &scans,
             definitions: &definitions,
@@ -2973,20 +3047,53 @@ pub fn read_program_lifecycle(
             may_thread: &may_thread,
             thread_fields: &thread_fields,
             excluded: &excluded,
-            root: root_name.clone(),
+            root: root_name.to_owned(),
             root_definition: root,
             types: BTreeMap::new(),
             stack: Vec::new(),
             published: BTreeSet::new(),
             releases: BTreeMap::new(),
-            budget: None,
+            budget: Some(ROOT_STEP_BUDGET),
+            budget_reason: ROOT_BUDGET_EXHAUSTED,
             roles,
             trace: false,
             lifecycle_calls: BTreeMap::new(),
         };
         c5.run_root(root);
-        releases.extend(c5.releases.into_values());
-        lifecycle_calls.extend(c5.lifecycle_calls.into_values());
+        (
+            c5.releases.into_values().collect::<Vec<_>>(),
+            c5.lifecycle_calls.into_values().collect::<Vec<_>>(),
+        )
+    };
+    if worker_count <= 1 {
+        for (root, root_name) in root_tasks {
+            let (root_releases, root_calls) = run_one_root(root, root_name);
+            releases.extend(root_releases);
+            lifecycle_calls.extend(root_calls);
+        }
+    } else {
+        let next_index = std::sync::atomic::AtomicUsize::new(0);
+        let mut per_root: Vec<Option<(Vec<ReleaseReading>, Vec<LifecycleCallReading>)>> =
+            (0..root_tasks.len()).map(|_| None).collect();
+        let results_mutex = std::sync::Mutex::new(&mut per_root);
+        std::thread::scope(|scope| {
+            for _ in 0..worker_count {
+                scope.spawn(|| {
+                    loop {
+                        let idx = next_index.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(&(root, root_name)) = root_tasks.get(idx) else {
+                            break;
+                        };
+                        let outcome = run_one_root(root, root_name);
+                        results_mutex.lock().unwrap()[idx] = Some(outcome);
+                    }
+                });
+            }
+        });
+        for (root_releases, root_calls) in per_root.into_iter().flatten() {
+            releases.extend(root_releases);
+            lifecycle_calls.extend(root_calls);
+        }
     }
     // Every spawned entry, run on its own thread to its exit (its releases
     // are not a test root's and are not recorded).
@@ -3018,6 +3125,7 @@ pub fn read_program_lifecycle(
             published: BTreeSet::new(),
             releases: BTreeMap::new(),
             budget: Some(ENTRY_STEP_BUDGET),
+            budget_reason: ENTRY_BUDGET_EXHAUSTED,
             roles: None,
             trace: false,
             lifecycle_calls: BTreeMap::new(),
@@ -3085,6 +3193,7 @@ pub fn read_program_lifecycle(
                 published: BTreeSet::new(),
                 releases: BTreeMap::new(),
                 budget: Some(ENTRY_STEP_BUDGET),
+                budget_reason: ENTRY_BUDGET_EXHAUSTED,
                 roles: None,
                 trace: true,
                 lifecycle_calls: BTreeMap::new(),

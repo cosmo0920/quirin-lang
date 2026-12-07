@@ -143,12 +143,59 @@ pub fn run_for_entries(
         let text = fs::read_to_string(&path).ok()?;
         files.push(CensusFile { path: key, text });
     }
-    let loop_census = (!loop_obligations.is_empty())
-        .then(|| loop_owner_census::census(&files, &loop_obligations, &FLUENT_BIT_HOPS));
-    let sync_census = sync_tables
-        .as_ref()
-        .map(|tables| condvar_join_census::census(&files, &FLUENT_BIT_HOPS, tables));
-    Some(from_censuses(loop_census.as_ref(), sync_census.as_ref()))
+    let mut premises = BTreeSet::new();
+    let loop_decisions: Vec<(
+        String,
+        String,
+        qcore_c_gateway::sync_run_facts::SiteDecision,
+    )> = if !loop_obligations.is_empty() {
+        let loop_census = loop_owner_census::census(&files, &loop_obligations, &FLUENT_BIT_HOPS);
+        premises.insert("P-INSTANCE".to_owned());
+        premises.insert("10p-thread-entry-census".to_owned());
+        loop_census
+            .site_decisions()
+            .into_iter()
+            .map(|(f, c, d)| (f.to_owned(), c.to_owned(), d))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let sync_decisions: Vec<(
+        String,
+        String,
+        qcore_c_gateway::sync_run_facts::SiteDecision,
+    )> = if let Some(tables) = sync_tables.as_ref() {
+        let sync_census = condvar_join_census::census(&files, &FLUENT_BIT_HOPS, tables);
+        premises.insert("P-SYNC-INSTANCE".to_owned());
+        premises.insert("P-JOIN-IDENTITY".to_owned());
+        premises.insert("10q-condvar-join-census".to_owned());
+        sync_census
+            .site_decisions()
+            .into_iter()
+            .map(|(f, c, d)| (f.to_owned(), c.to_owned(), d))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    drop(files);
+    let loop_owner_sites = loop_decisions.len();
+    let thread_sync_sites = sync_decisions.len();
+    let loop_refs: Vec<(&str, &str, qcore_c_gateway::sync_run_facts::SiteDecision)> =
+        loop_decisions
+            .iter()
+            .map(|(f, c, d)| (f.as_str(), c.as_str(), *d))
+            .collect();
+    let sync_refs: Vec<(&str, &str, qcore_c_gateway::sync_run_facts::SiteDecision)> =
+        sync_decisions
+            .iter()
+            .map(|(f, c, d)| (f.as_str(), c.as_str(), *d))
+            .collect();
+    let facts = Arc::new(RunSyncFacts::from_verdicts(loop_refs, sync_refs, premises));
+    Some(SyncPrepass {
+        facts,
+        loop_owner_sites,
+        thread_sync_sites,
+    })
 }
 
 #[cfg(test)]

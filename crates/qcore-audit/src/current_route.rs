@@ -544,9 +544,16 @@ pub fn run_current_route_with_options(
             )?);
             audit.set_member_prepass(prepass);
         }
-        if let Some(sync_prepass) =
-            crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts())
-        {
+        let sync_phase =
+            crate::route_progress::Phase::begin("sync pre-pass", prepass_entries.len(), route.jobs);
+        let sync_prepass =
+            crate::sync_prepass::run_for_entries(&prepass_entries, audit.contracts());
+        sync_phase.end(if sync_prepass.is_some() {
+            "read"
+        } else {
+            "not run"
+        });
+        if let Some(sync_prepass) = sync_prepass {
             audit.set_sync_prepass(sync_prepass);
         }
         drop(prepass_entries);

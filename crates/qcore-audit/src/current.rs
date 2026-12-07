@@ -1026,6 +1026,9 @@ impl CurrentAudit {
             self.counts.syntax_validation_elapsed_us,
             self.counts.line_marked_preprocessing_elapsed_us,
         );
+        for line in self.report.aligned_summary_lines() {
+            println!("{line}");
+        }
         // Card W45-CONTRACT-DEFERRED-REVIEW: pending reviews, tallied and
         // published beside the contract sources they are read from.
         let pending = crate::pending_review::section(&self.contracts, &self.report);

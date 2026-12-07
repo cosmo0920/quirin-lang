@@ -727,6 +727,7 @@ fn read_facts_in(
                 source, unit, contracts,
             )?);
         }
+        facts.clear_build_state();
         Ok(facts)
     };
     let source = fs::read_to_string(&entry.file).map_err(|error| error.to_string())?;
@@ -958,7 +959,6 @@ pub fn run(
             }
             continue;
         }
-        let mut results = Vec::with_capacity(selected.len());
         let _ = crate::parallel::run_ordered(
             selected,
             jobs,
@@ -969,23 +969,20 @@ pub fn run(
                     read_facts_in(&entries[index], (!lifetime.is_empty()).then_some(contracts)),
                 )
             },
-            |result| {
-                results.push(result);
+            |(index, result)| {
+                match result {
+                    Ok(facts) => {
+                        read.insert(index, facts);
+                    }
+                    Err(why) => {
+                        // Never selected again; unread below.
+                        failed_asts.insert(index, format!("its AST is not read: {why}"));
+                        read.insert(index, MemberFacts::default());
+                    }
+                }
                 Ok::<(), ()>(())
             },
         );
-        for (index, result) in results {
-            match result {
-                Ok(facts) => {
-                    read.insert(index, facts);
-                }
-                Err(why) => {
-                    // Never selected again; unread below.
-                    failed_asts.insert(index, format!("its AST is not read: {why}"));
-                    read.insert(index, MemberFacts::default());
-                }
-            }
-        }
     }
     // The units the final tokens make relevant but that are not read: a
     // unit that is not C naming a token, a unit whose preprocessing failed

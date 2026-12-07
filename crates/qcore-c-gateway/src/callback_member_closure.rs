@@ -1554,6 +1554,20 @@ impl MemberFacts {
         &self.enumerators
     }
 
+    /// Release AST-reading build-state tables (`#[serde(skip)]` fields) that
+    /// are only needed while constructing a single unit's [`MemberFacts`] and
+    /// never consulted by cross-unit closure or serialized facts.
+    pub fn clear_build_state(&mut self) {
+        self.function_typedefs.clear();
+        self.pointer_typedefs.clear();
+        self.record_typedefs.clear();
+        self.enumerators.clear();
+        self.record_fields.clear();
+        self.unions.clear();
+        self.enum_typedefs.clear();
+        self.enum_members.clear();
+    }
+
     /// Card SUPPLIED-OWNED-RETURN-CODE-HANDOFF (rules 12m, 13l): the
     /// enumerations by the types that name them, every function's result
     /// type, and every definition's caller-branch reading.
