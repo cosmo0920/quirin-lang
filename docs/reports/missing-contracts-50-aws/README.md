@@ -123,7 +123,43 @@ functions refuses as `relational-untested`.
 
 ## Pin and provider checks
 
-PIN_SECTION
+- `quirin-audit pin --source-root <prepared 1a9b0d532 checkout> --crate
+  quirin-provider-fluent-bit`: exit 0, 425 pinned, 0 flexible (416
+  before). The nine new entries were added, and the `contracts.lock` diff
+  is insertions only (261 lines); no existing entry changed.
+- The first `python3 providers/contracts.py sync` (before the pin) exited 1
+  with "stale lock" lines for the nine new functions and asked for the pin,
+  as designed; it had already loaded the module (the loader accepted it).
+  After the pin, `sync` exited 0 and `check` exited 0.
+  `contract-inventory.lock` records module
+  `fluent_bit/aws/aws_generator_locks_compress.qv`.
+- Live routes' revisions (USER DECISION 2026-12-05). `quirin-audit pin
+  --source-root <tree> --check --crate quirin-provider-fluent-bit` (read
+  only):
+
+  | Revision | Route | This card's 9 declarations | Crate-wide line |
+  |---|---|---|---|
+  | `66910c10` | corpus / twelve-home | 9 in force through the `1a9b0d532` identity, 0 not in force | 120 recorded, 288 via another revision, 17 not in force, 0 stale |
+  | `046accf6` | system | 9 in force through the `1a9b0d532` identity, 0 not in force | 179 recorded, 230 via another, 16 not in force, 0 stale |
+  | `6d12f29c` | slice | 9 in force through the `1a9b0d532` identity, 0 not in force | 32 recorded, 377 via another, 16 not in force, 0 stale |
+
+  Each check exits 1; the not-in-force entries are pre-existing
+  declarations of other cards, none of this card's. No `--function` pin
+  was needed and the lock is unchanged by this step. The bodies agree as
+  well: [scripts/revdiff.sh](scripts/revdiff.sh) and
+  [scripts/fndiff.sh](scripts/fndiff.sh) show `flb_aws_util.c`,
+  `flb_aws_compress.c` and `flb_aws_error_reporter.c` byte-identical at all
+  three trees, and the bodies of `try_lock_provider`, `unlock_provider`,
+  `flb_gzip_compress`, `flb_zstd_compress`, `flb_snappy_compress` and the
+  snappy wrapper identical ([run/live-revisions-files.txt](run/live-revisions-files.txt),
+  [run/live-revisions-bodies.txt](run/live-revisions-bodies.txt)). Logs:
+  `private/mc50/check-{66910c10,046accf6,6d12f29c}.log`.
+- The module was registered by hand in the module commit:
+  `providers/quirin-provider-fluent-bit/src/lib.rs` (`CONTRACTS`, sorted,
+  after `aws_client_sigv4.qv`) and `cycle19-resource-contracts.json` (end of
+  the fluent-bit group).
+- No host path was written under `providers/`. No `#view_of` was added, so
+  `quirin-audit views --check` does not apply.
 
 ## Files likely to conflict
 
@@ -158,4 +194,26 @@ R131-INSTANCE-CONSTRUCTORS edits it:
 
 ## Gate
 
-GATE_SECTION
+Every command ran through `private/toolchain/env.sh`, and builds ran under
+`scripts/gate_slot.py`. Logs are under the worktree's `private/mc50/` and
+`private/gate/` (`private/gate/gate.json`).
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 79563be2f` (scoped; tree `2680828b1`, the module commit `287990f6c` plus the records draft; the index-only commit `fb47e94ab` and this table landed after it started) | 0 | 17 steps passed: fmt and Clippy (root, scoped) 0; rust-suite 279 units, 3,541 passed, 0 failed, 10 ignored (1,876 s); probes 0; Python 861 tests OK; provider packages built and verified; provider workspace tests 190 passed, 0 failed, 1 ignored (15,650 s); provider fmt 0; provider Clippy 0 (12,915 s) |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 passed, 0 failed |
+| `providers/contracts.py sync` (before pin / after pin) | 1 / 0 | the first asks for the pin, as designed |
+| `providers/contracts.py check` | 0 | |
+| `quirin-audit pin --crate quirin-provider-fluent-bit` at `1a9b0d532` | 0 | 425 pinned, 0 flexible, 9 added |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` | 1 / 1 / 1 | this card's 9 in force at each; only "not recorded" lines for them |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | 10 index files written |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+`contracts.py check` and the crate test ran before the scoped gate, so
+nothing rebuilt `target/` under its rust-suite. The only Rust change is
+the `src/lib.rs` `CONTRACTS` entry and no test fixture changed, so neither
+Windows-target Clippy nor the LLP64 scan applies. No Lean change. The
+fluent-bit-system route, opt-in current and the pinned routes were not run
+(per the batch brief).
