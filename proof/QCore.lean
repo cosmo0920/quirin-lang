@@ -131,6 +131,7 @@ import QCore.ConditionalGroupDepth
 import QCore.CondvarJoin
 import QCore.Connectives
 import QCore.ConstantDoWhile
+import QCore.ConsumedReturnRefusal
 import QCore.ContainerPublication
 import QCore.ContainerRootReach
 import QCore.ContextualCustody

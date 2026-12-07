@@ -1,0 +1,9 @@
+import QCore.ConsumedReturnRefusal
+
+#print axioms QCore.ConsumedReturnRefusal.consumed_return_refuses_not_accuses
+#print axioms QCore.ConsumedReturnRefusal.escaped_never_transfers_safe
+#print axioms QCore.ConsumedReturnRefusal.forget_marked_return_accuses
+#print axioms QCore.ConsumedReturnRefusal.released_return_accuses
+#print axioms QCore.ConsumedReturnRefusal.consumed_arg_double_consume_accuses
+#print axioms QCore.ConsumedReturnRefusal.published_keeps_publication_refusal
+#print axioms QCore.ConsumedReturnRefusal.live_transfers_safe

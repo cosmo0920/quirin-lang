@@ -4753,7 +4753,15 @@ pub(super) fn transfer_base(
                     &mut state,
                     diagnostics,
                 );
-            if state.pointers.contains_key(source) && !scalar_fact && !nullable_return {
+            let consumed_return = state.pointers.contains_key(source)
+                && !scalar_fact
+                && !nullable_return
+                && refuse_return_of_consumed(function, node.line, source, &mut state, diagnostics);
+            if state.pointers.contains_key(source)
+                && !scalar_fact
+                && !nullable_return
+                && !consumed_return
+            {
                 apply_resource_action(
                     function,
                     node.line,
@@ -5489,6 +5497,48 @@ impl crate::indirect_chain_access::ChainView for AbstractState {
         }
         self.field_links.get(&owner)?.get(field)
     }
+}
+
+/// Refuse a `return` of a pointer whose single resolved identity was already
+/// consumed by a callee (`status == ESCAPED`, not published, not forget-marked
+/// by `ElementsReleased`), so insert-and-return-borrowed-handle helpers (such
+/// as `cmt_otlp_metadata.c::legacy_child`) refuse fail-closed (`Unknown`)
+/// instead of accusing `CustodyConflict` (`Unsafe`).
+fn refuse_return_of_consumed(
+    function: &str,
+    line: usize,
+    source: &str,
+    state: &mut AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) -> bool {
+    let Some(pointer) = state.pointers.get(source).cloned() else {
+        return false;
+    };
+    let resolved =
+        !pointer.unknown && pointer.targets.len() == 1 && pointer.derivation.is_identity();
+    if !resolved {
+        return false;
+    }
+    let site = *pointer.targets.first().expect("one target");
+    let status = state.resources.get(&site).copied().unwrap_or(0);
+    if status != ESCAPED
+        || state.published.contains(&site)
+        || state.forget_marked.contains_key(&site)
+    {
+        return false;
+    }
+    diagnostics.insert(LegacyDiagnostic {
+        function: function.to_owned(),
+        line,
+        kind: LegacyDiagnosticKind::Unsupported {
+            description: format!(
+                "return of `{source}`, which a callee already consumed; non-owning return is unmodeled"
+            ),
+        },
+    });
+    mark_unresolved_effect(state, &pointer);
+    state.unmodeled = true;
+    true
 }
 
 #[allow(clippy::too_many_arguments)]

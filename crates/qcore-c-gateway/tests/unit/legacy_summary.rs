@@ -1985,3 +1985,67 @@ fn final_contextual_body_moves_without_losing_summary_or_body_data() {
         analyze_cfg_with_entry(cfg, &EntryCustody::default())
     );
 }
+
+#[test]
+fn returning_a_consumed_resource_refuses_unknown_instead_of_custody_conflict() {
+    const Q_INSERT: (&str, &str) = (
+        "insert.qv",
+        r#"module contract;
+extern fn q_insert(parent: ptr<mut, u8>, child: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_on_return(eq, 0, resource_consumed(child, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(child, nullable));
+    ensures normal resource_return_none();
+};
+"#,
+    );
+    // Insert-and-return-borrowed-handle pattern (`cmt_otlp_metadata.c::legacy_child`).
+    let source = "void *subject(void *parent) {\n\
+        void *child = q_alloc();\n\
+        if (!child) return 0;\n\
+        if (q_insert(parent, child) != 0) {\n\
+            q_free(child);\n\
+            return 0;\n\
+        }\n\
+        return child;\n\
+    }";
+    let result = analyze(source, &[Q_BASE, Q_INSERT]);
+    assert_eq!(result.status, AnalysisStatus::Unknown);
+    assert!(!has(&result, "subject", |kind| matches!(
+        kind,
+        LegacyDiagnosticKind::CustodyConflict { .. } | LegacyDiagnosticKind::Leak { .. }
+    )));
+    assert!(has(&result, "subject", |kind| matches!(
+        kind,
+        LegacyDiagnosticKind::Unsupported { description }
+            if description.contains("already consumed")
+    )));
+
+    // Unconditional consume-then-return also refuses Unknown, never Unsafe or Safe.
+    let direct = base("void *subject(void) { void *p = q_alloc(); q_transfer(p); return p; }");
+    assert_eq!(direct.status, AnalysisStatus::Unknown);
+    assert!(!has(&direct, "subject", |kind| matches!(
+        kind,
+        LegacyDiagnosticKind::CustodyConflict { .. }
+    )));
+    assert!(has(&direct, "subject", |kind| matches!(
+        kind,
+        LegacyDiagnosticKind::Unsupported { description }
+            if description.contains("already consumed")
+    )));
+}
+
+#[test]
+fn returning_a_released_resource_still_accuses_custody_conflict() {
+    let released = base("void *subject(void) { void *p = q_alloc(); q_free(p); return p; }");
+    assert_eq!(released.status, AnalysisStatus::Unsafe);
+    assert!(has(&released, "subject", |kind| matches!(
+        kind,
+        LegacyDiagnosticKind::CustodyConflict { .. }
+    )));
+
+    let live = base("void *subject(void) { void *p = q_alloc(); return p; }");
+    assert_eq!(live.status, AnalysisStatus::Safe);
+}
