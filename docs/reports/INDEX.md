@@ -954,7 +954,15 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-46-overlap-projections](missing-contracts-46-overlap-projections/README.md) | MISSING-CONTRACTS-46-OVERLAP-PROJECTIONS |
 
+| [missing-contracts-47-libc-pthread](missing-contracts-47-libc-pthread/README.md) | MISSING-CONTRACTS-47-LIBC-PTHREAD |
+
 | [missing-contracts-48-libc-stdio](missing-contracts-48-libc-stdio/README.md) | R131-48 (MISSING-CONTRACTS-48-LIBC-STDIO) |
+
+| [missing-contracts-49-json-utils](missing-contracts-49-json-utils/README.md) | MISSING-CONTRACTS-49-JSON-UTILS |
+
+| [missing-contracts-50-aws](missing-contracts-50-aws/README.md) | MISSING-CONTRACTS-50-AWS |
+
+| [missing-contracts-51-sched-proxy-hs](missing-contracts-51-sched-proxy-hs/README.md) | MISSING-CONTRACTS-51-SCHED-PROXY-HS |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
@@ -1217,7 +1225,11 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r130-integration](r130-integration/README.md) | R130-INTEGRATION: integration decisions for batch r130 |
 
+| [r131-const-refines-mut](r131-const-refines-mut/README.md) | R131-CONST-REFINES-MUT |
+
 | [r131-instance-constructors](r131-instance-constructors/README.md) | R131-INSTANCE-CONSTRUCTORS: all four plugin-instance constructors through `InstanceRegistry` |
+
+| [r131-integration](r131-integration/README.md) | R131-INTEGRATION: integration decisions for batch r131 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
