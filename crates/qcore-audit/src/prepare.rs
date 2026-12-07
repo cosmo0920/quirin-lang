@@ -1031,6 +1031,17 @@ fn prepare_all(
     } else {
         None
     };
+    let executable = if options.run {
+        Some(std::env::current_exe().map_err(|error| error.to_string())?)
+    } else {
+        None
+    };
+    if options.fluent_bit_core {
+        let audit_bin = executable
+            .as_deref()
+            .ok_or("--fluent-bit-core / --fb-core requires --run")?;
+        prepare_user_crate_checkers(repository, audit_bin, options.verbose)?;
+    }
     let started = Instant::now();
     if options.verbose {
         eprintln!(
@@ -1185,13 +1196,15 @@ fn prepare_all(
         return Ok(ExitCode::SUCCESS);
     };
     create_dir_all(&reports)?;
-    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+    let executable = executable
+        .as_deref()
+        .ok_or("missing current executable for --run")?;
     eprintln!(
         "running: QCORE_CLANG={audit_clang} {} {}",
         executable.display(),
         current.join(" ")
     );
-    let status = Command::new(&executable)
+    let status = Command::new(executable)
         .args(&current)
         .env("QCORE_CLANG", &audit_clang)
         .status()
@@ -1201,6 +1214,63 @@ fn prepare_all(
         Some(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
         None => ExitCode::FAILURE,
     })
+}
+
+/// Build the `providers/package.py checkers` invocation that installs the
+/// user-crate checker plugins required by `providers/user-crates-load-path.json`.
+fn user_crate_checkers_command(
+    repository: &Path,
+    audit_bin: &Path,
+) -> Result<(&'static str, Vec<String>), String> {
+    let python = if cfg!(windows) { "python" } else { "python3" };
+    let script = repository.join("providers/package.py");
+    Ok((
+        python,
+        vec![
+            text(&script)?.into(),
+            "checkers".into(),
+            "--audit-bin".into(),
+            text(audit_bin)?.into(),
+        ],
+    ))
+}
+
+/// Install and verify the user-crate checker plugins (`quirin-provider-libcurl`,
+/// `quirin-provider-onigmo`, `quirin-provider-openssl`) before `--fb-core`
+/// loads `providers/user-crates-load-path.json`.
+fn prepare_user_crate_checkers(
+    repository: &Path,
+    audit_bin: &Path,
+    verbose: bool,
+) -> Result<(), String> {
+    let started = Instant::now();
+    eprintln!("prepare: building user-crate checker plugins");
+    let (python, args) = user_crate_checkers_command(repository, audit_bin)?;
+    let output = Command::new(python)
+        .args(&args)
+        .current_dir(repository)
+        .output()
+        .map_err(|error| format!("{python} {}: {error}", args.join(" ")))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let detail = [stderr.trim(), stdout.trim()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Err(format!(
+            "user-crate checker preparation failed ({}): {detail}",
+            output.status
+        ));
+    }
+    if verbose {
+        eprintln!(
+            "[prepare] user-crate checker plugins ready ({} ms)",
+            started.elapsed().as_millis()
+        );
+    }
+    Ok(())
 }
 
 /// Build the `quirin-audit current` argv chained by `prepare --run`.
@@ -1794,6 +1864,25 @@ mod tests {
             fb.providers
                 .iter()
                 .any(|p| p == "quirin-provider-fluent-bit")
+        );
+        assert!(
+            providers.libraries.contains_key("monkey"),
+            "core-library-providers.json must declare linked `monkey` because prepare --run passes --monkey-linked"
+        );
+
+        let (python, checker_args) =
+            user_crate_checkers_command(repo, Path::new("/bin/quirin-audit")).unwrap();
+        assert_eq!(python, if cfg!(windows) { "python" } else { "python3" });
+        assert_eq!(
+            checker_args,
+            vec![
+                repo.join("providers/package.py")
+                    .to_string_lossy()
+                    .into_owned(),
+                "checkers".to_owned(),
+                "--audit-bin".to_owned(),
+                "/bin/quirin-audit".to_owned(),
+            ]
         );
     }
 

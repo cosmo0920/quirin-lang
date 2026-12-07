@@ -878,7 +878,7 @@ def contracts_module():
     return module
 
 
-def checkers(target):
+def checkers(target, audit_bin=None):
     """Card OPENSSL-PROVIDER-PLUGIN: build every user crate's checker plugin,
     install each as the verified package its `quirin-plugin.json` bindings
     name (`<crate>/<package>`, a build product the crate ignores), and check
@@ -929,8 +929,11 @@ def checkers(target):
                           "plugin_id": template["plugin_id"],
                           "executable_sha256": template["package_digest"]})
     if installed:
-        workspace = REPO / "Cargo.toml"
-        audit = root_workspace_executable("bin", "quirin-audit", "user load path check", workspace)
+        if audit_bin is not None:
+            audit = str(audit_bin)
+        else:
+            workspace = REPO / "Cargo.toml"
+            audit = root_workspace_executable("bin", "quirin-audit", "user load path check", workspace)
         load_path = str(ROOT / contracts.USER_LOAD_PATH)
         for command in (["plugin", "views", "--load-path", load_path],
                         ["pin", "--verify-contracts", "--load-path", load_path]):
@@ -967,12 +970,18 @@ def main():
         "user load path against them (card OPENSSL-PROVIDER-PLUGIN)")
     checkers_parser.add_argument("--target-dir", type=Path,
                                  default=ROOT / "target" / "checkers")
+    checkers_parser.add_argument(
+        "--audit-bin", type=Path,
+        help="path to an already-built quirin-audit executable for user load-path checks")
     args = parser.parse_args()
     if args.command == "build":
         build(args.output.resolve(), args.target_dir.resolve(),
               checks=not args.skip_checks)
     elif args.command == "checkers":
-        checkers(args.target_dir.resolve())
+        checkers(
+            args.target_dir.resolve(),
+            audit_bin=args.audit_bin.resolve() if args.audit_bin is not None else None,
+        )
     elif args.command == "reproduce":
         output = args.output.resolve()
         work = (args.work_dir or output.with_name(output.name + ".reproduce")).resolve()

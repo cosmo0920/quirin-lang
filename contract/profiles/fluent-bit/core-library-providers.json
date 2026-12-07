@@ -42,6 +42,13 @@
       ],
       "dependent_libraries": []
     },
+    "monkey": {
+      "providers": [
+        "quirin-provider-libc",
+        "qcore-provider-libevent"
+      ],
+      "dependent_libraries": []
+    },
     "monkey-libevent": {
       "providers": [
         "quirin-provider-libc",
