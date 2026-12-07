@@ -1,0 +1,144 @@
+mpack_read_tag 21/3
+src/flb_mp.c:516:            ret = scan_log_value(reader, mpack_read_tag(reader), depth + 1);
+src/flb_mp.c:526:            key = mpack_read_tag(reader);
+src/flb_mp.c:531:            ret = scan_log_value(reader, mpack_read_tag(reader), depth + 1);
+src/flb_mp.c:671:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:677:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:683:            tag = mpack_read_tag(&reader);
+src/flb_mp.c:712:            tag = mpack_read_tag(&reader);
+src/flb_mp.c:721:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:840:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:845:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:851:            tag = mpack_read_tag(&reader);
+src/flb_mp.c:935:    tag = mpack_read_tag(&reader);
+src/flb_mp.c:937:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:939:            tag = mpack_read_tag(&reader);
+src/flb_mp.c:993:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:999:        tag = mpack_read_tag(&reader);
+src/flb_mp.c:1005:            tag = mpack_read_tag(&reader);
+src/flb_time.c:551:    tag = mpack_read_tag(reader);
+src/flb_time.c:562:    tag = mpack_read_tag(reader);
+src/flb_time.c:574:        tag = mpack_read_tag(reader);
+src/flb_lua.c:119:    tag = mpack_read_tag(reader);
+mpack_reader_error 14/3
+src/flb_mp.c:508:    if (depth >= 64 || mpack_reader_error(reader) != mpack_ok) {
+src/flb_mp.c:554:    if (mpack_reader_error(reader) != mpack_ok) {
+src/flb_mp.c:705:        if (mpack_reader_error(&reader) != mpack_ok ||
+src/flb_mp.c:728:        if (mpack_reader_error(&reader) != mpack_ok) {
+src/flb_mp.c:883:        if (mpack_reader_error(&reader) != mpack_ok) {
+src/flb_mp.c:946:            if (mpack_reader_error(&reader) == mpack_ok) {
+src/flb_mp.c:1043:        if (mpack_reader_error(&reader) != mpack_ok ||
+src/flb_mp.c:1374:            if (mpack_reader_error(&reader)) {
+src/flb_time.c:553:    if (mpack_reader_error(reader) != mpack_ok ||
+src/flb_time.c:564:    if (mpack_reader_error(reader) != mpack_ok) {
+src/flb_time.c:576:        if (mpack_reader_error(reader) != mpack_ok) {
+src/flb_lua.c:120:    if (mpack_reader_error(reader) != mpack_ok) {
+src/flb_lua.c:158:            if (mpack_reader_error(reader) != mpack_ok) {
+src/flb_lua.c:219:    if (mpack_reader_error(reader) != mpack_ok) {
+mpack_discard 6/2
+src/flb_mp.c:877:            mpack_discard(&reader);
+src/flb_mp.c:880:        mpack_discard(&reader);
+src/flb_mp.c:1035:            mpack_discard(&reader);
+src/flb_mp.c:1040:        mpack_discard(&reader);
+src/flb_mp.c:1373:            mpack_discard(&reader);
+src/flb_time.c:630:        mpack_discard(reader);
+mpack_done_ext 5/1
+src/flb_mp.c:548:        mpack_done_ext(reader);
+src/flb_mp.c:693:            mpack_done_ext(&reader);
+src/flb_mp.c:859:            mpack_done_ext(&reader);
+src/flb_mp.c:867:            mpack_done_ext(&reader);
+src/flb_mp.c:1023:            mpack_done_ext(&reader);
+mpack_reader_init_data 5/1
+src/flb_mp.c:667:    mpack_reader_init_data(&reader, data, bytes);
+src/flb_mp.c:837:    mpack_reader_init_data(&reader, data, bytes);
+src/flb_mp.c:933:    mpack_reader_init_data(&reader, data, bytes);
+src/flb_mp.c:989:    mpack_reader_init_data(&reader, (const char *) data + offset, bytes - offset);
+src/flb_mp.c:1367:        mpack_reader_init_data(&reader, (const char *) data, bytes);
+mpack_reader_remaining 5/1
+src/flb_mp.c:669:    while (mpack_reader_remaining(&reader, NULL) > 0) {
+src/flb_mp.c:839:    while (mpack_reader_remaining(&reader, NULL) > 0) {
+src/flb_mp.c:991:    while (mpack_reader_remaining(&reader, NULL) > 0) {
+src/flb_mp.c:1058:        position = (bytes - offset) - mpack_reader_remaining(&reader, NULL);
+src/flb_mp.c:1369:            remaining = mpack_reader_remaining(&reader, NULL);
+mpack_reader_flag_error 4/1
+src/flb_mp.c:762:        mpack_reader_flag_error(&reader, mpack_error_invalid);
+src/flb_mp.c:916:        mpack_reader_flag_error(&reader, mpack_error_invalid);
+src/flb_mp.c:958:    mpack_reader_flag_error(&reader, mpack_error_invalid);
+src/flb_mp.c:1081:        mpack_reader_flag_error(&reader, mpack_error_invalid);
+mpack_skip_bytes 4/1
+src/flb_mp.c:539:        mpack_skip_bytes(reader, mpack_tag_str_length(&tag));
+src/flb_mp.c:543:        mpack_skip_bytes(reader, mpack_tag_bin_length(&tag));
+src/flb_mp.c:547:        mpack_skip_bytes(reader, mpack_tag_ext_length(&tag));
+src/flb_mp.c:866:            mpack_skip_bytes(&reader, mpack_tag_ext_length(&tag));
+definitions and prototypes per bundled copy:
+== lib/mpack-amalgamation-1.1.1
+mpack.h:4782:mpack_tag_t mpack_read_tag(mpack_reader_t* reader);
+mpack.c:3699:mpack_tag_t mpack_read_tag(mpack_reader_t* reader) {
+mpack.h:4708:MPACK_INLINE mpack_error_t mpack_reader_error(mpack_reader_t* reader) {
+mpack.h:5134:void mpack_discard(mpack_reader_t* reader);
+mpack.c:3757:void mpack_discard(mpack_reader_t* reader) {
+mpack.h:5125:MPACK_INLINE void mpack_done_ext(mpack_reader_t* reader) {
+mpack.h:4519:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count);
+mpack.c:2823:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count) {
+mpack.h:4758:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data);
+mpack.c:2965:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data) {
+mpack.h:4722:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error);
+mpack.c:2979:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error) {
+mpack.h:4814:void mpack_skip_bytes(mpack_reader_t* reader, size_t count);
+mpack.c:3161:void mpack_skip_bytes(mpack_reader_t* reader, size_t count) {
+== lib/cmetrics/lib/mpack
+mpack.h:3854:mpack_tag_t mpack_read_tag(mpack_reader_t* reader);
+mpack.c:2992:mpack_tag_t mpack_read_tag(mpack_reader_t* reader) {
+mpack.h:3780:MPACK_INLINE mpack_error_t mpack_reader_error(mpack_reader_t* reader) {
+mpack.h:4206:void mpack_discard(mpack_reader_t* reader);
+mpack.c:3050:void mpack_discard(mpack_reader_t* reader) {
+mpack.h:4197:MPACK_INLINE void mpack_done_ext(mpack_reader_t* reader) {
+mpack.h:3591:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count);
+mpack.c:2124:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count) {
+mpack.h:3830:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data);
+mpack.c:2266:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data) {
+mpack.h:3794:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error);
+mpack.c:2280:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error) {
+mpack.h:3886:void mpack_skip_bytes(mpack_reader_t* reader, size_t count);
+mpack.c:2462:void mpack_skip_bytes(mpack_reader_t* reader, size_t count) {
+== lib/ctraces/lib/mpack
+mpack.h:3854:mpack_tag_t mpack_read_tag(mpack_reader_t* reader);
+mpack.c:2992:mpack_tag_t mpack_read_tag(mpack_reader_t* reader) {
+mpack.h:3780:MPACK_INLINE mpack_error_t mpack_reader_error(mpack_reader_t* reader) {
+mpack.h:4206:void mpack_discard(mpack_reader_t* reader);
+mpack.c:3050:void mpack_discard(mpack_reader_t* reader) {
+mpack.h:4197:MPACK_INLINE void mpack_done_ext(mpack_reader_t* reader) {
+mpack.h:3591:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count);
+mpack.c:2124:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count) {
+mpack.h:3830:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data);
+mpack.c:2266:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data) {
+mpack.h:3794:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error);
+mpack.c:2280:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error) {
+mpack.h:3886:void mpack_skip_bytes(mpack_reader_t* reader, size_t count);
+mpack.c:2462:void mpack_skip_bytes(mpack_reader_t* reader, size_t count) {
+== lib/cprofiles/lib/mpack
+mpack.h:3854:mpack_tag_t mpack_read_tag(mpack_reader_t* reader);
+mpack.c:2992:mpack_tag_t mpack_read_tag(mpack_reader_t* reader) {
+mpack.h:3780:MPACK_INLINE mpack_error_t mpack_reader_error(mpack_reader_t* reader) {
+mpack.h:4206:void mpack_discard(mpack_reader_t* reader);
+mpack.c:3050:void mpack_discard(mpack_reader_t* reader) {
+mpack.h:4197:MPACK_INLINE void mpack_done_ext(mpack_reader_t* reader) {
+mpack.h:3591:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count);
+mpack.c:2124:void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count) {
+mpack.h:3830:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data);
+mpack.c:2266:size_t mpack_reader_remaining(mpack_reader_t* reader, const char** data) {
+mpack.h:3794:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error);
+mpack.c:2280:void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error) {
+mpack.h:3886:void mpack_skip_bytes(mpack_reader_t* reader, size_t count);
+mpack.c:2462:void mpack_skip_bytes(mpack_reader_t* reader, size_t count) {
+calls from bundled library sources (cmetrics, ctraces, cprofiles src/):
+mpack_read_tag 22
+mpack_reader_error 46
+mpack_discard 0
+mpack_done_ext 0
+mpack_reader_init_data 4
+mpack_reader_remaining 4
+mpack_reader_flag_error 2
+mpack_skip_bytes 0
+reader callback setters and callback-installing initialisers (src, plugins, include, cmetrics/ctraces/cprofiles src):
+(end of setter list)
