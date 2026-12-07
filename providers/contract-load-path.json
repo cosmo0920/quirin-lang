@@ -418,6 +418,7 @@
       ],
       "modules": [
         "fluent_bit/aws/aws_client_sigv4.qv",
+        "fluent_bit/aws/aws_generator_locks_compress.qv",
         "fluent_bit/busy_state.qv",
         "fluent_bit/cf_env_kv_parser.qv",
         "fluent_bit/cf_ra_cond_ext.qv",
@@ -852,6 +853,7 @@
       ],
       "resource_view": [
         "fluent_bit/aws/aws_client_sigv4.qv",
+        "fluent_bit/aws/aws_generator_locks_compress.qv",
         "fluent_bit/cf_env_kv_parser.qv",
         "fluent_bit/cf_ra_cond_ext.qv",
         "fluent_bit/config_format/cf_ra_cond_ext.qv",

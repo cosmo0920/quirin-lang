@@ -1,0 +1,130 @@
+flb_aws_client_generator 27/13
+src/aws/flb_aws_credentials.c:409:                                                      flb_aws_client_generator(),
+src/aws/flb_aws_credentials.c:456:                                               flb_aws_client_generator());
+src/aws/flb_aws_msk_iam.c:223:                                                      flb_aws_client_generator(),
+src/aws/flb_aws_msk_iam.c:678:                                                      flb_aws_client_generator(),
+plugins/out_http/http_conf.c:162:            flb_aws_client_generator()
+plugins/filter_aws/aws.c:178:        generator = flb_aws_client_generator();
+plugins/out_kinesis_firehose/firehose.c:213:                                                           flb_aws_client_generator(),
+plugins/out_kinesis_firehose/firehose.c:256:                                                    flb_aws_client_generator());
+plugins/out_kinesis_firehose/firehose.c:279:    struct flb_aws_client_generator *generator = flb_aws_client_generator();
+plugins/out_opensearch/os_conf.c:286:                                                                   flb_aws_client_generator(),
+plugins/out_opensearch/os_conf.c:340:                                                            flb_aws_client_generator());
+plugins/out_s3/s3.c:1555:                                                       flb_aws_client_generator(),
+plugins/out_s3/s3.c:1603:                                                flb_aws_client_generator());
+plugins/out_s3/s3.c:1627:    generator = flb_aws_client_generator();
+plugins/out_kinesis_streams/kinesis.c:213:                                                           flb_aws_client_generator(),
+plugins/out_kinesis_streams/kinesis.c:263:                                                    flb_aws_client_generator());
+plugins/out_kinesis_streams/kinesis.c:286:    struct flb_aws_client_generator *generator = flb_aws_client_generator();
+plugins/out_es/es_conf.c:174:                                                  flb_aws_client_generator(),
+plugins/out_es/es_conf.c:222:                                           flb_aws_client_generator());
+plugins/out_es/es_conf.c:786:                                                                   flb_aws_client_generator(),
+plugins/out_es/es_conf.c:840:                                                            flb_aws_client_generator());
+plugins/out_opentelemetry/opentelemetry_conf.c:357:            flb_aws_client_generator()
+plugins/out_prometheus_remote_write/remote_write_conf.c:145:            flb_aws_client_generator()
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:295:                                                           flb_aws_client_generator(),
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:338:                                                    flb_aws_client_generator());
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:361:    struct flb_aws_client_generator *generator = flb_aws_client_generator();
+plugins/out_bigquery/bigquery.c:747:                                                               flb_aws_client_generator(),
+try_lock_provider 18/5
+src/aws/flb_aws_credentials_http.c:129:        if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_http.c:192:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_http.c:206:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_sts.c:114:        if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_sts.c:179:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_sts.c:200:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_sts.c:422:        if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_sts.c:483:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_sts.c:497:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials.c:117:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials.c:141:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials.c:172:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_profile.c:106:        if (try_lock_provider(provider) == FLB_TRUE) {
+src/aws/flb_aws_credentials_profile.c:163:    if (try_lock_provider(provider) == FLB_TRUE) {
+src/aws/flb_aws_credentials_profile.c:176:    if (try_lock_provider(provider) == FLB_TRUE) {
+src/aws/flb_aws_credentials_ec2.c:73:        if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_ec2.c:133:    if (try_lock_provider(provider)) {
+src/aws/flb_aws_credentials_ec2.c:147:    if (try_lock_provider(provider)) {
+unlock_provider 18/5
+src/aws/flb_aws_credentials_http.c:131:            unlock_provider(provider);
+src/aws/flb_aws_credentials_http.c:194:        unlock_provider(provider);
+src/aws/flb_aws_credentials_http.c:208:        unlock_provider(provider);
+src/aws/flb_aws_credentials_sts.c:121:            unlock_provider(provider);
+src/aws/flb_aws_credentials_sts.c:183:        unlock_provider(provider);
+src/aws/flb_aws_credentials_sts.c:204:        unlock_provider(provider);
+src/aws/flb_aws_credentials_sts.c:426:            unlock_provider(provider);
+src/aws/flb_aws_credentials_sts.c:485:        unlock_provider(provider);
+src/aws/flb_aws_credentials_sts.c:499:        unlock_provider(provider);
+src/aws/flb_aws_credentials.c:119:        unlock_provider(provider);
+src/aws/flb_aws_credentials.c:153:        unlock_provider(provider);
+src/aws/flb_aws_credentials.c:184:        unlock_provider(provider);
+src/aws/flb_aws_credentials_profile.c:108:            unlock_provider(provider);
+src/aws/flb_aws_credentials_profile.c:165:        unlock_provider(provider);
+src/aws/flb_aws_credentials_profile.c:178:        unlock_provider(provider);
+src/aws/flb_aws_credentials_ec2.c:75:            unlock_provider(provider);
+src/aws/flb_aws_credentials_ec2.c:135:        unlock_provider(provider);
+src/aws/flb_aws_credentials_ec2.c:149:        unlock_provider(provider);
+removeProtocol 7/5
+src/aws/flb_aws_credentials_sts.c:328:        implementation->endpoint = removeProtocol(sts_endpoint, "https://");
+src/aws/flb_aws_credentials_sts.c:625:        implementation->endpoint = removeProtocol(sts_endpoint, "https://");
+plugins/out_kinesis_firehose/firehose.c:113:        ctx->endpoint = removeProtocol((char *) tmp, "https://");
+plugins/out_s3/s3.c:1455:          ep = removeProtocol((char *) tmp, "http://");
+plugins/out_s3/s3.c:1458:          ep = removeProtocol((char *) tmp, "https://");
+plugins/out_kinesis_streams/kinesis.c:111:        ctx->endpoint = removeProtocol((char *) tmp, "https://");
+plugins/out_cloudwatch_logs/cloudwatch_logs.c:186:        ctx->endpoint = removeProtocol((char *) tmp, "https://");
+is_error_reporting_enabled 6/4
+src/flb_log.c:1311:    if (is_error_reporting_enabled()) {
+src/flb_engine.c:1877:            if (is_error_reporting_enabled()) {
+src/flb_lib.c:223:    if (is_error_reporting_enabled()) {
+src/flb_lib.c:255:    if (is_error_reporting_enabled()) {
+src/flb_utils.c:176:        if (is_error_reporting_enabled()) {
+src/flb_utils.c:185:        if (is_error_reporting_enabled()) {
+flb_aws_compression_get_type 4/4
+plugins/out_kinesis_firehose/firehose.c:150:        ret = flb_aws_compression_get_type(tmp);
+plugins/out_s3/s3.c:1360:                ret = flb_aws_compression_get_type(tmp);
+plugins/out_gcs/gcs.c:2055:            ret = flb_aws_compression_get_type(normalized_compression);
+plugins/out_kinesis_streams/kinesis.c:152:        ret = flb_aws_compression_get_type(tmp);
+flb_aws_compression_compress 4/3
+src/aws/flb_aws_compress.c:157:        ret = flb_aws_compression_compress(compression_type, truncated_in_buf,
+plugins/out_s3/s3.c:1882:        ret = flb_aws_compression_compress(ctx->compression, body, body_size,
+plugins/out_s3/s3.c:2200:                ret = flb_aws_compression_compress(ctx->compression,
+plugins/out_gcs/gcs.c:1540:        ret = flb_aws_compression_compress(ctx->compression_type,
+flb_read_file 4/3
+src/aws/flb_aws_credentials_http.c:513:        ret = flb_read_file(auth_token_path, &auth_token,
+src/aws/flb_aws_credentials_sts.c:721:    ret = flb_read_file(implementation->token_file, &web_token,
+src/aws/flb_aws_credentials_profile.c:621:    if (flb_read_file(config_path, &buf, &size) < 0) {
+src/aws/flb_aws_credentials_profile.c:664:    if (flb_read_file(credentials_path, &buf, &size) < 0) {
+flb_aws_xml_error 4/2
+plugins/out_s3/s3_uploader.c:514:        error = flb_aws_xml_error(response->resp.payload, response->resp.payload_size);
+plugins/out_s3/s3_multipart.c:504:        error = flb_aws_xml_error(c->resp.payload, c->resp.payload_size);
+plugins/out_s3/s3_multipart.c:609:            error = flb_aws_xml_error(c->resp.payload, c->resp.payload_size);
+plugins/out_s3/s3_multipart.c:878:            tmp = flb_aws_xml_error(c->resp.payload, c->resp.payload_size);
+== definitions, prototypes, macros, static inlines
+src/aws/flb_aws_util.c:318:struct flb_aws_client_generator *flb_aws_client_generator()
+include/fluent-bit/flb_aws_util.h:147:struct flb_aws_client_generator *flb_aws_client_generator();
+src/aws/flb_aws_credentials.c:859:int try_lock_provider(struct flb_aws_provider *provider)
+include/fluent-bit/flb_aws_credentials.h:350:int try_lock_provider(struct flb_aws_provider *provider);
+src/aws/flb_aws_credentials.c:869:void unlock_provider(struct flb_aws_provider *provider)
+include/fluent-bit/flb_aws_credentials.h:352:void unlock_provider(struct flb_aws_provider *provider);
+src/aws/flb_aws_util.c:195:char *removeProtocol (char *endpoint, char *protocol) {
+include/fluent-bit/flb_aws_util.h:144:char *removeProtocol (char *endpoint, char *protocol);
+src/aws/flb_aws_error_reporter.c:305:int is_error_reporting_enabled()
+include/fluent-bit/aws/flb_aws_error_reporter.h:81:int is_error_reporting_enabled();
+src/aws/flb_aws_compress.c:79:int flb_aws_compression_get_type(const char *compression_keyword)
+include/fluent-bit/aws/flb_aws_compress.h:35:int flb_aws_compression_get_type(const char *compression_keyword);
+src/aws/flb_aws_compress.c:98:int flb_aws_compression_compress(int compression_type, void *in_data, size_t in_len,
+include/fluent-bit/aws/flb_aws_compress.h:44:int flb_aws_compression_compress(int compression_type, void *in_data, size_t in_len,
+src/aws/flb_aws_util.c:149:int flb_read_file(const char *path, char **out_buf, size_t *out_size)
+include/fluent-bit/flb_aws_util.h:198:int flb_read_file(const char *path, char **out_buf, size_t *out_size);
+src/aws/flb_aws_util.c:629:flb_sds_t flb_aws_xml_error(char *response, size_t response_len)
+include/fluent-bit/flb_aws_util.h:155:flb_sds_t flb_aws_xml_error(char *response, size_t response_len);
+== existing declarations under providers/
+flb_aws_client_generator 0
+try_lock_provider 0
+unlock_provider 0
+removeProtocol 0
+is_error_reporting_enabled 0
+flb_aws_compression_get_type 0
+flb_aws_compression_compress 0
+flb_read_file 0
+flb_aws_xml_error 0
