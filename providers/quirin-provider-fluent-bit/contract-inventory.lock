@@ -6168,8 +6168,8 @@
       "sha256": "68fd67c4f09fe5b10344e0c1255693c72cbecd3dda27b383dba2c27abf7ce8a1"
     },
     "fluent_bit/task_users.qv": {
-      "clause_count": 21,
-      "declaration_count": 4,
+      "clause_count": 50,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 4,
@@ -6251,13 +6251,111 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_task_route_defer",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_task_route_resume",
+          "resource_mode": {
+            "counted_users": {
+              "exits": [
+                {
+                  "delta": 0,
+                  "parameter": 0,
+                  "returned": -1
+                },
+                {
+                  "delta": 1,
+                  "parameter": 0,
+                  "returned": 0
+                }
+              ]
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_task_route_cancel_deferred",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_task_route_queue",
+          "resource_mode": {
+            "counted_users": {
+              "exits": [
+                {
+                  "delta": 0,
+                  "parameter": 0,
+                  "returned": -1
+                },
+                {
+                  "delta": 1,
+                  "parameter": 0,
+                  "returned": 0
+                }
+              ]
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_task_route_complete",
+          "resource_mode": {
+            "counted_users": {
+              "neutral": true
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "bfe88a73a94c1371007da844dc0898dec947237b6960799bc5171355521672b8"
+      "sha256": "d81db996c42989f29414ceacce6f64b4ae87940b3bb2c1ffdb9debb0fadc6266"
     },
     "fluent_bit/teardown_destroy.qv": {
       "clause_count": 174,
