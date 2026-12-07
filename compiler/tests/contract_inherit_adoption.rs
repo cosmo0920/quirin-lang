@@ -102,7 +102,12 @@ fn the_real_load_path_reads_and_records_what_the_crates_declare() {
         flb.dependencies.iter().collect::<Vec<_>>(),
         [&LIBC.to_owned()]
     );
-    assert!(flb.published.is_empty());
+    // Card R131-INSTANCE-CONSTRUCTORS (USER DECISION 2026-12-07, option A)
+    // publishes the custody-trait module for a same-crate include.
+    assert_eq!(
+        flb.published.iter().collect::<Vec<_>>(),
+        ["fluent_bit/instance_registry.qv"]
+    );
     let libc = manifest.load_path.crate_named(LIBC).unwrap();
     assert!(libc.dependencies.is_empty());
     assert_eq!(

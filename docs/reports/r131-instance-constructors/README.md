@@ -55,7 +55,7 @@ Each binding lowers (C04.23.4) to the following: `config` borrowed; `data` borro
   - `PUBLISHED = ["fluent_bit/instance_registry.qv"]`;
   - `every_include_names_a_published_libc_module` now accepts a same-crate include. That include must name one of the crate's own published modules, must resolve, and must not be the module itself. Any other crate is still refused, and at least one libc include must remain.
 - `cycle19-resource-contracts.json`: the `input_instance.qv` entry now uses the reference form (`quirin-provider-fluent-bit:fluent_bit/input_instance.qv`). A path entry with trait forms is refused with `QI013`.
-- `compiler/tests/contract_inherit_adoption.rs` and `contract_inherit_qcore_provider.rs`: the expected inclusion-evidence keys gain `quirin-provider-fluent-bit:fluent_bit/input_instance.qv`. `contract_inherit_parity.rs` needed no edit, because it already skips modules that use inclusion.
+- `compiler/tests/contract_inherit_adoption.rs` and `contract_inherit_qcore_provider.rs`: the expected inclusion-evidence keys gain `quirin-provider-fluent-bit:fluent_bit/input_instance.qv`. `contract_inherit_adoption.rs` also pinned the fluent-bit crate's published set as empty; that pin now expects `["fluent_bit/instance_registry.qv"]`. The scoped gate found it (see Gate). `contract_inherit_parity.rs` needed no edit, because it already skips modules that use inclusion.
 - `proof/QCore/CustodyTrait.lean`: `inputParams` and `customParams` are added, and `instance_registry_impls_resolve` gains the `flb_input_new` and `flb_custom_new` resolutions. `#print axioms` reports none, and the module has no placeholders.
 - Left untouched, as the addendum requires: the `contract_views.rs` registration of `flb_input_new` (`NullDerefBeside`, view `fluent_bit/input_instance.qv`), and the location of `flb_input_new`'s declaration.
 
@@ -149,7 +149,9 @@ The declaration explains the move. The owner `ctx->config` is a member path, not
 
 | Command | Exit | Counts / notes |
 |---|---|---|
-| GATE_ROW |
+| `gate_scope.py --base 79563be2f --out private/gate` (on `b58f91b57`) | 1 | submodules 0, fmt 0, clippy 0 (six scoped runs). rust-suite 101: 3540 passed, **1 failed**, 10 ignored (279 units). The failure was `contract_inherit_adoption::the_real_load_path_reads_and_records_what_the_crates_declare` (`assert!(flb.published.is_empty())`), a pinned expectation of the publish that option A authorises; it is updated in the records-and-fix commit. probes 0, 0. lean 0 (1 audit). python 0 (861 tests). provider package build/verify 0. provider-test 0 (190 passed, 1 ignored). provider fmt/clippy 0. Log `private/gate/gate.json`. |
+| Rerun of the affected root binaries after the fix (`cargo test -p qcore-compiler --test contract_inherit_adoption --test contract_inherit_qcore_provider --test contract_inherit_parity --test contract_loader`, under `gate_slot.py rust-suite`) | 0 | 9, 1, 9, 11 passed. `private/adoption-rerun.log`. The scoped gate was not rerun for this one-line test fix. |
+| `cargo clippy -p qcore-compiler --all-targets -- -D warnings`, host and `x86_64-pc-windows-msvc`, after the fix; `cargo fmt --all -- --check` | 0, 0; 0 | `private/clippy2.log`, `private/winclippy2.log`, `private/fmt2.log` |
 | Windows-target Clippy, root workspace (`CARGO_TARGET_DIR=private/win-target cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings`, via `gate_slot.py build`) | 0 | `private/winclippy.log` |
 | Windows-target Clippy, `quirin-provider-fluent-bit` (`--all-targets --locked --offline`) | 0 | `private/winclippy-providers.log` |
 | LLP64 fixture scan over the changed test files | 0 | 0 counted (`compiler/tests/contract_inherit_adoption.rs`, `contract_inherit_qcore_provider.rs`) |
@@ -159,4 +161,4 @@ The declaration explains the move. The owner `ctx->config` is a member path, not
 | `quirin-audit views --check` | 0 | 78 functions, 82 relations |
 | `pin` at `1a9b0d532`; `pin --function flb_input_new` at three live revisions; `pin --check` there (before and after) | 0; 0, 0, 0; 1, 1, 1 (only "not recorded" / "not in force") | `private/pin-*.log`, `private/{pre,post}check-*.log` |
 | `current` parity runs (base, change) and `compare_current.py` | 0, 0; 1 (one function in two configurations, plus unit reason texts) | `private/parity/run-{base,change}/` (report sha256 `5ff37278...` / `d66fe938...`) |
-| `apply_amendments.py --check`, `check_report_hygiene.py` | AMEND_ROW | |
+| `apply_amendments.py --check`, `check_report_hygiene.py` | 0, 0 | `build_docs_index.py`, `gen_rule_docs.py`, `gen_lean_roots.py`: no generated change beyond the report index |
