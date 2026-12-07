@@ -300,6 +300,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/scalar_helpers.qv"),
     ),
     (
+        "fluent_bit/sched_proxy_hs.qv",
+        include_str!("../contracts/fluent_bit/sched_proxy_hs.qv"),
+    ),
+    (
         "fluent_bit/sds_lifetime.qv",
         include_str!("../contracts/fluent_bit/sds_lifetime.qv"),
     ),
@@ -334,6 +338,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/time.qv",
         include_str!("../contracts/fluent_bit/time.qv"),
+    ),
+    (
+        "fluent_bit/tls/sched_proxy_hs.qv",
+        include_str!("../contracts/fluent_bit/tls/sched_proxy_hs.qv"),
     ),
 ];
 

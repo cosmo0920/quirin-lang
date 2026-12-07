@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-51-SCHED-PROXY-HS",
+ "base": "79563be2f",
+ "measured_tip": "85abb3580",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-51-SCHED-PROXY-HS** (USER DECISION 2026-12-04; batch r131, card R131-51; queue row #51; [report](../../reports/missing-contracts-51-sched-proxy-hs/README.md)). Two new `quirin-provider-fluent-bit` modules, placed by source directory, declare five of the eight row-51 candidates in resource contract v1, each body read at `1a9b0d532`. `fluent_bit/sched_proxy_hs.qv` (`src/`) declares four. `flb_sched_timer_cb_destroy` is an element destroyer (`resource_unpublished(timer, _head)` beside `resource_released(timer, nonnull)`), as the landed `flb_sched_timer_destroy` it calls on its only path. `flb_plugin_proxy_symbol` borrows both arguments and has `resource_return_none()`, the libc `dlsym` reading. `flb_lock_init` (an in-place mutex init) and `flb_sqldb_last_id` (a scalar row id) borrow their argument. `fluent_bit/tls/sched_proxy_hs.qv` (`src/tls/`) declares `flb_tls_get_config_map`: `config` borrowed, owned nullable result released by `flb_config_map_destroy`. Three are omitted fail-closed. `flb_sched_timer_cb_create` and `flb_hs_register_endpoint` store the caller's callback and datum in a child they create and link into a parameter's list, for later invocation; `resource_callback_registered` covers only a parameter holder, and the first also writes its out slot only on success. `flb_upstream_get_config_map` writes `config`-owned strings into the global `upstream_net` table. Call sites re-measured at `1a9b0d532` (23/19, 23/2, 13/10, 7/6, 6/6, 5/4, 5/3, 4/4; none a macro or static inline). Pinned with 0 flexible (421 pinned, 416 before; additions only); `contracts.py sync`/`check` exit 0. Not measured by this card (the integrator measures the batch once): no moved row is claimed. Prediction `route system` / `none`.",
+ "status_edits": [],
+ "ledger": []
+}

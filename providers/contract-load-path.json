@@ -483,6 +483,7 @@
         "fluent_bit/retry_lifecycle.qv",
         "fluent_bit/routes_mask.qv",
         "fluent_bit/scalar_helpers.qv",
+        "fluent_bit/sched_proxy_hs.qv",
         "fluent_bit/sds_lifetime.qv",
         "fluent_bit/storage_backlog.qv",
         "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
@@ -491,7 +492,8 @@
         "fluent_bit/task_users.qv",
         "fluent_bit/teardown_destroy.qv",
         "fluent_bit/teardown_oauth_pipe_net.qv",
-        "fluent_bit/time.qv"
+        "fluent_bit/time.qv",
+        "fluent_bit/tls/sched_proxy_hs.qv"
       ],
       "published": {},
       "contract_dependencies": [
@@ -910,6 +912,7 @@
         "fluent_bit/retry_lifecycle.qv",
         "fluent_bit/routes_mask.qv",
         "fluent_bit/scalar_helpers.qv",
+        "fluent_bit/sched_proxy_hs.qv",
         "fluent_bit/sds_lifetime.qv",
         "fluent_bit/storage_backlog.qv",
         "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
@@ -918,7 +921,8 @@
         "fluent_bit/task_users.qv",
         "fluent_bit/teardown_destroy.qv",
         "fluent_bit/teardown_oauth_pipe_net.qv",
-        "fluent_bit/time.qv"
+        "fluent_bit/time.qv",
+        "fluent_bit/tls/sched_proxy_hs.qv"
       ],
       "bounds_view": [
         "fluent_bit/null_deref.qv",

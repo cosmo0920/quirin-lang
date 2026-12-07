@@ -1,0 +1,34 @@
+# census units (r128 FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection)
+== src/flb_input_chunk.c
+== src/flb_input.c
+  flb_sched_timer_cb_create: 2789 
+  flb_upstream_get_config_map: 1456 
+  flb_tls_get_config_map: 2004 
+  flb_sched_timer_cb_destroy: 2719 
+== src/flb_filter.c
+== src/flb_output.c
+  flb_sched_timer_cb_create: 225 
+  flb_upstream_get_config_map: 1883 
+  flb_tls_get_config_map: 2437 
+  flb_sched_timer_cb_destroy: 254 
+== src/flb_task.c
+== src/flb_engine_dispatch.c
+== plugins/in_tail/tail.c
+== lib/chunkio/src/cio_chunk.c
+# system units (r129 system_refs.sh set)
+== plugins/in_storage_backlog/sb.c
+== src/flb_input_chunk.c
+== src/flb_storage.c
+  flb_sched_timer_cb_create: 382 
+== src/flb_task.c
+== src/flb_engine.c
+  flb_sched_timer_cb_create: 1534 1555 
+== src/flb_engine_dispatch.c
+== src/flb_scheduler.c
+  flb_sched_timer_cb_create: 707 
+  flb_sched_timer_cb_destroy: 615 
+== src/flb_output.c
+  flb_sched_timer_cb_create: 225 
+  flb_upstream_get_config_map: 1883 
+  flb_tls_get_config_map: 2437 
+  flb_sched_timer_cb_destroy: 254 
