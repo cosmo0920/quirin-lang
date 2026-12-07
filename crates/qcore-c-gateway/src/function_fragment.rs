@@ -511,6 +511,51 @@ impl BinaryFragmentStore {
         serde_json::from_value(json_value).ok()
     }
 
+    /// Remove cached component verdicts (`verdicts/*.qc`) while keeping
+    /// extracted manifests, objects, and unit index intact.
+    pub fn clear_verdict_cache(&self) -> Result<ClearCacheSummary, String> {
+        let verdict_files = remove_qc_files(&self.root.join("verdicts"))?;
+        Ok(ClearCacheSummary {
+            verdict_files,
+            ..ClearCacheSummary::default()
+        })
+    }
+
+    /// Remove all cached verdicts, manifests, function objects, unit-index
+    /// entries, and temporary run files (`run-contracts-*.json`,
+    /// `tmp-req-*.json`) inside this fragment store.
+    pub fn clear_all(&self) -> Result<ClearCacheSummary, String> {
+        let verdict_files = remove_qc_files(&self.root.join("verdicts"))?;
+        let manifest_files = remove_qc_files(&self.root.join("manifests"))?;
+        let object_files = remove_qc_files(&self.root.join("objects"))?;
+        let unit_index_files = remove_qc_files(&self.root.join("unit-index"))?;
+        let mut temp_files = 0usize;
+        if self.root.exists() {
+            for entry in fs::read_dir(&self.root).map_err(io_error)? {
+                let path = entry.map_err(io_error)?.path();
+                if !path.is_file() {
+                    continue;
+                }
+                let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                if (name.starts_with("run-contracts-") || name.starts_with("tmp-req-"))
+                    && name.ends_with(".json")
+                {
+                    fs::remove_file(&path).map_err(io_error)?;
+                    temp_files += 1;
+                }
+            }
+        }
+        Ok(ClearCacheSummary {
+            verdict_files,
+            manifest_files,
+            object_files,
+            unit_index_files,
+            temp_files,
+        })
+    }
+
     /// Read and validate a [`UnitFragmentManifest`] from disk.
     pub fn read_manifest(&self, id: &ObjectId) -> Result<UnitFragmentManifest, String> {
         let bytes = self.read_checked_bytes(&self.manifest_path(id), id)?;
@@ -688,6 +733,43 @@ impl BinaryFragmentStore {
         drop(file);
         fs::rename(&temporary, destination).map_err(io_error)
     }
+}
+
+/// Counts of cache files removed by [`BinaryFragmentStore::clear_verdict_cache`]
+/// or [`BinaryFragmentStore::clear_all`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClearCacheSummary {
+    pub verdict_files: usize,
+    pub manifest_files: usize,
+    pub object_files: usize,
+    pub unit_index_files: usize,
+    pub temp_files: usize,
+}
+
+impl ClearCacheSummary {
+    #[must_use]
+    pub fn total(&self) -> usize {
+        self.verdict_files
+            + self.manifest_files
+            + self.object_files
+            + self.unit_index_files
+            + self.temp_files
+    }
+}
+
+fn remove_qc_files(directory: &Path) -> Result<usize, String> {
+    if !directory.exists() {
+        return Ok(0);
+    }
+    let mut removed = 0usize;
+    for entry in fs::read_dir(directory).map_err(io_error)? {
+        let path = entry.map_err(io_error)?.path();
+        if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("qc") {
+            fs::remove_file(&path).map_err(io_error)?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
 }
 
 fn unit_index_key(unit_label: &str, raw_source_sha256: &str, compile_task_sha256: &str) -> String {

@@ -48,6 +48,8 @@ use crate::compile_db::{CompileEntry, compile_entries, compiler_options};
 
 pub const EXTRACT_USAGE: &str = "quirin-audit extract --out-dir DIR [--compile-db PATH] [--unit-request PATH] [--contracts MANIFEST] [--jobs N] [--verbose] [FILE.c...]";
 pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH] [--verbose]";
+pub const CLEAR_CACHE_USAGE: &str =
+    "quirin-audit clear-cache (--fragments-dir DIR | --output DIR) [--verdicts-only]";
 
 /// Request payload for an isolated single-TU worker process spawned by
 /// `quirin-audit current --function-linker` / `prepare --run --jobs N`.
@@ -97,6 +99,102 @@ pub fn main_link_audit(args: Vec<String>) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+pub fn main_clear_cache(args: Vec<String>) -> ExitCode {
+    match run_clear_cache(&args) {
+        Ok((dir, summary)) => {
+            println!(
+                "clear-cache: cleared {} (verdicts={} manifests={} objects={} unit_index={} temp={})",
+                dir.display(),
+                summary.verdict_files,
+                summary.manifest_files,
+                summary.object_files,
+                summary.unit_index_files,
+                summary.temp_files,
+            );
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("quirin-audit clear-cache: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+pub fn run_clear_cache(
+    args: &[String],
+) -> Result<
+    (
+        PathBuf,
+        qcore_c_gateway::function_fragment::ClearCacheSummary,
+    ),
+    String,
+> {
+    let mut fragments_dir: Option<PathBuf> = None;
+    let mut output_dir: Option<PathBuf> = None;
+    let mut verdicts_only = false;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--fragments-dir" => {
+                i += 1;
+                let value = args.get(i).ok_or_else(|| {
+                    format!("--fragments-dir requires a path\n{CLEAR_CACHE_USAGE}")
+                })?;
+                if fragments_dir.replace(PathBuf::from(value)).is_some() {
+                    return Err("--fragments-dir is given twice".into());
+                }
+            }
+            "--output" => {
+                i += 1;
+                let value = args
+                    .get(i)
+                    .ok_or_else(|| format!("--output requires a path\n{CLEAR_CACHE_USAGE}"))?;
+                if output_dir.replace(PathBuf::from(value)).is_some() {
+                    return Err("--output is given twice".into());
+                }
+            }
+            "--verdicts-only" => {
+                verdicts_only = true;
+            }
+            other => {
+                return Err(format!("unknown argument `{other}`\n{CLEAR_CACHE_USAGE}"));
+            }
+        }
+        i += 1;
+    }
+
+    let target = match (fragments_dir, output_dir) {
+        (Some(dir), None) => dir,
+        (None, Some(out)) => out.join("function-fragments"),
+        (Some(_), Some(_)) => {
+            return Err(format!(
+                "specify either --fragments-dir or --output, not both\n{CLEAR_CACHE_USAGE}"
+            ));
+        }
+        (None, None) => {
+            return Err(format!(
+                "--fragments-dir or --output is required\n{CLEAR_CACHE_USAGE}"
+            ));
+        }
+    };
+
+    if !target.exists() {
+        return Err(format!(
+            "fragment cache directory does not exist: {}",
+            target.display()
+        ));
+    }
+
+    let store = BinaryFragmentStore::new(&target, MAX_OBJECT_BYTES)?;
+    let summary = if verdicts_only {
+        store.clear_verdict_cache()?
+    } else {
+        store.clear_all()?
+    };
+    Ok((target, summary))
 }
 
 pub fn run_extract(args: &[String]) -> Result<(), String> {
@@ -473,4 +571,96 @@ fn print_receipt(
         serde_json::to_string(&summary).map_err(|e| e.to_string())?
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn unique_temp_dir(label: &str) -> PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("qcore-audit-{label}-{}-{id}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn clear_cache_clears_all_by_default_and_verdicts_only_with_flag() {
+        let root = unique_temp_dir("clear-cache");
+        let fragments = root.join("function-fragments");
+        for sub in ["verdicts", "manifests", "objects", "unit-index"] {
+            fs::create_dir_all(fragments.join(sub)).unwrap();
+        }
+        fs::write(fragments.join("verdicts/a.qc"), b"v1").unwrap();
+        fs::write(fragments.join("verdicts/b.qc"), b"v2").unwrap();
+        fs::write(fragments.join("verdicts/keep.txt"), b"keep").unwrap();
+        fs::write(fragments.join("manifests/m.qc"), b"m1").unwrap();
+        fs::write(fragments.join("objects/o.qc"), b"o1").unwrap();
+        fs::write(fragments.join("unit-index/u.qc"), b"u1").unwrap();
+        fs::write(fragments.join("run-contracts-1.json"), b"{}").unwrap();
+        fs::write(fragments.join("tmp-req-1-0.json"), b"{}").unwrap();
+        fs::write(fragments.join("unrelated.json"), b"{}").unwrap();
+
+        let args_verdicts = vec![
+            "--output".to_owned(),
+            root.to_string_lossy().into_owned(),
+            "--verdicts-only".to_owned(),
+        ];
+        let (target, summary) = run_clear_cache(&args_verdicts).unwrap();
+        assert_eq!(target, fragments);
+        assert_eq!(summary.verdict_files, 2);
+        assert_eq!(summary.manifest_files, 0);
+        assert_eq!(summary.object_files, 0);
+        assert_eq!(summary.unit_index_files, 0);
+        assert_eq!(summary.temp_files, 0);
+        assert!(!fragments.join("verdicts/a.qc").exists());
+        assert!(!fragments.join("verdicts/b.qc").exists());
+        assert!(fragments.join("verdicts/keep.txt").exists());
+        assert!(fragments.join("manifests/m.qc").exists());
+        assert!(fragments.join("objects/o.qc").exists());
+        assert!(fragments.join("unit-index/u.qc").exists());
+
+        let args_all = vec![
+            "--fragments-dir".to_owned(),
+            fragments.to_string_lossy().into_owned(),
+        ];
+        let (_, summary_all) = run_clear_cache(&args_all).unwrap();
+        assert_eq!(summary_all.verdict_files, 0);
+        assert_eq!(summary_all.manifest_files, 1);
+        assert_eq!(summary_all.object_files, 1);
+        assert_eq!(summary_all.unit_index_files, 1);
+        assert_eq!(summary_all.temp_files, 2);
+        assert!(!fragments.join("manifests/m.qc").exists());
+        assert!(!fragments.join("objects/o.qc").exists());
+        assert!(!fragments.join("unit-index/u.qc").exists());
+        assert!(!fragments.join("run-contracts-1.json").exists());
+        assert!(!fragments.join("tmp-req-1-0.json").exists());
+        assert!(fragments.join("unrelated.json").exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn clear_cache_rejects_missing_conflicting_or_nonexistent_dirs() {
+        assert!(run_clear_cache(&[]).is_err());
+        assert!(
+            run_clear_cache(&[
+                "--fragments-dir".into(),
+                "/tmp/a".into(),
+                "--output".into(),
+                "/tmp/b".into()
+            ])
+            .is_err()
+        );
+        assert!(
+            run_clear_cache(&[
+                "--fragments-dir".into(),
+                "/nonexistent/path/for/quirin-clear-cache".into()
+            ])
+            .is_err()
+        );
+    }
 }

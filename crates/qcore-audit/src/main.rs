@@ -28,6 +28,7 @@ fn main() -> ExitCode {
         eprintln!("       {}", qcore_audit::checkpoint_cli::USAGE);
         eprintln!("       {}", qcore_audit::link_audit::EXTRACT_USAGE);
         eprintln!("       {}", qcore_audit::link_audit::LINK_AUDIT_USAGE);
+        eprintln!("       {}", qcore_audit::link_audit::CLEAR_CACHE_USAGE);
         eprintln!("       {}", qcore_audit::plugin_cli::USAGE);
         eprintln!("       {}", qcore_audit::subcommand_plugins::USAGE);
         eprintln!("       {}", qcore_audit::atomic_publication::USAGE);
@@ -138,7 +139,7 @@ fn main() -> ExitCode {
         }
         return qcore_audit::no_build::main(rest);
     }
-    if path == "extract" || path == "link-audit" || path == "views" {
+    if path == "extract" || path == "link-audit" || path == "clear-cache" || path == "views" {
         let mut rest = Vec::new();
         for argument in arguments {
             match argument.into_string() {
@@ -153,6 +154,8 @@ fn main() -> ExitCode {
             qcore_audit::link_audit::main_extract(rest)
         } else if path == "link-audit" {
             qcore_audit::link_audit::main_link_audit(rest)
+        } else if path == "clear-cache" {
+            qcore_audit::link_audit::main_clear_cache(rest)
         } else {
             qcore_audit::views::main(rest)
         };

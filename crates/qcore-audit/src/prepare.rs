@@ -81,7 +81,7 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--fluent-bit-core | --fb-core] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -165,6 +165,7 @@ struct Options {
     build_jobs: Option<usize>,
     verbose: bool,
     no_function_linker: bool,
+    clear_cache: bool,
     fluent_bit_core: bool,
 }
 
@@ -210,6 +211,14 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
                 ));
             }
             options.no_function_linker = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--clear-cache" {
+            if step != Step::All {
+                return Err(format!("--clear-cache applies to `prepare --run`\n{USAGE}"));
+            }
+            options.clear_cache = true;
             index += 1;
             continue;
         }
@@ -1119,6 +1128,28 @@ fn prepare_all(
         &reports,
         options,
     )?;
+    if options.clear_cache && options.run && !options.no_function_linker {
+        let fragments_dir = clang_build.output.join("function-fragments");
+        if fragments_dir.exists() {
+            let store = qcore_c_gateway::function_fragment::BinaryFragmentStore::new(
+                &fragments_dir,
+                qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES,
+            )?;
+            let summary = store.clear_all()?;
+            if options.verbose {
+                eprintln!(
+                    "[prepare] cleared {} cached file(s) (verdicts={} manifests={} objects={} unit_index={} temp={}) in {}",
+                    summary.total(),
+                    summary.verdict_files,
+                    summary.manifest_files,
+                    summary.object_files,
+                    summary.unit_index_files,
+                    summary.temp_files,
+                    fragments_dir.display()
+                );
+            }
+        }
+    }
     if options.verbose && options.run {
         eprintln!(
             "[prepare] chaining into `quirin-audit {}`",
