@@ -133,6 +133,7 @@ pub struct CurrentAudit {
     /// Card LIBRARY-VERSION-PROBE-ROUTE-DATABASE: the compile databases the
     /// library version probe reads, for every slice too.
     probe_databases: crate::library_version::ProbeDatabases,
+    verbose: bool,
 }
 
 /// One configuration's console lines and, unless it failed, its products.
@@ -421,7 +422,13 @@ impl CurrentAudit {
             cross_unit_homes: Vec::new(),
             link_standing: None,
             probe_databases,
+            verbose: false,
         })
+    }
+
+    /// Enable per-unit and per-function verbose diagnostics on stderr.
+    pub fn set_verbose(&mut self, verbose: bool) {
+        self.verbose = verbose;
     }
 
     /// Card MEMBER-PREPASS-OTHER-ROUTES (rule 12n, R1): every later unit is
@@ -1026,6 +1033,11 @@ impl CurrentAudit {
             self.counts.syntax_validation_elapsed_us,
             self.counts.line_marked_preprocessing_elapsed_us,
         );
+        if self.verbose {
+            for line in self.report.aligned_verbose_lines() {
+                eprintln!("{line}");
+            }
+        }
         for line in self.report.aligned_summary_lines() {
             println!("{line}");
         }

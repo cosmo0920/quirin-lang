@@ -324,6 +324,7 @@ pub fn run_current_route_with_options(
         route.plugin_checkers,
         probe_databases,
     )?;
+    audit.set_verbose(verbose);
     if let Some(selection) = route.selection {
         audit.record_selection(selection.record());
     }
@@ -523,6 +524,14 @@ pub fn run_current_route_with_options(
         let scope = crate::member_prepass::load_scope(profile.directory())?;
         // Card OUTER-CONTRACT (rule 31): what each loader's binders reach.
         crate::outer_selection::compute_reach(&prepass_entries)?;
+        let prepass_started = std::time::Instant::now();
+        if verbose {
+            eprintln!(
+                "[current-audit] member facts pre-pass: {} unit(s), {} worker(s)",
+                prepass_entries.len(),
+                route.jobs
+            );
+        }
         let prepass_phase = crate::route_progress::Phase::begin(
             "member facts pre-pass",
             prepass_entries.len(),
@@ -536,6 +545,12 @@ pub fn run_current_route_with_options(
             route.jobs,
         );
         prepass_phase.end(if prepass.is_some() { "read" } else { "not run" });
+        if verbose {
+            eprintln!(
+                "[current-audit] member facts pre-pass complete in {} ms",
+                prepass_started.elapsed().as_millis()
+            );
+        }
         if let Some(prepass) = prepass {
             // The line joins the preamble a checkpoint composer prints.
             preamble.push(crate::member_prepass::announce(
@@ -543,6 +558,13 @@ pub fn run_current_route_with_options(
                 audit.contracts(),
             )?);
             audit.set_member_prepass(prepass);
+        }
+        let sync_started = std::time::Instant::now();
+        if verbose {
+            eprintln!(
+                "[current-audit] sync pre-pass: {} unit(s)",
+                prepass_entries.len()
+            );
         }
         let sync_phase =
             crate::route_progress::Phase::begin("sync pre-pass", prepass_entries.len(), route.jobs);
@@ -553,6 +575,12 @@ pub fn run_current_route_with_options(
         } else {
             "not run"
         });
+        if verbose {
+            eprintln!(
+                "[current-audit] sync pre-pass complete in {} ms",
+                sync_started.elapsed().as_millis()
+            );
+        }
         if let Some(sync_prepass) = sync_prepass {
             audit.set_sync_prepass(sync_prepass);
         }
@@ -712,6 +740,7 @@ pub fn run_current_route_with_options(
         let mut accumulated_refutations =
             qcore_schemas::contract_refutation::RefutationTable::new();
         for (group_idx, header) in headers.iter().enumerate() {
+            let slice_started = std::time::Instant::now();
             let (library_name, label) = &group_keys[group_idx];
             let slice_providers = library_table
                 .slice_for(label)
@@ -722,6 +751,13 @@ pub fn run_current_route_with_options(
                 .filter(|task| task.group == group_idx)
                 .cloned()
                 .collect();
+            if verbose {
+                eprintln!(
+                    "[current-audit] slice {label}: auditing {} unit(s), {} worker(s)",
+                    slice_tasks.len(),
+                    route.jobs
+                );
+            }
             let slice_dispatch = task_dispatch(&slice_tasks);
             let base_refutations: qcore_schemas::contract_refutation::RefutationTable =
                 accumulated_refutations
@@ -774,6 +810,12 @@ pub fn run_current_route_with_options(
             accumulated_refutations.extend(base_refutations);
             accumulated_refutations.extend(phases.applied);
             println!("{header}");
+            if verbose {
+                eprintln!(
+                    "[current-audit] slice {label}: complete in {} ms",
+                    slice_started.elapsed().as_millis()
+                );
+            }
             for (_, outcome) in phases.results {
                 print!("{}", outcome.output);
                 audit.absorb_entry(outcome.result?.restore()?)?;

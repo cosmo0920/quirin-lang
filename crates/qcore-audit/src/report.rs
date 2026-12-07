@@ -1283,6 +1283,77 @@ impl AuditReport {
         lines
     }
 
+    /// Render per-unit and per-function verbose diagnostics matching
+    /// `function_audit::run`'s `--verbose` format.
+    pub fn aligned_verbose_lines(&self) -> Vec<String> {
+        let mut total_functions = 0usize;
+        let mut total_safe = 0usize;
+        let mut total_pending = 0usize;
+        let mut total_unknown = 0usize;
+        let mut total_unsafe = 0usize;
+        let mut body = Vec::new();
+        for unit in &self.units {
+            let library = unit["library"].as_str().unwrap_or("unknown");
+            let file = unit["file"].as_str().unwrap_or("unknown");
+            let verdict = unit["status"].as_str().unwrap_or("Unknown");
+            let mut safe_count = 0usize;
+            let mut pending_count = 0usize;
+            let mut unknown_count = 0usize;
+            let mut unsafe_count = 0usize;
+            let mut fn_lines = Vec::new();
+            if let Some(functions) = unit["functions"].as_array() {
+                for function in functions {
+                    total_functions += 1;
+                    let name = function["function"].as_str().unwrap_or("unknown");
+                    let status = function["status"].as_str().unwrap_or("Unknown");
+                    match status {
+                        "Safe" => {
+                            safe_count += 1;
+                            total_safe += 1;
+                            fn_lines
+                                .push(format!("[current-audit]   Safe {library}/{file}::{name}"));
+                        }
+                        "Pending" => {
+                            pending_count += 1;
+                            total_pending += 1;
+                            let diag = primary_unit_diagnostic(function["diagnostics"].as_array());
+                            fn_lines.push(format!(
+                                "[current-audit]   Pending {library}/{file}::{name} ({diag})"
+                            ));
+                        }
+                        "Unsafe" => {
+                            unsafe_count += 1;
+                            total_unsafe += 1;
+                            let diag = primary_unit_diagnostic(function["diagnostics"].as_array());
+                            fn_lines.push(format!(
+                                "[current-audit]   Unsafe {library}/{file}::{name} ({diag})"
+                            ));
+                        }
+                        _ => {
+                            unknown_count += 1;
+                            total_unknown += 1;
+                            let diag = primary_unit_diagnostic(function["diagnostics"].as_array());
+                            fn_lines.push(format!(
+                                "[current-audit]   Unknown {library}/{file}::{name} ({diag})"
+                            ));
+                        }
+                    }
+                }
+            }
+            body.push(format!(
+                "[current-audit] unit {library}/{file}: verdict={verdict} [Safe={safe_count} Pending={pending_count} Unknown={unknown_count} Unsafe={unsafe_count}]"
+            ));
+            body.extend(fn_lines);
+        }
+        let mut lines = Vec::with_capacity(body.len() + 1);
+        lines.push(format!(
+            "[current-audit] starting final step: {total_functions} audited function(s) across {} unit(s) [Safe={total_safe} Pending={total_pending} Unknown={total_unknown} Unsafe={total_unsafe}]",
+            self.units.len()
+        ));
+        lines.extend(body);
+        lines
+    }
+
     pub fn write(&self, path: &Path) -> Result<(), String> {
         self.write_with_revision_key(path, "source_revision")
     }
