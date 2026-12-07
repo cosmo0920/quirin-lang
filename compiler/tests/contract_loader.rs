@@ -729,7 +729,9 @@ fn production_contracts_preserve_the_previous_resource_modes() {
     // declarations are additions, listed explicitly so the parity check
     // below still covers every previous name.
     {
-        use qcore_schemas::contract::{ContainerEffect, UserEffect, UserExitClause, UserOperation};
+        use qcore_schemas::contract::{
+            ContainerEffect, UserEffect, UserExitClause, UserExitGuard, UserOperation,
+        };
         let mut list_add = ResourceFunctionContract::new([P::Borrowed, P::Borrowed], R::None);
         list_add.container_effects.insert(
             0,
@@ -782,24 +784,26 @@ fn production_contracts_preserve_the_previous_resource_modes() {
             ResourceFunctionContract::new([P::Borrowed, P::Borrowed, P::Borrowed], R::None);
         pool.counted_users.neutral = true;
         old.insert_contract("flb_output_thread_pool_flush", pool);
-        let exits = |task: usize| {
-            vec![
-                UserExitClause {
-                    parameter: task,
-                    returned: -1,
-                    delta: 0,
-                    unchecked_drop: false,
-                    guard: None,
-                },
-                UserExitClause {
-                    parameter: task,
-                    returned: 0,
-                    delta: 1,
-                    unchecked_drop: false,
-                    guard: None,
-                },
-            ]
+        let dispatch_guard = |value: i64| {
+            Some(UserExitGuard {
+                member: "dispatch_state".to_owned(),
+                value,
+            })
         };
+        let exit =
+            |parameter: usize, returned: i64, delta: i8, unchecked_drop: bool, state: i64| {
+                UserExitClause {
+                    parameter,
+                    returned,
+                    delta,
+                    unchecked_drop,
+                    guard: dispatch_guard(state),
+                }
+            };
+        // Commit 83e0c6719: `output_singleplex.qv` now conditions both
+        // declarations' exit clauses on entry `dispatch_state` (0 vs 1), and
+        // `flb_output_task_flush` drops the queued user with `dropped_unchecked`
+        // on `-1` and `4` (`FLB_OUTPUT_DEFERRED`) when `dispatch_state == 1`.
         let mut enqueue = ResourceFunctionContract::new(
             [
                 P::Borrowed,
@@ -810,11 +814,23 @@ fn production_contracts_preserve_the_previous_resource_modes() {
             ],
             R::None,
         );
-        enqueue.counted_users.exits = exits(2);
+        enqueue.counted_users.exits = vec![
+            exit(2, -1, 0, false, 0),
+            exit(2, 0, 1, false, 0),
+            exit(2, -1, 0, false, 1),
+            exit(2, 0, 0, false, 1),
+        ];
         old.insert_contract("flb_output_task_singleplex_enqueue", enqueue);
         let mut flush =
             ResourceFunctionContract::new([P::Borrowed, P::Borrowed, P::Borrowed], R::None);
-        flush.counted_users.exits = exits(0);
+        flush.counted_users.exits = vec![
+            exit(0, -1, 0, false, 0),
+            exit(0, 0, 1, false, 0),
+            exit(0, 4, 0, false, 0),
+            exit(0, -1, -1, true, 1),
+            exit(0, 0, 0, false, 1),
+            exit(0, 4, -1, true, 1),
+        ];
         old.insert_contract("flb_output_task_flush", flush);
     }
     // W46-FLUENT-EVENT-CONTRACT-GAPS and W46-FLUENT-ROUTING-QUERY-CONTRACTS:
