@@ -1,0 +1,52 @@
+src/flb_output.c:1221: struct flb_output_instance *flb_output_new(struct flb_config *config,
+src/flb_output.c:1235: if (!output) {
+src/flb_output.c:1249: if (public_only && plugin->flags & FLB_OUTPUT_PRIVATE) {
+src/flb_output.c:1275: if (public_only && plugin->flags & FLB_OUTPUT_PRIVATE) {
+src/flb_output.c:1283: if (!plugin) {
+src/flb_output.c:1288: instance = flb_calloc(1, sizeof(struct flb_output_instance));
+src/flb_output.c:1313: instance->config = config;
+src/flb_output.c:1365: instance->data        = data;
+src/flb_output.c:1485: mk_list_add(&instance->_head, &config->outputs);
+src/flb_output.c:1488: instance->processor = flb_processor_create(config, instance->name, instance, FLB_PLUGIN_OUTPUT);
+src/flb_output.c:1495: return instance;
+src/flb_output.c:1084: void flb_output_exit(struct flb_config *config)
+src/flb_processor.c:772: struct flb_processor *flb_processor_create(struct flb_config *config,
+src/flb_processor.c:786: proc->config = config;
+src/flb_processor.c:788: proc->data = source_plugin_instance;
+src/flb_filter.c:447: struct flb_filter_instance *flb_filter_new(struct flb_config *config,
+src/flb_filter.c:457: if (!filter) {
+src/flb_filter.c:487: if (!plugin) {
+src/flb_filter.c:492: if (!instance) {
+src/flb_filter.c:496: instance->config = config;
+src/flb_filter.c:519: instance->data  = data;
+src/flb_filter.c:528: mk_list_add(&instance->_head, &config->filters);
+src/flb_filter.c:529: return instance;
+src/flb_filter.c:429: void flb_filter_exit(struct flb_config *config)
+src/flb_custom.c:139: void flb_custom_exit(struct flb_config *config)
+src/flb_custom.c:146: mk_list_foreach_safe(head, tmp, &config->customs) {
+src/flb_custom.c:153: flb_custom_instance_destroy(ins);
+src/flb_custom.c:157: struct flb_custom_instance *flb_custom_new(struct flb_config *config,
+src/flb_custom.c:166: if (!custom) {
+src/flb_custom.c:172: if (strcmp(plugin->name, custom) == 0) {
+src/flb_custom.c:178: if (!plugin) {
+src/flb_custom.c:182: instance = flb_calloc(1, sizeof(struct flb_custom_instance));
+src/flb_custom.c:187: instance->config = config;
+src/flb_custom.c:190: id =  instance_id(config);
+src/flb_custom.c:200: ctx = flb_calloc(1, sizeof(struct flb_plugin_proxy_context));
+src/flb_custom.c:203: flb_free(instance);
+src/flb_custom.c:214: instance->p     = plugin;
+src/flb_custom.c:215: instance->data  = data;
+src/flb_custom.c:220: mk_list_add(&instance->_head, &config->customs);
+src/flb_custom.c:222: return instance;
+src/flb_input.c:352: struct flb_input_instance *flb_input_new(struct flb_config *config,
+src/flb_input.c:373: if (!input) {
+src/flb_input.c:380: mk_list_foreach(head, &config->in_plugins) {
+src/flb_input.c:404: mk_list_foreach(head, &config->in_plugins) {
+src/flb_input.c:415: if (public_only == FLB_TRUE && plugin->flags & FLB_INPUT_PRIVATE) {
+src/flb_input.c:420: instance = flb_calloc(1, sizeof(struct flb_input_instance));
+src/flb_input.c:437: instance->config = config;
+src/flb_input.c:525: instance->data     = data;
+src/flb_input.c:707: mk_list_add(&instance->_head, &config->inputs);
+src/flb_input.c:710: instance->processor = flb_processor_create(config, instance->name, instance, FLB_PLUGIN_INPUT);
+src/flb_input.c:716: return instance;
+src/flb_input.c:2219: void flb_input_exit_all(struct flb_config *config)

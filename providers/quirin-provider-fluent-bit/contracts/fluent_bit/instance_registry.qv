@@ -62,6 +62,25 @@ module contract;
 //   callback. The instance is released by `flb_filter_exit` through
 //   `flb_filter_instance_destroy`.
 //
+// Card R131-INSTANCE-CONSTRUCTORS (USER DECISION 2026-12-06: all four
+// plugin-instance constructors through this trait) adds:
+//
+// - `flb_custom_new` (`src/flb_custom.c:157-223`), with its impl below.
+//   Returns NULL for a NULL `custom` (:166-168), no plugin whose name equals
+//   `custom` (`strcmp`, :170-180) or a failed allocation (:182-186).
+//   Otherwise it stores `instance->config = config` (:187), reads
+//   `config->customs` for the next id (`instance_id`, :35-46, :190),
+//   allocates a proxy context for a non-core plugin (:200-210; its failure arm
+//   frees the instance and returns NULL, :201-205, touching nothing `config`
+//   or `data` owns), stores `instance->data = data` (:215), links the
+//   instance into `config->customs` (`mk_list_add`, :220) and returns it
+//   (:222). `custom` is read by `strcmp`, not kept. It creates no processor
+//   (`owner_keeper` none) and calls no callback. The instance is released by
+//   `flb_custom_exit` (:139-155) through `flb_custom_instance_destroy`.
+// - `flb_input_new` (`src/flb_input.c:352-717`) is declared in
+//   `fluent_bit/input_instance.qv`, which includes this module and binds the
+//   trait with its own impl (`owner_keeper = processor`).
+//
 // The registration ends, for the analyser, only when `config` is released:
 // the teardown item is a trace, never a point where a retention ends early.
 //
@@ -71,7 +90,12 @@ module contract;
 // host strings are left on some arms); that the instance's processor is
 // non-NULL (`flb_processor_create` may fail and is not checked); that
 // `flb_output_exit` / `flb_filter_exit` is the only teardown (the trace names
-// the list's own exit; `flb_config_exit` reaches it).
+// the list's own exit; `flb_config_exit` reaches it). For `flb_custom_new`:
+// that the result is non-NULL, or that its NULL arms are reached only as
+// listed: `plugin` (:162) has no initialiser, so when `config->custom_plugins`
+// is empty the loop at :170 never runs and :178 reads an indeterminate value
+// (a source observation at `1a9b0d532`, not a validated defect); that
+// `flb_custom_exit` is the only teardown.
 
 trait InstanceRegistry: resource_registration {
     owner: formal = config;
@@ -97,6 +121,11 @@ impl InstanceRegistry for flb_filter_new {
     teardown = flb_filter_exit;
 };
 
+impl InstanceRegistry for flb_custom_new {
+    list = customs;
+    teardown = flb_custom_exit;
+};
+
 extern fn flb_output_new(config: ptr<mut, u8>, output: ptr<const, u8>, data: ptr<mut, u8>, public_only: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
@@ -112,4 +141,11 @@ contract {
     quant #view_of fluent_bit/null_deref.qv;
     quant #via InstanceRegistry;
     ensures normal resource_borrowed(filter);
+};
+
+extern fn flb_custom_new(config: ptr<mut, u8>, custom: ptr<const, u8>, data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #via InstanceRegistry;
+    ensures normal resource_borrowed(custom);
 };
