@@ -74,7 +74,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::{
-    ResourceContracts, ResourceFunctionContract, UserEffect, UserExitClause,
+    ResourceContracts, ResourceFunctionContract, UserEffect, UserExitClause, UserExitGuard,
 };
 
 use super::{
@@ -159,6 +159,12 @@ struct PathState {
     /// Formals a release check may have destroyed.
     checked: BTreeSet<String>,
     values: BTreeMap<String, Value>,
+    /// Entry-state member facts (`base->member == K` / `!= K`) observed before
+    /// any non-neutral or opaque call on this path.
+    entry_members: BTreeMap<String, Value>,
+    /// Set once a non-neutral or opaque call runs on this path; further member
+    /// tests are not recorded as entry-state facts.
+    entry_frozen: bool,
 }
 
 impl PathState {
@@ -1153,14 +1159,39 @@ impl Walker<'_> {
             } => {
                 let mut taken = Vec::new();
                 let mut skipped = Vec::new();
+                let member_cmp = member_comparison(&self.texts[condition.0..condition.1]);
                 for state in states {
                     for (state, _) in self.expression(*condition, state) {
                         let (may_true, may_false) = self.decide(*condition, &state);
                         if may_true {
-                            taken.push(state.clone());
+                            if !state.entry_frozen
+                                && let Some((member, k, equal)) = member_cmp
+                            {
+                                if let Some(refined) =
+                                    refine_member_value(state.entry_members.get(member), k, equal)
+                                {
+                                    let mut next = state.clone();
+                                    next.entry_members.insert(member.to_owned(), refined);
+                                    taken.push(next);
+                                }
+                            } else {
+                                taken.push(state.clone());
+                            }
                         }
                         if may_false {
-                            skipped.push(state);
+                            if !state.entry_frozen
+                                && let Some((member, k, equal)) = member_cmp
+                            {
+                                if let Some(refined) =
+                                    refine_member_value(state.entry_members.get(member), k, !equal)
+                                {
+                                    let mut next = state;
+                                    next.entry_members.insert(member.to_owned(), refined);
+                                    skipped.push(next);
+                                }
+                            } else {
+                                skipped.push(state);
+                            }
                         }
                     }
                 }
@@ -1443,6 +1474,7 @@ impl Walker<'_> {
         }
         if let CallEffect::Opaque(reason) = self.unit.call_effect(name, &mut BTreeSet::new()) {
             for state in &mut states {
+                state.entry_frozen = true;
                 state.undecide_all(&reason);
             }
         }
@@ -1471,17 +1503,21 @@ impl Walker<'_> {
             .iter()
             .map(|exit| exit.parameter)
             .collect::<BTreeSet<_>>();
-        // The clause of `position` for one returned value; a value no clause
-        // covers (`None`) leaves the count undecided.
-        let delta = |position: usize, returned: Option<i64>| -> Option<i8> {
+        // The `(delta, unchecked_drop)` of `position` for one returned value;
+        // if multiple guarded clauses disagree for the same `(position, value)`
+        // or no clause covers it, leave the count undecided (fail-closed).
+        let clause_effect = |position: usize, returned: Option<i64>| -> Option<(i8, bool)> {
             let value = returned?;
-            exits
+            let matching = exits
                 .iter()
-                .find(|exit| exit.parameter == position && exit.returned == value)
-                .map(|exit| exit.delta)
+                .filter(|exit| exit.parameter == position && exit.returned == value)
+                .map(|exit| (exit.delta, exit.unchecked_drop))
+                .collect::<BTreeSet<_>>();
+            (matching.len() == 1).then(|| *matching.first().expect("one"))
         };
         let mut forked = Vec::new();
-        for state in states {
+        for mut state in states {
+            state.entry_frozen = true;
             // Without a stored result the value is never compared: one path,
             // decided only when every clause of a position agrees.
             let alternatives: Vec<Option<i64>> = if destination.is_some() {
@@ -1495,17 +1531,17 @@ impl Walker<'_> {
                     match attributed(position) {
                         Some(formal) if state.counts.contains_key(&formal) => {
                             let agreed = if alternative.is_none() && destination.is_none() {
-                                let deltas = exits
+                                let effects = exits
                                     .iter()
                                     .filter(|exit| exit.parameter == position)
-                                    .map(|exit| exit.delta)
+                                    .map(|exit| (exit.delta, exit.unchecked_drop))
                                     .collect::<BTreeSet<_>>();
-                                (deltas.len() == 1).then(|| *deltas.first().expect("one"))
+                                (effects.len() == 1).then(|| *effects.first().expect("one"))
                             } else {
-                                delta(position, alternative)
+                                clause_effect(position, alternative)
                             };
                             match agreed {
-                                Some(step) => {
+                                Some((step, unchecked_drop)) => {
                                     let effect = match step {
                                         1 => Some(UserEffect::Added),
                                         -1 => Some(UserEffect::Dropped),
@@ -1513,10 +1549,14 @@ impl Walker<'_> {
                                     };
                                     if let Some(effect) = effect {
                                         state.apply(&formal, effect, 0, &format!("`{name}`"));
-                                        // A dropped user through an exit clause
-                                        // states only the count; the check it
-                                        // owes is the callee's to report.
-                                        state.pending.remove(&formal);
+                                        // A checked drop through an exit clause
+                                        // states only the count; an unchecked
+                                        // drop (`dropped_unchecked`) transfers
+                                        // the release-check obligation to the
+                                        // caller.
+                                        if !unchecked_drop {
+                                            state.pending.remove(&formal);
+                                        }
                                     }
                                 }
                                 None => {
@@ -1572,13 +1612,81 @@ fn literal_of(texts: &[&str]) -> Option<i64> {
     }
 }
 
+fn member_comparison<'a>(texts: &'a [&'a str]) -> Option<(&'a str, i64, bool)> {
+    let texts = strip_parentheses(texts);
+    match texts {
+        [base, "->" | ".", member, op @ ("==" | "!="), rest @ ..]
+            if is_identifier(base) && is_identifier(member) =>
+        {
+            literal_of(rest).map(|value| (*member, value, *op == "=="))
+        }
+        [first @ .., op @ ("==" | "!="), base, "->" | ".", member]
+            if !first.is_empty() && is_identifier(base) && is_identifier(member) =>
+        {
+            literal_of(first).map(|value| (*member, value, *op == "=="))
+        }
+        _ => None,
+    }
+}
+
+fn refine_member_value(existing: Option<&Value>, k: i64, equal: bool) -> Option<Value> {
+    if equal {
+        if let Some(current) = existing
+            && !current.may_be(k)
+        {
+            return None;
+        }
+        Some(Value::OneOf(BTreeSet::from([k])))
+    } else {
+        match existing {
+            Some(current) if current.is_exactly(k) => None,
+            Some(Value::OneOf(set)) => {
+                let mut next = set.clone();
+                next.remove(&k);
+                (!next.is_empty()).then_some(Value::OneOf(next))
+            }
+            Some(Value::NoneOf(set)) => {
+                let mut next = set.clone();
+                next.insert(k);
+                Some(Value::NoneOf(next))
+            }
+            None => Some(Value::NoneOf(BTreeSet::from([k]))),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GuardMatch {
+    Definitely,
+    Impossible,
+    Undecided,
+}
+
+fn guard_matches(guard: Option<&UserExitGuard>, members: &BTreeMap<String, Value>) -> GuardMatch {
+    let Some(guard) = guard else {
+        return GuardMatch::Definitely;
+    };
+    match members.get(&guard.member) {
+        Some(value) if value.is_exactly(guard.value) => GuardMatch::Definitely,
+        Some(value) if !value.may_be(guard.value) => GuardMatch::Impossible,
+        _ => GuardMatch::Undecided,
+    }
+}
+
 fn spell_exit(formal: &str, clause: &UserExitClause) -> String {
-    let delta = match clause.delta {
-        1 => "added",
-        -1 => "dropped",
+    let delta = match (clause.delta, clause.unchecked_drop) {
+        (1, _) => "added",
+        (-1, true) => "dropped_unchecked",
+        (-1, false) => "dropped",
         _ => "restored",
     };
-    format!("resource_user_exit({formal}, {}, {delta})", clause.returned)
+    match &clause.guard {
+        Some(guard) => format!(
+            "resource_user_exit({formal}, {}, {delta}, when({} == {}))",
+            clause.returned, guard.member, guard.value
+        ),
+        None => format!("resource_user_exit({formal}, {}, {delta})", clause.returned),
+    }
 }
 
 /// Compare every exit with the clauses and publish the verdicts.
@@ -1716,7 +1824,7 @@ fn decide(
             let mut reason = String::new();
             let mut line = 0;
             for exit in exits {
-                let (applies, definitely) = match &exit.returned {
+                let (ret_applies, ret_definitely) = match &exit.returned {
                     Returned::Void => (false, false),
                     Returned::Undecided => (true, false),
                     Returned::Value(value) => (
@@ -1724,9 +1832,14 @@ fn decide(
                         value.is_exactly(clause.returned),
                     ),
                 };
-                if !applies {
+                if !ret_applies {
                     continue;
                 }
+                let guard_match = guard_matches(clause.guard.as_ref(), &exit.state.entry_members);
+                if guard_match == GuardMatch::Impossible {
+                    continue;
+                }
+                let definitely = ret_definitely && guard_match == GuardMatch::Definitely;
                 match exit.state.counts.get(formal) {
                     Some(Count::Known(found)) if *found == i32::from(clause.delta) => {}
                     Some(Count::Known(found)) if definitely => {
@@ -1742,9 +1855,15 @@ fn decide(
                         if verdict == ClauseVerdict::Held {
                             verdict = ClauseVerdict::Undecided;
                             line = exit.line;
-                            reason = format!(
-                                "an exit whose value is not decided has added {found} users of `{formal}`"
-                            );
+                            reason = if guard_match == GuardMatch::Undecided {
+                                format!(
+                                    "an exit whose entry-state guard is not decided has added {found} users of `{formal}`"
+                                )
+                            } else {
+                                format!(
+                                    "an exit whose value is not decided has added {found} users of `{formal}`"
+                                )
+                            };
                         }
                     }
                     other => {
@@ -1774,26 +1893,44 @@ fn decide(
             });
         }
         // Exits no clause covers must restore the count, and no exit may
-        // leave an unchecked drop behind.
+        // leave an unchecked drop behind unless discharged by a matching
+        // `dropped_unchecked` exit clause (which transfers the obligation to
+        // callers).
         let mut verdict = ClauseVerdict::Held;
         let mut reason = String::new();
         let mut line = 0;
         for exit in exits {
             if let Some(drop_line) = exit.state.pending.get(formal)
-                && matches!(exit.state.counts.get(formal), Some(Count::Known(_)))
+                && let Some(Count::Known(found)) = exit.state.counts.get(formal)
             {
-                verdict = ClauseVerdict::Refuted;
-                line = exit.line;
-                reason = format!(
-                    "a user of `{formal}` dropped without a release check (line {drop_line}) reaches this exit with none re-added"
-                );
-                diagnostics.push(violation(exit.line, reason.clone()));
-                break;
+                let discharged_by_clause = formal_exits.iter().any(|clause| {
+                    clause.unchecked_drop
+                        && *found == i32::from(clause.delta)
+                        && matches!(
+                            &exit.returned,
+                            Returned::Value(value) if value.is_exactly(clause.returned)
+                        )
+                        && guard_matches(clause.guard.as_ref(), &exit.state.entry_members)
+                            == GuardMatch::Definitely
+                });
+                if !discharged_by_clause {
+                    verdict = ClauseVerdict::Refuted;
+                    line = exit.line;
+                    reason = format!(
+                        "a user of `{formal}` dropped without a release check (line {drop_line}) reaches this exit with none re-added"
+                    );
+                    diagnostics.push(violation(exit.line, reason.clone()));
+                    break;
+                }
             }
             let uncovered = match &exit.returned {
                 Returned::Void => true,
                 Returned::Undecided => covered.is_empty(),
-                Returned::Value(value) => !covered.iter().any(|returned| value.may_be(*returned)),
+                Returned::Value(value) => !formal_exits.iter().any(|clause| {
+                    value.may_be(clause.returned)
+                        && guard_matches(clause.guard.as_ref(), &exit.state.entry_members)
+                            != GuardMatch::Impossible
+                }),
             };
             if !uncovered {
                 continue;

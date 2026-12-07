@@ -147,6 +147,7 @@ import QCore.ControlFlow
 import QCore.CopyBindSocketShape
 import QCore.CountedLoopMeasure
 import QCore.CountedUsers
+import QCore.CountedUsersConditioned
 import QCore.CounterSource
 import QCore.CrossUnitElementRelease
 import QCore.CrossUnitObligationCarry

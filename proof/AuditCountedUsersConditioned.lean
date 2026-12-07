@@ -1,0 +1,7 @@
+import QCore.CountedUsersConditioned
+
+#print axioms QCore.CountedUsersConditioned.undecided_guard_never_holds
+#print axioms QCore.CountedUsersConditioned.matching_guard_refutes_mismatch
+#print axioms QCore.CountedUsersConditioned.impossible_guard_is_skipped
+#print axioms QCore.CountedUsersConditioned.unchecked_drop_transfers_obligation
+#print axioms QCore.CountedUsersConditioned.check_exit_vectors_hold

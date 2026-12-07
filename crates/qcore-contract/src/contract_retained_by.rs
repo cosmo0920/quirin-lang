@@ -102,6 +102,9 @@ pub fn guard_range(spelling: &str) -> Option<(i128, i128)> {
 /// Split `CLAUSE when GUARD`. `Ok(None)` when the expression carries no
 /// guard; every other use of the word `when` rejects (total-or-reject).
 pub(super) fn split_guard(expression: &str) -> Result<Option<(&str, WrittenGuard)>, String> {
+    if expression.trim_start().starts_with("resource_user_exit(") {
+        return Ok(None);
+    }
     let words = expression
         .split(|ch: char| !(ch == '_' || ch.is_ascii_alphanumeric()))
         .filter(|word| *word == WHEN)

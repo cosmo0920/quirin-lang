@@ -788,11 +788,15 @@ fn production_contracts_preserve_the_previous_resource_modes() {
                     parameter: task,
                     returned: -1,
                     delta: 0,
+                    unchecked_drop: false,
+                    guard: None,
                 },
                 UserExitClause {
                     parameter: task,
                     returned: 0,
                     delta: 1,
+                    unchecked_drop: false,
+                    guard: None,
                 },
             ]
         };

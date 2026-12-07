@@ -440,13 +440,22 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
         ));
     }
     for exit in &users.exits {
-        clauses.push(Clause::new(
-            ClauseKind::CountedUser,
-            format!(
-                "resource_user_exit(#{}, {}, {})",
-                exit.parameter, exit.returned, exit.delta
+        let disposition = if exit.unchecked_drop {
+            format!("{} (unchecked)", exit.delta)
+        } else {
+            exit.delta.to_string()
+        };
+        let spelled = match &exit.guard {
+            Some(guard) => format!(
+                "resource_user_exit(#{}, {}, {}, when({} == {}))",
+                exit.parameter, exit.returned, disposition, guard.member, guard.value
             ),
-        ));
+            None => format!(
+                "resource_user_exit(#{}, {}, {})",
+                exit.parameter, exit.returned, disposition
+            ),
+        };
+        clauses.push(Clause::new(ClauseKind::CountedUser, spelled));
     }
     clauses
 }

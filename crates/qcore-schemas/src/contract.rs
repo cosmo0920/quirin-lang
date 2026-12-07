@@ -392,17 +392,33 @@ pub struct UserOperation {
     pub counter: String,
 }
 
-/// Card **W45-FB-RETRY-LIFETIME**: `resource_user_exit(p, RETURNED, DELTA)`.
+/// Entry-state guard on a `resource_user_exit` clause:
+/// `when(MEMBER == VALUE)` — partitions counted-user exits across exact
+/// discrete scalar/enum values of `MEMBER` without subtyping.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct UserExitGuard {
+    pub member: String,
+    pub value: i64,
+}
+
+/// Card **W45-FB-RETRY-LIFETIME**: `resource_user_exit(p, RETURNED, DELTA[, when(M == V)])`.
 ///
-/// On every normal return whose value is the integer `returned`, the call has
-/// added `delta` users (net: `-1`, `0` or `1`) to the object parameter
-/// `parameter` designates. A body defined in the analysed unit is checked
-/// against it; a caller applies it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+/// On every normal return whose value is the integer `returned` (and whose
+/// entry state satisfies `guard`, when present), the call has added `delta`
+/// users (net: `-1`, `0` or `1`) to the object parameter `parameter`
+/// designates. When `unchecked_drop` is true (`dropped_unchecked`), the drop
+/// was performed without a release check and transfers the release-check
+/// obligation to every caller taking that return branch. A body defined in the
+/// analysed unit is checked against it; a caller applies it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct UserExitClause {
     pub parameter: usize,
     pub returned: i64,
     pub delta: i8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unchecked_drop: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guard: Option<UserExitGuard>,
 }
 
 /// Card **W45-FB-RETRY-LIFETIME**: every counted-user clause of one declaration.

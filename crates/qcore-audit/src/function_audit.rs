@@ -225,9 +225,9 @@ fn primary_diagnostic(
     diagnostics: &[qcore_c_gateway::function_linker::LinkedDiagnostic],
 ) -> Option<&qcore_c_gateway::function_linker::LinkedDiagnostic> {
     if verdict == Verdict::Unsafe
-        && let Some(violation) = diagnostics
-            .iter()
-            .find(|d| !d.message.starts_with("Unsupported "))
+        && let Some(violation) = diagnostics.iter().find(|d| {
+            !d.message.starts_with("Unsupported ") && !d.message.starts_with("UnknownAlias ")
+        })
     {
         return Some(violation);
     }

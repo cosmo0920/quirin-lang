@@ -59,7 +59,7 @@ use std::collections::BTreeMap;
 use qcore_frontend::lexer::{Symbol, TokenKind};
 use qcore_schemas::contract::{
     ContainerEffect, CountedUserClauses, ResourceParameterMode, UserEffect, UserExitClause,
-    UserOperation,
+    UserExitGuard, UserOperation,
 };
 
 use super::token_kinds;
@@ -72,6 +72,8 @@ pub(super) enum Clause {
         parameter: String,
         returned: i64,
         delta: i8,
+        unchecked_drop: bool,
+        guard: Option<UserExitGuard>,
     },
     Published {
         entry: String,
@@ -197,9 +199,32 @@ pub(super) fn parse(words: Option<&[&str]>, expression: &str) -> Result<Option<C
     let malformed = || {
         format!(
             "malformed exit clause `{expression}`: write \
-             `resource_user_exit(PARAMETER, RETURNED, added|restored|dropped)`"
+             `resource_user_exit(PARAMETER, RETURNED, added|restored|dropped|dropped_unchecked[, when(MEMBER == VALUE)])`"
         )
     };
+    fn parse_int<'a>(
+        slice: &'a [TokenKind],
+        malformed: &dyn Fn() -> String,
+    ) -> Result<(i64, &'a [TokenKind]), String> {
+        let (negative, digits, rest) = match slice {
+            [
+                TokenKind::Symbol(Symbol::Minus),
+                TokenKind::Integer(digits),
+                rest @ ..,
+            ] => (true, digits, rest),
+            [TokenKind::Integer(digits), rest @ ..] => (false, digits, rest),
+            _ => return Err(malformed()),
+        };
+        if digits.is_empty()
+            || !digits.bytes().all(|byte| byte.is_ascii_digit())
+            || (digits.len() > 1 && digits.starts_with('0'))
+            || (negative && digits == "0")
+        {
+            return Err(malformed());
+        }
+        let magnitude: i64 = digits.parse().map_err(|_| malformed())?;
+        Ok((if negative { -magnitude } else { magnitude }, rest))
+    }
     let [
         TokenKind::Word(_),
         TokenKind::Symbol(Symbol::LeftParen),
@@ -210,41 +235,55 @@ pub(super) fn parse(words: Option<&[&str]>, expression: &str) -> Result<Option<C
     else {
         return Err(malformed());
     };
-    let (negative, digits, rest) = match rest {
-        [
-            TokenKind::Symbol(Symbol::Minus),
-            TokenKind::Integer(digits),
-            rest @ ..,
-        ] => (true, digits, rest),
-        [TokenKind::Integer(digits), rest @ ..] => (false, digits, rest),
-        _ => return Err(malformed()),
-    };
+    let (returned, rest) = parse_int(rest, &malformed)?;
     let [
         TokenKind::Symbol(Symbol::Comma),
-        TokenKind::Word(delta),
-        TokenKind::Symbol(Symbol::RightParen),
+        TokenKind::Word(delta_word),
+        rest @ ..,
     ] = rest
     else {
         return Err(malformed());
     };
-    if digits.is_empty()
-        || !digits.bytes().all(|byte| byte.is_ascii_digit())
-        || (digits.len() > 1 && digits.starts_with('0'))
-        || (negative && digits == "0")
-    {
-        return Err(malformed());
-    }
-    let magnitude: i64 = digits.parse().map_err(|_| malformed())?;
-    let delta = match delta.as_str() {
-        "added" => 1,
-        "restored" => 0,
-        "dropped" => -1,
+    let (delta, unchecked_drop) = match delta_word.as_str() {
+        "added" => (1, false),
+        "restored" => (0, false),
+        "dropped" => (-1, false),
+        "dropped_unchecked" => (-1, true),
+        _ => return Err(malformed()),
+    };
+    let guard = match rest {
+        [TokenKind::Symbol(Symbol::RightParen)] => None,
+        [
+            TokenKind::Symbol(Symbol::Comma),
+            TokenKind::Word(when_kw),
+            TokenKind::Symbol(Symbol::LeftParen),
+            TokenKind::Word(member),
+            TokenKind::Symbol(Symbol::EqualEqual),
+            guard_rest @ ..,
+        ] if when_kw == "when" => {
+            let (value, tail) = parse_int(guard_rest, &malformed)?;
+            if !matches!(
+                tail,
+                [
+                    TokenKind::Symbol(Symbol::RightParen),
+                    TokenKind::Symbol(Symbol::RightParen)
+                ]
+            ) {
+                return Err(malformed());
+            }
+            Some(UserExitGuard {
+                member: member.clone(),
+                value,
+            })
+        }
         _ => return Err(malformed()),
     };
     Ok(Some(Clause::Exit {
         parameter: parameter.clone(),
-        returned: if negative { -magnitude } else { magnitude },
+        returned,
         delta,
+        unchecked_drop,
+        guard,
     }))
 }
 
@@ -275,20 +314,41 @@ pub(super) fn record(
             parameter,
             returned,
             delta,
+            unchecked_drop,
+            guard,
         } => {
             let parameter = index(&parameter)?;
-            if collected
+            for existing in collected
                 .users
                 .exits
                 .iter()
-                .any(|exit| exit.parameter == parameter && exit.returned == returned)
+                .filter(|exit| exit.parameter == parameter && exit.returned == returned)
             {
-                return Err("duplicate exit clause for one parameter and returned value".into());
+                if existing.guard == guard {
+                    return Err("duplicate exit clause for one parameter and returned value".into());
+                }
+                match (&existing.guard, &guard) {
+                    (None, Some(_)) | (Some(_), None) => {
+                        return Err(
+                            "cannot mix guarded and unguarded exit clauses for one parameter and returned value"
+                                .into(),
+                        );
+                    }
+                    (Some(left), Some(right)) if left.member != right.member => {
+                        return Err(
+                            "guarded exit clauses for one parameter and returned value must guard the same member"
+                                .into(),
+                        );
+                    }
+                    _ => {}
+                }
             }
             collected.users.exits.push(UserExitClause {
                 parameter,
                 returned,
                 delta,
+                unchecked_drop,
+                guard,
             });
         }
         Clause::Published { entry, container } => {

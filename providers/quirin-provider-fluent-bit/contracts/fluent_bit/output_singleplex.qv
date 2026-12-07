@@ -31,9 +31,12 @@ module contract;
 //
 // ## OR-1: `flb_output_task_singleplex_enqueue`
 //
-// The function adds a temporary task user, then enqueues. On every return of
-// -1 the user count must be back where it was (`restored`); on a return of 0
-// the enqueued entry holds the added user (`added`).
+// Branches on `route->dispatch_state` at entry:
+// - `FLB_TASK_ROUTE_DISPATCH_UNQUEUED` (`0`): acquires a temporary task user
+//   via `flb_task_route_queue`, restores it on `-1`, and keeps it (`added`)
+//   on `0`.
+// - `FLB_TASK_ROUTE_DISPATCH_QUEUED` (`1`): caller already holds the queued
+//   user; both `-1` and `0` leave the count `restored` (`0`).
 //
 // Custody: `retry` is consumed on every path — destroyed when the enqueue
 // fails, held by the queued entry otherwise — so it is declared
@@ -65,16 +68,23 @@ contract {
     ensures normal resource_borrowed(task);
     ensures normal resource_borrowed(out_ins);
     ensures normal resource_borrowed(config);
-    ensures normal resource_user_exit(task, -1, restored);
-    ensures normal resource_user_exit(task, 0, added);
+    ensures normal resource_user_exit(task, -1, restored, when(dispatch_state == 0));
+    ensures normal resource_user_exit(task, 0, added, when(dispatch_state == 0));
+    ensures normal resource_user_exit(task, -1, restored, when(dispatch_state == 1));
+    ensures normal resource_user_exit(task, 0, restored, when(dispatch_state == 1));
     ensures normal resource_return_none();
 };
 
 // ## OR-7: `flb_output_task_flush`
 //
-// The function returns -1 exactly when it added no user: every return of -1
-// leaves the count `restored`, and every return of 0 has `added` one user,
-// which the engine releases when it processes the flush's status.
+// Branches on `route->dispatch_state` at entry:
+// - `FLB_TASK_ROUTE_DISPATCH_UNQUEUED` (`0`): acquires a user via
+//   `flb_task_route_queue`; returns `-1` (`restored`), `0` (`added`), or
+//   `FLB_OUTPUT_DEFERRED` (`4`, `restored`).
+// - `FLB_TASK_ROUTE_DISPATCH_QUEUED` (`1`): caller already holds the queued
+//   user; on `-1` or `FLB_OUTPUT_DEFERRED` (`4`) it drops that user without a
+//   release check (`dropped_unchecked`, transferring the release-check
+//   obligation to the caller), and on `0` leaves the count `restored`.
 //
 // Custody: none of the three pointers is taken.
 
@@ -84,7 +94,11 @@ contract {
     ensures normal resource_borrowed(task);
     ensures normal resource_borrowed(out_ins);
     ensures normal resource_borrowed(config);
-    ensures normal resource_user_exit(task, -1, restored);
-    ensures normal resource_user_exit(task, 0, added);
+    ensures normal resource_user_exit(task, -1, restored, when(dispatch_state == 0));
+    ensures normal resource_user_exit(task, 0, added, when(dispatch_state == 0));
+    ensures normal resource_user_exit(task, 4, restored, when(dispatch_state == 0));
+    ensures normal resource_user_exit(task, -1, dropped_unchecked, when(dispatch_state == 1));
+    ensures normal resource_user_exit(task, 0, restored, when(dispatch_state == 1));
+    ensures normal resource_user_exit(task, 4, dropped_unchecked, when(dispatch_state == 1));
     ensures normal resource_return_none();
 };

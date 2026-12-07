@@ -4432,22 +4432,48 @@
       "sha256": "fdd67e6077bd7d4659f701c44dc534f1f40938af7b46ea4875db37454fefcc5f"
     },
     "fluent_bit/output_singleplex.qv": {
-      "clause_count": 17,
+      "clause_count": 23,
       "declaration_count": 2,
       "declarations": [
         {
-          "clauses": 10,
+          "clauses": 12,
           "name": "flb_output_task_singleplex_enqueue",
           "resource_mode": {
             "counted_users": {
               "exits": [
                 {
                   "delta": 0,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 0
+                  },
                   "parameter": 2,
                   "returned": -1
                 },
                 {
                   "delta": 1,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 0
+                  },
+                  "parameter": 2,
+                  "returned": 0
+                },
+                {
+                  "delta": 0,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 1
+                  },
+                  "parameter": 2,
+                  "returned": -1
+                },
+                {
+                  "delta": 0,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 1
+                  },
                   "parameter": 2,
                   "returned": 0
                 }
@@ -4469,20 +4495,66 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 7,
+          "clauses": 11,
           "name": "flb_output_task_flush",
           "resource_mode": {
             "counted_users": {
               "exits": [
                 {
                   "delta": 0,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 0
+                  },
                   "parameter": 0,
                   "returned": -1
                 },
                 {
                   "delta": 1,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 0
+                  },
                   "parameter": 0,
                   "returned": 0
+                },
+                {
+                  "delta": 0,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 0
+                  },
+                  "parameter": 0,
+                  "returned": 4
+                },
+                {
+                  "delta": -1,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 1
+                  },
+                  "parameter": 0,
+                  "returned": -1,
+                  "unchecked_drop": true
+                },
+                {
+                  "delta": 0,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 1
+                  },
+                  "parameter": 0,
+                  "returned": 0
+                },
+                {
+                  "delta": -1,
+                  "guard": {
+                    "member": "dispatch_state",
+                    "value": 1
+                  },
+                  "parameter": 0,
+                  "returned": 4,
+                  "unchecked_drop": true
                 }
               ]
             },
@@ -4507,7 +4579,7 @@
           }
         ]
       },
-      "sha256": "486820d59ff4a03c18f01dc50d2756bb20533b8e898da085aa4c6d2a28cd0d35"
+      "sha256": "7a87a1119b0f89706a53929ee1654249ab7f23ab2611be9ddc0af2c0929fe6fa"
     },
     "fluent_bit/overlap_projections.qv": {
       "clause_count": 6,
