@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "name": "fluent-bit-core-throttle",
+  "description": "Fluent Bit core engine, chunk, storage, task, scheduler, plugin-lifecycle, output-throttling, and TLS files audited together with shipped Fluent Bit contracts and plugin-defined user-crate contracts (OpenSSL, libcurl, Onigmo). Leaves system-selection.json, library-providers.json, and all pinned live evaluation profiles unchanged.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fluent-bit-core-throttle",
+      "files": [
+        "plugins/in_storage_backlog/sb.c",
+        "src/flb_input_chunk.c",
+        "src/flb_storage.c",
+        "src/flb_task.c",
+        "src/flb_engine.c",
+        "src/flb_engine_dispatch.c",
+        "src/flb_scheduler.c",
+        "src/flb_output.c",
+        "src/flb_output_throttle.c",
+        "src/flb_output_thread.c",
+        "src/flb_input.c",
+        "src/flb_input_thread.c",
+        "src/tls/flb_tls.c"
+      ]
+    }
+  ]
+}

@@ -81,11 +81,18 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--fluent-bit-core | --fb-core] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
 [--clangxx PATH] [--cmake PATH] [--repository DIR] [--verbose]";
+
+/// Fluent Bit core selection wired by `--fluent-bit-core` / `--fb-core`.
+const FLUENT_BIT_CORE_SELECTION: &str = "contract/profiles/fluent-bit/core-throttle-selection.json";
+
+/// Fluent Bit core + user-crate providers wired by `--fluent-bit-core` / `--fb-core`.
+const FLUENT_BIT_CORE_LIBRARY_PROVIDERS: &str =
+    "contract/profiles/fluent-bit/core-library-providers.json";
 
 /// Files Monkey's CMake configuration writes into its source directory.
 const GENERATED_SOURCE_FILES: [&str; 2] = ["include/monkey/mk_static_plugins.h", "monkey.service"];
@@ -158,6 +165,7 @@ struct Options {
     build_jobs: Option<usize>,
     verbose: bool,
     no_function_linker: bool,
+    fluent_bit_core: bool,
 }
 
 fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
@@ -202,6 +210,17 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
                 ));
             }
             options.no_function_linker = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--fluent-bit-core" || flag == "--fb-core" {
+            if step != Step::All {
+                return Err(format!("{flag} applies to `prepare --run`\n{USAGE}"));
+            }
+            if options.fluent_bit_core {
+                return Err(format!("{flag} is given twice"));
+            }
+            options.fluent_bit_core = true;
             index += 1;
             continue;
         }
@@ -273,6 +292,11 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     }
     if options.no_function_linker && !options.run {
         return Err("--no-function-linker controls the chained audit; it needs --run".into());
+    }
+    if options.fluent_bit_core && !options.run {
+        return Err(
+            "--fluent-bit-core / --fb-core controls the chained audit; it needs --run".into(),
+        );
     }
     if step == Step::Monkey && options.fluent_bit.is_none() {
         return Err(format!(
@@ -1075,46 +1099,15 @@ fn prepare_all(
         None
     };
     let reports = clang_build.output.join("reports");
-    let mut current: Vec<String> = vec![
-        "current".into(),
-        "--checkout".into(),
-        text(&clang_build.source)?.into(),
-        "--profile-directory".into(),
-        text(&repository.join("contract/profiles/fluent-bit"))?.into(),
-        "--compile-database".into(),
-        text(&clang_build.database)?.into(),
-        "--monkey-database".into(),
-        text(&monkey.database)?.into(),
-        // Card CURRENT-MONKEY-LINKED-CONFIGURATION (user decision
-        // 2026-11-08, "Analyse linked config"): Monkey is analysed as the
-        // compile database configures it, the configuration linked into
-        // fluent-bit; the standalone database above is only accounted for.
-        "--monkey-linked".into(),
-        "--monkey-source-report".into(),
-        text(&reports.join("monkey-source.json"))?.into(),
-        "--report".into(),
-        text(&reports.join("resource-diagnostics.json"))?.into(),
-    ];
-    if let Some(jobs) = &options.jobs {
-        current.extend(["--jobs".into(), jobs.clone()]);
-    }
-    let forwarded_selects_mode = options
-        .forwarded
-        .iter()
-        .any(|arg| arg == "--checkpoint-dir" || arg == "--function-linker");
-    if !options.no_function_linker && !forwarded_selects_mode {
-        let fragments_dir = clang_build.output.join("function-fragments");
-        current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
-    }
-    if options.verbose
-        && !options
-            .forwarded
-            .iter()
-            .any(|arg| arg == "--verbose" || arg == "-v")
-    {
-        current.push("--verbose".into());
-    }
-    current.extend(options.forwarded.iter().cloned());
+    let current = chained_current_arguments(
+        repository,
+        &clang_build.source,
+        &clang_build.database,
+        &monkey.database,
+        &clang_build.output,
+        &reports,
+        options,
+    )?;
     if options.verbose && options.run {
         eprintln!(
             "[prepare] chaining into `quirin-audit {}`",
@@ -1174,6 +1167,7 @@ fn prepare_all(
         },
         "run": {
             "requested": options.run,
+            "fluent_bit_core": options.fluent_bit_core,
             "current_argv": options.run.then(|| current.clone()),
             "QCORE_CLANG": audit_clang,
         },
@@ -1207,6 +1201,70 @@ fn prepare_all(
         Some(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
         None => ExitCode::FAILURE,
     })
+}
+
+/// Build the `quirin-audit current` argv chained by `prepare --run`.
+fn chained_current_arguments(
+    repository: &Path,
+    source: &Path,
+    compile_database: &Path,
+    monkey_database: &Path,
+    output: &Path,
+    reports: &Path,
+    options: &Options,
+) -> Result<Vec<String>, String> {
+    let mut current: Vec<String> = vec![
+        "current".into(),
+        "--checkout".into(),
+        text(source)?.into(),
+        "--profile-directory".into(),
+        text(&repository.join("contract/profiles/fluent-bit"))?.into(),
+        "--compile-database".into(),
+        text(compile_database)?.into(),
+        "--monkey-database".into(),
+        text(monkey_database)?.into(),
+        // Card CURRENT-MONKEY-LINKED-CONFIGURATION (user decision
+        // 2026-11-08, "Analyse linked config"): Monkey is analysed as the
+        // compile database configures it, the configuration linked into
+        // fluent-bit; the standalone database above is only accounted for.
+        "--monkey-linked".into(),
+        "--monkey-source-report".into(),
+        text(&reports.join("monkey-source.json"))?.into(),
+        "--report".into(),
+        text(&reports.join("resource-diagnostics.json"))?.into(),
+    ];
+    if options.fluent_bit_core {
+        current.extend([
+            "--selection".into(),
+            text(&repository.join(FLUENT_BIT_CORE_SELECTION))?.into(),
+            "--library-providers".into(),
+            text(&repository.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS))?.into(),
+        ]);
+    }
+    if let Some(jobs) = &options.jobs {
+        current.extend(["--jobs".into(), jobs.clone()]);
+    }
+    let forwarded_selects_mode = options
+        .forwarded
+        .iter()
+        .any(|arg| arg == "--checkpoint-dir" || arg == "--function-linker");
+    // `--fluent-bit-core` wires user-crate checker plugins (OpenSSL, libcurl,
+    // Onigmo) and core sync/member-fact passes, which rule 110 refuses on the
+    // `--function-linker` route; run the standard per-unit route instead.
+    if !options.no_function_linker && !options.fluent_bit_core && !forwarded_selects_mode {
+        let fragments_dir = output.join("function-fragments");
+        current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
+    }
+    if options.verbose
+        && !options
+            .forwarded
+            .iter()
+            .any(|arg| arg == "--verbose" || arg == "-v")
+    {
+        current.push("--verbose".into());
+    }
+    current.extend(options.forwarded.iter().cloned());
+    Ok(current)
 }
 
 /// The Clang the chained audit runs: the prepared C compiler. An explicit
@@ -1625,6 +1683,18 @@ mod tests {
         assert!(options.link);
         assert_eq!(options.build_jobs, Some(6));
         assert!(parse(&args(&["--link", "--run"])).unwrap().1.link);
+        assert!(
+            parse(&args(&["--run", "--fluent-bit-core"]))
+                .unwrap()
+                .1
+                .fluent_bit_core
+        );
+        assert!(
+            parse(&args(&["--run", "--fb-core"]))
+                .unwrap()
+                .1
+                .fluent_bit_core
+        );
         for misuse in [
             &["monkey", "--fluent-bit", "x", "--link"][..],
             &["monkey", "--fluent-bit", "x", "--build-jobs", "2"],
@@ -1637,6 +1707,12 @@ mod tests {
             &["--run", "--jobs", "0"],
             &["--", "--contracts-only"],
             &["clang-build", "--run"],
+            &["clang-build", "--fluent-bit-core"],
+            &["monkey", "--fluent-bit", "x", "--fb-core"],
+            &["--fluent-bit-core"],
+            &["--fb-core"],
+            &["--run", "--fb-core", "--fluent-bit-core"],
+            &["--run", "--fb-core", "--fb-core"],
             &["monkey"],
             &["monkey", "--fluent-bit", "x", "--revision", "HEAD"],
             &["--clang", "a", "--clang", "b"],
@@ -1646,6 +1722,79 @@ mod tests {
         ] {
             assert!(parse(&args(misuse)).is_err(), "{misuse:?}");
         }
+    }
+
+    #[test]
+    fn fluent_bit_core_gate_wires_selection_and_user_crate_providers() {
+        let repo = Path::new("/repo");
+        let source = Path::new("/out/source");
+        let db = Path::new("/out/build/compile_commands.json");
+        let monkey = Path::new("/out/monkey/compile_commands.json");
+        let out = Path::new("/out");
+        let reports = Path::new("/out/reports");
+
+        let default_opts = parse(&args(&["--run"])).unwrap().1;
+        let default_argv =
+            chained_current_arguments(repo, source, db, monkey, out, reports, &default_opts)
+                .unwrap();
+        assert!(!default_argv.iter().any(|arg| arg == "--selection"));
+        assert!(!default_argv.iter().any(|arg| arg == "--library-providers"));
+        assert!(default_argv.iter().any(|arg| arg == "--function-linker"));
+
+        for flag in ["--fluent-bit-core", "--fb-core"] {
+            let core_opts = parse(&args(&["--run", flag])).unwrap().1;
+            let core_argv =
+                chained_current_arguments(repo, source, db, monkey, out, reports, &core_opts)
+                    .unwrap();
+            let sel_pos = core_argv
+                .iter()
+                .position(|arg| arg == "--selection")
+                .expect("core gate must pass --selection");
+            assert_eq!(
+                Path::new(&core_argv[sel_pos + 1]),
+                repo.join(FLUENT_BIT_CORE_SELECTION)
+            );
+            let lp_pos = core_argv
+                .iter()
+                .position(|arg| arg == "--library-providers")
+                .expect("core gate must pass --library-providers");
+            assert_eq!(
+                Path::new(&core_argv[lp_pos + 1]),
+                repo.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS)
+            );
+            assert!(
+                !core_argv.iter().any(|arg| arg == "--function-linker"),
+                "core gate must use standard per-unit route for checker plugins and sync/member prepasses"
+            );
+        }
+
+        // Verify the tracked selection and library-providers documents exist and parse.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let selection =
+            crate::unit_selection::UnitSelection::load(&root.join(FLUENT_BIT_CORE_SELECTION))
+                .expect("core-throttle-selection.json must parse");
+        assert_eq!(selection.name, "fluent-bit-core-throttle");
+        assert!(
+            selection.groups[0]
+                .files
+                .iter()
+                .any(|f| f == "src/flb_output_throttle.c")
+        );
+        let providers = crate::providers::LibraryProvidersFile::load(
+            &root.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS),
+        )
+        .expect("core-library-providers.json must parse");
+        let fb = &providers.libraries["fluent_bit"];
+        assert!(fb.providers.iter().any(|p| p == "quirin-provider-openssl"));
+        assert!(
+            fb.providers
+                .iter()
+                .any(|p| p == "quirin-provider-fluent-bit")
+        );
     }
 
     #[cfg(unix)]

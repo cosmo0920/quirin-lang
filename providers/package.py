@@ -907,7 +907,8 @@ def checkers(target):
         subprocess.run(["cargo", "build", "--manifest-path", str(ROOT / "Cargo.toml"),
                         "--locked", "--offline", "--release", "--target-dir", str(target),
                         "-p", name, "--bin", binaries[0]], check=True, env=env)
-        executable = target / "release" / binaries[0]
+        exe_suffix = ".exe" if os.name == "nt" else ""
+        executable = target / "release" / f"{binaries[0]}{exe_suffix}"
         data = regular_bytes(executable, "checker executable")
         template = embedded_template(data)
         if template["entrypoint"] != {"kind": "executable", "path": binaries[0]}:
