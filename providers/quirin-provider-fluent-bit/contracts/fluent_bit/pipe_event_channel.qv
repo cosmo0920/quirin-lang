@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit pipe and event-channel lifecycle (queue row 54, functions
+// defined directly in `src/flb_pipe.c`): resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e, the
+// Linux (`#else`) bodies of `src/flb_pipe.c` (`:95-134`), where
+// `flb_pipefd_t` is `int` (`include/fluent-bit/flb_pipe.h:34`):
+// - `flb_pipe_event_channel_create` (`src/flb_pipe.c:137-152`): calls
+//   `mk_event_channel_create(loop, &channel_read, &channel_write, event)`
+//   into two locals (`:145`) and, only when it returns 0, copies them into
+//   `*read_fd` and `*write_fd` (`:146-149`); it returns the callee's result
+//   unchanged (`:151`). `mk_event_channel_create`
+//   (`lib/monkey/mk_core/mk_event.c:181-190`, the epoll backend's
+//   `_mk_event_channel_create`, `mk_event_epoll.c:355-387`) returns `pipe`'s
+//   negative result with nothing written (`:364-368`); otherwise writes
+//   `event->fd = fd[0]` (`:371`) and registers `event` with the loop
+//   (`_mk_event_add`, `:375`); on a registration failure closes both ends and
+//   returns that result with the closed number left in `event->fd`
+//   (`:377-381`); on success writes both slots and returns 0 (`:383-386`).
+//   The wrapper therefore states exactly the clauses of the landed
+//   `mk_event_channel_create` declaration (`qcore-provider-libevent:
+//   monkey/event_loop.qv`): the two slots' pointees name fresh descriptors
+//   on 0 and are untouched otherwise (the wrapper writes them only under
+//   `ret == 0`), the event's `fd` member is a second name of the read end on
+//   0 and stale or kept otherwise, and `event` is retained by `loop`. The
+//   wrapper allocates, frees and stores nothing else, and calls no
+//   callback. `channel_read` is the value both `event->fd` and `*read_fd`
+//   receive, so `#same(read_fd)` holds for the wrapper's own slot.
+// - `flb_pipe_close` (`src/flb_pipe.c:112-123`): returns -1 without a call
+//   when `fd == -1` (`:118-120`), otherwise `close(fd)` (`:122`). Declared
+//   as the C library's `close` is (`quirin-provider-libc: libc/unistd.qv`):
+//   a release of a `valid` descriptor. `valid` is stronger than the body
+//   needs (the body tolerates -1), so a caller must prove the descriptor
+//   valid first; a caller passing a possibly -1 value refuses rather than
+//   being read as a release.
+// - `flb_pipe_set_nonblocking` (`src/flb_pipe.c:125-133`): `fcntl(fd,
+//   F_GETFL)` and, unless already set, `fcntl(fd, F_SETFL, flags |
+//   O_NONBLOCK)`. Neither command creates or closes a descriptor. Borrows
+//   `fd`; the status result carries no custody.
+// - `flb_pipe_write_all` (`src/flb_pipe.c:187-216`): a loop of
+//   `flb_pipe_w(fd, buf + total, count - total)` (the macro `write`,
+//   `flb_pipe.h:36`), sleeping in `flb_time_msleep(50)` (declared in
+//   `crypto_hmac_utils.qv`) on `EAGAIN`/`EWOULDBLOCK` (`flb_pipe.h:39`) and
+//   returning -1 on another error or a zero write, after `flb_pipe_error()`
+//   (`flb_pipe.h:38`, the macro `flb_errno()`, which calls the declared
+//   `flb_errno_print`, `logging.qv`). It reads `count` bytes of `buf`,
+//   stores neither pointer, and closes nothing. Borrows every argument;
+//   the `ssize_t` result is a byte count.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The Windows (`_WIN32`) bodies (`src/flb_pipe.c:46-94`): there
+//   `flb_pipefd_t` is `evutil_socket_t` (`flb_pipe.h:27`), wider than `int`
+//   under LLP64 on 64-bit Windows, `flb_pipe_close` is
+//   `evutil_closesocket` with no -1 test, and the I/O macros are
+//   `send`/`recv`. These contracts are the Linux bodies'; a declaration
+//   whose position differs from the target's prototype is withdrawn there,
+//   fail-closed.
+// - The bytes `flb_pipe_write_all` writes: when they are a pointer value
+//   (`flb_output_task_flush` writes `&dispatch`, `src/flb_output.c:886`),
+//   any hand-over of that object through the pipe is the caller's protocol,
+//   not an effect of this call.
+// - That the result of `flb_pipe_write_all` equals `count` on success, the
+//   flags `flb_pipe_set_nonblocking` leaves, and the value sets of the
+//   event-channel slots (no bounds written set is declared here).
+// - The log reach of `flb_pipe_error` and the `mk_bug(!data)` abort in
+//   `mk_event_channel_create` (`mk_event.c:187`).
+//
+// Omitted, fail-closed (reasons in
+// docs/reports/missing-contracts-54-pipe-event-channel/README.md):
+// - `flb_pipe_create` (`src/flb_pipe.c:101-104`, `return pipe(pipefd);`):
+//   writes two fresh descriptors into the caller's `int[2]`. A descriptor
+//   slot cell names `#pointee` (element 0) only, and multi-descriptor array
+//   out parameters are outside contract spec C04.6, so the second end has no
+//   place to be stated; a declaration without both ends would hide a
+//   creation. Its bounds model (`result_range.qv`) stays as it is, and no
+//   `quant #view_of` projection is added (follow-up
+//   FLB-PIPE-CREATE-CELL-DECLARATION).
+// - `flb_pipe_destroy` (`src/flb_pipe.c:106-110`): closes `pipefd[0]` and
+//   `pipefd[1]` through the caller's array: a release of two descriptors
+//   named by array elements, the same missing per-element place.
+
+extern fn flb_pipe_event_channel_create(loop: ptr<mut, u8>,
+                                        read_fd: ptr<mut, u8>,
+                                        write_fd: ptr<mut, u8>,
+                                        event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(loop);
+    ensures normal resource_borrowed(read_fd);
+    ensures normal resource_borrowed(write_fd);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_retained_by(event, loop);
+    quant live #read_fd: #pointee |-> #fresh(descriptor) when #result == 0;
+    quant live #write_fd: #pointee |-> #fresh(descriptor) when #result == 0;
+    quant live #event: mk_event.fd |-> #same(read_fd) when #result == 0;
+    quant live #event: mk_event.fd |-> {#stale(descriptor), #kept} when #result != 0;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pipe_close(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fd, valid);
+    ensures normal resource_kind(fd, descriptor);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pipe_set_nonblocking(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pipe_write_all(fd: i32, buf: ptr<const, u8>, count: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
