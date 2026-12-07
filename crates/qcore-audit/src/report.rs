@@ -1243,43 +1243,15 @@ impl AuditReport {
         lines
     }
 
-    /// Render per-unit verdict counts and the provisional `Unsafe` function
-    /// listing in the same format as `function_audit::run` (`--function-linker`).
+    /// Render per-unit counts followed by the full provisional Unsafe listing.
     pub fn aligned_summary_lines(&self) -> Vec<String> {
-        let mut lines = Vec::new();
-        let mut unsafe_entries = Vec::new();
-        for unit in &self.units {
-            let library = unit["library"].as_str().unwrap_or("unknown");
-            let file = unit["file"].as_str().unwrap_or("unknown");
-            let verdict = unit["status"].as_str().unwrap_or("Unknown");
-            let mut safe_count = 0usize;
-            let mut pending_count = 0usize;
-            let mut unknown_count = 0usize;
-            let mut unsafe_count = 0usize;
-            if let Some(functions) = unit["functions"].as_array() {
-                for function in functions {
-                    match function["status"].as_str().unwrap_or("Unknown") {
-                        "Safe" => safe_count += 1,
-                        "Pending" => pending_count += 1,
-                        "Unsafe" => {
-                            unsafe_count += 1;
-                            let name = function["function"].as_str().unwrap_or("unknown");
-                            let diag = primary_unit_diagnostic(function["diagnostics"].as_array());
-                            unsafe_entries
-                                .push(format!("    Unsafe {library}/{file}::{name} ({diag})"));
-                        }
-                        _ => unknown_count += 1,
-                    }
-                }
-            }
-            lines.push(format!(
-                "  unit {library}/{file}: verdict={verdict} [Safe={safe_count} Pending={pending_count} Unknown={unknown_count} Unsafe={unsafe_count}]"
-            ));
-        }
-        if !unsafe_entries.is_empty() {
-            lines.push(format!("  unsafe functions ({}):", unsafe_entries.len()));
-            lines.extend(unsafe_entries);
-        }
+        let mut summary = UnitConsoleSummary::default();
+        let mut lines: Vec<_> = self
+            .units
+            .iter()
+            .map(|unit| summary.unit_line(unit))
+            .collect();
+        lines.extend(summary.unsafe_lines());
         lines
     }
 
@@ -1508,6 +1480,50 @@ fn origin_coordinates(locations: Option<&SourceLineMap>) -> Value {
         })
         .collect::<Vec<_>>();
     json!({ "status": "refused", "refusals": refusals })
+}
+
+/// Formats each unit immediately and retains the provisional Unsafe listing
+/// until all unit counts have been printed.
+#[derive(Default)]
+pub(crate) struct UnitConsoleSummary {
+    unsafe_entries: Vec<String>,
+}
+
+impl UnitConsoleSummary {
+    pub(crate) fn unit_line(&mut self, unit: &Value) -> String {
+        let library = unit["library"].as_str().unwrap_or("unknown");
+        let file = unit["file"].as_str().unwrap_or("unknown");
+        let verdict = unit["status"].as_str().unwrap_or("Unknown");
+        let mut safe_count = 0usize;
+        let mut pending_count = 0usize;
+        let mut unknown_count = 0usize;
+        let mut unsafe_count = 0usize;
+        if let Some(functions) = unit["functions"].as_array() {
+            for function in functions {
+                match function["status"].as_str().unwrap_or("Unknown") {
+                    "Safe" => safe_count += 1,
+                    "Pending" => pending_count += 1,
+                    "Unsafe" => {
+                        unsafe_count += 1;
+                        let name = function["function"].as_str().unwrap_or("unknown");
+                        let diag = primary_unit_diagnostic(function["diagnostics"].as_array());
+                        self.unsafe_entries
+                            .push(format!("    Unsafe {library}/{file}::{name} ({diag})"));
+                    }
+                    _ => unknown_count += 1,
+                }
+            }
+        }
+        format!(
+            "  unit {library}/{file}: verdict={verdict} [Safe={safe_count} Pending={pending_count} Unknown={unknown_count} Unsafe={unsafe_count}]"
+        )
+    }
+
+    pub(crate) fn unsafe_lines(self) -> impl Iterator<Item = String> {
+        let count = self.unsafe_entries.len();
+        let header = (count > 0).then(|| format!("  unsafe functions ({count}):"));
+        header.into_iter().chain(self.unsafe_entries)
+    }
 }
 
 /// Card **GATEWAY-C-LOCATION**: every site this text names is the original

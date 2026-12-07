@@ -220,6 +220,7 @@ pub fn compose(
         totals.syntax_us,
         totals.marked_us,
     );
+    let refuted_rows = summarize_rows(&mut members)?;
     println!("{}", crate::pending_review::tally(&pending));
     // Card W45-USER-CONTRACT-PLUGINS: printed only when a checker ran, as the
     // whole run prints it.
@@ -244,7 +245,6 @@ pub fn compose(
     // `finish` writes, built from the same rows one unit at a time under the
     // table the run recorded before its units.
     let applied = crate::refuted_contracts::applied_table(&assumptions)?;
-    let refuted_rows = refuted_rows(&mut members)?;
     let refuted = refuted_rows.section(&applied);
     println!("{}", crate::refuted_contracts::tally(&refuted));
     if let Some(report) = outputs.report {
@@ -407,10 +407,9 @@ fn member_fold_section(
     Ok(Some(section))
 }
 
-/// Card W45-REFUTED-CONTRACT-WITHDRAWAL: the rows' held calls and own
-/// refutations, one unit at a time: each unit's `library` and `file` from its
-/// preparation step and its `functions` from its verdicts step.
-fn refuted_rows(members: &mut [Member]) -> Result<crate::refuted_contracts::RowTally, String> {
+/// Print the unit summary and tally refutations in the same pass over the rows.
+fn summarize_rows(members: &mut [Member]) -> Result<crate::refuted_contracts::RowTally, String> {
+    let mut summary = crate::report::UnitConsoleSummary::default();
     let mut tally = crate::refuted_contracts::RowTally::default();
     for member in members.iter_mut() {
         let preparation = member.reader.section::<RowStepSection>("preparation")?;
@@ -418,18 +417,26 @@ fn refuted_rows(members: &mut [Member]) -> Result<crate::refuted_contracts::RowT
         for (preparation, verdicts) in preparation.units.iter().zip(&verdicts.units) {
             let mut unit = serde_json::Map::new();
             for member in preparation.members.iter().chain(&verdicts.members) {
-                if matches!(member.key.as_str(), "library" | "file" | "functions") {
+                if matches!(
+                    member.key.as_str(),
+                    "library" | "file" | "status" | "functions"
+                ) {
                     unit.insert(member.key.clone(), member.value.to_json()?);
                 }
             }
-            tally.absorb(&Value::Object(unit));
+            let unit = Value::Object(unit);
+            println!("{}", summary.unit_line(&unit));
+            tally.absorb(&unit);
         }
+    }
+    for line in summary.unsafe_lines() {
+        println!("{line}");
     }
     Ok(tally)
 }
 
 /// Card VERDICT-CONTRACT-DEPENDENCIES: the dependency facts of every unit
-/// row, read like [`refuted_rows`].
+/// row, read like [`summarize_rows`].
 fn dependency_facts(members: &mut [Member]) -> Result<crate::contract_dependencies::Facts, String> {
     let mut facts = crate::contract_dependencies::Facts::default();
     for member in members.iter_mut() {
