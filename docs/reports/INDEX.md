@@ -976,6 +976,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-56-cfl-variant-kvlist-sds](missing-contracts-56-cfl-variant-kvlist-sds/README.md) | MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS |
 
+| [missing-contracts-57-downstream-conn-net-accept](missing-contracts-57-downstream-conn-net-accept/README.md) | MISSING-CONTRACTS-57-DOWNSTREAM-CONN-NET-ACCEPT |
+
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
 | [missing-contracts-librdkafka-projections](missing-contracts-librdkafka-projections/README.md) | R130-RDKAFKA: librdkafka projections |

@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit network accept, downstream pause/resume, the downstream
+// destroy-queue sweep and the connection-timeout reset (queue row #57) —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e, the
+// Linux definitions (every function below is defined directly in `src/`):
+// - `flb_net_accept` (`src/flb_network.c:2027-2058`): one `accept4` on
+//   `server_fd` with `SOCK_NONBLOCK | SOCK_CLOEXEC` (`:2042-2043`; the
+//   prepared compile database defines `FLB_HAVE_ACCEPT4` for
+//   `src/flb_network.c`). The fallback arm (`:2045-2049`) calls `accept` and,
+//   on success, `flb_net_socket_nonblocking` on the new descriptor, which
+//   changes no custody. The address buffer is a local (`:2030-2031`) and the
+//   only other effect is `perror` on a failure that is not `EWOULDBLOCK`
+//   (`:2052-2055`). The result is the `accept4`/`accept` result, a fresh
+//   descriptor owned by the caller or `-1` (`FLB_INVALID_SOCKET`,
+//   `include/fluent-bit/flb_socket.h:36`): `resource_return_owned(sentinel)`
+//   of kind `descriptor`, released by libc `close` (`flb_socket_close` is the
+//   macro `close` on Linux, `:43`), the reading of libc `accept4`
+//   (`libc/socket.qv`). `server_fd` is read, never stored or closed
+//   (`flb_sockfd_t` is `int` on Linux, `:41`).
+// - `flb_downstream_pause` (`src/flb_downstream.c:597-602`) and
+//   `flb_downstream_resume` (`:604-609`): when `stream` is non-NULL write the
+//   scalar `stream->paused`; borrow `stream`.
+// - `flb_downstream_conn_pending_destroy` (`src/flb_downstream.c:1189-1205`):
+//   under the stream's list mutex (`flb_stream_acquire_lock` /
+//   `flb_stream_release_lock`, `include/fluent-bit/flb_stream.h:163-207`,
+//   a `pthread_mutex_lock`/`unlock` pair only when
+//   `stream->thread_safety_flag` is set) walks `stream->destroy_queue` and
+//   calls the static `destroy_conn(connection, FLB_FALSE)` on each queued
+//   connection (`:1195-1203`). `destroy_conn` (`:467-499`) skips a
+//   connection still busy or linked on an event priority list (`:474-478`);
+//   otherwise it destroys the connection's event coroutine
+//   (`flb_coro_destroy`, `include/fluent-bit/flb_coro.h:94-108`: `co_delete`
+//   and `flb_free`), its TLS session (`flb_tls_session_destroy`,
+//   `src/tls/flb_tls.c:1339-1356`, through the built-in backend table
+//   `tls->api = &tls_openssl`, `:413`, whose `tls_session_destroy` is
+//   `src/tls/openssl.c:1809`), unlinks it and calls `flb_connection_destroy`
+//   (`src/flb_connection.c:81-88`). Every object it frees is a child of
+//   `stream` that reached `destroy_queue` through `prepare_destroy_conn`
+//   (`:369-409`), after the plugin's drop notification ran and the caller's
+//   hold ended; no caller holds it (the shape of the landed
+//   `flb_tls_session_create`, which frees a callee-held wrapper, and of
+//   `flb_kv_release`, which frees `list`'s entries). It runs no plugin
+//   callback and no coroutine resume; `stream` itself is never freed,
+//   stored or unlinked. Returns `0` on every path; borrows `stream`.
+// - `flb_connection_unset_connection_timeout` (`src/flb_connection.c:252-258`):
+//   writes the scalars `connection->ts_connect_start` and
+//   `connection->ts_connect_timeout`; borrows `connection` (the
+//   `flb_connection_reset_io_timeout` shape, `file_net_socket.qv`).
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - Nullability of `stream` for `flb_downstream_conn_pending_destroy` (it
+//   dereferences `stream->base` unguarded) and of `connection` for
+//   `flb_connection_unset_connection_timeout` (`assert` only, `:254`).
+//   `flb_downstream_pause` and `flb_downstream_resume` tolerate `NULL`.
+// - That every queued connection is freed: busy or event-linked ones stay
+//   queued (`:474-478`), and a connection not `dynamically_allocated` is
+//   not freed by `flb_connection_destroy`. Only that no caller-held identity
+//   is released is stated.
+// - That `flb_net_accept`'s result is non-blocking or close-on-exec, or any
+//   statement about the peer address (it is discarded).
+// - The Windows definitions; these contracts are the Linux bodies'.
+//
+// Omitted, fail-closed (see the card report):
+// - `flb_downstream_worker_runtime_foreach` (`src/flb_downstream_worker.c:534-617`):
+//   stores the caller's `callback` and `data` in each worker and has the
+//   worker thread run `callback(worker, worker->context, data)`
+//   (`downstream_worker_control_event`, `:194-196`) while it waits; a
+//   callback with unproven effects run on another thread.
+// - `flb_downstream_worker_runtime_start` (`src/flb_downstream_worker.c:352-465`):
+//   stores `options->parent` and the `cb_init`/`cb_exit`/`cb_maintenance`
+//   callbacks in the runtime (`:406-410`) and starts threads that run them
+//   (`:263`, `:306`, `:316`); its `*out_runtime` is owned on `0` and `NULL`
+//   otherwise, but its only release, `flb_downstream_worker_runtime_stop`, is
+//   landed under `resource_review_pending` (`lib_engine_thread.qv`).
+// - `flb_downstream_conn_event_accept` (`src/flb_downstream.c:866-875` over
+//   the static `downstream_conn_event_start`, `:753-864`): creates a
+//   connection linked into `stream->busy_queue`, stores `accept_callback`,
+//   `accept_callback_data` and `event_callback` in it (`:842-844`) and
+//   resumes its coroutine (`flb_downstream_conn_event_resume`, `:855`), which
+//   runs the plugin callbacks; unproven callback effects (the omission of the
+//   landed row-27 `flb_downstream_conn_event_resume`).
+// - `flb_net_dns_ctx_set` (`src/flb_network.c:117-120`): stores `dns_ctx`
+//   in the thread-local `flb_net_dns_ctx` (`FLB_TLS_SET`, `:71`); a TLS
+//   global pointer (the omission of the landed row-11 `flb_sched_ctx_get`).
+// - `flb_connection_destroy` (`src/flb_connection.c:81-88`): frees
+//   `connection` only when `connection->dynamically_allocated` is set, which
+//   only `flb_connection_create` does (`:74`; the external
+//   `flb_connection_setup`, `:7-44`, initialises a caller-provided structure
+//   without it); a release keyed on a member flag (the omission of the landed row-27
+//   `flb_downstream_destroy`).
+
+extern fn flb_net_accept(server_fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server_fd);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn flb_downstream_pause(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_downstream_resume(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_downstream_conn_pending_destroy(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_unset_connection_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};
