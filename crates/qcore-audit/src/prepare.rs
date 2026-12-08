@@ -1267,8 +1267,9 @@ fn user_crate_checkers_command(
 }
 
 /// Install and verify the user-crate checker plugins (`quirin-provider-libcurl`,
-/// `quirin-provider-onigmo`, `quirin-provider-openssl`) before `--fb-core`
-/// loads `providers/user-crates-load-path.json`.
+/// `quirin-provider-onigmo`, `quirin-provider-openssl`, `quirin-provider-sqlite`,
+/// `quirin-provider-yyjson`, `quirin-provider-luajit`, `quirin-provider-wamr`)
+/// before `--fb-core` loads `providers/user-crates-load-path.json`.
 fn prepare_user_crate_checkers(
     repository: &Path,
     audit_bin: &Path,
@@ -1893,23 +1894,43 @@ mod tests {
             crate::unit_selection::UnitSelection::load(&root.join(FLUENT_BIT_CORE_SELECTION))
                 .expect("core-throttle-selection.json must parse");
         assert_eq!(selection.name, "fluent-bit-core-throttle");
-        assert!(
-            selection.groups[0]
-                .files
-                .iter()
-                .any(|f| f == "src/flb_output_throttle.c")
-        );
+        for required_file in [
+            "src/flb_output_throttle.c",
+            "src/flb_regex.c",
+            "src/flb_router.c",
+            "src/flb_sqldb.c",
+            "src/flb_blob_db.c",
+            "src/flb_json.c",
+            "src/flb_pack.c",
+            "src/flb_lua.c",
+            "src/flb_luajit.c",
+            "src/wasm/flb_wasm.c",
+        ] {
+            assert!(
+                selection.groups[0].files.iter().any(|f| f == required_file),
+                "core-throttle-selection.json must include `{required_file}`"
+            );
+        }
         let providers = crate::providers::LibraryProvidersFile::load(
             &root.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS),
         )
         .expect("core-library-providers.json must parse");
         let fb = &providers.libraries["fluent_bit"];
-        assert!(fb.providers.iter().any(|p| p == "quirin-provider-openssl"));
-        assert!(
-            fb.providers
-                .iter()
-                .any(|p| p == "quirin-provider-fluent-bit")
-        );
+        for required in [
+            "quirin-provider-openssl",
+            "quirin-provider-libcurl",
+            "quirin-provider-onigmo",
+            "quirin-provider-sqlite",
+            "quirin-provider-yyjson",
+            "quirin-provider-luajit",
+            "quirin-provider-wamr",
+            "quirin-provider-fluent-bit",
+        ] {
+            assert!(
+                fb.providers.iter().any(|p| p == required),
+                "core-library-providers.json must wire `{required}` into `fluent_bit`"
+            );
+        }
         assert!(
             providers.libraries.contains_key("monkey"),
             "core-library-providers.json must declare linked `monkey` because prepare --run passes --monkey-linked"

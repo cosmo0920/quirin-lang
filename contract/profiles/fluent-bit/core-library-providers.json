@@ -66,7 +66,11 @@
         "quirin-provider-fluent-otel-proto",
         "quirin-provider-openssl",
         "quirin-provider-libcurl",
-        "quirin-provider-onigmo"
+        "quirin-provider-onigmo",
+        "quirin-provider-sqlite",
+        "quirin-provider-yyjson",
+        "quirin-provider-luajit",
+        "quirin-provider-wamr"
       ],
       "dependent_libraries": [
         "cmetrics",
