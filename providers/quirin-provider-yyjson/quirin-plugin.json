@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    { "module": "yyjson/doc.qv", "functions": ["yyjson_read_opts"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/doc.qv", "functions": ["yyjson_write_opts"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/mut_doc.qv", "functions": ["yyjson_mut_doc_new"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/mut_doc.qv", "functions": ["yyjson_mut_doc_free"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/mut_doc.qv", "functions": ["yyjson_mut_write_opts"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/alc.qv", "functions": ["yyjson_alc_pool_init"], "package": "checkers/yyjson-check" }
+  ],
+  "overrides": []
+}

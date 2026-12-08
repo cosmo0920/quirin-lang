@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// yyjson immutable document read/write extern API (`yyjson_api`).
+// Audited against Fluent Bit's vendored yyjson 0.13.0
+// (`lib/yyjson-0.13.0/src/yyjson.h`, `lib/yyjson-0.13.0/src/yyjson.c`).
+//
+// SIMD size & alignment cell guardrails (checked by `quirin-yyjson-check`):
+// * `yyjson_read_opts` requires `flg == 0` (non-insitu: allocates its own
+//   aligned, `YYJSON_PADDING_SIZE` (4-byte) padded buffer and enforces
+//   `len < USIZE_MAX - 4`) and `alc_ptr == NULL` (`YYJSON_DEFAULT_ALC`,
+//   so no custom allocator callback runs and `yyjson_doc_free` releases via
+//   `free`). Insitu / custom-allocator calls stay uncontracted fail-closed.
+// * `yyjson_write_opts` requires `alc_ptr == NULL` (`YYJSON_DEFAULT_ALC`),
+//   returning an owned nullable `char *` released by `free`.
+// * Header `yyjson_api_inline` helpers (35 functions including `yyjson_doc_free`,
+//   `yyjson_get_len`, `yyjson_get_str`, `yyjson_doc_get_root`) are `static inline`
+//   and not declarable as extern C functions.
+
+// `yyjson.c:6388`: copies `dat` into a freshly allocated, padded buffer when
+// `flg == 0` and `alc_ptr == NULL`.
+extern fn yyjson_read_opts(
+    dat: ptr<mut, u8>,
+    len: usize,
+    flg: u32,
+    alc_ptr: ptr<const, u8>,
+    err: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(flg, 0);
+    requires resource_literal_argument(alc_ptr, 0);
+    ensures normal resource_borrowed(dat);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(flg);
+    ensures normal resource_borrowed(alc_ptr);
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `yyjson.c:9931`: serializes `doc` into a freshly allocated `char *` under
+// `YYJSON_DEFAULT_ALC` (`alc_ptr == NULL`), released by `free`.
+extern fn yyjson_write_opts(
+    doc: ptr<const, u8>,
+    flg: u32,
+    alc_ptr: ptr<const, u8>,
+    dat_len: ptr<mut, u8>,
+    err: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(alc_ptr, 0);
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(flg);
+    ensures normal resource_borrowed(alc_ptr);
+    ensures normal resource_borrowed(dat_len);
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_owned(nullable);
+};

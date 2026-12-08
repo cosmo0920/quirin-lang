@@ -1583,6 +1583,54 @@
       ],
       "module": "sqlite/mem.qv",
       "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_read_opts"
+      ],
+      "module": "yyjson/doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_write_opts"
+      ],
+      "module": "yyjson/doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_doc_new"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_doc_free"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_write_opts"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_alc_pool_init"
+      ],
+      "module": "yyjson/alc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
     }
   ],
   "crates": [
@@ -1699,6 +1747,24 @@
         "sqlite/db.qv",
         "sqlite/mem.qv",
         "sqlite/stmt.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-yyjson/contracts",
+      "dependencies": [],
+      "modules": [
+        "yyjson/alc.qv",
+        "yyjson/doc.qv",
+        "yyjson/mut_doc.qv"
+      ],
+      "name": "quirin-provider-yyjson",
+      "namespace": "yyjson",
+      "published": {},
+      "resource_view": [
+        "yyjson/alc.qv",
+        "yyjson/doc.qv",
+        "yyjson/mut_doc.qv"
       ],
       "version": "0.1.0"
     }

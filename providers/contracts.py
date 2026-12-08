@@ -143,7 +143,8 @@ NON_CONTRACT_PACKAGES = ("qcore-provider-conformance", "quirin-provider-plugin")
 # Card LIBCURL-PROVIDER-PLUGIN adds quirin-provider-libcurl, card
 # ONIGMO-PROVIDER-PLUGIN quirin-provider-onigmo.
 USER_LOAD_PATH_PACKAGES = ("quirin-provider-openssl", "quirin-provider-libcurl",
-                           "quirin-provider-onigmo", "quirin-provider-sqlite")
+                           "quirin-provider-onigmo", "quirin-provider-sqlite",
+                           "quirin-provider-yyjson")
 USER_LOAD_PATH = "user-crates-load-path.json"
 NAMESPACE_CONST = re.compile(r'^pub const NAMESPACE: &str = "([a-z_][a-z0-9_]*)";$', re.M)
 PUBLISHED_CONST = re.compile(r'^pub const PUBLISHED: &\[&str\] = &\[([^\]]*)\];$', re.M)

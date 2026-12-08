@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// yyjson mutable document lifecycle and serialization (`yyjson_api`).
+// Audited against Fluent Bit's vendored yyjson 0.13.0
+// (`lib/yyjson-0.13.0/src/yyjson.c:2656-2680`, `:10596`).
+//
+// SIMD size & alignment cell guardrails (checked by `quirin-yyjson-check`):
+// * `yyjson_mut_doc_new` and `yyjson_mut_write_opts` require `alc == NULL`
+//   (`YYJSON_DEFAULT_ALC`), ensuring 16-/32-byte aligned pool allocations
+//   without arbitrary allocator callbacks.
+// * `yyjson_mut_doc_free` releases `doc` and its internal `str_pool`/`val_pool`
+//   chunks unconditionally (NULL is a harmless no-op).
+
+extern fn yyjson_mut_doc_new(alc: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(alc, 0);
+    ensures normal resource_borrowed(alc);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn yyjson_mut_doc_free(doc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(doc, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn yyjson_mut_write_opts(
+    doc: ptr<const, u8>,
+    flg: u32,
+    alc_ptr: ptr<const, u8>,
+    dat_len: ptr<mut, u8>,
+    err: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(alc_ptr, 0);
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(flg);
+    ensures normal resource_borrowed(alc_ptr);
+    ensures normal resource_borrowed(dat_len);
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_owned(nullable);
+};
