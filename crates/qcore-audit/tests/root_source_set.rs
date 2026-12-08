@@ -39,7 +39,7 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 /// compiler, beyond the four the gateway already transported. Every entry has
 /// a measured preservation argument recorded in
 /// `docs/reports/remaining-g03-f/README.md`.
-const ADDED_FLAGS: [&str; 17] = [
+const ADDED_FLAGS: [&str; 20] = [
     "-Wextra",
     "-Wno-unused-parameter",
     "-Wstrict-aliasing",
@@ -56,6 +56,9 @@ const ADDED_FLAGS: [&str; 17] = [
     "-Wno-unused-function",
     "-Wno-pragmas",
     "-Wvla",
+    "-Wformat",
+    "-Wformat-security",
+    "-Wno-pedantic",
     "-Wno-void-pointer-to-enum-cast",
 ];
 
@@ -314,6 +317,9 @@ fn expected_variant(flag: &str) -> &'static str {
         "-Wno-unused-function" => "\"NoUnusedFunction\"",
         "-Wno-pragmas" => "\"NoPragmas\"",
         "-Wvla" => "\"VariableLengthArrays\"",
+        "-Wformat" => "\"FormatWarnings\"",
+        "-Wformat-security" => "\"FormatSecurityWarnings\"",
+        "-Wno-pedantic" => "\"NoPedantic\"",
         "-Wno-void-pointer-to-enum-cast" => "\"NoVoidPointerToEnumCast\"",
         other => panic!("no recorded variant for {other}"),
     }

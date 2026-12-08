@@ -1946,6 +1946,12 @@ pub enum CFrontendFlag {
     WriteStrings,
     /// `-Wvla`
     VariableLengthArrays,
+    /// `-Wformat`
+    FormatWarnings,
+    /// `-Wformat-security`
+    FormatSecurityWarnings,
+    /// `-Wno-pedantic`
+    NoPedantic,
     /// `-Wno-unused-parameter`
     NoUnusedParameter,
     /// `-Wno-unused-function`
@@ -2001,6 +2007,9 @@ impl CFrontendFlag {
             Self::OverrideInit => command.arg("-Woverride-init"),
             Self::WriteStrings => command.arg("-Wwrite-strings"),
             Self::VariableLengthArrays => command.arg("-Wvla"),
+            Self::FormatWarnings => command.arg("-Wformat"),
+            Self::FormatSecurityWarnings => command.arg("-Wformat-security"),
+            Self::NoPedantic => command.arg("-Wno-pedantic"),
             Self::NoUnusedParameter => command.arg("-Wno-unused-parameter"),
             Self::NoUnusedFunction => command.arg("-Wno-unused-function"),
             Self::NoPragmas => command.arg("-Wno-pragmas"),
