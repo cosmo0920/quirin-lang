@@ -367,6 +367,501 @@ pub const AUDITED: &[AuditedFunction] = &[
         lua_stack_effect: "[-1, +0, -]",
         source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
     },
+    // state.qv
+    AuditedFunction {
+        function: "luaL_newstate",
+        params: &[],
+        result: "ptr<mut, u8>",
+        ensures: &["ensures normal resource_return_owned(nullable)"],
+        lua_stack_effect: "[-0, +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "lua_close",
+        params: &["ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_released(L, nullable)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_state.c",
+    },
+    AuditedFunction {
+        function: "luaL_openlibs",
+        params: &["ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_init.c",
+    },
+    AuditedFunction {
+        function: "lua_gc",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(what)",
+            "ensures normal resource_borrowed(data)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaJIT_setmode",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_borrowed(mode)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_dispatch.c",
+    },
+    AuditedFunction {
+        function: "lua_getallocf",
+        params: &["ptr<mut, u8>", "ptr<mut, ptr<mut, u8>>"],
+        result: "fnptr",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(ud)",
+            "ensures normal resource_out_derived(ud, L, nullable)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_setallocf",
+        params: &["ptr<mut, u8>", "fnptr", "ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(f)",
+            "ensures normal resource_borrowed(ud)",
+            "ensures normal resource_retained_by(ud, L)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    // error.qv
+    AuditedFunction {
+        function: "luaL_error",
+        params: &["ptr<mut, u8>", "ptr<const, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(fmt)",
+            "ensures normal resource_variadic_data_tail()",
+            "ensures normal resource_return_none()",
+            "ensures normal resource_no_return()",
+        ],
+        lua_stack_effect: "[-0, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_err.c",
+    },
+    AuditedFunction {
+        function: "lua_error",
+        params: &["ptr<mut, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_return_none()",
+            "ensures normal resource_no_return()",
+        ],
+        lua_stack_effect: "[-1, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaL_argerror",
+        params: &["ptr<mut, u8>", "i32", "ptr<const, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(numarg)",
+            "ensures normal resource_borrowed(extramsg)",
+            "ensures normal resource_return_none()",
+            "ensures normal resource_no_return()",
+        ],
+        lua_stack_effect: "[-0, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_err.c",
+    },
+    AuditedFunction {
+        function: "luaL_checklstring",
+        params: &["ptr<mut, u8>", "i32", "ptr<mut, u8>"],
+        result: "ptr<const, u8>",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(numArg)",
+            "ensures normal resource_borrowed(l)",
+            "ensures normal resource_return_interior(L, nullable)",
+        ],
+        lua_stack_effect: "[-0, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaL_checknumber",
+        params: &["ptr<mut, u8>", "i32"],
+        result: "f64",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(numArg)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaL_checkinteger",
+        params: &["ptr<mut, u8>", "i32"],
+        result: "isize",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(numArg)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaL_checktype",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(narg)",
+            "ensures normal resource_borrowed(t)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, v]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    // table_alloc.qv
+    AuditedFunction {
+        function: "lua_setfield",
+        params: &["ptr<mut, u8>", "i32", "ptr<const, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_borrowed(k)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-1, +0, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_getfield",
+        params: &["ptr<mut, u8>", "i32", "ptr<const, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_borrowed(k)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_settable",
+        params: &["ptr<mut, u8>", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-2, +0, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_rawseti",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_borrowed(n)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-1, +0, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_rawset",
+        params: &["ptr<mut, u8>", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-2, +0, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_next",
+        params: &["ptr<mut, u8>", "i32"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-1, +(2|0), e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_createtable",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(narr)",
+            "ensures normal resource_borrowed(nrec)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_pushlstring",
+        params: &["ptr<mut, u8>", "ptr<const, u8>", "usize"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(s)",
+            "ensures normal resource_borrowed(l)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_pushstring",
+        params: &["ptr<mut, u8>", "ptr<const, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(s)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_tolstring",
+        params: &["ptr<mut, u8>", "i32", "ptr<mut, u8>"],
+        result: "ptr<const, u8>",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_borrowed(len)",
+            "ensures normal resource_return_interior(L, nullable)",
+        ],
+        lua_stack_effect: "[-0, +0, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_pushcclosure",
+        params: &["ptr<mut, u8>", "fnptr", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(fn_ptr)",
+            "ensures normal resource_borrowed(n)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-n, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_pushlightuserdata",
+        params: &["ptr<mut, u8>", "ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(p)",
+            "ensures normal resource_retained_by(p, L)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_newuserdata",
+        params: &["ptr<mut, u8>", "usize"],
+        result: "ptr<mut, u8>",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(sz)",
+            "ensures normal resource_return_interior(L, nullable)",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaL_ref",
+        params: &["ptr<mut, u8>", "i32"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(t)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-1, +0, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "luaL_unref",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(t)",
+            "ensures normal resource_borrowed(ref_id)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "luaL_newmetatable",
+        params: &["ptr<mut, u8>", "ptr<const, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(tname)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "luaL_buffinit",
+        params: &["ptr<mut, u8>", "ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(B)",
+            "ensures normal resource_retained_by(L, B)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "luaL_pushresult",
+        params: &["ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(B)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-?, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    // call_debug.qv
+    AuditedFunction {
+        function: "lua_call",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(nargs)",
+            "ensures normal resource_borrowed(nresults)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-(nargs+1), +nresults, e]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "lua_pcall",
+        params: &["ptr<mut, u8>", "i32", "i32", "i32"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(nargs)",
+            "ensures normal resource_borrowed(nresults)",
+            "ensures normal resource_borrowed(errfunc)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-(nargs+1), +(nresults|1), -]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
+    AuditedFunction {
+        function: "luaL_loadbuffer",
+        params: &["ptr<mut, u8>", "ptr<const, u8>", "usize", "ptr<const, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(buff)",
+            "ensures normal resource_borrowed(sz)",
+            "ensures normal resource_borrowed(name)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "luaL_loadfile",
+        params: &["ptr<mut, u8>", "ptr<const, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(filename)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +1, m]",
+        source_ref: "lib/luajit-c6ffc141/src/lib_aux.c",
+    },
+    AuditedFunction {
+        function: "lua_getinfo",
+        params: &["ptr<mut, u8>", "ptr<const, u8>", "ptr<mut, u8>"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(what)",
+            "ensures normal resource_borrowed(ar)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-(0|1), +(0|1|2), m]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_debug.c",
+    },
+    AuditedFunction {
+        function: "lua_sethook",
+        params: &["ptr<mut, u8>", "fnptr", "i32", "i32"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(func)",
+            "ensures normal resource_borrowed(mask)",
+            "ensures normal resource_borrowed(count)",
+            "ensures normal resource_return_none()",
+        ],
+        lua_stack_effect: "[-0, +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_debug.c",
+    },
+    AuditedFunction {
+        function: "lua_setupvalue",
+        params: &["ptr<mut, u8>", "i32", "i32"],
+        result: "ptr<const, u8>",
+        ensures: &[
+            "ensures normal resource_borrowed(L)",
+            "ensures normal resource_borrowed(funcindex)",
+            "ensures normal resource_borrowed(n)",
+            "ensures normal resource_return_interior(L, nullable)",
+        ],
+        lua_stack_effect: "[-(0|1), +0, -]",
+        source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
+    },
 ];
 
 /// Parsed `extern fn ... contract { ... };` from one `.qv` module.
@@ -459,9 +954,16 @@ pub fn check_function(
         .iter()
         .find(|entry| entry.function == function)
         .ok_or_else(|| refuse(function, &format!("{function} in #audited_luajit")))?;
-    if !audited.lua_stack_effect.ends_with(", -]") {
-        return Err(refuse(function, "#non_throwing(#audited)"));
-    }
+    let error_class = if audited
+        .ensures
+        .contains(&"ensures normal resource_no_return()")
+    {
+        "#no_return"
+    } else if audited.lua_stack_effect.ends_with(", -]") {
+        "#no_longjmp"
+    } else {
+        "#may_longjmp"
+    };
     let decl = declaration(module_text, function)
         .ok_or_else(|| refuse(function, &format!("{function} in #module({module_path})")))?;
     let param_tys: Vec<&str> = decl.parameters.iter().map(|(_, ty)| ty.as_str()).collect();
@@ -518,7 +1020,7 @@ pub fn check_function(
         ));
     }
     Ok(format!(
-        "{function}: #signature(#contract) == #signature(#audited) && #ensures(#contract) == #ensures(#audited) && #lua_stack_effect == \"{}\" && #no_longjmp && #source_ref == \"{}\"",
+        "{function}: #signature(#contract) == #signature(#audited) && #ensures(#contract) == #ensures(#audited) && #lua_stack_effect == \"{}\" && {error_class} && #source_ref == \"{}\"",
         audited.lua_stack_effect, audited.source_ref
     ))
 }
@@ -592,14 +1094,18 @@ mod tests {
     }
 
     #[test]
-    fn every_audited_luajit_contract_passes_its_non_throwing_checker() {
-        assert_eq!(AUDITED.len(), 27);
+    fn every_audited_luajit_contract_passes_its_checker() {
+        assert_eq!(AUDITED.len(), 66);
         for audited in AUDITED {
-            assert!(audited.lua_stack_effect.ends_with(", -]"));
             let (path, text) = module_of(audited.function);
             let note =
                 check_function(path, text, audited.function).unwrap_or_else(|e| panic!("{e}"));
-            assert!(note.contains("#no_longjmp"), "{note}");
+            assert!(
+                note.contains("#no_longjmp")
+                    || note.contains("#may_longjmp")
+                    || note.contains("#no_return"),
+                "{note}"
+            );
         }
     }
 

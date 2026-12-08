@@ -3029,10 +3029,27 @@ fn load_function_in(
         }
         counted_users::validate(&collected, &parameters, &parameter_types, return_type)?;
         // Card CG21-CALL-EXITS-AND-BOUNDARIES: a no-return declaration states
-        // preconditions only. It returns nothing and takes no custody, so no
-        // mode it carries could describe an effect a caller ever observes.
+        // preconditions only. It returns no custody and takes no custody, so
+        // only `unit` or a scalar C return type (e.g. `int luaL_error(...)`
+        // for the `return luaL_error(...);` idiom) with `resource_return_none()`
+        // and borrowed parameters is admitted.
+        let no_return_scalar_ok = matches!(
+            return_type,
+            "unit"
+                | "bool"
+                | "i8"
+                | "i16"
+                | "i32"
+                | "i64"
+                | "isize"
+                | "u8"
+                | "u16"
+                | "u32"
+                | "u64"
+                | "usize"
+        );
         if no_return
-            && (return_type != "unit"
+            && (!no_return_scalar_ok
                 || result != ResourceReturnMode::None
                 || parameters
                     .iter()
@@ -3043,7 +3060,7 @@ fn load_function_in(
                 || lifecycle.is_some())
         {
             return Err(
-                "a no-return declaration returns `unit` with `resource_return_none()` and borrows every parameter"
+                "a no-return declaration returns `unit` or a scalar with `resource_return_none()` and borrows every parameter"
                     .into(),
             );
         }

@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// LuaJIT state lifecycle, GC, allocator accessors, and JIT mode control.
+// Audited against Fluent Bit's vendored LuaJIT (`lib/luajit-c6ffc141/src/`).
+// Note: `lua_close` may run `__gc` finalizers; `lua_gc` and `luaL_openlibs`
+// may allocate or invoke Lua callbacks. All user-crate claims are gated by
+// the plugin firewall (`Pending`, `plugin-claim-uncertified`) for human review.
+
+extern fn luaL_newstate() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn lua_close(L: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(L, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_openlibs(L: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_gc(L: ptr<mut, u8>, what: i32, data: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(what);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn luaJIT_setmode(L: ptr<mut, u8>, idx: i32, mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_getallocf(L: ptr<mut, u8>, ud: ptr<mut, ptr<mut, u8>>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(ud);
+    ensures normal resource_out_derived(ud, L, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_setallocf(L: ptr<mut, u8>, f: fnptr, ud: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(f);
+    ensures normal resource_borrowed(ud);
+    ensures normal resource_retained_by(ud, L);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// LuaJIT error-raising (`resource_no_return`) and argument-checking functions.
+// Audited against Fluent Bit's vendored LuaJIT (`lib/luajit-c6ffc141/src/`).
+
+extern fn luaL_error(L: ptr<mut, u8>, fmt: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_variadic_data_tail();
+    ensures normal resource_return_none();
+    ensures normal resource_no_return();
+};
+
+extern fn lua_error(L: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_return_none();
+    ensures normal resource_no_return();
+};
+
+extern fn luaL_argerror(L: ptr<mut, u8>, numarg: i32, extramsg: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(numarg);
+    ensures normal resource_borrowed(extramsg);
+    ensures normal resource_return_none();
+    ensures normal resource_no_return();
+};
+
+extern fn luaL_checklstring(L: ptr<mut, u8>, numArg: i32, l: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(numArg);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_interior(L, nullable);
+};
+
+extern fn luaL_checknumber(L: ptr<mut, u8>, numArg: i32) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(numArg);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_checkinteger(L: ptr<mut, u8>, numArg: i32) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(numArg);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_checktype(L: ptr<mut, u8>, narg: i32, t: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(narg);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_return_none();
+};

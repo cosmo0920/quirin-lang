@@ -265,6 +265,318 @@
       "package": "quirin-provider-luajit/checkers/luajit-check"
     },
     {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_newstate"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_close"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_openlibs"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_gc"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaJIT_setmode"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getallocf"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setallocf"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_error"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_error"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_argerror"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checklstring"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checknumber"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checkinteger"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checktype"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setfield"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getfield"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_settable"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawseti"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawset"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_next"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_createtable"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushlstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushcclosure"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushlightuserdata"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_newuserdata"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_ref"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_unref"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_newmetatable"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_buffinit"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_pushresult"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_call"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pcall"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_loadbuffer"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_loadfile"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getinfo"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_sethook"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setupvalue"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
       "crate": "quirin-provider-onigmo",
       "functions": [
         "onig_init"
@@ -1874,17 +2186,25 @@
       "contracts": "quirin-provider-luajit/contracts",
       "dependencies": [],
       "modules": [
+        "luajit/call_debug.qv",
+        "luajit/error.qv",
         "luajit/inspect.qv",
         "luajit/push_raw.qv",
-        "luajit/stack.qv"
+        "luajit/stack.qv",
+        "luajit/state.qv",
+        "luajit/table_alloc.qv"
       ],
       "name": "quirin-provider-luajit",
       "namespace": "luajit",
       "published": {},
       "resource_view": [
+        "luajit/call_debug.qv",
+        "luajit/error.qv",
         "luajit/inspect.qv",
         "luajit/push_raw.qv",
-        "luajit/stack.qv"
+        "luajit/stack.qv",
+        "luajit/state.qv",
+        "luajit/table_alloc.qv"
       ],
       "version": "0.1.0"
     },

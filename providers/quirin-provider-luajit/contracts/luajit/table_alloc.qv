@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// LuaJIT allocating pushes, string/userdata/table operations, refs, and buffers.
+// Audited against Fluent Bit's vendored LuaJIT (`lib/luajit-c6ffc141/src/`).
+// All functions in this module borrow C caller pointers (never freeing caller
+// heap allocations) and may raise Lua errors on OOM or metamethod invocation;
+// `quirin-luajit-check` records `#may_longjmp` on every such binding.
+
+extern fn lua_setfield(L: ptr<mut, u8>, idx: i32, k: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_getfield(L: ptr<mut, u8>, idx: i32, k: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_settable(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_rawseti(L: ptr<mut, u8>, idx: i32, n: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_rawset(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_next(L: ptr<mut, u8>, idx: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_createtable(L: ptr<mut, u8>, narr: i32, nrec: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(narr);
+    ensures normal resource_borrowed(nrec);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_pushlstring(L: ptr<mut, u8>, s: ptr<const, u8>, l: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_pushstring(L: ptr<mut, u8>, s: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_tolstring(L: ptr<mut, u8>, idx: i32, len: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_interior(L, nullable);
+};
+
+extern fn lua_pushcclosure(L: ptr<mut, u8>, fn_ptr: fnptr, n: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(fn_ptr);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_pushlightuserdata(L: ptr<mut, u8>, p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_retained_by(p, L);
+    ensures normal resource_return_none();
+};
+
+// Allocates Lua-GC-managed userdata owned by `L` (never freed by C `free`).
+extern fn lua_newuserdata(L: ptr<mut, u8>, sz: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(sz);
+    ensures normal resource_return_interior(L, nullable);
+};
+
+extern fn luaL_ref(L: ptr<mut, u8>, t: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_unref(L: ptr<mut, u8>, t: i32, ref_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(ref_id);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_newmetatable(L: ptr<mut, u8>, tname: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(tname);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_buffinit(L: ptr<mut, u8>, B: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(B);
+    ensures normal resource_retained_by(L, B);
+    ensures normal resource_return_none();
+};
+
+extern fn luaL_pushresult(B: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(B);
+    ensures normal resource_return_none();
+};
