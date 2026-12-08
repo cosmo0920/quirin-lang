@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CMetrics encoders/decoders, context labels, histogram buckets and value
+// getters — resource-projection vocabulary version 1 (`resource_view`). Card
+// MISSING-CONTRACTS-59-CMETRICS-CODEC-LABELS (queue row #59, batch r133).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`lib/cmetrics`; every function is defined in `src/`, so the module is
+// flat, beside the crate's other modules). No new detailed model: every
+// declaration is a direct resource declaration.
+//
+// - `cmt_encode_text_create` (`src/cmt_encode_text.c:646-700`): allocates a
+//   CFL SDS with `cfl_sds_create_size(1024)` and returns `NULL` when that
+//   fails (`:658-661`); otherwise walks the six metric lists of `cmt` and
+//   appends through `cfl_sds_cat_safe` / `cfl_sds_printf`, which replace
+//   `buf` only with a successful reallocation and leave it intact on failure
+//   (`lib/cfl/src/cfl_sds.c:377-390`). The static helpers only read `cmt`;
+//   the exponential-histogram snapshot they take is a local released before
+//   return (`:469`). Returns the buffer: `resource_return_owned(nullable)`,
+//   released by `cmt_encode_text_destroy`. `cmt` is only read.
+// - `cmt_encode_text_destroy` (`:702-705`): `cfl_sds_destroy(text)`,
+//   NULL-guarded (`lib/cfl/src/cfl_sds.c:250-257`) ->
+//   `resource_released(text, nullable)`.
+// - `cmt_label_add` (`src/cmetrics.c:203-206`): `cmt_labels_add_kv(
+//   cmt->static_labels, key, val)` (`src/cmt_label.c:63-88`), which copies
+//   `key` and `val` into fresh SDS strings of a new label linked into the
+//   context-owned label list (freed by `cmt_destroy`), freeing its partial
+//   allocations on failure; returns `0` or `-1`. Borrows every argument.
+// - `cmt_encode_opentelemetry_create` (`src/cmt_encode_opentelemetry.c:3803-3901`):
+//   builds an encoder context of its own (`initialize_opentelemetry_context`,
+//   `:3172`), whose OTLP strings are fresh copies (`fetch_metadata_string_key`
+//   `:1688-1707`, `initialize_metric` `:2847-2866`, arena copies `:2176-2187`),
+//   packs it into a fresh SDS (`render_opentelemetry_context_to_sds`,
+//   `:3781-3801`, NULL on allocation failure) only when every pack step
+//   succeeded, and always destroys the context (`destroy_opentelemetry_context`,
+//   `:3098-3117`), which frees only the encoder's own allocations. Returns
+//   `NULL` or the SDS: `resource_return_owned(nullable)`, released by
+//   `cmt_encode_opentelemetry_destroy`. `cmt` is only read.
+// - `cmt_encode_opentelemetry_destroy` (`:3903-3906`): `cfl_sds_destroy(text)`,
+//   NULL-guarded -> `resource_released(text, nullable)`.
+// - `cmt_encode_msgpack_create` (`src/cmt_encode_msgpack.c:589-682`): returns
+//   `-1` for a NULL `cmt` (`:660-662`) before writing anything; otherwise packs
+//   into an MPack growable writer (`mpack_writer_init_growable`, `:664`). When
+//   `mpack_writer_destroy` reports an error the writer has freed its buffer
+//   and `-1` is returned (`:668-672`); a nonzero pack result is returned
+//   without writing the slots (`:674-676`). Only on `0` are `*out_buf` and
+//   `*out_size` written (`:678-681`), and `*out_buf` is then the writer's
+//   non-NULL buffer (the growable teardown always hands back a non-NULL
+//   pointer on success, `lib/cmetrics/lib/mpack/src/mpack/mpack.c:1090-1117`),
+//   released by the declared `cmt_encode_msgpack_destroy` ->
+//   `resource_on_return(eq, 0, resource_out(out_buf, nonnull))` and
+//   `resource_on_return(ne, 0, resource_borrowed(out_buf))`. `out_size` is a
+//   scalar slot (borrowed); `cmt` is only read.
+// - `cmt_histogram_buckets_create_size` (`src/cmt_histogram.c:28-61`):
+//   returns `NULL` for `count < 1` and on either allocation failure (freeing
+//   the first, `:46-50`); otherwise a fresh `struct cmt_histogram_buckets`
+//   owning a fresh `upper_bounds` array into which `bkts[0..count)` is copied
+//   when `bkts` is non-NULL -> `resource_return_owned(nullable)`, released by
+//   the declared `cmt_histogram_buckets_destroy` (`:183-194`). `bkts` is only
+//   read.
+// - `cmt_counter_get_val` (`src/cmt_counter.c:163-180`) and
+//   `cmt_gauge_get_val` (`src/cmt_gauge.c:180-198`): `cmt_map_metric_get_val`
+//   (`src/cmt_map.c:490-505`, a non-creating lookup, declared borrow-all in
+//   `cmetrics/resource_map.qv`), an error log through the `cmt_log_error`
+//   macro on failure, and a scalar store through `out_val` on success; return
+//   `0` or `-1`. Borrow every argument.
+// - `cmt_decode_prometheus_create` (`src/cmt_decode_prometheus.c:75-128`):
+//   creates a context with `cmt_create` (returns `10` without writing the slot
+//   when it fails, `:87-91`), scans a copy of the input (`yy_scan_bytes`; on
+//   `NULL` the context is destroyed and `10` returned, `:103-107`), parses
+//   into the context, and writes `*out_cmt = cmt` exactly when the result is
+//   `0` (`:115-117`); otherwise destroys the context (`:118-120`). `opts` is
+//   copied by value into the local parse context and read during the call
+//   (`errbuf` written, `:142-143`); nothing retains `in_buf` or `opts`. The
+//   delivered context is released by the declared `cmt_destroy` ->
+//   `resource_on_return(eq, 0, resource_out(out_cmt, nonnull))` and
+//   `resource_on_return(ne, 0, resource_borrowed(out_cmt))`.
+//
+// Signature spellings follow the crate's landed modules: object and string
+// pointers `ptr<mut, u8>`, `char **` arrays and out slots
+// `ptr<mut, ptr<mut, u8>>`, scalar data pointers (`double *`, `size_t *`)
+// `ptr<mut, u8>`, `size_t` counts `usize`.
+//
+// NOT CLAIMED: nonnull preconditions of borrowed parameters (`cmt`,
+// `gauge`, `counter`, `out_val` and the out slots are dereferenced without a
+// NULL guard; v1 carries nullability only on released parameters and
+// acquisitions); the allocations `cmt_label_add` links into the context
+// (container contents, freed by `cmt_destroy`); the internal allocations of
+// the encoders and of the Prometheus parser (freed before return); the MPack
+// buffer the msgpack encoder leaks when its pack step fails after a clean
+// writer teardown (`:674-676`; internal to the callee, the caller's slot is
+// unwritten); `*out_size` and `*out_val` contents; termination of the process
+// by the Flex scanner's default `YY_FATAL_ERROR` (no normal return, so no
+// clause here is stated for that path); the allocation family of the
+// returned SDS strings beyond the declared releases; the bucket array extent
+// `count` of `bkts`.
+
+extern fn cmt_encode_text_create(cmt: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_text_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_label_add(cmt: ptr<mut, u8>,
+                        key: ptr<mut, u8>,
+                        val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_encode_opentelemetry_create(cmt: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_opentelemetry_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_encode_msgpack_create(cmt: ptr<mut, u8>,
+                                    out_buf: ptr<mut, ptr<mut, u8>>,
+                                    out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_histogram_buckets_create_size(bkts: ptr<mut, u8>,
+                                            count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bkts);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_counter_get_val(counter: ptr<mut, u8>,
+                              labels_count: i32,
+                              label_vals: ptr<mut, ptr<mut, u8>>,
+                              out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_gauge_get_val(gauge: ptr<mut, u8>,
+                            labels_count: i32,
+                            label_vals: ptr<mut, ptr<mut, u8>>,
+                            out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_decode_prometheus_create(out_cmt: ptr<mut, ptr<mut, u8>>,
+                                       in_buf: ptr<mut, u8>,
+                                       in_size: usize,
+                                       opts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_cmt, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_cmt));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};

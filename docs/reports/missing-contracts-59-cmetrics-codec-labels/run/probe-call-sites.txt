@@ -1,0 +1,87 @@
+cmt_encode_text_create 5/5
+src/flb_pack.c:943:    text = cmt_encode_text_create(cmt);
+src/http_server/api/v2/metrics.c:103:    payload = cmt_encode_text_create(cmt);
+plugins/out_file/file.c:1246:    text = cmt_encode_text_create(cmt);
+plugins/out_calyptia/calyptia.c:882:    out = cmt_encode_text_create(cmt);
+plugins/out_stdout/stdout.c:129:        text = cmt_encode_text_create(cmt);
+cmt_encode_text_destroy 5/5
+src/flb_pack.c:951:    cmt_encode_text_destroy(text);
+src/http_server/api/v2/metrics.c:114:    cmt_encode_text_destroy(payload);
+plugins/out_file/file.c:1252:    cmt_encode_text_destroy(text);
+plugins/out_calyptia/calyptia.c:884:    cmt_encode_text_destroy(out);
+plugins/out_stdout/stdout.c:137:        cmt_encode_text_destroy(text);
+cmt_label_add 5/5
+plugins/out_calyptia/calyptia.c:93:        cmt_label_add(cmt, kv->key, kv->val);
+plugins/processor_labels/labels.c:503:    if (cmt_label_add(metrics_context, label_name, label_value) != 0) {
+plugins/out_prometheus_exporter/prom.c:123:        cmt_label_add(cmt, kv->key, kv->val);
+plugins/out_opentelemetry/opentelemetry.c:1211:        cmt_label_add(cmt, kv->key, kv->val);
+plugins/out_prometheus_remote_write/remote_write.c:284:        cmt_label_add(cmt, kv->key, kv->val);
+cmt_encode_opentelemetry_create 5/4
+src/opentelemetry/flb_opentelemetry_otlp_proto.c:1421:    encoded = cmt_encode_opentelemetry_create(context);
+src/opentelemetry/flb_opentelemetry_otlp_proto.c:1495:    encoded = cmt_encode_opentelemetry_create(merged_context);
+plugins/processor_fts/fts_metrics.c:543:    encoded = cmt_encode_opentelemetry_create(input);
+plugins/out_vivo_exporter/vivo_otlp.c:636:    encoded = cmt_encode_opentelemetry_create(metrics);
+plugins/out_opentelemetry/opentelemetry.c:1361:        encoded_chunk = cmt_encode_opentelemetry_create(cmt);
+cmt_gauge_get_val 5/1
+plugins/in_event_type/event_type.c:160:    cmt_gauge_get_val(g1, 0, NULL, &val);
+plugins/in_event_type/event_type.c:162:    cmt_gauge_get_val(g1, 0, NULL, &val);
+plugins/in_event_type/event_type.c:164:    cmt_gauge_get_val(g1, 0, NULL, &val);
+plugins/in_event_type/event_type.c:166:    cmt_gauge_get_val(g1, 0, NULL, &val);
+plugins/in_event_type/event_type.c:168:    cmt_gauge_get_val(g1, 0, NULL, &val);
+cmt_encode_msgpack_create 4/4
+src/flb_metrics_exporter.c:197:            ret = cmt_encode_msgpack_create(cmt, &buf_data, &buf_size);
+src/flb_input_metric.c:96:    ret = cmt_encode_msgpack_create(encode_context, out_buf, out_size);
+plugins/out_vivo_exporter/vivo_http.c:477:        ret = cmt_encode_msgpack_create(cmt, &mp_buf, &mp_size);
+plugins/out_calyptia/calyptia.c:986:            ret = cmt_encode_msgpack_create(cmt, &out_buf, &out_size);
+cmt_encode_opentelemetry_destroy 4/4
+src/opentelemetry/flb_opentelemetry_otlp_proto.c:1400:        cmt_encode_opentelemetry_destroy((cfl_sds_t) payload);
+plugins/processor_fts/fts_metrics.c:557:    cmt_encode_opentelemetry_destroy(encoded);
+plugins/out_vivo_exporter/vivo_otlp.c:656:    cmt_encode_opentelemetry_destroy(encoded);
+plugins/out_opentelemetry/opentelemetry.c:1379:        cmt_encode_opentelemetry_destroy(encoded_chunk);
+cmt_histogram_buckets_create_size 4/3
+src/flb_output.c:2222:        buckets = cmt_histogram_buckets_create_size((double *) output_latency_buckets,
+src/flb_output.c:2237:        buckets = cmt_histogram_buckets_create_size((double *) output_backpressure_wait_buckets,
+src/opentelemetry/flb_opentelemetry_metrics.c:2397:            buckets = cmt_histogram_buckets_create_size(metric_bounds,
+plugins/filter_log_to_metrics/log_to_metrics.c:814:            ctx->histogram_buckets = cmt_histogram_buckets_create_size(ctx->buckets, ctx-
+cmt_counter_get_val 4/1
+plugins/in_event_type/event_type.c:146:    cmt_counter_get_val(c1, 0, NULL, &val);
+plugins/in_event_type/event_type.c:149:    cmt_counter_get_val(c1, 0, NULL, &val);
+plugins/in_event_type/event_type.c:152:    cmt_counter_get_val(c1, 2, (char *[]) {"localhost", "cmetrics"}, &val);
+plugins/in_event_type/event_type.c:154:    cmt_counter_get_val(c1, 2, (char *[]) {"localhost", "test"}, &val);
+cmt_decode_prometheus_create 3/3
+plugins/in_prometheus_textfile/prometheus_textfile.c:284:                ret = cmt_decode_prometheus_create(&cmt,
+plugins/in_node_exporter_metrics/ne_textfile_linux.c:159:        ret = cmt_decode_prometheus_create(&cmt, contents, flb_sds_len(contents), &
+plugins/in_prometheus_scrape/prom_scrape.c:137:    ret = cmt_decode_prometheus_create(&cmt,
+== definitions, macros, static inlines
+lib/cmetrics/src/cmt_encode_text.c:646:cfl_sds_t cmt_encode_text_create(struct cmt *cmt)
+lib/cmetrics/include/cmetrics/cmt_encode_text.h:26:cfl_sds_t cmt_encode_text_create(struct cmt *cmt);
+lib/cmetrics/src/cmt_encode_text.c:702:void cmt_encode_text_destroy(cfl_sds_t text)
+lib/cmetrics/include/cmetrics/cmt_encode_text.h:27:void cmt_encode_text_destroy(cfl_sds_t text);
+lib/cmetrics/src/cmetrics.c:203:int cmt_label_add(struct cmt *cmt, char *key, char *val)
+lib/cmetrics/include/cmetrics/cmetrics.h:81:int cmt_label_add(struct cmt *cmt, char *key, char *val);
+lib/cmetrics/src/cmt_encode_opentelemetry.c:3803:cfl_sds_t cmt_encode_opentelemetry_create(struct cmt *cmt)
+lib/cmetrics/include/cmetrics/cmt_encode_opentelemetry.h:53:cfl_sds_t cmt_encode_opentelemetry_create(struct cmt *cmt);
+lib/cmetrics/src/cmt_gauge.c:180:int cmt_gauge_get_val(struct cmt_gauge *gauge,
+lib/cmetrics/include/cmetrics/cmt_gauge.h:48:int cmt_gauge_get_val(struct cmt_gauge *gauge,
+lib/cmetrics/src/cmt_encode_msgpack.c:589:int cmt_encode_msgpack_create(struct cmt *cmt, char **out_buf, size_t *out_size)
+lib/cmetrics/include/cmetrics/cmt_encode_msgpack.h:28:int cmt_encode_msgpack_create(struct cmt *cmt, char **out_buf, size_t *out_size);
+lib/cmetrics/src/cmt_encode_opentelemetry.c:1001:void cmt_encode_opentelemetry_destroy(cfl_sds_t text);
+lib/cmetrics/src/cmt_encode_opentelemetry.c:3903:void cmt_encode_opentelemetry_destroy(cfl_sds_t text)
+lib/cmetrics/include/cmetrics/cmt_encode_opentelemetry.h:54:void cmt_encode_opentelemetry_destroy(cfl_sds_t text);
+lib/cmetrics/src/cmt_histogram.c:28:struct cmt_histogram_buckets *cmt_histogram_buckets_create_size(double *bkts, size_t count)
+lib/cmetrics/include/cmetrics/cmt_histogram.h:41:struct cmt_histogram_buckets *cmt_histogram_buckets_create_size(double *bkts, size_t count);
+lib/cmetrics/src/cmt_counter.c:163:int cmt_counter_get_val(struct cmt_counter *counter,
+lib/cmetrics/include/cmetrics/cmt_counter.h:47:int cmt_counter_get_val(struct cmt_counter *counter,
+lib/cmetrics/src/cmt_decode_prometheus.c:75:int cmt_decode_prometheus_create(
+lib/cmetrics/include/cmetrics/cmt_decode_prometheus.h:116:int cmt_decode_prometheus_create(
+== existing extern fn declarations under providers/*/contracts (base tree)
+cmt_encode_text_create 0
+cmt_encode_text_destroy 0
+cmt_label_add 0
+cmt_encode_opentelemetry_create 0
+cmt_gauge_get_val 0
+cmt_encode_msgpack_create 0
+cmt_encode_opentelemetry_destroy 0
+cmt_histogram_buckets_create_size 0
+cmt_counter_get_val 0
+cmt_decode_prometheus_create 0
