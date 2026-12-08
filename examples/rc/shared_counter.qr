@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Single-threaded reference-counted shared ownership (`source.rc.v1`):
+// demonstrates local bidirectional type inference (`rc_new` inferring `Rc<i32>`
+// and checking an explicit `Rc<u64>` annotation), explicit handle cloning via
+// `rc_clone`, automatic LIFO release when leaving a nested `{ ... }` block,
+// and automatic release when leaving `main` without returning the `Rc` values.
+//
+// Run:
+//   cargo run -p qcorec -- check examples/rc/shared_counter.qr
+//   cargo run -p qcorec -- emit  examples/rc/shared_counter.qr
+
+#import std.rc;
+#import std.fmt;
+#import std.io;
+
+fn main() -> unit effects { alloc, io } {
+    // Inferred as `Rc<i32>` from the integer literal default.
+    let original = rc_new(42);
+    // Checked against the explicit `Rc<u64>` annotation.
+    let wide: Rc<u64> = rc_new(100);
+
+    // Nested lexical block: `clone_a` and `clone_b` increment `strong`
+    // (1 -> 2 -> 3) and are automatically released in LIFO order on `}`
+    // (3 -> 2 -> 1), leaving `original` live for the outer scope.
+    {
+        let clone_a = rc_clone(original);
+        let clone_b: Rc<i32> = rc_clone(clone_a);
+        let inner_v = rc_get(clone_b);
+        print dec inner_v;
+    }
+
+    // `original` is still live (`strong == 1`) after the inner block exited.
+    let v = rc_get(original);
+    let w = rc_get(wide);
+    print dec v;
+    print dec w;
+
+    // Leaving `main` without returning the `Rc` values automatically drops
+    // `wide` and `original` in LIFO order, bringing each `strong` count to 0
+    // and deterministically freeing both control blocks.
+    return;
+}

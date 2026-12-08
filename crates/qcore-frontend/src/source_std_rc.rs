@@ -420,6 +420,15 @@ fn parse_block_statements(
 ) -> Result<Vec<RcStmt>, Vec<SourceDiagnostic>> {
     let mut out = Vec::new();
     for stmt in &block.statements {
+        if let StatementKind::Block { body } = &stmt.value {
+            let line = line_of_offset(program.source(), stmt.span.start);
+            let inner = parse_block_statements(program, body)?;
+            out.push(RcStmt::Block {
+                statements: inner,
+                line,
+            });
+            continue;
+        }
         if matches!(
             stmt.value,
             StatementKind::If { .. }

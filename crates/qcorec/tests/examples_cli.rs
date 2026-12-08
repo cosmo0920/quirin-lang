@@ -150,6 +150,8 @@ fn every_example_the_pages_say_checks_through_the_driver_does() {
         "branching/condition_tier.qr",
         "branching/early_return.qr",
         "unsafe-linkage/unchecked_calls.qr",
+        "rc/shared_counter.qr",
+        "rc/shared_packet.qr",
     ] {
         let output = check(&[examples().join(example)]);
         assert!(

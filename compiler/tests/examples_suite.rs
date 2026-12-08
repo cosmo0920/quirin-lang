@@ -1249,6 +1249,7 @@ const HTTP_README: &str = include_str!("../../examples/http/README.md");
 const EVENTS_README: &str = include_str!("../../examples/events/README.md");
 const LOOPS_README: &str = include_str!("../../examples/loops/README.md");
 const RECORDS_README: &str = include_str!("../../examples/records/README.md");
+const RC_README: &str = include_str!("../../examples/rc/README.md");
 const INDEX_README: &str = include_str!("../../examples/README.md");
 
 const STATUS_LINE: &str = include_str!("../../examples/strings/status_line.qr");
@@ -1265,6 +1266,8 @@ const BUFFER_COPY: &str = include_str!("../../examples/loops/buffer_copy.qr");
 const RECORD_POINT: &str = include_str!("../../examples/records/point.qr");
 const PIXEL_WRITES: &str = include_str!("../../examples/records/pixel_writes.qr");
 const OWNED_FIELD: &str = include_str!("../../examples/records/owned_field.qr");
+const SHARED_COUNTER: &str = include_str!("../../examples/rc/shared_counter.qr");
+const SHARED_PACKET: &str = include_str!("../../examples/rc/shared_packet.qr");
 // Card `LOOPS-ON-COMPOSED-ROUTES` (wave 39): a `for` beside a lend and a `for`
 // in a composed string/buffer module. Their sanitized native runs are
 // `loops_on_composed_routes.rs`'s; this suite holds their pages to the model.
@@ -1503,6 +1506,16 @@ fn the_newer_families_take_the_routes_their_pages_say_they_take() {
             SourceExecutionProfile::StandardBufferV1,
         ),
         (
+            "rc/shared_counter.qr",
+            SHARED_COUNTER,
+            SourceExecutionProfile::StandardRcV1,
+        ),
+        (
+            "rc/shared_packet.qr",
+            SHARED_PACKET,
+            SourceExecutionProfile::StandardRcV1,
+        ),
+        (
             "cycle12.qr",
             CYCLE12,
             SourceExecutionProfile::SequentialCleanupV1,
@@ -1543,6 +1556,8 @@ fn the_check_only_example_is_the_only_one_that_emits_no_c() {
         ("records/point.qr", RECORD_POINT),
         ("records/pixel_writes.qr", PIXEL_WRITES),
         ("records/owned_field.qr", OWNED_FIELD),
+        ("rc/shared_counter.qr", SHARED_COUNTER),
+        ("rc/shared_packet.qr", SHARED_PACKET),
         ("cycle12.qr", CYCLE12),
     ] {
         assert!(
@@ -2035,4 +2050,54 @@ fn the_record_refusals_the_page_names_beside_it_hold() {
             "the page does not name {code}"
         );
     }
+}
+
+// --- examples/rc — single-threaded reference counting (`source.rc.v1`). ---
+
+#[test]
+fn the_rc_examples_run_clean_and_match_their_published_transcripts() {
+    for (label, name, source, out_marker) in [
+        (
+            "rc-shared-counter",
+            "rc/shared_counter.qr",
+            SHARED_COUNTER,
+            "transcript: shared_counter stdout",
+        ),
+        (
+            "rc-shared-packet",
+            "rc/shared_packet.qr",
+            SHARED_PACKET,
+            "transcript: shared_packet stdout",
+        ),
+    ] {
+        let module = plain(name, source);
+        assert_eq!(
+            module.execution_profile,
+            SourceExecutionProfile::StandardRcV1,
+            "{name}"
+        );
+        let c = module
+            .c_source
+            .as_deref()
+            .unwrap_or_else(|| panic!("examples/{name} emits no C"));
+        assert_eq!(
+            qcore_core::c_program::entry_definitions(c).len(),
+            1,
+            "examples/{name} must define exactly one entry point"
+        );
+        let (out, err) = run(label, c, &[]);
+        assert_eq!(out, documented(RC_README, out_marker), "{name}: stdout");
+        assert!(err.is_empty(), "{name}: unexpected stderr: {err:?}");
+    }
+}
+
+#[test]
+fn the_documented_rc_copy_refusal_is_the_refusal_the_compiler_gives() {
+    let program = block(RC_README, "refusal: Q054");
+    assert!(program.contains("let c = r;"), "{program}");
+    assert_eq!(refusal_codes(&program, None), ["Q054"]);
+    // Non-vacuous: cloning explicitly makes the same program check (and
+    // both `r` and `c` are automatically released on function exit).
+    let fixed = program.replace("let c = r;", "let c = rc_clone(r);");
+    compile_named("fixed.qr", &fixed, None).expect("cloning explicitly checks");
 }

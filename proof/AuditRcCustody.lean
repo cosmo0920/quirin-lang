@@ -7,3 +7,5 @@ import QCore.RcCustody
 #print axioms QCore.RcCustody.last_drop_reclaims_once
 #print axioms QCore.RcCustody.freed_block_cannot_free_again
 #print axioms QCore.RcCustody.rc_is_not_send
+#print axioms QCore.RcCustody.rcScopeExit_preserves_outer
+#print axioms QCore.RcCustody.rcScopeExit_reclaims_all

@@ -184,28 +184,87 @@ fn main() -> unit effects { alloc } {
 }
 
 #[test]
-fn rc_custody_violations_refuse_q054() {
-    // Leak of original handle.
-    let leak_one = r#"
+fn rc_scope_exit_releases_block_and_function_handles_automatically() {
+    // Nested blocks, sibling blocks reusing a name, early return unwinding both
+    // inner and outer scopes, and implicit function exit without manual `drop`.
+    let block_and_func = r#"
 #import std.rc;
-fn main() -> unit effects { alloc } {
-    let r = rc_new(1);
-    return;
-}
-"#;
-    assert_eq!(compile_err_codes(leak_one), vec!["Q054"]);
+#import std.io;
+#import std.fmt;
 
-    // Leak of cloned handle.
-    let leak_clone = r#"
-#import std.rc;
-fn main() -> unit effects { alloc } {
-    let r = rc_new(1);
-    let r2 = rc_clone(r);
-    drop r;
+fn main() -> unit effects { alloc, io } {
+    let r = rc_new(42);
+    {
+        let c = rc_clone(r);
+        let v1 = rc_get(c);
+        print dec v1;
+    }
+    {
+        let c = rc_clone(r);
+        let v2 = rc_get(c);
+        print dec v2;
+    }
+    let v3 = rc_get(r);
+    print dec v3;
     return;
 }
 "#;
-    assert_eq!(compile_err_codes(leak_clone), vec!["Q054"]);
+    let compiled = compile_ok(block_and_func);
+    let c_src = compiled.c_source.as_deref().expect("C11 source emitted");
+    assert_eq!(c_src.matches("qcore_rc_i32_drop(&qv_c);").count(), 2);
+    assert_eq!(c_src.matches("qcore_rc_i32_drop(&qv_r);").count(), 1);
+    if let Some(stdout) = compile_and_run_c11("scope_exit", c_src) {
+        assert_eq!(stdout, "42\n42\n42\n");
+    }
+
+    // Early `return;` inside a nested block unwinds inner then outer scopes in LIFO order.
+    let early_return = r#"
+#import std.rc;
+#import std.io;
+#import std.fmt;
+
+fn main() -> unit effects { alloc, io } {
+    let outer = rc_new(7);
+    {
+        let inner = rc_clone(outer);
+        let v = rc_get(inner);
+        print dec v;
+        return;
+    }
+}
+"#;
+    let compiled_early = compile_ok(early_return);
+    let c_early = compiled_early
+        .c_source
+        .as_deref()
+        .expect("C11 source emitted");
+    let drop_inner = c_early
+        .find("qcore_rc_i32_drop(&qv_inner);")
+        .expect("inner dropped");
+    let drop_outer = c_early
+        .find("qcore_rc_i32_drop(&qv_outer);")
+        .expect("outer dropped");
+    assert!(
+        drop_inner < drop_outer,
+        "inner scope must unwind before outer scope"
+    );
+    if let Some(stdout) = compile_and_run_c11("early_return", c_early) {
+        assert_eq!(stdout, "7\n");
+    }
+}
+
+#[test]
+fn rc_custody_violations_refuse_q054() {
+    // Raw `bytes` buffer not wrapped in `Rc` still refuses on leak at Q054.
+    let leak_raw_bytes = r#"
+#import std.rc;
+#import std.buffer;
+fn main() -> unit effects { alloc } {
+    let b = bytes(8);
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(leak_raw_bytes), vec!["Q054"]);
 
     // Double drop.
     let double_drop = r#"
@@ -237,7 +296,6 @@ fn main() -> unit effects { alloc } {
 fn main() -> unit effects { alloc } {
     let r = rc_new(1);
     let r2 = r;
-    drop r;
     return;
 }
 "#;

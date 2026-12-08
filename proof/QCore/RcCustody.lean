@@ -146,4 +146,64 @@ theorem freed_block_cannot_free_again :
 theorem rc_is_not_send (t : RcValType) : isSend (.rc t) = false := by
   rfl
 
+/-- Scope-exit release of `k` live handles to a control block in LIFO order.
+Returns `none` if any step encounters a double-free. -/
+def rcScopeExit : BlockState → Nat → Option BlockState
+  | b, 0 => some b
+  | b, k + 1 =>
+      match rcDrop b with
+      | .decremented b' => rcScopeExit b' k
+      | .freed b' => rcScopeExit b' k
+      | .doubleFree => none
+
+/-- **Nested block-scope exit preserves outer handles:** dropping `k` handles
+declared in a nested block when `b.strong > k` succeeds without double-free,
+decrements `strong` by `k`, keeps the block allocated for outer handles, and
+preserves `wellFormed`. -/
+theorem rcScopeExit_preserves_outer :
+    ∀ (k : Nat) (b : BlockState),
+      wellFormed b → b.strong > k →
+      ∃ b', rcScopeExit b k = some b' ∧
+        b'.strong = b.strong - k ∧
+        b'.allocated = true ∧
+        wellFormed b'
+  | 0, b, hwf, hgt => by
+      have halloc : b.allocated = true := by
+        simpa [wellFormed, hgt] using hwf
+      exact ⟨b, rfl, (Nat.sub_zero b.strong).symm, halloc, hwf⟩
+  | k + 1, b, hwf, hgt => by
+      have hgt1 : b.strong > 1 := Nat.lt_of_le_of_lt (Nat.succ_le_succ (Nat.zero_le k)) hgt
+      obtain ⟨b1, hdrop, hstrong1, _, hwf1⟩ := non_last_drop_preserves_block b hwf hgt1
+      have hgt_next : b1.strong > k := by
+        rw [hstrong1]
+        omega
+      obtain ⟨b', hexit, hstrong', halloc', hwf'⟩ := rcScopeExit_preserves_outer k b1 hwf1 hgt_next
+      refine ⟨b', ?_, ?_, halloc', hwf'⟩
+      · simp [rcScopeExit, hdrop, hexit]
+      · rw [hstrong', hstrong1]
+        omega
+
+/-- **Function/scope exit without returning reclaims the block:** dropping all
+`k = b.strong` live handles (`k > 0`) when leaving scope succeeds without
+double-free, zeroes `strong`, frees the block (`allocated = false`), and
+preserves `wellFormed` (no leak). -/
+theorem rcScopeExit_reclaims_all :
+    ∀ (k : Nat) (b : BlockState),
+      wellFormed b → b.strong = k → k > 0 →
+      rcScopeExit b k = some { strong := 0, allocated := false } ∧
+        wellFormed { strong := 0, allocated := false }
+  | 0, _, _, _, hpos => absurd hpos (Nat.lt_irrefl 0)
+  | 1, b, hwf, heq, _ => by
+      obtain ⟨hdrop, hwf0⟩ := last_drop_reclaims_once b hwf heq
+      exact ⟨by simp [rcScopeExit, hdrop], hwf0⟩
+  | k + 2, b, hwf, heq, _ => by
+      have hgt1 : b.strong > 1 := by omega
+      obtain ⟨b1, hdrop, hstrong1, _, hwf1⟩ := non_last_drop_preserves_block b hwf hgt1
+      have heq1 : b1.strong = k + 1 := by omega
+      have hpos1 : k + 1 > 0 := Nat.succ_pos k
+      obtain ⟨hexit, hwf0⟩ := rcScopeExit_reclaims_all (k + 1) b1 hwf1 heq1 hpos1
+      refine ⟨?_, hwf0⟩
+      rw [rcScopeExit, hdrop]
+      exact hexit
+
 end QCore.RcCustody

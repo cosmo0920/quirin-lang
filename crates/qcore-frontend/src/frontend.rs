@@ -444,6 +444,10 @@ pub enum StatementKind {
     Unsafe {
         body: SourceBlock,
     },
+    /// Bare lexical scope block `{ … }`.
+    Block {
+        body: SourceBlock,
+    },
     ThreadScope {
         name: String,
         body: SourceBlock,
@@ -479,6 +483,7 @@ impl StatementKind {
             Self::While { body }
             | Self::For { body, .. }
             | Self::Unsafe { body }
+            | Self::Block { body }
             | Self::ThreadScope { body, .. }
             | Self::WithLock { body, .. } => vec![body],
             Self::ErrorRegion { blocks, .. } => blocks.iter().collect(),
@@ -2396,6 +2401,11 @@ impl<'a> SourceParser<'a> {
         start: usize,
         limit: usize,
     ) -> Result<(Located<StatementKind>, usize), SourceParseError> {
+        if self.symbol(start, Symbol::LeftBrace) {
+            let body = self.block(start)?;
+            let next = self.close(start)? + 1;
+            return Ok(self.located_statement(start, next, StatementKind::Block { body }));
+        }
         if self.word(start, "if") {
             return self.if_statement(start);
         }
@@ -3951,6 +3961,7 @@ fn lexical_references(
             | StatementKind::For { .. }
             | StatementKind::ErrorRegion { .. }
             | StatementKind::Unsafe { .. }
+            | StatementKind::Block { .. }
             | StatementKind::ThreadScope { .. }
             | StatementKind::WithLock { .. }
     ) && let Some(body) = tokens
@@ -4480,6 +4491,7 @@ fn statement_metadata(statement: &StatementKind) -> (Option<&str>, Option<&str>,
         StatementKind::Defer => (None, None, SemanticPass::CleanupLowering),
         StatementKind::ErrorRegion { .. } => (None, None, SemanticPass::ErrorRegion),
         StatementKind::Unsafe { .. } => (None, None, SemanticPass::CEmission),
+        StatementKind::Block { .. } => (None, None, SemanticPass::OrdinaryTypes),
         StatementKind::ThreadScope { .. }
         | StatementKind::Footprint { .. }
         | StatementKind::WithLock { .. } => (None, None, SemanticPass::Concurrency),

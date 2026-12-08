@@ -17,9 +17,11 @@
 //! Models Rust-style `Rc<T>` under Quirin's orthogonal semantic domains (§L03):
 //!
 //! - **Live custody (`L`)**: each `Rc<T>` handle (`rc_new` or `rc_clone`) is an
-//!   independent linear binding that must be explicitly `drop`ped (or moved into
-//!   another `Rc`/record) before exit. Bare `let b = a;` on an `Rc<T>` refuses
-//!   (`CopyOfOwned`); cloning is always explicit via `rc_clone`.
+//!   independent linear binding. Bare `let b = a;` on an `Rc<T>` refuses
+//!   (`CopyOfOwned`); cloning is always explicit via `rc_clone`. Explicit
+//!   `drop r;` is permitted for early release, and any live `Rc`-allocated
+//!   binding still in scope when leaving a `{ ... }` block or returning from a
+//!   function is deterministically released in reverse declaration order (LIFO).
 //! - **Local bidirectional type inference**: `let r = rc_new(expr);` synthesizes
 //!   `Rc<T>` from `expr` (or checks `expr` against an explicit `Rc<T>`
 //!   annotation, admitting typed literals such as `let r: Rc<u64> = rc_new(42);`);
@@ -80,6 +82,19 @@ impl RcType {
             Self::Record(name) => records
                 .get(name)
                 .is_some_and(|def| def.fields.iter().all(|f| f.ty.is_send(records))),
+        }
+    }
+
+    /// Whether values of this type are or contain an `Rc<_>` handle that is
+    /// deterministically released on lexical scope exit.
+    #[must_use]
+    pub fn contains_rc(&self, records: &BTreeMap<String, RcRecordDef>) -> bool {
+        match self {
+            Self::Scalar(_) | Self::Bytes => false,
+            Self::Rc(_) => true,
+            Self::Record(name) => records
+                .get(name)
+                .is_some_and(|def| def.fields.iter().any(|f| f.ty.contains_rc(records))),
         }
     }
 
@@ -215,6 +230,12 @@ pub enum RcStmt {
         output: RcOutput,
         line: usize,
     },
+    /// Lexical block scope `{ ... }`: live `Rc`-allocated bindings declared in
+    /// the block are automatically released in LIFO order on block exit.
+    Block {
+        statements: Vec<RcStmt>,
+        line: usize,
+    },
     Return {
         line: usize,
     },
@@ -289,6 +310,9 @@ pub enum CheckedRcStmt {
         output: RcOutput,
         operand_ty: Option<ScalarType>,
     },
+    Block {
+        statements: Vec<CheckedRcStmt>,
+    },
     Return,
 }
 
@@ -359,6 +383,64 @@ struct BindingState {
     dropped: bool,
 }
 
+#[derive(Default)]
+struct ScopeFrame {
+    order: Vec<String>,
+    bindings: BTreeMap<String, BindingState>,
+}
+
+struct ScopeEnv {
+    frames: Vec<ScopeFrame>,
+}
+
+impl ScopeEnv {
+    fn new() -> Self {
+        Self {
+            frames: vec![ScopeFrame::default()],
+        }
+    }
+
+    fn push_scope(&mut self) {
+        self.frames.push(ScopeFrame::default());
+    }
+
+    fn pop_scope(&mut self) -> ScopeFrame {
+        self.frames
+            .pop()
+            .expect("scope stack always has at least the root frame")
+    }
+
+    fn contains_key(&self, name: &str) -> bool {
+        self.frames
+            .iter()
+            .rev()
+            .any(|frame| frame.bindings.contains_key(name))
+    }
+
+    fn get(&self, name: &str) -> Option<&BindingState> {
+        self.frames
+            .iter()
+            .rev()
+            .find_map(|frame| frame.bindings.get(name))
+    }
+
+    fn get_mut(&mut self, name: &str) -> Option<&mut BindingState> {
+        self.frames
+            .iter_mut()
+            .rev()
+            .find_map(|frame| frame.bindings.get_mut(name))
+    }
+
+    fn insert(&mut self, name: String, state: BindingState) {
+        let frame = self
+            .frames
+            .last_mut()
+            .expect("scope stack always has at least the root frame");
+        frame.order.push(name.clone());
+        frame.bindings.insert(name, state);
+    }
+}
+
 /// Type-check, infer concrete `Rc<T>` types, verify linear handle custody,
 /// shared immutability, and effects for `program`.
 pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefusal>> {
@@ -422,16 +504,98 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
         return Err(refusals);
     }
 
-    let mut env: BTreeMap<String, BindingState> = BTreeMap::new();
+    let mut env = ScopeEnv::new();
     let mut checked_statements = Vec::new();
     let mut derived_effects = BTreeSet::new();
     let mut rc_types = BTreeSet::new();
     let mut rc_allocations = 0usize;
     let mut rc_clones = 0usize;
     let mut rc_drops = 0usize;
+
+    let returned = check_statements(
+        &program.statements,
+        program,
+        &mut env,
+        &records,
+        &mut checked_statements,
+        &mut derived_effects,
+        &mut rc_types,
+        &mut rc_allocations,
+        &mut rc_clones,
+        &mut rc_drops,
+        &mut refusals,
+    );
+
+    if !returned {
+        unwind_current_scope(
+            &mut env,
+            &records,
+            0,
+            &mut checked_statements,
+            &mut derived_effects,
+            &mut rc_drops,
+            &mut refusals,
+        );
+    }
+
+    // Verify declared effects cover all derived effects.
+    for effect in &derived_effects {
+        if !program.declared_effects.contains(effect) {
+            refusals.push(RcRefusal {
+                kind: RcRefusalKind::EffectError,
+                line: 1,
+                message: format!(
+                    "entry `{}` derives `{}` but does not declare it in `effects {{ ... }}`",
+                    program.entry,
+                    effect.name()
+                ),
+            });
+        }
+    }
+
+    if !refusals.is_empty() {
+        return Err(refusals);
+    }
+
+    // Order monomorphized `Rc<T>` instantiations bottom-up by nesting depth so
+    // inner `Rc<U>` structs are always emitted before outer `Rc<Rc<U>>` / records.
+    let mut rc_instantiations: Vec<RcType> = rc_types.into_iter().collect();
+    rc_instantiations.sort_by(|a, b| {
+        a.depth(&records)
+            .cmp(&b.depth(&records))
+            .then_with(|| a.cmp(b))
+    });
+
+    Ok(RcCertificate {
+        profile: PROFILE_ID,
+        entry: program.entry.clone(),
+        records,
+        rc_instantiations,
+        checked_statements,
+        derived_effects,
+        rc_allocations,
+        rc_clones,
+        rc_drops,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_statements(
+    statements: &[RcStmt],
+    program: &RcProgram,
+    env: &mut ScopeEnv,
+    records: &BTreeMap<String, RcRecordDef>,
+    checked_statements: &mut Vec<CheckedRcStmt>,
+    derived_effects: &mut BTreeSet<RcEffect>,
+    rc_types: &mut BTreeSet<RcType>,
+    rc_allocations: &mut usize,
+    rc_clones: &mut usize,
+    rc_drops: &mut usize,
+    refusals: &mut Vec<RcRefusal>,
+) -> bool {
     let mut returned = false;
 
-    for stmt in &program.statements {
+    for stmt in statements {
         if returned {
             refusals.push(RcRefusal {
                 kind: RcRefusalKind::MalformedShape,
@@ -456,7 +620,7 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                     continue;
                 }
                 if let Some(ann) = annotation {
-                    validate_type(ann, &records, program.imports_buffer, *line, &mut refusals);
+                    validate_type(ann, records, program.imports_buffer, *line, refusals);
                     if !refusals.is_empty() {
                         continue;
                     }
@@ -465,16 +629,16 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                     expr,
                     annotation.as_ref(),
                     *line,
-                    &mut env,
-                    &records,
+                    env,
+                    records,
                     program.imports_buffer,
-                    &mut derived_effects,
-                    &mut rc_types,
-                    &mut rc_allocations,
-                    &mut rc_clones,
+                    derived_effects,
+                    rc_types,
+                    rc_allocations,
+                    rc_clones,
                 ) {
                     Ok((ty, checked_expr)) => {
-                        collect_rc_types(&ty, &records, &mut rc_types);
+                        collect_rc_types(&ty, records, rc_types);
                         env.insert(
                             name.clone(),
                             BindingState {
@@ -532,7 +696,7 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                     message: format!("cannot drop unknown binding `{name}`"),
                 }),
                 Some(binding) => {
-                    if binding.ty.is_copy(&records) {
+                    if binding.ty.is_copy(records) {
                         refusals.push(RcRefusal {
                             kind: RcRefusalKind::TypeOrAccessError,
                             line: *line,
@@ -558,8 +722,8 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                         binding.live = false;
                         binding.dropped = true;
                         derived_effects.insert(RcEffect::Alloc);
-                        if matches!(binding.ty, RcType::Rc(_)) {
-                            rc_drops += 1;
+                        if binding.ty.contains_rc(records) {
+                            *rc_drops += 1;
                         }
                         checked_statements.push(CheckedRcStmt::Drop {
                             name: name.clone(),
@@ -580,7 +744,7 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                         continue;
                     }
                     derived_effects.insert(RcEffect::Io);
-                    match check_render_operand(operand, *rendering, *line, &env) {
+                    match check_render_operand(operand, *rendering, *line, env) {
                         Ok(scalar_ty) => checked_statements.push(CheckedRcStmt::Output {
                             output: output.clone(),
                             operand_ty: Some(scalar_ty),
@@ -603,7 +767,7 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                         continue;
                     }
                     derived_effects.insert(RcEffect::Io);
-                    match check_render_operand(operand, *rendering, *line, &env) {
+                    match check_render_operand(operand, *rendering, *line, env) {
                         Ok(scalar_ty) => checked_statements.push(CheckedRcStmt::Output {
                             output: output.clone(),
                             operand_ty: Some(scalar_ty),
@@ -627,57 +791,61 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
                     });
                 }
             },
+            RcStmt::Block {
+                statements: inner,
+                line,
+            } => {
+                env.push_scope();
+                let mut inner_checked = Vec::new();
+                let inner_returned = check_statements(
+                    inner,
+                    program,
+                    env,
+                    records,
+                    &mut inner_checked,
+                    derived_effects,
+                    rc_types,
+                    rc_allocations,
+                    rc_clones,
+                    rc_drops,
+                    refusals,
+                );
+                if !inner_returned {
+                    unwind_current_scope(
+                        env,
+                        records,
+                        *line,
+                        &mut inner_checked,
+                        derived_effects,
+                        rc_drops,
+                        refusals,
+                    );
+                }
+                env.pop_scope();
+                checked_statements.push(CheckedRcStmt::Block {
+                    statements: inner_checked,
+                });
+                if inner_returned {
+                    returned = true;
+                }
+            }
             RcStmt::Return { line } => {
-                check_no_leaks(&env, &records, *line, &mut refusals);
+                unwind_all_scopes(
+                    env,
+                    records,
+                    *line,
+                    checked_statements,
+                    derived_effects,
+                    rc_drops,
+                    refusals,
+                );
                 checked_statements.push(CheckedRcStmt::Return);
                 returned = true;
             }
         }
     }
 
-    if !returned {
-        check_no_leaks(&env, &records, 0, &mut refusals);
-    }
-
-    // Verify declared effects cover all derived effects.
-    for effect in &derived_effects {
-        if !program.declared_effects.contains(effect) {
-            refusals.push(RcRefusal {
-                kind: RcRefusalKind::EffectError,
-                line: 1,
-                message: format!(
-                    "entry `{}` derives `{}` but does not declare it in `effects {{ ... }}`",
-                    program.entry,
-                    effect.name()
-                ),
-            });
-        }
-    }
-
-    if !refusals.is_empty() {
-        return Err(refusals);
-    }
-
-    // Order monomorphized `Rc<T>` instantiations bottom-up by nesting depth so
-    // inner `Rc<U>` structs are always emitted before outer `Rc<Rc<U>>` / records.
-    let mut rc_instantiations: Vec<RcType> = rc_types.into_iter().collect();
-    rc_instantiations.sort_by(|a, b| {
-        a.depth(&records)
-            .cmp(&b.depth(&records))
-            .then_with(|| a.cmp(b))
-    });
-
-    Ok(RcCertificate {
-        profile: PROFILE_ID,
-        entry: program.entry.clone(),
-        records,
-        rc_instantiations,
-        checked_statements,
-        derived_effects,
-        rc_allocations,
-        rc_clones,
-        rc_drops,
-    })
+    returned
 }
 
 fn stmt_line(stmt: &RcStmt) -> usize {
@@ -686,27 +854,91 @@ fn stmt_line(stmt: &RcStmt) -> usize {
         | RcStmt::FieldWrite { line, .. }
         | RcStmt::Drop { line, .. }
         | RcStmt::Output { line, .. }
+        | RcStmt::Block { line, .. }
         | RcStmt::Return { line } => *line,
     }
 }
 
-fn check_no_leaks(
-    env: &BTreeMap<String, BindingState>,
+/// Deterministically release live `Rc`-allocated bindings in the innermost
+/// scope in reverse declaration order (LIFO), while refusing leaked non-`Rc`
+/// owned bindings (such as raw `bytes`).
+fn unwind_frame(
+    frame: &mut ScopeFrame,
     records: &BTreeMap<String, RcRecordDef>,
     line: usize,
+    checked_statements: &mut Vec<CheckedRcStmt>,
+    derived_effects: &mut BTreeSet<RcEffect>,
+    rc_drops: &mut usize,
     refusals: &mut Vec<RcRefusal>,
 ) {
-    for (name, binding) in env {
-        if binding.live && !binding.ty.is_copy(records) {
-            refusals.push(RcRefusal {
-                kind: RcRefusalKind::CustodyError,
-                line,
-                message: format!(
-                    "NormalPathLeak: owned binding `{name}` of type `{}` was not dropped before exit",
-                    binding.ty
-                ),
-            });
+    for name in frame.order.iter().rev() {
+        if let Some(binding) = frame.bindings.get_mut(name)
+            && binding.live
+        {
+            if binding.ty.contains_rc(records) {
+                binding.live = false;
+                binding.dropped = true;
+                derived_effects.insert(RcEffect::Alloc);
+                *rc_drops += 1;
+                checked_statements.push(CheckedRcStmt::Drop {
+                    name: name.clone(),
+                    ty: binding.ty.clone(),
+                });
+            } else if !binding.ty.is_copy(records) {
+                refusals.push(RcRefusal {
+                    kind: RcRefusalKind::CustodyError,
+                    line,
+                    message: format!(
+                        "NormalPathLeak: owned binding `{name}` of type `{}` was not dropped before exit",
+                        binding.ty
+                    ),
+                });
+            }
         }
+    }
+}
+
+fn unwind_current_scope(
+    env: &mut ScopeEnv,
+    records: &BTreeMap<String, RcRecordDef>,
+    line: usize,
+    checked_statements: &mut Vec<CheckedRcStmt>,
+    derived_effects: &mut BTreeSet<RcEffect>,
+    rc_drops: &mut usize,
+    refusals: &mut Vec<RcRefusal>,
+) {
+    if let Some(frame) = env.frames.last_mut() {
+        unwind_frame(
+            frame,
+            records,
+            line,
+            checked_statements,
+            derived_effects,
+            rc_drops,
+            refusals,
+        );
+    }
+}
+
+fn unwind_all_scopes(
+    env: &mut ScopeEnv,
+    records: &BTreeMap<String, RcRecordDef>,
+    line: usize,
+    checked_statements: &mut Vec<CheckedRcStmt>,
+    derived_effects: &mut BTreeSet<RcEffect>,
+    rc_drops: &mut usize,
+    refusals: &mut Vec<RcRefusal>,
+) {
+    for frame in env.frames.iter_mut().rev() {
+        unwind_frame(
+            frame,
+            records,
+            line,
+            checked_statements,
+            derived_effects,
+            rc_drops,
+            refusals,
+        );
     }
 }
 
@@ -714,7 +946,7 @@ fn check_render_operand(
     operand: &str,
     rendering: Rendering,
     line: usize,
-    env: &BTreeMap<String, BindingState>,
+    env: &ScopeEnv,
 ) -> Result<ScalarType, RcRefusal> {
     let binding = env.get(operand).ok_or_else(|| RcRefusal {
         kind: RcRefusalKind::TypeOrAccessError,
@@ -821,7 +1053,7 @@ fn check_expr(
     expr: &RcExpr,
     expected: Option<&RcType>,
     line: usize,
-    env: &mut BTreeMap<String, BindingState>,
+    env: &mut ScopeEnv,
     records: &BTreeMap<String, RcRecordDef>,
     imports_buffer: bool,
     derived_effects: &mut BTreeSet<RcEffect>,
@@ -1286,7 +1518,7 @@ fn check_move_or_copy_expr(
     expr: &RcExpr,
     expected: Option<&RcType>,
     line: usize,
-    env: &mut BTreeMap<String, BindingState>,
+    env: &mut ScopeEnv,
     records: &BTreeMap<String, RcRecordDef>,
     imports_buffer: bool,
     derived_effects: &mut BTreeSet<RcEffect>,

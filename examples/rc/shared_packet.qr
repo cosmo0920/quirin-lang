@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Shared ownership over nominal records with owned `bytes` leaves and nested
+// `Rc<T>` handles (`source.rc.v1` + `std.buffer`):
+//
+// - `Packet` owns a `bytes` buffer (`payload`). Moving `buf` into `Packet` and
+//   moving `pkt` into `rc_new(pkt)` transfers ownership into the refcounted
+//   control block.
+// - `Wrapper` holds a cloned `Rc<Packet>` handle (`inner`) inside a nested
+//   lexical block. Leaving that block automatically releases `rw` (decrementing
+//   `Packet`'s `strong` count 2 -> 1 while `r1` stays live).
+// - Leaving `main` without returning `r1` automatically releases `r1`,
+//   decrementing `Packet`'s `strong` count (1 -> 0) and cascading
+//   `qcore_bytes_drop` on `payload` before freeing the control block.
+//
+// Run:
+//   cargo run -p qcorec -- check examples/rc/shared_packet.qr
+//   cargo run -p qcorec -- emit  examples/rc/shared_packet.qr
+
+#import std.rc;
+#import std.buffer;
+#import std.fmt;
+#import std.io;
+
+type Packet {
+    tag: u32,
+    payload: bytes,
+}
+
+type Wrapper {
+    inner: Rc<Packet>,
+    seq: i32,
+}
+
+fn main() -> unit effects { alloc, io } {
+    let buf = bytes(16);
+    let pkt = Packet { tag: 7, payload: buf };
+    let r1 = rc_new(pkt);
+
+    {
+        let r2 = rc_clone(r1);
+        let w = Wrapper { inner: r2, seq: 99 };
+        let rw = rc_new(w);
+        let s = rw.seq;
+        print dec s;
+    }
+
+    let t = r1.tag;
+    print dec t;
+    return;
+}
