@@ -25,5 +25,6 @@ import QCore.CallExits
 #print axioms QCore.CallExits.refused_no_claim
 #print axioms QCore.CallExits.model_sound
 #print axioms QCore.CallExits.nonlocal_path_end_hides_leak
+#print axioms QCore.CallExits.nonlocal_exit_always_refused
 #print axioms QCore.CallExits.boundaries_refused
 #print axioms QCore.CallExits.boundary_table_refused

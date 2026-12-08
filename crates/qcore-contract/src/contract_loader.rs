@@ -63,6 +63,11 @@
 //! - `resource_no_return()` -> the call never returns and no frame of the
 //!   caller's thread resumes (card CG21-CALL-EXITS-AND-BOUNDARIES). See
 //!   below.
+//! - `resource_non_local_exit()` -> the call has no normal return and transfers
+//!   control non-locally (`longjmp`, `luaL_error`, etc.) to an enclosing frame
+//!   while the program continues. Distinct from `resource_no_return()` because
+//!   live caller resources are abandoned, never discharged by process exit.
+//!   See below.
 //! - `resource_kind_failure_use(p, KIND)` -> the in-place use at `p` is
 //!   defined on an object whose initialiser may have failed (card
 //!   CG25-IN-PLACE-REGEX-REGERROR-FAILURE-EDGE; `contract_in_place.rs`).
@@ -136,6 +141,27 @@
 //! C does not have, which over-approximates the paths and is never the unsound
 //! direction; the C gateway reads it where it lowers the call as a path end
 //! (rule 11o), and only where the call's own Clang declaration is `noreturn`.
+//!
+//! # The non-local exit (`resource_non_local_exit()`)
+//!
+//! `ensures normal resource_non_local_exit();` states that the call has **no
+//! normal return** and transfers control non-locally (e.g. `longjmp`,
+//! `luaL_error`, `lua_error`, `luaL_argerror`) to an enclosing handler frame
+//! while the program continues. Unlike `resource_no_return()`, an enclosing
+//! frame may resume, so live owned resources held in the caller's frame are
+//! **abandoned** (leaked) rather than discharged by process termination.
+//!
+//! Because C APIs such as LuaJIT declare non-local error exits with a dummy
+//! scalar return type (`int luaL_error(...)` for the `return luaL_error(...);`
+//! idiom) even though no return value is ever produced, the loader admits
+//! `resource_non_local_exit()` on `unit` or a scalar C return type with
+//! `resource_return_none()` and `resource_borrowed` on every parameter. It is
+//! mutually exclusive with `resource_no_return()`. Like `resource_no_return()`,
+//! it is rederived from the retained trusted texts by
+//! [`non_local_exit_callees`] / [`declared_non_local_exit_callees`]; the C
+//! gateway refuses every call to a `resource_non_local_exit()` callee
+//! fail-closed (`Unknown`) and never lowers it as a `PathEnd` or normal
+//! continuation.
 //!
 //! # Derived results (card W43-LIBC-RESULT-ALIAS)
 //!
@@ -689,6 +715,9 @@ struct LoadedDeclaration {
     /// Card CG21-CALL-EXITS-AND-BOUNDARIES: the declaration carries
     /// `resource_no_return()`.
     no_return: bool,
+    /// The declaration carries `resource_non_local_exit()`: no normal return,
+    /// control transfers non-locally while the program continues.
+    non_local_exit: bool,
     literal_arguments: Vec<DeclaredLiteralArgument>,
     /// Card VERDICT-CONTRACT-DEPENDENCIES: every named premise the
     /// declaration states (`requires resource_premise(NAME, FORMULA);`),
@@ -1282,6 +1311,23 @@ pub fn no_return_callees(sources: &BTreeMap<String, String>) -> Result<BTreeSet<
     Ok(callees)
 }
 
+/// The names declaring a `resource_non_local_exit()` in `sources`.
+///
+/// Derived from the same trusted texts [`load_resource_contract_sources`]
+/// reads, and total-or-reject in the same way as [`no_return_callees`].
+pub fn non_local_exit_callees(
+    sources: &BTreeMap<String, String>,
+) -> Result<BTreeSet<String>, String> {
+    let mut callees = BTreeSet::new();
+    each_loaded_declaration(sources, |name, _, loaded| {
+        if loaded.non_local_exit {
+            callees.insert(name.to_owned());
+        }
+        Ok(())
+    })?;
+    Ok(callees)
+}
+
 /// The declared C ABI projections in `sources`, keyed by function name (card
 /// **LOADER-ABI**).
 ///
@@ -1440,6 +1486,17 @@ pub fn declared_no_return_callees(
         return Ok(BTreeSet::new());
     }
     no_return_callees(contracts.source_assumptions())
+}
+
+/// The non-local-exit callees of an environment, rederived from its **retained
+/// trusted sources**. An environment with no declared sources has none.
+pub fn declared_non_local_exit_callees(
+    contracts: &ResourceContracts,
+) -> Result<BTreeSet<String>, String> {
+    if contracts.source_assumptions().is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    non_local_exit_callees(contracts.source_assumptions())
 }
 
 /// Recheck a declarative environment against its declared trusted sources
@@ -1782,6 +1839,7 @@ fn inherited_declarations_agree(elaborated: &Elaborated) -> Result<(), String> {
             || child_loaded.variadic_data_tail != parent_loaded.variadic_data_tail
             || child_loaded.variadic_borrowed_tail != parent_loaded.variadic_borrowed_tail
             || child_loaded.no_return != parent_loaded.no_return
+            || child_loaded.non_local_exit != parent_loaded.non_local_exit
             || child_loaded.literal_arguments != parent_loaded.literal_arguments
             // A literal-argument premise is compared above by parameter
             // index; its rendering names the child's own parameter.
@@ -2041,6 +2099,7 @@ fn load_function_in(
     let mut variadic_borrowed_tail = false;
     // Card CG21-CALL-EXITS-AND-BOUNDARIES.
     let mut no_return = false;
+    let mut non_local_exit = false;
     let mut literal_arguments: Vec<DeclaredLiteralArgument> = Vec::new();
     // Card VERDICT-CONTRACT-DEPENDENCIES: the named premises, in clause order.
     let mut premises: Vec<DeclaredPremise> = Vec::new();
@@ -2587,7 +2646,26 @@ fn load_function_in(
             if no_return {
                 return Err("duplicate no-return exit".into());
             }
+            if non_local_exit {
+                return Err(
+                    "resource_no_return() and resource_non_local_exit() are mutually exclusive"
+                        .into(),
+                );
+            }
             no_return = true;
+            continue;
+        }
+        if words.as_slice() == ["resource_non_local_exit"] {
+            if non_local_exit {
+                return Err("duplicate non-local exit".into());
+            }
+            if no_return {
+                return Err(
+                    "resource_no_return() and resource_non_local_exit() are mutually exclusive"
+                        .into(),
+                );
+            }
+            non_local_exit = true;
             continue;
         }
         // Card W43-DESCRIPTOR-RESOURCE-TRACKING: the two kind clauses. Heap is
@@ -3029,11 +3107,31 @@ fn load_function_in(
         }
         counted_users::validate(&collected, &parameters, &parameter_types, return_type)?;
         // Card CG21-CALL-EXITS-AND-BOUNDARIES: a no-return declaration states
-        // preconditions only. It returns no custody and takes no custody, so
-        // only `unit` or a scalar C return type (e.g. `int luaL_error(...)`
-        // for the `return luaL_error(...);` idiom) with `resource_return_none()`
-        // and borrowed parameters is admitted.
-        let no_return_scalar_ok = matches!(
+        // preconditions only for a process-terminating exit. It returns no
+        // custody and takes no custody, so only `unit` with
+        // `resource_return_none()` and borrowed parameters is admitted.
+        if no_return
+            && (return_type != "unit"
+                || result != ResourceReturnMode::None
+                || parameters
+                    .iter()
+                    .any(|mode| *mode != ResourceParameterMode::Borrowed)
+                || !collected.is_empty()
+                || loop_owner.is_some()
+                || thread_sync.is_some()
+                || lifecycle.is_some())
+        {
+            return Err(
+                "a no-return declaration returns `unit` with `resource_return_none()` and borrows every parameter"
+                    .into(),
+            );
+        }
+        // A non-local exit declaration (`longjmp`, `luaL_error`, etc.) has no
+        // normal return and may resume an enclosing frame, abandoning live
+        // caller resources. C APIs may declare a dummy scalar return type for
+        // `return fn(...);` idioms, so `unit` or a scalar C return type with
+        // `resource_return_none()` and borrowed parameters is admitted.
+        let non_local_exit_scalar_ok = matches!(
             return_type,
             "unit"
                 | "bool"
@@ -3048,8 +3146,8 @@ fn load_function_in(
                 | "u64"
                 | "usize"
         );
-        if no_return
-            && (!no_return_scalar_ok
+        if non_local_exit
+            && (!non_local_exit_scalar_ok
                 || result != ResourceReturnMode::None
                 || parameters
                     .iter()
@@ -3060,7 +3158,7 @@ fn load_function_in(
                 || lifecycle.is_some())
         {
             return Err(
-                "a no-return declaration returns `unit` or a scalar with `resource_return_none()` and borrows every parameter"
+                "a non-local-exit declaration returns `unit` or a scalar with `resource_return_none()` and borrows every parameter"
                     .into(),
             );
         }
@@ -3223,6 +3321,7 @@ fn load_function_in(
             || body_checked
             || (variadic_data_tail && !(variadic_borrowed_tail && slot_moves_only))
             || no_return
+            || non_local_exit
             || (!literal_arguments.is_empty() && !callbacks_only)
             || loop_owner.is_some()
             || thread_sync.is_some()
@@ -3725,6 +3824,7 @@ fn load_function_in(
                 || lifecycle.is_some()
                 || variadic_data_tail
                 || no_return
+                || non_local_exit
                 || body_checked
                 || !review.is_empty()
                 || !premises.is_empty()
@@ -3794,6 +3894,7 @@ fn load_function_in(
         variadic_data_tail,
         variadic_borrowed_tail,
         no_return,
+        non_local_exit,
         premises,
         hypotheses,
         literal_arguments,
@@ -4009,6 +4110,7 @@ fn load_ffi_function(decl: &SourceDeclaration) -> Result<LoadedDeclaration, Stri
         variadic_data_tail: false,
         variadic_borrowed_tail: false,
         no_return: false,
+        non_local_exit: false,
         literal_arguments: Vec::new(),
         premises: Vec::new(),
         hypotheses: crate::hypothesis::declaration(decl, &[])?,

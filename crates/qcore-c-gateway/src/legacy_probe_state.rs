@@ -205,6 +205,7 @@ impl Parser<'_> {
             typed_root_declarations: _,
             readonly_list_count_certified: _,
             declared_no_return: _,
+            declared_non_local_exit: _,
             call_graph_components: _,
             shadow_guard_refused: _,
             refused_tests: _,

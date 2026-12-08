@@ -34,7 +34,7 @@
 use serde_json::json;
 
 use super::{LegacyInstruction, Parser, RefusedWrites, Statement, Token};
-use crate::call_exits::{self, Decision, Resolution};
+use crate::call_exits::{self, Decision, DeclaredExit, Resolution};
 use crate::typed_access_path::{parity_enabled, record_row};
 
 const UNCONTRACTED: &str = "call to uncontracted function `";
@@ -116,6 +116,23 @@ impl Parser<'_> {
             }
             _ => return None,
         };
+        let non_local = self
+            .declared_non_local_exit
+            .get_or_init(|| call_exits::declared_non_local_exit(self.contracts))
+            .contains(function);
+        if non_local {
+            let resolution = self.call_exit_resolution(function);
+            let decision =
+                call_exits::decide_exit(contracted, DeclaredExit::NonLocalExit, resolution);
+            debug_assert_eq!(decision, Decision::Refused);
+            return Some(Statement::Instruction(
+                LegacyInstruction::Unknown {
+                    description: call_exits::non_local_exit_description(function),
+                    writes: RefusedWrites::Unbounded,
+                },
+                line,
+            ));
+        }
         let declared = self
             .declared_no_return
             .get_or_init(|| call_exits::declared_no_return(self.contracts))

@@ -69,12 +69,39 @@ inductive Decision where
   | refused
   deriving DecidableEq, Repr
 
+/-- What a contract declares about a callee's non-normal exit (Rust `DeclaredExit`). -/
+inductive DeclaredExit where
+  | none
+  | noReturn
+  | nonLocalExit
+  deriving DecidableEq, Repr
+
+/-- Rust `call_exits::decide_exit`: a `resource_non_local_exit()` callee is
+always refused (`Unknown`), never lowered as a path end or normal continuation. -/
+def decideExit (contracted : Bool) (d : DeclaredExit) (r : Resolution) : Decision :=
+  if !contracted then .refused
+  else match d with
+    | .none => .continue
+    | .noReturn => if r = .noReturn then .pathEnd else .refused
+    | .nonLocalExit => .refused
+
 /-- Rust `call_exits::decide`. -/
 def decide (contracted declared : Bool) (r : Resolution) : Decision :=
   if !contracted then .refused
   else if !declared then .continue
   else if r = .noReturn then .pathEnd
   else .refused
+
+theorem decide_eq_decideExit (contracted declared : Bool) (r : Resolution) :
+    decide contracted declared r =
+      decideExit contracted (if declared then .noReturn else .none) r := by
+  cases contracted <;> cases declared <;> cases r <;> rfl
+
+/-- A `resource_non_local_exit()` declaration is always refused, regardless of
+contracted status or Clang resolution. -/
+theorem nonlocal_exit_always_refused (contracted : Bool) (r : Resolution) :
+    decideExit contracted .nonLocalExit r = .refused := by
+  cases contracted <;> rfl
 
 /-- `decisionVectors` = `DECISION_VECTORS`: `(contracted, declared,
 resolution, decision)`. -/

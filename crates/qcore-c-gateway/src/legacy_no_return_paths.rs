@@ -136,15 +136,27 @@ impl Parser<'_> {
         let declared = self
             .declared_no_return
             .get_or_init(|| call_exits::declared_no_return(self.contracts));
-        if declared.is_empty() {
+        let non_local = self
+            .declared_non_local_exit
+            .get_or_init(|| call_exits::declared_non_local_exit(self.contracts));
+        if declared.is_empty() && non_local.is_empty() {
             return;
         }
         for node in &mut cfg.nodes {
-            if node.successors.is_empty() {
-                continue;
-            }
             let mut callees = Vec::new();
             called(&node.instruction, &mut callees);
+            if !non_local.is_empty()
+                && let Some(callee) = callees.iter().find(|callee| non_local.contains(*callee))
+            {
+                node.instruction = LegacyInstruction::Unknown {
+                    description: call_exits::non_local_exit_description(callee),
+                    writes: RefusedWrites::Unbounded,
+                };
+                continue;
+            }
+            if node.successors.is_empty() || declared.is_empty() {
+                continue;
+            }
             let hits = callees
                 .iter()
                 .filter(|callee| declared.contains(*callee))

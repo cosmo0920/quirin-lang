@@ -43,6 +43,7 @@ __attribute__((noreturn)) void cg_die_with(void *p);
 void cg_die_plain(void);
 __attribute__((noreturn)) void cg_fatal(void);
 void cg_abort_named(void);
+int cg_nonlocal_err(void *p);
 ";
 
 fn sources(with_exits: bool) -> BTreeMap<String, String> {
@@ -382,4 +383,27 @@ fn an_operand_position_keeps_its_continuation() {
     let arm = run("#include <stdlib.h>\n\
          void subject(int a) { void *p = q_alloc(); int x = a ? (exit(1), 0) : 1; q_free(p); }");
     assert!(!arm.refused_prefix("no-return contract"), "{arm:?}");
+}
+
+/// A `resource_non_local_exit()` call (e.g. `luaL_error`) is never lowered as
+/// a `PathEnd` and never treated as a normal continuation: both discarded
+/// statement calls and `return cg_nonlocal_err(p);` idioms are refused
+/// fail-closed (`Unknown`).
+#[test]
+fn a_declared_non_local_exit_is_always_refused() {
+    if !clang_available() {
+        return;
+    }
+    let stmt = run("void subject(void) { void *p = q_alloc(); cg_nonlocal_err(p); q_free(p); }");
+    assert_eq!(stmt.status, AnalysisStatus::Unknown, "{stmt:?}");
+    assert!(
+        stmt.refused_prefix("non-local exit call `cg_nonlocal_err` (`resource_non_local_exit()`)"),
+        "{stmt:?}"
+    );
+    let ret = run("int subject(void) { void *p = q_alloc(); return cg_nonlocal_err(p); }");
+    assert_eq!(ret.status, AnalysisStatus::Unknown, "{ret:?}");
+    assert!(
+        ret.refused_prefix("non-local exit call `cg_nonlocal_err` (`resource_non_local_exit()`)"),
+        "{ret:?}"
+    );
 }

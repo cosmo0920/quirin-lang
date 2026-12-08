@@ -87,19 +87,56 @@ pub(crate) enum Decision {
     Refused,
 }
 
+/// What a contract declares about a callee's non-normal exit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DeclaredExit {
+    /// No non-normal exit clause declared.
+    None,
+    /// `resource_no_return()`: process terminates, no frame resumes.
+    NoReturn,
+    /// `resource_non_local_exit()`: non-local transfer (`longjmp`,
+    /// `luaL_error`, …) while the program continues; caller resources would be
+    /// abandoned.
+    NonLocalExit,
+}
+
+/// `QCore.CallExits.decideExit`: fail-closed decision over [`DeclaredExit`].
+/// A `resource_non_local_exit()` callee is always refused (`Unknown`), never
+/// lowered as a path end or normal continuation.
+pub(crate) fn decide_exit(
+    contracted: bool,
+    declared: DeclaredExit,
+    resolution: Resolution,
+) -> Decision {
+    if !contracted {
+        Decision::Refused
+    } else {
+        match declared {
+            DeclaredExit::None => Decision::Continue,
+            DeclaredExit::NoReturn => {
+                if resolution == Resolution::NoReturn {
+                    Decision::PathEnd
+                } else {
+                    Decision::Refused
+                }
+            }
+            DeclaredExit::NonLocalExit => Decision::Refused,
+        }
+    }
+}
+
 /// `QCore.CallExits.decide`: `contracted` the callee has a contract,
 /// `declared` that contract carries `resource_no_return()`.
 pub(crate) fn decide(contracted: bool, declared: bool, resolution: Resolution) -> Decision {
-    if !contracted {
-        // The existing classifier's uncontracted refusal.
-        Decision::Refused
-    } else if !declared {
-        Decision::Continue
-    } else if resolution == Resolution::NoReturn {
-        Decision::PathEnd
-    } else {
-        Decision::Refused
-    }
+    decide_exit(
+        contracted,
+        if declared {
+            DeclaredExit::NoReturn
+        } else {
+            DeclaredExit::None
+        },
+        resolution,
+    )
 }
 
 /// `DECISION_VECTORS` = `QCore.CallExits.decisionVectors`: every
@@ -133,6 +170,19 @@ pub(crate) fn declared_no_return(contracts: &ResourceContracts) -> BTreeSet<Stri
         return BTreeSet::new();
     }
     qcore_contract::contract_loader::declared_no_return_callees(contracts).unwrap_or_default()
+}
+
+/// The callees an environment declares `resource_non_local_exit()` for,
+/// rederived from its retained trusted texts.
+pub(crate) fn declared_non_local_exit(contracts: &ResourceContracts) -> BTreeSet<String> {
+    if !contracts
+        .source_assumptions()
+        .values()
+        .any(|source| source.contains("resource_non_local_exit"))
+    {
+        return BTreeSet::new();
+    }
+    qcore_contract::contract_loader::declared_non_local_exit_callees(contracts).unwrap_or_default()
 }
 
 /// The attribute kinds that make a function declaration `noreturn`.
@@ -361,6 +411,16 @@ pub(crate) fn unestablished_description(function: &str, resolution: Resolution) 
         }
     };
     format!("no-return contract of `{function}` not established at this call: {why}")
+}
+
+/// The named refusal of a declared non-local-exit call: control transfers
+/// non-locally while the program continues, so caller-owned resources would be
+/// abandoned rather than discharged by process termination.
+pub(crate) fn non_local_exit_description(function: &str) -> String {
+    format!(
+        "non-local exit call `{function}` (`resource_non_local_exit()`) may abandon live caller \
+         resources; non-local exits are not modelled as path ends"
+    )
 }
 
 #[cfg(test)]

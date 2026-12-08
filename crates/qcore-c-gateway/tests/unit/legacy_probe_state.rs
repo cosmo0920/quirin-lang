@@ -147,6 +147,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         typed_root_declarations: std::cell::OnceCell::new(),
         readonly_list_count_certified: std::cell::OnceCell::new(),
         declared_no_return: std::cell::OnceCell::new(),
+        declared_non_local_exit: std::cell::OnceCell::new(),
         call_graph_components: std::cell::OnceCell::new(),
         shadow_guard_refused: std::cell::Cell::new(false),
         refused_tests: std::cell::RefCell::default(),

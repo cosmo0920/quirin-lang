@@ -110,6 +110,8 @@ pub enum ClauseKind {
     VariadicTail,
     /// `resource_no_return`.
     NoReturn,
+    /// `resource_non_local_exit`.
+    NonLocalExit,
     /// Card CG22-CALLBACK-REGISTRY-CONTRACT: a callback clause no body check
     /// reads (a table dispatch, a registry use, an element clause, a
     /// constructor's registration).
@@ -135,7 +137,7 @@ pub enum ClauseKind {
 
 impl ClauseKind {
     /// Every kind, in declaration order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Parameter,
         Self::Result,
         Self::BorrowedResult,
@@ -152,6 +154,7 @@ impl ClauseKind {
         Self::Premise,
         Self::VariadicTail,
         Self::NoReturn,
+        Self::NonLocalExit,
         Self::Callback,
         Self::CallbackChecked,
         Self::Arm,
@@ -181,6 +184,7 @@ impl ClauseKind {
             Self::Premise => "premise",
             Self::VariadicTail => "variadicTail",
             Self::NoReturn => "noReturn",
+            Self::NonLocalExit => "nonLocalExit",
             Self::Callback => "callback",
             Self::CallbackChecked => "callbackChecked",
             Self::Arm => "arm",
@@ -816,8 +820,8 @@ pub fn text_clauses(
     environment: &ResourceContracts,
 ) -> Result<BTreeMap<String, Vec<Clause>>, String> {
     use qcore_contract::contract_loader::{
-        PremiseOrigin, declared_no_return_callees, declared_premises,
-        declared_variadic_borrowed_tails, declared_variadic_data_tails,
+        PremiseOrigin, declared_no_return_callees, declared_non_local_exit_callees,
+        declared_premises, declared_variadic_borrowed_tails, declared_variadic_data_tails,
     };
     let mut clauses = BTreeMap::<String, Vec<Clause>>::new();
     for (name, premises) in declared_premises(environment)? {
@@ -849,6 +853,12 @@ pub fn text_clauses(
         clauses.entry(name).or_default().push(Clause::new(
             ClauseKind::NoReturn,
             "resource_no_return()".to_owned(),
+        ));
+    }
+    for name in declared_non_local_exit_callees(environment)? {
+        clauses.entry(name).or_default().push(Clause::new(
+            ClauseKind::NonLocalExit,
+            "resource_non_local_exit()".to_owned(),
         ));
     }
     Ok(clauses)

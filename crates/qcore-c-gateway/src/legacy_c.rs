@@ -4441,6 +4441,7 @@ fn build_function_cfg_unscoped(
         typed_root_declarations: std::cell::OnceCell::new(),
         readonly_list_count_certified: std::cell::OnceCell::new(),
         declared_no_return: std::cell::OnceCell::new(),
+        declared_non_local_exit: std::cell::OnceCell::new(),
         call_graph_components: std::cell::OnceCell::new(),
         shadow_guard_refused: std::cell::Cell::new(false),
         refused_tests: std::cell::RefCell::default(),
@@ -5271,6 +5272,9 @@ struct Parser<'a> {
     /// Card CG21-CALL-EXITS-AND-BOUNDARIES (rule 11o): the callees the
     /// environment declares `resource_no_return()` for, read on first use.
     declared_no_return: std::cell::OnceCell<BTreeSet<String>>,
+    /// The callees the environment declares `resource_non_local_exit()` for,
+    /// read on first use.
+    declared_non_local_exit: std::cell::OnceCell<BTreeSet<String>>,
     /// Card GAPO-PARITY-DECISIONS-NONDETERMINISTIC (rule 12q): the direct-call
     /// graph's components of `tokens`, read on first use by the parity
     /// stream's call-instantiation rows. It replaces a thread-local cache

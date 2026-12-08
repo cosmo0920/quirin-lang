@@ -35,6 +35,19 @@ fn cg21_decision_table() {
         .map(|(c, d, r, _)| format!("{c}{d}{r:?}"))
         .collect::<BTreeSet<_>>();
     assert_eq!(combinations.len(), DECISION_VECTORS.len());
+    // `resource_non_local_exit()` is always refused, regardless of resolution.
+    for contracted in [false, true] {
+        for resolution in [
+            Resolution::NoReturn,
+            Resolution::Returns,
+            Resolution::Unresolved,
+        ] {
+            assert_eq!(
+                decide_exit(contracted, DeclaredExit::NonLocalExit, resolution),
+                Decision::Refused
+            );
+        }
+    }
 }
 
 fn lean_resolution(word: &str) -> Resolution {

@@ -38,8 +38,8 @@
     {
       "function": "luaL_argerror",
       "module": "luajit/error.qv",
-      "contract_sha256": "32c0cf0bb4de7ab0ea134064ab8b407ea17e518da3c13e7d8a87ee12ba9982c1",
-      "pinned_at": "2026-12-08T08:45:55Z",
+      "contract_sha256": "eacfce775f044ac02b8c188b38d40d539c7d43f6e009fd879c546b25a70c28ab",
+      "pinned_at": "2026-12-08T09:17:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -233,8 +233,8 @@
     {
       "function": "luaL_error",
       "module": "luajit/error.qv",
-      "contract_sha256": "368157d6ecb9cd35289844b853350ec203759871094531adb37aaa4815915b4d",
-      "pinned_at": "2026-12-08T08:45:55Z",
+      "contract_sha256": "c70bc38bc7b0b9a8d2f7a722578c27344f8d243e8f83af37d4c90eae1d3ca60a",
+      "pinned_at": "2026-12-08T09:17:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -632,8 +632,8 @@
     {
       "function": "lua_error",
       "module": "luajit/error.qv",
-      "contract_sha256": "4cabd34f2b8431e504a5d6499c614ad331d95fc820ee434dc5ea09e5d8b2d186",
-      "pinned_at": "2026-12-08T08:45:55Z",
+      "contract_sha256": "d549dd56e98f46f60d2c8d5c2e08cb48f76ee42655e8baed1b1753eda1fd8e8d",
+      "pinned_at": "2026-12-08T09:17:54Z",
       "identities": [
         {
           "reviewed_at": [

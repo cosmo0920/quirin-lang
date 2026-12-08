@@ -70,15 +70,15 @@ open QCore.ContractDependencies (Outcome unitOutcome)
 inductive ClauseKind where
   | parameter | result | borrowedResult | referenceResult | container | countedUser
   | retention | guard | holderReset | slotMove | outDerived | reference | exitClass
-  | premise | variadicTail | noReturn | callback | callbackChecked | arm | memberState
+  | premise | variadicTail | noReturn | nonLocalExit | callback | callbackChecked | arm | memberState
   | unreadable | lifetimeProtocol | memberHelper
   deriving DecidableEq, Repr
 
 def allKinds : List ClauseKind :=
   [.parameter, .result, .borrowedResult, .referenceResult, .container, .countedUser,
    .retention, .guard, .holderReset, .slotMove, .outDerived, .reference, .exitClass,
-   .premise, .variadicTail, .noReturn, .callback, .callbackChecked, .arm, .memberState,
-   .unreadable, .lifetimeProtocol, .memberHelper]
+   .premise, .variadicTail, .noReturn, .nonLocalExit, .callback, .callbackChecked, .arm,
+   .memberState, .unreadable, .lifetimeProtocol, .memberHelper]
 
 /-- The clauses of the custody projection. -/
 def ClauseKind.custody : ClauseKind → Bool
@@ -157,8 +157,8 @@ theorem nothing_covers_these_clauses (e : Evidence) :
     covers e .container = false ∧ covers e .countedUser = false ∧
       covers e .retention = false ∧ covers e .holderReset = false ∧
       covers e .premise = false ∧ covers e .variadicTail = false ∧
-      covers e .noReturn = false ∧ covers e .callback = false ∧
-      covers e .unreadable = false := by
+      covers e .noReturn = false ∧ covers e .nonLocalExit = false ∧
+      covers e .callback = false ∧ covers e .unreadable = false := by
   cases e <;> decide
 
 /-! ## Standing (rule 13j) -/
@@ -373,6 +373,7 @@ def ClauseKind.spelling : ClauseKind → String
   | .premise => "premise"
   | .variadicTail => "variadicTail"
   | .noReturn => "noReturn"
+  | .nonLocalExit => "nonLocalExit"
   | .callback => "callback"
   | .callbackChecked => "callbackChecked"
   | .arm => "arm"

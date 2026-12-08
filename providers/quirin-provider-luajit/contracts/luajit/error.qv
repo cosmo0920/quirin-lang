@@ -14,7 +14,7 @@
 
 module contract;
 
-// LuaJIT error-raising (`resource_no_return`) and argument-checking functions.
+// LuaJIT error-raising (`resource_non_local_exit`) and argument-checking functions.
 // Audited against Fluent Bit's vendored LuaJIT (`lib/luajit-c6ffc141/src/`).
 
 extern fn luaL_error(L: ptr<mut, u8>, fmt: ptr<const, u8>) -> i32
@@ -24,7 +24,7 @@ contract {
     ensures normal resource_borrowed(fmt);
     ensures normal resource_variadic_data_tail();
     ensures normal resource_return_none();
-    ensures normal resource_no_return();
+    ensures normal resource_non_local_exit();
 };
 
 extern fn lua_error(L: ptr<mut, u8>) -> i32
@@ -32,7 +32,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(L);
     ensures normal resource_return_none();
-    ensures normal resource_no_return();
+    ensures normal resource_non_local_exit();
 };
 
 extern fn luaL_argerror(L: ptr<mut, u8>, numarg: i32, extramsg: ptr<const, u8>) -> i32
@@ -42,7 +42,7 @@ contract {
     ensures normal resource_borrowed(numarg);
     ensures normal resource_borrowed(extramsg);
     ensures normal resource_return_none();
-    ensures normal resource_no_return();
+    ensures normal resource_non_local_exit();
 };
 
 extern fn luaL_checklstring(L: ptr<mut, u8>, numArg: i32, l: ptr<mut, u8>) -> ptr<const, u8>

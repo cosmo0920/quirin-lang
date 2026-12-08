@@ -461,7 +461,7 @@ pub const AUDITED: &[AuditedFunction] = &[
             "ensures normal resource_borrowed(fmt)",
             "ensures normal resource_variadic_data_tail()",
             "ensures normal resource_return_none()",
-            "ensures normal resource_no_return()",
+            "ensures normal resource_non_local_exit()",
         ],
         lua_stack_effect: "[-0, +0, v]",
         source_ref: "lib/luajit-c6ffc141/src/lj_err.c",
@@ -473,7 +473,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         ensures: &[
             "ensures normal resource_borrowed(L)",
             "ensures normal resource_return_none()",
-            "ensures normal resource_no_return()",
+            "ensures normal resource_non_local_exit()",
         ],
         lua_stack_effect: "[-1, +0, v]",
         source_ref: "lib/luajit-c6ffc141/src/lj_api.c",
@@ -487,7 +487,7 @@ pub const AUDITED: &[AuditedFunction] = &[
             "ensures normal resource_borrowed(numarg)",
             "ensures normal resource_borrowed(extramsg)",
             "ensures normal resource_return_none()",
-            "ensures normal resource_no_return()",
+            "ensures normal resource_non_local_exit()",
         ],
         lua_stack_effect: "[-0, +0, v]",
         source_ref: "lib/luajit-c6ffc141/src/lj_err.c",
@@ -956,9 +956,9 @@ pub fn check_function(
         .ok_or_else(|| refuse(function, &format!("{function} in #audited_luajit")))?;
     let error_class = if audited
         .ensures
-        .contains(&"ensures normal resource_no_return()")
+        .contains(&"ensures normal resource_non_local_exit()")
     {
-        "#no_return"
+        "#non_local_exit"
     } else if audited.lua_stack_effect.ends_with(", -]") {
         "#no_longjmp"
     } else {
@@ -1103,7 +1103,7 @@ mod tests {
             assert!(
                 note.contains("#no_longjmp")
                     || note.contains("#may_longjmp")
-                    || note.contains("#no_return"),
+                    || note.contains("#non_local_exit"),
                 "{note}"
             );
         }
