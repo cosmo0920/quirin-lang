@@ -192,6 +192,44 @@ None registered. This card has no omission. Noted only:
 ## Gate
 
 Builds and gate steps ran through `private/toolchain/env.sh` and
-`scripts/gate_slot.py`. The scoped gate ran on tree `945da2051`; its table is
-added when it finishes. No full gate ran, per the user's 2026-12-08
-restatement.
+`scripts/gate_slot.py`. Logs are under the worktree's `private/r133-61/` and
+`private/gate/`; neither is committed. No full gate ran.
+
+**The scoped gate was stopped by user decision.** USER DECISION 2026-12-09:
+"don't run the full gate on each of the implementation cards. If you want
+to run the test cases on each cards, you just need to run provider and
+quirin-audit related tests and sync the custody task. After merging the r133
+tip branch, you're finally able to run the full gate." The scoped gate had
+started on tree `945da2051`. It was stopped by its captured task handle
+while the provider workspace tests were running (exit 143). The provider
+checks the user names were then run on their own.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `cargo build --release --locked -p qcore-audit` (build slot) | 0 | |
+| `providers/contracts.py sync` (before the pin) | 1 | lists the eight new declarations for pinning, as designed |
+| `quirin-audit pin --source-root <1a9b0d532> --crate quirin-provider-fluent-bit` | 0 | 463 pinned, 0 flexible; +8, no entry changed |
+| `providers/contracts.py sync` / `check` (after the pin, tree `945da2051`) | 0 / 0 | |
+| `quirin-audit pin --check` at `66910c10`, `046accf6`, `6d12f29c` | 1 / 1 / 1 | all eight in force at each (table above) |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 passed, 0 failed |
+| `scripts/gate_scope.py --base 035b4637c` (scoped; tree `945da2051`) | stopped | see below |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | would write `docs/development/increments/wave-48-part13.md` |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 | no file changed |
+
+Scoped-gate steps that finished before the stop, each with exit 0:
+
+- submodules, fmt, and the five scoped Clippy runs;
+- `rust-suite`: 280 units, 3,561 passed, 0 failed, 10 ignored;
+- both reevaluation probes;
+- Python: 861 tests, OK;
+- provider package build, verify-all (5 packages) and verify
+  `qcore.libevent`.
+
+The provider workspace tests did not finish. Six test binaries had reported
+ok and none had failed.
+
+The only Rust change is the two `src/lib.rs` `CONTRACTS` entries, so
+Windows-target Clippy was not run. No test fixture changed, so there was no
+LLP64 scan. There is no Lean change. There is no `#view_of`, so `quirin-audit
+views --check` does not apply.
