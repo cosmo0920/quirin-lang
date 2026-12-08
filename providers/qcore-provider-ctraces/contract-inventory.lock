@@ -3,6 +3,190 @@
   "contracts": "qcore-provider-ctraces/contracts",
   "crate": "qcore-provider-ctraces",
   "files": {
+    "ctraces/builders_otel.qv": {
+      "clause_count": 41,
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "ctr_resource_span_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_scope_span_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_resource_span_get_resource",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_resource_span_set_schema_url",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "ctr_span_set_attribute_string",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "ctr_scope_span_set_instrumentation_scope",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "consumed": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "ctr_instrumentation_scope_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_instrumentation_scope_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_id_create_random",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_encode_opentelemetry_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "ctr_encode_opentelemetry_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f"
+    },
     "ctraces/context_lifetime.qv": {
       "clause_count": 88,
       "declaration_count": 19,
@@ -582,6 +766,7 @@
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
+    "ctraces/builders_otel.qv",
     "ctraces/context_lifetime.qv",
     "ctraces/mpack_string_out.qv",
     "ctraces/resource_mpack_core.qv"

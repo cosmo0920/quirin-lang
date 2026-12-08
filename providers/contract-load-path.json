@@ -127,12 +127,14 @@
         "quirin-provider-shared"
       ],
       "modules": [
+        "ctraces/builders_otel.qv",
         "ctraces/context_lifetime.qv",
         "ctraces/mpack_string_out.qv",
         "ctraces/resource_mpack_core.qv"
       ],
       "published": {},
       "resource_view": [
+        "ctraces/builders_otel.qv",
         "ctraces/context_lifetime.qv",
         "ctraces/mpack_string_out.qv",
         "ctraces/resource_mpack_core.qv"
