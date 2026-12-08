@@ -203,10 +203,44 @@ R132-54 also adds a module to `quirin-provider-fluent-bit`:
   `flb_regex_do` / `flb_regex_parse` / `flb_regex_results_release`, and
   contracts for the seven static callback candidates (8 call sites, listed
   above).
+- **Base `contract_loader` failure (for the integrator).** Base
+  `36efb14d0` fails `qcore-compiler::test::contract_loader`
+  (`production_contracts_preserve_the_previous_resource_modes`,
+  `compiler/tests/contract_loader.rs:1465`). Main's `83e0c6719`
+  (counted-users) added `when(dispatch_state == …)` guarded exit clauses to
+  `flb_output_task_singleplex_enqueue` in `output_singleplex.qv` without
+  updating the test's pinned expectation, which still has the two unguarded
+  exits. This card does not touch that module or test. The integrate tip's
+  full gate will fail the same way until the pin is updated deliberately
+  (invariant 5).
 - **Compressor scratch on failure** (`src/flb_gzip.c:226`) is already
   recorded by R131-50; not repeated.
 
 ## Gate
 
-The scoped gate runs on the records commit; its table follows when it
-finishes.
+Every command ran through `private/toolchain/env.sh`, and builds ran under
+`scripts/gate_slot.py`. Logs are under the worktree's `private/mc52/` and
+`private/gate/` (`private/gate/gate.json`). The scoped gate ran on tree
+`53e1f6112` (module commit `91001294a` plus the records); this table was
+committed after it.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 36efb14d0` (scoped; never `--full`/`--landing`) | 1 | 16 of 17 steps exit 0. fmt and Clippy (root, scoped) 0. **rust-suite 101: 279 units, 3,547 passed, 1 failed, 10 ignored** (3,786 s). The failure is `qcore-compiler::test::contract_loader` `production_contracts_preserve_the_previous_resource_modes` on `flb_output_task_singleplex_enqueue`; it comes from the base, see Follow-ups. Probes 0; Python 861 tests OK; provider packages built (26,502 s, mostly queue wait) and verified; provider workspace tests 190 passed, 0 failed, 1 ignored (6,536 s); provider fmt 0; provider Clippy 0 |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 passed, 0 failed |
+| `providers/contracts.py sync` (before pin / after pin) | 1 / 0 | the first asks for the pin, as designed |
+| `providers/contracts.py check` | 0 | |
+| `quirin-audit pin --crate quirin-provider-fluent-bit` at `1a9b0d532` | 0 | 451 pinned, 0 flexible, 7 added (first attempt before sync: 2, `QI014`) |
+| `quirin-audit pin --function flb_decompress --function flb_decompression_context_create` at `66910c10` / `046accf6` / `6d12f29c` | 0 / 0 / 0 | identities recorded |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` | 1 / 1 / 1 | this card's 7 in force at each |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | 10 index files written |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+`contracts.py check` and the crate test ran before the scoped gate, so
+nothing rebuilt `target/` under its rust-suite. The only Rust change is
+the `src/lib.rs` `CONTRACTS` entry and no test fixture changed, so neither
+Windows-target Clippy nor the LLP64 scan applies. No Lean change. The
+fluent-bit-system route, opt-in current and the pinned routes were not run
+(per the batch brief).
