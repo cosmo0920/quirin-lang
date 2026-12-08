@@ -1,0 +1,42 @@
+== private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source
+private/live-inputs/build/cycle19/c-gateway-wave-pin/fluent-bit-clang-source/lib/librdkafka-2.15.0
+   rdkafka.c identical
+   rdkafka_conf.c identical
+   rdkafka_conf.h identical
+   rdkafka_topic.c identical
+   rdkafka_topic.h identical
+   rdkafka_queue.c identical
+   rdkafka_queue.h identical
+   rdkafka_op.c identical
+   rdkafka_interceptor.c identical
+   rdkafka_cert.c identical
+   rdkafka_int.h identical
+   rdkafka_plugin.c identical
+== private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source
+private/live-inputs/private/w45-fb/w46-external-callee-contracts/attempt-1/fluent-bit-clang-source/lib/librdkafka-2.15.0
+   rdkafka.c identical
+   rdkafka_conf.c identical
+   rdkafka_conf.h identical
+   rdkafka_topic.c identical
+   rdkafka_topic.h identical
+   rdkafka_queue.c identical
+   rdkafka_queue.h identical
+   rdkafka_op.c identical
+   rdkafka_interceptor.c identical
+   rdkafka_cert.c identical
+   rdkafka_int.h identical
+   rdkafka_plugin.c identical
+== private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source
+private/live-inputs/private/w47-tail/attempt-1/prep/fluent-bit-clang-source/lib/librdkafka-2.15.0
+   rdkafka.c identical
+   rdkafka_conf.c identical
+   rdkafka_conf.h identical
+   rdkafka_topic.c identical
+   rdkafka_topic.h identical
+   rdkafka_queue.c identical
+   rdkafka_queue.h identical
+   rdkafka_op.c identical
+   rdkafka_interceptor.c identical
+   rdkafka_cert.c identical
+   rdkafka_int.h identical
+   rdkafka_plugin.c identical
