@@ -162,8 +162,8 @@ ran under `scripts/gate_slot.py`.
 
 | Step | Exit | Counts |
 |---|---|---|
-| GATE_ROW |
-| `cargo test --manifest-path providers/Cargo.toml -p qcore-provider-cmetrics --locked --offline` | CRATE_ROW |
+| `scripts/gate_scope.py --base 035b4637c` (scoped; tree `d26c2d802` plus the then-uncommitted records of `05a2333f5`) | stopped | **Stopped by USER DECISION 2026-12-09** (cards run only provider and `quirin-audit` checks; the full gate runs on the merged r133 tip) after 2 h 31 min, during the Python step. **Finished, all exit 0:** fmt, the five Clippy steps, both reevaluation probes, rust-suite (280 units, 3,561 passed, 0 failed, 10 ignored; 786 s run). Not reached or interrupted: Python, provider packages, provider workspace tests, provider fmt/Clippy |
+| `cargo test --manifest-path providers/Cargo.toml -p qcore-provider-cmetrics --locked --offline` | 0 | 1 passed, 0 failed |
 | `providers/contracts.py sync` (before pin / after pin / after `--function` pins) / `check` | 1 / 0 / 0 / 0 | before-pin exit asks for the pin, as designed |
 | `quirin-audit pin --crate qcore-provider-cmetrics` at `1a9b0d532` | 0 | 101 pinned, 0 flexible, +10, insertions only |
 | `quirin-audit pin --function cmt_gauge_get_val` at `66910c10` / `046accf6` / `6d12f29c` | 0 / 0 / 0 | identity recorded beside the others |
