@@ -220,6 +220,7 @@ fn variant(checked: &CheckedSourceModule) -> &'static str {
         CheckedSourceModule::StandardSocket(_) => "StandardSocket",
         CheckedSourceModule::StandardHttp(_) => "StandardHttp",
         CheckedSourceModule::Ffi(_) => "Ffi",
+        CheckedSourceModule::StandardRc(_) => "StandardRc",
     }
 }
 

@@ -153,6 +153,13 @@ pub const HTTP_MODULE: &str = "std.http";
 /// carries the unsafe-FFI assumption (`qcore_core::ffi`).
 pub const FFI_MODULE: &str = "std.ffi.unsafe";
 
+/// Single-threaded reference-counted shared ownership (`source.rc.v1`).
+/// Grants `Rc<T>`, `rc_new`, `rc_clone`, and `rc_get` / field reads through
+/// `Rc<T>`. Each `Rc<T>` handle remains a linear owned binding that must be
+/// explicitly `drop`ped or `move`d; cloning is explicit via `rc_clone`, inner
+/// payloads are shared read-only, and `Rc<T>` is non-transferable (`!Send`).
+pub const RC_MODULE: &str = "std.rc";
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ModuleImports {
     concurrency: bool,
@@ -167,6 +174,7 @@ pub struct ModuleImports {
     socket: bool,
     http: bool,
     ffi: bool,
+    rc: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -197,6 +205,7 @@ impl ModuleImports {
                 SOCKET_MODULE => imports.socket = true,
                 HTTP_MODULE => imports.http = true,
                 FFI_MODULE => imports.ffi = true,
+                RC_MODULE => imports.rc = true,
                 _ => return Err(UnknownModule(name.to_owned())),
             }
         }
@@ -274,5 +283,11 @@ impl ModuleImports {
     /// other module.
     pub fn ffi(self) -> bool {
         self.ffi
+    }
+
+    /// Whether this file may construct, clone, or read reference-counted
+    /// `Rc<T>` handles (`source.rc.v1`). Granted by no other module.
+    pub fn rc(self) -> bool {
+        self.rc
     }
 }

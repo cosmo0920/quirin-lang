@@ -97,6 +97,8 @@ pub mod std_http;
 pub mod std_http_c_emit;
 pub mod std_io;
 pub mod std_io_c_emit;
+pub mod std_rc;
+pub mod std_rc_c_emit;
 pub mod std_socket;
 pub mod std_socket_c_emit;
 pub mod std_string;

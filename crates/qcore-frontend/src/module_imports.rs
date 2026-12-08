@@ -20,7 +20,7 @@ use crate::lexer::{Span, Symbol, TokenKind};
 use crate::source_std_io::StdIoUse;
 use qcore_core::module_imports::{
     BUFFER_MODULE, CONCURRENCY_MODULE, EVENT_MODULE, EXTERN_MODULE, FFI_MODULE, FMT_MODULE,
-    HTTP_MODULE, IO_MODULE, LOGGER_MODULE, ModuleImports, SOCKET_MODULE, STRING_MODULE,
+    HTTP_MODULE, IO_MODULE, LOGGER_MODULE, ModuleImports, RC_MODULE, SOCKET_MODULE, STRING_MODULE,
     UNCHECKED_EXTERN_MODULE,
 };
 
@@ -176,6 +176,15 @@ pub fn check_source_imports_in_scope(
             span,
             BUFFER_MODULE,
             "an owned byte buffer",
+        )]);
+    }
+    if !imports.rc()
+        && let Some(span) = crate::source_std_rc::rc_span(program)
+    {
+        return Err(vec![missing_import(
+            span,
+            RC_MODULE,
+            "reference-counted shared ownership (`Rc<T>`)",
         )]);
     }
     // Card `STRING-SLICE`, on exactly the same terms as the buffer gate above:

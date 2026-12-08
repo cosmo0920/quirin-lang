@@ -589,6 +589,7 @@ def driverTable : List (String × Bool × Bool) :=
    ("source.string.v1", true, false),
    ("source.resource-calls.v1", true, false),
    ("source.scalar-calls.v1", true, false),
+   ("source.rc.v1", true, false),
    ("source.buffer.v1", true, false),
    ("source.http.v1", true, false),
    ("source.string.v1", true, false),
@@ -620,7 +621,7 @@ theorem mem_entriesFrom {α : Type} (sel : Nat → α → Bool) :
     · rcases mem_entriesFrom sel (i + 1) rest e h with ⟨row, hrow, h1, h2, h3⟩
       exact ⟨row, List.mem_cons_of_mem _ hrow, h1, h2, h3⟩
 
-theorem driver_table_length : driverTable.length = 23 := by decide
+theorem driver_table_length : driverTable.length = 24 := by decide
 
 /-- Every row but the sequential route's is source-only. -/
 theorem driver_table_reads_contracts_only_on_sequential :

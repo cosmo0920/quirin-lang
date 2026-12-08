@@ -4348,6 +4348,11 @@ fn is_reserved_source_word(word: &str) -> bool {
             // not five.
             | "bytes"
             | "extent"
+            // `source.rc.v1` (`std.rc`): reference-counted handle type and operations.
+            | "Rc"
+            | "rc_new"
+            | "rc_clone"
+            | "rc_get"
             // Card `STD-EVENT`: the `std.event` statement keywords
             // (`source.event.v1`). Reserved for the same reason as every
             // profile keyword above: they are clause words in a statement,

@@ -41,7 +41,7 @@ use qcore_frontend::{
     source_bitfield_concurrency, source_composed, source_composed_tasks, source_epoch,
     source_epoch_tasks, source_event, source_extern, source_ffi, source_http, source_mutex,
     source_record, source_resource_calls, source_scalar_calls, source_socket, source_std_buffer,
-    source_std_io, source_std_string, source_tasks,
+    source_std_io, source_std_rc, source_std_string, source_tasks,
 };
 
 use super::{
@@ -49,9 +49,10 @@ use super::{
     check_sequential_parameters, compile_bitfield_task_source, compile_buffer_source,
     compile_composed_epoch_source, compile_composed_source, compile_composed_task_source,
     compile_epoch_source, compile_event_source, compile_extern_source, compile_ffi_source,
-    compile_http_source, compile_mutex_source, compile_resource_call_source, compile_scalar_calls,
-    compile_sequential_source, compile_socket_source, compile_std_io_source, compile_string_source,
-    has_unmodeled_function, refuse_unmodeled_functions, std_io_lowering_refuses, task_route,
+    compile_http_source, compile_mutex_source, compile_rc_source, compile_resource_call_source,
+    compile_scalar_calls, compile_sequential_source, compile_socket_source, compile_std_io_source,
+    compile_string_source, has_unmodeled_function, refuse_unmodeled_functions,
+    std_io_lowering_refuses, task_route,
 };
 
 /// What one route's selector reads in a module.
@@ -263,6 +264,11 @@ const BUFFER: EntryOnlyRoute = EntryOnlyRoute {
     code: "Q051",
     pass: SemanticPass::StandardBuffer,
 };
+const RC: EntryOnlyRoute = EntryOnlyRoute {
+    name: "source.rc.v1",
+    code: "Q051",
+    pass: SemanticPass::StandardBuffer,
+};
 const HTTP: EntryOnlyRoute = EntryOnlyRoute {
     name: "source.http.v1",
     code: "Q090",
@@ -331,7 +337,7 @@ fn functions(program: &SourceProgram) -> usize {
 /// route. The last entry, the sequential route, always selects. Each entry's
 /// comment says why it stands where it does; the order is the one the
 /// if-chain had, entry for entry.
-pub(super) static SOURCE_ROUTES: [SourceRoute; 23] = [
+pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
     SourceRoute {
         name: "source.quant-variant.v1",
         select: |parsed| {
@@ -685,6 +691,25 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 23] = [
     // out or dispatches keeps that route's existing refusal — measured, not
     // assumed.
     SourceRoute {
+        name: "source.rc.v1",
+        select: |parsed| Selection::of(source_std_rc::has_source_rc(parsed)),
+        lower: |input| {
+            entry_only(
+                compile_rc_source(
+                    input.parsed,
+                    input.typed,
+                    input.mode,
+                    input.options,
+                    input.ranges,
+                ),
+                RC,
+                input,
+            )
+        },
+        source_only: true,
+        closure: ClosureRule::Refuses(CLOSURE_ELSEWHERE),
+    },
+    SourceRoute {
         name: "source.buffer.v1",
         select: |parsed| {
             Selection::of(
@@ -924,7 +949,7 @@ mod tests {
     /// name each arm's guard refusal states. Pinned here and in Lean
     /// (`QCore.RouteSelection.driverTable`); an entry added to the table must
     /// be added to both.
-    const ORDER: [(&str, bool); 23] = [
+    const ORDER: [(&str, bool); 24] = [
         ("source.quant-variant.v1", true),
         ("source.ffi.v1", true),
         ("source.bitfield-concurrency.v1", true),
@@ -940,6 +965,7 @@ mod tests {
         ("source.string.v1", true),
         ("source.resource-calls.v1", true),
         ("source.scalar-calls.v1", true),
+        ("source.rc.v1", true),
         ("source.buffer.v1", true),
         ("source.http.v1", true),
         ("source.string.v1", true),

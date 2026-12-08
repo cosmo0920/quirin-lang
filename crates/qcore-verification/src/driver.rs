@@ -44,7 +44,7 @@ use qcore_core::{ExecutionObservation, emit_c11_with_log_level, extern_c_emit, e
 use qcore_core::{
     composed_std_io, composed_std_io_c_emit, composed_tasks, resource_calls, resource_calls_c_emit,
     std_buffer, std_buffer_c_emit, std_event, std_event_c_emit, std_http, std_http_c_emit, std_io,
-    std_io_c_emit, std_socket, std_socket_c_emit, std_string, std_string_c_emit,
+    std_io_c_emit, std_rc_c_emit, std_socket, std_socket_c_emit, std_string, std_string_c_emit,
 };
 use qcore_frontend::frontend::{
     DeclarationKind, ExecutableResultType, Located, SemanticPass, SourceBlock, SourceDeclaration,
@@ -305,6 +305,15 @@ pub enum CheckedSourceModule {
     /// verdict is never plain `Safe`, because the whole file holds under the
     /// unsafe-FFI assumption.
     Ffi(Box<CheckedFfiModule>),
+    /// One entry function checked under `source.rc.v1` (`std.rc`):
+    /// single-threaded reference-counted shared ownership (`Rc<T>`).
+    StandardRc(Box<CheckedRcModule>),
+}
+
+/// A checked `source.rc.v1` module (`std.rc`).
+#[derive(Clone, Debug)]
+pub struct CheckedRcModule {
+    pub lowered: qcore_frontend::source_std_rc::LoweredRcModule,
 }
 
 /// A checked `source.ffi.v1` module (card `W48-QR-C-STRUCT-IMPORT`).
@@ -561,6 +570,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -587,6 +597,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -610,6 +621,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -636,6 +648,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -659,6 +672,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -682,6 +696,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -705,6 +720,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -733,6 +749,7 @@ impl CheckedSourceModule {
             | Self::StandardIo(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -762,6 +779,7 @@ impl CheckedSourceModule {
             | Self::StandardIo(_)
             | Self::Composed(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
@@ -787,6 +805,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardString(_)
+            | Self::StandardRc(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
             | Self::StandardHttp(_)
@@ -816,6 +835,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::Event(_)
             | Self::StandardSocket(_)
             | Self::StandardHttp(_)
@@ -840,6 +860,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::Event(_)
             | Self::StandardHttp(_)
@@ -864,6 +885,7 @@ impl CheckedSourceModule {
             | Self::Composed(_)
             | Self::ComposedTasks(_)
             | Self::StandardBuffer(_)
+            | Self::StandardRc(_)
             | Self::StandardString(_)
             | Self::StandardSocket(_)
             | Self::Event(_)
@@ -925,6 +947,8 @@ impl CheckedSourceModule {
             // And likewise for the FFI route: one flat entry is lowered, and
             // its callees are C with no checked body to count.
             Self::Ffi(_) => 1,
+            // Single flat entry function checked under `source.rc.v1`.
+            Self::StandardRc(_) => 1,
         }
     }
 }
@@ -1005,6 +1029,11 @@ pub enum SourceExecutionProfile {
     /// (`calloc`/`free` plus two bounds-checked accessors) with no boundary of
     /// any kind.
     StandardBufferV1,
+    /// `source.rc.v1`: single-threaded reference-counted shared ownership
+    /// (`Rc<T>`) behind `#import std.rc;`, with local bidirectional type
+    /// inference, linear handle custody, shared read-only inner access, and
+    /// deterministic C11 lowering.
+    StandardRcV1,
     /// `source.string.v1`: a flat sequential entry holding immutable UTF-8
     /// `{ptr, len}` **string views** of its own static literal storage, behind
     /// the `std.string` bundled module (card `STRING-SLICE`, normative statement
@@ -6187,6 +6216,56 @@ fn compile_resource_call_source(
 /// by the **unedited** `qcore_core::ownership` checker inside
 /// `check_buffer_program`; see [`CheckedBufferModule`] for why that is a
 /// discharge rather than an omission.
+fn compile_rc_source(
+    parsed: &SourceProgram,
+    typed: &TypedSourceProgram,
+    mode: SourceModuleMode,
+    options: &CompileOptions,
+    ranges: &[FileRange],
+) -> Result<CompiledModule, Vec<FileDiagnostic>> {
+    if mode != SourceModuleMode::Executable {
+        return Err(vec![plain_diagnostic(
+            "Q051",
+            "entry-free `source.rc.v1` modules require additional source lowering",
+        )]);
+    }
+    let entry = select_entry(typed, options).map_err(|error| vec![error])?;
+    let imports =
+        qcore_frontend::module_imports::check_source_imports(parsed).map_err(|errors| {
+            errors
+                .into_iter()
+                .map(|error| map_diagnostic(error, ranges))
+                .collect::<Vec<_>>()
+        })?;
+    let lowered =
+        qcore_frontend::source_std_rc::lower_source_rc(parsed, imports).map_err(|errors| {
+            errors
+                .into_iter()
+                .map(|error| map_diagnostic(error, ranges))
+                .collect::<Vec<_>>()
+        })?;
+    let c_source = std_rc_c_emit::emit_rc_c11(&lowered.certificate);
+    let result_profile = SourceResultProfile {
+        scalar_results: BTreeMap::from([(entry.clone(), ExecutableResultType::Unit)]),
+        owned_buffer_results: std::collections::BTreeSet::new(),
+        custody_payloads: CustodyPayloadProfile::NoResourcePayloads,
+    };
+    Ok(CompiledModule {
+        source_bundle: None,
+        extension_warnings: Vec::new(),
+        checked: CheckedSourceModule::StandardRc(Box::new(CheckedRcModule { lowered })),
+        execution_profile: SourceExecutionProfile::StandardRcV1,
+        declaration_count: typed.declarations.len(),
+        mode,
+        result_profile,
+        entry: Some(entry),
+        c_source: Some(c_source),
+        source_map: Vec::new(),
+        reference_observation: None,
+        extern_observation: None,
+    })
+}
+
 fn compile_buffer_source(
     parsed: &SourceProgram,
     typed: &TypedSourceProgram,
