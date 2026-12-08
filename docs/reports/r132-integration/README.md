@@ -6,7 +6,7 @@ when the batch lands.
 
 ## Contents
 
-On main `e1ccfd290`, five cards: queue rows #52–#56 of
+On main `bd82503ed`, five cards: queue rows #52–#56 of
 [missing-contracts-queue.md](../../plans/fluent-bit-system-coverage/missing-contracts-queue.md).
 Each card started from main `36efb14d0`.
 
@@ -85,10 +85,15 @@ this tip.
 
 - **Rebase.** The batch was assembled on main `d267ea9e3`, then rebased with
   `--rebase-merges` onto `796296fe7` (`5b1f00caa`, `796296fe7`: `Rc<T>`)
-  and onto `e1ccfd290` (cross-function `Rc<T>` handoff). Neither shares a
-  file with the batch. Each rebased tip differs from the previous tip by
-  exactly main's own diff. The first full gate, on `8f1430fb9`, was stopped
-  when main moved.
+  onto `e1ccfd290` (cross-function `Rc<T>` handoff), and onto `bd82503ed`
+  (`84d13820a`: the `quirin-provider-sqlite` user crate; `bd82503ed`: CRLF
+  in the `std_rc` runner). The first two share no file with the batch. The
+  sqlite crate shares one, the generated `providers/user-crates-load-path.json`:
+  main adds the sqlite entries and the batch the openssl ones, and the two
+  merged without a conflict; `contracts.py sync` afterwards changes nothing.
+  Each rebased tip differs from the previous tip by exactly main's own diff.
+  The full gates on `8f1430fb9` and on `fc29cb8ed` were stopped when main
+  moved.
 - **Base.** Main `d267ea9e3` already
   carries the user's `19929fead`. That commit updates the previous-mode
   table in `compiler/tests/contract_loader.rs` for the guarded
