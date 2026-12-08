@@ -151,6 +151,10 @@
    "declaration": "void BIO_set_callback_ex(BIO *b, BIO_callback_fn_ex callback)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BN_free": {
+   "declaration": "void BN_free(BIGNUM *a)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "DH_meth_set_finish": {
    "declaration": "int DH_meth_set_finish(DH_METHOD *dhm, int (*finish)(DH *))",
    "header": "/usr/include/openssl/dh.h"
@@ -195,6 +199,10 @@
    "declaration": "void ERR_error_string_n(unsigned long e, char *buf, size_t len)",
    "header": "/usr/include/openssl/err.h"
   },
+  "ERR_get_error": {
+   "declaration": "unsigned long ERR_get_error(void)",
+   "header": "/usr/include/openssl/err.h"
+  },
   "ERR_peek_error": {
    "declaration": "unsigned long ERR_peek_error(void)",
    "header": "/usr/include/openssl/err.h"
@@ -233,6 +241,14 @@
   },
   "EVP_PKEY_meth_set_cleanup": {
    "declaration": "void EVP_PKEY_meth_set_cleanup(EVP_PKEY_METHOD *pmeth, void (*cleanup)(EVP_PKEY_CTX *ctx))",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_default_properties_is_fips_enabled": {
+   "declaration": "int EVP_default_properties_is_fips_enabled(OSSL_LIB_CTX *libctx)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_md5": {
+   "declaration": "const EVP_MD *EVP_md5(void)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_sha256": {
@@ -575,6 +591,10 @@
    "declaration": "int SSL_shutdown(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_state_string_long": {
+   "declaration": "const char *SSL_state_string_long(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_write": {
    "declaration": "int SSL_write(SSL *ssl, const void *buf, int num)",
    "header": "/usr/include/openssl/ssl.h"
@@ -633,6 +653,10 @@
   },
   "X509_STORE_CTX_set_error": {
    "declaration": "void X509_STORE_CTX_set_error(X509_STORE_CTX *ctx, int s)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_add_cert": {
+   "declaration": "int X509_STORE_add_cert(X509_STORE *xs, X509 *x)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_free": {

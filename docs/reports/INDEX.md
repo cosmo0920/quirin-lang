@@ -964,7 +964,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-51-sched-proxy-hs](missing-contracts-51-sched-proxy-hs/README.md) | MISSING-CONTRACTS-51-SCHED-PROXY-HS |
 
-| [missing-contracts-54-pipe-event-channel](missing-contracts-54-pipe-event-channel/README.md) | MISSING-CONTRACTS-54-PIPE-EVENT-CHANNEL |
+| [missing-contracts-53-openssl-err-bn-provider](missing-contracts-53-openssl-err-bn-provider/README.md) | MISSING-CONTRACTS-53-OPENSSL-ERR-BN-PROVIDER |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 

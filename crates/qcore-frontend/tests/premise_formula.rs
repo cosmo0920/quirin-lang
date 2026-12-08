@@ -313,8 +313,10 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // how many clauses state each.
     let lean_names: &[(&str, &[(&str, usize)])] = &[
         (
+            // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
+            // (31).
             "openssl_ex_data_callbacks",
-            &[("def exDataFormula : Raw :=", 30)],
+            &[("def exDataFormula : Raw :=", 31)],
         ),
         (
             "openssl_unstated_callback_slots",
@@ -384,7 +386,7 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "{name}: a statement matches no Lean definition"
         );
     }
-    assert_eq!(total, 107);
+    assert_eq!(total, 108);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

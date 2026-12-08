@@ -36,3 +36,31 @@ contract {
     ensures normal resource_borrowed(settings);
     ensures normal resource_return_none();
 };
+
+// Card MISSING-CONTRACTS-53 (queue row #53, 3 calls in 1 file at Fluent Bit
+// 1a9b0d532, each with a NULL libctx).
+// EVP_default_properties_is_fips_enabled:
+// https://docs.openssl.org/3.5/man3/EVP_set_default_properties/ HISTORY
+// (3.5, 3.0): "The functions EVP_set_default_properties(),
+// EVP_default_properties_enable_fips(), EVP_default_properties_is_fips_enabled()
+// were added in OpenSSL 3.0." DESCRIPTION (3.5): it "indicates if 'fips=yes'
+// is a default property for the given libctx" ("NULL signifies the default
+// library context"); RETURN VALUES: 1 or 0. The context is read, never kept
+// or freed. Like OPENSSL_init_ssl it loads the configuration first
+// (evp_default_property_is_enabled, crypto/evp/evp_fetch.c:559-564, calls
+// ossl_ctx_global_properties(libctx, 1), which runs
+// OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG, NULL),
+// crypto/property/property.c:134-137 at 3.5.5), and that configuration may
+// create and free engines: the ex_data premise is named, as OPENSSL_init_ssl
+// names it. Pinned prototype: `int
+// EVP_default_properties_is_fips_enabled(OSSL_LIB_CTX *libctx)` (openssl/evp.h).
+extern fn EVP_default_properties_is_fips_enabled(libctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    requires resource_premise(openssl_ex_data_callbacks,
+        quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    ensures normal resource_borrowed(libctx);
+    ensures normal resource_return_none();
+};

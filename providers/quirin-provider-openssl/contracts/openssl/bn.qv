@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card MISSING-CONTRACTS-53 (queue row #53). BIGNUMs (see err.qv for what
+// every declaration of this crate shares).
+
+// BN_free: https://docs.openssl.org/1.0.2/man3/BN_new/ (also 1.1.1, 3.5).
+// HISTORY (1.0.2): "BN_new(), BN_clear(), BN_free() and BN_clear_free() are
+// available in all versions on SSLeay and OpenSSL"; no version is named, so
+// the bound is the oldest series checked. DESCRIPTION (1.0.2, 1.1.1, 3.5):
+// "BN_free() frees the components of the BIGNUM, and if it was created by
+// BN_new(), also the structure itself. If a is NULL, nothing is done."
+// RETURN VALUES (3.5): BN_free() has no return value. A BIGNUM is not
+// reference counted and is no ex_data class.
+// Custody: the caller's BIGNUM is released on every path. The body
+// (crypto/bn/bn_lib.c:224-232 at 3.5.5) returns at NULL, frees the digit
+// array unless BN_FLG_STATIC_DATA is set, and frees the structure when
+// BN_FLG_MALLOCED is set. Both flags are fixed by how the object was made,
+// not by the call: every constructor that hands the caller a BIGNUM
+// (BN_new, BN_secure_new, BN_dup, BN_bin2bn with a NULL `ret`) sets
+// BN_FLG_MALLOCED, and an object without it is storage the caller does not
+// own on the heap (an embedded or, before 1.1.0, a BN_init'ed BIGNUM). So
+// whatever the caller holds of `a` is released. Fluent Bit frees BN_dup
+// results and caller-owned `n`/`e` (src/flb_crypto.c:217-260 at 1a9b0d532).
+// Pinned prototype: `void BN_free(BIGNUM *a)` (openssl/bn.h).
+// NOT CLAIMED: BN_clear_free (also cleanses), BN_new and BN_dup (no
+// constructor of this crate states them yet), and any BIGNUM a BN_CTX or a
+// get0 accessor owns, which a caller must not pass here.
+extern fn BN_free(a: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_released(a, nullable);
+    ensures normal resource_return_none();
+};

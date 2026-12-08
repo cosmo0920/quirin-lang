@@ -47,6 +47,24 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card MISSING-CONTRACTS-53 (queue row #53, 3 calls in 3 files at Fluent Bit
+// 1a9b0d532). EVP_md5: https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/
+// (NAME lists EVP_md5; 3.5: man3/EVP_md5). The 1.0.2 HISTORY names only its
+// change to a "truly const EVP_MD *" in 0.9.7, no version that added it, so
+// the bound is the oldest series checked. RETURN VALUES (3.5, EVP_md5):
+// "These functions return a EVP_MD structure that contains the
+// implementation of the message digest". As EVP_sha256, the result is a
+// const table the caller owns nothing of (`return &md5_md;`,
+// crypto/evp/legacy_md5.c:31-34 at 3.5.5). Pinned prototype: `const EVP_MD
+// *EVP_md5(void)` (openssl/evp.h).
+extern fn EVP_md5() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_return_none();
+};
+
 // EVP_MD_CTX_new: https://docs.openssl.org/3.5/man3/EVP_DigestInit/ HISTORY
 // (3.5, 1.1.1): "The EVP_MD_CTX_create() and EVP_MD_CTX_destroy() functions
 // were renamed to EVP_MD_CTX_new() and EVP_MD_CTX_free() in OpenSSL 1.1.0".
