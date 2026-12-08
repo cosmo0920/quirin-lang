@@ -681,6 +681,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                 | "quirin-provider-onigmo"
                 | "quirin-provider-sqlite"
                 | "quirin-provider-yyjson"
+                | "quirin-provider-luajit"
         );
         if is_user_crate {
             user_crates += 1;
@@ -792,7 +793,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
     // Card OTEL-PROTO-PHASE-B1 adds quirin-provider-fluent-otel-proto.
     assert_eq!(shared, 7);
     assert_eq!(sdk, 1);
-    assert_eq!(user_crates, 5);
+    assert_eq!(user_crates, 6);
     // Card CONTRACT-INHERIT-ADOPTION: the one contract-use edge among the data
     // crates. Adding another is a deliberate edit here.
     data_edges.sort();

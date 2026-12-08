@@ -293,6 +293,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-provider-luajit"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-mpack"
 version = "0.1.0"
 

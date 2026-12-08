@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// LuaJIT strictly non-throwing (`[-o, +p, -]`) stack manipulation functions.
+// Audited against Fluent Bit's vendored LuaJIT (`lib/luajit-c6ffc141/src/lj_api.c`).
+// Every function in this module never raises a Lua `longjmp` error and never
+// invokes metamethods or user callbacks.
+//
+// Omitted fail-closed across the crate:
+// * All throwing / allocating / metamethod-invoking Lua API functions
+//   (`luaL_error`, `lua_error`, `luaL_argerror`, `luaL_check*`, `lua_call`,
+//   `lua_pcall`, `lua_setfield`, `lua_getfield`, `lua_settable`, `lua_gc`,
+//   `lua_pushlstring`, `lua_pushstring`, `lua_tolstring`, `lua_pushcclosure`,
+//   `lua_pushlightuserdata` (`lj_lightud_intern` can throw on LJ_64),
+//   `luaL_ref`, `luaL_unref` (calls `lua_rawseti`), `lua_next`,
+//   `lua_createtable`, `lua_rawseti`, `lua_rawset`, `lua_close` (`__gc`
+//   finalizers), `luaL_newstate` (only released by undeclared `lua_close`)).
+
+extern fn lua_gettop(L: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_settop(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_pushvalue(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_insert(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_remove(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_replace(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c`: uses protected `lj_state_cpgrowstack` and returns 0 on OOM
+// without throwing a Lua error.
+extern fn lua_checkstack(L: ptr<mut, u8>, size: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

@@ -49,6 +49,222 @@
       "package": "quirin-provider-libcurl/checkers/libcurl-check"
     },
     {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_gettop"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_settop"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushvalue"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_insert"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_remove"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_replace"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_checkstack"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_type"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_typename"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_isnumber"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_isstring"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawequal"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_tonumber"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_tointeger"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_toboolean"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_objlen"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_touserdata"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_topointer"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushnil"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushnumber"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushinteger"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushboolean"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawgeti"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawget"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setfenv"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
       "crate": "quirin-provider-onigmo",
       "functions": [
         "onig_init"
@@ -1651,6 +1867,24 @@
         "libcurl/global.qv",
         "libcurl/slist.qv",
         "libcurl/url.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-luajit/contracts",
+      "dependencies": [],
+      "modules": [
+        "luajit/inspect.qv",
+        "luajit/push_raw.qv",
+        "luajit/stack.qv"
+      ],
+      "name": "quirin-provider-luajit",
+      "namespace": "luajit",
+      "published": {},
+      "resource_view": [
+        "luajit/inspect.qv",
+        "luajit/push_raw.qv",
+        "luajit/stack.qv"
       ],
       "version": "0.1.0"
     },

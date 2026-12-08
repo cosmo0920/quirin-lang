@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    { "module": "luajit/stack.qv", "functions": ["lua_gettop"], "package": "checkers/luajit-check" },
+    { "module": "luajit/stack.qv", "functions": ["lua_settop"], "package": "checkers/luajit-check" },
+    { "module": "luajit/stack.qv", "functions": ["lua_pushvalue"], "package": "checkers/luajit-check" },
+    { "module": "luajit/stack.qv", "functions": ["lua_insert"], "package": "checkers/luajit-check" },
+    { "module": "luajit/stack.qv", "functions": ["lua_remove"], "package": "checkers/luajit-check" },
+    { "module": "luajit/stack.qv", "functions": ["lua_replace"], "package": "checkers/luajit-check" },
+    { "module": "luajit/stack.qv", "functions": ["lua_checkstack"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_type"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_typename"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_isnumber"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_isstring"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_rawequal"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_tonumber"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_tointeger"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_toboolean"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_objlen"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_touserdata"], "package": "checkers/luajit-check" },
+    { "module": "luajit/inspect.qv", "functions": ["lua_topointer"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_pushnil"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_pushnumber"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_pushinteger"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_pushboolean"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_rawgeti"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_rawget"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_getmetatable"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_setmetatable"], "package": "checkers/luajit-check" },
+    { "module": "luajit/push_raw.qv", "functions": ["lua_setfenv"], "package": "checkers/luajit-check" }
+  ],
+  "overrides": []
+}
