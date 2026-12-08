@@ -976,7 +976,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-56-cfl-variant-kvlist-sds](missing-contracts-56-cfl-variant-kvlist-sds/README.md) | MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS |
 
-| [missing-contracts-58-rdkafka-conf-poll-topic](missing-contracts-58-rdkafka-conf-poll-topic/README.md) | R133-58: librdkafka client configuration, poll and topic lifecycle |
+| [missing-contracts-61-unicode-file-fstore-upstream-ha](missing-contracts-61-unicode-file-fstore-upstream-ha/README.md) | MISSING-CONTRACTS-61-UNICODE-FILE-FSTORE-UPSTREAM-HA |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 

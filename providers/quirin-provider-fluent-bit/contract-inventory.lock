@@ -7254,6 +7254,135 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "a76c2f4f6a15c975e52a5c594e6d7942c9cd6917a69ac48b1c0e4abbeedf681a"
+    },
+    "fluent_bit/unicode/unicode_file_fstore_ha.qv": {
+      "clause_count": 24,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 12,
+          "name": "flb_convert_to_local_internal",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 12,
+          "name": "flb_convert_to_utf_internal",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "3767566647a878d49d5a0f01bb2c5b82f70c8d91ce5993ebcf410be661dbf9c2"
+    },
+    "fluent_bit/unicode_file_fstore_ha.qv": {
+      "clause_count": 24,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "flb_file_read",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_fstore_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_fstore_file_inactive",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_upstream_ha_node_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_hash_table_create_with_ttl",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_hash_table_set_case_sensitivity",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "ec00fbb107547449c4f57a0da1c65f06f9bb3e8ea49a4b04119069d6fbb3edfb"
     }
   },
   "outer_view": [
@@ -7337,7 +7466,9 @@
     "fluent_bit/teardown_destroy.qv",
     "fluent_bit/teardown_oauth_pipe_net.qv",
     "fluent_bit/time.qv",
-    "fluent_bit/tls/sched_proxy_hs.qv"
+    "fluent_bit/tls/sched_proxy_hs.qv",
+    "fluent_bit/unicode/unicode_file_fstore_ha.qv",
+    "fluent_bit/unicode_file_fstore_ha.qv"
   ],
   "schema_version": 2
 }

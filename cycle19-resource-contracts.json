@@ -148,6 +148,8 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/pipe_event_channel.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/compress_parser_strptime.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/downstream_conn_net_accept.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/unicode/unicode_file_fstore_ha.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/unicode_file_fstore_ha.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_residency.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_sizes.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",
