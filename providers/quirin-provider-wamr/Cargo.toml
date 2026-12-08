@@ -1,0 +1,22 @@
+[package]
+name = "quirin-provider-wamr"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+autobins = false
+description = "WAMR 2.4.1 C API resource contracts and checker plugin on quirin-provider-plugin"
+
+[lib]
+name = "quirin_provider_wamr"
+
+[[bin]]
+name = "quirin-wamr-check"
+path = "src/bin/wamr_check.rs"
+test = false
+
+[dependencies]
+qcore-schemas.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+quirin-provider-plugin = { path = "../quirin-provider-plugin" }

@@ -2113,6 +2113,222 @@
       "package": "quirin-provider-sqlite/checkers/sqlite-check"
     },
     {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "bh_read_file_to_buffer"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "get_package_type"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_full_init"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_destroy"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_load"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_set_wasi_args_ex"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_instantiate"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_deinstantiate"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_create_exec_env"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_destroy_exec_env"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_lookup_function"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_param_count"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_param_types"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_result_count"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_result_types"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_call_wasm"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_call_wasm_a"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_application_execute_main"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_get_exception"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_clear_exception"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_module_malloc"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_module_dup_data"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_module_free"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_validate_app_addr"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_validate_app_str_addr"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_addr_app_to_native"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
       "crate": "quirin-provider-yyjson",
       "functions": [
         "yyjson_read_opts"
@@ -2301,6 +2517,24 @@
         "sqlite/db.qv",
         "sqlite/mem.qv",
         "sqlite/stmt.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-wamr/contracts",
+      "dependencies": [],
+      "modules": [
+        "wamr/exec.qv",
+        "wamr/memory.qv",
+        "wamr/runtime.qv"
+      ],
+      "name": "quirin-provider-wamr",
+      "namespace": "wamr",
+      "published": {},
+      "resource_view": [
+        "wamr/exec.qv",
+        "wamr/memory.qv",
+        "wamr/runtime.qv"
       ],
       "version": "0.1.0"
     },

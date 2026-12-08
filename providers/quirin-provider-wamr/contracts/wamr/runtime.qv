@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// WAMR 2.4.1 runtime lifecycle, module loading/instantiation, execution
+// environment lifecycle, and file-buffer helper contracts.
+// Audited against Fluent Bit's vendored WAMR (`lib/wasm-micro-runtime-WAMR-2.4.1/`).
+
+extern fn bh_read_file_to_buffer(filename: ptr<const, u8>, ret_size: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(filename);
+    ensures normal resource_borrowed(ret_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn get_package_type(buf: ptr<const, u8>, size: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn wasm_runtime_full_init(init_args: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(init_args);
+    ensures normal resource_return_none();
+};
+
+extern fn wasm_runtime_destroy() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn wasm_runtime_load(
+    buf: ptr<mut, u8>,
+    size: u32,
+    error_buf: ptr<mut, u8>,
+    error_buf_size: u32
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(error_buf);
+    ensures normal resource_borrowed(error_buf_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn wasm_runtime_unload(module: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(module, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn wasm_runtime_set_wasi_args_ex(
+    module: ptr<mut, u8>,
+    dir_list: ptr<mut, ptr<const, u8>>,
+    dir_count: u32,
+    map_dir_list: ptr<mut, ptr<const, u8>>,
+    map_dir_count: u32,
+    env: ptr<mut, ptr<const, u8>>,
+    env_count: u32,
+    argv: ptr<mut, ptr<mut, u8>>,
+    argc: i32,
+    stdinfd: i64,
+    stdoutfd: i64,
+    stderrfd: i64
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module);
+    ensures normal resource_borrowed(dir_list);
+    ensures normal resource_borrowed(dir_count);
+    ensures normal resource_borrowed(map_dir_list);
+    ensures normal resource_borrowed(map_dir_count);
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(env_count);
+    ensures normal resource_borrowed(argv);
+    ensures normal resource_borrowed(argc);
+    ensures normal resource_borrowed(stdinfd);
+    ensures normal resource_borrowed(stdoutfd);
+    ensures normal resource_borrowed(stderrfd);
+    ensures normal resource_return_none();
+};
+
+extern fn wasm_runtime_instantiate(
+    module: ptr<mut, u8>,
+    default_stack_size: u32,
+    host_managed_heap_size: u32,
+    error_buf: ptr<mut, u8>,
+    error_buf_size: u32
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module);
+    ensures normal resource_borrowed(default_stack_size);
+    ensures normal resource_borrowed(host_managed_heap_size);
+    ensures normal resource_borrowed(error_buf);
+    ensures normal resource_borrowed(error_buf_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn wasm_runtime_deinstantiate(module_inst: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(module_inst, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn wasm_runtime_create_exec_env(
+    module_inst: ptr<mut, u8>,
+    stack_size: u32
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_borrowed(stack_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn wasm_runtime_destroy_exec_env(exec_env: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(exec_env, nonnull);
+    ensures normal resource_return_none();
+};
