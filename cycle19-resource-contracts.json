@@ -46,6 +46,7 @@
     "providers/quirin-provider-msgpack/contracts/msgpack/sbuffer.qv",
     "providers/quirin-provider-msgpack/contracts/msgpack/unpack.qv",
     "providers/quirin-provider-mpack/contracts/mpack/writer.qv",
+    "providers/quirin-provider-mpack/contracts/mpack/reader.qv",
     "providers/quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/generated.qv",
     "providers/quirin-provider-fluent-otel-proto/contracts/fluent_otel_proto/runtime.qv",
     "qcore-provider-libevent:monkey/memory.qv",

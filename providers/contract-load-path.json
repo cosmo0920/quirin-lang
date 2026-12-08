@@ -1028,10 +1028,12 @@
       "contracts": "quirin-provider-mpack/contracts",
       "dependencies": [],
       "modules": [
+        "mpack/reader.qv",
         "mpack/writer.qv"
       ],
       "published": {},
       "resource_view": [
+        "mpack/reader.qv",
         "mpack/writer.qv"
       ],
       "bounds_view": [],

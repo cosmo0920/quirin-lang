@@ -3,6 +3,80 @@
   "contracts": "quirin-provider-mpack/contracts",
   "crate": "quirin-provider-mpack",
   "files": {
+    "mpack/reader.qv": {
+      "clause_count": 23,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 6,
+          "name": "mpack_reader_init_data",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_reader_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_reader_flag_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_skip_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_done_ext",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_discard",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "990d657c024252cb6f09504db01e76d379f9aa69f1ca46e129a3b45bfeb73a62"
+    },
     "mpack/writer.qv": {
       "clause_count": 122,
       "declaration_count": 34,
@@ -412,6 +486,7 @@
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
+    "mpack/reader.qv",
     "mpack/writer.qv"
   ],
   "schema_version": 2
