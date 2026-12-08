@@ -2,6 +2,7 @@
   "schema_version": 1,
   "plugin_id": "qcore.ctraces",
   "contracts": {
+    "contracts/ctraces/builders_otel.qv": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f",
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
     "contracts/ctraces/resource_mpack_core.qv": "3a36e895ce8676d8ac09d0e554bc96d89908e668d12dc928dd768361e806e575"

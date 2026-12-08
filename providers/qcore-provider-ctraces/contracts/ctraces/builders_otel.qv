@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CTraces resource/scope/span builders, random IDs and the OpenTelemetry
+// encoder — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Card R133-60 (queue row #60, batch r133). ELEVEN TRUSTED ASSUMPTIONS, each
+// pinned (contract spec C06.2) after reading its body in the bundled copy
+// `lib/ctraces/src/` at Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e.
+// A declaration is a premise; any verdict resting on it is relative to it.
+//
+// ## Builders that link a child into the parent's list
+//
+// - `ctr_resource_span_create(ctx)` (`ctr_resource.c:94-123`): returns NULL
+//   when `ctx` is NULL (`:98-100`) or an allocation fails (`:102-106`,
+//   `:111-115`, the half-built node freed); otherwise `calloc`s the node,
+//   stores the back-pointer `resource_span->ctx = ctx` (`:108`), creates its
+//   empty resource and links `&resource_span->_head` into
+//   `&ctx->resource_spans` (`:120`). `ctr_destroy(ctx)` releases it through
+//   that list (`ctraces.c`, `context_lifetime.qv`). The caller owes nothing:
+//   `resource_return_borrowed_from(ctx, nullable)` (C04.3.4 rule 4, a child
+//   created into and owned by its parent; the landed `ctr_link_create` and
+//   `ctr_span_event_add_ts` reading).
+// - `ctr_scope_span_create(resource_span)` (`ctr_scope.c:22-40`): the same
+//   shape one level down: NULL on a NULL parent (`:26-28`) or a failed
+//   `calloc` (`:30-34`); otherwise linked into `&resource_span->scope_spans`
+//   (`:36`), released by `ctr_resource_span_destroy`'s loop
+//   (`ctr_resource.c:177-180`). `resource_return_borrowed_from(resource_span,
+//   nullable)`.
+// - Neither body returns a member read of its parent: each returns a fresh
+//   local linked through `cfl_list_add`, so in its own unit rule 13a's
+//   structural check withdraws the declaration (as for the two landed
+//   siblings). Callers in other units read it.
+//
+// ## Getter and copying setters
+//
+// - `ctr_resource_span_get_resource(resource_span)` (`ctr_resource.c:125-128`):
+//   `return resource_span->resource;`, no NULL guard. A member read of the
+//   parent: `resource_return_borrowed_from(resource_span, nullable)`.
+// - `ctr_resource_span_set_schema_url(resource_span, url)`
+//   (`ctr_resource.c:131-150`): -1 on a NULL argument; copies `url` with
+//   `cfl_sds_create` and replaces (destroying) the span's own previous
+//   `schema_url`. `url` is copied, never stored: every formal
+//   `resource_borrowed`, `int` status `resource_return_none()`.
+// - `ctr_span_set_attribute_string(span, key, value)` (`ctr_span.c:231-234`):
+//   `return ctr_attributes_set_string(span->attr, key, value);`, the landed
+//   copying setter (`context_lifetime.qv`): all borrowed, none.
+//
+// ## The instrumentation scope
+//
+// - `ctr_scope_span_set_instrumentation_scope(scope_span, scope)`
+//   (`ctr_scope.c:89-99`): no NULL guard on `scope_span`. When `scope`
+//   differs from the current one, destroys the current one (if any) and
+//   stores `scope_span->instrumentation_scope = scope`; when it is the same,
+//   the span already holds it. On every path the span holds `scope` after the
+//   call and `ctr_scope_span_destroy` releases it (`ctr_scope.c:49-51`):
+//   `resource_consumed(scope, nullable)` (NULL clears the slot and transfers
+//   nothing). `scope_span` is `resource_borrowed`; result `void`.
+// - `ctr_instrumentation_scope_create(name, version, dropped_attr_count,
+//   attr)` (`ctr_scope.c:101-133`): `calloc`; copies `name` and `version`
+//   with `cfl_sds_create` when non-NULL, freeing the partial object and
+//   returning NULL on a failed copy (`:113-127`); then stores
+//   `ins_scope->attr = attr` (`:130`) and returns the object. `attr` is taken
+//   on the non-NULL result only and stays the caller's on every NULL return:
+//   a transfer conditioned on the pointer result, which no v1 mode states
+//   (C04.13 dispositions need a signed integer status). Declared only under
+//   `requires resource_literal_argument(attr, 0)` (C04.5): at a call passing
+//   a null pointer constant nothing is transferred and `attr` is
+//   `resource_borrowed`; every other call site sees no contract. The result
+//   is a fresh heap object: `resource_return_owned(nullable)`.
+// - Its release, `ctr_instrumentation_scope_destroy(ins_scope)`
+//   (`ctr_scope.c:135-150`): no NULL guard (the first statement reads
+//   `ins_scope->name`); destroys the copied strings and the attributes, then
+//   `free(ins_scope)` on every path: `resource_released(ins_scope, nonnull)`.
+//
+// ## Random IDs
+//
+// `ctr_id_create_random(size)` (`ctr_id.c:23-49`): a zero `size` becomes
+// `CTR_ID_DEFAULT_SIZE`; `calloc`s a scratch buffer, fills it with
+// `ctr_random_get` (`ctr_random.c:45-101`: `getrandom`, or `/dev/urandom`
+// closed on every path), copies it into a fresh ID with the landed
+// `ctr_id_create`, frees the scratch buffer and returns the ID or NULL:
+// `resource_return_owned(nullable)`, released by the landed `ctr_id_destroy`
+// (`resource_mpack_core.qv`). `size` is a scalar: borrowed.
+//
+// ## The OpenTelemetry encoder
+//
+// - `ctr_encode_opentelemetry_create(ctr)` (`ctr_encode_opentelemetry.c:1454-1481`):
+//   NULL on a NULL `ctr`; builds a temporary protobuf request from `ctr`
+//   (`create_export_service_request`, `:1210-1229`), whose string and ID
+//   fields alias `ctr`'s objects and are only cleared, never freed, by the
+//   request's destructors (`:1236-1440`: `destroy_scope`, `destroy_span`,
+//   `destroy_id` set them to NULL; only `strdup`ed keys and the request's
+//   own arrays are freed); packs it into a fresh `cfl_sds_create_size`
+//   buffer, destroys the request on every path and returns the buffer or
+//   NULL. `ctr` is read only: `resource_borrowed`;
+//   `resource_return_owned(nullable)`.
+// - `ctr_encode_opentelemetry_destroy(text)` (`:1483-1486`):
+//   `cfl_sds_destroy(text)`, NULL-tolerant (quirin-provider-cfl
+//   `sds_lifetime.qv`): `resource_released(text, nullable)`.
+//
+// ## ABI (constraint 8)
+//
+// Prototypes `include/ctraces/ctr_resource.h:46-48`, `ctr_scope.h:46-55`,
+// `ctr_span.h:132`, `ctr_id.h:34`, `ctr_encode_opentelemetry.h:25-26` agree
+// with the definitions. Every `struct ctrace_* *`, `char *` and `cfl_sds_t`
+// is `ptr<mut, u8>`; `int` `i32`; `uint32_t` `u32`; `size_t` `usize`;
+// `void` `unit`. None is variadic.
+//
+// ## NOT CLAIMED
+//
+//   * Nothing about `ctr_resource_span_destroy`, `ctr_resource_create` or
+//     `ctr_span_create`, which are not declared here.
+//   * `ctr_instrumentation_scope_create` with a non-literal `attr` (three of
+//     its four Fluent Bit call sites): uncontracted there.
+//   * The contents of the encoded buffer, the randomness of an ID, or what
+//     happens to an existing attribute key.
+//   * That the borrowed builder results stay valid across a later mutation
+//     of their parent (rule 12y ends them).
+//   * Thread safety or ordering.
+
+// --- builders linking a child into the parent's list ------------------------
+extern fn ctr_resource_span_create(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn ctr_scope_span_create(resource_span: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource_span);
+    ensures normal resource_return_borrowed_from(resource_span, nullable);
+};
+
+// --- getter and copying setters --------------------------------------------
+extern fn ctr_resource_span_get_resource(resource_span: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource_span);
+    ensures normal resource_return_borrowed_from(resource_span, nullable);
+};
+
+extern fn ctr_resource_span_set_schema_url(resource_span: ptr<mut, u8>, url: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource_span);
+    ensures normal resource_borrowed(url);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_attribute_string(span: ptr<mut, u8>, key: ptr<mut, u8>, value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+// --- the instrumentation scope ----------------------------------------------
+extern fn ctr_scope_span_set_instrumentation_scope(scope_span: ptr<mut, u8>, scope: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scope_span);
+    ensures normal resource_consumed(scope, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_instrumentation_scope_create(name: ptr<mut, u8>,
+                                           version: ptr<mut, u8>,
+                                           dropped_attr_count: u32,
+                                           attr: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(attr, 0);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(version);
+    ensures normal resource_borrowed(dropped_attr_count);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ctr_instrumentation_scope_destroy(ins_scope: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ins_scope, nonnull);
+    ensures normal resource_return_none();
+};
+
+// --- random IDs -------------------------------------------------------------
+extern fn ctr_id_create_random(size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// --- the OpenTelemetry encoder ----------------------------------------------
+extern fn ctr_encode_opentelemetry_create(ctr: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ctr_encode_opentelemetry_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};
