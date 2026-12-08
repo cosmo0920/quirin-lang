@@ -267,6 +267,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/parser_lua_sp_blob.qv"),
     ),
     (
+        "fluent_bit/pipe_event_channel.qv",
+        include_str!("../contracts/fluent_bit/pipe_event_channel.qv"),
+    ),
+    (
         "fluent_bit/plugin_ctx_slist_upstream.qv",
         include_str!("../contracts/fluent_bit/plugin_ctx_slist_upstream.qv"),
     ),

@@ -964,7 +964,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-51-sched-proxy-hs](missing-contracts-51-sched-proxy-hs/README.md) | MISSING-CONTRACTS-51-SCHED-PROXY-HS |
 
-| [missing-contracts-56-cfl-variant-kvlist-sds](missing-contracts-56-cfl-variant-kvlist-sds/README.md) | MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS |
+| [missing-contracts-54-pipe-event-channel](missing-contracts-54-pipe-event-channel/README.md) | MISSING-CONTRACTS-54-PIPE-EVENT-CHANNEL |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
