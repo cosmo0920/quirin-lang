@@ -434,6 +434,102 @@
       "premises": {},
       "sha256": "714083f4ad07fd6445ab25ea9d3e4ff3873a9b0b78c6511de81dc51df0570173"
     },
+    "fluent_bit/compress_parser_strptime.qv": {
+      "clause_count": 39,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 7,
+          "name": "flb_gzip_compress",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_zstd_compress",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_decompression_context_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_decompress",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_decompression_context_get_append_buffer",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_parser_decoder_do",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_strptime",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": true,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "ebf78cea8222e948069fa7bf2912802ff5002eb6d8f48fe0ebb01d07ee206f50"
+    },
     "fluent_bit/config_format/cf_ra_cond_ext.qv": {
       "clause_count": 13,
       "declaration_count": 3,
@@ -7098,6 +7194,7 @@
     "fluent_bit/aws/aws_generator_locks_compress.qv",
     "fluent_bit/cf_env_kv_parser.qv",
     "fluent_bit/cf_ra_cond_ext.qv",
+    "fluent_bit/compress_parser_strptime.qv",
     "fluent_bit/config_format/cf_ra_cond_ext.qv",
     "fluent_bit/crypto_hmac_utils.qv",
     "fluent_bit/downstream_tls_session.qv",

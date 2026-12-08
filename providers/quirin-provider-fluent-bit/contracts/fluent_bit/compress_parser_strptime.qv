@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit gzip/zstd compressors, the streaming decompression context,
+// the parser decoder pass and `flb_strptime` (all defined directly under
+// `src/`) — resource-projection vocabulary version 1 (`resource_view`).
+// Queue row #52, card R132-52.
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e. Every
+// function has external linkage: a plain definition in `src/` and a
+// prototype in `include/fluent-bit/` (`flb_gzip.h:31`, `flb_zstd.h:29`,
+// `flb_compression.h:65`, `:74`, `:81`, `flb_parser_decoder.h:64`,
+// `flb_strptime.h:25`). ABI: struct pointers, `void *`, `uint8_t *`,
+// `char *` and `size_t *` are `ptr<mut, u8>`, `const char *` is
+// `ptr<const, u8>`, `void **` and `char **` are `ptr<mut, ptr<mut, u8>>`,
+// `size_t` is `usize`, `int` is `i32`.
+//
+// - `flb_gzip_compress` (`src/flb_gzip.c:160-255`): `flb_malloc` of
+//   `out_buf` (`:178`); returns -1 on allocation failure (`:183`), on a
+//   deflate error (`:226`) and on a failed `deflateEnd` (`:231-232`), never
+//   writing `*out_data`; on success `*out_data = out_buf` (`:252`) and
+//   `return 0` (`:254`). `*out_len` is written only on the success path
+//   (`:234`, `:251`).
+// - `flb_zstd_compress` (`src/flb_zstd.c:37-61`): `flb_malloc` (`:44`);
+//   -1 on allocation failure (`:47`) or after `flb_free` on a compression
+//   error (`:53-54`); on success `*out_data = buf` (`:57`), `return 0`
+//   (`:60`).
+//   For both: a `0` return writes a fresh, non-NULL `flb_malloc` block
+//   through `out_data`, released by `flb_free` (`resource_memory.qv`);
+//   every other return is -1 and leaves `*out_data` unwritten. `in_data` is
+//   only read and not retained. These are the bodies R131-50 read as the
+//   targets of `flb_aws_compression_compress`.
+// - `flb_decompression_context_create` (`src/flb_compression.c:165-237`):
+//   `flb_calloc` of the context (`:175`, NULL returned at `:182`), then of
+//   its input buffer (`:186`) and its inner context (`:199`, `:202`,
+//   `:205`); an unknown `algorithm` or any failed allocation calls
+//   `flb_decompression_context_destroy(context)` and returns NULL (`:193`,
+//   `:210`, `:220`). Otherwise the fresh, unstored context is returned
+//   (`:236`): an owned nullable result, released by
+//   `flb_decompression_context_destroy` (`teardown_oauth_pipe_net.qv`;
+//   body `:135-163` frees the input buffer, the inner context and the
+//   context).
+// - `flb_decompress` (`src/flb_compression.c:239-304`): reads and advances
+//   the context's own buffers and dispatches on `context->algorithm` to
+//   `flb_gzip_decompressor_dispatch` (`src/flb_gzip.c:986-1035`),
+//   `flb_zstd_decompressor_dispatch` (`src/flb_zstd.c:187-252`) or the
+//   static `decompress_snappy_dispatch` (`:306-338`), a closed callee set,
+//   each read. They decompress into `output_buffer` and write
+//   `*output_length` as data; the snappy arm allocates and frees its
+//   scratch buffer inside the inner context (`:315`, `:332`). Nothing is
+//   allocated for the caller, and neither `context` nor `output_buffer` is
+//   released.
+// - `flb_decompression_context_get_append_buffer`
+//   (`src/flb_compression.c:71-81`): NULL for a NULL `context` (`:80`);
+//   otherwise compacts the input buffer in place
+//   (`flb_decompression_context_adjust_buffer`, `:52-69`, a `memmove`
+//   inside `context->input_buffer`) and returns
+//   `&context->read_buffer[context->input_buffer_length]` (`:77`): a
+//   pointer into the input buffer the context owns, reached from `context`
+//   by member reads, owning nothing, and moved by a later
+//   `flb_decompression_context_resize_buffer` (`:105-132`, `flb_realloc`)
+//   or the destroy: `resource_return_borrowed_from(context, nullable)`
+//   (C04.3.4), so any later call naming the context ends the borrow.
+// - `flb_parser_decoder_do` (`src/flb_parser_decoder.c:215-549`): returns
+//   -1 without writing `*out_buf` when the input is not a map (`:254-256`)
+//   or no key matches a decoder (`:291-293`); otherwise packs a new map into
+//   a local `msgpack_sbuffer` (`:297`), frees its own scratch SDS strings
+//   (`:523-531`), writes `*out_buf = mp_sbuf.data` (`:534`) and returns 0
+//   (`:548`). With extra keys, `merge_record_and_extra_keys` (`:149-208`)
+//   either fails before writing (`:171-174`) or writes a fresh merged
+//   sbuffer through `out_buf` (`:205`), after which the first sbuffer is
+//   destroyed (`:543`) and 0 is returned (`:544`). So a `0` return writes
+//   an owned msgpack sbuffer block (allocated by `msgpack_sbuffer_write`'s
+//   `realloc`; NULL if every pack failed to allocate, hence `nullable`)
+//   through `out_buf`, released by `flb_free` (`resource_memory.qv`; the
+//   five parser back-ends hand it to `flb_parser_do`'s caller through its
+//   own `out_buf`, e.g. `src/flb_parser_json.c:117`, or free it,
+//   `:235`); -1 leaves it unwritten. `decoders` is borrowed: its decoders' scratch
+//   `dec->buffer` may be grown in place (`:377-384`), which neither releases
+//   nor transfers `decoders`. `in_buf` is only read.
+// - `flb_strptime` (`src/flb_strptime.c:247-251`): returns
+//   `_flb_strptime(buf, fmt, tm, 1)` (`:254-816`), which starts at
+//   `bp = buf` (`:271`), only advances `bp`, and returns NULL on a mismatch
+//   or `bp` (`:815`): a pointer inside `buf`'s object or NULL, owning
+//   nothing: `resource_return_interior(buf, nullable)` (the `strchr`
+//   precedent, `libc/string.qv`). Nothing is allocated; `tm` is written as
+//   data, and `fmt` is only read.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - That the compressors release their internal scratch state on every
+//   failure arm: `flb_gzip_compress` returns at `src/flb_gzip.c:226`
+//   without freeing `out_buf` (already recorded by R131-50). It does not
+//   reach the caller's custody (the caller receives nothing on -1).
+// - That `flb_decompress` leaves no stale copy of `output_buffer`: the gzip
+//   body step stores it in `inner_context->miniz_stream.next_out`
+//   (`src/flb_gzip.c:913`) and does not clear it on return. Every later use
+//   of the stream first reassigns it (`:913`), and `mz_inflateEnd` (`:921`,
+//   `:946`, `:1062`) frees only the stream state, so the stale pointer is
+//   never dereferenced; the declaration states custody only.
+// - The decompressed or compressed bytes, `*out_len`, `*out_size`,
+//   `*output_length`, the context's state machine, limits and error codes.
+// - That the append buffer has room: its capacity is
+//   `flb_decompression_context_get_available_space` (undeclared here).
+// - `flb_strptime`'s writes of a static or libc-owned zone name into
+//   `tm`'s zone member (`:522`, `:603`, `:622`, `:627`, `:652`, `:685`,
+//   `:695`, `:700`, `:744`), its file-static parse state (`:261`, not
+//   reentrant), and its `tzset` call (`:616`); none moves custody.
+// - The counted-user / log-callback reach of the `flb_error` /
+//   `flb_debug` calls on failure arms (W46-FLUENT-ACCOUNTING-LOG-CALLBACK-EFFECT).
+// - `errno`, and nullability of any argument.
+
+extern fn flb_gzip_compress(in_data: ptr<mut, u8>,
+                            in_len: usize,
+                            out_data: ptr<mut, ptr<mut, u8>>,
+                            out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_zstd_compress(in_data: ptr<mut, u8>,
+                            in_len: usize,
+                            out_data: ptr<mut, ptr<mut, u8>>,
+                            out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_decompression_context_create(algorithm: i32,
+                                           input_buffer_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(algorithm);
+    ensures normal resource_borrowed(input_buffer_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_decompress(context: ptr<mut, u8>,
+                         output_buffer: ptr<mut, u8>,
+                         output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_decompression_context_get_append_buffer(context: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_borrowed_from(context, nullable);
+};
+
+extern fn flb_parser_decoder_do(decoders: ptr<mut, u8>,
+                                in_buf: ptr<const, u8>,
+                                in_size: usize,
+                                out_buf: ptr<mut, ptr<mut, u8>>,
+                                out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(decoders);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_strptime(buf: ptr<const, u8>,
+                       fmt: ptr<const, u8>,
+                       tm: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_interior(buf, nullable);
+};

@@ -143,6 +143,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/aws_generator_locks_compress.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/pipe_event_channel.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/compress_parser_strptime.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_residency.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/chunk_sizes.qv",
     "providers/qcore-provider-chunkio/contracts/chunkio/resource_open_close.qv",

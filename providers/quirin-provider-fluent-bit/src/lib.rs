@@ -59,6 +59,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_ra_cond_ext.qv"),
     ),
     (
+        "fluent_bit/compress_parser_strptime.qv",
+        include_str!("../contracts/fluent_bit/compress_parser_strptime.qv"),
+    ),
+    (
         "fluent_bit/config_format/cf_ra_cond_ext.qv",
         include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
     ),
