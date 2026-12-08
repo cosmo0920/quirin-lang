@@ -206,4 +206,31 @@ theorem rcScopeExit_reclaims_all :
       rw [rcScopeExit, hdrop]
       exact hexit
 
+/-- **Cross-function return handoff:** when a function returns one `Rc<T>`
+handle to its caller and unwinds `k` non-returned handles (`b.strong ≥ k + 1`),
+the returned handle remains valid (`strong ≥ 1`, `allocated = true`) and
+`wellFormed` is preserved across the call boundary. -/
+theorem rcReturnHandoff_preserves_returned (k : Nat) (b : BlockState)
+    (hwf : wellFormed b) (hge : b.strong ≥ k + 1) :
+    ∃ b', rcScopeExit b k = some b' ∧
+      b'.strong ≥ 1 ∧
+      b'.allocated = true ∧
+      wellFormed b' := by
+  have hgt : b.strong > k := by omega
+  obtain ⟨b', hexit, hstrong, halloc, hwf'⟩ := rcScopeExit_preserves_outer k b hwf hgt
+  refine ⟨b', hexit, ?_, halloc, hwf'⟩
+  omega
+
+/-- Strict branch custody join: an outer owned binding's liveness across
+`if`/`else` joins only when both branches agree; any disagreement refuses
+(`none`, fail-closed). -/
+def branchJoin (thenLive elseLive : Bool) : Option Bool :=
+  if thenLive == elseLive then some thenLive else none
+
+/-- **Branch custody join soundness:** `branchJoin` succeeds with `some l` iff
+both branches agree on liveness `l`, and refuses (`none`) on any mismatch. -/
+theorem branchJoin_iff (thenLive elseLive l : Bool) :
+    branchJoin thenLive elseLive = some l ↔ (thenLive = l ∧ elseLive = l) := by
+  cases thenLive <;> cases elseLive <;> cases l <;> simp [branchJoin]
+
 end QCore.RcCustody

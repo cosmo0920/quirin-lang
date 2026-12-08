@@ -8,6 +8,7 @@ and C11 lowering. Activated by `#import std.rc;`.
 |---|---|
 | [`shared_counter.qr`](shared_counter.qr) | Local bidirectional inference (`rc_new(42)` inferred as `Rc<i32>`, `let wide: Rc<u64> = rc_new(100)` checked against its annotation), explicit `rc_clone`, automatic LIFO release when leaving a nested `{ ... }` block, and automatic release on `return;` without returning the `Rc` values |
 | [`shared_packet.qr`](shared_packet.qr) | `Rc<Packet>` wrapping a nominal record with an owned `bytes(16)` leaf, nested `Rc<Wrapper>` holding a cloned `Rc<Packet>` in a nested block scope, shared read-only field reads (`rw.seq`, `r1.tag`), and cascading depth-first destruction (`qcore_bytes_drop`) when the last strong count reaches zero on scope exit |
+| [`calls_and_branches.qr`](calls_and_branches.qr) | Cross-function `Rc<T>` return handoff (returning `Rc<i32>` while unwinding non-returned locals), by-move helper calls, and `if`/`else` branching with automatic branch-local release and strict outer custody join |
 
 ## The form
 
@@ -65,6 +66,16 @@ read from `original` after the block exited, and the `u64` read from `wide`:
 ```text
 99
 7
+```
+
+`calls_and_branches.qr` prints `77` from `print_if_positive(a_clone)`, `77`
+from the surviving `a` in `main`, and `0` from the `else` branch on `-5`:
+
+<!-- transcript: calls_and_branches stdout -->
+```text
+77
+77
+0
 ```
 
 ## A refused program

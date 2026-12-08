@@ -396,3 +396,141 @@ fn rc_types_are_strictly_not_send() {
     assert!(!RcType::Rc(Box::new(RcType::Scalar(ScalarType::I32))).is_send(&records));
     assert!(!RcType::Record("Shared".to_owned()).is_send(&records));
 }
+
+#[test]
+fn rc_cross_function_return_handoff_and_branch_join_run_natively() {
+    let source = r#"
+#import std.rc;
+#import std.io;
+#import std.fmt;
+
+fn make_rc(x: i32) -> Rc<i32> effects { alloc } {
+    let h = rc_new(x);
+    let extra = rc_clone(h);
+    let _v = rc_get(extra);
+    return h;
+}
+
+fn consume_rc(r: Rc<i32>) -> unit effects { alloc, io } {
+    let v = rc_get(r);
+    if (v == 42) {
+        let c = rc_clone(r);
+        let cv = rc_get(c);
+        print dec cv;
+        drop r;
+        return;
+    } else {
+        let zero = 0;
+        print dec zero;
+    }
+    return;
+}
+
+fn main() -> unit effects { alloc, io } {
+    let a = make_rc(42);
+    let b = rc_clone(a);
+    consume_rc(b);
+    let av = rc_get(a);
+    print dec av;
+    let c = make_rc(5);
+    consume_rc(c);
+    return;
+}
+"#;
+    let compiled = compile_ok(source);
+    let c_src = compiled.c_source.as_deref().expect("C11 source emitted");
+    assert!(c_src.contains("qcore_fn_make_rc"));
+    assert!(c_src.contains("qcore_fn_consume_rc"));
+    if let Some(stdout) = compile_and_run_c11("calls_and_branches", c_src) {
+        assert_eq!(stdout, "42\n42\n0\n");
+    }
+}
+
+#[test]
+fn rc_branch_custody_mismatch_and_call_move_violations_refuse() {
+    // One branch drops outer `r` and falls through while the other keeps `r` live -> Q054.
+    let branch_mismatch = r#"
+#import std.rc;
+fn main() -> unit effects { alloc } {
+    let r = rc_new(1);
+    let flag = true;
+    if (flag) {
+        drop r;
+    } else {
+        let v = rc_get(r);
+    }
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(branch_mismatch), vec!["Q054"]);
+
+    // One-armed `if` dropping outer `r` without returning -> Q054.
+    let one_arm_drop = r#"
+#import std.rc;
+fn main() -> unit effects { alloc } {
+    let r = rc_new(1);
+    let flag = true;
+    if (flag) {
+        drop r;
+    }
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(one_arm_drop), vec!["Q054"]);
+
+    // Use after move into helper function -> Q054.
+    let use_after_call_move = r#"
+#import std.rc;
+fn take(r: Rc<i32>) -> unit effects { alloc } {
+    return;
+}
+fn main() -> unit effects { alloc } {
+    let r = rc_new(1);
+    take(r);
+    let v = rc_get(r);
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(use_after_call_move), vec!["Q054"]);
+
+    // Discarding non-unit Rc return value as statement -> Q054.
+    let discard_rc_return = r#"
+#import std.rc;
+fn make() -> Rc<i32> effects { alloc } {
+    let r = rc_new(1);
+    return r;
+}
+fn main() -> unit effects { alloc } {
+    make();
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(discard_rc_return), vec!["Q054"]);
+
+    // Non-unit function missing return -> Q051.
+    let missing_return = r#"
+#import std.rc;
+fn make() -> Rc<i32> effects { alloc } {
+    let r = rc_new(1);
+}
+fn main() -> unit effects { alloc } {
+    let a = make();
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(missing_return), vec!["Q051"]);
+
+    // Calling effectful helper without declaring its effect -> Q057.
+    let missing_callee_effect = r#"
+#import std.rc;
+fn make() -> Rc<i32> effects { alloc } {
+    let r = rc_new(1);
+    return r;
+}
+fn main() -> unit {
+    let a = make();
+    return;
+}
+"#;
+    assert_eq!(compile_err_codes(missing_callee_effect), vec!["Q057"]);
+}

@@ -1268,6 +1268,7 @@ const PIXEL_WRITES: &str = include_str!("../../examples/records/pixel_writes.qr"
 const OWNED_FIELD: &str = include_str!("../../examples/records/owned_field.qr");
 const SHARED_COUNTER: &str = include_str!("../../examples/rc/shared_counter.qr");
 const SHARED_PACKET: &str = include_str!("../../examples/rc/shared_packet.qr");
+const CALLS_AND_BRANCHES: &str = include_str!("../../examples/rc/calls_and_branches.qr");
 // Card `LOOPS-ON-COMPOSED-ROUTES` (wave 39): a `for` beside a lend and a `for`
 // in a composed string/buffer module. Their sanitized native runs are
 // `loops_on_composed_routes.rs`'s; this suite holds their pages to the model.
@@ -1516,6 +1517,11 @@ fn the_newer_families_take_the_routes_their_pages_say_they_take() {
             SourceExecutionProfile::StandardRcV1,
         ),
         (
+            "rc/calls_and_branches.qr",
+            CALLS_AND_BRANCHES,
+            SourceExecutionProfile::StandardRcV1,
+        ),
+        (
             "cycle12.qr",
             CYCLE12,
             SourceExecutionProfile::SequentialCleanupV1,
@@ -1558,6 +1564,7 @@ fn the_check_only_example_is_the_only_one_that_emits_no_c() {
         ("records/owned_field.qr", OWNED_FIELD),
         ("rc/shared_counter.qr", SHARED_COUNTER),
         ("rc/shared_packet.qr", SHARED_PACKET),
+        ("rc/calls_and_branches.qr", CALLS_AND_BRANCHES),
         ("cycle12.qr", CYCLE12),
     ] {
         assert!(
@@ -2068,6 +2075,12 @@ fn the_rc_examples_run_clean_and_match_their_published_transcripts() {
             "rc/shared_packet.qr",
             SHARED_PACKET,
             "transcript: shared_packet stdout",
+        ),
+        (
+            "rc-calls-and-branches",
+            "rc/calls_and_branches.qr",
+            CALLS_AND_BRANCHES,
+            "transcript: calls_and_branches stdout",
         ),
     ] {
         let module = plain(name, source);

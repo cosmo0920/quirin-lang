@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Cross-function `Rc<T>` custody handoff and `if`/`else` branch custody join
+// (`source.rc.v1`):
+//
+// - `make_shared` allocates `Rc<i32>`, creates a local clone, and returns the
+//   original handle: the return value is moved out to the caller while the
+//   non-returned local clone is automatically unwound on return.
+// - `print_if_positive` receives `Rc<i32>` by move, branches on `v > 0` with a
+//   branch-local clone automatically dropped at `}`, and automatically drops
+//   its moved-in parameter `r` on function exit.
+//
+// Run:
+//   cargo run -p qcorec -- check examples/rc/calls_and_branches.qr
+//   cargo run -p qcorec -- emit  examples/rc/calls_and_branches.qr
+
+#import std.rc;
+#import std.fmt;
+#import std.io;
+
+fn make_shared(initial: i32) -> Rc<i32> effects { alloc } {
+    let handle = rc_new(initial);
+    let temp = rc_clone(handle);
+    let _check = rc_get(temp);
+    return handle;
+}
+
+fn print_if_positive(r: Rc<i32>) -> unit effects { alloc, io } {
+    let v = rc_get(r);
+    if (v > 0) {
+        let local_clone = rc_clone(r);
+        let out = rc_get(local_clone);
+        print dec out;
+    } else {
+        let zero = 0;
+        print dec zero;
+    }
+    return;
+}
+
+fn main() -> unit effects { alloc, io } {
+    let a = make_shared(77);
+    let a_clone = rc_clone(a);
+    print_if_positive(a_clone);
+
+    // `a` is still live because `a_clone` was moved into `print_if_positive`.
+    let remaining = rc_get(a);
+    print dec remaining;
+
+    let neg = make_shared(-5);
+    print_if_positive(neg);
+    return;
+}

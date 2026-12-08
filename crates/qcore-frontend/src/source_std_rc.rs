@@ -48,8 +48,9 @@ use qcore_core::module_imports::ModuleImports;
 use qcore_core::scalar_types::ScalarType;
 use qcore_core::std_io::{Level, Rendering};
 use qcore_core::std_rc::{
-    RcCertificate, RcEffect, RcExpr, RcOutput, RcProgram, RcRecordDef, RcRecordField, RcRefusal,
-    RcRefusalKind, RcStmt, RcType, check_rc_program,
+    RcCertificate, RcCmpOp, RcEffect, RcExpr, RcFunction, RcOutput, RcParam, RcProgram,
+    RcRecordDef, RcRecordField, RcRefusal, RcRefusalKind, RcReturnType, RcStmt, RcType,
+    check_rc_program,
 };
 
 /// Lowered and certified `source.rc.v1` module.
@@ -103,7 +104,7 @@ pub fn lower_source_rc(
     imports: ModuleImports,
 ) -> Result<LoweredRcModule, Vec<SourceDiagnostic>> {
     let mut records = Vec::new();
-    let mut entry_decl = None;
+    let mut fn_decls = Vec::new();
 
     for decl in &program.declarations {
         match decl.value.kind {
@@ -111,14 +112,7 @@ pub fn lower_source_rc(
                 records.push(parse_record_decl(program, decl.span)?);
             }
             DeclarationKind::Function => {
-                if entry_decl.is_some() {
-                    return Err(vec![diag(
-                        "Q051",
-                        decl.span,
-                        "`source.rc.v1` admits a single entry function",
-                    )]);
-                }
-                entry_decl = Some(decl);
+                fn_decls.push(decl);
             }
             _ => {
                 return Err(vec![diag(
@@ -130,38 +124,73 @@ pub fn lower_source_rc(
         }
     }
 
-    let entry = entry_decl.ok_or_else(|| {
-        vec![diag(
+    if fn_decls.is_empty() {
+        return Err(vec![diag(
             "Q051",
             Span { start: 0, end: 0 },
             "`source.rc.v1` requires an entry function",
-        )]
-    })?;
-
-    if !entry.value.parameters.is_empty() {
-        return Err(vec![diag(
-            "Q051",
-            entry.span,
-            "`source.rc.v1` entry function must take no parameters",
         )]);
     }
 
-    let body = entry.value.body.as_ref().ok_or_else(|| {
-        vec![diag(
-            "Q051",
-            entry.span,
-            "`source.rc.v1` entry function requires a body",
-        )]
-    })?;
+    let entry_decl = if fn_decls.len() == 1 {
+        fn_decls[0]
+    } else {
+        fn_decls
+            .iter()
+            .copied()
+            .find(|d| d.value.name == "main")
+            .ok_or_else(|| {
+                vec![diag(
+                    "Q051",
+                    fn_decls[0].span,
+                    "`source.rc.v1` module with multiple functions requires a `main` entry function",
+                )]
+            })?
+    };
 
-    let declared_effects = parse_declared_effects(program, entry.span, body.span)?;
-    let statements = parse_block_statements(program, body)?;
+    let mut functions = Vec::with_capacity(fn_decls.len());
+    for decl in &fn_decls {
+        let body = decl.value.body.as_ref().ok_or_else(|| {
+            vec![diag(
+                "Q051",
+                decl.span,
+                "`source.rc.v1` function requires a body",
+            )]
+        })?;
+        let (params, return_type, declared_effects) =
+            parse_fn_header(program, decl.span, body.span)?;
+        if decl.value.name == entry_decl.value.name {
+            if !params.is_empty() {
+                return Err(vec![diag(
+                    "Q051",
+                    decl.span,
+                    "`source.rc.v1` entry function must take no parameters",
+                )]);
+            }
+            if return_type != RcReturnType::Unit {
+                return Err(vec![diag(
+                    "Q051",
+                    decl.span,
+                    "`source.rc.v1` entry function must return `unit`",
+                )]);
+            }
+        }
+        let statements = parse_block_statements(program, body)?;
+        let line = line_of_offset(program.source(), decl.span.start);
+        functions.push(RcFunction {
+            name: decl.value.name.clone(),
+            params,
+            return_type,
+            declared_effects,
+            statements,
+            line,
+        });
+    }
 
     let rc_program = RcProgram {
-        entry: entry.value.name.clone(),
+        entry: entry_decl.value.name.clone(),
         records,
-        declared_effects,
-        statements,
+        functions,
         imports_buffer: imports.buffer(),
         imports_io: imports.io(),
         imports_logger: imports.logger(),
@@ -171,7 +200,7 @@ pub fn lower_source_rc(
     let certificate = check_rc_program(&rc_program).map_err(|refusals| {
         refusals
             .into_iter()
-            .map(|r| refusal_to_diagnostic(program, entry.span, r))
+            .map(|r| refusal_to_diagnostic(program, entry_decl.span, r))
             .collect::<Vec<_>>()
     })?;
 
@@ -248,69 +277,138 @@ fn tokens_in_span(program: &SourceProgram, span: Span) -> Vec<&Token> {
     crate::source_record::window(program.token_stream(), span)
 }
 
-fn parse_declared_effects(
+fn parse_fn_header(
     program: &SourceProgram,
     decl_span: Span,
     body_span: Span,
-) -> Result<BTreeSet<RcEffect>, Vec<SourceDiagnostic>> {
+) -> Result<(Vec<RcParam>, RcReturnType, BTreeSet<RcEffect>), Vec<SourceDiagnostic>> {
     let header_span = Span {
         start: decl_span.start,
         end: body_span.start,
     };
     let tokens = tokens_in_span(program, header_span);
-    let mut effects = BTreeSet::new();
-    let Some(pos) = tokens
+    let open_paren = tokens
         .iter()
-        .position(|t| matches!(&t.kind, TokenKind::Word(w) if w == "effects"))
-    else {
-        return Ok(effects);
-    };
-    let mut i = pos + 1;
-    if !matches!(
-        tokens.get(i).map(|t| &t.kind),
-        Some(TokenKind::Symbol(Symbol::LeftBrace))
-    ) {
-        return Err(vec![diag(
-            "Q051",
-            tokens[pos].span,
-            "expected `{` after `effects`",
-        )]);
-    }
-    i += 1;
+        .position(|t| matches!(t.kind, TokenKind::Symbol(Symbol::LeftParen)))
+        .ok_or_else(|| vec![diag("Q051", decl_span, "expected `(` in function header")])?;
+    let mut i = open_paren + 1;
+    let mut params = Vec::new();
     while i < tokens.len() {
-        match &tokens[i].kind {
-            TokenKind::Symbol(Symbol::RightBrace) => return Ok(effects),
-            TokenKind::Symbol(Symbol::Comma) => i += 1,
-            TokenKind::Word(w) => {
-                let eff = match w.as_str() {
-                    "alloc" => RcEffect::Alloc,
-                    "io" => RcEffect::Io,
-                    "mut" => RcEffect::Mut,
-                    other => {
-                        return Err(vec![diag(
-                            "Q057",
-                            tokens[i].span,
-                            format!("unsupported effect `{other}` in `source.rc.v1`"),
-                        )]);
-                    }
-                };
-                effects.insert(eff);
-                i += 1;
-            }
-            _ => {
-                return Err(vec![diag(
-                    "Q051",
-                    tokens[i].span,
-                    "unexpected token in `effects { ... }`",
-                )]);
-            }
+        if matches!(tokens[i].kind, TokenKind::Symbol(Symbol::RightParen)) {
+            i += 1;
+            break;
+        }
+        let TokenKind::Word(pname) = &tokens[i].kind else {
+            return Err(vec![diag(
+                "Q051",
+                tokens[i].span,
+                "expected parameter name",
+            )]);
+        };
+        i += 1;
+        if !matches!(
+            tokens.get(i).map(|t| &t.kind),
+            Some(TokenKind::Symbol(Symbol::Colon))
+        ) {
+            return Err(vec![diag(
+                "Q051",
+                tokens.get(i).map_or(decl_span, |t| t.span),
+                "expected `:` after parameter name",
+            )]);
+        }
+        i += 1;
+        let (pty, next) = parse_type(&tokens, i, decl_span)?;
+        i = next;
+        params.push(RcParam {
+            name: pname.clone(),
+            ty: pty,
+        });
+        if matches!(
+            tokens.get(i).map(|t| &t.kind),
+            Some(TokenKind::Symbol(Symbol::Comma))
+        ) {
+            i += 1;
         }
     }
-    Err(vec![diag(
-        "Q051",
-        tokens[pos].span,
-        "unterminated `effects { ... }` clause",
-    )])
+
+    // Optional `-> RetType` (defaults to `unit` if omitted).
+    let return_type = if matches!(
+        tokens.get(i).map(|t| &t.kind),
+        Some(TokenKind::Symbol(Symbol::Arrow))
+    ) {
+        i += 1;
+        if matches!(tokens.get(i).map(|t| &t.kind), Some(TokenKind::Word(w)) if w == "unit") {
+            i += 1;
+            RcReturnType::Unit
+        } else {
+            let (ty, next) = parse_type(&tokens, i, decl_span)?;
+            i = next;
+            RcReturnType::Value(ty)
+        }
+    } else {
+        RcReturnType::Unit
+    };
+
+    let mut effects = BTreeSet::new();
+    if let Some(pos) = tokens[i..]
+        .iter()
+        .position(|t| matches!(&t.kind, TokenKind::Word(w) if w == "effects"))
+    {
+        let mut e = i + pos + 1;
+        if !matches!(
+            tokens.get(e).map(|t| &t.kind),
+            Some(TokenKind::Symbol(Symbol::LeftBrace))
+        ) {
+            return Err(vec![diag(
+                "Q051",
+                tokens[i + pos].span,
+                "expected `{` after `effects`",
+            )]);
+        }
+        e += 1;
+        let mut closed = false;
+        while e < tokens.len() {
+            match &tokens[e].kind {
+                TokenKind::Symbol(Symbol::RightBrace) => {
+                    closed = true;
+                    break;
+                }
+                TokenKind::Symbol(Symbol::Comma) => e += 1,
+                TokenKind::Word(w) => {
+                    let eff = match w.as_str() {
+                        "alloc" => RcEffect::Alloc,
+                        "io" => RcEffect::Io,
+                        "mut" => RcEffect::Mut,
+                        other => {
+                            return Err(vec![diag(
+                                "Q057",
+                                tokens[e].span,
+                                format!("unsupported effect `{other}` in `source.rc.v1`"),
+                            )]);
+                        }
+                    };
+                    effects.insert(eff);
+                    e += 1;
+                }
+                _ => {
+                    return Err(vec![diag(
+                        "Q051",
+                        tokens[e].span,
+                        "unexpected token in `effects { ... }`",
+                    )]);
+                }
+            }
+        }
+        if !closed {
+            return Err(vec![diag(
+                "Q051",
+                tokens[i + pos].span,
+                "unterminated `effects { ... }` clause",
+            )]);
+        }
+    }
+
+    Ok((params, return_type, effects))
 }
 
 fn parse_record_decl(
@@ -429,12 +527,18 @@ fn parse_block_statements(
             });
             continue;
         }
+        if let StatementKind::If {
+            conditions,
+            branches,
+        } = &stmt.value
+        {
+            let line = line_of_offset(program.source(), stmt.span.start);
+            out.push(parse_if_chain(program, conditions, branches, line)?);
+            continue;
+        }
         if matches!(
             stmt.value,
-            StatementKind::If { .. }
-                | StatementKind::Match { .. }
-                | StatementKind::While { .. }
-                | StatementKind::For { .. }
+            StatementKind::Match { .. } | StatementKind::While { .. } | StatementKind::For { .. }
         ) {
             return Err(vec![diag(
                 "Q051",
@@ -606,10 +710,21 @@ fn parse_statement(
             })
         }
         "return" => {
-            if tokens.len() != 1 {
-                return Err(vec![diag("Q051", span, "expected `return;`")]);
+            if tokens.len() == 1 {
+                return Ok(RcStmt::Return { value: None, line });
             }
-            Ok(RcStmt::Return { line })
+            let (expr, end) = parse_expr(tokens, 1, span)?;
+            if end != tokens.len() {
+                return Err(vec![diag(
+                    "Q051",
+                    tokens[end].span,
+                    "unexpected trailing tokens in `return` statement",
+                )]);
+            }
+            Ok(RcStmt::Return {
+                value: Some(expr),
+                line,
+            })
         }
         _ => {
             // Check for `NAME.FIELD = expr;` so mutation through `Rc<T>` is
@@ -634,6 +749,27 @@ fn parse_statement(
                     line,
                 });
             }
+            // Unit-returning function call statement: `callee(arg1, ...);`
+            if matches!(
+                tokens.get(1).map(|t| &t.kind),
+                Some(TokenKind::Symbol(Symbol::LeftParen))
+            ) && !is_rc_keyword(head)
+                && head != "bytes"
+            {
+                let (args, end) = parse_call_args(tokens, 2, span)?;
+                if end != tokens.len() {
+                    return Err(vec![diag(
+                        "Q051",
+                        tokens[end].span,
+                        "unexpected trailing tokens after call statement",
+                    )]);
+                }
+                return Ok(RcStmt::Call {
+                    callee: head.clone(),
+                    args,
+                    line,
+                });
+            }
             Err(vec![diag(
                 "Q051",
                 span,
@@ -643,7 +779,119 @@ fn parse_statement(
     }
 }
 
+fn parse_if_chain(
+    program: &SourceProgram,
+    conditions: &[Span],
+    branches: &[SourceBlock],
+    line: usize,
+) -> Result<RcStmt, Vec<SourceDiagnostic>> {
+    if conditions.is_empty() || branches.len() < conditions.len() {
+        return Err(vec![diag(
+            "Q051",
+            Span { start: 0, end: 0 },
+            "malformed `if` statement",
+        )]);
+    }
+    let cond_tokens = tokens_in_span(program, conditions[0]);
+    let (cond, end) = parse_expr(&cond_tokens, 0, conditions[0])?;
+    if end != cond_tokens.len() {
+        return Err(vec![diag(
+            "Q051",
+            cond_tokens[end].span,
+            "unexpected trailing tokens in `if` condition",
+        )]);
+    }
+    let then_branch = parse_block_statements(program, &branches[0])?;
+    let else_branch = if conditions.len() > 1 {
+        let nested_line = line_of_offset(program.source(), conditions[1].start);
+        Some(vec![parse_if_chain(
+            program,
+            &conditions[1..],
+            &branches[1..],
+            nested_line,
+        )?])
+    } else if branches.len() == 2 {
+        Some(parse_block_statements(program, &branches[1])?)
+    } else {
+        None
+    };
+    Ok(RcStmt::If {
+        cond,
+        then_branch,
+        else_branch,
+        line,
+    })
+}
+
+fn parse_call_args(
+    tokens: &[&Token],
+    start: usize,
+    fallback: Span,
+) -> Result<(Vec<RcExpr>, usize), Vec<SourceDiagnostic>> {
+    let mut i = start;
+    let mut args = Vec::new();
+    while i < tokens.len() {
+        if matches!(tokens[i].kind, TokenKind::Symbol(Symbol::RightParen)) {
+            return Ok((args, i + 1));
+        }
+        let (arg, next) = parse_expr(tokens, i, fallback)?;
+        args.push(arg);
+        i = next;
+        if matches!(
+            tokens.get(i).map(|t| &t.kind),
+            Some(TokenKind::Symbol(Symbol::Comma))
+        ) {
+            i += 1;
+        } else if !matches!(
+            tokens.get(i).map(|t| &t.kind),
+            Some(TokenKind::Symbol(Symbol::RightParen))
+        ) {
+            return Err(vec![diag(
+                "Q051",
+                tokens.get(i).map_or(fallback, |t| t.span),
+                "expected `,` or `)` in argument list",
+            )]);
+        }
+    }
+    Err(vec![diag(
+        "Q051",
+        fallback,
+        "unterminated call argument list",
+    )])
+}
+
 fn parse_expr(
+    tokens: &[&Token],
+    start: usize,
+    fallback: Span,
+) -> Result<(RcExpr, usize), Vec<SourceDiagnostic>> {
+    let (lhs, next) = parse_primary_expr(tokens, start, fallback)?;
+    if let Some(op_tok) = tokens.get(next) {
+        let cmp = match &op_tok.kind {
+            TokenKind::Symbol(Symbol::EqualEqual) => Some(RcCmpOp::Eq),
+            TokenKind::Symbol(Symbol::NotEqual) => Some(RcCmpOp::Ne),
+            TokenKind::Symbol(Symbol::Less) => Some(RcCmpOp::Lt),
+            TokenKind::Symbol(Symbol::LessEqual) => Some(RcCmpOp::Le),
+            TokenKind::Symbol(Symbol::Greater) => Some(RcCmpOp::Gt),
+            TokenKind::Symbol(Symbol::GreaterEqual) => Some(RcCmpOp::Ge),
+            _ => None,
+        };
+        if let Some(op) = cmp {
+            let (rhs, after_rhs) = parse_primary_expr(tokens, next + 1, op_tok.span)?;
+            return Ok((
+                RcExpr::Compare {
+                    op,
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                },
+                after_rhs,
+            ));
+        }
+    }
+    Ok((lhs, next))
+}
+
+fn parse_primary_expr(
     tokens: &[&Token],
     start: usize,
     fallback: Span,
@@ -848,6 +1096,20 @@ fn parse_expr(
                         field: field.clone(),
                     },
                     start + 3,
+                ));
+            }
+            // Function call: `callee(arg1, ...)`
+            if matches!(
+                tokens.get(start + 1).map(|t| &t.kind),
+                Some(TokenKind::Symbol(Symbol::LeftParen))
+            ) {
+                let (args, after_args) = parse_call_args(tokens, start + 2, tok.span)?;
+                return Ok((
+                    RcExpr::Call {
+                        callee: word.clone(),
+                        args,
+                    },
+                    after_args,
                 ));
             }
             Ok((RcExpr::Var(word.clone()), start + 1))

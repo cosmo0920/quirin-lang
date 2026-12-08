@@ -264,11 +264,6 @@ const BUFFER: EntryOnlyRoute = EntryOnlyRoute {
     code: "Q051",
     pass: SemanticPass::StandardBuffer,
 };
-const RC: EntryOnlyRoute = EntryOnlyRoute {
-    name: "source.rc.v1",
-    code: "Q051",
-    pass: SemanticPass::StandardBuffer,
-};
 const HTTP: EntryOnlyRoute = EntryOnlyRoute {
     name: "source.http.v1",
     code: "Q090",
@@ -694,16 +689,12 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         name: "source.rc.v1",
         select: |parsed| Selection::of(source_std_rc::has_source_rc(parsed)),
         lower: |input| {
-            entry_only(
-                compile_rc_source(
-                    input.parsed,
-                    input.typed,
-                    input.mode,
-                    input.options,
-                    input.ranges,
-                ),
-                RC,
-                input,
+            compile_rc_source(
+                input.parsed,
+                input.typed,
+                input.mode,
+                input.options,
+                input.ranges,
             )
         },
         source_only: true,

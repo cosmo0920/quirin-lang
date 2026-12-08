@@ -169,7 +169,46 @@ pub struct RcRecordDef {
     pub fields: Vec<RcRecordField>,
 }
 
-/// Literal or variable operand in `source.rc.v1`.
+/// Comparison operators admitted in `source.rc.v1` branch conditions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RcCmpOp {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+impl RcCmpOp {
+    #[must_use]
+    pub fn c_symbol(self) -> &'static str {
+        match self {
+            Self::Eq => "==",
+            Self::Ne => "!=",
+            Self::Lt => "<",
+            Self::Le => "<=",
+            Self::Gt => ">",
+            Self::Ge => ">=",
+        }
+    }
+}
+
+/// Return type of a `source.rc.v1` function.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RcReturnType {
+    Unit,
+    Value(RcType),
+}
+
+/// One typed parameter of a `source.rc.v1` function.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RcParam {
+    pub name: String,
+    pub ty: RcType,
+}
+
+/// Literal, variable, call, or comparison expression in `source.rc.v1`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RcExpr {
     IntLiteral(i128),
@@ -187,6 +226,15 @@ pub enum RcExpr {
     FieldRead {
         target: String,
         field: String,
+    },
+    Call {
+        callee: String,
+        args: Vec<RcExpr>,
+    },
+    Compare {
+        op: RcCmpOp,
+        lhs: Box<RcExpr>,
+        rhs: Box<RcExpr>,
     },
 }
 
@@ -236,12 +284,27 @@ pub enum RcStmt {
         statements: Vec<RcStmt>,
         line: usize,
     },
+    /// Unit-returning helper function call statement `callee(args...);`.
+    Call {
+        callee: String,
+        args: Vec<RcExpr>,
+        line: usize,
+    },
+    /// Conditional branch with strict outer-binding custody join and automatic
+    /// inner-branch LIFO release.
+    If {
+        cond: RcExpr,
+        then_branch: Vec<RcStmt>,
+        else_branch: Option<Vec<RcStmt>>,
+        line: usize,
+    },
     Return {
+        value: Option<RcExpr>,
         line: usize,
     },
 }
 
-/// Declared effects on a `source.rc.v1` entry function.
+/// Declared effects on a `source.rc.v1` function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RcEffect {
     Alloc,
@@ -260,13 +323,23 @@ impl RcEffect {
     }
 }
 
+/// One function in a `source.rc.v1` module.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RcFunction {
+    pub name: String,
+    pub params: Vec<RcParam>,
+    pub return_type: RcReturnType,
+    pub declared_effects: BTreeSet<RcEffect>,
+    pub statements: Vec<RcStmt>,
+    pub line: usize,
+}
+
 /// Whole `source.rc.v1` program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RcProgram {
     pub entry: String,
     pub records: Vec<RcRecordDef>,
-    pub declared_effects: BTreeSet<RcEffect>,
-    pub statements: Vec<RcStmt>,
+    pub functions: Vec<RcFunction>,
     pub imports_buffer: bool,
     pub imports_io: bool,
     pub imports_logger: bool,
@@ -313,7 +386,22 @@ pub enum CheckedRcStmt {
     Block {
         statements: Vec<CheckedRcStmt>,
     },
-    Return,
+    Call {
+        callee: String,
+        args: Vec<CheckedRcExpr>,
+    },
+    If {
+        cond: CheckedRcExpr,
+        then_branch: Vec<CheckedRcStmt>,
+        else_branch: Option<Vec<CheckedRcStmt>>,
+    },
+    /// Return statement carrying the evaluated return expression (if any) and
+    /// the LIFO list of remaining live `Rc` bindings to drop after evaluating
+    /// the return value and before leaving the function.
+    Return {
+        value: Option<(RcType, CheckedRcExpr)>,
+        unwind_drops: Vec<(String, RcType)>,
+    },
 }
 
 /// Concrete resolved expression with every subexpression's concrete [`RcType`].
@@ -357,6 +445,26 @@ pub enum CheckedRcExpr {
         field: String,
         field_ty: RcType,
     },
+    Call {
+        callee: String,
+        args: Vec<CheckedRcExpr>,
+        return_type: RcReturnType,
+    },
+    Compare {
+        op: RcCmpOp,
+        lhs: Box<CheckedRcExpr>,
+        rhs: Box<CheckedRcExpr>,
+    },
+}
+
+/// Certified function ready for C11 emission.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedRcFunction {
+    pub name: String,
+    pub params: Vec<RcParam>,
+    pub return_type: RcReturnType,
+    pub checked_statements: Vec<CheckedRcStmt>,
+    pub derived_effects: BTreeSet<RcEffect>,
 }
 
 /// Certified, monomorphized `source.rc.v1` artifact ready for C11 emission.
@@ -368,9 +476,9 @@ pub struct RcCertificate {
     /// Concrete payload types `T` for which `Rc<T>` is instantiated, ordered
     /// bottom-up (dependencies before enclosing types) for C11 declaration order.
     pub rc_instantiations: Vec<RcType>,
-    pub checked_statements: Vec<CheckedRcStmt>,
+    pub functions: Vec<CheckedRcFunction>,
     pub derived_effects: BTreeSet<RcEffect>,
-    /// Total `rc_new` allocations and `rc_clone` handle mints checked.
+    /// Total `rc_new` allocations, `rc_clone` handle mints, and `Rc` drops checked.
     pub rc_allocations: usize,
     pub rc_clones: usize,
     pub rc_drops: usize,
@@ -383,12 +491,13 @@ struct BindingState {
     dropped: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct ScopeFrame {
     order: Vec<String>,
     bindings: BTreeMap<String, BindingState>,
 }
 
+#[derive(Clone)]
 struct ScopeEnv {
     frames: Vec<ScopeFrame>,
 }
@@ -504,53 +613,157 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
         return Err(refusals);
     }
 
-    let mut env = ScopeEnv::new();
-    let mut checked_statements = Vec::new();
-    let mut derived_effects = BTreeSet::new();
+    // Build function signature table and validate parameter/return types.
+    let mut fn_sigs: BTreeMap<String, RcFnSig> = BTreeMap::new();
     let mut rc_types = BTreeSet::new();
+    for func in &program.functions {
+        if fn_sigs.contains_key(&func.name) {
+            refusals.push(RcRefusal {
+                kind: RcRefusalKind::MalformedShape,
+                line: func.line,
+                message: format!("duplicate function declaration `{}`", func.name),
+            });
+            continue;
+        }
+        let mut seen_params = BTreeSet::new();
+        for param in &func.params {
+            if !seen_params.insert(param.name.clone()) {
+                refusals.push(RcRefusal {
+                    kind: RcRefusalKind::MalformedShape,
+                    line: func.line,
+                    message: format!(
+                        "duplicate parameter `{}` in function `{}`",
+                        param.name, func.name
+                    ),
+                });
+            }
+            validate_type(
+                &param.ty,
+                &records,
+                program.imports_buffer,
+                func.line,
+                &mut refusals,
+            );
+            collect_rc_types(&param.ty, &records, &mut rc_types);
+        }
+        if let RcReturnType::Value(ret_ty) = &func.return_type {
+            validate_type(
+                ret_ty,
+                &records,
+                program.imports_buffer,
+                func.line,
+                &mut refusals,
+            );
+            collect_rc_types(ret_ty, &records, &mut rc_types);
+        }
+        fn_sigs.insert(
+            func.name.clone(),
+            RcFnSig {
+                params: func.params.clone(),
+                return_type: func.return_type.clone(),
+                declared_effects: func.declared_effects.clone(),
+            },
+        );
+    }
+
+    if !fn_sigs.contains_key(&program.entry) {
+        refusals.push(RcRefusal {
+            kind: RcRefusalKind::MalformedShape,
+            line: 1,
+            message: format!("entry function `{}` is not declared", program.entry),
+        });
+    }
+
+    if !refusals.is_empty() {
+        return Err(refusals);
+    }
+
+    let mut checked_functions = Vec::with_capacity(program.functions.len());
+    let mut all_derived_effects = BTreeSet::new();
     let mut rc_allocations = 0usize;
     let mut rc_clones = 0usize;
     let mut rc_drops = 0usize;
 
-    let returned = check_statements(
-        &program.statements,
-        program,
-        &mut env,
-        &records,
-        &mut checked_statements,
-        &mut derived_effects,
-        &mut rc_types,
-        &mut rc_allocations,
-        &mut rc_clones,
-        &mut rc_drops,
-        &mut refusals,
-    );
+    for func in &program.functions {
+        let mut env = ScopeEnv::new();
+        for param in &func.params {
+            env.insert(
+                param.name.clone(),
+                BindingState {
+                    ty: param.ty.clone(),
+                    live: true,
+                    dropped: false,
+                },
+            );
+        }
+        let mut checked_statements = Vec::new();
+        let mut derived_effects = BTreeSet::new();
 
-    if !returned {
-        unwind_current_scope(
+        let returned = check_statements(
+            &func.statements,
+            &func.return_type,
+            program,
+            &fn_sigs,
             &mut env,
             &records,
-            0,
             &mut checked_statements,
             &mut derived_effects,
+            &mut rc_types,
+            &mut rc_allocations,
+            &mut rc_clones,
             &mut rc_drops,
             &mut refusals,
         );
-    }
 
-    // Verify declared effects cover all derived effects.
-    for effect in &derived_effects {
-        if !program.declared_effects.contains(effect) {
-            refusals.push(RcRefusal {
-                kind: RcRefusalKind::EffectError,
-                line: 1,
-                message: format!(
-                    "entry `{}` derives `{}` but does not declare it in `effects {{ ... }}`",
-                    program.entry,
-                    effect.name()
-                ),
-            });
+        if !returned {
+            match &func.return_type {
+                RcReturnType::Unit => {
+                    unwind_current_scope(
+                        &mut env,
+                        &records,
+                        func.line,
+                        &mut checked_statements,
+                        &mut derived_effects,
+                        &mut rc_drops,
+                        &mut refusals,
+                    );
+                }
+                RcReturnType::Value(ret_ty) => {
+                    refusals.push(RcRefusal {
+                        kind: RcRefusalKind::MalformedShape,
+                        line: func.line,
+                        message: format!(
+                            "function `{}` returns `{ret_ty}` but can reach the end without `return`",
+                            func.name
+                        ),
+                    });
+                }
+            }
         }
+
+        // Verify declared effects cover all derived effects for this function.
+        for effect in &derived_effects {
+            if !func.declared_effects.contains(effect) {
+                refusals.push(RcRefusal {
+                    kind: RcRefusalKind::EffectError,
+                    line: func.line,
+                    message: format!(
+                        "function `{}` derives `{}` but does not declare it in `effects {{ ... }}`",
+                        func.name,
+                        effect.name()
+                    ),
+                });
+            }
+            all_derived_effects.insert(*effect);
+        }
+
+        checked_functions.push(CheckedRcFunction {
+            name: func.name.clone(),
+            params: func.params.clone(),
+            return_type: func.return_type.clone(),
+            checked_statements,
+            derived_effects,
+        });
     }
 
     if !refusals.is_empty() {
@@ -571,18 +784,27 @@ pub fn check_rc_program(program: &RcProgram) -> Result<RcCertificate, Vec<RcRefu
         entry: program.entry.clone(),
         records,
         rc_instantiations,
-        checked_statements,
-        derived_effects,
+        functions: checked_functions,
+        derived_effects: all_derived_effects,
         rc_allocations,
         rc_clones,
         rc_drops,
     })
 }
 
+#[derive(Clone, Debug)]
+struct RcFnSig {
+    params: Vec<RcParam>,
+    return_type: RcReturnType,
+    declared_effects: BTreeSet<RcEffect>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn check_statements(
     statements: &[RcStmt],
+    return_type: &RcReturnType,
     program: &RcProgram,
+    fn_sigs: &BTreeMap<String, RcFnSig>,
     env: &mut ScopeEnv,
     records: &BTreeMap<String, RcRecordDef>,
     checked_statements: &mut Vec<CheckedRcStmt>,
@@ -631,6 +853,7 @@ fn check_statements(
                     *line,
                     env,
                     records,
+                    fn_sigs,
                     program.imports_buffer,
                     derived_effects,
                     rc_types,
@@ -791,6 +1014,38 @@ fn check_statements(
                     });
                 }
             },
+            RcStmt::Call { callee, args, line } => {
+                match check_call(
+                    callee,
+                    args,
+                    *line,
+                    env,
+                    records,
+                    fn_sigs,
+                    program.imports_buffer,
+                    derived_effects,
+                    rc_types,
+                    rc_allocations,
+                    rc_clones,
+                ) {
+                    Ok((RcReturnType::Unit, checked_args)) => {
+                        checked_statements.push(CheckedRcStmt::Call {
+                            callee: callee.clone(),
+                            args: checked_args,
+                        });
+                    }
+                    Ok((RcReturnType::Value(ret_ty), _)) => {
+                        refusals.push(RcRefusal {
+                            kind: RcRefusalKind::CustodyError,
+                            line: *line,
+                            message: format!(
+                                "call to `{callee}` returns `{ret_ty}` which cannot be discarded as a statement; bind it with `let`"
+                            ),
+                        });
+                    }
+                    Err(refusal) => refusals.push(refusal),
+                }
+            }
             RcStmt::Block {
                 statements: inner,
                 line,
@@ -799,7 +1054,9 @@ fn check_statements(
                 let mut inner_checked = Vec::new();
                 let inner_returned = check_statements(
                     inner,
+                    return_type,
                     program,
+                    fn_sigs,
                     env,
                     records,
                     &mut inner_checked,
@@ -829,23 +1086,218 @@ fn check_statements(
                     returned = true;
                 }
             }
-            RcStmt::Return { line } => {
-                unwind_all_scopes(
+            RcStmt::If {
+                cond,
+                then_branch,
+                else_branch,
+                line,
+            } => {
+                let checked_cond = match check_expr(
+                    cond,
+                    Some(&RcType::Scalar(ScalarType::Bool)),
+                    *line,
+                    env,
+                    records,
+                    fn_sigs,
+                    program.imports_buffer,
+                    derived_effects,
+                    rc_types,
+                    rc_allocations,
+                    rc_clones,
+                ) {
+                    Ok((_, c)) => c,
+                    Err(refusal) => {
+                        refusals.push(refusal);
+                        continue;
+                    }
+                };
+
+                let mut then_env = env.clone();
+                then_env.push_scope();
+                let mut then_checked = Vec::new();
+                let then_returned = check_statements(
+                    then_branch,
+                    return_type,
+                    program,
+                    fn_sigs,
+                    &mut then_env,
+                    records,
+                    &mut then_checked,
+                    derived_effects,
+                    rc_types,
+                    rc_allocations,
+                    rc_clones,
+                    rc_drops,
+                    refusals,
+                );
+                if !then_returned {
+                    unwind_current_scope(
+                        &mut then_env,
+                        records,
+                        *line,
+                        &mut then_checked,
+                        derived_effects,
+                        rc_drops,
+                        refusals,
+                    );
+                }
+                then_env.pop_scope();
+
+                let mut else_env = env.clone();
+                let (else_checked, else_returned) = if let Some(else_stmts) = else_branch {
+                    else_env.push_scope();
+                    let mut ec = Vec::new();
+                    let er = check_statements(
+                        else_stmts,
+                        return_type,
+                        program,
+                        fn_sigs,
+                        &mut else_env,
+                        records,
+                        &mut ec,
+                        derived_effects,
+                        rc_types,
+                        rc_allocations,
+                        rc_clones,
+                        rc_drops,
+                        refusals,
+                    );
+                    if !er {
+                        unwind_current_scope(
+                            &mut else_env,
+                            records,
+                            *line,
+                            &mut ec,
+                            derived_effects,
+                            rc_drops,
+                            refusals,
+                        );
+                    }
+                    else_env.pop_scope();
+                    (Some(ec), er)
+                } else {
+                    (None, false)
+                };
+
+                checked_statements.push(CheckedRcStmt::If {
+                    cond: checked_cond,
+                    then_branch: then_checked,
+                    else_branch: else_checked,
+                });
+
+                match (then_returned, else_returned) {
+                    (true, true) => {
+                        returned = true;
+                    }
+                    (true, false) => {
+                        *env = else_env;
+                    }
+                    (false, true) => {
+                        *env = then_env;
+                    }
+                    (false, false) => {
+                        join_branch_envs(env, &then_env, &else_env, records, *line, refusals);
+                    }
+                }
+            }
+            RcStmt::Return { value, line } => {
+                let checked_val = match (return_type, value) {
+                    (RcReturnType::Unit, None) => None,
+                    (RcReturnType::Unit, Some(_)) => {
+                        refusals.push(RcRefusal {
+                            kind: RcRefusalKind::TypeOrAccessError,
+                            line: *line,
+                            message: "cannot return a value from a `unit` function".to_owned(),
+                        });
+                        None
+                    }
+                    (RcReturnType::Value(expected_ty), None) => {
+                        refusals.push(RcRefusal {
+                            kind: RcRefusalKind::TypeOrAccessError,
+                            line: *line,
+                            message: format!(
+                                "missing return value; expected expression of type `{expected_ty}`"
+                            ),
+                        });
+                        None
+                    }
+                    (RcReturnType::Value(expected_ty), Some(ret_expr)) => {
+                        match check_move_or_copy_expr(
+                            ret_expr,
+                            Some(expected_ty),
+                            *line,
+                            env,
+                            records,
+                            fn_sigs,
+                            program.imports_buffer,
+                            derived_effects,
+                            rc_types,
+                            rc_allocations,
+                            rc_clones,
+                        ) {
+                            Ok((ty, expr)) => {
+                                collect_rc_types(&ty, records, rc_types);
+                                Some((ty, expr))
+                            }
+                            Err(refusal) => {
+                                refusals.push(refusal);
+                                None
+                            }
+                        }
+                    }
+                };
+                let unwind_drops = collect_unwind_all_scopes(
                     env,
                     records,
                     *line,
-                    checked_statements,
                     derived_effects,
                     rc_drops,
                     refusals,
                 );
-                checked_statements.push(CheckedRcStmt::Return);
+                checked_statements.push(CheckedRcStmt::Return {
+                    value: checked_val,
+                    unwind_drops,
+                });
                 returned = true;
             }
         }
     }
 
     returned
+}
+
+fn join_branch_envs(
+    target: &mut ScopeEnv,
+    then_env: &ScopeEnv,
+    else_env: &ScopeEnv,
+    records: &BTreeMap<String, RcRecordDef>,
+    line: usize,
+    refusals: &mut Vec<RcRefusal>,
+) {
+    for ((frame, then_frame), else_frame) in target
+        .frames
+        .iter_mut()
+        .zip(then_env.frames.iter())
+        .zip(else_env.frames.iter())
+    {
+        for (name, binding) in &mut frame.bindings {
+            let then_b = &then_frame.bindings[name];
+            let else_b = &else_frame.bindings[name];
+            if !binding.ty.is_copy(records) && then_b.live != else_b.live {
+                refusals.push(RcRefusal {
+                    kind: RcRefusalKind::CustodyError,
+                    line,
+                    message: format!(
+                        "BranchCustodyMismatch: owned binding `{name}` of type `{}` is live on one branch and consumed or dropped on the other",
+                        binding.ty
+                    ),
+                });
+            } else {
+                binding.live = then_b.live;
+                binding.dropped = then_b.dropped || else_b.dropped;
+            }
+        }
+    }
 }
 
 fn stmt_line(stmt: &RcStmt) -> usize {
@@ -855,18 +1307,20 @@ fn stmt_line(stmt: &RcStmt) -> usize {
         | RcStmt::Drop { line, .. }
         | RcStmt::Output { line, .. }
         | RcStmt::Block { line, .. }
-        | RcStmt::Return { line } => *line,
+        | RcStmt::Call { line, .. }
+        | RcStmt::If { line, .. }
+        | RcStmt::Return { line, .. } => *line,
     }
 }
 
-/// Deterministically release live `Rc`-allocated bindings in the innermost
-/// scope in reverse declaration order (LIFO), while refusing leaked non-`Rc`
-/// owned bindings (such as raw `bytes`).
-fn unwind_frame(
+/// Deterministically release live `Rc`-allocated bindings in a frame in reverse
+/// declaration order (LIFO), while refusing leaked non-`Rc` owned bindings
+/// (such as raw `bytes`).
+fn collect_unwind_frame(
     frame: &mut ScopeFrame,
     records: &BTreeMap<String, RcRecordDef>,
     line: usize,
-    checked_statements: &mut Vec<CheckedRcStmt>,
+    drops: &mut Vec<(String, RcType)>,
     derived_effects: &mut BTreeSet<RcEffect>,
     rc_drops: &mut usize,
     refusals: &mut Vec<RcRefusal>,
@@ -880,10 +1334,7 @@ fn unwind_frame(
                 binding.dropped = true;
                 derived_effects.insert(RcEffect::Alloc);
                 *rc_drops += 1;
-                checked_statements.push(CheckedRcStmt::Drop {
-                    name: name.clone(),
-                    ty: binding.ty.clone(),
-                });
+                drops.push((name.clone(), binding.ty.clone()));
             } else if !binding.ty.is_copy(records) {
                 refusals.push(RcRefusal {
                     kind: RcRefusalKind::CustodyError,
@@ -907,39 +1358,44 @@ fn unwind_current_scope(
     rc_drops: &mut usize,
     refusals: &mut Vec<RcRefusal>,
 ) {
+    let mut drops = Vec::new();
     if let Some(frame) = env.frames.last_mut() {
-        unwind_frame(
+        collect_unwind_frame(
             frame,
             records,
             line,
-            checked_statements,
+            &mut drops,
             derived_effects,
             rc_drops,
             refusals,
         );
+    }
+    for (name, ty) in drops {
+        checked_statements.push(CheckedRcStmt::Drop { name, ty });
     }
 }
 
-fn unwind_all_scopes(
+fn collect_unwind_all_scopes(
     env: &mut ScopeEnv,
     records: &BTreeMap<String, RcRecordDef>,
     line: usize,
-    checked_statements: &mut Vec<CheckedRcStmt>,
     derived_effects: &mut BTreeSet<RcEffect>,
     rc_drops: &mut usize,
     refusals: &mut Vec<RcRefusal>,
-) {
+) -> Vec<(String, RcType)> {
+    let mut drops = Vec::new();
     for frame in env.frames.iter_mut().rev() {
-        unwind_frame(
+        collect_unwind_frame(
             frame,
             records,
             line,
-            checked_statements,
+            &mut drops,
             derived_effects,
             rc_drops,
             refusals,
         );
     }
+    drops
 }
 
 fn check_render_operand(
@@ -1049,12 +1505,66 @@ fn collect_rc_types(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn check_call(
+    callee: &str,
+    args: &[RcExpr],
+    line: usize,
+    env: &mut ScopeEnv,
+    records: &BTreeMap<String, RcRecordDef>,
+    fn_sigs: &BTreeMap<String, RcFnSig>,
+    imports_buffer: bool,
+    derived_effects: &mut BTreeSet<RcEffect>,
+    rc_types: &mut BTreeSet<RcType>,
+    rc_allocations: &mut usize,
+    rc_clones: &mut usize,
+) -> Result<(RcReturnType, Vec<CheckedRcExpr>), RcRefusal> {
+    let sig = fn_sigs.get(callee).ok_or_else(|| RcRefusal {
+        kind: RcRefusalKind::TypeOrAccessError,
+        line,
+        message: format!("unknown function `{callee}`"),
+    })?;
+    if args.len() != sig.params.len() {
+        return Err(RcRefusal {
+            kind: RcRefusalKind::TypeOrAccessError,
+            line,
+            message: format!(
+                "function `{callee}` expects {} argument(s), found {}",
+                sig.params.len(),
+                args.len()
+            ),
+        });
+    }
+    let mut checked_args = Vec::with_capacity(args.len());
+    for (arg_expr, param) in args.iter().zip(&sig.params) {
+        let (_, checked_arg) = check_move_or_copy_expr(
+            arg_expr,
+            Some(&param.ty),
+            line,
+            env,
+            records,
+            fn_sigs,
+            imports_buffer,
+            derived_effects,
+            rc_types,
+            rc_allocations,
+            rc_clones,
+        )?;
+        checked_args.push(checked_arg);
+    }
+    for eff in &sig.declared_effects {
+        derived_effects.insert(*eff);
+    }
+    Ok((sig.return_type.clone(), checked_args))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn check_expr(
     expr: &RcExpr,
     expected: Option<&RcType>,
     line: usize,
     env: &mut ScopeEnv,
     records: &BTreeMap<String, RcRecordDef>,
+    fn_sigs: &BTreeMap<String, RcFnSig>,
     imports_buffer: bool,
     derived_effects: &mut BTreeSet<RcEffect>,
     rc_types: &mut BTreeSet<RcType>,
@@ -1267,6 +1777,7 @@ fn check_expr(
                     line,
                     env,
                     records,
+                    fn_sigs,
                     imports_buffer,
                     derived_effects,
                     rc_types,
@@ -1301,6 +1812,7 @@ fn check_expr(
                 line,
                 env,
                 records,
+                fn_sigs,
                 imports_buffer,
                 derived_effects,
                 rc_types,
@@ -1507,12 +2019,109 @@ fn check_expr(
                 },
             ))
         }
+        RcExpr::Call { callee, args } => {
+            let (ret_type, checked_args) = check_call(
+                callee,
+                args,
+                line,
+                env,
+                records,
+                fn_sigs,
+                imports_buffer,
+                derived_effects,
+                rc_types,
+                rc_allocations,
+                rc_clones,
+            )?;
+            let ret_ty = match &ret_type {
+                RcReturnType::Value(ty) => ty.clone(),
+                RcReturnType::Unit => {
+                    return Err(RcRefusal {
+                        kind: RcRefusalKind::TypeOrAccessError,
+                        line,
+                        message: format!(
+                            "function `{callee}` returns `unit` and cannot be used as a value"
+                        ),
+                    });
+                }
+            };
+            if let Some(exp) = expected
+                && *exp != ret_ty
+            {
+                return Err(RcRefusal {
+                    kind: RcRefusalKind::TypeOrAccessError,
+                    line,
+                    message: format!("call `{callee}(...)` returns `{ret_ty}`, expected `{exp}`"),
+                });
+            }
+            Ok((
+                ret_ty,
+                CheckedRcExpr::Call {
+                    callee: callee.clone(),
+                    args: checked_args,
+                    return_type: ret_type,
+                },
+            ))
+        }
+        RcExpr::Compare { op, lhs, rhs } => {
+            if let Some(exp) = expected
+                && *exp != RcType::Scalar(ScalarType::Bool)
+            {
+                return Err(RcRefusal {
+                    kind: RcRefusalKind::TypeOrAccessError,
+                    line,
+                    message: format!("comparison produces `bool`, expected `{exp}`"),
+                });
+            }
+            let (lhs_ty, checked_lhs) = check_expr(
+                lhs,
+                None,
+                line,
+                env,
+                records,
+                fn_sigs,
+                imports_buffer,
+                derived_effects,
+                rc_types,
+                rc_allocations,
+                rc_clones,
+            )?;
+            if !matches!(lhs_ty, RcType::Scalar(_)) {
+                return Err(RcRefusal {
+                    kind: RcRefusalKind::TypeOrAccessError,
+                    line,
+                    message: format!("comparison requires scalar operands, found `{lhs_ty}`"),
+                });
+            }
+            let (_, checked_rhs) = check_expr(
+                rhs,
+                Some(&lhs_ty),
+                line,
+                env,
+                records,
+                fn_sigs,
+                imports_buffer,
+                derived_effects,
+                rc_types,
+                rc_allocations,
+                rc_clones,
+            )?;
+            Ok((
+                RcType::Scalar(ScalarType::Bool),
+                CheckedRcExpr::Compare {
+                    op: *op,
+                    lhs: Box::new(checked_lhs),
+                    rhs: Box::new(checked_rhs),
+                },
+            ))
+        }
     }
 }
 
 /// Like [`check_expr`], but a `Var(name)` in a move-consuming position (the
-/// payload of `rc_new(...)` or a field initializer of a record literal) moves
-/// an owned binding instead of refusing with `CopyOfOwned`.
+/// payload of `rc_new(...)`, a record literal field, a function call argument,
+/// or a `return expr;`) moves an owned binding instead of refusing with
+/// `CopyOfOwned`.
 #[allow(clippy::too_many_arguments)]
 fn check_move_or_copy_expr(
     expr: &RcExpr,
@@ -1520,6 +2129,7 @@ fn check_move_or_copy_expr(
     line: usize,
     env: &mut ScopeEnv,
     records: &BTreeMap<String, RcRecordDef>,
+    fn_sigs: &BTreeMap<String, RcFnSig>,
     imports_buffer: bool,
     derived_effects: &mut BTreeSet<RcEffect>,
     rc_types: &mut BTreeSet<RcType>,
@@ -1568,6 +2178,7 @@ fn check_move_or_copy_expr(
         line,
         env,
         records,
+        fn_sigs,
         imports_buffer,
         derived_effects,
         rc_types,

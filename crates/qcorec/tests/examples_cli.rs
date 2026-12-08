@@ -152,6 +152,7 @@ fn every_example_the_pages_say_checks_through_the_driver_does() {
         "unsafe-linkage/unchecked_calls.qr",
         "rc/shared_counter.qr",
         "rc/shared_packet.qr",
+        "rc/calls_and_branches.qr",
     ] {
         let output = check(&[examples().join(example)]);
         assert!(

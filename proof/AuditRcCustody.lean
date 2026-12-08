@@ -9,3 +9,5 @@ import QCore.RcCustody
 #print axioms QCore.RcCustody.rc_is_not_send
 #print axioms QCore.RcCustody.rcScopeExit_preserves_outer
 #print axioms QCore.RcCustody.rcScopeExit_reclaims_all
+#print axioms QCore.RcCustody.rcReturnHandoff_preserves_returned
+#print axioms QCore.RcCustody.branchJoin_iff
