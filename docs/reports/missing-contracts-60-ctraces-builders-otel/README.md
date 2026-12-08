@@ -232,4 +232,34 @@ No other r133 card touches `qcore-provider-ctraces`.
   reviewed at `66910c10` in full (its request builder's error paths) and
   pinned there if no `ctr`-owned field is freed.
 
-GATE_PLACEHOLDER
+## Gate
+
+Every command ran through `private/toolchain/env.sh`, and builds ran under
+`scripts/gate_slot.py`. Logs are in the worktree's `private/r133-60/` and
+`private/gate/`.
+
+**USER DECISION 2026-12-09:** row cards do not run the scoped gate; they run
+the provider and `quirin-audit` checks and the crate's tests, and the full
+gate runs once on the merged r133 tip. The scoped gate below was started on
+`72a3a9a91` and stopped at that decision, by its captured PIDs, while
+`provider-test` was waiting for its slot.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `cargo build --release --locked -p qcore-audit` (build slot) | 0 | |
+| `providers/contracts.py sync` (before the pin) | 1 | asks for the pin, as designed |
+| `quirin-audit pin ... --crate qcore-provider-ctraces --function` ×11 (`1a9b0d532`) | 0 | 56 pinned, 0 flexible; +11, no entry changed |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` (before the `66910c10` pin) | 1 / 1 / 1 | 7 of the 11 not in force at `66910c10`; all 11 in force at the other two |
+| `quirin-audit pin ... --function` ×5 (`66910c10`) | 0 | 56 pinned; five new identities |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` (final) | 1 / 1 / 1 | see the live-revision table; only "not recorded" lines and known or recorded omissions |
+| `providers/contracts.py sync` / `check` (final, on the committed provider tree) | 0 / 0 | ctraces 4 files, 56 declarations, 232 clauses |
+| `cargo test --manifest-path providers/Cargo.toml -p qcore-provider-ctraces --locked --offline` | 0 | 1 passed, 0 failed |
+| `scripts/gate_scope.py --base 035b4637c` (scoped; on `72a3a9a91`) | stopped (143) | finished steps, all exit 0: submodules, fmt, Clippy (5 scoped targets), `rust-suite` 280 units, 3,561 passed, 0 failed, 10 ignored (788 s run), both reevaluation probes, Python 861 tests OK, provider package build, verify-all (5 packages) and verify `qcore.libevent`. Not run: provider workspace tests, provider fmt, provider Clippy |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `apply_amendments.py integration-amendments.json --check` | 0 | would write `docs/development/increments/wave-48-part13.md` |
+| `build_docs_index.py`, `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 / 0 | the index changed (committed); the generators changed nothing |
+
+No `#view_of`, so `quirin-audit views --check` was not required. No Rust
+code or test fixture changed (only `contracts.json`, a data manifest), so
+Windows-target Clippy and the LLP64 scan have no input. There is no Lean
+change.
