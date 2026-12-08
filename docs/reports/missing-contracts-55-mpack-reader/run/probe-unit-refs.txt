@@ -1,0 +1,35 @@
+# census units (r128 FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection)
+== src/flb_input_chunk.c
+== src/flb_input.c
+== src/flb_filter.c
+== src/flb_output.c
+== src/flb_task.c
+== src/flb_engine_dispatch.c
+== plugins/in_tail/tail.c
+== lib/chunkio/src/cio_chunk.c
+# system units (r129 system_refs.sh set)
+== plugins/in_storage_backlog/sb.c
+== src/flb_input_chunk.c
+== src/flb_storage.c
+== src/flb_task.c
+== src/flb_engine.c
+== src/flb_engine_dispatch.c
+== src/flb_scheduler.c
+== src/flb_output.c
+# the three calling units
+== src/flb_mp.c
+  mpack_read_tag: 516 526 531 671 677 683 712 721 840 845 851 935 937 939 993 999 1005 
+  mpack_reader_error: 508 554 705 728 883 946 1043 1374 
+  mpack_discard: 877 880 1035 1040 1373 
+  mpack_done_ext: 548 693 859 867 1023 
+  mpack_reader_init_data: 667 837 933 989 1367 
+  mpack_reader_remaining: 669 839 991 1058 1369 
+  mpack_reader_flag_error: 762 916 958 1081 
+  mpack_skip_bytes: 539 543 547 866 
+== src/flb_time.c
+  mpack_read_tag: 551 562 574 
+  mpack_reader_error: 553 564 576 
+  mpack_discard: 630 
+== src/flb_lua.c
+  mpack_read_tag: 119 
+  mpack_reader_error: 120 158 219 

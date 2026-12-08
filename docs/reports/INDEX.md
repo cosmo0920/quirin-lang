@@ -966,6 +966,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-51-sched-proxy-hs](missing-contracts-51-sched-proxy-hs/README.md) | MISSING-CONTRACTS-51-SCHED-PROXY-HS |
 
+| [missing-contracts-52-compress-parser-regex](missing-contracts-52-compress-parser-regex/README.md) | MISSING-CONTRACTS-52-COMPRESS-PARSER-REGEX |
+
+| [missing-contracts-53-openssl-err-bn-provider](missing-contracts-53-openssl-err-bn-provider/README.md) | MISSING-CONTRACTS-53-OPENSSL-ERR-BN-PROVIDER |
+
+| [missing-contracts-54-pipe-event-channel](missing-contracts-54-pipe-event-channel/README.md) | MISSING-CONTRACTS-54-PIPE-EVENT-CHANNEL |
+
+| [missing-contracts-55-mpack-reader](missing-contracts-55-mpack-reader/README.md) | MISSING-CONTRACTS-55-MPACK-READER |
+
+| [missing-contracts-56-cfl-variant-kvlist-sds](missing-contracts-56-cfl-variant-kvlist-sds/README.md) | MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS |
+
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 
 | [missing-contracts-librdkafka-projections](missing-contracts-librdkafka-projections/README.md) | R130-RDKAFKA: librdkafka projections |
@@ -1232,6 +1242,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r131-instance-constructors](r131-instance-constructors/README.md) | R131-INSTANCE-CONSTRUCTORS: all four plugin-instance constructors through `InstanceRegistry` |
 
 | [r131-integration](r131-integration/README.md) | R131-INTEGRATION: integration decisions for batch r131 |
+
+| [r132-integration](r132-integration/README.md) | R132-INTEGRATION: integration decisions for batch r132 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 

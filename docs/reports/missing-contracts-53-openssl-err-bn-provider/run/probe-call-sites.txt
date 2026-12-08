@@ -1,0 +1,112 @@
+ERR_get_error 40/5
+src/flb_hmac.c:83:        context->last_error = ERR_get_error();
+src/flb_hmac.c:93:        context->last_error = ERR_get_error();
+src/flb_hmac.c:111:        context->last_error = ERR_get_error();
+src/flb_hmac.c:186:        context->last_error = ERR_get_error();
+src/flb_hmac.c:198:        context->last_error = ERR_get_error();
+src/flb_hmac.c:249:        context->last_error = ERR_get_error();
+src/flb_hmac.c:289:        context->last_error = ERR_get_error();
+src/flb_hash.c:63:        context->last_error = ERR_get_error();
+src/flb_hash.c:71:        context->last_error = ERR_get_error();
+src/flb_hash.c:106:        context->last_error = ERR_get_error();
+src/flb_hash.c:135:        context->last_error = ERR_get_error();
+src/flb_crypto.c:296:            context->last_error = ERR_get_error();
+src/flb_crypto.c:307:        context->last_error = ERR_get_error();
+src/flb_crypto.c:388:            context->last_error = ERR_get_error();
+src/flb_crypto.c:416:        context->last_error = ERR_get_error();
+src/flb_crypto.c:584:            context->last_error = ERR_get_error();
+src/flb_crypto.c:593:        context->last_error = ERR_get_error();
+src/flb_crypto.c:622:            context->last_error = ERR_get_error();
+src/flb_crypto.c:629:            context->last_error = ERR_get_error();
+src/flb_crypto.c:637:            context->last_error = ERR_get_error();
+src/flb_crypto.c:650:            context->last_error = ERR_get_error();
+src/flb_crypto.c:664:            context->last_error = ERR_get_error();
+src/tls/openssl.c:510:        ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf) - 1);
+src/tls/openssl.c:518:            ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf) - 1);
+src/tls/openssl.c:540:        ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf) - 1);
+src/tls/openssl.c:871:                    unsigned long err = ERR_get_error();
+src/tls/openssl.c:917:                flb_debug("[tls] cannot parse a certificate, error code: %lu, skipping...", ERR_get_error());
+src/tls/openssl.c:924:                err = ERR_get_error();
+src/tls/openssl.c:1039:            err = ERR_get_error();
+src/tls/openssl.c:1243:            ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf)-1);
+src/tls/openssl.c:1245:                      ca_path, ERR_get_error(), err_buf);
+src/tls/openssl.c:1252:            ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf)-1);
+src/tls/openssl.c:1254:                      ca_file, ERR_get_error(), err_buf);
+src/tls/openssl.c:1266:            ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf)-1);
+src/tls/openssl.c:1268:                      crt_file, ERR_get_error(), err_buf);
+src/tls/openssl.c:1282:            ERR_error_string_n(ERR_get_error(), err_buf, sizeof(err_buf)-1);
+src/tls/openssl.c:1284:                      key_file, ERR_get_error(), err_buf);
+src/tls/openssl.c:1914:    err_code = ERR_get_error();
+src/tls/openssl.c:2229:                err_code = ERR_get_error();
+src/flb_fips.c:45:    while ((err = ERR_get_error()) != 0) {
+BN_free 10/1
+src/flb_crypto.c:47:        BN_free(rsa->n);
+src/flb_crypto.c:50:        BN_free(rsa->e);
+src/flb_crypto.c:53:        BN_free(rsa->d);
+src/flb_crypto.c:217:        BN_free(n_dup);
+src/flb_crypto.c:223:        BN_free(n_dup);
+src/flb_crypto.c:224:        BN_free(e_dup);
+src/flb_crypto.c:251:        BN_free(n_dup);
+src/flb_crypto.c:254:        BN_free(e_dup);
+src/flb_crypto.c:257:        BN_free(n);
+src/flb_crypto.c:260:        BN_free(e);
+OSSL_PROVIDER_try_load 4/1
+src/flb_fips.c:114:            new_fips_provider = OSSL_PROVIDER_try_load(NULL, "fips", 1);
+src/flb_fips.c:122:            new_base_provider = OSSL_PROVIDER_try_load(NULL, "base", 1);
+src/flb_fips.c:165:    new_fips_provider = OSSL_PROVIDER_try_load(NULL, "fips", 1);
+src/flb_fips.c:173:    new_base_provider = OSSL_PROVIDER_try_load(NULL, "base", 1);
+EVP_md5 3/3
+src/flb_hmac.c:136:        algorithm = EVP_md5();
+src/flb_hash.c:32:        algorithm = EVP_md5();
+src/flb_crypto.c:98:        algorithm = EVP_md5();
+BIO_new_mem_buf 3/2
+src/flb_crypto.c:126:    io_provider = BIO_new_mem_buf((void*) key, key_length);
+src/flb_oauth2.c:706:    bio = BIO_new_mem_buf(file_buf, (int) file_size);
+src/flb_oauth2.c:716:        bio = BIO_new_mem_buf(file_buf, (int) file_size);
+RAND_bytes 3/2
+src/flb_utils.c:2168:    ret = RAND_bytes(uuid.__rnd, sizeof(uuid));
+plugins/out_azure_kusto/azure_kusto_conf.c:507:    if (RAND_bytes(entropy, sizeof(entropy)) != 1) {
+plugins/out_azure_kusto/azure_kusto_conf.c:528:    if (RAND_bytes((unsigned char *)&additional_random, sizeof(additional_random)) != 1) {
+EVP_default_properties_is_fips_enabled 3/1
+src/flb_fips.c:55:    if (EVP_default_properties_is_fips_enabled(NULL) != 1) {
+src/flb_fips.c:139:    if (EVP_default_properties_is_fips_enabled(NULL) == 1) {
+src/flb_fips.c:180:    if (EVP_default_properties_is_fips_enabled(NULL) != 1) {
+OPENSSL_thread_stop 3/1
+src/wasm/sdk.c:299:        OPENSSL_thread_stop();
+src/wasm/sdk.c:318:    OPENSSL_thread_stop();
+src/wasm/sdk.c:538:            OPENSSL_thread_stop();
+SSL_state_string_long 3/1
+src/tls/openssl.c:210:                  fd, str, SSL_state_string_long(s));
+src/tls/openssl.c:222:                      fd, str, SSL_state_string_long(s));
+src/tls/openssl.c:234:                          fd, str, SSL_state_string_long(s));
+X509_STORE_add_cert 3/1
+src/tls/openssl.c:869:                ret = X509_STORE_add_cert(ossl_store, ossl_cert);
+src/tls/openssl.c:922:            ret = X509_STORE_add_cert(ossl_store, ossl_cert);
+src/tls/openssl.c:1037:        ret = X509_STORE_add_cert(store, x509);
+OSSL_PROVIDER_unload 2/1
+src/flb_fips.c:217:        OSSL_PROVIDER_unload(new_base_provider);
+src/flb_fips.c:220:        OSSL_PROVIDER_unload(new_fips_provider);
+== already declared on a provider load path (extern fn NAME()
+ERR_get_error 0
+BN_free 0
+OSSL_PROVIDER_try_load 0
+EVP_md5 0
+BIO_new_mem_buf 0
+RAND_bytes 0
+EVP_default_properties_is_fips_enabled 0
+OPENSSL_thread_stop 0
+SSL_state_string_long 0
+X509_STORE_add_cert 0
+OSSL_PROVIDER_unload 0
+== macro definitions in the system OpenSSL 3.5.5 headers
+ERR_get_error 0
+BN_free 0
+OSSL_PROVIDER_try_load 0
+EVP_md5 0
+BIO_new_mem_buf 0
+RAND_bytes 0
+EVP_default_properties_is_fips_enabled 0
+OPENSSL_thread_stop 0
+SSL_state_string_long 0
+X509_STORE_add_cert 0
+OSSL_PROVIDER_unload 0

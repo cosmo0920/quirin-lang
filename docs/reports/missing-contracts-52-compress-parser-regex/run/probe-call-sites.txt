@@ -1,0 +1,117 @@
+flb_gzip_compress 26/21
+src/flb_http_common.c:1741:    ret = flb_gzip_compress((void *) input_buffer,
+plugins/out_azure_logs_ingestion/azure_logs_ingestion.c:292:        ret = flb_gzip_compress((void *) json_payload, json_payload_size,
+plugins/out_azure_kusto/azure_kusto.c:510:                ret = flb_gzip_compress((void *) payload, flb_sds_len(payload),
+plugins/out_azure_kusto/azure_kusto.c:687:                ret = flb_gzip_compress((void *) payload, flb_sds_len(payload), &final_payload, &f
+plugins/out_azure_kusto/azure_kusto.c:872:        ret = flb_gzip_compress((void *) payload, flb_sds_len(payload),
+plugins/out_azure_kusto/azure_kusto.c:1542:            ret = flb_gzip_compress((void *) json, json_size,
+plugins/out_http/http.c:197:        ret = flb_gzip_compress((void *) body, body_len,
+plugins/out_vivo_exporter/vivo_http.c:283:        if (flb_gzip_compress((void *) payload, size, &compressed, &compressed_size) != 0) {
+plugins/out_file/file_rotate.c:333:        if (flb_gzip_compress(in_buf, in_len, &out_buf, &out_len) != 0) {
+plugins/out_file/file_rotate.c:355:        if (flb_gzip_compress(in_buf, 0, &out_buf, &out_len) != 0) {
+plugins/out_chronicle/chronicle.c:1707:            ret = flb_gzip_compress((void *) payload_buf, payload_size,
+plugins/out_gelf/gelf.c:227:        ret = flb_gzip_compress(msg, msg_size, &zdata, &zdata_len);
+plugins/out_splunk/splunk.c:963:        ret = flb_gzip_compress((void *) buf_data, buf_size,
+plugins/out_stackdriver/stackdriver.c:3098:        ret = flb_gzip_compress((void *) payload_buf, flb_sds_len(payload_buf),
+plugins/out_td/td_http.c:49:    ret = flb_gzip_compress(data, len, &gz_data, &gz_size);
+plugins/out_forward/forward.c:1501:            ret = flb_gzip_compress((void *) transcoded_buffer,
+plugins/out_forward/forward.c:1507:            ret = flb_gzip_compress((void *) data, bytes, &final_data, &final_bytes);
+plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:282:        ret = flb_gzip_compress((void *) payload_buf, payload_size,
+plugins/out_opensearch/opensearch.c:1206:        ret = flb_gzip_compress((void *) pack, pack_size,
+plugins/out_loki/loki.c:1918:        ret = flb_gzip_compress((void *) payload, flb_sds_len(payload),
+plugins/out_es/es.c:1499:        ret = flb_gzip_compress((void *) pack, pack_size,
+plugins/out_azure_blob/azure_blob.c:170:        return flb_gzip_compress(in_data, in_len, out_data, out_len);
+plugins/out_opentelemetry/opentelemetry.c:696:        ret = flb_gzip_compress((void *) body, body_len,
+plugins/out_prometheus_remote_write/remote_write.c:73:        ret = flb_gzip_compress((void *) body, body_len,
+plugins/out_nrlogs/newrelic.c:386:        ret = flb_gzip_compress(payload, flb_sds_len(payload),
+plugins/out_datadog/datadog.c:401:        ret = flb_gzip_compress((void *) payload_buf, payload_size,
+flb_parser_do 18/13
+src/multiline/flb_ml.c:551:        ret = flb_parser_do(parser->ml_parser->parser, (char *) buf, size,
+plugins/in_docker_events/docker_events.c:284:            parser_ret = flb_parser_do(ctx->parser, ctx->buf, str_len - 1,
+plugins/filter_kubernetes/kubernetes.c:214:        ret = flb_parser_do(parser, ctx->unesc_buf, ctx->unesc_buf_len,
+plugins/filter_kubernetes/kubernetes.c:224:        ret = flb_parser_do(ctx->merge_parser,
+plugins/in_tail/tail_multiline.c:255:    ret = flb_parser_do(ctx->mult_parser_firstline,
+plugins/in_tail/tail_multiline.c:291:        ret = flb_parser_do(mult_parser->parser,
+plugins/in_tail/tail_dockermode.c:255:        ret = flb_parser_do(ctx->docker_mode_parser, line, line_len,
+plugins/in_tail/tail_dockermode.c:365:        ret = flb_parser_do(ctx->parser, repl_line, repl_line_len,
+plugins/in_tail/tail_file.c:968:            ret = flb_parser_do(ctx->parser, line, line_len,
+plugins/in_exec_wasi/in_exec_wasi.c:109:            parser_ret = flb_parser_do(ctx->parser, ctx->buf, str_len,
+plugins/in_stdin/in_stdin.c:326:            ret = flb_parser_do(ctx->parser, ctx->buf, ctx->buf_len,
+plugins/in_exec/in_exec.c:224:            parser_ret = flb_parser_do(ctx->parser, ctx->buf, str_len,
+plugins/in_udp/udp_conn.c:321:                parser_ret = flb_parser_do(ctx->parser, buf, len,
+plugins/filter_parser/filter_parser.c:268:                        parse_ret = flb_parser_do(fp->parser, val_str, val_len,
+plugins/filter_parser/filter_parser.c:314:                            parse_ret = flb_parser_do(fp->parser, val_str, val_len,
+plugins/in_syslog/syslog_prot.c:292:        ret = flb_parser_do(ctx->parser, p, len,
+plugins/in_syslog/syslog_prot.c:360:    ret = flb_parser_do(ctx->parser, buf, size,
+plugins/in_tcp/tcp_conn.c:278:                parser_ret = flb_parser_do(ctx->parser, buf, len,
+flb_regex_parse 8/7
+src/flb_parser_regex.c:154:    last_byte = flb_regex_parse(parser->regex, &result, cb_results, &pcb);
+plugins/filter_kubernetes/kube_meta.c:961:                ret = flb_regex_parse(ctx->deploymentRegex, &result,
+plugins/filter_kubernetes/kube_meta.c:1935:    flb_regex_parse(ctx->regex, &result, cb_results, meta);
+plugins/in_tail/tail_file.c:1136:            flb_regex_parse(tag_regex, &result, cb_results, ht);
+plugins/out_stackdriver/stackdriver.c:1090:    flb_regex_parse(ctx->regex, &result, cb_results, fmt_ctx);
+plugins/processor_content_modifier/cm_metrics.c:223:    ret = flb_regex_parse(regex, &match_list, cb_extract_regex, kvlist);
+plugins/processor_content_modifier/cm_logs.c:237:    ret = flb_regex_parse(regex, &match_list, cb_extract_regex, kvlist);
+plugins/processor_content_modifier/cm_traces.c:251:    result = flb_regex_parse(regex,
+flb_strptime 7/4
+src/flb_time.c:443:    p = flb_strptime(buf, tf->fmt, &tmp);
+src/flb_time.c:462:        p = flb_strptime(p, tf->frac_secs, &frac_tmp);
+src/flb_parser.c:2008:        p = flb_strptime(time_ptr, parser->time_fmt_year, tm);
+src/flb_parser.c:2025:        p = flb_strptime(time_ptr, parser->time_fmt, tm);
+src/flb_parser.c:2054:        p = flb_strptime(p, parser->time_frac_secs, tm);
+plugins/in_calyptia_fleet/in_calyptia_fleet.c:1590:        flb_strptime(fbit_last_modified, "%a, %d %B %Y %H:%M:%S GMT", &tm_last_modified);
+plugins/in_kubernetes_events/kubernetes_events.c:265:    end = flb_strptime(buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
+flb_parser_decoder_do 5/5
+src/flb_parser_logfmt.c:315:        ret = flb_parser_decoder_do(parser->decoders,
+src/flb_parser_json.c:103:        ret = flb_parser_decoder_do(parser->decoders,
+src/flb_parser_ltsv.c:258:        ret = flb_parser_decoder_do(parser->decoders,
+src/flb_parser_cri.c:204:        ret = flb_parser_decoder_do(parser->decoders,
+src/flb_parser_regex.c:211:        ret = flb_parser_decoder_do(parser->decoders,
+flb_decompress 4/4
+src/flb_compression.c:391:        ret = flb_decompress(decoder, chunk, &produced);
+src/flb_http_common.c:485:        result = flb_decompress(decoder, chunk, &produced);
+plugins/in_forward/fw_prot.c:1860:                        decomp_ret = flb_decompress(conn->d_ctx, decomp_buf, &decomp_len);
+plugins/in_tail/tail_file.c:2125:                ret = flb_decompress(file->decompression_context,
+flb_decompression_context_create 4/4
+src/flb_compression.c:374:    decoder = flb_decompression_context_create(algorithm, input_size);
+src/flb_http_common.c:467:    decoder = flb_decompression_context_create(algorithm, cfl_sds_len(body));
+plugins/in_forward/fw_prot.c:1790:                        conn->d_ctx = flb_decompression_context_create(
+plugins/in_tail/tail_file.c:1522:            flb_decompression_context_create(FLB_COMPRESSION_ALGORITHM_GZIP,
+flb_zstd_compress 4/4
+src/flb_http_common.c:1702:    ret = flb_zstd_compress(input_buffer,
+plugins/out_http/http.c:211:        ret = flb_zstd_compress((void *) body, body_len,
+plugins/out_azure_blob/azure_blob.c:173:        return flb_zstd_compress(in_data, in_len, out_data, out_len);
+plugins/out_opentelemetry/opentelemetry.c:707:        ret = flb_zstd_compress((void *) body, body_len,
+flb_decompression_context_get_append_buffer 4/3
+src/flb_compression.c:380:    memcpy(flb_decompression_context_get_append_buffer(decoder), input, input_size);
+plugins/in_forward/fw_prot.c:1838:                    append_ptr = flb_decompression_context_get_append_buffer(conn->d_ctx);
+plugins/in_tail/tail_file.c:2070:        flb_decompression_context_get_append_buffer(
+plugins/in_tail/tail_file.c:2109:            read_buffer = flb_decompression_context_get_append_buffer(
+== definitions, prototypes, macros, static inlines
+src/flb_gzip.c:160:int flb_gzip_compress(void *in_data, size_t in_len,
+include/fluent-bit/flb_gzip.h:31:int flb_gzip_compress(void *in_data, size_t in_len,
+src/flb_parser.c:1788:int flb_parser_do(struct flb_parser *parser, const char *buf, size_t length,
+include/fluent-bit/flb_parser.h:138:int flb_parser_do(struct flb_parser *parser, const char *buf, size_t length,
+src/flb_regex.c:296:int flb_regex_parse(struct flb_regex *r, struct flb_regex_search *result,
+include/fluent-bit/flb_regex.h:53:int flb_regex_parse(struct flb_regex *r, struct flb_regex_search *result,
+include/fluent-bit/flb_strptime.h:25:char *flb_strptime(const char *s, const char *format, struct flb_tm *tm);
+src/flb_parser_decoder.c:215:int flb_parser_decoder_do(struct mk_list *decoders,
+include/fluent-bit/flb_parser_decoder.h:64:int flb_parser_decoder_do(struct mk_list *decoders,
+src/flb_compression.c:239:int flb_decompress(struct flb_decompression_context *context,
+include/fluent-bit/flb_compression.h:81:int flb_decompress(struct flb_decompression_context *context,
+src/flb_compression.c:165:struct flb_decompression_context *flb_decompression_context_create(int algorithm,
+include/fluent-bit/flb_compression.h:74:struct flb_decompression_context *flb_decompression_context_create(
+src/flb_zstd.c:37:int flb_zstd_compress(void *in_data, size_t in_len, void **out_data, size_t *out_len)
+include/fluent-bit/flb_zstd.h:29:int flb_zstd_compress(void *in_data, size_t in_len, void **out_data, size_t *out_len);
+src/flb_compression.c:71:uint8_t *flb_decompression_context_get_append_buffer(
+include/fluent-bit/flb_compression.h:65:uint8_t *flb_decompression_context_get_append_buffer(
+== existing declarations under providers/
+flb_gzip_compress 0
+flb_parser_do 0
+flb_regex_parse 0
+flb_strptime 0
+flb_parser_decoder_do 0
+flb_decompress 0
+flb_decompression_context_create 0
+flb_zstd_compress 0
+flb_decompression_context_get_append_buffer 0

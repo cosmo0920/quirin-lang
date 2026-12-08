@@ -59,6 +59,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_ra_cond_ext.qv"),
     ),
     (
+        "fluent_bit/compress_parser_strptime.qv",
+        include_str!("../contracts/fluent_bit/compress_parser_strptime.qv"),
+    ),
+    (
         "fluent_bit/config_format/cf_ra_cond_ext.qv",
         include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
     ),
@@ -265,6 +269,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/parser_lua_sp_blob.qv",
         include_str!("../contracts/fluent_bit/parser_lua_sp_blob.qv"),
+    ),
+    (
+        "fluent_bit/pipe_event_channel.qv",
+        include_str!("../contracts/fluent_bit/pipe_event_channel.qv"),
     ),
     (
         "fluent_bit/plugin_ctx_slist_upstream.qv",

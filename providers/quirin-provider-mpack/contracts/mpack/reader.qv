@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// mpack reader and tag helpers — resource-projection vocabulary version 1.
+//
+// Card MISSING-CONTRACTS-55-MPACK-READER (batch r132, queue row #55). SIX
+// TRUSTED ASSUMPTIONS about six upstream functions. This module verifies
+// nothing: the C bodies are not analysed by this loader, and a declaration is
+// a premise. A verdict that rests on one is relative to it.
+//
+// Read from the prepared checkout at Fluent Bit
+// 1a9b0d532ff372562f215e69d83555599bbaa06e, in all four bundled copies of
+// mpack: `lib/mpack-amalgamation-1.1.1` (built into Fluent Bit's own units;
+// `src/flb_mp.c`, `src/flb_time.c` and `src/flb_lua.c` hold every Fluent Bit
+// call site) and the cmetrics, ctraces and cprofiles copies under
+// `lib/*/lib/mpack`, whose `mpack.c` and `mpack.h` are byte-identical to one
+// another. The module sits beside `writer.qv`, mirroring `src/mpack/`.
+// Line numbers are "amalgamation / cmetrics copy".
+//
+// ## The reader state, the callbacks and tracking
+//
+// The error state, the callback boundary and the tracking argument are the
+// ones `writer.qv` states (section "Card CFL-MPACK-EXTERNAL-DECLARATIONS"),
+// re-measured here at 1a9b0d532:
+//
+//   * `mpack_reader_flag_error` (`mpack.c:2979-2988` / `:2280-2289`) stores
+//     the error once, clamps `reader->end` to `reader->data`, and calls
+//     `reader->error_fn` when one is installed. Nothing the caller holds is
+//     allocated, freed, stored or moved.
+//   * A reader reaches `reader->fill`, `reader->skip` and `reader->error_fn`
+//     only when they are installed, by the `mpack_reader_set_*` setters or
+//     the stream/file initialisers. The probe
+//     (`docs/reports/missing-contracts-55-mpack-reader/run/probe-call-sites.txt`)
+//     finds no call of any of them in Fluent Bit's `src`, `plugins` and
+//     `include` or in the cmetrics, ctraces and cprofiles sources. The audited
+//     code initialises readers only with `mpack_reader_init_data`, which
+//     zeroes the reader and installs no callback. The declarations are true
+//     of readers so initialised; a reader carrying a user callback is outside
+//     what they state (W46-METRIC-TRACE-CALLBACK-PREMISES). The landed
+//     reader primitives (`mpack_read_bytes`, `mpack_expect_nil`, ...) reach
+//     the same callbacks and are declared on the same boundary.
+//   * `MPACK_READ_TRACKING` follows `MPACK_DEBUG`, which follows
+//     `DEBUG`/`_DEBUG`. The one compile-database entry defining either is
+//     `lib/lwrb/dev/main.c`, which includes no mpack. So the tracking calls
+//     compile to nothing; where tracking is on, they grow or pop a stack
+//     inside the reader, which is the reader's own state.
+//
+// ## The bodies, read before declaring
+//
+//   * `mpack_reader_error(reader)` (`mpack.h:4708-4710` / `:3780-3782`) is
+//     an `MPACK_INLINE` definition of external linkage (`mpack.h:1248-1286`;
+//     `mpack.c:33` emits it), `return reader->error;`.
+//   * `mpack_done_ext(reader)` (`mpack.h:5125-5127` / `:4197-4199`, under
+//     `MPACK_EXTENSIONS`, which `CMakeLists.txt:730` and
+//     `lib/mpack-amalgamation-1.1.1/CMakeLists.txt:6` define) is an
+//     `MPACK_INLINE` call of `mpack_done_type(reader, mpack_type_ext)`, the
+//     `MPACK_UNUSED` no-op without tracking (`mpack.h:5067-5070` /
+//     `:4139-4142`), as for the landed `mpack_done_str`/`_bin`.
+//   * `mpack_skip_bytes(reader, count)` (`mpack.c:3161-3177` / `:2462-2478`)
+//     returns on a set error, advances `reader->data` by `count` when the
+//     buffer holds it, and otherwise calls `mpack_skip_bytes_straddle`
+//     (`:3130-3159` / `:2431-2460`): with no fill function (every audited
+//     reader) it flags `mpack_error_invalid` and returns.
+//   * `mpack_discard(reader)` (`mpack.c:3757-3798` / `:3050-3091`) reads one
+//     tag into a local `mpack_tag_t`, then skips the payload of a str, bin or
+//     ext (`mpack_skip_bytes`, then the `mpack_done_*` no-op), or recurses
+//     over an array's elements or a map's key/value pairs, stopping on an
+//     error. Only the reader's position and error change.
+//   * `mpack_reader_init_data(reader, data, count)` (`mpack.c:2823-2836` /
+//     `:2124-2137`) is `mpack_memset(reader, 0, sizeof(*reader));
+//     reader->data = data; reader->end = data + count;` (the tracking init
+//     compiles out). It allocates nothing and installs no callback.
+//
+// ## Custody
+//
+//   * `reader` is the caller's own storage (a local in every audited call).
+//     Each function reads and writes through it and none frees it, stores it
+//     elsewhere or transfers it: `resource_borrowed(reader)`.
+//   * `mpack_reader_init_data` STORES `data` (and `data + count`, a pointer
+//     into the same object) in `*reader`, and every later read of that reader
+//     reads `data`'s object. That is a retained non-owning pointer (C04.14,
+//     shape (b)): `resource_retained_by(data, reader)`. The caller keeps
+//     custody of `data`; a consumer must show `data`'s object outlives the
+//     reader. The declaration is therefore withheld from the plain function
+//     map. Both pointers are depth-one and unkinded, as C04.14 requires.
+//     Nothing ends the retention but the reader's own death (no
+//     `resource_holder_reset` is claimed: `mpack_reader_destroy` leaves
+//     `reader->data` set).
+//   * `count` and `error` are scalars by value: `resource_borrowed`.
+//   * `mpack_reader_error` returns the reader's `mpack_error_t` by value; the
+//     others return `void`. `resource_return_none()` everywhere.
+//
+// ## NOT CLAIMED
+//
+//   * Readers with an installed `fill`, `skip`, `error_fn` or `teardown`
+//     callback (above).
+//   * That `count` matches `data`'s real length, that the input is
+//     well-formed msgpack, or anything about the error value.
+//   * No non-nullness: `mpack_assert(data != NULL, ...)` compiles out, and v1
+//     carries a nullability marker only on a released parameter.
+//   * Thread safety.
+//
+// ## ABI (constraint 8)
+//
+// Header prototypes, identical in the four copies (amalgamation `mpack.h` /
+// cmetrics `mpack.h`):
+//
+//     void mpack_reader_init_data(mpack_reader_t* reader, const char* data, size_t count); // :4519 / :3591
+//     mpack_error_t mpack_reader_error(mpack_reader_t* reader);    // definition :4708 / :3780
+//     void mpack_reader_flag_error(mpack_reader_t* reader, mpack_error_t error); // :4722 / :3794
+//     void mpack_skip_bytes(mpack_reader_t* reader, size_t count); // :4814 / :3886
+//     void mpack_done_ext(mpack_reader_t* reader);                 // definition :5125 / :4197
+//     void mpack_discard(mpack_reader_t* reader);                  // :5134 / :4206
+//
+// `mpack_reader_t *` is `ptr<mut, u8>`, `const char *` is `ptr<const, u8>`,
+// `size_t` is `usize`. `mpack_error_t` is an enumeration with no negative
+// constant, so it is `u32` (rule 12u), as in `writer.qv`'s
+// `mpack_writer_flag_error` and `mpack_reader_destroy`.
+//
+// ## Omitted fail-closed
+//
+//   * `mpack_read_tag(reader)` (`mpack.c:3699-3740` / `:2992-3033`; 21
+//     Fluent Bit calls) returns an `mpack_tag_t` structure by value. C04.1
+//     admits scalars, pointers and `unit` only. Follow-up:
+//     `MPACK-STRUCT-RESULT-BY-VALUE` (named in `writer.qv`).
+//   * `mpack_reader_remaining(reader, data)` (`mpack.c:2965-2977` /
+//     `:2266-2278`; 5 calls, all with a NULL `data`) writes `reader->data`, a
+//     pointer into the buffer `mpack_reader_init_data` was given, through
+//     `const char **data` when it is non-NULL. A derived out slot
+//     (C04.16) ties that pointer to a parameter's own object; here the object
+//     is the one the reader retains, not `reader`, and a plain borrowed slot
+//     would hide the write. Follow-up: `MPACK-READER-REFERENCED-BUFFER-RESULT`
+//     (named in `writer.qv`).
+
+extern fn mpack_reader_init_data(reader: ptr<mut, u8>, data: ptr<const, u8>, count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_retained_by(data, reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_reader_error(reader: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_reader_flag_error(reader: ptr<mut, u8>, error: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_skip_bytes(reader: ptr<mut, u8>, count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_done_ext(reader: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_discard(reader: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};

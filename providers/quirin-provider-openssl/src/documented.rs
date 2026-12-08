@@ -373,6 +373,14 @@ pub const FREE_AUDIT: &[(&str, Frees)] = &[
         },
     ),
     (
+        "BN_free",
+        // Card MISSING-CONTRACTS-53.
+        Frees::Nothing {
+            why: "frees the BIGNUM's digit array and structure only (bn_lib.c), which hold \
+                  no method, provider or engine",
+        },
+    ),
+    (
         "ENGINE_free",
         Frees::Runs {
             how: "the last structural reference runs the engine's public key method and ASN.1 \
@@ -816,6 +824,13 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "BN_free",
+        // Card MISSING-CONTRACTS-53.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
         "ENGINE_by_id",
         ExData::Runs {
             classes: &["ENGINE"],
@@ -851,6 +866,15 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
             classes: &["EVP_PKEY", "RSA", "DSA", "DH", "EC_KEY", "ENGINE"],
             how: "the last reference frees the EVP_PKEY, a legacy key's RSA, DSA, DH or \
                   EC_KEY, and may drop an ENGINE's last reference",
+        },
+    ),
+    (
+        "EVP_default_properties_is_fips_enabled",
+        // Card MISSING-CONTRACTS-53: ossl_ctx_global_properties(libctx, 1)
+        // runs OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG) (property.c).
+        ExData::Runs {
+            classes: &["ENGINE"],
+            how: "the configuration it loads by default may create and free engines",
         },
     ),
     (
@@ -3672,6 +3696,15 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         registers(1, "bio_st.bio_callback_ex"),
     ),
+    // Card MISSING-CONTRACTS-53: not reference counted; "If a is NULL,
+    // nothing is done" (1.0.2, 1.1.1, 3.5).
+    entry(
+        "BN_free",
+        "BN_new",
+        "1.0.2",
+        DOC_1_0_2,
+        Release(0, Nullable),
+    ),
     with(
         "ENGINE_by_id",
         "ENGINE_add",
@@ -3705,6 +3738,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "resource_library_version(openssl, since \"0.9.6\")",
         Plain,
     ),
+    // Card MISSING-CONTRACTS-53.
+    entry("ERR_get_error", "ERR_get_error", "1.0.2", DOC_1_0_2, Plain),
     entry("ERR_peek_error", "ERR_get_error", "1.0.2", DOC_1_0_2, Plain),
     entry(
         "ERR_peek_last_error",
@@ -3746,6 +3781,18 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         PKEY_FREED,
     ),
+    // Card MISSING-CONTRACTS-53: the configuration it loads may create and
+    // free engines, as OPENSSL_init_ssl's does.
+    with(
+        "EVP_default_properties_is_fips_enabled",
+        "EVP_set_default_properties",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+        EX_DATA_ONLY,
+    ),
+    // Card MISSING-CONTRACTS-53.
+    entry("EVP_md5", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     entry("EVP_sha256", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     entry("EVP_sha512", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     with(
@@ -4399,6 +4446,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         SHUTDOWN,
     ),
+    // Card MISSING-CONTRACTS-53: a literal per handshake state.
+    entry(
+        "SSL_state_string_long",
+        "SSL_state_string",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     with(
         "SSL_write",
         "SSL_write",
@@ -4477,6 +4532,15 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "X509_STORE_CTX_get_error",
         "1.0.2",
         DOC_1_0_2,
+        Plain,
+    ),
+    // Card MISSING-CONTRACTS-53: the store takes its own reference ("the
+    // caller retains ownership of the object").
+    entry(
+        "X509_STORE_add_cert",
+        "X509_STORE_add_cert",
+        "1.1.1",
+        DOC_1_1_1,
         Plain,
     ),
     with(

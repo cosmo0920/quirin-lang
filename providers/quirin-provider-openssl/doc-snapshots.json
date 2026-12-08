@@ -3673,6 +3673,148 @@
    "argument_null_sentences": [],
    "page": "EVP_CIPHER_meth_new",
    "fetched_on": "2026-11-20"
+  },
+  {
+   "url": "https://docs.openssl.org/1.0.2/man3/BN_new/",
+   "series": "1.0.2",
+   "fetched": true,
+   "sha256": "69ee6531aa40051a91887abf41ce8f1b5aa0002251325f6dfef7fde71f844e36",
+   "bytes": 279355,
+   "name": "BN_new, BN_init, BN_clear, BN_free, BN_clear_free - allocate and free BIGNUMs",
+   "history": "BN_new(), BN_clear(), BN_free() and BN_clear_free() are available in all versions on SSLeay and OpenSSL. BN_init() was added in SSLeay 0.9.1b.",
+   "null_sentences": [
+    "If a is NULL, nothing is done.",
+    "If the allocation fails, it returns NULL and sets an error code that can be obtained by ERR_get_error(3) ."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "BN_new",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/1.1.1/man3/BN_new/",
+   "series": "1.1.1",
+   "fetched": true,
+   "sha256": "8a4885b53b492c626f8bbe67aa913e5435e756cc60a6b015616a502f9c87c7cf",
+   "bytes": 669674,
+   "name": "BN_new, BN_secure_new, BN_clear, BN_free, BN_clear_free - allocate and free BIGNUMs",
+   "history": "BN_init() was removed in OpenSSL 1.1.0; use BN_new() instead.",
+   "null_sentences": [
+    "If a is NULL, nothing is done.",
+    "If a is NULL, nothing is done.",
+    "If the allocation fails, they return NULL and set an error code that can be obtained by ERR_get_error(3) ."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "BN_new",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/BN_new/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "3ef50ce99a2b19a8afb57a36bf0584d9a2d0dc0dde786f11c002872c422861c5",
+   "bytes": 1076331,
+   "name": "BN_new, BN_secure_new, BN_clear, BN_free, BN_clear_free - allocate and free BIGNUMs",
+   "history": "BN_init() was removed in OpenSSL 1.1.0; use BN_new() instead.",
+   "null_sentences": [
+    "If a is NULL, nothing is done.",
+    "If a is NULL, nothing is done.",
+    "If the allocation fails, they return NULL and set an error code that can be obtained by ERR_get_error(3) ."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "BN_new",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/3.0/man3/EVP_set_default_properties/",
+   "series": "3.0",
+   "fetched": true,
+   "sha256": "88ddbd3922f1eef6338be75f32a79f60aad6b16e8973e0e39de910894ba17bd5",
+   "bytes": 929914,
+   "name": "EVP_set_default_properties, EVP_default_properties_enable_fips, EVP_default_properties_is_fips_enabled - Set default properties for future algorithm fetches",
+   "history": "The functions described here were added in OpenSSL 3.0.",
+   "null_sentences": [
+    "EVP_set_default_properties stores the properties given with the string propq among the EVP data that's been stored in the library context given with libctx (NULL signifies the default library context)."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "EVP_set_default_properties",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/EVP_set_default_properties/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "680177d788fde207ec14d35a060ba94323dceeea9452e23c5fd6adab38f0a635",
+   "bytes": 1078215,
+   "name": "EVP_set_default_properties, EVP_default_properties_enable_fips, EVP_default_properties_is_fips_enabled, EVP_get1_default_properties - manage default properties for future algorithm fetches",
+   "history": "The functions EVP_set_default_properties(), EVP_default_properties_enable_fips(), EVP_default_properties_is_fips_enabled() were added in OpenSSL 3.0. The function EVP_get1_default_properties() was added in OpenSSL 3.5.",
+   "null_sentences": [
+    "EVP_set_default_properties stores the properties given with the string propq among the EVP data that's been stored in the library context given with libctx (NULL signifies the default library context).",
+    "EVP_get1_default_properties() returns allocated memory that must be freed by OPENSSL_free(3) on success and NULL on failure."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "EVP_set_default_properties",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/1.0.2/man3/SSL_state_string/",
+   "series": "1.0.2",
+   "fetched": true,
+   "sha256": "5cb5b2fd70d2009d263e0c7fdd0bb29ed9afd0b1c01a45a2a3f52415e60641b9",
+   "bytes": 278982,
+   "name": "SSL_state_string, SSL_state_string_long - get textual description of state of an SSL object",
+   "history": null,
+   "null_sentences": [],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "SSL_state_string",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/1.1.1/man3/SSL_state_string/",
+   "series": "1.1.1",
+   "fetched": true,
+   "sha256": "e5bd0fb64663d76698730429b9b149288e20b9c08bf6fb77776daa40ca9acc82",
+   "bytes": 669221,
+   "name": "SSL_state_string, SSL_state_string_long - get textual description of state of an SSL object",
+   "history": null,
+   "null_sentences": [],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "SSL_state_string",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/SSL_state_string/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "a841eb11a3b25988cf4610383f67c4eede0591268fa8ef966bfa47af51749c9e",
+   "bytes": 1075999,
+   "name": "SSL_state_string, SSL_state_string_long - get textual description of state of an SSL object",
+   "history": null,
+   "null_sentences": [],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "SSL_state_string",
+   "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/EVP_md5/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "e1b4086f3d0d1a4d5fed07178656201bfc8853731021018031597e7fa07267be",
+   "bytes": 1076115,
+   "name": "EVP_md5, EVP_md5_sha1 - MD5 For EVP",
+   "history": null,
+   "null_sentences": [],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "EVP_md5",
+   "fetched_on": "2026-12-07"
   }
  ]
 }

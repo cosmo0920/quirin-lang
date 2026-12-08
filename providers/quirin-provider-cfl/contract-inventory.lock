@@ -1064,6 +1064,115 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
+    },
+    "cfl/variant_kvlist_sds.qv": {
+      "clause_count": 32,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 6,
+          "name": "cfl_variant_create_from_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_kvlist_insert_kvlist_s",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_arena_options_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_sds_increase",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_kvlist_contains",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_kvlist_fetch_s",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_sds_avail",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "9fcfe07b1cea14a6c8ba7ce86eecf2dae6272622ef718e8893efb134d0b47faf"
     }
   },
   "outer_view": [],
@@ -1076,7 +1185,8 @@
     "cfl/resource_list.qv",
     "cfl/resource_object.qv",
     "cfl/sds_lifetime.qv",
-    "cfl/time.qv"
+    "cfl/time.qv",
+    "cfl/variant_kvlist_sds.qv"
   ],
   "schema_version": 2
 }

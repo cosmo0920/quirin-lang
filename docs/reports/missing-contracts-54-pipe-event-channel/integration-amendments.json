@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-54-PIPE-EVENT-CHANNEL",
+ "base": "36efb14d0",
+ "measured_tip": "545716724",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-54-PIPE-EVENT-CHANNEL** (USER DECISION 2026-12-04; batch r132, card R132-54; queue row #54; [report](../../reports/missing-contracts-54-pipe-event-channel/README.md)). A new `quirin-provider-fluent-bit` module, `fluent_bit/pipe_event_channel.qv`, declares four of the six row-54 candidates in resource contract v1. Each body was read at `1a9b0d532`. `flb_pipe_event_channel_create` carries the clauses of the landed `mk_event_channel_create` it forwards to: each slot's pointee is `#fresh(descriptor)` on 0, the event's `mk_event.fd` is `#same(read_fd)` on 0 and `{#stale(descriptor), #kept}` otherwise, and `event` is retained by `loop`. `flb_pipe_close` is a `valid` descriptor release, the libc `close` reading. `flb_pipe_set_nonblocking` and `flb_pipe_write_all` borrow every argument. `flb_pipe_create` and `flb_pipe_destroy` are omitted fail-closed: they create or close two descriptors through an `int[2]`, and a slot cell names element 0 only (FLB-PIPE-CREATE-CELL-DECLARATION, appended). The brief's `quant #view_of` projection of `flb_pipe_create` would have been a borrow-only custody declaration hiding two creations, so none is added, and `contract-views.lock` does not change. Call sites re-measured at `1a9b0d532`: 14/8, 14/6, 13/11, 12/7, 12/6 and 4/3. None is a macro or a static inline. Pinned with 0 flexible: 448 entries, 444 before, additions only. `contracts.py sync` and `check` exit 0. `flb_pipe_event_channel_create` does not exist at `66910c10`, `046accf6` or `6d12f29c`, a revision-specific omission. The other three are in force at all three through the `1a9b0d532` identity. This card did not measure: the integrator measures the batch once. Prediction: `route system` / `none`, `route slice` / `none`.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FLB-PIPE-CREATE-CELL-DECLARATION",
+   "operation": "append",
+   "text": "AMENDED (MISSING-CONTRACTS-54-PIPE-EVENT-CHANNEL, batch r132, queue row #54): flb_pipe_create and flb_pipe_destroy stay undeclared in resource v1 at 1a9b0d532 for this reason; flb_pipe_destroy (12 calls / 6 files) releases the same two array elements and needs the same per-element place. No borrow-only `#view_of` projection of flb_pipe_create was added, because it would hide both creations. The row's flb_pipe_event_channel_create, flb_pipe_close, flb_pipe_set_nonblocking and flb_pipe_write_all are declared in fluent_bit/pipe_event_channel.qv.",
+   "source": "docs/reports/missing-contracts-54-pipe-event-channel/README.md"
+  }
+ ]
+}

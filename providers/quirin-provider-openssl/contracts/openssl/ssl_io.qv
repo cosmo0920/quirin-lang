@@ -851,3 +851,24 @@ contract {
     ensures normal resource_callback_slot_registered(s, ssl_ctx_st.sec_cb, cb);
     ensures normal resource_return_none();
 };
+
+// Card MISSING-CONTRACTS-53 (queue row #53, 3 calls in 1 file at Fluent Bit
+// 1a9b0d532, all in the info callback of src/tls/openssl.c).
+// SSL_state_string_long: https://docs.openssl.org/1.0.2/man3/SSL_state_string/
+// (also 1.1.1, 3.5). No series records a HISTORY section, so the bound is the
+// oldest series checked. DESCRIPTION (3.5): it "returns a descriptive string
+// indicating the current state of the SSL object ssl". The string is a
+// literal (ssl/ssl_stat.c:14-130 at 3.5.5: "error" for a NULL connection or
+// one in error, otherwise one constant per handshake state); the call reads
+// the state only and runs no callback. The result is static storage the
+// caller owns nothing of. Pinned prototype: `const char
+// *SSL_state_string_long(const SSL *s)` (openssl/ssl.h).
+// NOT CLAIMED: SSL_state_string (not called by Fluent Bit at 1a9b0d532).
+extern fn SSL_state_string_long(s: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

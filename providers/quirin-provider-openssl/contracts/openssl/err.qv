@@ -86,3 +86,25 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Card MISSING-CONTRACTS-53 (queue row #53, 40 calls in 5 files at Fluent
+// Bit 1a9b0d532).
+// ERR_get_error: https://docs.openssl.org/1.0.2/man3/ERR_get_error/
+// HISTORY (1.0.2): "ERR_get_error(), ERR_peek_error(), ERR_get_error_line()
+// and ERR_peek_error_line() are available in all versions of SSLeay and
+// OpenSSL"; no version is named, so the bound is the oldest series checked.
+// DESCRIPTION (3.5): it "returns the earliest error code from the thread's
+// error queue and removes the entry". The removed entry's data belongs to
+// the queue, which frees it (get_error_values, crypto/err/err.c:446 at
+// 3.5.5); the call creates or frees no object of an ex_data class and runs
+// no callback. Pinned prototype: `unsigned long ERR_get_error(void)`
+// (openssl/err.h).
+// NOT CLAIMED: ERR_get_error_all and the *_line forms, which hand back
+// pointers the queue keeps through out slots.
+extern fn ERR_get_error() -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_return_none();
+};
