@@ -87,6 +87,7 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     ("typed_root_declarations", FieldClass::LazyCache),
     ("readonly_list_count_certified", FieldClass::LazyCache),
     ("declared_no_return", FieldClass::LazyCache),
+    ("declared_non_local_exit", FieldClass::LazyCache),
     ("call_graph_components", FieldClass::LazyCache),
     // Card JUMPED-SHADOW-FORMAL-READINGS: only ever set; a probe that set
     // it and was discarded leaves a refusal, never an admission.
