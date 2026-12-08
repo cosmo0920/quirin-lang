@@ -2648,6 +2648,113 @@
       "premises": {},
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
+    "librdkafka/conf_poll_topic.qv": {
+      "clause_count": 39,
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "rd_kafka_err2str",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "rd_kafka_last_error",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_name",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": false,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_topic_name",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "rd_kafka_conf_set_opaque",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_conf_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 18,
+          "name": "rd_kafka_poll",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {
+        "rd_kafka_conf_destroy": [
+          {
+            "name": "rk_plugin_callback_closure",
+            "origin": "declared"
+          }
+        ],
+        "rd_kafka_poll": [
+          {
+            "name": "rk_plugin_callback_closure",
+            "origin": "declared"
+          }
+        ]
+      },
+      "sha256": "552559ff0e50a98c665a29a4616c3da2f8771ce5b3c5eb951af3ec87efafde78"
+    },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,
       "declaration_count": 59,
@@ -5870,6 +5977,7 @@
     "librdkafka/cjson.qv",
     "librdkafka/client.qv",
     "librdkafka/compress_out.qv",
+    "librdkafka/conf_poll_topic.qv",
     "librdkafka/header_inlines.qv",
     "librdkafka/kafka_mem.qv",
     "librdkafka/list_error.qv",

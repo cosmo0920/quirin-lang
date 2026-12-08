@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-61-UNICODE-FILE-FSTORE-UPSTREAM-HA",
+ "base": "035b4637c",
+ "measured_tip": "945da2051",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-61-UNICODE-FILE-FSTORE-UPSTREAM-HA** (USER DECISION 2026-12-04; batch r133, card R133-61; queue row #61; [report](../../reports/missing-contracts-61-unicode-file-fstore-upstream-ha/README.md)). Two new `quirin-provider-fluent-bit` modules, split by source directory, declare all eight row-61 candidates in resource contract v1. Each body was read at `1a9b0d532`. `fluent_bit/unicode/unicode_file_fstore_ha.qv` declares `flb_convert_to_local_internal` and `flb_convert_to_utf_internal`: every argument is borrowed, and the converter is called during the call only, with an internal code point, as `resource_callback_invoked_or_default(conv_func, _)`. Ten of the twelve callers pass a literal `NULL`, which invokes nothing. The two gb18030 callers pass static scalar maps. `fluent_bit/unicode_file_fstore_ha.qv` declares six functions. `flb_file_read` returns an owned nullable sds, released by `flb_sds_destroy`. `flb_fstore_create` returns an owned nullable store, released by `flb_fstore_destroy`; `path` is borrowed because chunkio copies it. `flb_fstore_file_inactive` releases `fsf` (nonnull), the reading of the landed `flb_fstore_file_delete`. `flb_upstream_ha_node_get` returns a node borrowed from `ctx` (nullable). `flb_hash_table_create_with_ttl` returns an owned nullable table with the custody of the landed `flb_hash_table_create`. `flb_hash_table_set_case_sensitivity` only borrows. Nothing is omitted. Call sites re-measured at `1a9b0d532`: 6/6, 6/6, 5/5, 5/4, 5/4, 5/4, 5/2 and 5/2. None is a macro or a static inline. Pinned with 0 flexible: 463 entries, 455 before, additions only. `contracts.py sync` and `check` exit 0. All eight are in force at `66910c10`, `046accf6` and `6d12f29c` through the `1a9b0d532` identity. This card did not measure: the integrator measures the batch once. Prediction: `route system` / `none`, `route slice` / `none`.",
+ "status_edits": [],
+ "ledger": []
+}

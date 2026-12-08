@@ -71,6 +71,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/crypto_hmac_utils.qv"),
     ),
     (
+        "fluent_bit/downstream_conn_net_accept.qv",
+        include_str!("../contracts/fluent_bit/downstream_conn_net_accept.qv"),
+    ),
+    (
         "fluent_bit/downstream_tls_session.qv",
         include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
     ),
@@ -361,6 +365,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/tls/sched_proxy_hs.qv",
         include_str!("../contracts/fluent_bit/tls/sched_proxy_hs.qv"),
+    ),
+    (
+        "fluent_bit/unicode/unicode_file_fstore_ha.qv",
+        include_str!("../contracts/fluent_bit/unicode/unicode_file_fstore_ha.qv"),
+    ),
+    (
+        "fluent_bit/unicode_file_fstore_ha.qv",
+        include_str!("../contracts/fluent_bit/unicode_file_fstore_ha.qv"),
     ),
 ];
 

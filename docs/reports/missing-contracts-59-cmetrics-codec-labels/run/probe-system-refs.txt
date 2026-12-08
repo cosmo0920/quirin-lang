@@ -1,0 +1,10 @@
+plugins/in_storage_backlog/sb.c 0
+src/flb_input_chunk.c 0
+src/flb_storage.c 0
+src/flb_task.c 0
+src/flb_engine.c 0
+src/flb_engine_dispatch.c 0
+src/flb_scheduler.c 0
+src/flb_output.c 2
+2222:        buckets = cmt_histogram_buckets_create_size((double *) output_latency_buckets,
+2237:        buckets = cmt_histogram_buckets_create_size((double *) output_backpressure_wait_buckets,

@@ -1,0 +1,56 @@
+# census units (r128 FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection)
+== src/flb_input_chunk.c
+== src/flb_input.c
+== src/flb_filter.c
+== src/flb_output.c
+== src/flb_task.c
+== src/flb_engine_dispatch.c
+== plugins/in_tail/tail.c
+== lib/chunkio/src/cio_chunk.c
+# system units (r129 system_refs.sh set)
+== plugins/in_storage_backlog/sb.c
+== src/flb_input_chunk.c
+== src/flb_storage.c
+== src/flb_task.c
+== src/flb_engine.c
+== src/flb_engine_dispatch.c
+== src/flb_scheduler.c
+== src/flb_output.c
+# the calling units
+== src/opentelemetry/flb_opentelemetry_traces.c
+  ctr_resource_span_set_schema_url: 956 969 
+  ctr_scope_span_create: 794 844 
+  ctr_instrumentation_scope_create: 104 
+  ctr_resource_span_create: 916 
+  ctr_resource_span_get_resource: 63 
+  ctr_scope_span_set_instrumentation_scope: 128 
+== src/opentelemetry/flb_opentelemetry_otlp_proto.c
+  ctr_encode_opentelemetry_destroy: 1393 
+  ctr_encode_opentelemetry_create: 1517 
+== plugins/in_event_type/event_type.c
+  ctr_resource_span_set_schema_url: 252 
+  ctr_scope_span_create: 261 
+  ctr_instrumentation_scope_create: 265 
+  ctr_resource_span_create: 251 
+  ctr_resource_span_get_resource: 255 
+  ctr_scope_span_set_instrumentation_scope: 266 
+  ctr_span_set_attribute_string: 290 
+  ctr_id_create_random: 269 272 350 351 
+== plugins/processor_sampling/sampling_tail.c
+  ctr_resource_span_set_schema_url: 396 620 
+  ctr_scope_span_create: 430 626 
+  ctr_instrumentation_scope_create: 443 642 
+  ctr_resource_span_create: 370 591 
+  ctr_resource_span_get_resource: 376 600 
+  ctr_scope_span_set_instrumentation_scope: 450 649 
+== plugins/processor_content_modifier/cm_traces.c
+  ctr_span_set_attribute_string: 61 76 200 
+== plugins/processor_fts/fts_traces.c
+  ctr_encode_opentelemetry_destroy: 88 
+  ctr_encode_opentelemetry_create: 80 
+== plugins/out_vivo_exporter/vivo_otlp.c
+  ctr_encode_opentelemetry_destroy: 685 
+  ctr_encode_opentelemetry_create: 665 
+== plugins/out_opentelemetry/opentelemetry.c
+  ctr_encode_opentelemetry_destroy: 1467 1473 
+  ctr_encode_opentelemetry_create: 1453 

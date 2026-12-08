@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit file read, fstore, upstream HA and hash-table helpers (queue
+// row 61, the functions defined directly in `src/`; the `src/unicode/` part
+// of the row is `fluent_bit/unicode/unicode_file_fstore_ha.qv`):
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_file_read` (`src/flb_file.c:52-97`, the Linux definition; Windows
+//   builds use `src/flb_file_win32.c`, which defines no `flb_file_read`):
+//   `fopen(path, "rb")` (`:58`) and `NULL` when it fails (`:59-61`); then
+//   `fseek`/`ftell`/`fseek`, `flb_sds_create_size(flen)` (`:76`) and `fread`
+//   into it. On success it NUL-terminates, sets the length, `fclose`s the
+//   stream and returns the sds (`:85-88`); on every failure after `fopen` it
+//   `fclose`s the stream, `flb_sds_destroy`s a created sds and returns `NULL`
+//   (`:90-96`). The `FILE *` never leaves the call; `path` is read only. The
+//   result is a fresh sds or `NULL`: owned, nullable, released by the
+//   declared `flb_sds_destroy` (`resource_memory.qv`).
+// - `flb_fstore_create` (`src/flb_fstore.c:479-525`): fills a stack
+//   `cio_options` with `root_path = path` and the file's static logger
+//   `log_cb` (`:27-44`, `flb_error`/`flb_warn`/`flb_info`/`flb_debug` only)
+//   (`:491-494`) and calls `cio_create(&opts)` (`:496`), which copies the
+//   path (`strdup`, `lib/chunkio/src/chunkio.c:162`) and keeps no pointer to
+//   `opts` or `path`; `fs->root_path` (`:517`) is chunkio's copy. On a
+//   `cio_create` failure it returns `NULL` (`:497-500`); on a `cio_load` or
+//   `flb_calloc` failure it `cio_destroy`s the context and returns `NULL`
+//   (`:503-514`). Otherwise it links the context into the new `fs` and maps
+//   the chunkio streams and chunks into `fs->streams` (`load_references`,
+//   `:453-477`, through `flb_fstore_stream_create`, which links each stream
+//   into `fs->streams` at `:399`, and `map_chunks`, `:419-451`); a mapping
+//   failure is ignored and `fs` is still returned (`:522-524`), with whatever
+//   was mapped reachable from `fs`. The result is owned, nullable, released
+//   by the declared `flb_fstore_destroy` (`kv_fstore_lock_engine.qv`), which
+//   frees the streams, files, chunkio context and `fs`.
+// - `flb_fstore_file_inactive` (`src/flb_fstore.c:238-256`): closes the
+//   chunkio reference without deleting the file when the chunk is still
+//   linked to its stream (`:242-245`), then unlinks `fsf` (`:248`), destroys
+//   `fsf->name` (`:249`), frees `fsf->meta_buf` when set (`:250-252`) and
+//   frees `fsf` (`:253`), unconditionally; it returns 0 (`:255`) and reads
+//   nothing of `fs`. That is the landed `flb_fstore_file_delete` reading
+//   (`io_hash_metrics_fstore.qv`, the same body with `CIO_TRUE`): `fsf`
+//   released nonnull, `fs` borrowed.
+// - `flb_upstream_ha_node_get` (`src/flb_upstream_ha.c:87-110`): returns
+//   `NULL` when `ctx->nodes` is empty (`:94-96`); otherwise returns the first
+//   node or the node after `ctx->last_used_node` in `ctx->nodes`, wrapping
+//   at the list head (`mk_list_entry_next`), and stores it in
+//   `ctx->last_used_node` (`:100-101`, `:108-109`). The result is an element
+//   of `ctx`'s node list, freed only by `flb_upstream_ha_destroy(ctx)`:
+//   borrowed from `ctx`, nullable. The member store records a node `ctx`
+//   already holds; it moves no custody.
+// - `flb_hash_table_create_with_ttl` (`src/flb_hash_table.c:139-152`):
+//   returns `NULL` when `flb_hash_table_create(evict_mode, size,
+//   max_entries)` (`:99-137`, declared owned nullable in
+//   `http_upstream_tls_ht.qv`) does, otherwise writes `ht->cache_ttl` and
+//   returns it. Owned, nullable, released by the declared
+//   `flb_hash_table_destroy` (`http_upstream_tls_ht.qv`).
+// - `flb_hash_table_set_case_sensitivity` (`src/flb_hash_table.c:217-224`):
+//   writes `ht->case_sensitivity` (a flag); borrows both arguments.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The content and length of the sds `flb_file_read` returns, and that the
+//   whole file was read.
+// - That `flb_fstore_create` mapped every stream and chunk (a mapping
+//   failure still returns `fs`), the chunkio log reach of `log_cb`, and the
+//   on-disk effects of `cio_create`/`cio_load` (directory creation).
+// - That `fsf` passed to `flb_fstore_file_inactive` belongs to `fs`, and the
+//   chunkio chunk the call closes (a member of `fsf`, not a parameter).
+// - Which node `flb_upstream_ha_node_get` returns (round-robin order), and
+//   the validity of a `last_used_node` left by a caller that removed it.
+// - The eviction behaviour selected by `cache_ttl` and `evict_mode`, and the
+//   value of any status result.
+
+extern fn flb_file_read(path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_fstore_create(path: ptr<mut, u8>, store_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(store_type);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_fstore_file_inactive(fs: ptr<mut, u8>, fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_ha_node_get(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_hash_table_create_with_ttl(cache_ttl: i32,
+                                         evict_mode: i32,
+                                         size: usize,
+                                         max_entries: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache_ttl);
+    ensures normal resource_borrowed(evict_mode);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(max_entries);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_hash_table_set_case_sensitivity(ht: ptr<mut, u8>, status: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};

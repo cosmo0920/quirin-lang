@@ -1,0 +1,9 @@
+plugins/in_storage_backlog/sb.c 0
+src/flb_input_chunk.c 0
+src/flb_storage.c 0
+src/flb_task.c 0
+src/flb_engine.c 1
+1276:    flb_net_dns_ctx_set(&dns_ctx);
+src/flb_engine_dispatch.c 0
+src/flb_scheduler.c 0
+src/flb_output.c 0

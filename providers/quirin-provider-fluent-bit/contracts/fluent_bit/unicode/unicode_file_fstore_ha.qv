@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit unicode conversion helpers (queue row 61, the functions defined
+// in `src/unicode/`; the `src/` part of the row is
+// `fluent_bit/unicode_file_fstore_ha.qv`): resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e,
+// `src/unicode/flb_conv.c`; prototypes at
+// `include/fluent-bit/unicode/flb_wchar.h:194-205`, where
+// `utf_local_conversion_func` is `uint32_t (*)(uint32_t)` (`:178`),
+// projected `fnptr`; `bool` is C `_Bool`; the radix-tree and combined-map
+// pointers are `ptr<const, u8>`.
+// - `flb_convert_to_local_internal` (`src/unicode/flb_conv.c:376-461`):
+//   logs an invalid `encoding` (`:395-396`) and walks `utf` for at most
+//   `len` bytes, writing converted bytes through a cursor into `iso`
+//   (`:405`, `:436`, `:443`) and a terminating NUL (`:459`). It reads
+//   `map` through the static inline `flb_mb_radix_conv` (`:151-219`) and
+//   `cmap` through `bsearch` with the static comparator `compare3` (`:282-295`,
+//   reached through the static `try_combined_conversion_from_utf8`,
+//   `:312-364`, called at `:421`, which writes only `iso`'s bytes and the body's locals). It
+//   calls `conv_func` only as `(*conv_func)(char_code)` (`:441`), a code
+//   point the body computed, and only when `conv_func` is non-NULL (`:440`);
+//   it never stores `conv_func`. Its only other callees are the logging
+//   helpers `flb_report_untranslatable_char` / `flb_report_invalid_encoding`
+//   (`:79-94`, `:107-125`, `snprintf` into a stack buffer and `flb_error`),
+//   `flb_utf_mblen` and `flb_utf8_islegal`. It allocates, frees and retains
+//   nothing; the `int` result is the number of bytes written.
+// - `flb_convert_to_utf_internal` (`src/unicode/flb_conv.c:467-551`): the
+//   same walk from `iso` into `utf` (`:496`, `:512`, `:519-520`, `:527`,
+//   `:544`), reading `map` (`flb_mb_radix_conv`), `cmap` (`bsearch` with
+//   `compare4`, `:300-306`) and calling `conv_func` only as
+//   `(*conv_func)(char_code)` when it is non-NULL (`:524-525`); its other
+//   callees are `flb_encoding_verifymbchar` (`:501`) and the logging helper. It
+//   allocates, frees and retains nothing.
+//
+// Both therefore borrow every argument and call `conv_func` during the call
+// only, zero or more times, with an internal value:
+// `resource_callback_invoked_or_default(conv_func, _)`. Every caller at
+// 1a9b0d532 (`src/unicode/flb_utf8_and_{sjis,big5,uhc,gbk,win}.c`) passes a
+// literal `NULL`, which invokes nothing; the two `flb_utf8_and_gb18030.c`
+// callers (`:191`, `:207`) pass the static designators
+// `flb_conv_18030_to_utf8` / `flb_conv_utf8_to_18030` (`:128-150`, `:155-179`), pure
+// scalar maps. Under contract spec C04.19 the declaration is withdrawn in
+// `flb_conv.c` itself (the defining unit; `callback-withdrawn`), and a
+// designator actual stands only where its candidate has a contract in force.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - That `iso` / `utf` is large enough for the converted bytes and the NUL
+//   (no buffer bound is stated), that `utf` / `iso` holds `len` readable
+//   bytes, and the value of the result.
+// - The log reach of an invalid `encoding` or an untranslatable character.
+// - The `try_combined_conversion_from_utf8` call passing `&iso` rather than
+//   the cursor (`:421`): which bytes of `iso` are written is not custody.
+
+extern fn flb_convert_to_local_internal(utf: ptr<const, u8>,
+                                        len: i32,
+                                        iso: ptr<mut, u8>,
+                                        map: ptr<const, u8>,
+                                        cmap: ptr<const, u8>,
+                                        cmapsize: i32,
+                                        conv_func: fnptr,
+                                        encoding: i32,
+                                        no_error: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(utf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(iso);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(cmap);
+    ensures normal resource_borrowed(cmapsize);
+    ensures normal resource_borrowed(conv_func);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_callback_invoked_or_default(conv_func, _);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_convert_to_utf_internal(iso: ptr<const, u8>,
+                                      len: i32,
+                                      utf: ptr<mut, u8>,
+                                      map: ptr<const, u8>,
+                                      cmap: ptr<const, u8>,
+                                      cmapsize: i32,
+                                      conv_func: fnptr,
+                                      encoding: i32,
+                                      no_error: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iso);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(utf);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(cmap);
+    ensures normal resource_borrowed(cmapsize);
+    ensures normal resource_borrowed(conv_func);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_callback_invoked_or_default(conv_func, _);
+    ensures normal resource_return_none();
+};

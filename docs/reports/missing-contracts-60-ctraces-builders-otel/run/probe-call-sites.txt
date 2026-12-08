@@ -1,0 +1,101 @@
+ctr_encode_opentelemetry_destroy 5/4
+src/opentelemetry/flb_opentelemetry_otlp_proto.c:1393:        ctr_encode_opentelemetry_destroy((cfl_sds_t) payload);
+plugins/processor_fts/fts_traces.c:88:    ctr_encode_opentelemetry_destroy(encoded);
+plugins/out_vivo_exporter/vivo_otlp.c:685:    ctr_encode_opentelemetry_destroy(encoded);
+plugins/out_opentelemetry/opentelemetry.c:1467:            ctr_encode_opentelemetry_destroy(encoded_chunk);
+plugins/out_opentelemetry/opentelemetry.c:1473:        ctr_encode_opentelemetry_destroy(encoded_chunk);
+ctr_resource_span_set_schema_url 5/3
+src/opentelemetry/flb_opentelemetry_traces.c:956:                ctr_resource_span_set_schema_url(ctr_resource_span, url);
+src/opentelemetry/flb_opentelemetry_traces.c:969:            ctr_resource_span_set_schema_url(ctr_resource_span, url);
+plugins/in_event_type/event_type.c:252:    ctr_resource_span_set_schema_url(resource_span, "https://ctraces/resource_span_schema_url");
+plugins/processor_sampling/sampling_tail.c:396:        ctr_resource_span_set_schema_url(new_resource_span, original->schema_url);
+plugins/processor_sampling/sampling_tail.c:620:                ctr_resource_span_set_schema_url(resource_span,
+ctr_scope_span_create 5/3
+src/opentelemetry/flb_opentelemetry_traces.c:794:        scope_span = ctr_scope_span_create(resource_span);
+src/opentelemetry/flb_opentelemetry_traces.c:844:        scope_span = ctr_scope_span_create(resource_span);
+plugins/in_event_type/event_type.c:261:    scope_span = ctr_scope_span_create(resource_span);
+plugins/processor_sampling/sampling_tail.c:430:    new_scope_span = ctr_scope_span_create(target_resource_span);
+plugins/processor_sampling/sampling_tail.c:626:            scope_span = ctr_scope_span_create(resource_span);
+ctr_encode_opentelemetry_create 4/4
+src/opentelemetry/flb_opentelemetry_otlp_proto.c:1517:    encoded = ctr_encode_opentelemetry_create(context);
+plugins/processor_fts/fts_traces.c:80:    encoded = ctr_encode_opentelemetry_create(input);
+plugins/out_vivo_exporter/vivo_otlp.c:665:    encoded = ctr_encode_opentelemetry_create(traces);
+plugins/out_opentelemetry/opentelemetry.c:1453:        encoded_chunk = ctr_encode_opentelemetry_create(ctr);
+ctr_instrumentation_scope_create 4/3
+src/opentelemetry/flb_opentelemetry_traces.c:104:    ins_scope = ctr_instrumentation_scope_create(name_str, version_str, dropped, attr);
+plugins/in_event_type/event_type.c:265:    instrumentation_scope = ctr_instrumentation_scope_create("ctrace", "a.b.c", 3, NULL);
+plugins/processor_sampling/sampling_tail.c:443:        new_instrumentation_scope = ctr_instrumentation_scope_create(
+plugins/processor_sampling/sampling_tail.c:642:                instrumentation_scope = ctr_instrumentation_scope_create(
+ctr_resource_span_create 4/3
+src/opentelemetry/flb_opentelemetry_traces.c:916:    ctr_resource_span = ctr_resource_span_create(ctr);
+plugins/in_event_type/event_type.c:251:    resource_span = ctr_resource_span_create(ctx);
+plugins/processor_sampling/sampling_tail.c:370:    new_resource_span = ctr_resource_span_create(ctr);
+plugins/processor_sampling/sampling_tail.c:591:            resource_span = ctr_resource_span_create(ctr);
+ctr_resource_span_get_resource 4/3
+src/opentelemetry/flb_opentelemetry_traces.c:63:    resource = ctr_resource_span_get_resource(resource_span);
+plugins/in_event_type/event_type.c:255:    resource = ctr_resource_span_get_resource(resource_span);
+plugins/processor_sampling/sampling_tail.c:376:    new_resource = ctr_resource_span_get_resource(new_resource_span);
+plugins/processor_sampling/sampling_tail.c:600:            resource = ctr_resource_span_get_resource(resource_span);
+ctr_scope_span_set_instrumentation_scope 4/3
+src/opentelemetry/flb_opentelemetry_traces.c:128:    ctr_scope_span_set_instrumentation_scope(scope_span, ins_scope);
+plugins/in_event_type/event_type.c:266:    ctr_scope_span_set_instrumentation_scope(scope_span, instrumentation_scope);
+plugins/processor_sampling/sampling_tail.c:450:            ctr_scope_span_set_instrumentation_scope(new_scope_span,
+plugins/processor_sampling/sampling_tail.c:649:                    ctr_scope_span_set_instrumentation_scope(scope_span, instrumentation_scop
+ctr_span_set_attribute_string 4/2
+plugins/in_event_type/event_type.c:290:    ctr_span_set_attribute_string(span_root, "agent", "Fluent Bit");
+plugins/processor_content_modifier/cm_traces.c:61:    if (ctr_span_set_attribute_string(span, name, value) != 0) {
+plugins/processor_content_modifier/cm_traces.c:76:    if (ctr_span_set_attribute_string(span, name, value) != 0) {
+plugins/processor_content_modifier/cm_traces.c:200:        ctr_span_set_attribute_string(span, (char *) name, temporary_value);
+ctr_id_create_random 4/1
+plugins/in_event_type/event_type.c:269:    trace_id = ctr_id_create_random(CTR_ID_OTEL_TRACE_SIZE);
+plugins/in_event_type/event_type.c:272:    span_id = ctr_id_create_random(CTR_ID_OTEL_SPAN_SIZE);
+plugins/in_event_type/event_type.c:350:    trace_id = ctr_id_create_random(CTR_ID_OTEL_TRACE_SIZE);
+plugins/in_event_type/event_type.c:351:    span_id = ctr_id_create_random(CTR_ID_OTEL_SPAN_SIZE);
+ctr_instrumentation_scope_destroy 0/0
+definitions and prototypes in lib/ctraces:
+src/ctr_encode_opentelemetry.c:1483:void ctr_encode_opentelemetry_destroy(cfl_sds_t text)
+include/ctraces/ctr_encode_opentelemetry.h:26:void ctr_encode_opentelemetry_destroy(cfl_sds_t text);
+src/ctr_resource.c:131:int ctr_resource_span_set_schema_url(struct ctrace_resource_span *resource_span, char *url)
+include/ctraces/ctr_resource.h:48:int ctr_resource_span_set_schema_url(struct ctrace_resource_span *resource_span, char *url);
+src/ctr_scope.c:22:struct ctrace_scope_span *ctr_scope_span_create(struct ctrace_resource_span *resource_span)
+include/ctraces/ctr_scope.h:46:struct ctrace_scope_span *ctr_scope_span_create(struct ctrace_resource_span *resource_span);
+src/ctr_encode_opentelemetry.c:1454:cfl_sds_t ctr_encode_opentelemetry_create(struct ctrace *ctr)
+include/ctraces/ctr_encode_opentelemetry.h:25:cfl_sds_t ctr_encode_opentelemetry_create(struct ctrace *ctr);
+src/ctr_scope.c:101:struct ctrace_instrumentation_scope *ctr_instrumentation_scope_create(char *name, char *version,
+include/ctraces/ctr_scope.h:52:struct ctrace_instrumentation_scope *ctr_instrumentation_scope_create(char *name, char *version,
+src/ctr_resource.c:94:struct ctrace_resource_span *ctr_resource_span_create(struct ctrace *ctx)
+include/ctraces/ctr_resource.h:46:struct ctrace_resource_span *ctr_resource_span_create(struct ctrace *ctx);
+src/ctr_resource.c:125:struct ctrace_resource *ctr_resource_span_get_resource(struct ctrace_resource_span *resource_span)
+include/ctraces/ctr_resource.h:47:struct ctrace_resource *ctr_resource_span_get_resource(struct ctrace_resource_span *resource_span);
+src/ctr_scope.c:89:void ctr_scope_span_set_instrumentation_scope(struct ctrace_scope_span *scope_span,
+include/ctraces/ctr_scope.h:49:void ctr_scope_span_set_instrumentation_scope(struct ctrace_scope_span *scope_span, struct ctrace_instrumentation_scope *ins_scope);
+src/ctr_span.c:231:int ctr_span_set_attribute_string(struct ctrace_span *span, char *key, char *value)
+include/ctraces/ctr_span.h:132:int ctr_span_set_attribute_string(struct ctrace_span *span, char *key, char *value);
+src/ctr_id.c:23:struct ctrace_id *ctr_id_create_random(size_t size)
+include/ctraces/ctr_id.h:34:struct ctrace_id *ctr_id_create_random(size_t size);
+src/ctr_scope.c:135:void ctr_instrumentation_scope_destroy(struct ctrace_instrumentation_scope *ins_scope)
+include/ctraces/ctr_scope.h:55:void ctr_instrumentation_scope_destroy(struct ctrace_instrumentation_scope *ins_scope);
+calls from lib/ctraces/src (definitions excluded):
+ctr_encode_opentelemetry_destroy 0
+ctr_resource_span_set_schema_url 1
+ctr_scope_span_create 2
+ctr_encode_opentelemetry_create 0
+ctr_instrumentation_scope_create 2
+ctr_resource_span_create 2
+ctr_resource_span_get_resource 1
+ctr_scope_span_set_instrumentation_scope 2
+ctr_span_set_attribute_string 0
+ctr_id_create_random 0
+ctr_instrumentation_scope_destroy 3
+existing extern fn declarations under providers/:
+ctr_encode_opentelemetry_destroy 0
+ctr_resource_span_set_schema_url 0
+ctr_scope_span_create 0
+ctr_encode_opentelemetry_create 0
+ctr_instrumentation_scope_create 0
+ctr_resource_span_create 0
+ctr_resource_span_get_resource 0
+ctr_scope_span_set_instrumentation_scope 0
+ctr_span_set_attribute_string 0
+ctr_id_create_random 0
+ctr_instrumentation_scope_destroy 0

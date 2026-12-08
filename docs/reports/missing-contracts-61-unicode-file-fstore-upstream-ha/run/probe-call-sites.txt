@@ -1,0 +1,69 @@
+flb_convert_to_local_internal 6/6
+src/unicode/flb_utf8_and_sjis.c:51:    converted = flb_convert_to_local_internal(src, len, *dest,
+src/unicode/flb_utf8_and_big5.c:52:    converted = flb_convert_to_local_internal(src, len, *dest,
+src/unicode/flb_utf8_and_win.c:100:            converted = flb_convert_to_local_internal(src, len, *dest,
+src/unicode/flb_utf8_and_gb18030.c:207:    converted = flb_convert_to_local_internal(src, len, *dest,
+src/unicode/flb_utf8_and_uhc.c:51:    converted = flb_convert_to_local_internal(src, len, *dest,
+src/unicode/flb_utf8_and_gbk.c:52:    converted = flb_convert_to_local_internal(src, len, *dest,
+flb_convert_to_utf_internal 6/6
+src/unicode/flb_utf8_and_sjis.c:35:    converted = flb_convert_to_utf_internal(src, len, *dest,
+src/unicode/flb_utf8_and_big5.c:36:    converted = flb_convert_to_utf_internal(src, len, *dest,
+src/unicode/flb_utf8_and_win.c:75:            converted = flb_convert_to_utf_internal(src, len, *dest,
+src/unicode/flb_utf8_and_gb18030.c:191:    converted = flb_convert_to_utf_internal(src, len, *dest,
+src/unicode/flb_utf8_and_uhc.c:35:    converted = flb_convert_to_utf_internal(src, len, *dest,
+src/unicode/flb_utf8_and_gbk.c:36:    converted = flb_convert_to_utf_internal(src, len, *dest,
+flb_fstore_create 5/5
+plugins/out_azure_kusto/azure_kusto_store.c:444:    fs = flb_fstore_create(tmp, type);
+plugins/out_calyptia/calyptia.c:556:    fs = flb_fstore_create(ctx->store_path, FLB_FSTORE_FS);
+plugins/out_s3/s3_store.c:645:    fs = flb_fstore_create(ctx->buffer_dir, type);
+plugins/out_gcs/gcs_store.c:97:    ctx->fs = flb_fstore_create(ctx->store_dir, FLB_FSTORE_FS);
+plugins/out_azure_blob/azure_blob_store.c:274:    fs = flb_fstore_create(tmp, type);
+flb_file_read 5/4
+src/flb_env.c:175:        fs_buf = flb_file_read(value);
+src/flb_env.c:275:                    fs_buf = flb_file_read(file);
+plugins/in_prometheus_textfile/prometheus_textfile.c:270:                content = flb_file_read(files->entries[i]->data.as_string);
+plugins/out_oracle_log_analytics/oci_logan_conf.c:106:    content = flb_file_read(ctx->config_file_location);
+plugins/in_node_exporter_metrics/ne_textfile_linux.c:146:        contents = flb_file_read(entry->str);
+flb_fstore_file_inactive 5/4
+src/flb_fstore.c:545:            flb_fstore_file_inactive(fs, fsf);
+plugins/out_azure_kusto/azure_kusto_store.c:647:    ret = flb_fstore_file_inactive(ctx->fs, fsf);
+plugins/out_s3/s3_store.c:812:    ret = flb_fstore_file_inactive(ctx->fs, fsf);
+plugins/out_s3/s3_store.c:924:        flb_fstore_file_inactive(ctx->fs, fsf);
+plugins/out_azure_blob/azure_blob_store.c:399:    ret = flb_fstore_file_inactive(ctx->fs, fsf);
+flb_upstream_ha_node_get 5/4
+src/flb_http_client.c:2646:        upstream_node = flb_upstream_ha_node_get(client->upstream_ha);
+plugins/out_azure_kusto/azure_kusto_ingest.c:155:    u_node = flb_upstream_ha_node_get(ctx->resources->blob_ha);
+plugins/out_azure_kusto/azure_kusto_ingest.c:421:    u_node = flb_upstream_ha_node_get(ctx->resources->queue_ha);
+plugins/out_forward/forward.c:1316:        f_node = flb_upstream_ha_node_get(ctx->ha);
+plugins/out_es/es.c:1441:        node = flb_upstream_ha_node_get(ctx->ha);
+flb_hash_table_create_with_ttl 5/2
+plugins/filter_kubernetes/kube_conf.c:129:        ctx->hash_table = flb_hash_table_create_with_ttl(ctx->kube_meta_cache_ttl,
+plugins/filter_kubernetes/kube_conf.c:141:        ctx->namespace_hash_table = flb_hash_table_create_with_ttl(
+plugins/filter_kubernetes/kube_conf.c:193:    ctx->aws_pod_service_hash_table = flb_hash_table_create_with_ttl(ctx->aws_pod_service_map_ttl,
+plugins/filter_ecs/ecs.c:183:    ctx->container_hash_table = flb_hash_table_create_with_ttl(ctx->ecs_meta_cache_ttl,
+plugins/filter_ecs/ecs.c:192:    ctx->failed_metadata_request_tags = flb_hash_table_create_with_ttl(ctx->ecs_meta_cache_ttl,
+flb_hash_table_set_case_sensitivity 5/2
+src/flb_http_common.c:105:    flb_hash_table_set_case_sensitivity(request->headers, FLB_FALSE);
+src/flb_http_common.c:113:    flb_hash_table_set_case_sensitivity(request->trailer_headers, FLB_FALSE);
+src/flb_http_common.c:1025:    flb_hash_table_set_case_sensitivity(response->headers, FLB_FALSE);
+src/flb_http_common.c:1035:    flb_hash_table_set_case_sensitivity(response->trailer_headers, FLB_FALSE);
+plugins/out_s3/s3.c:4969:        flb_hash_table_set_case_sensitivity(tags, FLB_TRUE);
+macros / static inlines:
+definitions:
+src/flb_fstore.c:238:int flb_fstore_file_inactive(struct flb_fstore *fs,
+src/flb_fstore.c:479:struct flb_fstore *flb_fstore_create(char *path, int store_type)
+src/flb_upstream_ha.c:88:struct flb_upstream_node *flb_upstream_ha_node_get(struct flb_upstream_ha *ctx)
+src/flb_file.c:52:flb_sds_t flb_file_read(const char *path)
+src/unicode/flb_conv.c:377:flb_convert_to_local_internal(const unsigned char *utf, int len,
+src/unicode/flb_conv.c:468:flb_convert_to_utf_internal(const unsigned char *iso, int len,
+src/flb_hash_table.c:139:struct flb_hash_table *flb_hash_table_create_with_ttl(int cache_ttl, int evict_mode,
+src/flb_hash_table.c:217:void flb_hash_table_set_case_sensitivity(struct flb_hash_table *ht, int status)
+prototypes in include/:
+include/fluent-bit/flb_fstore.h:60:struct flb_fstore *flb_fstore_create(char *path, int store_type);
+include/fluent-bit/flb_fstore.h:87:int flb_fstore_file_inactive(struct flb_fstore *fs,
+include/fluent-bit/flb_hash_table.h:67:struct flb_hash_table *flb_hash_table_create_with_ttl(int cache_ttl, int evict_mode,
+include/fluent-bit/flb_hash_table.h:71:void flb_hash_table_set_case_sensitivity(struct flb_hash_table *ht, int status);
+include/fluent-bit/flb_file.h:27:flb_sds_t flb_file_read(const char *path);
+include/fluent-bit/unicode/flb_wchar.h:194:extern int  flb_convert_to_local_internal(const unsigned char *utf, int len,
+include/fluent-bit/unicode/flb_wchar.h:200:extern int  flb_convert_to_utf_internal(const unsigned char *iso, int len,
+include/fluent-bit/flb_upstream_ha.h:38:struct flb_upstream_node *flb_upstream_ha_node_get(struct flb_upstream_ha *ctx);
