@@ -6626,7 +6626,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 237,
+  "contract_modules": 243,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6901,7 +6901,7 @@
    "crates/quirin-audit-plugin-openssl",
    "crates/quirin-source-analysis"
   ],
-  "provider_workspace_members": 20,
+  "provider_workspace_members": 21,
   "provider_workspace_member_paths": [
    "conformance",
    "qcore-provider-chunkio",
@@ -6922,14 +6922,15 @@
    "quirin-provider-plugin",
    "quirin-provider-shared",
    "quirin-provider-sqlite",
+   "quirin-provider-wamr",
    "quirin-provider-yyjson"
   ],
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r132 (USER DECISIONS 2026-12-08: \"Start the next five rows #52-#56\"; \"we MUST NOT run the full gate on each of the implementation cards. We MUST run the full gate in the tip branch for r132\"; \"Land r132 when the gate passes\"; rebase onto the latest remote main with --rebase-merges instead of merging it). Contents: R132-52 658040a1e, R132-53 e286a5da3, R132-54 4820e8391, R132-55 c64cb8193, R132-56 1702b4df8 (queue rows #52-#56) and their integration amendments. Assembled on main d267ea9e3 and rebased onto 796296fe7, e1ccfd290 and bd82503ed; each rebased tip differed from the previous one by exactly main's own diff. Full gates on 8f1430fb9 and fc29cb8ed were stopped when main moved. The user merged the rebased tip db53f3f71 into main as 6fbc30db3 (tree identical). The full landing gate then ran on 45fbc9826 (6fbc30db3 plus the README commit recording the third rebase; base bd82503ed): 13 of 14 steps exit 0; Rust 736 units, 10882 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; provider package build/verify exit 0; provider workspace tests 194 passed, 1 ignored; provider fmt and Clippy exit 0; Python 861 tests with one failure, test_build_matrix_sections on the committed matrix's Lean count alone (587 committed vs 589 on disk), which build_matrix.py --gate regenerated on this record. Provider checks on the rebased tip: contracts.py sync no change, check exit 0, quirin-audit views --check exit 0 (79 multi-module functions, 83 relations). No card changes Lean; check_lean_audits.py exit 0 on the records tree (589 audits). This record follows main c17951915; main's commits 88e76e1ff..c17951915 were not gated here with r132. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
-  "workspace_tests": 10882,
-  "provider_tests": 194,
+  "note": "Landing integrate/r133 (USER DECISIONS 2026-12-08: \"Start the next five rows #57-#61\"; 2026-12-09: \"Merge the finished cards onto integrate/r133 and don't run the full gate on each of the implementation cards. If you want to run the test cases on each cards, you just need to run provider and quirin-audit related tests and sync the custody task. After merging the r133 tip branch, you're finally able to run the full gate of the testing.\"; \"Land r133 now\"). Contents: R133-57 df7297fad, R133-58 014e7257e, R133-59 43f038051, R133-60 d84044e50, R133-61 cc7bd1c1e (queue rows #57-#61; 40 of 48 candidates declared, 8 omitted fail-closed), the base test fix 6edc07c8c (Parser::declared_non_local_exit classified in PARSER_FIELDS; every_parser_field_is_classified_in_declaration_order failed on main 035b4637c after c17951915), and their integration amendments. Base main 035b4637c; every card started from it. Each card's scoped gate was stopped by user decision before its provider workspace tests finished; their crate tests, contracts.py sync and check exit 0. On the merged tip: contracts.py sync no change, check exit 0, quirin-audit views --check exit 0 (80 multi-module functions, 84 relations). Full landing gate via scripts/gate_scope.py --base 035b4637c --full --landing through private/toolchain/env.sh on 0dbef4792: all 14 steps exit 0; Rust 737 units / 783 summaries, 10886 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 861 tests OK; provider package build/verify exit 0; provider workspace tests 206 passed, 1 ignored; provider fmt and Clippy exit 0. No card changes Lean; check_lean_audits.py exit 0 (589 audits). Main did not move during the gate. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
+  "workspace_tests": 10886,
+  "provider_tests": 206,
   "python_evidence_validator_tests": 861,
   "lean_audits": 589,
   "lean_audit_files": [
@@ -7527,9 +7528,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 45fbc9826 (user merge 6fbc30db3 of the r132 tip db53f3f71 plus the README commit; base bd82503ed): 13 of 14 steps exit 0 (Rust 10882 passed, provider 194 passed / 1 ignored); Python 861 tests failed only on the committed-matrix Lean count (587 vs 589), regenerated by build_matrix.py on this record; Lean 589 audits exit 0 on the records tree",
+  "standing_gate": "full landing gate on 0dbef4792 (base 035b4637c): 14 of 14 steps exit 0 (Rust 10886 passed, provider 206 passed / 1 ignored, Python 861); Lean 589 audits exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/r132-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/r133-integration/integration/gate.json)"
  },
  "named_followups": [
   {

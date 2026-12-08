@@ -116,6 +116,14 @@ exited 0, apart from the base failure below. Each card's crate tests,
   0 (80 multi-module functions, 84 relations; R133-58 adds the
   `rd_kafka_topic_name` projection).
 - **Lean.** No card changes Lean.
+- **Landing gate.** One full gate ran on the merged tip, as the user
+  required, with `gate_scope.py --full --landing` (base `035b4637c`) through
+  the private toolchain, on `0dbef4792`. All 14 steps exit 0. Rust: 737
+  units, 10886 passed, 0 failed, 25 ignored. fmt, Clippy and both
+  reevaluation examples exit 0. Python: 861 tests OK. Provider package build
+  and verify exit 0. Provider tests: 206 passed, 1 ignored. Provider fmt and
+  Clippy exit 0. `check_lean_audits.py` exits 0 (589 audits). Main had not
+  moved, so the tip landed without a rebase.
 
 ## For the user
 

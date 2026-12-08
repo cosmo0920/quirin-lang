@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/r133 (USER DECISIONS 2026-12-08: \"Start the next five rows #57-#61\"; 2026-12-09: \"Merge the finished cards onto integrate/r133 and don't run the full gate on each of the implementation cards. If you want to run the test cases on each cards, you just need to run provider and quirin-audit related tests and sync the custody task. After merging the r133 tip branch, you're finally able to run the full gate of the testing.\"; \"Land r133 now\"). Contents: R133-57 df7297fad, R133-58 014e7257e, R133-59 43f038051, R133-60 d84044e50, R133-61 cc7bd1c1e (queue rows #57-#61; 40 of 48 candidates declared, 8 omitted fail-closed), the base test fix 6edc07c8c (Parser::declared_non_local_exit classified in PARSER_FIELDS; every_parser_field_is_classified_in_declaration_order failed on main 035b4637c after c17951915), and their integration amendments. Base main 035b4637c; every card started from it. Each card's scoped gate was stopped by user decision before its provider workspace tests finished; their crate tests, contracts.py sync and check exit 0. On the merged tip: contracts.py sync no change, check exit 0, quirin-audit views --check exit 0 (80 multi-module functions, 84 relations). Full landing gate via scripts/gate_scope.py --base 035b4637c --full --landing through private/toolchain/env.sh on 0dbef4792: all 14 steps exit 0; Rust 737 units / 783 summaries, 10886 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 861 tests OK; provider package build/verify exit 0; provider workspace tests 206 passed, 1 ignored; provider fmt and Clippy exit 0. No card changes Lean; check_lean_audits.py exit 0 (589 audits). Main did not move during the gate. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
+  "workspace_tests": 10886,
+  "provider_tests": 206,
+  "python_evidence_validator_tests": 861,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 0dbef4792 (base 035b4637c): 14 of 14 steps exit 0 (Rust 10886 passed, provider 206 passed / 1 ignored, Python 861); Lean 589 audits exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 589
+}
