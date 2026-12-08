@@ -38,6 +38,7 @@
     "providers/qcore-provider-cmetrics/contracts/cmetrics/mpack_string_out.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/logging.qv",
     "providers/qcore-provider-cmetrics/contracts/cmetrics/prometheus_remote_write.qv",
+    "providers/qcore-provider-cmetrics/contracts/cmetrics/resource_codec_labels.qv",
     "providers/qcore-provider-ctraces/contracts/ctraces/context_lifetime.qv",
     "providers/qcore-provider-ctraces/contracts/ctraces/mpack_string_out.qv",
     "providers/qcore-provider-ctraces/contracts/ctraces/resource_mpack_core.qv",
