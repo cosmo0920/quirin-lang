@@ -1,0 +1,94 @@
+flb_downstream_worker_runtime_foreach 6/3
+src/http_server/flb_http_server.c:1585:        return flb_downstream_worker_runtime_foreach(server->runtime,
+src/http_server/flb_http_server.c:1598:        return flb_downstream_worker_runtime_foreach(server->runtime,
+plugins/in_forward/fw.c:788:            ret = flb_downstream_worker_runtime_foreach(ctx->runtime,
+plugins/in_forward/fw.c:842:            ret = flb_downstream_worker_runtime_foreach(ctx->runtime,
+plugins/in_tcp/tcp.c:395:        ret = flb_downstream_worker_runtime_foreach(ctx->runtime,
+plugins/in_tcp/tcp.c:417:        ret = flb_downstream_worker_runtime_foreach(ctx->runtime,
+flb_downstream_conn_event_accept 5/5
+src/http_server/flb_http_server.c:892:        result = flb_downstream_conn_event_accept(
+plugins/in_forward/fw.c:303:    ret = flb_downstream_conn_event_accept(ctx->downstream,
+plugins/in_mqtt/mqtt.c:133:    ret = flb_downstream_conn_event_accept(ctx->downstream,
+plugins/in_syslog/syslog.c:80:    ret = flb_downstream_conn_event_accept(ctx->downstream,
+plugins/in_tcp/tcp.c:298:    ret = flb_downstream_conn_event_accept(ctx->downstream,
+flb_downstream_conn_pending_destroy 5/5
+src/http_server/flb_http_server.c:921:        flb_downstream_conn_pending_destroy(context->server.downstream);
+src/flb_downstream.c:1217:        flb_downstream_conn_pending_destroy(stream);
+plugins/in_forward/fw.c:564:        flb_downstream_conn_pending_destroy(ctx->downstream);
+plugins/in_udp/udp.c:200:        flb_downstream_conn_pending_destroy(ctx->downstream);
+plugins/in_tcp/tcp.c:195:        flb_downstream_conn_pending_destroy(ctx->downstream);
+flb_net_accept 5/4
+src/flb_io.c:81:    connection->fd = flb_net_accept(connection->downstream->server_fd);
+src/http_server/flb_http_server.c:818:        fd = flb_net_accept(server->downstream->server_fd);
+src/flb_downstream.c:514:            connection_fd = flb_net_accept(stream->server_fd);
+src/flb_downstream.c:784:        connection_fd = flb_net_accept(stream->server_fd);
+plugins/in_event_test/event_test.c:177:    fd = flb_net_accept(ctx->server_fd);
+flb_net_dns_ctx_set 5/4
+src/flb_downstream_worker.c:261:    flb_net_dns_ctx_set(&dns_ctx);
+src/flb_downstream_worker.c:344:        flb_net_dns_ctx_set(NULL);
+src/flb_engine.c:1276:    flb_net_dns_ctx_set(&dns_ctx);
+src/flb_input_thread.c:373:    flb_net_dns_ctx_set(&dns_ctx);
+src/flb_output_thread.c:438:    flb_net_dns_ctx_set(&dns_ctx);
+flb_connection_destroy 5/3
+src/flb_connection.c:69:            flb_connection_destroy(connection);
+src/flb_downstream.c:496:    flb_connection_destroy(connection);
+src/flb_downstream.c:819:        flb_connection_destroy(connection);
+src/flb_downstream.c:832:        flb_connection_destroy(connection);
+src/flb_upstream.c:699:    flb_connection_destroy(u_conn);
+flb_connection_unset_connection_timeout 5/3
+src/flb_connection.c:40:    flb_connection_unset_connection_timeout(connection);
+src/flb_downstream.c:145:    flb_connection_unset_connection_timeout(connection);
+src/flb_downstream.c:580:        flb_connection_unset_connection_timeout(connection);
+src/flb_upstream.c:752:        flb_connection_unset_connection_timeout(conn);
+src/flb_upstream.c:764:    flb_connection_unset_connection_timeout(conn);
+flb_downstream_worker_runtime_start 4/4
+src/http_server/flb_http_server.c:1201:    result = flb_downstream_worker_runtime_start(&session->runtime, &options);
+plugins/in_forward/fw.c:579:    return flb_downstream_worker_runtime_start(&ctx->runtime, &options);
+plugins/in_udp/udp.c:215:    return flb_downstream_worker_runtime_start(&ctx->runtime, &options);
+plugins/in_tcp/tcp.c:210:    return flb_downstream_worker_runtime_start(&ctx->runtime, &options);
+flb_downstream_pause 4/3
+src/http_server/flb_http_server.c:1520:        flb_downstream_pause(server->downstream);
+plugins/in_forward/fw.c:600:        flb_downstream_pause(ctx->downstream);
+plugins/in_tcp/tcp.c:231:        flb_downstream_pause(ctx->downstream);
+plugins/in_tcp/tcp.c:404:    flb_downstream_pause(ctx->downstream);
+flb_downstream_resume 4/3
+src/http_server/flb_http_server.c:1550:        flb_downstream_resume(server->downstream);
+plugins/in_forward/fw.c:619:        flb_downstream_resume(ctx->downstream);
+plugins/in_tcp/tcp.c:248:        flb_downstream_resume(ctx->downstream);
+plugins/in_tcp/tcp.c:426:    flb_downstream_resume(ctx->downstream);
+== definitions, prototypes, macros, static inlines
+src/flb_downstream_worker.c:534:int flb_downstream_worker_runtime_foreach(struct flb_downstream_worker_runtime *runtime,
+include/fluent-bit/flb_downstream_worker.h:59:int flb_downstream_worker_runtime_foreach(struct flb_downstream_worker_runtime *runtime,
+src/flb_downstream.c:866:int flb_downstream_conn_event_accept(
+include/fluent-bit/flb_downstream.h:95:int flb_downstream_conn_event_accept(
+src/flb_downstream.c:1189:int flb_downstream_conn_pending_destroy(struct flb_downstream *stream)
+include/fluent-bit/flb_downstream.h:128:int flb_downstream_conn_pending_destroy(struct flb_downstream *stream);
+include/fluent-bit/flb_downstream_conn.h:30:int flb_downstream_conn_pending_destroy(struct flb_downstream *downstream);
+src/flb_network.c:2027:flb_sockfd_t flb_net_accept(flb_sockfd_t server_fd)
+include/fluent-bit/flb_network.h:177:flb_sockfd_t flb_net_accept(flb_sockfd_t server_fd);
+src/flb_network.c:117:void flb_net_dns_ctx_set(struct flb_net_dns *dns_ctx)
+include/fluent-bit/flb_network.h:133:void flb_net_dns_ctx_set(struct flb_net_dns *dns_ctx);
+src/flb_connection.c:81:void flb_connection_destroy(struct flb_connection *connection)
+include/fluent-bit/flb_connection.h:208:void flb_connection_destroy(struct flb_connection *connection);
+src/flb_connection.c:252:void flb_connection_unset_connection_timeout(struct flb_connection *connection)
+include/fluent-bit/flb_connection.h:218:void flb_connection_unset_connection_timeout(struct flb_connection *connection);
+src/flb_downstream_worker.c:352:int flb_downstream_worker_runtime_start(struct flb_downstream_worker_runtime **out_runtime,
+include/fluent-bit/flb_downstream_worker.h:52:int flb_downstream_worker_runtime_start(struct flb_downstream_worker_runtime **out_runtime,
+src/flb_downstream.c:597:void flb_downstream_pause(struct flb_downstream *stream)
+include/fluent-bit/flb_downstream.h:85:void flb_downstream_pause(struct flb_downstream *stream);
+src/flb_downstream.c:604:void flb_downstream_resume(struct flb_downstream *stream)
+include/fluent-bit/flb_downstream.h:86:void flb_downstream_resume(struct flb_downstream *stream);
+== FLB_HAVE_ACCEPT4 in the prepared compile database (src/flb_network.c entries)
+src/flb_network.c True
+src/flb_network.c True
+== existing declarations under providers/
+flb_downstream_worker_runtime_foreach 0
+flb_downstream_conn_event_accept 0
+flb_downstream_conn_pending_destroy 0
+flb_net_accept 0
+flb_net_dns_ctx_set 0
+flb_connection_destroy 0
+flb_connection_unset_connection_timeout 0
+flb_downstream_worker_runtime_start 0
+flb_downstream_pause 0
+flb_downstream_resume 0
