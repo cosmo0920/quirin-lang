@@ -84,6 +84,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/cfl/sds_lifetime.qv"),
     ),
     ("cfl/time.qv", include_str!("../contracts/cfl/time.qv")),
+    (
+        "cfl/variant_kvlist_sds.qv",
+        include_str!("../contracts/cfl/variant_kvlist_sds.qv"),
+    ),
 ];
 
 /// The source text of one owned module, by logical path.

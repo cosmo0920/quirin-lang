@@ -315,8 +315,6 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [connect-libc-effect-claims](connect-libc-effect-claims/README.md) | CONNECT-LIBC-EFFECT-CLAIMS: libc effect claims held outside quirin-provider-libc |
 
-| [consumed-return-custody-conflict](consumed-return-custody-conflict/README.md) | Consumed-return custody conflict (`cmt_otlp_metadata.c::legacy_child`) |
-
 | [contract-adoption-not-in-force](archive/contracts-and-premises/contract-adoption-not-in-force/README.md) | CONTRACT-ADOPTION-NOT-IN-FORCE |
 
 | [contract-check-load-path](archive/contracts-and-premises/contract-check-load-path/README.md) | CONTRACT-CHECK-LOAD-PATH |
@@ -966,7 +964,7 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-51-sched-proxy-hs](missing-contracts-51-sched-proxy-hs/README.md) | MISSING-CONTRACTS-51-SCHED-PROXY-HS |
 
-| [missing-contracts-55-mpack-reader](missing-contracts-55-mpack-reader/README.md) | MISSING-CONTRACTS-55-MPACK-READER |
+| [missing-contracts-56-cfl-variant-kvlist-sds](missing-contracts-56-cfl-variant-kvlist-sds/README.md) | MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
 

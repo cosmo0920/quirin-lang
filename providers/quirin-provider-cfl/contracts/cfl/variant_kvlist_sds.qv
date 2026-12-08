@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// CFL variant and kvlist builders, SDS growth and arena options —
+// resource-projection vocabulary version 1 (`resource_view`). Queue row #56
+// (card MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e, the
+// bundled CFL definitions (every function below is defined directly in
+// `lib/cfl/src/`, so the module is flat under `cfl/`).
+//
+// - `cfl_variant_create_from_bytes` (`lib/cfl/src/cfl_variant.c:255-288`):
+//   returns NULL for a NULL `value` with a non-zero `length` (`:259-261`) or
+//   a failed `cfl_variant_create` (`:263-266`; `:405-418`, one `calloc`ed
+//   variant with `arena = NULL`). When `referenced` is non-zero it STORES
+//   `value` itself (`:269-270`), which `cfl_variant_destroy` then never frees
+//   (`:624-626`): a retention of the caller's buffer, which v1 cannot guard
+//   by a non-zero test. So the declaration states the copying arm only,
+//   under `resource_literal_argument(referenced, 0)` (C04.5), as the landed
+//   `cfl_kvlist_insert_bytes` and `cfl_variant_create_from_bytes_in` do; all
+//   nine calls in Fluent Bit `src/` and `plugins/` pass `CFL_FALSE`
+//   (`cfl.h:23`, `0`). On that arm a `length` above `INT_MAX` frees the
+//   variant and returns NULL (`:273-276`); otherwise the bytes are copied by
+//   `cfl_sds_create_len(value, length)` (`:278`; `cfl_sds.c:203-206`, the
+//   heap arm of `cfl_sds_create_len_in`), and a failed copy frees the variant
+//   and returns NULL (`:279-282`). `value` is only read. The result is an
+//   owned, nullable heap variant. Its release, `cfl_variant_destroy`
+//   (`cfl_variant.c:615-637`; `cfl/sds_lifetime.qv`,
+//   `resource_released(instance, nullable)`), frees the non-referenced sds
+//   (`cfl_sds_destroy`, `cfl_sds.c:250-275`, `free` for a heap string) and
+//   the variant (`variant_instance_release`, `cfl_variant.c:26-39`, `free`
+//   for `arena == NULL`). Prototype `cfl_variant.h:81`.
+// - `cfl_kvlist_insert_kvlist_s` (`lib/cfl/src/cfl_kvlist.c:407-437`): the
+//   `_s` form behind the landed `cfl_kvlist_insert_kvlist`
+//   (`cfl/sds_lifetime.qv`, `:661-669`), with the same reading:
+//   * -1 for a NULL `list`, `key` or `value`, or `key_size > INT_MAX`
+//     (`:413-415`), or `list == value` (`:417-419`); nothing changed.
+//   * -1 when `cfl_variant_create_from_kvlist_in(list->arena, value)`
+//     (`cfl_variant.c:594-613`) returns NULL: another arena (`:599-601`), no
+//     memory (`cfl_variant_create_in`, `:420-435`), or
+//     `cfl_container_claim_kvlist` (`cfl_container.c:440-454`) refusing a
+//     list another container already owns, after which the fresh variant is
+//     released (`:605-608`); `value` unchanged.
+//   * -2 when `cfl_kvlist_insert_s` (`cfl_kvlist.c:439-496`) refuses (arena
+//     mismatch `:449-451`, pair or key allocation `:453-476`, or
+//     `cfl_container_move_variant_to_kvlist`, `cfl_container.c:526-575`, on a
+//     cycle or a claim failure): the body calls
+//     `cfl_container_release_variant(value_instance)` (`cfl_container.c:577-601`,
+//     `value->owner` back to NULL), sets `value_instance->data.as_kvlist` to
+//     NULL and destroys only the variant (`cfl_kvlist.c:428-434`), so `value`
+//     is the caller's again.
+//   * 0 after the pair is linked into `list` with the variant owning
+//     `value`: destroying the list destroys the variant, which destroys
+//     `value` (`cfl_variant_destroy`, `cfl_variant.c:632-634`).
+//   So `eq 0`: `value` is the list's, `resource_consumed`; `ne 0`: the
+//   caller's, `resource_owned`; both `nullable` (a NULL `value` returns -1).
+//   `key` is copied (`cfl_sds_create_len_in`, `cfl_kvlist.c:465`), `key_size`
+//   is a scalar and `list` keeps its custody: all `resource_borrowed`.
+//   Prototype `cfl_kvlist.h:143-145`.
+// - `cfl_arena_options_init` (`lib/cfl/src/cfl_arena.c:226-234`): returns for
+//   a NULL `options`; otherwise `memset`s the caller's struct to zero and
+//   sets `struct_size` (`:232-233`). It writes the borrowed struct's own
+//   fields (the function-pointer members are zeroed, never set), allocates,
+//   frees and keeps nothing. Prototype `cfl_arena.h:36`, returning `void`.
+// - `cfl_sds_increase` (`lib/cfl/src/cfl_sds.c:142-192`): returns NULL for a
+//   NULL `s` (`:151-153`) and `s` itself for `len == 0` (`:158-160`). It
+//   returns NULL, leaving `s` as it was, on a size overflow (`:162-169`). An
+//   arena string (`CFL_SDS_ARENA_FLAG`, `:170`) is grown by allocating a new
+//   string from the same arena (`sds_alloc`, `:63-131`; NULL on failure, `s`
+//   untouched, `:172-174`), copying it, and `cfl_sds_destroy(s)` (`:178`)
+//   before returning the new one. A heap string is grown by
+//   `realloc(head, new_size)` (`:183`), NULL on failure with the block
+//   unchanged (`:184-186`). In every case a NULL result leaves `s` live and
+//   a non-NULL result replaces it: `resource_return_reallocated(s, nullable)`
+//   over `resource_owned(s, nullable)`, the reading the landed `cfl_sds_cat`
+//   carries (`cfl/sds_lifetime.qv`) for the same growth. Prototype
+//   `cfl_sds.h:68`; `cfl_sds_t` is `char *` (`:32`).
+// - `cfl_kvlist_contains` (`lib/cfl/src/cfl_kvlist.c:762-766`) is
+//   `cfl_kvlist_contains_ex(kvlist, name, CFL_KVLIST_MATCH_CASE_INSENSITIVE)`
+//   (`:768-791`): `CFL_FALSE` for a NULL argument, otherwise `strlen(name)`
+//   and a walk of the pairs comparing keys (`key_matches`, `:498-523`, reads
+//   only). It allocates, frees and keeps nothing. Prototype `cfl_kvlist.h:163`.
+// - `cfl_kvlist_fetch_s` (`lib/cfl/src/cfl_kvlist.c:547-552`) is
+//   `cfl_kvlist_fetch_s_ex(list, key, key_size, CASE_INSENSITIVE)`
+//   (`:525-545`): NULL for a NULL `list` or `key` or a missing key;
+//   otherwise `pair->val`, the variant the list owns through its pair. The
+//   result is a child the list keeps:
+//   `resource_return_borrowed_from(list, nullable)` (C04.3.4), as the landed
+//   `cfl_kvlist_fetch`. `key` is only read. Prototype `cfl_kvlist.h:151-152`.
+// - `cfl_sds_avail` (`lib/cfl/src/cfl_sds.c:51-61`): `0` for a NULL `s`;
+//   otherwise the header's `alloc` (masked) minus `len`. Reads only.
+//   Prototype `cfl_sds.h:67`.
+//
+// ABI: `struct cfl_kvlist *`, `struct cfl_arena_options *`, `char *` and
+// `cfl_sds_t` are `ptr<mut, u8>`; `size_t` is `usize`; `int` is `i32`;
+// `void` is `unit`. Parameter names follow the definitions.
+//
+// Omitted fail-closed (not declared here):
+// - `cfl_variant_create_from_kvlist` (`cfl_variant.c:373-390`) and
+//   `cfl_variant_create_from_array` (`:354-371`) hand the caller's `value`
+//   to the result exactly when the result is non-NULL
+//   (`cfl_container_claim_kvlist` / `_array`, `:379-384`, `:360-365`); a NULL
+//   result leaves it the caller's. v1 has no disposition keyed on a pointer
+//   result's nullness (C04.13 requires a signed integer status), the open
+//   follow-up CFL-RESULT-NULLNESS-HANDOFF.
+// - `cfl_kvlist_create_like` (`cfl_kvlist.c:118-125`) returns
+//   `cfl_kvlist_create_in(parent->arena)`: a caller-owned heap list when
+//   `parent->arena` is NULL, an arena-kept block otherwise. The arm is
+//   selected by a MEMBER of `parent`, not by a parameter's nullness, so
+//   `resource_return_owned_unless` (C04.3.7) cannot state it.
+//
+// NOT CLAIMED: that a borrowed pointer addresses a live CFL object (the
+// gateway's borrowed-liveness precondition decides that at each call site);
+// the retaining arm (`referenced` non-zero) of `cfl_variant_create_from_bytes`;
+// arena custody beyond the refusals above; the values of returned integers;
+// the contents of returned objects; `errno`; the Windows bodies (the bodies
+// above are platform-independent C, and every parameter and result is a
+// pointer, an `int`, or a `size_t` spelled `usize`).
+
+extern fn cfl_variant_create_from_bytes(value: ptr<mut, u8>, length: usize, referenced: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(referenced, 0);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(referenced);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cfl_kvlist_insert_kvlist_s(list: ptr<mut, u8>, key: ptr<mut, u8>, key_size: usize, value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_size);
+    ensures normal resource_on_return(eq, 0, resource_consumed(value, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(value, nullable));
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_arena_options_init(options: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_sds_increase(s: ptr<mut, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(s, nullable);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_reallocated(s, nullable);
+};
+
+extern fn cfl_kvlist_contains(kvlist: ptr<mut, u8>, name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kvlist_fetch_s(list: ptr<mut, u8>, key: ptr<mut, u8>, key_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_size);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn cfl_sds_avail(s: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
