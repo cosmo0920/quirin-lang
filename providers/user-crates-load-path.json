@@ -1375,6 +1375,166 @@
       ],
       "module": "openssl/x509_store_slots.qv",
       "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_prepare_v2"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_finalize"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_reset"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_clear_bindings"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_step"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_int64"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_int"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_null"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_column_int64"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_column_int"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_column_text"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_changes"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_errmsg"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_busy_timeout"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_errstr"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_last_insert_rowid"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_limit"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_free"
+      ],
+      "module": "sqlite/mem.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_mprintf"
+      ],
+      "module": "sqlite/mem.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
     }
   ],
   "crates": [
@@ -1471,6 +1631,24 @@
         "openssl/x509_lookup_slots.qv",
         "openssl/x509_store.qv",
         "openssl/x509_store_slots.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-sqlite/contracts",
+      "dependencies": [],
+      "modules": [
+        "sqlite/db.qv",
+        "sqlite/mem.qv",
+        "sqlite/stmt.qv"
+      ],
+      "name": "quirin-provider-sqlite",
+      "namespace": "sqlite",
+      "published": {},
+      "resource_view": [
+        "sqlite/db.qv",
+        "sqlite/mem.qv",
+        "sqlite/stmt.qv"
       ],
       "version": "0.1.0"
     }

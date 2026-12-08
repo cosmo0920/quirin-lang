@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_prepare_v2"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_finalize"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_reset"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_clear_bindings"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_step"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_int64"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_int"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_null"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_column_int64"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_column_int"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_column_text"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_changes"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_errmsg"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_busy_timeout"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_errstr"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_last_insert_rowid"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_limit"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/db.qv", "functions": ["sqlite3_vfs_find"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/mem.qv", "functions": ["sqlite3_free"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/mem.qv", "functions": ["sqlite3_mprintf"], "package": "checkers/sqlite-check" }
+  ],
+  "overrides": []
+}

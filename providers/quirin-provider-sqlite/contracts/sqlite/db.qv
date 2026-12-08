@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// SQLite database handle queries, configuration, and VFS lookup.
+// Audited against Fluent Bit's vendored SQLite 3.54.1 (`lib/sqlite/src/main.c`,
+// `lib/sqlite/src/os.c`).
+//
+// Omitted fail-closed:
+// * `sqlite3_close`: returns `SQLITE_BUSY` without freeing `db` when unfinalized
+//   statements remain (`main.c:1316-1321`), and invokes `p->xDestructor`
+//   callbacks (`:1334`).
+// * `sqlite3_open`: returns an owned `sqlite3 *` through `*ppDb` whose only
+//   release is the undeclared `sqlite3_close`.
+// * `sqlite3_exec`: invokes an arbitrary callback and conditionally allocates
+//   `*errmsg` on error.
+
+extern fn sqlite3_changes(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+extern fn sqlite3_errmsg(db: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_interior(db, nullable);
+};
+
+extern fn sqlite3_busy_timeout(db: ptr<mut, u8>, ms: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_borrowed(ms);
+    ensures normal resource_return_none();
+};
+
+extern fn sqlite3_errstr(rc: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rc);
+    ensures normal resource_return_none();
+};
+
+extern fn sqlite3_last_insert_rowid(db: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+extern fn sqlite3_limit(db: ptr<mut, u8>, id: i32, newVal: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(newVal);
+    ensures normal resource_return_none();
+};
+
+// Returns a pointer into SQLite's global VFS list (never freed by caller).
+extern fn sqlite3_vfs_find(zVfsName: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(zVfsName);
+    ensures normal resource_return_none();
+};
