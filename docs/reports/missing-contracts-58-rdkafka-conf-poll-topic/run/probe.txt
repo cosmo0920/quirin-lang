@@ -1,0 +1,93 @@
+== call sites (src/ + plugins/)
+rd_kafka_conf_set 9/3
+    src/flb_kafka.c:51:    if (rd_kafka_conf_set(kafka_cfg, "client.id", conf,
+    src/flb_kafka.c:61:        if (rd_kafka_conf_set(kafka_cfg, "group.id", conf,
+    src/flb_kafka.c:69:        if (rd_kafka_conf_set(kafka_cfg, "bootstrap.servers", conf,
+    src/flb_kafka.c:86:            if (rd_kafka_conf_set(kafka_cfg, kv->key + 8, kv->val,
+    plugins/in_kafka/in_kafka.c:313:    res = rd_kafka_conf_set(kafka_conf, "enable.auto.commit",
+    plugins/in_kafka/in_kafka.c:325:        res = rd_kafka_conf_set(kafka_conf, "fetch.max.bytes", conf_val,
+    plugins/in_kafka/in_kafka.c:334:        res = rd_kafka_conf_set(kafka_conf, "receive.message.max.bytes", conf_val,
+    plugins/in_kafka/in_kafka.c:367:            res = rd_kafka_conf_set(kafka_conf, "sasl.oauthbearer.config",
+    plugins/out_kafka/kafka_config.c:258:            res = rd_kafka_conf_set(ctx->conf, "sasl.oauthbearer.config",
+rd_kafka_err2str 8/3
+    plugins/in_kafka/in_kafka.c:329:                          rd_kafka_err2str(err), conf_val);
+    plugins/in_kafka/in_kafka.c:338:                          rd_kafka_err2str(err), conf_val);
+    plugins/in_kafka/in_kafka.c:413:        flb_plg_error(ins, "Failed to start consuming topics: %s", rd_kafka_err2str(err));
+    plugins/out_kafka/kafka.c:71:                     rd_kafka_err2str(rkmessage->err));
+    plugins/out_kafka/kafka.c:479:                rd_kafka_err2str(rd_kafka_last_error()));
+    plugins/out_kafka/kafka.c:634:                      rd_kafka_err2str(rd_kafka_last_error()));
+    plugins/out_kafka/kafka.c:1421:                         rd_kafka_err2str(ret));
+    plugins/out_kafka/kafka_topic.c:38:                      rd_kafka_err2str(rd_kafka_last_error()));
+rd_kafka_last_error 5/2
+    plugins/out_kafka/kafka.c:479:                rd_kafka_err2str(rd_kafka_last_error()));
+    plugins/out_kafka/kafka.c:485:        if (rd_kafka_last_error() == RD_KAFKA_RESP_ERR__QUEUE_FULL) {
+    plugins/out_kafka/kafka.c:622:        if (rd_kafka_last_error() == RD_KAFKA_RESP_ERR__QUEUE_FULL) {
+    plugins/out_kafka/kafka.c:634:                      rd_kafka_err2str(rd_kafka_last_error()));
+    plugins/out_kafka/kafka_topic.c:38:                      rd_kafka_err2str(rd_kafka_last_error()));
+rd_kafka_poll 5/2
+    plugins/in_kafka/in_kafka.c:387:    rd_kafka_poll(ctx->kafka.rk, 0);
+    plugins/out_kafka/kafka.c:506:            rd_kafka_poll(ctx->kafka.rk, 0);
+    plugins/out_kafka/kafka.c:534:    rd_kafka_poll(ctx->kafka.rk, 0);
+    plugins/out_kafka/kafka.c:625:            rd_kafka_poll(ctx->kafka.rk, 0);
+    plugins/out_kafka/kafka.c:639:    rd_kafka_poll(ctx->kafka.rk, 0);
+rd_kafka_topic_name 5/2
+    plugins/in_kafka/in_kafka.c:79:                                                            (char *) rd_kafka_topic_name(rkm->rkt));
+    plugins/out_kafka/kafka.c:478:                rd_kafka_topic_name(topic->tp),
+    plugins/out_kafka/kafka.c:530:                      out_size, rd_kafka_topic_name(topic->tp));
+    plugins/out_kafka/kafka.c:608:                      rd_kafka_topic_name(topic->tp),
+    plugins/out_kafka/kafka.c:633:                      rd_kafka_topic_name(topic->tp),
+rd_kafka_name 4/1
+    plugins/out_kafka/kafka.c:91:                      rk ? rd_kafka_name(rk) : NULL, buf);
+    plugins/out_kafka/kafka.c:95:                     rk ? rd_kafka_name(rk) : NULL, buf);
+    plugins/out_kafka/kafka.c:99:                     rk ? rd_kafka_name(rk) : NULL, buf);
+    plugins/out_kafka/kafka.c:103:                      rk ? rd_kafka_name(rk) : NULL, buf);
+rd_kafka_conf_set_opaque 3/3
+    src/aws/flb_aws_msk_iam.c:777:    rd_kafka_conf_set_opaque(kconf, opaque);
+    plugins/in_kafka/in_kafka.c:352:    rd_kafka_conf_set_opaque(kafka_conf, ctx->opaque);
+    plugins/out_kafka/kafka_config.c:244:    rd_kafka_conf_set_opaque(ctx->conf, ctx->opaque);
+rd_kafka_conf_destroy 3/2
+    plugins/in_kafka/in_kafka.c:459:        rd_kafka_conf_destroy(kafka_conf);
+    plugins/out_kafka/kafka_config.c:275:        rd_kafka_conf_destroy(ctx->conf);
+    plugins/out_kafka/kafka_config.c:347:        rd_kafka_conf_destroy(ctx->conf);
+rd_kafka_destroy 3/2
+    plugins/in_kafka/in_kafka.c:452:        rd_kafka_destroy(ctx->kafka.rk);
+    plugins/in_kafka/in_kafka.c:493:        rd_kafka_destroy(ctx->kafka.rk);
+    plugins/out_kafka/kafka_config.c:343:        rd_kafka_destroy(ctx->kafka.rk);
+rd_kafka_topic_destroy 3/1
+    plugins/out_kafka/kafka_topic.c:45:        rd_kafka_topic_destroy(tp);
+    plugins/out_kafka/kafka_topic.c:52:        rd_kafka_topic_destroy(tp);
+    plugins/out_kafka/kafka_topic.c:78:    rd_kafka_topic_destroy(topic->tp);
+== definitions and prototypes (lib/librdkafka-2.15.0/src/)
+-- rd_kafka_conf_set
+   def: lib/librdkafka-2.15.0/src/rdkafka_conf.c:2619:rd_kafka_conf_res_t rd_kafka_conf_set(rd_kafka_conf_t *conf,
+   rdkafka.h (after RD_EXPORT): 1969-rd_kafka_conf_res_t rd_kafka_conf_set(rd_kafka_conf_t *conf,
+-- rd_kafka_err2str
+   def: lib/librdkafka-2.15.0/src/rdkafka.c:800:const char *rd_kafka_err2str(rd_kafka_resp_err_t err) {
+   rdkafka.h (after RD_EXPORT): 735-const char *rd_kafka_err2str(rd_kafka_resp_err_t err);
+-- rd_kafka_last_error
+   def: lib/librdkafka-2.15.0/src/rdkafka.c:830:rd_kafka_resp_err_t rd_kafka_last_error(void) {
+   rdkafka.h (after RD_EXPORT): 774-rd_kafka_resp_err_t rd_kafka_last_error(void);
+-- rd_kafka_poll
+   def: lib/librdkafka-2.15.0/src/rdkafka.c:6098:int rd_kafka_poll(rd_kafka_t *rk, int timeout_ms) {
+   rdkafka.h (after RD_EXPORT): 3474-int rd_kafka_poll(rd_kafka_t *rk, int timeout_ms);
+-- rd_kafka_topic_name
+   def: lib/librdkafka-2.15.0/src/rdkafka_topic.c:733:const char *rd_kafka_topic_name(const rd_kafka_topic_t *app_rkt) {
+   rdkafka.h (after RD_EXPORT): 3426-const char *rd_kafka_topic_name(const rd_kafka_topic_t *rkt);
+-- rd_kafka_name
+   def: lib/librdkafka-2.15.0/src/rdkafka.c:6291:const char *rd_kafka_name(const rd_kafka_t *rk) {
+   rdkafka.h (after RD_EXPORT): 3316-const char *rd_kafka_name(const rd_kafka_t *rk);
+-- rd_kafka_conf_set_opaque
+   def: lib/librdkafka-2.15.0/src/rdkafka_conf.c:3170:void rd_kafka_conf_set_opaque(rd_kafka_conf_t *conf, void *opaque) {
+   rdkafka.h (after RD_EXPORT): 2699-void rd_kafka_conf_set_opaque(rd_kafka_conf_t *conf, void *opaque);
+-- rd_kafka_conf_destroy
+   def: lib/librdkafka-2.15.0/src/rdkafka_conf.c:2826:void rd_kafka_conf_destroy(rd_kafka_conf_t *conf) {
+   rdkafka.h (after RD_EXPORT): 1913-void rd_kafka_conf_destroy(rd_kafka_conf_t *conf);
+-- rd_kafka_destroy
+   def: lib/librdkafka-2.15.0/src/rdkafka.c:1292:void rd_kafka_destroy(rd_kafka_t *rk) {
+   rdkafka.h (after RD_EXPORT): 3185-void rd_kafka_destroy(rd_kafka_t *rk);
+-- rd_kafka_topic_destroy
+   def: lib/librdkafka-2.15.0/src/rdkafka_topic.c:133:void rd_kafka_topic_destroy(rd_kafka_topic_t *app_rkt) {
+   rdkafka.h (after RD_EXPORT): 3419-void rd_kafka_topic_destroy(rd_kafka_topic_t *rkt);
+== existing provider declarations
+   providers/qcore-provider-librdkafka/contracts/librdkafka/null_deref.qv:339:extern fn rd_kafka_topic_name(app_rkt: ptr<const, u8>) -> ptr<const, u8>
+   providers/qcore-provider-librdkafka/contracts/librdkafka/null_deref.qv:92:extern fn rd_kafka_destroy(rk: ptr<mut, u8>) -> unit

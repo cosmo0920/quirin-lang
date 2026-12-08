@@ -70,6 +70,7 @@
     "providers/qcore-provider-librdkafka/contracts/librdkafka/compress_out.qv",
     "providers/qcore-provider-librdkafka/contracts/librdkafka/topic_partition.qv",
     "providers/qcore-provider-librdkafka/contracts/librdkafka/topic_partition_constructors.qv",
+    "providers/qcore-provider-librdkafka/contracts/librdkafka/conf_poll_topic.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/aws_client_sigv4.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/cf_env_kv_parser.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/cf_ra_cond_ext.qv",

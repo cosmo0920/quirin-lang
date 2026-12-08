@@ -1,0 +1,175 @@
+module contract;
+
+// # librdkafka client configuration, poll and topic accessors
+//
+// Card R133-58 (missing-contracts queue row #58; USER DECISION 2026-12-04,
+// batch r133). Every body was read at Fluent Bit `1a9b0d532` (bundled
+// `lib/librdkafka-2.15.0/src/`); the defining and deciding files are
+// byte-identical at the live revisions `66910c10`, `046accf6` and `6d12f29c`
+// (docs/reports/missing-contracts-58-rdkafka-conf-poll-topic/run/revisions.txt).
+// Each declaration is pinned (C06.2).
+//
+// ABI (C04.1, the head of `client.qv`): every object pointer is one
+// `ptr<mut|const, u8>` level; `int` and `rd_kafka_resp_err_t` (it starts at
+// `RD_KAFKA_RESP_ERR__BEGIN = -200`) are `i32`.
+//
+// Premise. A declaration whose body may run an rk_conf or interceptor
+// callback names `rk_plugin_callback_closure` with the text every other
+// librdkafka declaration uses (LIBRDKAFKA-PLUGIN-PREMISE-UNSTATED; user
+// decision U2, 2026-10-14).
+//
+// NOT CLAIMED, for every declaration below: thread safety; the text of any
+// returned string; the lifetime of a static or thread-local string past the
+// next call on the same thread; anything about the handle's internal
+// threads, queues or reference counts beyond what each entry states.
+//
+// Omitted fail-closed (docs/reports/missing-contracts-58-rdkafka-conf-poll-topic/):
+// * `rd_kafka_conf_set` (`rdkafka_conf.c:2619-2640`): `value` is copied for
+//   every visible property, but a hidden `_RK_C_PTR` property
+//   (`ut_handle_ProduceResponse`, `:1310`) is settable through this string
+//   interface (`rd_kafka_anyconf_set_prop`, `:2244-2254`) and stores `value`
+//   itself into the conf (`rd_kafka_anyconf_set_prop0`, `:2087-2088`): a
+//   retention keyed on the content of `name`, which no v1 guard states.
+// * `rd_kafka_destroy` (`rdkafka.c:1292-1294`): `rd_kafka_destroy_app(rk, 0)`
+//   (`:1149-1287`) frees `rk` on this path, but first closes a consumer through
+//   `rd_kafka_consumer_close` (`:1219-1229`), whose queue is served with
+//   `rd_kafka_poll_cb` (`:5292`) and so runs the application's rk_conf
+//   callbacks on `rk`; C04.19.3 admits an invocation through a released
+//   parameter only for an opaque slot, not for a member clause.
+// * `rd_kafka_topic_destroy` (`rdkafka_topic.c:133-139`): a reference drop,
+//   of the lightweight topic's `lrkt_refcnt` (`rd_kafka_lwtopic_destroy`,
+//   `:225-233`) or of the application count `rkt_app_refcnt`
+//   (`rd_kafka_topic_destroy_app`, `:80-89`), freeing at zero: a conditional
+//   free, the reference-count class (`client.qv`, "Reference counts").
+
+// ## Error codes
+//
+// `rd_kafka_err2str(err)` (`rdkafka.c:800-811`): for a known code, returns
+// the entry of the static table `rd_kafka_err_descs`; otherwise formats
+// `"Err-%i?"` into a function-static thread-local buffer
+// (`static RD_TLS char ret[32]`) and returns it. Nothing is allocated for the
+// caller and the result points into no argument: `resource_return_none()`,
+// the precedent of `strerror` (`libc/errno.qv`), which also returns static
+// or thread-local storage.
+extern fn rd_kafka_err2str(err: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_none();
+};
+
+// `rd_kafka_last_error()` (`rdkafka.c:830-832`): returns the thread-local
+// `rd_kafka_last_error_code` (`:106`), an integer. No pointer, no custody.
+extern fn rd_kafka_last_error() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// ## Handle and topic names
+//
+// `rd_kafka_name(rk)` (`rdkafka.c:6291-6293`): `return rk->rk_name;`, the
+// address of the array `char rk_name[128]` inside the handle
+// (`rdkafka_int.h:415`): an interior pointer, never NULL. `rk` is read.
+extern fn rd_kafka_name(rk: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_return_interior(rk, nonnull);
+};
+
+// `rd_kafka_topic_name(app_rkt)` (`rdkafka_topic.c:733-738`): a lightweight
+// topic returns `lrkt_topic`, which points past the struct into the same
+// allocation (`:251`); any other returns `rkt_topic->str`, the string of the
+// `rd_kafkap_str_t` the topic owns (`rd_kafka_topic_new0`, `:353`, `:621`).
+// Both arms are invalidated by the topic's release: borrowed from `app_rkt`.
+// The NULL arm of `rd_kafkap_str_new` (`rdkafka_proto.h:313-328`) is not
+// excluded here, so the result is `nullable` (the cautious reading). Beside
+// the bounds view's `quant null-deref #app_rkt` (`librdkafka/null_deref.qv`).
+extern fn rd_kafka_topic_name(app_rkt: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    quant #view_of librdkafka/null_deref.qv;
+    ensures normal resource_borrowed(app_rkt);
+    ensures normal resource_return_borrowed_from(app_rkt, nullable);
+};
+
+// ## Configuration
+//
+// `rd_kafka_conf_set_opaque(conf, opaque)` (`rdkafka_conf.c:3170-3172`):
+// `rd_kafka_anyconf_set_internal(_RK_GLOBAL, conf, "opaque", opaque)`
+// (`:2606-2615`) finds the `opaque` property (`_RK_C_PTR`, no setter, no
+// destructor; `:758-759`), and `rd_kafka_anyconf_set_prop0` skips the
+// interceptors for a `_RK_C_PTR` property (`:2039-2047`) and stores
+// `opaque` itself (`:2087-2088`). `conf` keeps `opaque` on every return (an
+// unknown name or a failed set is an `assert`, `:2610-2614`); neither is
+// freed by `rd_kafka_conf_destroy` (below).
+extern fn rd_kafka_conf_set_opaque(conf: ptr<mut, u8>, opaque: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(opaque);
+    ensures normal resource_retained_by(opaque, conf);
+    ensures normal resource_return_none();
+};
+
+// `rd_kafka_conf_destroy(conf)` (`rdkafka_conf.c:2826-2830`):
+// `rd_kafka_anyconf_destroy(_RK_GLOBAL, conf)` (`:2810-2824`) runs the
+// interceptors' `on_conf_destroy` (`rdkafka_interceptor.c:368-376`, which
+// reads `conf->interceptors`) and clears every global property
+// (`rd_kafka_anyconf_clear`, `rdkafka_conf.c:2748-2809`: frees the strings,
+// Kafka strings, pattern lists and the default topic conf the conf owns, runs
+// each property's static `set(..., DEL)` and `dtor`); then `rd_free(conf)`.
+// `conf` is released on every path and dereferenced first: `nonnull`. A
+// `_RK_C_PTR` value such as `opaque` is not freed. This is the release of
+// `rd_kafka_conf_new`'s owned result (`client.qv`).
+// NOT CLAIMED: the OpenSSL frees of the conf's own certificate objects
+// (`rd_kafka_conf_cert_dtor`, `rdkafka_cert.c:525-542`), which exist only
+// after `rd_kafka_conf_set_ssl_cert` or a conf copy and which no caller
+// holds.
+extern fn rd_kafka_conf_destroy(conf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_premise(rk_plugin_callback_closure, (quant all #f in #ran(#slots(#rk_conf)) \ #loaded_registered: #f in #registered | #defaults && #f in #candidates) && quant all #f in #loaded_registered: #f in #enveloped);
+    ensures normal resource_released(conf, nonnull);
+    ensures normal resource_return_none();
+};
+
+// ## Poll
+//
+// `rd_kafka_poll(rk, timeout_ms)` (`rdkafka.c:6098-6105`):
+// `rd_kafka_q_serve_maybe_consume(rk->rk_rep, timeout_ms, 0,
+// RD_KAFKA_Q_CB_CALLBACK, rd_kafka_poll_cb, NULL)`
+// (`rdkafka_queue.c:667-677`) and its result. `rk` is only read; the ops it
+// serves are the queue's, each taken by `rd_kafka_op_handle` or by the
+// callback (`client.qv`, "Served queues"). The callbacks it may run are the
+// union of the two declared callees' clauses: the served queue's
+// `rko_serve` / `rko_op_cb` on each op (`rd_kafka_q_serve_maybe_consume`),
+// with `rd_kafka_poll_cb` (`rdkafka.c:5813-6096`) in the place of
+// `callback`, which runs the application's rk_conf callbacks on `rk`
+// (`consume_cb` through `rd_kafka_consume_cb`), the share consumer's
+// acknowledgement callback, and the op's `rko_u.offset_commit.cb`,
+// `rko_u.terminated.cb` and `rko_op_cb` (through `rd_kafka_op_call` and
+// `rd_kafka_op_destroy`). The op is `supplied_owned`: no parameter names it.
+// The result is a count (`int`).
+extern fn rd_kafka_poll(rk: ptr<mut, u8>, timeout_ms: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_premise(rk_plugin_callback_closure, (quant all #f in #ran(#slots(#rk_conf)) \ #loaded_registered: #f in #registered | #defaults && #f in #candidates) && quant all #f in #loaded_registered: #f in #enveloped);
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_borrowed(timeout_ms);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.rebalance_cb, rk, _, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.error_cb, rk, _, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.dr_msg_cb, rk, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.dr_cb, rk, _, _, _, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.throttle_cb, rk, _, _, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.stats_cb, rk, _, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.log_cb, rk, _, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_conf.consume_cb, _, _);
+    ensures normal resource_callback_member_invoked(rk, rd_kafka_s.rk_share_consumer.share_acknowledgement_commit_cb, _, _, _, _);
+    ensures normal resource_callback_member_invoked(supplied_owned, rd_kafka_op_s.rko_serve, _, _, supplied_owned, _, _);
+    ensures normal resource_callback_member_invoked(supplied_owned, rd_kafka_op_s.rko_op_cb, _, _, _);
+    ensures normal resource_callback_member_invoked(supplied_owned, rd_kafka_op_s.rko_u.offset_commit.cb, rk, _, _, _);
+    ensures normal resource_callback_member_invoked(supplied_owned, rd_kafka_op_s.rko_u.terminated.cb, rk, _);
+    ensures normal resource_return_none();
+};

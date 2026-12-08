@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 79,
-  "relation_count": 83,
+  "multi_module_functions": 80,
+  "relation_count": 84,
   "relation_kinds": {
     "lifecycle_profiles": 41,
     "lifecycle_profiles_refined": 1,
-    "null_deref_beside": 24,
+    "null_deref_beside": 25,
     "projection": 11,
     "renamed_equivalent": 1,
     "source_shape": 5
@@ -307,6 +307,10 @@
     ],
     "rd_kafka_topic_keep": [
       "librdkafka/client.qv",
+      "librdkafka/null_deref.qv"
+    ],
+    "rd_kafka_topic_name": [
+      "librdkafka/conf_poll_topic.qv",
       "librdkafka/null_deref.qv"
     ],
     "rd_kafka_topic_partition_list_destroy": [
@@ -876,6 +880,13 @@
       "view": "librdkafka/client.qv",
       "relation": "null_deref_beside",
       "source": "registry"
+    },
+    {
+      "function": "rd_kafka_topic_name",
+      "detailed": "librdkafka/null_deref.qv",
+      "view": "librdkafka/conf_poll_topic.qv",
+      "relation": "null_deref_beside",
+      "source": "declared"
     },
     {
       "function": "rd_kafka_topic_partition_list_destroy",
