@@ -362,6 +362,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         "fluent_bit/tls/sched_proxy_hs.qv",
         include_str!("../contracts/fluent_bit/tls/sched_proxy_hs.qv"),
     ),
+    (
+        "fluent_bit/unicode/unicode_file_fstore_ha.qv",
+        include_str!("../contracts/fluent_bit/unicode/unicode_file_fstore_ha.qv"),
+    ),
+    (
+        "fluent_bit/unicode_file_fstore_ha.qv",
+        include_str!("../contracts/fluent_bit/unicode_file_fstore_ha.qv"),
+    ),
 ];
 
 /// The source text of one owned module, by logical path.
