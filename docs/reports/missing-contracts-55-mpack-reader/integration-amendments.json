@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MISSING-CONTRACTS-55-MPACK-READER",
+ "base": "36efb14d0",
+ "measured_tip": "198b18e5e",
+ "profiles": [],
+ "increment_paragraph": "**MISSING-CONTRACTS-55-MPACK-READER** (USER DECISION 2026-12-04; batch r132, card R132-55; queue row #55; [report](../../reports/missing-contracts-55-mpack-reader/README.md)). One new `quirin-provider-mpack` module, `mpack/reader.qv`, sits beside the landed `writer.qv` (mirroring `src/mpack/` of the bundled copies). It declares six of the eight row-55 candidates in resource contract v1. Each body was read at `1a9b0d532` in all four bundled mpack copies: the amalgamation, which Fluent Bit's own units build, and the cmetrics, ctraces and cprofiles copies, which are byte-identical to one another. Five of them borrow `reader` and every scalar and have `resource_return_none()`: `mpack_reader_error` (an external-linkage `MPACK_INLINE` returning the error), `mpack_reader_flag_error`, `mpack_skip_bytes`, `mpack_discard` and `mpack_done_ext` (an `MPACK_INLINE` no-op without tracking). This is the reading of the landed reader primitives, on the same callback boundary. `mpack_reader_init_data` stores `data` and `data + count` in the reader, so it also carries `resource_retained_by(data, reader)` (C04.14) and sits in the retaining table. Two are omitted fail-closed. `mpack_read_tag` returns an `mpack_tag_t` structure by value, which C04.1 does not admit. `mpack_reader_remaining` writes a pointer into the reader's retained buffer through a `const char **` slot. Call sites re-measured at `1a9b0d532`: 21/3, 14/3, 6/2, 5/1, 5/1, 5/1, 4/1, 4/1, the queue's figures. The six new entries were pinned with `--function`: 40 pinned (34 before), 0 flexible, additions only. `contracts.py sync` and `check` exit 0. All six are in force at `66910c10`, `046accf6` and `6d12f29c` through the `1a9b0d532` identity. This card measured nothing (the integrator measures the batch once) and claims no moved row. Prediction `route system` / `none`.",
+ "status_edits": [],
+ "ledger": []
+}
