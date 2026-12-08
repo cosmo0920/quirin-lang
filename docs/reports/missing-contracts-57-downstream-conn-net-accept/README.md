@@ -184,4 +184,44 @@ R133-61 also adds a module to `quirin-provider-fluent-bit`:
 
 ## Gate
 
-The scoped gate is recorded in the closing records commit.
+Every command ran through `private/toolchain/env.sh`, and builds ran under
+`scripts/gate_slot.py`. Logs are under the worktree's `private/mc57/` and
+`private/gate/`. The scoped gate started on module commit `9d00a0b11` (the
+records commit `7ce6c2c58` landed while it ran; it changes only
+documentation).
+
+**Scoped gate stopped by user decision** (USER DECISION 2026-12-09: "don't
+run the full gate on each of the implementation cards. If you want to run
+the test cases on each cards, you just need to run provider and
+quirin-audit related tests and sync the custody task. After merging the r133
+tip branch, you're finally able to run the full gate."). It was stopped
+during the provider workspace tests; the steps that had finished are listed
+as measured, and the gate has no overall exit.
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 035b4637c` (scoped; never `--full`/`--landing`) | stopped | see the finished steps below |
+| &nbsp;&nbsp;fmt; root Clippy and the four scoped Clippy runs | 0 | |
+| &nbsp;&nbsp;rust-suite | 0 | 280 units, 3,561 passed, 0 failed, 10 ignored (run 808 s) |
+| &nbsp;&nbsp;`reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+| &nbsp;&nbsp;Python (`unittest discover -s scripts/tests`) | 0 | 861 tests OK |
+| &nbsp;&nbsp;provider packages build / verify | 0 / 0 | 5 packages verified |
+| &nbsp;&nbsp;provider workspace tests | 143 (stopped) | 40 passed, 0 failed before the stop; not complete |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-fluent-bit --locked --offline` | 0 | 4 passed, 0 failed (on `9d00a0b11`; a run before the module was committed failed `index_is_exactly_the_contract_tree`, which reads only tracked files) |
+| `providers/contracts.py sync` (before pin / after pin) | 1 / 0 | the first asks for the pin, as designed |
+| `providers/contracts.py check` | 0 | |
+| `quirin-audit pin --crate quirin-provider-fluent-bit` at `1a9b0d532` | 0 | 460 pinned, 0 flexible, 5 added (first attempt before sync: 2, `QI014`) |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` | 1 / 1 / 1 | this card's 5 in force at each |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+The provider content of the tree is the same for every check above:
+`contracts.py sync` and `check` ran on the module's final bytes, and the
+records commit changes only documentation, so they were not rerun after the
+stop. The only Rust change is the `src/lib.rs` `CONTRACTS` entry and no test
+fixture changed, so neither Windows-target Clippy nor the LLP64 scan
+applies. No Lean change, no `#view_of` (`views --check` does not apply). The
+fluent-bit-system route, opt-in current and the pinned routes were not run
+(per the batch brief).
