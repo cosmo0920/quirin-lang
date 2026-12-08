@@ -130,6 +130,25 @@ this tip.
   projection of `flb_pipe_create`. That would have hidden two descriptor
   creations, so the card added none. The omission stands.
 - **Lean.** No card changes Lean.
+- **Landing gate.** One full gate ran on the merged tip, as the user
+  required, with `gate_scope.py --full --landing` through the private
+  toolchain. The gates on `8f1430fb9` and `fc29cb8ed` were stopped when
+  main moved.
+  - The gate ran on `45fbc9826` (base `bd82503ed`): the user's merge
+    `6fbc30db3` of the rebased tip `db53f3f71`, plus the README commit for
+    the third rebase. The merge's tree is identical to `db53f3f71`.
+  - 13 of 14 steps exit 0. Rust: 736 units, 10882 passed, 0 failed, 25
+    ignored. fmt, Clippy and both reevaluation examples exit 0. Provider
+    package build and verify exit 0. Provider tests: 194 passed, 1 ignored.
+    Provider fmt and Clippy exit 0.
+  - Python failed one of 861 tests, on the committed matrix's Lean count
+    alone: 587 committed against 589 on disk, because main added audits
+    since r131. `build_matrix.py` regenerated the count on this record.
+  - Landing: the user merged `db53f3f71` into main as `6fbc30db3`. This
+    record follows main `c17951915`. Main's later commits (`88e76e1ff` to
+    `c17951915`: the yyjson and LuaJIT user crates and
+    `resource_non_local_exit`) were not gated here with r132.
+    `check_lean_audits.py` exits 0 on the records tree (589 audits).
 
 ## For the user
 
