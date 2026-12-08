@@ -976,6 +976,14 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [missing-contracts-56-cfl-variant-kvlist-sds](missing-contracts-56-cfl-variant-kvlist-sds/README.md) | MISSING-CONTRACTS-56-CFL-VARIANT-KVLIST-SDS |
 
+| [missing-contracts-57-downstream-conn-net-accept](missing-contracts-57-downstream-conn-net-accept/README.md) | MISSING-CONTRACTS-57-DOWNSTREAM-CONN-NET-ACCEPT |
+
+| [missing-contracts-58-rdkafka-conf-poll-topic](missing-contracts-58-rdkafka-conf-poll-topic/README.md) | R133-58: librdkafka client configuration, poll and topic lifecycle |
+
+| [missing-contracts-59-cmetrics-codec-labels](missing-contracts-59-cmetrics-codec-labels/README.md) | MISSING-CONTRACTS-59-CMETRICS-CODEC-LABELS |
+
+| [missing-contracts-60-ctraces-builders-otel](missing-contracts-60-ctraces-builders-otel/README.md) | MISSING-CONTRACTS-60-CTRACES-BUILDERS-OTEL |
+
 | [missing-contracts-61-unicode-file-fstore-upstream-ha](missing-contracts-61-unicode-file-fstore-upstream-ha/README.md) | MISSING-CONTRACTS-61-UNICODE-FILE-FSTORE-UPSTREAM-HA |
 
 | [missing-contracts-chunkio-projections](missing-contracts-chunkio-projections/README.md) | MISSING-CONTRACTS-CHUNKIO-PROJECTIONS |
@@ -1246,6 +1254,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [r131-integration](r131-integration/README.md) | R131-INTEGRATION: integration decisions for batch r131 |
 
 | [r132-integration](r132-integration/README.md) | R132-INTEGRATION: integration decisions for batch r132 |
+
+| [r133-integration](r133-integration/README.md) | R133-INTEGRATION: integration decisions for batch r133 |
 
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
