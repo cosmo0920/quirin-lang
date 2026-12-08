@@ -217,6 +217,272 @@ pub const AUDITED: &[AuditedFunction] = &[
         },
         source_ref: "lib/yyjson-0.13.0/src/yyjson.c:2379",
     },
+    AuditedFunction {
+        function: "yyjson_doc_free",
+        params: &["ptr<mut, u8>"],
+        result: "unit",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_released(doc, nullable)",
+            "ensures normal resource_return_none()",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #doc_release(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_doc_free",
+    },
+    AuditedFunction {
+        function: "yyjson_doc_get_root",
+        params: &["ptr<const, u8>"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #interior_view(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_doc_get_root",
+    },
+    AuditedFunction {
+        function: "yyjson_doc_get_read_size",
+        params: &["ptr<const, u8>"],
+        result: "usize",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_return_none()",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #borrow_only(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_doc_get_read_size",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_doc_set_root",
+        params: &["ptr<mut, u8>", "ptr<mut, u8>"],
+        result: "unit",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(root)",
+            "ensures normal resource_return_none()",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_owned(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_doc_set_root",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_null",
+        params: &["ptr<mut, u8>"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_null",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_bool",
+        params: &["ptr<mut, u8>", "bool"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(val)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_bool",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_uint",
+        params: &["ptr<mut, u8>", "u64"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(num)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_uint",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_sint",
+        params: &["ptr<mut, u8>", "i64"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(num)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_sint",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_real",
+        params: &["ptr<mut, u8>", "f64"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(num)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_real",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_strcpy",
+        params: &["ptr<mut, u8>", "ptr<const, u8>"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(str)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_strcpy",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_strncpy",
+        params: &["ptr<mut, u8>", "ptr<const, u8>", "usize"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_borrowed(str)",
+            "ensures normal resource_borrowed(len)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_strncpy",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_arr",
+        params: &["ptr<mut, u8>"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_arr",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_arr_add_val",
+        params: &["ptr<mut, u8>", "ptr<mut, u8>"],
+        result: "bool",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(arr)",
+            "ensures normal resource_borrowed(val)",
+            "ensures normal resource_return_none()",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_borrow(arr)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_arr_add_val",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_obj",
+        params: &["ptr<mut, u8>"],
+        result: "ptr<mut, u8>",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(doc)",
+            "ensures normal resource_return_interior(doc, nullable)",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_interior(doc)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_obj",
+    },
+    AuditedFunction {
+        function: "yyjson_mut_obj_add",
+        params: &["ptr<mut, u8>", "ptr<mut, u8>", "ptr<mut, u8>"],
+        result: "bool",
+        requires: &["requires resource_contract_v1"],
+        ensures: &[
+            "ensures normal resource_borrowed(obj)",
+            "ensures normal resource_borrowed(key)",
+            "ensures normal resource_borrowed(val)",
+            "ensures normal resource_return_none()",
+        ],
+        guardrail: SimdCellGuardrail {
+            align_bytes: 16,
+            padding_bytes: 4,
+            min_size_bytes: 0,
+            cell_formula: "quant #cell: #cell_align(16 | 32) && #pool_borrow(obj)",
+        },
+        source_ref: "lib/yyjson-0.13.0/src/yyjson.h:yyjson_mut_obj_add",
+    },
 ];
 
 /// Parsed `extern fn ... contract { ... };` from one `.qv` module.
@@ -447,7 +713,7 @@ mod tests {
 
     #[test]
     fn every_audited_yyjson_contract_passes_its_checker_and_simd_guardrail() {
-        assert_eq!(AUDITED.len(), 6);
+        assert_eq!(AUDITED.len(), 21);
         for audited in AUDITED {
             assert!(audited.guardrail.is_valid(), "{}", audited.function);
             let (path, text) = module_of(audited.function);

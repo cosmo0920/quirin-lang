@@ -94,6 +94,35 @@
       ]
     },
     {
+      "function": "sqlite3_bind_text",
+      "module": "sqlite/stmt.qv",
+      "contract_sha256": "45634f94ce725717e1539f441102a1e3e7538182a640a28c891ff4f2e792c97f",
+      "pinned_at": "2026-12-08T11:50:35Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/sqlite/sqlite3.h",
+              "kind": "declaration",
+              "declaration_sha256": "14dda3ba5e8c374ee99cb2c52e5c8ed2536567b31e26a8e60652a4866651e25e"
+            },
+            {
+              "path": "lib/sqlite/src/vdbeapi.c",
+              "kind": "definition",
+              "declaration_sha256": "e12e49a2f43a5cf24d52d809e59331daf33cdcba531445cfd97adf41396bb324",
+              "body_sha256": "c43b790611dfaed76a2ee92a23b73f56475cbfe2f20310b12cfff8839a8a5a4d"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "sqlite3_busy_timeout",
       "module": "sqlite/db.qv",
       "contract_sha256": "01168247cd92fd06026a6f3794bc9ad1225110048666442a30df0039b6c9df9e",

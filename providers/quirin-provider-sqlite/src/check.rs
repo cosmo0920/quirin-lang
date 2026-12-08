@@ -42,7 +42,7 @@ pub struct AuditedFunction {
     pub source_ref: &'static str,
 }
 
-/// Every contracted SQLite 3.54.1 function (20 of 24 called by Fluent Bit;
+/// Every contracted SQLite 3.54.1 function (21 of 24 called by Fluent Bit;
 /// `sqlite3_close`, `sqlite3_open`, `sqlite3_bind_text`, `sqlite3_exec`
 /// omitted fail-closed).
 pub const AUDITED: &[AuditedFunction] = &[
@@ -118,6 +118,20 @@ pub const AUDITED: &[AuditedFunction] = &[
             "ensures normal resource_return_none()",
         ],
         source_ref: "lib/sqlite/src/vdbeapi.c",
+    },
+    AuditedFunction {
+        function: "sqlite3_bind_text",
+        params: &["ptr<mut, u8>", "i32", "ptr<const, u8>", "i32", "fnptr"],
+        result: "i32",
+        ensures: &[
+            "ensures normal resource_borrowed(pStmt)",
+            "ensures normal resource_borrowed(idx)",
+            "ensures normal resource_borrowed(zData)",
+            "ensures normal resource_borrowed(nData)",
+            "ensures normal resource_borrowed(xDel)",
+            "ensures normal resource_return_none()",
+        ],
+        source_ref: "lib/sqlite/src/vdbeapi.c:sqlite3_bind_text(SQLITE_STATIC)",
     },
     AuditedFunction {
         function: "sqlite3_bind_int",
@@ -381,12 +395,21 @@ pub fn check_function(
         .filter(|c| c.starts_with("requires "))
         .map(String::as_str)
         .collect();
-    if requires != ["requires resource_contract_v1"] {
+    let expected_requires: &[&str] = if function == "sqlite3_bind_text" {
+        &[
+            "requires resource_contract_v1",
+            "requires resource_literal_argument(xDel, 0)",
+        ]
+    } else {
+        &["requires resource_contract_v1"]
+    };
+    if requires != expected_requires {
         return Err(refuse(
             function,
             &format!(
-                "#requires(#contract) == {{{}}} && #requires(#contract) == {{requires resource_contract_v1}}",
-                requires.join("; ")
+                "#requires(#contract) == {{{}}} && #requires(#contract) == {{{}}}",
+                requires.join("; "),
+                expected_requires.join("; ")
             ),
         ));
     }
@@ -491,7 +514,7 @@ mod tests {
 
     #[test]
     fn every_audited_sqlite_contract_passes_its_checker() {
-        assert_eq!(AUDITED.len(), 20);
+        assert_eq!(AUDITED.len(), 21);
         for audited in AUDITED {
             let (path, text) = module_of(audited.function);
             let note =

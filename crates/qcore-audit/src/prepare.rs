@@ -1896,6 +1896,7 @@ mod tests {
         assert_eq!(selection.name, "fluent-bit-core-throttle");
         for required_file in [
             "src/flb_output_throttle.c",
+            "src/tls/openssl.c",
             "src/flb_regex.c",
             "src/flb_router.c",
             "src/flb_sqldb.c",

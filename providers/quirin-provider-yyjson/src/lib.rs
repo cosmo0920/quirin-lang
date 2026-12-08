@@ -35,6 +35,10 @@ pub const MODULES: &[(&str, &str)] = &[
     ("yyjson/alc.qv", include_str!("../contracts/yyjson/alc.qv")),
     ("yyjson/doc.qv", include_str!("../contracts/yyjson/doc.qv")),
     (
+        "yyjson/inlines.qv",
+        include_str!("../contracts/yyjson/inlines.qv"),
+    ),
+    (
         "yyjson/mut_doc.qv",
         include_str!("../contracts/yyjson/mut_doc.qv"),
     ),

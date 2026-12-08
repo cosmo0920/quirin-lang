@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// yyjson 0.13.0 header `yyjson_api_inline` helpers called by Fluent Bit
+// (`src/flb_json.c`, `src/flb_pack.c`).
+// Audited against Fluent Bit's vendored `lib/yyjson-0.13.0/src/yyjson.h`.
+
+extern fn yyjson_doc_free(doc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(doc, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn yyjson_doc_get_root(doc: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_doc_get_read_size(doc: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_none();
+};
+
+extern fn yyjson_mut_doc_set_root(doc: ptr<mut, u8>, root: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(root);
+    ensures normal resource_return_none();
+};
+
+extern fn yyjson_mut_null(doc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_bool(doc: ptr<mut, u8>, val: bool) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_uint(doc: ptr<mut, u8>, num: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(num);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_sint(doc: ptr<mut, u8>, num: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(num);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_real(doc: ptr<mut, u8>, num: f64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(num);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_strcpy(doc: ptr<mut, u8>, str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_strncpy(doc: ptr<mut, u8>, str: ptr<const, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_arr(doc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_arr_add_val(arr: ptr<mut, u8>, val: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn yyjson_mut_obj(doc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn yyjson_mut_obj_add(obj: ptr<mut, u8>, key: ptr<mut, u8>, val: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

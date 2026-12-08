@@ -2003,6 +2003,14 @@
     {
       "crate": "quirin-provider-sqlite",
       "functions": [
+        "sqlite3_bind_text"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
         "sqlite3_bind_int"
       ],
       "module": "sqlite/stmt.qv",
@@ -2375,6 +2383,126 @@
       ],
       "module": "yyjson/alc.qv",
       "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_doc_free"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_doc_get_root"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_doc_get_read_size"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_doc_set_root"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_null"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_bool"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_uint"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_sint"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_real"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_strcpy"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_strncpy"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_arr"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_arr_add_val"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_obj"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_obj_add"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
     }
   ],
   "crates": [
@@ -2544,6 +2672,7 @@
       "modules": [
         "yyjson/alc.qv",
         "yyjson/doc.qv",
+        "yyjson/inlines.qv",
         "yyjson/mut_doc.qv"
       ],
       "name": "quirin-provider-yyjson",
@@ -2552,6 +2681,7 @@
       "resource_view": [
         "yyjson/alc.qv",
         "yyjson/doc.qv",
+        "yyjson/inlines.qv",
         "yyjson/mut_doc.qv"
       ],
       "version": "0.1.0"

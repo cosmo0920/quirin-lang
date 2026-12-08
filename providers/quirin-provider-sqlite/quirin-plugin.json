@@ -7,6 +7,7 @@
     { "module": "sqlite/stmt.qv", "functions": ["sqlite3_clear_bindings"], "package": "checkers/sqlite-check" },
     { "module": "sqlite/stmt.qv", "functions": ["sqlite3_step"], "package": "checkers/sqlite-check" },
     { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_int64"], "package": "checkers/sqlite-check" },
+    { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_text"], "package": "checkers/sqlite-check" },
     { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_int"], "package": "checkers/sqlite-check" },
     { "module": "sqlite/stmt.qv", "functions": ["sqlite3_bind_null"], "package": "checkers/sqlite-check" },
     { "module": "sqlite/stmt.qv", "functions": ["sqlite3_column_int64"], "package": "checkers/sqlite-check" },

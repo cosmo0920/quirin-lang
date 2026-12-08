@@ -6,7 +6,22 @@
     { "module": "yyjson/mut_doc.qv", "functions": ["yyjson_mut_doc_new"], "package": "checkers/yyjson-check" },
     { "module": "yyjson/mut_doc.qv", "functions": ["yyjson_mut_doc_free"], "package": "checkers/yyjson-check" },
     { "module": "yyjson/mut_doc.qv", "functions": ["yyjson_mut_write_opts"], "package": "checkers/yyjson-check" },
-    { "module": "yyjson/alc.qv", "functions": ["yyjson_alc_pool_init"], "package": "checkers/yyjson-check" }
+    { "module": "yyjson/alc.qv", "functions": ["yyjson_alc_pool_init"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_doc_free"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_doc_get_root"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_doc_get_read_size"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_doc_set_root"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_null"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_bool"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_uint"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_sint"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_real"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_strcpy"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_strncpy"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_arr"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_arr_add_val"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_obj"], "package": "checkers/yyjson-check" },
+    { "module": "yyjson/inlines.qv", "functions": ["yyjson_mut_obj_add"], "package": "checkers/yyjson-check" }
   ],
   "overrides": []
 }

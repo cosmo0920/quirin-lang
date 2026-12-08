@@ -20,6 +20,7 @@
         "src/flb_input.c",
         "src/flb_input_thread.c",
         "src/tls/flb_tls.c",
+        "src/tls/openssl.c",
         "src/flb_regex.c",
         "src/flb_router.c",
         "src/flb_sqldb.c",

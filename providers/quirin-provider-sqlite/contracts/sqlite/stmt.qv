@@ -18,9 +18,8 @@ module contract;
 // Audited against Fluent Bit's vendored SQLite 3.54.1 (`lib/sqlite/sqlite3.h`,
 // `lib/sqlite/src/prepare.c`, `lib/sqlite/src/vdbeapi.c`).
 //
-// Omitted fail-closed:
-// * `sqlite3_bind_text`: takes a destructor callback `void (*)(void *)`
-//   (`SQLITE_STATIC` / `SQLITE_TRANSIENT` / custom destructor).
+// `sqlite3_bind_text` is declared strictly under `resource_literal_argument(xDel, 0)`
+// (`SQLITE_STATIC`): SQLite borrows `zData` and never invokes a destructor callback.
 
 // `prepare.c:958-975`: `assert(rc == SQLITE_OK || ppStmt == 0 || *ppStmt == 0);`
 // On every return `*ppStmt` holds NULL or a fresh `sqlite3_stmt *` released
@@ -83,6 +82,26 @@ contract {
     ensures normal resource_borrowed(pStmt);
     ensures normal resource_borrowed(idx);
     ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c`: with `xDel == 0` (`SQLITE_STATIC`), SQLite borrows `zData` and
+// never invokes a destructor callback or takes ownership of `zData`.
+extern fn sqlite3_bind_text(
+    pStmt: ptr<mut, u8>,
+    idx: i32,
+    zData: ptr<const, u8>,
+    nData: i32,
+    xDel: fnptr
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(xDel, 0);
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(zData);
+    ensures normal resource_borrowed(nData);
+    ensures normal resource_borrowed(xDel);
     ensures normal resource_return_none();
 };
 
