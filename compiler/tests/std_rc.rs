@@ -43,7 +43,7 @@ fn compile_err_codes(source: &str) -> Vec<String> {
     diags.into_iter().map(|d| d.code).collect()
 }
 
-fn compile_and_run_c11(label: &str, c_source: &str) -> Option<String> {
+fn compile_and_run_c11(label: &str, c_source: &str) -> Option<Vec<String>> {
     let clang = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".to_owned());
     if Command::new(&clang).arg("--version").output().is_err() {
         return None;
@@ -77,7 +77,11 @@ fn compile_and_run_c11(label: &str, c_source: &str) -> Option<String> {
         "generated binary failed for {label}: stderr={}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stdout = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(ToOwned::to_owned)
+        .collect();
     let _ = fs::remove_dir_all(&dir);
     Some(stdout)
 }
@@ -118,7 +122,7 @@ fn main() -> unit effects { alloc, io } {
     assert!(c_src.contains("SIZE_MAX"));
 
     if let Some(stdout) = compile_and_run_c11("basic", c_src) {
-        assert_eq!(stdout, "42\n100\n");
+        assert_eq!(stdout, ["42", "100"]);
     }
 }
 
@@ -167,7 +171,7 @@ fn main() -> unit effects { alloc, io } {
     assert!(c_src.contains("qcore_rec_Wrapper_drop"));
 
     if let Some(stdout) = compile_and_run_c11("nested_record", c_src) {
-        assert_eq!(stdout, "7\n99\n");
+        assert_eq!(stdout, ["7", "99"]);
     }
 }
 
@@ -214,7 +218,7 @@ fn main() -> unit effects { alloc, io } {
     assert_eq!(c_src.matches("qcore_rc_i32_drop(&qv_c);").count(), 2);
     assert_eq!(c_src.matches("qcore_rc_i32_drop(&qv_r);").count(), 1);
     if let Some(stdout) = compile_and_run_c11("scope_exit", c_src) {
-        assert_eq!(stdout, "42\n42\n42\n");
+        assert_eq!(stdout, ["42", "42", "42"]);
     }
 
     // Early `return;` inside a nested block unwinds inner then outer scopes in LIFO order.
@@ -249,7 +253,7 @@ fn main() -> unit effects { alloc, io } {
         "inner scope must unwind before outer scope"
     );
     if let Some(stdout) = compile_and_run_c11("early_return", c_early) {
-        assert_eq!(stdout, "7\n");
+        assert_eq!(stdout, ["7"]);
     }
 }
 
@@ -442,7 +446,7 @@ fn main() -> unit effects { alloc, io } {
     assert!(c_src.contains("qcore_fn_make_rc"));
     assert!(c_src.contains("qcore_fn_consume_rc"));
     if let Some(stdout) = compile_and_run_c11("calls_and_branches", c_src) {
-        assert_eq!(stdout, "42\n42\n0\n");
+        assert_eq!(stdout, ["42", "42", "0"]);
     }
 }
 
