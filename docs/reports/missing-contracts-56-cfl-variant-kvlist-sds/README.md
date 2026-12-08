@@ -157,7 +157,42 @@ No other r132 card is in `quirin-provider-cfl`. Shared files:
   `cm_logs.c`).
 - `providers/quirin-provider-cfl/README.md` still says "6 modules"; stale
   before this card, left unchanged.
+- **Base rust-suite failure** (for the integrator): `contract_loader`'s
+  `production_contracts_preserve_the_previous_resource_modes` fails at base
+  `36efb14d0` on `flb_output_task_singleplex_enqueue`'s new guarded exit
+  clauses (`83e0c6719`); its pinned previous modes need the reviewed update
+  on `integrate/r132` before the full gate.
 
 ## Gate
 
-GATE_TABLE
+Every command ran through `private/toolchain/env.sh`; builds and the gate
+ran under `scripts/gate_slot.py`. Logs are under the worktree's
+`private/mc56/` and `private/gate/` (`gate.json`).
+
+| Step | Exit | Counts |
+|---|---|---|
+| `scripts/gate_scope.py --base 36efb14d0` (scoped; tree `2f641d69f` plus the then-uncommitted records of `09877d942`) | 1 | 17 steps. **Passed:** submodules, fmt and the five Clippy steps 0; both probes 0; Python 861 tests OK; provider packages built and verified; provider workspace tests 190 passed, 0 failed, 1 ignored (14,882 s); provider fmt and Clippy 0. **Failed:** rust-suite (279 units, 3,547 passed, **1 failed**, 10 ignored, 1,643 s) |
+| `cargo test --manifest-path providers/Cargo.toml -p quirin-provider-cfl --locked --offline` | 0 | 2 passed (doc-tests 0) |
+| `providers/contracts.py sync` (before pin / after pin) / `check` | 1 / 0 / 0 | before-pin exit asks for the pin, as designed |
+| `quirin-audit pin --crate quirin-provider-cfl` at `1a9b0d532` | 0 | 77 pinned, 0 flexible, +7, insertions only |
+| `quirin-audit pin --check` at `66910c10` / `046accf6` / `6d12f29c` | 1 / 1 / 1 | the 7 in force at each; 0 not in force, 0 stale crate-wide |
+| `scripts/apply_amendments.py integration-amendments.json --check` | 0 | valid (would write `wave-48-part13.md`) |
+| `scripts/check_report_hygiene.py` | 0 | |
+| `scripts/build_docs_index.py` | 0 | 10 index files written |
+| `gen_rule_docs.py`, `gen_lean_roots.py` | 0 / 0 | no file changed |
+
+**The rust-suite failure is not this card's.** The one failed unit is
+`qcore-compiler::test::contract_loader`,
+`production_contracts_preserve_the_previous_resource_modes`
+(`compiler/tests/contract_loader.rs:1465`): the loaded contract of
+`flb_output_task_singleplex_enqueue` now carries `dispatch_state` exit
+guards that the test's pinned previous modes (`:814`) lack. Base commit
+`83e0c6719` ("counted-users: add state-conditioned exit clauses ... update
+output_singleplex.qv") changed that fluent-bit contract; this card touches
+only the cfl crate. It is a base failure at `36efb14d0`, left to the
+integrator (follow-up below), not fixed here.
+
+The only Rust change is the `src/lib.rs` `CONTRACTS` entry, so no
+Windows-target Clippy is needed; no test fixture changed, so no LLP64 scan.
+No Lean change. The system route, opt-in current and the full gate were not
+run (batch brief).
