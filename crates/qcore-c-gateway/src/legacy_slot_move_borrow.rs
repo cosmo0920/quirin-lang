@@ -271,8 +271,9 @@ impl Parser<'_> {
     /// actual is the slot's place, decided by [`apply`] against the state, not
     /// an unmodeled address.
     pub(super) fn slot_address(&self, function: &str, index: usize, argument: &[&str]) -> bool {
-        crate::retained_by::retained_callee(function)
-            .and_then(|original| self.contracts.retaining_contract(original))
+        let original = crate::retained_by::retained_callee(function).unwrap_or(function);
+        self.contracts
+            .retaining_contract(original)
             .is_some_and(|declaration| {
                 (moves_at(declaration, index) || outs_at(declaration, index))
                     && local_slot_name(argument).is_some()

@@ -1167,6 +1167,18 @@ impl Parser<'_> {
         // already exempted them. Empty outside that rule's probe.
         let admitted_arguments = self.admitted_argument_spans(&texts, &borrowed_actuals);
         borrowed_actuals.extend(admitted_arguments);
+        // Card SLOT-MOVE-AND-INTERIOR-BORROW: a cast slot address such as
+        // `(void **) &native` at a declared `slot_move` / `derived_outs`
+        // position is decided by `slot_operands`, not the lexical `*` gate.
+        if let Some((call_index, function)) = find_call(&texts)
+            && let Some(spans) = call_argument_spans(&texts, call_index)
+        {
+            for (index, (start, end)) in spans.into_iter().enumerate() {
+                if self.slot_address(function, index, &texts[start..end]) {
+                    borrowed_actuals.push((start, end));
+                }
+            }
+        }
         if let Some(equal) = assignment
             && !contains_call(tokens)
             && let Some(destination) = direct_assignment_destination(&texts[..equal])
