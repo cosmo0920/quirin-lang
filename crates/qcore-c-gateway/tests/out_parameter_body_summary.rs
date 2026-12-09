@@ -425,3 +425,45 @@ fn a_slot_every_class_writes_keeps_the_ordinary_summary() {
         &[("r", "Safe", &[]), ("w", "Safe", &[])],
     );
 }
+
+#[test]
+fn null_cmp_boolean_return_certifies_and_unguarded_refuses() {
+    expect(
+        "guarded `return d != ((void*)0);` certifies relational out-parameter summary",
+        "static int r(char **buf) {\n\
+             char *d = x_alloc(4);\n\
+             if (!d) { goto err; }\n\
+             *buf = d;\n\
+             return d != ((void*)0);\n\
+         err:\n\
+             if (d != ((void*)0)) { x_free(d); }\n\
+             return 0;\n\
+         }\n\
+         int w(void) {\n\
+             char *b;\n\
+             if (!r(&b)) { return -1; }\n\
+             x_free(b);\n\
+             return 0;\n\
+         }",
+        &[("r", "Safe", &[]), ("w", "Safe", &[])],
+    );
+
+    expect(
+        "unguarded `return d != ((void*)0);` writing slot on 0-path stays refused",
+        "static int r(char **buf, int flag) {\n\
+             char *d = x_alloc(4);\n\
+             if (flag) { if (d != ((void*)0)) { x_free(d); } return 0; }\n\
+             *buf = d;\n\
+             return d != ((void*)0);\n\
+         }\n\
+         int w(void) { return 0; }",
+        &[
+            (
+                "r",
+                "Unknown",
+                &["unsupported:store through `*buf` without an out-parameter contract"],
+            ),
+            ("w", "Safe", &[]),
+        ],
+    );
+}

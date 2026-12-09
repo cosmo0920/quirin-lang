@@ -262,4 +262,19 @@ theorem released_base_refuses (st : State) (base : String) (site : Nat)
     baseAdmitted st base = false := by
   simp [baseAdmitted, hb, hr]
 
+/-! ## Null-comparison boolean return desugaring (C11 6.5.9p3)
+
+`return p != NULL;` evaluates to `1` when `p` is non-null and `0` when `p` is null
+(and dually for `return p == NULL;`), so desugaring it to
+`if (p != NULL) { return 1; } else { return 0; }` preserves the exact return value
+and enables per-class relational out-parameter summary inference. -/
+
+def nullCmpReturn (isNonNull : Bool) (invert : Bool) : Int :=
+  if (isNonNull != invert) then 1 else 0
+
+theorem null_cmp_return_desugar_eq (isNonNull invert : Bool) :
+    nullCmpReturn isNonNull invert =
+      if isNonNull then (if invert then 0 else 1) else (if invert then 1 else 0) := by
+  cases isNonNull <;> cases invert <;> rfl
+
 end QCore.OutParameterBodySummary

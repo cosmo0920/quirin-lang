@@ -1170,11 +1170,23 @@ impl Parser<'_> {
         // Card SLOT-MOVE-AND-INTERIOR-BORROW: a cast slot address such as
         // `(void **) &native` at a declared `slot_move` / `derived_outs`
         // position is decided by `slot_operands`, not the lexical `*` gate.
+        // Likewise, a C-style pointer cast `(const uint8_t *)buffer` of a plain
+        // variable at a declared `Borrowed` position converts the pointer's
+        // type without dereferencing memory (C11 6.3.2.3p7) and preserves
+        // `buffer` as the borrowed place for transfer checking.
         if let Some((call_index, function)) = find_call(&texts)
             && let Some(spans) = call_argument_spans(&texts, call_index)
         {
+            let contract = self.contracts.contract(function);
             for (index, (start, end)) in spans.into_iter().enumerate() {
-                if self.slot_address(function, index, &texts[start..end]) {
+                let is_borrowed_cast = contract.is_some_and(|c| {
+                    matches!(
+                        c.parameters.get(index),
+                        Some(ResourceParameterMode::Borrowed)
+                    )
+                }) && cast_place(&texts[start..end])
+                    .is_some_and(|place| !place.contains(['.', '[', '*']) && !place.contains("->"));
+                if self.slot_address(function, index, &texts[start..end]) || is_borrowed_cast {
                     borrowed_actuals.push((start, end));
                 }
             }
@@ -1678,7 +1690,7 @@ impl Parser<'_> {
                                 && (((!matches!(mode, ResourceParameterMode::Out { .. })
                                     && argument.contains(&"&"))
                                     || (matches!(mode, ResourceParameterMode::Borrowed)
-                                        && canonical_place(argument).is_none()))
+                                        && contract_argument_place(argument, *mode).is_none()))
                                     // Card W44-COLLECTION-ALLOCATION: a name in
                                     // an unevaluated `sizeof` operand is passed
                                     // nowhere; with no operand this is every

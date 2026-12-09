@@ -512,6 +512,8 @@ fn relational_row_read(
     if contract.withdrawn.is_some() || !row_entries_agree(&contract.classes) {
         return None;
     }
+    let tokens = super::relational::desugar_function_null_cmp_returns(tokens, function);
+    let tokens = tokens.as_ref();
     let (_, body, returns) = qualifying_body(tokens, function, environment)?;
     let forwards = returns
         .iter()

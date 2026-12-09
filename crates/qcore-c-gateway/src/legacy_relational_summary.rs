@@ -46,6 +46,7 @@
 //! site refuses. A body that yields no summary leaves the declaration a
 //! declared assumption, as an ordinary declaration is (rule 8).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract, ResourceReturnMode};
@@ -89,6 +90,163 @@ fn int_result(tokens: &[Token], name: usize) -> bool {
         && specifiers
             .iter()
             .all(|token| token.text == "int" || SPECIFIERS.contains(&token.text.as_str()))
+}
+
+fn strip_outer_parens<'a>(mut texts: &'a [&'a str]) -> &'a [&'a str] {
+    while texts.len() >= 2 && texts.first() == Some(&"(") && texts.last() == Some(&")") {
+        let mut depth = 0usize;
+        let mut matches_end = true;
+        for (index, text) in texts.iter().enumerate() {
+            match *text {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && index + 1 != texts.len() {
+                        matches_end = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if matches_end && depth == 0 {
+            texts = &texts[1..texts.len() - 1];
+        } else {
+            break;
+        }
+    }
+    texts
+}
+
+fn is_null_literal(texts: &[&str]) -> bool {
+    let texts = strip_outer_parens(texts);
+    matches!(
+        texts,
+        ["NULL"] | ["nullptr"] | ["0"] | ["(", "void", "*", ")", "0"]
+    )
+}
+
+fn is_plain_ident(text: &str) -> bool {
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !matches!(text, "NULL" | "nullptr")
+}
+
+/// Match `NAME != NULL` (`is_ne = true`) or `NAME == NULL` (`is_ne = false`)
+/// (in either operand order, with optional parentheses and preprocessed
+/// `((void*)0)`).
+fn null_cmp_return(texts: &[&str]) -> Option<(String, bool)> {
+    let texts = strip_outer_parens(texts);
+    let op_pos = (0..texts.len().saturating_sub(1)).find(|&i| {
+        matches!(texts[i..i + 2], ["!", "="] | ["=", "="])
+            && texts[..i].iter().fold(0isize, |d, t| {
+                d + isize::from(*t == "(") - isize::from(*t == ")")
+            }) == 0
+    })?;
+    let is_ne = texts[op_pos] == "!";
+    let left = strip_outer_parens(&texts[..op_pos]);
+    let right = strip_outer_parens(&texts[op_pos + 2..]);
+    if let [name] = left
+        && is_plain_ident(name)
+        && is_null_literal(right)
+    {
+        return Some(((*name).to_owned(), is_ne));
+    }
+    if let [name] = right
+        && is_plain_ident(name)
+        && is_null_literal(left)
+    {
+        return Some(((*name).to_owned(), is_ne));
+    }
+    None
+}
+
+/// Desugar `return NAME != NULL;` (and `return NAME == NULL;`) inside
+/// `(open, close)` to `{ if (NAME != NULL) { return 1; } else { return 0; } }`
+/// (`QCore.OutParameterBodySummary.null_cmp_return_desugar_eq`, C11 6.5.9p3).
+/// Returns `Cow::Borrowed(tokens)` when no such return appears.
+fn desugar_null_cmp_returns(
+    tokens: &[Token],
+    open: usize,
+    close: usize,
+) -> (Cow<'_, [Token]>, usize, usize) {
+    let mut rewrites = Vec::new();
+    let mut index = open;
+    while index < close {
+        if tokens[index].text == "return"
+            && let Some(end) = (index..close).find(|at| tokens[*at].text == ";")
+        {
+            let texts = tokens[index + 1..end]
+                .iter()
+                .map(|token| token.text.as_str())
+                .collect::<Vec<_>>();
+            if let Some((name, is_ne)) = null_cmp_return(&texts) {
+                rewrites.push((index, end, name, is_ne));
+                index = end;
+            }
+        }
+        index += 1;
+    }
+    if rewrites.is_empty() {
+        return (Cow::Borrowed(tokens), open, close);
+    }
+    let mut out = Vec::with_capacity(tokens.len() + rewrites.len() * 18);
+    let mut copied = 0usize;
+    let mut delta = 0isize;
+    for (start, end, name, is_ne) in rewrites {
+        out.extend_from_slice(&tokens[copied..start]);
+        let line = tokens[start].line;
+        let op = if is_ne { "!" } else { "=" };
+        let replacement = [
+            "{",
+            "if",
+            "(",
+            name.as_str(),
+            op,
+            "=",
+            "NULL",
+            ")",
+            "{",
+            "return",
+            "1",
+            ";",
+            "}",
+            "else",
+            "{",
+            "return",
+            "0",
+            ";",
+            "}",
+            "}",
+        ];
+        delta += replacement.len() as isize - (end + 1 - start) as isize;
+        for text in replacement {
+            out.push(Token {
+                text: text.to_owned(),
+                line,
+            });
+        }
+        copied = end + 1;
+    }
+    out.extend_from_slice(&tokens[copied..]);
+    let new_close = (close as isize + delta) as usize;
+    (Cow::Owned(out), open, new_close)
+}
+
+/// Desugar null-comparison returns (`return NAME != NULL;` / `return NAME == NULL;`)
+/// in `function`'s definition, returning `Cow::Borrowed(tokens)` if none appear.
+pub(super) fn desugar_function_null_cmp_returns<'a>(
+    tokens: &'a [Token],
+    function: &str,
+) -> Cow<'a, [Token]> {
+    let Some((_, open, close)) = definition(tokens, function) else {
+        return Cow::Borrowed(tokens);
+    };
+    desugar_null_cmp_returns(tokens, open, close).0
 }
 
 /// Every `return` of the body `(open, close)`: its index, the index of its
@@ -155,7 +313,8 @@ pub(super) fn infer_exit_specific(
     if !int_result(tokens, name) {
         return None;
     }
-    let returns = literal_returns(tokens, open, close)?;
+    let (tokens, open, close) = desugar_null_cmp_returns(tokens, open, close);
+    let returns = literal_returns(&tokens, open, close)?;
     let mut values = returns
         .iter()
         .map(|(_, _, value)| *value)
@@ -168,7 +327,7 @@ pub(super) fn infer_exit_specific(
     let mut classes = Vec::with_capacity(values.len());
     let mut unwritten = Vec::with_capacity(values.len());
     for value in values {
-        let body = diverge_returns(tokens, &returns, value);
+        let body = diverge_returns(&tokens, &returns, value);
         let (contract, quiet) = infer(&body, function, environment)?;
         if contract.result != ResourceReturnMode::None {
             return None;

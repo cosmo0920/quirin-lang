@@ -745,3 +745,33 @@ fn batch4_literal_predicate_does_not_erase_read_obligations() {
         "{run:?}"
     );
 }
+
+#[test]
+fn cast_borrowed_actual_in_conjunction_certifies_and_uaf_is_unsafe() {
+    let ok = analyze(
+        "typedef unsigned char uint8_t; \
+         void subject(void) { \
+             char *buf = q_alloc(); \
+             if (!buf) { return; } \
+             if ((r_borrow_code((const uint8_t *)buf) != 1) && (r_borrow_code((const uint8_t *)buf) != 2)) { \
+                 q_free(buf); \
+                 return; \
+             } \
+             q_free(buf); \
+         }",
+    );
+    assert_eq!(ok.status, AnalysisStatus::Safe, "{ok:?}");
+
+    let uaf = analyze(
+        "typedef unsigned char uint8_t; \
+         void subject(void) { \
+             char *buf = q_alloc(); \
+             if (!buf) { return; } \
+             q_free(buf); \
+             if ((r_borrow_code((const uint8_t *)buf) != 1) && (r_borrow_code((const uint8_t *)buf) != 2)) { \
+                 return; \
+             } \
+         }",
+    );
+    assert_ne!(uaf.status, AnalysisStatus::Safe, "{uaf:?}");
+}
