@@ -258,8 +258,12 @@ fn rule_114_return_ternary_equivalence_and_refusals() {
              void *subject(struct S *document) { return (document != ((void *)0)) ? uncontracted_create(document, 1) : ((void *)0); }",
         ),
         (
-            "reallocated_call_arm_refused",
-            "void *subject(void *p) { return (p != ((void *)0)) ? q_realloc(p, 8) : ((void *)0); }",
+            // Integration r134: with rule 115 merged, the bare-formal form
+            // `return (p != 0) ? q_realloc(p, 8) : 0;` is a guarded
+            // reallocating wrapper and certifies (asserted below); a local
+            // allocation reallocated in an arm keeps the refusal.
+            "reallocated_local_call_arm_refused",
+            "void *subject(void) { void *p = q_alloc(); return (p != ((void *)0)) ? q_realloc(p, 8) : ((void *)0); }",
         ),
         (
             "impure_uncontracted_call_in_condition_refused",
@@ -276,4 +280,13 @@ fn rule_114_return_ternary_equivalence_and_refusals() {
             "{label}: expected Unknown, got {run:?}"
         );
     }
+    // Rule 114 composed with rule 115: the ternary and its hand-desugared
+    // `if` agree, and both certify as a guarded reallocating wrapper.
+    let ternary =
+        gs("void *subject(void *p) { return (p != ((void *)0)) ? q_realloc(p, 8) : ((void *)0); }");
+    let desugared = gs(
+        "void *subject(void *p) { if (p != ((void *)0)) { return q_realloc(p, 8); } else { return ((void *)0); } }",
+    );
+    assert!(ternary.safe(), "ternary realloc wrapper: {ternary:?}");
+    assert!(desugared.safe(), "desugared realloc wrapper: {desugared:?}");
 }
