@@ -1263,6 +1263,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r134-4-neutral-init-summary](r134-4-neutral-init-summary/README.md) | R134-4: Summaries for neutral struct initialisers (gateway rule 116) |
 
+| [r134-5-inout-realloc-slot](r134-5-inout-realloc-slot/README.md) | R134-5: In-out reallocated buffer slot (gateway rule 117) |
+
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
 | [rdhttp-header-summary-gap](archive/language-and-tooling/rdhttp-header-summary-gap/README.md) | RDHTTP-HEADER-SUMMARY-GAP: the unit index of a unit nesting beyond the default JSON limit |

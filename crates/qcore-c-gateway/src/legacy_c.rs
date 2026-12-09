@@ -542,6 +542,9 @@ pub(crate) mod slot_move_route;
 // of a helper forwarding its slot formal.
 #[path = "legacy_slot_move_summary.rs"]
 pub(crate) mod slot_move_summary;
+// Card R134-5 (rule 117): in-out reallocated buffer slot.
+#[path = "legacy_inout_realloc_slot.rs"]
+pub(crate) mod inout_realloc_slot;
 // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (rule 12x amended): a slot mover's
 // pointee result and borrowed variadic tail.
 #[path = "legacy_slot_move_forms.rs"]
@@ -4035,6 +4038,20 @@ fn analyze_defined_function_unscoped(
                     function,
                     derivation.environment(),
                     contract,
+                )
+            })
+            // Card R134-5 (rule 117): in-out reallocated buffer slot row analysis.
+            .or_else(|| {
+                inout_realloc_slot::plan(tokens, function, derivation.environment()).and_then(
+                    |plan| {
+                        inout_realloc_slot::analyze_row(
+                            tokens,
+                            function,
+                            derivation.environment(),
+                            &plan,
+                        )
+                        .map(|(summary, _)| summary)
+                    },
                 )
             })
             .unwrap_or_else(|| analyze_cfg(cfg)),

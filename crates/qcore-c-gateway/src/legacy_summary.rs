@@ -375,13 +375,26 @@ pub(crate) fn derive_custody_summaries(
                 if contracts.contract(&name).is_none()
                     && contracts.relational_contract(&name).is_none()
                 {
-                    match crate::legacy_c::slot_move_summary::infer(
+                    let slot_summary = match crate::legacy_c::slot_move_summary::infer(
                         tokens,
                         &name,
                         &derivation.environment,
                         planned.is_recursive(),
                         infer_validated_summary,
                     ) {
+                        crate::legacy_c::slot_move_summary::SlotSummary::Ordinary => {
+                            // Card R134-5 (rule 117): direct/temp-guarded in-out
+                            // reallocated buffer slot summaries.
+                            crate::legacy_c::inout_realloc_slot::infer(
+                                tokens,
+                                &name,
+                                &derivation.environment,
+                                planned.is_recursive(),
+                            )
+                        }
+                        other => other,
+                    };
+                    match slot_summary {
                         crate::legacy_c::slot_move_summary::SlotSummary::Ordinary => {}
                         crate::legacy_c::slot_move_summary::SlotSummary::Nothing => {
                             slot_held.insert(name.clone());

@@ -56,6 +56,9 @@ mod slot_pointee_stored_back;
 // a member address.
 #[path = "slot_move_interior_borrow/derived_base_reading.rs"]
 mod derived_base_reading;
+// Card R134-5 (rule 117): in-out reallocated buffer slots.
+#[path = "slot_move_interior_borrow/inout_realloc_slot.rs"]
+mod inout_realloc_slot;
 
 const PRELUDE: &str = "\
 typedef __SIZE_TYPE__ size_t;

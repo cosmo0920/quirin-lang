@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R134-5-INOUT-REALLOC-SLOT",
+ "base": "7d7f585b2",
+ "measured_tip": "d9c8a67d5",
+ "profiles": [],
+ "increment_paragraph": "**R134-5-INOUT-REALLOC-SLOT** (batch r134, base `7d7f585b2`, gateway rule 117; [report](../../reports/r134-5-inout-realloc-slot/README.md)). Adds in-out reallocated buffer slot lowering and derived slot-move summary publication (`crates/qcore-c-gateway/src/inout_realloc_slot.rs`, `legacy_inout_realloc_slot.rs`, wired into `legacy_summary.rs`, `legacy_c.rs`, `legacy_transfer.rs`, `legacy_slot_move_borrow.rs`, `lib.rs`). A pointer formal `p` whose body contains between 1 and `MAX_SLOT_REALLOCS` (8) `Reallocated` calls at `*p` (`*p = f(*p, ...)` or `tmp = f(*p, ...)`) with no co-actual alias of `p`, and whose only other mentions of `p` are plain `*p = rhs` stores, null tests (including preprocessed `((void *)0)`), and `Borrowed` reads of `*p`, is lowered to a synthetic tracked local `__qcore_inout_slot_<p>` initialized with a live non-null entry identity `s0`. Every normal exit discharges only a single live non-null identity held nowhere else; an empty/NULL exit discharges nothing (reporting provisional `Leak` / `Unsafe` when `s0` remains live after a nullable `Reallocated` failure overwrote `*p` with `NULL`, and refusing fail-closed otherwise). A validated non-recursive `Safe` body with no returned custody publishes a derived `resource_slot_moved(p, nonnull)` summary (reusing rule 12x / `C04.15`; no new `.qv` clause). Lean `QCore.InOutReallocSlot` (`proof/AuditInOutReallocSlot.lean`, 12 audited theorems, 591/591 audits green) proves formal qualification, exit discharge, direct-overwrite failure leak detection, temp-guarded and non-nullable obligation preservation, caller-side agreement with `QCore.SlotMove`, and the shared Rust/Lean vectors.",
+ "status_edits": [],
+ "ledger": []
+}
