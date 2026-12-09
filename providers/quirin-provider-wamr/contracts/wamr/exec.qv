@@ -25,6 +25,7 @@ extern fn wasm_runtime_lookup_function(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(name);
     ensures normal resource_return_interior(module_inst, nullable);
 };
@@ -36,7 +37,9 @@ extern fn wasm_func_get_param_count(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(func_inst);
+    ensures normal resource_confined_writes(func_inst);
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_none();
 };
 
@@ -48,7 +51,9 @@ extern fn wasm_func_get_param_types(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(func_inst);
+    ensures normal resource_confined_writes(func_inst);
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(param_types);
     ensures normal resource_return_none();
 };
@@ -60,7 +65,9 @@ extern fn wasm_func_get_result_count(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(func_inst);
+    ensures normal resource_confined_writes(func_inst);
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_none();
 };
 
@@ -72,7 +79,9 @@ extern fn wasm_func_get_result_types(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(func_inst);
+    ensures normal resource_confined_writes(func_inst);
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(result_types);
     ensures normal resource_return_none();
 };
@@ -103,11 +112,15 @@ extern fn wasm_runtime_call_wasm_a(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(exec_env);
+    ensures normal resource_confined_writes(exec_env);
     ensures normal resource_borrowed(function);
+    ensures normal resource_confined_writes(function);
     ensures normal resource_borrowed(num_results);
     ensures normal resource_borrowed(results);
+    ensures normal resource_confined_writes(results);
     ensures normal resource_borrowed(num_args);
     ensures normal resource_borrowed(args);
+    ensures normal resource_confined_writes(args);
     ensures normal resource_return_none();
 };
 
@@ -128,6 +141,7 @@ extern fn wasm_runtime_get_exception(module_inst: ptr<mut, u8>) -> ptr<const, u8
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_interior(module_inst, nullable);
 };
 
@@ -135,5 +149,6 @@ extern fn wasm_runtime_clear_exception(module_inst: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_none();
 };

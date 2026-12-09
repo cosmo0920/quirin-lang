@@ -336,6 +336,14 @@ pub struct ResourceFunctionContract {
     /// without one serializes byte for byte as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub link_preconditions: BTreeMap<usize, String>,
+    /// Explicitly declared `resource_confined_writes(p)` positions (or same-unit
+    /// inferred confined borrows): a `Borrowed` parameter whose writes are
+    /// confined to the object/handle designated by `p` and never alias unrelated
+    /// caller `Out` slots (`QCore.OutSlotCallWrite.Reach.confinedWrites`).
+    /// Omitted when empty, so every contract without one serializes byte for
+    /// byte as before.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub confined_writes: BTreeSet<usize>,
 }
 
 /// Card **W45-FB-RETRY-LIFETIME**: an intrusive-container effect on the object
@@ -475,6 +483,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.link_preconditions.is_empty() {
             debug.field("link_preconditions", &self.link_preconditions);
         }
+        if !self.confined_writes.is_empty() {
+            debug.field("confined_writes", &self.confined_writes);
+        }
         debug.finish()
     }
 }
@@ -495,6 +506,7 @@ impl ResourceFunctionContract {
             link_members: BTreeMap::new(),
             failure_uses: BTreeSet::new(),
             link_preconditions: BTreeMap::new(),
+            confined_writes: BTreeSet::new(),
         }
     }
 
@@ -523,6 +535,7 @@ impl ResourceFunctionContract {
         projection.failure_uses.clear();
         // Card LERI-HELD-FORMAL-LINK-OBLIGATION: nor a link precondition.
         projection.link_preconditions.clear();
+        projection.confined_writes.clear();
         projection
     }
 

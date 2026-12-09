@@ -1253,9 +1253,8 @@ fn infer_live_entry_summary(
             (slot_cfg, candidate)
         }
     };
-    // Card W47-SUMMARY-VALIDATION-PROTECTED-FORMALS: the premises the
-    // function's reported row reads (rule 4b).
-    premises::validates_under_reported_premises(
+    let mut candidate = candidate;
+    if !premises::validates_under_reported_premises(
         tokens,
         function,
         environment,
@@ -1263,8 +1262,20 @@ fn infer_live_entry_summary(
         &candidate,
         premises::Route::LiveEntry,
         &cfg,
-    )
-    .then_some(candidate)
+    ) {
+        return None;
+    }
+    if candidate
+        .parameters
+        .iter()
+        .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
+        && candidate.result == ResourceReturnMode::None
+        && !candidate.has_container_effect()
+        && crate::legacy_c::out_slot_call_write::body_is_confined(function, &cfg)
+    {
+        candidate.confined_writes = (0..candidate.parameters.len()).collect();
+    }
+    Some(candidate)
 }
 
 fn infer_cfg_summary(

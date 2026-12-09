@@ -110,13 +110,21 @@ pub(crate) struct Call {
     /// positions whose actual is a clean fresh local; one does not reach
     /// where the applied contract releases it.
     fresh: BTreeSet<usize>,
+    /// Reaching positions whose AST actual is `*X` for a formal/local `X`
+    /// (stored as `"*X"`), used to spare fresh heap buffers held in a
+    /// sanctioned slot `*X` when passed at a `Borrowed` position.
+    slot_derefs: BTreeMap<usize, String>,
 }
 
 /// What a call may write, over one analysis.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Frame {
-    /// The AST read: every call of the body.
-    Read(Vec<Call>),
+    /// The AST read: every call of the body, plus the CFG lines where each
+    /// logical callee is modeled by a call-bearing instruction.
+    Read {
+        calls: Vec<Call>,
+        modeled_lines: BTreeMap<String, BTreeSet<usize>>,
+    },
     /// The AST did not read: no actual is read as excluded.
     Unread,
 }
@@ -127,28 +135,63 @@ impl Frame {
     /// `Out` position of the instruction's own contract for that callee.
     /// With no call of the AST on those lines (or no AST), every position
     /// but an `Out` one reaches.
-    pub(crate) fn writes(&self, line: usize, instruction: &LegacyInstruction) -> bool {
+    pub(crate) fn writes(
+        &self,
+        line: usize,
+        instruction: &LegacyInstruction,
+        fresh_slot_places: &BTreeSet<&str>,
+    ) -> bool {
         let applied = call_bearing(instruction);
         if applied.is_empty() {
             return false;
         }
-        let on_line = match self {
-            Self::Read(calls) => calls
-                .iter()
-                .filter(|call| call.lines.0 <= line && line <= call.lines.1)
-                .collect::<Vec<_>>(),
-            Self::Unread => Vec::new(),
+        let (on_line, modeled_lines) = match self {
+            Self::Read {
+                calls,
+                modeled_lines,
+            } => (
+                calls
+                    .iter()
+                    .filter(|call| call.lines.0 <= line && line <= call.lines.1)
+                    .collect::<Vec<_>>(),
+                Some(modeled_lines),
+            ),
+            Self::Unread => (Vec::new(), None),
         };
         if on_line.is_empty() {
             return applied.iter().any(|call| {
                 (0..call.positions).any(|position| !call.out_positions.contains(&position))
             });
         }
-        on_line.iter().any(|call| {
+        let mut any_matched = false;
+        let poisoned = on_line.iter().any(|call| {
             let matching = applied
                 .iter()
-                .filter(|applied| Some(applied.callee) == call.callee.as_deref())
+                .filter(|applied| {
+                    let logical = applied
+                        .callee
+                        .strip_prefix(crate::retained_by::RETAINED_PREFIX)
+                        .unwrap_or(applied.callee);
+                    Some(logical) == call.callee.as_deref()
+                })
                 .collect::<Vec<_>>();
+            if !matching.is_empty() {
+                any_matched = true;
+            } else if let Some(callee_name) = call.callee.as_deref()
+                && modeled_lines
+                    .and_then(|map| map.get(callee_name))
+                    .is_some_and(|lines| {
+                        lines
+                            .iter()
+                            .any(|other| call.lines.0 <= *other && *other <= call.lines.1)
+                    })
+            {
+                // Another call in the same statement (e.g. a sibling branch of
+                // a desugared `if (a() || b())` or a macro-expanded
+                // `if (check()) log(...)`) that has its own call-bearing CFG
+                // node in this statement's line range, where it is checked.
+                return false;
+            }
             let out = matching
                 .iter()
                 .flat_map(|applied| applied.out_positions.iter().copied())
@@ -164,10 +207,48 @@ impl Frame {
                             .all(|applied| applied.released_positions.contains(position)),
                 )
             };
-            call.reaching
-                .iter()
-                .any(|position| !out.contains(position) && !released(position))
-        })
+            // Explicitly declared or body-verified `resource_confined_writes(p)`
+            // (`QCore.OutSlotCallWrite.Reach.confinedWrites`).
+            let confined = |position: &usize| {
+                !matching.is_empty()
+                    && matching
+                        .iter()
+                        .all(|applied| applied.confined_positions.contains(position))
+            };
+            // A fresh heap buffer held in a sanctioned slot `*X` (or a local
+            // derived from a confined handle) passed at a `Borrowed` position
+            // (`QCore.OutSlotCallWrite.Reach.freshSlotBuffer`).
+            let fresh_slot_buf = |position: &usize| {
+                !fresh_slot_places.is_empty()
+                    && !matching.is_empty()
+                    && matching.iter().all(|applied| {
+                        let by_place = applied.borrowed_places.iter().any(|(pos, place)| {
+                            pos == position && fresh_slot_places.contains(place)
+                        });
+                        let by_deref = applied.borrowed_positions.contains(position)
+                            && call
+                                .slot_derefs
+                                .get(position)
+                                .is_some_and(|slot| fresh_slot_places.contains(slot.as_str()));
+                        by_place || by_deref
+                    })
+            };
+            call.reaching.iter().any(|position| {
+                !out.contains(position)
+                    && !released(position)
+                    && !confined(position)
+                    && !fresh_slot_buf(position)
+            })
+        });
+        if poisoned {
+            return true;
+        }
+        if !any_matched {
+            return applied.iter().any(|call| {
+                (0..call.positions).any(|position| !call.out_positions.contains(&position))
+            });
+        }
+        false
     }
 }
 
@@ -182,6 +263,12 @@ pub(crate) struct Applied<'a> {
     pub(crate) out_places: Vec<&'a str>,
     /// The positions the call's own contract releases (rule 11r(9)).
     released_positions: Vec<usize>,
+    /// The positions the call's own contract marks `resource_confined_writes`.
+    confined_positions: Vec<usize>,
+    /// The positions the call's own contract declares `Borrowed`.
+    borrowed_positions: Vec<usize>,
+    /// `(position, place)` pairs for `Borrowed` positions with a resolved place.
+    borrowed_places: Vec<(usize, &'a str)>,
 }
 
 impl<'a> Applied<'a> {
@@ -192,6 +279,9 @@ impl<'a> Applied<'a> {
             out_positions: Vec::new(),
             out_places: Vec::new(),
             released_positions: Vec::new(),
+            confined_positions: Vec::new(),
+            borrowed_positions: Vec::new(),
+            borrowed_places: Vec::new(),
         }
     }
 }
@@ -231,12 +321,34 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
                 released_positions: (0..contract.parameters.len())
                     .filter(|position| fresh_object::releases(&contract.parameters, *position))
                     .collect(),
+                confined_positions: contract.confined_writes.iter().copied().collect(),
+                borrowed_positions: contract
+                    .parameters
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, mode)| {
+                        matches!(mode, ResourceParameterMode::Borrowed).then_some(index)
+                    })
+                    .collect(),
+                borrowed_places: contract
+                    .parameters
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, mode)| {
+                        matches!(mode, ResourceParameterMode::Borrowed)
+                            .then(|| arguments.get(index)?.as_deref().map(|place| (index, place)))
+                            .flatten()
+                    })
+                    .collect(),
             });
             for call in nested {
-                found.push(Applied::borrowed(
+                let mut nested_applied = Applied::borrowed(
                     &call.function,
                     call.contract.parameters.len().max(call.arguments.len()),
-                ));
+                );
+                nested_applied.confined_positions =
+                    call.contract.confined_writes.iter().copied().collect();
+                found.push(nested_applied);
             }
         }
         LegacyInstruction::ElementStore {
@@ -257,6 +369,71 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
     }
 }
 
+/// Whether a validated `Borrowed`-only same-unit function's own body makes no
+/// writes outside its confined handles (and locals derived from confined
+/// handles), so its `Borrowed` parameters can safely carry `confined_writes`.
+pub(crate) fn body_is_confined(function: &str, cfg: &crate::legacy_c::LegacyCfg) -> bool {
+    let sentinel = BTreeSet::from(["__qcore_confined_probe__"]);
+    let Some(frame) = frame(
+        function,
+        &sentinel,
+        cfg.nodes.iter().map(|node| (node.line, &node.instruction)),
+    ) else {
+        return false;
+    };
+    if matches!(frame, Frame::Unread) {
+        return false;
+    }
+    // Collect local names written ONLY by `derived_outs` of calls whose base
+    // parameter is marked `confined_writes` (e.g. `native` from
+    // `wasm_runtime_module_malloc(fw->module_inst, ..., (void **)&native)`).
+    let mut derived_from_confined = BTreeSet::<String>::new();
+    for node in &cfg.nodes {
+        if let LegacyInstruction::ContractCall {
+            contract,
+            retention: Some(retained),
+            ..
+        } = &node.instruction
+        {
+            for slot in &retained.slots {
+                if let crate::legacy_c::slot_move_route::SlotOperand::Out {
+                    actual: crate::legacy_c::slot_move_route::SlotActual::Local(slot_name),
+                    ..
+                } = slot
+                    && !contract.confined_writes.is_empty()
+                {
+                    derived_from_confined.insert(slot_name.clone());
+                }
+            }
+        }
+    }
+    let derived_refs: BTreeSet<&str> = derived_from_confined.iter().map(String::as_str).collect();
+    for node in &cfg.nodes {
+        match &node.instruction {
+            LegacyInstruction::Unknown { .. }
+            | LegacyInstruction::AggregateStore { .. }
+            | LegacyInstruction::ElementStore { .. }
+            | LegacyInstruction::ScalarMemberStore { .. } => return false,
+            LegacyInstruction::IndirectScalarAccess {
+                bases,
+                frame: Some(_),
+                ..
+            } => {
+                if bases.is_empty() || !bases.iter().all(|b| derived_from_confined.contains(b)) {
+                    return false;
+                }
+            }
+            LegacyInstruction::ContractCall { .. }
+                if frame.writes(node.line, &node.instruction, &derived_refs) =>
+            {
+                return false;
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
 /// The frame of `function`'s analysis whose sanctioned out slots are
 /// `sanctioned`: `None` when it sanctions none (nothing to poison).
 /// `instructions` are the analysis's own, read for rule 11r(9)'s fresh
@@ -264,12 +441,26 @@ fn collect<'a>(instruction: &'a LegacyInstruction, found: &mut Vec<Applied<'a>>)
 pub(crate) fn frame<'a>(
     function: &str,
     sanctioned: &BTreeSet<&str>,
-    instructions: impl Iterator<Item = &'a LegacyInstruction>,
+    nodes: impl Iterator<Item = (usize, &'a LegacyInstruction)>,
 ) -> Option<Frame> {
     if sanctioned.is_empty() {
         return None;
     }
-    let constructors = fresh_object::fresh_constructors(instructions);
+    let collected: Vec<(usize, &'a LegacyInstruction)> = nodes.collect();
+    let mut modeled_lines: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+    for &(line, instruction) in &collected {
+        for applied in call_bearing(instruction) {
+            let logical = applied
+                .callee
+                .strip_prefix(crate::retained_by::RETAINED_PREFIX)
+                .unwrap_or(applied.callee);
+            modeled_lines
+                .entry(logical.to_owned())
+                .or_default()
+                .insert(line);
+        }
+    }
+    let constructors = fresh_object::fresh_constructors(collected.iter().map(|(_, i)| *i));
     Some(
         crate::typed_access_path::with_indirect_call_unit(|unit| {
             let ast = unit.function(function)?;
@@ -304,6 +495,13 @@ pub(crate) fn frame<'a>(
                     .copied()
                     .filter(|index| fresh_object::clean_actual(&arguments[*index], &clean))
                     .collect::<BTreeSet<_>>();
+                let slot_derefs = reaching
+                    .iter()
+                    .copied()
+                    .filter_map(|index| {
+                        slot_deref_name(&arguments[index]).map(|slot| (index, slot))
+                    })
+                    .collect::<BTreeMap<_, _>>();
                 let Some(first) = statement.or_else(|| line(node)) else {
                     calls.push(None);
                     return;
@@ -319,13 +517,17 @@ pub(crate) fn frame<'a>(
                     callee: callee(node).map(str::to_owned),
                     reaching,
                     fresh,
+                    slot_derefs,
                 }));
             });
             // A call whose lines the AST does not give is no exclusion.
             calls.into_iter().collect::<Option<Vec<_>>>()
         })
         .flatten()
-        .map_or(Frame::Unread, Frame::Read),
+        .map_or(Frame::Unread, |calls| Frame::Read {
+            calls,
+            modeled_lines,
+        }),
     )
 }
 
@@ -342,6 +544,33 @@ fn callee(call: &Value) -> Option<&str> {
         && node["referencedDecl"]["kind"].as_str()? == "FunctionDecl")
         .then(|| node["referencedDecl"]["name"].as_str())
         .flatten()
+}
+
+/// If `argument` is `*X` (through implicit/explicit casts and parens) where `X`
+/// is a variable, return `"*X"`.
+fn slot_deref_name(argument: &Value) -> Option<String> {
+    let mut node = argument;
+    while matches!(
+        node["kind"].as_str(),
+        Some("ImplicitCastExpr" | "ParenExpr" | "CStyleCastExpr")
+    ) {
+        node = node["inner"].get(0)?;
+    }
+    if node["kind"].as_str() != Some("UnaryOperator") || node["opcode"].as_str() != Some("*") {
+        return None;
+    }
+    let mut target = node["inner"].get(0)?;
+    while matches!(
+        target["kind"].as_str(),
+        Some("ImplicitCastExpr" | "ParenExpr")
+    ) {
+        target = target["inner"].get(0)?;
+    }
+    if target["kind"].as_str() != Some("DeclRefExpr") {
+        return None;
+    }
+    let name = target["referencedDecl"]["name"].as_str()?;
+    Some(format!("*{name}"))
 }
 
 /// Whether `argument` may designate caller memory (the module's list,

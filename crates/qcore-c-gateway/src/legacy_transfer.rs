@@ -2054,10 +2054,113 @@ pub(crate) fn analyze_cfg_with_entry(
     (summary, observations)
 }
 
+/// Bisimulation-preserving tail duplication of a single-entry `cleanup:`
+/// epilogue when an analysis sanctions out-parameter slots (`*out`): separates
+/// the fallthrough path into `cleanup:` (typically the success path holding a
+/// live non-null allocation in `*out`) from `goto cleanup;` error jumps
+/// (typically holding `NULL` in `*out`), so the two exit dispositions are
+/// observed without losing path sensitivity at the shared epilogue join.
+fn split_sanctioned_cleanup_tail(cfg: &mut LegacyCfg, has_sanctioned: bool) {
+    if !has_sanctioned || cfg.nodes.len() > 512 {
+        return;
+    }
+    let count = cfg.nodes.len();
+    let mut predecessors = vec![Vec::<usize>::new(); count];
+    for (id, node) in cfg.nodes.iter().enumerate() {
+        for &succ in &node.successors {
+            if succ < count {
+                predecessors[succ].push(id);
+            }
+        }
+    }
+    let mut best: Option<(usize, BTreeSet<usize>, Vec<usize>)> = None;
+    for c in 0..count {
+        if c == cfg.entry {
+            continue;
+        }
+        let mut tail = BTreeSet::new();
+        let mut queue = VecDeque::from([c]);
+        while let Some(id) = queue.pop_front() {
+            if !tail.insert(id) {
+                continue;
+            }
+            for &succ in &cfg.nodes[id].successors {
+                if succ < count {
+                    queue.push_back(succ);
+                }
+            }
+        }
+        if tail.len() < 2
+            || tail.len() > 64
+            || tail.contains(&cfg.entry)
+            || !tail.iter().any(|&id| cfg.nodes[id].is_exit)
+        {
+            continue;
+        }
+        // Single-entry tail: no edge from outside `tail` enters any node != `c`.
+        let single_entry = tail
+            .iter()
+            .all(|&id| id == c || predecessors[id].iter().all(|pred| tail.contains(pred)));
+        if !single_entry {
+            continue;
+        }
+        let outside_preds: Vec<usize> = predecessors[c]
+            .iter()
+            .copied()
+            .filter(|pred| !tail.contains(pred))
+            .collect();
+        if outside_preds.len() < 2 {
+            continue;
+        }
+        if best
+            .as_ref()
+            .is_none_or(|(_, best_tail, _)| tail.len() < best_tail.len())
+        {
+            best = Some((c, tail, outside_preds));
+        }
+    }
+    let Some((c, tail, outside_preds)) = best else {
+        return;
+    };
+    // Duplicate the tail for each incoming edge beyond the first (when
+    // small), or for the highest-numbered predecessor otherwise.
+    let to_split: Vec<usize> = if outside_preds.len() <= 8 && tail.len() <= 32 {
+        outside_preds[1..].to_vec()
+    } else {
+        vec![*outside_preds.iter().max().unwrap()]
+    };
+    for split_pred in to_split {
+        let mut remap = BTreeMap::new();
+        for &id in &tail {
+            let new_id = cfg.nodes.len();
+            remap.insert(id, new_id);
+            cfg.nodes.push(cfg.nodes[id].clone());
+        }
+        for (&old_id, &new_id) in &remap {
+            let node = &mut cfg.nodes[new_id];
+            for succ in &mut node.successors {
+                if let Some(&mapped) = remap.get(succ) {
+                    *succ = mapped;
+                }
+            }
+            if let Some(step) = cfg.cell_tests.get(&old_id).cloned() {
+                cfg.cell_tests.insert(new_id, step);
+            }
+        }
+        let new_c = remap[&c];
+        for succ in &mut cfg.nodes[split_pred].successors {
+            if *succ == c {
+                *succ = new_c;
+            }
+        }
+    }
+}
+
 fn analyze_cfg_with_entry_collected(
-    cfg: LegacyCfg,
+    mut cfg: LegacyCfg,
     entry_custody: &EntryCustody,
 ) -> (LegacyFunctionSummary, Vec<ExitObservation>) {
+    split_sanctioned_cleanup_tail(&mut cfg, !entry_custody.sanctioned_places().is_empty());
     let context = TransferContext {
         allow_self_init_frame: entry_custody.allow_self_init_frame,
         lookup_tracking: cfg.nodes.iter().any(|node| node.lookup.is_some())
@@ -2103,7 +2206,7 @@ fn analyze_cfg_with_entry_collected(
         out_slot_call_write: out_slot_call_write::frame(
             &cfg.function,
             &entry_custody.sanctioned_places(),
-            cfg.nodes.iter().map(|node| &node.instruction),
+            cfg.nodes.iter().map(|node| (node.line, &node.instruction)),
         ),
         traversal: cfg.traversal.clone(),
         thread_local_reads: cfg.thread_local_reads.clone(),
@@ -3053,8 +3156,28 @@ pub(super) fn transfer(
     // Card OUT-SLOT-CALL-WRITE-ALIASING (rule 11r(8)): a call that may write
     // caller memory leaves no bound out slot as it was, except the slots its
     // own `Out` positions state it writes.
+    let fresh_slot_places: BTreeSet<&str> = if context.out_slot_call_write.is_some() {
+        context
+            .sanctioned
+            .iter()
+            .copied()
+            .filter(|place| {
+                output.pointers.get(*place).is_some_and(|pointer| {
+                    !pointer.unknown
+                        && pointer.derivation.is_identity()
+                        && pointer.targets.len() == 1
+                        && pointer.targets.iter().all(|site| {
+                            !context.caller_sites.contains(site)
+                                && kind_of(&context.site_kinds, *site).is_heap()
+                        })
+                })
+            })
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
     if let Some(frame) = &context.out_slot_call_write
-        && frame.writes(node.line, &node.instruction)
+        && frame.writes(node.line, &node.instruction, &fresh_slot_places)
     {
         let written = out_slot_call_write::call_bearing(&node.instruction)
             .into_iter()
@@ -4311,12 +4434,21 @@ pub(super) fn transfer_base(
                 void_view_route::readback_binding(function, node.line, &state, place, context)
             });
         for base in bases {
-            let sanctioned = context.sanctioned.contains(format!("*{base}").as_str());
+            let slot = format!("*{base}");
+            let sanctioned = context.sanctioned.contains(slot.as_str());
             // Card NULL-SAFETY-PROPERTY (rule 14n): a premised base is read
             // non-null here, under a named premise.
-            if sanctioned
-                || !null_premise_route::base_resolves(function, node.line, read_state, base)
-            {
+            // A sanctioned out-slot `*B` is never *written* by this route
+            // (`frame.is_some()`), but a read-only access (`frame.is_none()`,
+            // e.g. passing `*output` to `memcpy(*output, src, len)`) is valid
+            // once `*output` itself resolves as a live non-null pointer.
+            let resolves = if sanctioned {
+                frame.is_none()
+                    && null_premise_route::base_resolves(function, node.line, read_state, &slot)
+            } else {
+                null_premise_route::base_resolves(function, node.line, read_state, base)
+            };
+            if !resolves {
                 read_failed = true;
                 diagnostics.insert(LegacyDiagnostic {
                     function: function.to_owned(),
@@ -4374,12 +4506,35 @@ pub(super) fn transfer_base(
             // non-character integer or enumeration store through another out
             // formal leaves a pointer out slot as it was, under the listed
             // `effective-type:` premise (C11 6.5p7), which the analysis notes.
+            //
+            // Similarly, a scalar store with no pointer dereferences at all
+            // (`bases.is_empty() && chains.is_empty()`, e.g. local automatic
+            // stack array/struct stores like `args[i].kind = ...`), or whose
+            // dereferenced bases are all fresh heap allocations created in this
+            // function (e.g. `(*output)[n] = '\0'` after `*output = malloc(n + 1)`),
+            // writes only into storage disjoint from every caller out-slot.
+            let disjoint_scalar_store = destination.is_none()
+                && chains.is_empty()
+                && bases.iter().all(|base| {
+                    state.pointers.get(base).is_some_and(|pointer| {
+                        !pointer.unknown
+                            && pointer.derivation.is_identity()
+                            && pointer.targets.len() == 1
+                            && pointer.targets.iter().all(|site| {
+                                !context.caller_sites.contains(site)
+                                    && kind_of(&context.site_kinds, *site).is_heap()
+                            })
+                    })
+                });
             let premised = context
                 .effective_type
                 .as_ref()
                 .filter(|_| destination.is_none());
             for (place, pointer) in state.pointers.iter_mut() {
                 if !frame.poisons(place) {
+                    continue;
+                }
+                if disjoint_scalar_store && context.sanctioned.contains(place.as_str()) {
                     continue;
                 }
                 if premised.is_some_and(|premise| premise.spares(node.line, bases, place)) {

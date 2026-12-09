@@ -223,6 +223,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "ptr<mut, u8>",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(name)",
             "ensures normal resource_return_interior(module_inst, nullable)",
         ],
@@ -235,7 +236,9 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "u32",
         ensures: &[
             "ensures normal resource_borrowed(func_inst)",
+            "ensures normal resource_confined_writes(func_inst)",
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_return_none()",
         ],
         custody_class: "#borrow_only",
@@ -247,7 +250,9 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "unit",
         ensures: &[
             "ensures normal resource_borrowed(func_inst)",
+            "ensures normal resource_confined_writes(func_inst)",
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(param_types)",
             "ensures normal resource_return_none()",
         ],
@@ -260,7 +265,9 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "u32",
         ensures: &[
             "ensures normal resource_borrowed(func_inst)",
+            "ensures normal resource_confined_writes(func_inst)",
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_return_none()",
         ],
         custody_class: "#borrow_only",
@@ -272,7 +279,9 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "unit",
         ensures: &[
             "ensures normal resource_borrowed(func_inst)",
+            "ensures normal resource_confined_writes(func_inst)",
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(result_types)",
             "ensures normal resource_return_none()",
         ],
@@ -306,11 +315,15 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "bool",
         ensures: &[
             "ensures normal resource_borrowed(exec_env)",
+            "ensures normal resource_confined_writes(exec_env)",
             "ensures normal resource_borrowed(function)",
+            "ensures normal resource_confined_writes(function)",
             "ensures normal resource_borrowed(num_results)",
             "ensures normal resource_borrowed(results)",
+            "ensures normal resource_confined_writes(results)",
             "ensures normal resource_borrowed(num_args)",
             "ensures normal resource_borrowed(args)",
+            "ensures normal resource_confined_writes(args)",
             "ensures normal resource_return_none()",
         ],
         custody_class: "#guest_exec",
@@ -335,6 +348,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "ptr<const, u8>",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_return_interior(module_inst, nullable)",
         ],
         custody_class: "#interior_view",
@@ -346,6 +360,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "unit",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_return_none()",
         ],
         custody_class: "#borrow_only",
@@ -358,8 +373,10 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "u64",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(size)",
             "ensures normal resource_borrowed(p_native_addr)",
+            "ensures normal resource_confined_writes(p_native_addr)",
             "ensures normal resource_out_derived_nonnull_on_return(p_native_addr, module_inst, nullable, ne, 0)",
             "ensures normal resource_return_none()",
         ],
@@ -385,6 +402,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "unit",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(ptr)",
             "ensures normal resource_return_none()",
         ],
@@ -397,6 +415,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "bool",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(app_offset)",
             "ensures normal resource_borrowed(size)",
             "ensures normal resource_return_none()",
@@ -422,6 +441,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         result: "ptr<mut, u8>",
         ensures: &[
             "ensures normal resource_borrowed(module_inst)",
+            "ensures normal resource_confined_writes(module_inst)",
             "ensures normal resource_borrowed(app_offset)",
             "ensures normal resource_return_interior(module_inst, nullable)",
         ],

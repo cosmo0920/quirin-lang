@@ -2136,6 +2136,7 @@ fn load_function_in(
     // `resource_kind_failure_use(p, KIND)` states, checked against the
     // position's own kind and mode once every mode is read.
     let mut failure_uses: Vec<Option<ResourceKind>> = vec![None; decl.parameters.len()];
+    let mut confined_writes: BTreeSet<usize> = BTreeSet::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -2624,6 +2625,15 @@ fn load_function_in(
         // or result mode: it says what the arguments the declaration does not
         // name carry. It takes no argument (a tail has no index to point at)
         // and, like every other clause, may occur at most once.
+        if let ["resource_confined_writes", p] = words.as_slice() {
+            let param_index = index(p)?;
+            if !confined_writes.insert(param_index) {
+                return Err(format!(
+                    "duplicate `resource_confined_writes` for parameter `{p}`"
+                ));
+            }
+            continue;
+        }
         if words.as_slice() == ["resource_variadic_data_tail"] {
             if variadic_data_tail {
                 return Err("duplicate variadic data tail".into());
@@ -3166,6 +3176,13 @@ fn load_function_in(
                     .into(),
             );
         }
+        for &idx in &confined_writes {
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                return Err(
+                    "`resource_confined_writes` requires a `resource_borrowed` parameter".into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -3176,6 +3193,7 @@ fn load_function_in(
         contract.counted_users = collected.users.clone();
         contract.link_members = collected.link_members.clone();
         contract.link_preconditions = collected.link_preconditions.clone();
+        contract.confined_writes = confined_writes.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {

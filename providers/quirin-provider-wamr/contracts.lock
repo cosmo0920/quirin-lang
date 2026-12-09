@@ -127,8 +127,8 @@
     {
       "function": "wasm_func_get_param_count",
       "module": "wamr/exec.qv",
-      "contract_sha256": "c1350af404327c116715421198f01e19e0f54cc9c77c5731e259447fbd6d7c89",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "b5813aab2a684689da9da755ff688c4f357e1a2c0a012e4b12fbdf0131797f84",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -161,8 +161,8 @@
     {
       "function": "wasm_func_get_param_types",
       "module": "wamr/exec.qv",
-      "contract_sha256": "f53b9caeff60e2acc0bb6f0759b0612ac529c6efb31ebe106122fd66bf7116c5",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "4b2e638df42219eac2bb08227f7132187c86c31797599d5c11d3b6dfaa1ad78e",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -195,8 +195,8 @@
     {
       "function": "wasm_func_get_result_count",
       "module": "wamr/exec.qv",
-      "contract_sha256": "99c4d882dd7f0c5b9b669094c71c7addcfed4c6b4674a18ce936fda51f348cb3",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "879d93969e0f64e46fb1dbe7f597078f3887f74e9c7e6fe38756a6b49917dadc",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -229,8 +229,8 @@
     {
       "function": "wasm_func_get_result_types",
       "module": "wamr/exec.qv",
-      "contract_sha256": "cc5f428a3fb198154b27cca929ba97b3e7901888702935da6a5509f911a08d74",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "ee8420661fc1ba6bdbf1eaa20b9be4148a3db94e55566fc0076b2a4f3af1e145",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -263,8 +263,8 @@
     {
       "function": "wasm_runtime_addr_app_to_native",
       "module": "wamr/memory.qv",
-      "contract_sha256": "340d526fc57214c460eb42494d5fa1c38aa510249c1b972512a0bbd5eb5ac3b9",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "9c8d94dc3d45e7ae89cc9367dde7b2eb41e2d26aed5ef36c239a175680fe7fab",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -331,8 +331,8 @@
     {
       "function": "wasm_runtime_call_wasm_a",
       "module": "wamr/exec.qv",
-      "contract_sha256": "8fc25f6b9264966b13207d7bc77d9e8181f4e7c501035cb7dfa21c3d941fb969",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "b1ca01126abfaafdfd271746c0eed5c8e262df1ff7581df806781d379c9f3552",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -365,8 +365,8 @@
     {
       "function": "wasm_runtime_clear_exception",
       "module": "wamr/exec.qv",
-      "contract_sha256": "b4e890c63a69ae9c2d53298c31bcb070cadd97c804f1d694105c907eaefe6247",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "5172c6b1344cffd359e57446647f518beb57bf6ca5bd84001c45b9aceede535e",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -598,8 +598,8 @@
     {
       "function": "wasm_runtime_get_exception",
       "module": "wamr/exec.qv",
-      "contract_sha256": "911fb60a33cca9e02942d33ebee85d2061ef1059fed9a3579470bc7c136da567",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "75d8b76ee0f21ec6c4125a170281ecff0de33cf63d0d96679b974baedf043301",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -700,8 +700,8 @@
     {
       "function": "wasm_runtime_lookup_function",
       "module": "wamr/exec.qv",
-      "contract_sha256": "43fe37bf286cc810508aa470ec9c4bbe7827b20ebec695e60d4792383e46ce9c",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "612d57053d93d5c428e230fac2dea630e454b48486d02510032a84b1e2afbe96",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -797,8 +797,8 @@
     {
       "function": "wasm_runtime_module_free",
       "module": "wamr/memory.qv",
-      "contract_sha256": "ce42b817d59cec2751c64c66577e9ed8f6492d6a7bac57a73711a53219d4d5c2",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "0a0a54c2bbffe69d3ba34b4dcab0fac74ee09e9f209ddf19b1f9ca0fd31f0271",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -831,8 +831,8 @@
     {
       "function": "wasm_runtime_module_malloc",
       "module": "wamr/memory.qv",
-      "contract_sha256": "1da0e98a4447b69d305a11862f3706eef5218100eb1e2b5071c355b31aa8db6f",
-      "pinned_at": "2026-12-09T08:19:13Z",
+      "contract_sha256": "ed989661d5471ec18d25fb2c4a42d688ae7264c897add30ce43b9ab698a41c39",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [
@@ -933,8 +933,8 @@
     {
       "function": "wasm_runtime_validate_app_addr",
       "module": "wamr/memory.qv",
-      "contract_sha256": "a5fc7c46afdf78726edebecb165c3cab92b61f1d6d1d3bce4894cc9282707548",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "e484b87d49f9a04e8511fc425ac5ae3a60e0707db9e71af3fad459657f8f96e4",
+      "pinned_at": "2026-12-09T10:58:54Z",
       "identities": [
         {
           "reviewed_at": [

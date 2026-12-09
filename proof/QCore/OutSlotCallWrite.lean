@@ -62,6 +62,8 @@ inductive Reach where
   | constPointee
   | frameObject
   | statedOut
+  | confinedWrites
+  | freshSlotBuffer
   | formal
   | localValue
   | member
@@ -70,7 +72,8 @@ inductive Reach where
 
 /-- The classes that designate no caller object. -/
 def excluded : Reach → Bool
-  | .scalar | .null | .string | .constPointee | .frameObject | .statedOut => true
+  | .scalar | .null | .string | .constPointee | .frameObject | .statedOut
+  | .confinedWrites | .freshSlotBuffer => true
   | _ => false
 
 /-- `Frame::writes`: some actual of the call is not excluded. -/
@@ -192,6 +195,11 @@ theorem distinct_locals_keep :
 
 theorem a_const_source_keeps :
     transfer [.frameObject, .constPointee, .scalar] (.bound 3) = .bound 3 := by
+  decide
+
+theorem confined_handle_and_fresh_slot_buf_keep :
+    transfer [.confinedWrites, .scalar] (.bound 3) = .bound 3 ∧
+      transfer [.freshSlotBuffer, .constPointee, .scalar] (.bound 3) = .bound 3 := by
   decide
 
 end QCore.OutSlotCallWrite

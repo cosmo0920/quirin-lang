@@ -215,6 +215,7 @@ impl Parser<'_> {
             next_site,
             formal_parameters: _,
             fixed_formals: _,
+            own_out_formals: _,
             protected_formals: _,
             typed_model: _,
             typed_types: _,

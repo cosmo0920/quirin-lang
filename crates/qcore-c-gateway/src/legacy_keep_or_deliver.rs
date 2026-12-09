@@ -213,25 +213,7 @@ impl Parser<'_> {
                 *function == self.typed_path_function && *place == source
             })
         });
-        let declared_out = !validating
-            && self.formal_parameters.contains(name.as_str())
-            && self
-                .contracts
-                .contract(&self.typed_path_function)
-                .is_some_and(|contract| {
-                    super::function_parameters(self.tokens, &self.typed_path_function)
-                        .and_then(|params| {
-                            params
-                                .iter()
-                                .position(|p| p.as_deref() == Some(name.as_str()))
-                        })
-                        .is_some_and(|idx| {
-                            matches!(
-                                contract.parameters.get(idx),
-                                Some(qcore_schemas::contract::ResourceParameterMode::Out { .. })
-                            )
-                        })
-                });
+        let declared_out = !validating && self.own_out_formals.contains(name.as_str());
         (validating || declared_out).then_some(PointerNullCondition {
             source,
             true_is_null,

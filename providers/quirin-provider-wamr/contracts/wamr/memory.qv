@@ -26,8 +26,10 @@ extern fn wasm_runtime_module_malloc(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(size);
     ensures normal resource_borrowed(p_native_addr);
+    ensures normal resource_confined_writes(p_native_addr);
     ensures normal resource_out_derived_nonnull_on_return(p_native_addr, module_inst, nullable, ne, 0);
     ensures normal resource_return_none();
 };
@@ -52,6 +54,7 @@ extern fn wasm_runtime_module_free(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(ptr);
     ensures normal resource_return_none();
 };
@@ -64,6 +67,7 @@ extern fn wasm_runtime_validate_app_addr(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(app_offset);
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
@@ -87,6 +91,7 @@ extern fn wasm_runtime_addr_app_to_native(
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
     ensures normal resource_borrowed(app_offset);
     ensures normal resource_return_interior(module_inst, nullable);
 };

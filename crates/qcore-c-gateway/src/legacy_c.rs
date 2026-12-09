@@ -4271,6 +4271,17 @@ fn build_function_cfg_unscoped(
             })
             .collect()
     });
+    let own_out_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
+        parameters
+            .iter()
+            .zip(&contract.parameters)
+            .filter_map(|(name, mode)| {
+                matches!(mode, ResourceParameterMode::Out { .. })
+                    .then(|| name.clone())
+                    .flatten()
+            })
+            .collect()
+    });
     let protected_formals =
         protected_resource_formals_under(tokens, body_start, &parameters, contracts, own_contract);
     let variadic_tails = declared_variadic_tails(contracts);
@@ -4444,6 +4455,7 @@ fn build_function_cfg_unscoped(
         next_site: 0,
         formal_parameters,
         fixed_formals,
+        own_out_formals,
         protected_formals,
         typed_model,
         typed_types,
@@ -5345,6 +5357,7 @@ struct Parser<'a> {
     next_site: usize,
     formal_parameters: BTreeSet<String>,
     fixed_formals: BTreeSet<String>,
+    own_out_formals: BTreeSet<String>,
     protected_formals: BTreeSet<String>,
     /// Declaration facts of the enclosing translation unit and function, used
     /// only to admit the typed direct scalar-field whitelist of

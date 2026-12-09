@@ -594,6 +594,7 @@ import QCore.SummaryValidationPremises
 import QCore.SymbolicClassAdmission
 import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
+import QCore.Taint
 import QCore.TaskExecution
 import QCore.TaskRecordCaptures
 import QCore.TaskTraceFixedOutcomes
