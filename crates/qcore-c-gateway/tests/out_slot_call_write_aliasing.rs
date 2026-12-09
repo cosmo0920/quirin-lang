@@ -897,9 +897,13 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(h);\n
 
         let summary = analyze_with(
             extra,
-            "void x_confined(void *h);\n\
+            "struct x_ts { unsigned int sec; };\n\
+             struct x_time { struct x_ts tm; };\n\
+             struct x_val { int kind; union { unsigned int i32; void *ref; } of; };\n\
+             void x_confined(void *h);\n\
              void x_confined_u32(void *h, unsigned int v);\n\
-             int r(void *h, const char *src, __SIZE_TYPE__ len, char **output, __SIZE_TYPE__ *output_len) {\n\
+             int r(void *h, struct x_time t, const char *src, __SIZE_TYPE__ len, char **output, __SIZE_TYPE__ *output_len) {\n\
+                 struct x_val args[6] = {0};\n\
                  unsigned int buffers[2] = {0};\n\
                  int index;\n\
                  int ret = -1;\n\
@@ -910,6 +914,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(h);\n
                  }\n\
                  buffers[0] = 1;\n\
                  buffers[1] = 2;\n\
+                 args[2].of.i32 = t.tm.sec;\n\
                  if (!buffers[0] || !buffers[1]) {\n\
                      goto cleanup;\n\
                  }\n\

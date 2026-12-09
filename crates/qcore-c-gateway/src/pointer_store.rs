@@ -735,8 +735,11 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
 pub(crate) fn has_pointer_store(cfg: &crate::legacy_c::LegacyCfg) -> bool {
     cfg.nodes.iter().any(|node| {
         matches!(
-            node.instruction,
-            crate::legacy_c::LegacyInstruction::PointerStore { .. }
+            &node.instruction,
+            crate::legacy_c::LegacyInstruction::PointerStore { store, .. }
+                if !(store.owner.is_none()
+                    && store.value == "null"
+                    && store.place.ends_with(" (initializer)"))
         )
     })
 }

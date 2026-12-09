@@ -4517,7 +4517,9 @@ pub(super) fn transfer_base(
             // dereferenced bases are all fresh heap allocations created in this
             // function (e.g. `(*output)[n] = '\0'` after `*output = malloc(n + 1)`),
             // writes only into storage disjoint from every caller out-slot.
-            let disjoint_scalar_store = chains.is_empty()
+            let disjoint_scalar_store = chains
+                .iter()
+                .all(|chain| !chain.dereferenced_root && chain.links.is_empty())
                 && ((bases.is_empty()
                     && destination.as_deref().is_none_or(|d| !d.starts_with('*')))
                     || (destination.is_none()
