@@ -1257,6 +1257,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r133-integration](r133-integration/README.md) | R133-INTEGRATION: integration decisions for batch r133 |
 
+| [r134-1-flb-json-mut-strncpy](r134-1-flb-json-mut-strncpy/README.md) | R134-1: `flb_json_mut_strncpy` contract |
+
 | [r134-2-return-ternary](r134-2-return-ternary/README.md) | R134-2: `return c ? a : b;` CFG desugaring (gateway rule 114) |
 
 | [r134-3-return-derived-realloc](r134-3-return-derived-realloc/README.md) | R134-3: Wrapper returns of `Derived` and `Reallocated` results (rule 115) |
