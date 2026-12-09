@@ -12,6 +12,8 @@
     { "module": "wamr/runtime.qv", "functions": ["wasm_runtime_deinstantiate"], "package": "checkers/wamr-check" },
     { "module": "wamr/runtime.qv", "functions": ["wasm_runtime_create_exec_env"], "package": "checkers/wamr-check" },
     { "module": "wamr/runtime.qv", "functions": ["wasm_runtime_destroy_exec_env"], "package": "checkers/wamr-check" },
+    { "module": "wamr/runtime.qv", "functions": ["wasm_runtime_malloc"], "package": "checkers/wamr-check" },
+    { "module": "wamr/runtime.qv", "functions": ["wasm_runtime_free"], "package": "checkers/wamr-check" },
     { "module": "wamr/exec.qv", "functions": ["wasm_runtime_lookup_function"], "package": "checkers/wamr-check" },
     { "module": "wamr/exec.qv", "functions": ["wasm_func_get_param_count"], "package": "checkers/wamr-check" },
     { "module": "wamr/exec.qv", "functions": ["wasm_func_get_param_types"], "package": "checkers/wamr-check" },

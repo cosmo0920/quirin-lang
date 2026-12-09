@@ -325,6 +325,7 @@ impl VerifierProvider for Fixture {
                 fact_id: None,
             }],
             evidence,
+            taint: Default::default(),
         };
         match self.answer {
             Answer::Unknown => return Ok(envelope(ProposedVerdict::Unknown, None)),

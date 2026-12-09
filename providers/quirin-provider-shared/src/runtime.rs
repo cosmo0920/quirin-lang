@@ -182,6 +182,7 @@ fn response(
                     fact_id: None,
                 }],
                 evidence: None,
+                taint: Default::default(),
             }, manifest.limits.output_bytes)
         }
         _ => Err("unsupported evidence version".into()),

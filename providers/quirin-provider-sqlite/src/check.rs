@@ -458,11 +458,15 @@ impl ContractExtensionPlugin for SqliteExtensionPlugin {
         crate::NAMESPACE
     }
 
+    fn lean_theorem_family(&self) -> Option<&'static str> {
+        Some("QCore.UserContractWitnessReplay")
+    }
+
     fn elements(&self) -> &'static [ExtensionElementSpec] {
         &[ExtensionElementSpec {
             name: "sqlite.static_destructor_guard",
             description: "SQLite SQLITE_STATIC (xDel == 0) non-owning text binding guard",
-            lean_theorem_family: None,
+            lean_theorem_family: Some("QCore.UserContractWitnessReplay"),
         }]
     }
 

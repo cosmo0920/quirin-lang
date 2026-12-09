@@ -657,11 +657,15 @@ impl ContractExtensionPlugin for YyjsonExtensionPlugin {
         crate::NAMESPACE
     }
 
+    fn lean_theorem_family(&self) -> Option<&'static str> {
+        Some("QCore.UserContractWitnessReplay")
+    }
+
     fn elements(&self) -> &'static [ExtensionElementSpec] {
         &[ExtensionElementSpec {
             name: "yyjson.simd_cell_guardrail",
             description: "16-/32-byte SIMD cell alignment and YYJSON_PADDING_SIZE (4-byte) bounds guardrail",
-            lean_theorem_family: None,
+            lean_theorem_family: Some("QCore.UserContractWitnessReplay"),
         }]
     }
 

@@ -134,14 +134,7 @@ pub fn answer<P: ContractExtensionPlugin>(
             ),
             fact_id: None,
         });
-        if let Some(evidence) = response.evidence.as_mut() {
-            evidence.assumptions_used.insert("tainted".into(), true);
-            for flag in taint.iter() {
-                evidence
-                    .assumptions_used
-                    .insert(format!("taint:{}", flag.name()), true);
-            }
-        }
+        response.taint = response.taint.join(&taint);
     }
     Some(response)
 }

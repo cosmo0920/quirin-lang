@@ -94,6 +94,12 @@ pub struct Answer {
     pub code: Option<String>,
     /// The plugin's own reasons, as it gave them, in its order.
     pub reasons: Vec<VerdictReason>,
+    /// Linux-kernel-style monotonic taint mask carried by this plugin answer.
+    #[serde(
+        default,
+        skip_serializing_if = "qcore_schemas::taint::TaintMask::is_empty"
+    )]
+    pub taint: qcore_schemas::taint::TaintMask,
 }
 
 impl Answer {
@@ -113,6 +119,7 @@ impl Answer {
                     detail: diagnostic.message.clone(),
                 })
                 .collect(),
+            taint: answer.taint.clone(),
         }
     }
 
@@ -127,6 +134,7 @@ impl Answer {
                 code: "plugin-reason".into(),
                 detail: reason.to_owned(),
             }],
+            taint: qcore_schemas::taint::TaintMask::empty(),
         }
     }
 }

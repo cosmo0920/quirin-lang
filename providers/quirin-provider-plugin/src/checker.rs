@@ -87,6 +87,7 @@ pub fn respond(
             fact_id: None,
         }],
         evidence,
+        taint: qcore_schemas::taint::TaintMask::empty(),
     }
 }
 

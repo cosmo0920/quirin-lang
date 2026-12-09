@@ -383,6 +383,7 @@ impl Fixture {
             verdict: ProposedVerdict::Safe,
             diagnostics: Vec::new(),
             evidence: None,
+            taint: Default::default(),
         };
         fs::write(
             package.join("response.bin"),

@@ -158,6 +158,7 @@ pub fn propose(
                 proposal,
             })),
         }),
+        taint: Default::default(),
     })
 }
 

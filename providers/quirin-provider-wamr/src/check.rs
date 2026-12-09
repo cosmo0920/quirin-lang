@@ -78,6 +78,28 @@ pub const AUDITED: &[AuditedFunction] = &[
         source_ref: "core/iwasm/common/wasm_runtime_common.c:wasm_runtime_full_init",
     },
     AuditedFunction {
+        function: "wasm_runtime_malloc",
+        params: &["u32"],
+        result: "ptr<mut, u8>",
+        ensures: &[
+            "ensures normal resource_borrowed(size)",
+            "ensures normal resource_return_owned(nullable)",
+        ],
+        custody_class: "#host_heap_acquire",
+        source_ref: "core/iwasm/common/wasm_memory.c:wasm_runtime_malloc",
+    },
+    AuditedFunction {
+        function: "wasm_runtime_free",
+        params: &["ptr<mut, u8>"],
+        result: "unit",
+        ensures: &[
+            "ensures normal resource_released(ptr, nullable)",
+            "ensures normal resource_return_none()",
+        ],
+        custody_class: "#host_heap_release",
+        source_ref: "core/iwasm/common/wasm_memory.c:wasm_runtime_free",
+    },
+    AuditedFunction {
         function: "wasm_runtime_destroy",
         params: &[],
         result: "unit",
@@ -564,11 +586,15 @@ impl ContractExtensionPlugin for WamrExtensionPlugin {
         crate::NAMESPACE
     }
 
+    fn lean_theorem_family(&self) -> Option<&'static str> {
+        Some("QCore.ResourceCalls")
+    }
+
     fn elements(&self) -> &'static [ExtensionElementSpec] {
         &[ExtensionElementSpec {
             name: "wamr.linear_memory_custody",
             description: "WAMR guest linear-memory interior view and host lifecycle classification",
-            lean_theorem_family: None,
+            lean_theorem_family: Some("QCore.ResourceCalls"),
         }]
     }
 

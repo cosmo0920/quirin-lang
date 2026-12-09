@@ -105,19 +105,10 @@ fn luajit_checker_answers_safe_for_valid_and_unknown_on_tamper() {
             .iter()
             .any(|d| d.message.contains("#no_longjmp"))
     );
-    assert!(
-        resp.diagnostics
-            .iter()
-            .any(|d| d.code.ends_with(".taint") && d.message.contains("TAINT[P]"))
-    );
+    assert!(!resp.taint.is_tainted());
     assert_eq!(
-        resp.evidence
-            .as_ref()
-            .unwrap()
-            .assumptions_used
-            .get("taint:plugin_extension_no_lean_proof")
-            .copied(),
-        Some(true)
+        resp.evidence.as_ref().unwrap().assumptions_used,
+        req.assumptions
     );
 
     let mut bad = req;

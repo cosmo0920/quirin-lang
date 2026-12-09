@@ -153,6 +153,7 @@ impl VerifierProvider for DiagnosticProvider {
                     schedule: vec![],
                 }),
             }),
+            taint: Default::default(),
         })
     }
 }

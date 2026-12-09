@@ -118,6 +118,7 @@ impl VerifierProvider for Echo {
                 },
                 witness: self.witness.clone(),
             }),
+            taint: Default::default(),
         })
     }
 }

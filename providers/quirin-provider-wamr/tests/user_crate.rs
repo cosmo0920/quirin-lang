@@ -35,7 +35,7 @@ fn wamr_user_crate_reads_and_lists_in_user_load_path() {
     assert_eq!(krate.namespace, "wamr");
     assert!(krate.dependencies.is_empty());
     assert_eq!(krate.modules.len(), quirin_provider_wamr::MODULES.len());
-    assert_eq!(krate.manifest.checkers.len(), 27);
+    assert_eq!(krate.manifest.checkers.len(), 29);
     let providers = crate_dir().parent().unwrap().to_path_buf();
     let manifest =
         load_path::user_load_path("contract-load-path.json", &providers, &[krate]).unwrap();
@@ -43,7 +43,7 @@ fn wamr_user_crate_reads_and_lists_in_user_load_path() {
         manifest["crates"][0]["contracts"],
         "quirin-provider-wamr/contracts"
     );
-    assert_eq!(manifest["checkers"].as_array().unwrap().len(), 27);
+    assert_eq!(manifest["checkers"].as_array().unwrap().len(), 29);
 }
 
 #[test]
@@ -105,19 +105,10 @@ fn wamr_checker_answers_safe_for_valid_and_unknown_on_tamper() {
             .iter()
             .any(|d| d.message.contains("#linear_mem_alloc"))
     );
-    assert!(
-        ok.diagnostics
-            .iter()
-            .any(|d| d.code.ends_with(".taint") && d.message.contains("TAINT[P]"))
-    );
+    assert!(!ok.taint.is_tainted());
     assert_eq!(
-        ok.evidence
-            .as_ref()
-            .unwrap()
-            .assumptions_used
-            .get("taint:plugin_extension_no_lean_proof")
-            .copied(),
-        Some(true)
+        ok.evidence.as_ref().unwrap().assumptions_used,
+        req.assumptions
     );
 
     let mut tampered = req;

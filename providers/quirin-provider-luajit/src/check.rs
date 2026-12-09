@@ -1039,11 +1039,15 @@ impl ContractExtensionPlugin for LuajitExtensionPlugin {
         crate::NAMESPACE
     }
 
+    fn lean_theorem_family(&self) -> Option<&'static str> {
+        Some("QCore.CallExits")
+    }
+
     fn elements(&self) -> &'static [ExtensionElementSpec] {
         &[ExtensionElementSpec {
             name: "luajit.longjmp_class",
             description: "LuaJIT #no_longjmp / #may_longjmp / #non_local_exit stack-effect classification",
-            lean_theorem_family: None,
+            lean_theorem_family: Some("QCore.CallExits"),
         }]
     }
 

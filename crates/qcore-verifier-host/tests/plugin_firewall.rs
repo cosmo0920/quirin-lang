@@ -288,6 +288,7 @@ impl VerifierProvider for Plugin {
                     verdict: ProposedVerdict::Safe,
                     diagnostics: vec![],
                     evidence: None,
+                    taint: Default::default(),
                 });
             }
         };
@@ -302,6 +303,7 @@ impl VerifierProvider for Plugin {
                 fact_id: None,
             }],
             evidence,
+            taint: Default::default(),
         })
     }
 }

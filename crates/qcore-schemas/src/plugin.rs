@@ -874,4 +874,10 @@ pub struct VerificationResponseV2 {
     pub verdict: ProposedVerdict,
     pub diagnostics: Vec<PluginDiagnostic>,
     pub evidence: Option<ProposedEvidenceV2>,
+    /// Linux-kernel-style monotonic taint mask carried by this plugin response
+    /// (e.g. `TAINT[P]` for plugin-defined contract extensions without Lean 4
+    /// proofs). Omitted on the wire when empty so untainted responses remain
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "crate::taint::TaintMask::is_empty")]
+    pub taint: crate::taint::TaintMask,
 }

@@ -61,6 +61,7 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::load_path_manifest::{CheckerBinding, LoadPathExtension, LoadPathManifest};
 use qcore_schemas::sha256_hex;
+use qcore_schemas::taint::TaintMask;
 use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
 use qcore_verifier_host::{
     CounterexampleChecker, Obligation, ObligationProperty, ObligationScope, ObligationSubject,
@@ -252,6 +253,7 @@ struct Link {
     /// The package's version and digest (null when it does not verify).
     package: Value,
     verdict: ReasonedVerdict,
+    taint: TaintMask,
 }
 
 /// Every bound function's links, keyed by the function a contract declares.
@@ -367,6 +369,7 @@ fn unanswered(claim: PluginClaim) -> PluginAnswer {
         proposed: None,
         diagnostics: Vec::new(),
         claim,
+        taint: TaintMask::empty(),
     }
 }
 
@@ -440,6 +443,7 @@ pub fn run(
             }
         };
         let verdict = answer.claim.verdict(&plugin);
+        let taint = answer.taint.clone();
         let answer = Answer::of_checker(&answer);
         *counts.entry(verdict.verdict().as_str()).or_default() += 1;
         row["claim"] = json!(answer.claim);
@@ -448,6 +452,9 @@ pub fn run(
         row["reasons"] = json!(verdict.reasons());
         // Card W48-PLUGIN-VERDICT-PRESERVATION: what the plugin itself said.
         row["answer"] = json!(answer);
+        if taint.is_tainted() {
+            row["taint"] = json!(taint);
+        }
         rows.push(row);
         for function in &binding.functions {
             links.links.entry(function.clone()).or_default().push(Link {
@@ -457,6 +464,7 @@ pub fn run(
                 answer: answer.clone(),
                 package: package.clone(),
                 verdict: verdict.clone(),
+                taint: taint.clone(),
             });
         }
     }
@@ -560,6 +568,22 @@ fn link_entry(callee: &str, link: &Link) -> Value {
     })
 }
 
+/// Merge a monotonic [`TaintMask`] into a JSON row's `"taint"` field.
+/// Untainted rows are left completely untouched.
+fn merge_row_taint(row: &mut Value, added: &TaintMask) {
+    if !added.is_tainted() {
+        return;
+    }
+    let existing: TaintMask = row
+        .get("taint")
+        .and_then(|val| serde_json::from_value(val.clone()).ok())
+        .unwrap_or_default();
+    let merged = existing.join(added);
+    if merged.is_tainted() {
+        row["taint"] = json!(merged);
+    }
+}
+
 /// Fold the checker links of every bound declaration a just-annotated unit
 /// row's functions rest on (`contract_dependencies.declarations`, rule 13f)
 /// and [`fold_unit`] did not link: a contracted call the analysis admits
@@ -578,6 +602,7 @@ pub(crate) fn fold_dependencies(links: &PluginLinks, row: &mut Value) {
         return;
     };
     let mut joined = unit_verdict;
+    let mut unit_taint = TaintMask::empty();
     let mut link_reasons: Vec<(Verdict, VerdictReason)> = Vec::new();
     let mut linked_any = false;
     for function_row in row["functions"].as_array_mut().into_iter().flatten() {
@@ -613,10 +638,15 @@ pub(crate) fn fold_dependencies(links: &PluginLinks, row: &mut Value) {
         let folded = function_links.iter().fold(own, |verdict, (_, link)| {
             verdict.join(link.verdict.verdict())
         });
+        let fn_taint = function_links
+            .iter()
+            .fold(TaintMask::empty(), |mask, (_, link)| mask.join(&link.taint));
         if function_row.get("host_status").is_none() {
             function_row["host_status"] = json!(own.as_str());
         }
         function_row["status"] = json!(folded.as_str());
+        merge_row_taint(function_row, &fn_taint);
+        unit_taint = unit_taint.join(&fn_taint);
         let mut entries = function_row["plugin_links"]
             .as_array()
             .cloned()
@@ -637,6 +667,7 @@ pub(crate) fn fold_dependencies(links: &PluginLinks, row: &mut Value) {
     if !linked_any {
         return;
     }
+    merge_row_taint(row, &unit_taint);
     if row.get("host_verdict").is_none() {
         row["host_verdict"] = json!({
             "status": unit_verdict.as_str(),
@@ -681,6 +712,7 @@ pub(crate) fn fold_unit(
         return;
     };
     let mut joined = unit_verdict;
+    let mut unit_taint = TaintMask::empty();
     // Each link's value with its first reason, in row order.
     let mut link_reasons: Vec<(Verdict, VerdictReason)> = Vec::new();
     let mut linked_any = false;
@@ -705,7 +737,12 @@ pub(crate) fn fold_unit(
         let folded = function_links.iter().fold(own, |verdict, (_, link)| {
             verdict.join(link.verdict.verdict())
         });
+        let fn_taint = function_links
+            .iter()
+            .fold(TaintMask::empty(), |mask, (_, link)| mask.join(&link.taint));
         function_row["status"] = json!(folded.as_str());
+        merge_row_taint(function_row, &fn_taint);
+        unit_taint = unit_taint.join(&fn_taint);
         // Card W48-PLUGIN-VERDICT-PRESERVATION: the function's own status,
         // which the fold overwrites, and each plugin's own answer.
         function_row["host_status"] = json!(own.as_str());
@@ -724,6 +761,7 @@ pub(crate) fn fold_unit(
     if !linked_any {
         return;
     }
+    merge_row_taint(row, &unit_taint);
     // Card W48-PLUGIN-VERDICT-PRESERVATION: the unit's own verdict and
     // reason, before any link raised them.
     row["host_verdict"] = json!({

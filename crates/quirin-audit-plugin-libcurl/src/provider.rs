@@ -241,6 +241,7 @@ pub fn propose(
         verdict,
         diagnostics,
         evidence: None,
+        taint: Default::default(),
     }
 }
 

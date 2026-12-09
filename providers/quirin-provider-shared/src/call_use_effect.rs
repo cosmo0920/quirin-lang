@@ -209,6 +209,7 @@ pub fn propose(
                 summary,
             })),
         }),
+        taint: Default::default(),
     })
 }
 

@@ -238,6 +238,7 @@ impl VerifierProvider for ScriptedProvider {
             verdict,
             diagnostics,
             evidence,
+            taint: Default::default(),
         };
         Ok(match self.answer(&request.task_digest) {
             Answer::Safe {

@@ -237,6 +237,7 @@ impl Tree {
                     fact_id: None,
                 }],
                 evidence: evidence.then(|| proposal(&request, &installed)),
+                taint: Default::default(),
             };
             fs::write(
                 package.join("response.bin"),

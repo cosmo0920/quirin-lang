@@ -171,6 +171,8 @@ pub struct PluginAnswer {
     pub diagnostics: Vec<PluginDiagnostic>,
     /// The firewall's classification.
     pub claim: PluginClaim,
+    /// Monotonic Linux-kernel-style taint mask reported by the plugin.
+    pub taint: qcore_schemas::taint::TaintMask,
 }
 
 /// The first diagnostic of a host refusal, as a failure.
@@ -220,16 +222,19 @@ impl VerifierRegistry {
                     proposed: None,
                     diagnostics: Vec::new(),
                     claim: refusal(&outcome),
+                    taint: qcore_schemas::taint::TaintMask::empty(),
                 };
             }
         };
         let proposed = response.verdict;
         let diagnostics = response.diagnostics.clone();
+        let taint = response.taint.clone();
         let claim = self.classify_v2(manifest, request, task, checker, counterexample, response);
         PluginAnswer {
             proposed: Some(proposed),
             diagnostics,
             claim,
+            taint,
         }
     }
 
@@ -674,7 +679,11 @@ mod tests {
         task
     }
 
-    fn run_with_witness(task: &VerificationTask, witness: Option<SemanticWitness>) -> PluginClaim {
+    fn run_with_witness_and_taint(
+        task: &VerificationTask,
+        witness: Option<SemanticWitness>,
+        taint: qcore_schemas::taint::TaintMask,
+    ) -> PluginAnswer {
         let plugin_id = PluginId::new("openssl.contract_check").unwrap();
         let manifest = PluginManifest {
             plugin_id: plugin_id.clone(),
@@ -746,14 +755,17 @@ mod tests {
             verdict: ProposedVerdict::Safe,
             evidence,
             diagnostics: Vec::new(),
+            taint,
         };
         let mut registry = VerifierRegistry::default();
         registry
             .register(Arc::new(StaticProvider { manifest, response }))
             .unwrap();
-        registry
-            .verify_plugin_answer(&request, task, Some(&UserContractWitnessChecker), None)
-            .claim
+        registry.verify_plugin_answer(&request, task, Some(&UserContractWitnessChecker), None)
+    }
+
+    fn run_with_witness(task: &VerificationTask, witness: Option<SemanticWitness>) -> PluginClaim {
+        run_with_witness_and_taint(task, witness, qcore_schemas::taint::TaintMask::empty()).claim
     }
 
     #[test]
@@ -823,5 +835,25 @@ mod tests {
         let claim = run_with_witness(&task, None);
         assert_eq!(claim.code(), Some("QP008"));
         assert_eq!(claim.verdict("openssl").verdict(), Verdict::Pending);
+    }
+
+    #[test]
+    fn tainted_plugin_extension_response_certifies_and_propagates_taint() {
+        use qcore_schemas::taint::{TaintFlag, TaintMask};
+
+        let module_sha = "b".repeat(64);
+        let task = sample_task(&module_sha);
+        let digest = task.task_digest();
+        let witness = SemanticWitness::UserContractCheck(UserContractCheckWitness {
+            task_digest: digest,
+            module_sha256: module_sha,
+            semantic_profile: UserContractWitnessChecker::SEMANTIC_PROFILE.into(),
+            discharged_functions: BTreeSet::from(["SSL_CTX_new".into(), "SSL_CTX_free".into()]),
+        });
+        let expected_taint = TaintMask::singleton(TaintFlag::PluginExtensionNoLeanProof);
+        let answer = run_with_witness_and_taint(&task, Some(witness), expected_taint.clone());
+        assert!(matches!(answer.claim, PluginClaim::CertifiedSafe(_)));
+        assert_eq!(answer.claim.verdict("custom").verdict(), Verdict::Safe);
+        assert_eq!(answer.taint, expected_taint);
     }
 }

@@ -596,6 +596,7 @@ impl VerifierProvider for CoverageProvider {
                 },
                 witness: self.witness.clone(),
             }),
+            taint: Default::default(),
         })
     }
 }

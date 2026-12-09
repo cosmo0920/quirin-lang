@@ -79,6 +79,20 @@
     },
     {
       "functions": [
+        "wasm_runtime_malloc"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_free"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
         "wasm_runtime_lookup_function"
       ],
       "module": "wamr/exec.qv",
@@ -379,6 +393,16 @@
     },
     {
       "arity": 1,
+      "function": "wasm_runtime_free",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "wasm_runtime_full_init",
       "module": "wamr/runtime.qv",
       "parameters": [
@@ -431,6 +455,16 @@
       "parameters": [
         "ptr<mut, u8>",
         "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_malloc",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "u32"
       ],
       "result": "ptr<mut, u8>",
       "variadic": false
