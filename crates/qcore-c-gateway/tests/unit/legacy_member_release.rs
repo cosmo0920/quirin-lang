@@ -576,3 +576,36 @@ fn interleaved_streams_always_get_their_own_answer() {
         }
     }
 }
+
+#[test]
+fn guarded_non_null_member_release_certifies_while_unguarded_refuses() {
+    let guarded_src = "void subject(struct node *n) {\n\
+             if (n->buf) {\n\
+                 q_free(n->buf);\n\
+             }\n\
+             q_nullable_free(n);\n\
+         }\n";
+    let guarded = analyze(guarded_src);
+    assert_eq!(
+        status(&guarded, "subject"),
+        AnalysisStatus::Safe,
+        "{:?}",
+        guarded.functions["subject"].diagnostics
+    );
+
+    let guarded_crlf = analyze(&guarded_src.replace('\n', "\r\n"));
+    assert_eq!(
+        status(&guarded_crlf, "subject"),
+        AnalysisStatus::Safe,
+        "{:?}",
+        guarded_crlf.functions["subject"].diagnostics
+    );
+
+    let unguarded = analyze(
+        "void subject(struct node *n) {\n\
+             q_free(n->buf);\n\
+             q_nullable_free(n);\n\
+         }\n",
+    );
+    assert_ne!(status(&unguarded, "subject"), AnalysisStatus::Safe);
+}

@@ -189,6 +189,7 @@ use crate::typed_field_access::{DeclaredType, FunctionTypes, TypedAccessModel, i
 
 /// Rule 1: whether a recognised actual at `index` of a call under `contract`
 /// is admitted as a pointer member handed to a nullable release.
+#[allow(dead_code)]
 pub(super) fn admits_release(
     contract: Option<&ResourceFunctionContract>,
     index: usize,
@@ -200,6 +201,25 @@ pub(super) fn admits_release(
             contract.and_then(|contract| contract.parameters.get(index)),
             Some(ResourceParameterMode::Released { nullable: true })
         )
+}
+
+/// Rule 1 (guarded non-null extension, `QCore.MemberRelease.admitsGuardedRelease`):
+/// admits `Released { nullable: true }`, or `Released { nullable: false }` ONLY
+/// when `guarded_nonnull` is true (the single release of `B->F` sits directly
+/// inside the proven-non-null `then` branch of `if (B->F)` / `if (B->F != NULL)`).
+pub(super) fn admits_guarded_release(
+    contract: Option<&ResourceFunctionContract>,
+    index: usize,
+    read: &ArgumentRead,
+    guarded_nonnull: bool,
+) -> bool {
+    read.pointer_valued
+        && !read.bases.is_empty()
+        && match contract.and_then(|contract| contract.parameters.get(index)) {
+            Some(ResourceParameterMode::Released { nullable: true }) => true,
+            Some(ResourceParameterMode::Released { nullable: false }) => guarded_nonnull,
+            _ => false,
+        }
 }
 
 /// Whether every used actual admitted by rule 1 sits at a `Released
@@ -228,7 +248,7 @@ pub(super) fn released_positions_rewritable(
         entry.callee == *function
             && matches!(
                 contract.parameters.get(entry.index),
-                Some(ResourceParameterMode::Released { nullable: true })
+                Some(ResourceParameterMode::Released { .. })
             )
     })
 }
@@ -380,6 +400,7 @@ pub(super) fn guard_unit_callees(
 #[derive(Clone, Debug, Default)]
 pub(super) struct AdmissibleReleases {
     places: Places,
+    guarded_nonnull: Places,
     double_releases: DoubleReleases,
 }
 
@@ -389,6 +410,17 @@ impl AdmissibleReleases {
         match strip_parentheses(argument) {
             [base, "-", ">", field] => self
                 .places
+                .contains(&((*base).to_owned(), (*field).to_owned())),
+            _ => false,
+        }
+    }
+
+    /// Whether `argument` is `B -> F` for an admissible place whose single
+    /// release is proven non-null by an immediately enclosing `if (B->F)` guard.
+    pub(super) fn admits_guarded_nonnull(&self, argument: &[&str]) -> bool {
+        match strip_parentheses(argument) {
+            [base, "-", ">", field] => self
+                .guarded_nonnull
                 .contains(&((*base).to_owned(), (*field).to_owned())),
             _ => false,
         }
@@ -426,9 +458,11 @@ impl AdmissibleReleases {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        let (places, double_releases) = admissible_places(tokens, &texts, formals, contracts);
+        let (places, guarded_nonnull, double_releases) =
+            admissible_places(tokens, &texts, formals, contracts);
         Self {
             places,
+            guarded_nonnull,
             double_releases,
         }
     }
@@ -478,6 +512,69 @@ pub(super) const NON_LOCAL_JUMPS: &[&str] = &[
     "sigsetjmp",
     "siglongjmp",
 ];
+
+/// Whether `contract` only borrows its single parameter and returns nothing
+/// (no custody transfer, no container effect).
+fn borrows_only_its_parameter(contract: Option<&ResourceFunctionContract>) -> bool {
+    contract.is_some_and(|contract| {
+        contract.parameters.len() == 1
+            && matches!(contract.parameters[0], ResourceParameterMode::Borrowed)
+            && contract.result == qcore_schemas::contract::ResourceReturnMode::None
+            && !contract.has_container_effect()
+    })
+}
+
+/// Whether the token position `release_at` (the `B` of `B -> F` inside a call)
+/// sits directly inside the proven-non-null `then` branch of
+/// `if (B->F) { ... }` / `if (B->F != NULL) { ... }` / `if (NULL != B->F) { ... }`.
+fn is_guarded_nonnull_then(texts: &[&str], release_at: usize, base: &str, field: &str) -> bool {
+    let is_positive_test = |cond: &[&str]| -> bool {
+        let cond = strip_parentheses(cond);
+        if cond == [base, "-", ">", field] {
+            return true;
+        }
+        if let Some(split) = comparison(cond)
+            && cond.get(split..split + 2) == Some(&["!", "="])
+        {
+            let (left, right) = (
+                strip_parentheses(&cond[..split]),
+                strip_parentheses(&cond[split + 2..]),
+            );
+            return (left == [base, "-", ">", field] && is_null_constant(right))
+                || (right == [base, "-", ">", field] && is_null_constant(left));
+        }
+        false
+    };
+    for at in 0..release_at {
+        if texts[at] != "if" || texts.get(at + 1) != Some(&"(") {
+            continue;
+        }
+        let Some(cond_close) = close_of(texts, at + 1, "(", ")") else {
+            continue;
+        };
+        if cond_close >= release_at {
+            continue;
+        }
+        if !is_positive_test(&texts[at + 2..cond_close]) {
+            continue;
+        }
+        if texts.get(cond_close + 1) == Some(&"{") {
+            if let Some(block_close) = close_of(texts, cond_close + 1, "{", "}")
+                && release_at < block_close
+            {
+                return true;
+            }
+        } else {
+            let stmt_end = (cond_close + 1..texts.len())
+                .find(|&i| texts[i] == ";")
+                .unwrap_or(texts.len());
+            if release_at < stmt_end {
+                return true;
+            }
+        }
+    }
+    false
+}
 
 /// Whether `contract` releases its only parameter.
 pub(super) fn releases_its_only_parameter(contract: Option<&ResourceFunctionContract>) -> bool {
@@ -654,11 +751,12 @@ fn admissible_places(
     texts: &[&str],
     formals: &BTreeSet<String>,
     contracts: &ResourceContracts,
-) -> (Places, DoubleReleases) {
+) -> (Places, Places, DoubleReleases) {
     let mut admitted = BTreeSet::new();
+    let mut guarded_nonnull = BTreeSet::new();
     let mut double_releases = BTreeMap::new();
     if texts.iter().any(|text| NON_LOCAL_JUMPS.contains(text)) {
-        return (admitted, double_releases);
+        return (admitted, guarded_nonnull, double_releases);
     }
     let depth = brace_depths(texts);
     let loops = loop_spans(texts, &depth);
@@ -666,6 +764,7 @@ fn admissible_places(
     'formal: for base in formals {
         let mut members = BTreeMap::<&str, Vec<usize>>::new();
         let mut base_releases = Vec::new();
+        let mut base_borrows = Vec::new();
         for at in 0..texts.len() {
             if texts[at] != base {
                 continue;
@@ -698,24 +797,41 @@ fn admissible_places(
                 base_releases.push(at - 2);
                 continue;
             }
+            // `H ( B )` with `H` strictly borrowing its only parameter.
+            if previous == Some("(")
+                && texts.get(at + 1) == Some(&")")
+                && at >= 2
+                && is_name(texts[at - 2])
+                && borrows_only_its_parameter(contracts.contract(texts[at - 2]))
+            {
+                base_borrows.push(at - 2);
+                continue;
+            }
             continue 'formal; // P1: any other use of the base
         }
         for (field, occurrences) in members {
             let releases = occurrences
                 .iter()
                 .copied()
-                .filter(|at| {
-                    actuals.get(at).is_some_and(|(callee, index)| {
-                        matches!(
-                            contracts
-                                .contract(callee)
-                                .and_then(|contract| contract.parameters.get(*index)),
-                            Some(ResourceParameterMode::Released { nullable: true })
-                        )
-                    })
+                .filter_map(|at| {
+                    let (callee, index) = actuals.get(&at)?;
+                    match contracts
+                        .contract(callee)
+                        .and_then(|contract| contract.parameters.get(*index))
+                    {
+                        Some(ResourceParameterMode::Released { nullable: true }) => {
+                            Some((at, false))
+                        }
+                        Some(ResourceParameterMode::Released { nullable: false })
+                            if is_guarded_nonnull_then(texts, at, base, field) =>
+                        {
+                            Some((at, true))
+                        }
+                        _ => None,
+                    }
                 })
                 .collect::<Vec<_>>();
-            let [release] = releases[..] else {
+            let [(release, is_nonnull_guarded)] = releases[..] else {
                 continue; // P2: none, or more than one
             };
             if !occurrences
@@ -762,12 +878,30 @@ fn admissible_places(
                     Some(MemberEffect::Unknown) => withheld = true,
                 }
             }
+            // Borrow-only helpers `H(B)`: only admitted when `H`'s body is in
+            // this unit and characterised (never an uninspected external callee),
+            // never releases `field`, and does not touch `field` after `release`.
+            for call in &base_borrows {
+                let callee = texts[*call];
+                match member_effect(tokens, callee, contracts, &mut BTreeSet::new()) {
+                    Some(MemberEffect::Characterised { touched, released }) => {
+                        if released.contains(field) || (*call > release && touched.contains(field))
+                        {
+                            withheld = true;
+                        }
+                    }
+                    None | Some(MemberEffect::Unknown) => withheld = true,
+                }
+            }
             if released_after && !withheld {
                 admitted.insert((base.clone(), field.to_owned()));
+                if is_nonnull_guarded {
+                    guarded_nonnull.insert((base.clone(), field.to_owned()));
+                }
             }
         }
     }
-    (admitted, double_releases)
+    (admitted, guarded_nonnull, double_releases)
 }
 
 /// The brace depth of every token, 0 in the body's own block.

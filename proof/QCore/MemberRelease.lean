@@ -101,6 +101,28 @@ theorem a_baseless_read_never_admits (mode : Option Mode) (pv : Bool) :
     admitsRelease mode pv [] = false := by
   simp [admitsRelease]
 
+/-- `admits_guarded_release`: extends `admits_release` to admit a `nonnull`
+release position ONLY when `guardedNonNull = true` (the release sits directly
+inside the proven-non-null `then` branch of `if (B->F)` / `if (B->F != NULL)`
+with P2 ensuring no write to `B->F` in the body). -/
+def admitsGuardedRelease (mode : Option Mode) (pointerValued : Bool)
+    (bases : List Nat) (guardedNonNull : Bool) : Bool :=
+  pointerValued && !bases.isEmpty &&
+    (mode == some .releasedNullable || (guardedNonNull && mode == some .releasedNonnull))
+
+theorem unguarded_non_null_release_never_admits (pv : Bool) (bases : List Nat) :
+    admitsGuardedRelease (some .releasedNonnull) pv bases false = false := by
+  simp [admitsGuardedRelease]
+
+theorem guarded_release_never_admits_consumed (pv : Bool) (bases : List Nat) (g : Bool) :
+    admitsGuardedRelease (some .consumed) pv bases g = false := by
+  simp [admitsGuardedRelease]
+
+theorem guarded_release_requires_pointer_and_base (mode : Option Mode) (g : Bool) :
+    admitsGuardedRelease mode false [0] g = false ∧
+    admitsGuardedRelease mode true [] g = false := by
+  simp [admitsGuardedRelease]
+
 /-! ## Rule 1: the lowering changes no tracked effect -/
 
 /-- The custody effect of a call on the set of released tracked sites: every

@@ -1462,18 +1462,23 @@ impl Parser<'_> {
                     // through a typedef, when Clang also reads the base as a
                     // pointer to a complete `struct` holding `F`.
                     Err(refusal @ (Refusal::UntypedMember | Refusal::UntypedBase))
-                        if matches!(
-                            contract.and_then(|contract| contract.parameters.get(index)),
-                            Some(ResourceParameterMode::Released { nullable: true })
-                        ) && self.member_releases.admits(argument)
-                            && self.typed_member_release(
-                                callee,
-                                index,
-                                arity,
-                                argument,
-                                lines[start],
-                                refusal == Refusal::UntypedBase,
-                            ) =>
+                        if match contract.and_then(|contract| contract.parameters.get(index)) {
+                            Some(ResourceParameterMode::Released { nullable: true }) => {
+                                self.member_releases.admits(argument)
+                            }
+                            Some(ResourceParameterMode::Released { nullable: false }) => {
+                                self.member_releases.admits(argument)
+                                    && self.member_releases.admits_guarded_nonnull(argument)
+                            }
+                            _ => false,
+                        } && self.typed_member_release(
+                            callee,
+                            index,
+                            arity,
+                            argument,
+                            lines[start],
+                            refusal == Refusal::UntypedBase,
+                        ) =>
                     {
                         let mut read = ArgumentRead {
                             pointer_valued: true,
@@ -1488,10 +1493,16 @@ impl Parser<'_> {
                 }
             });
             // Card W45-CALLEE-SUMMARY-CASCADE: a pointer member handed to a
-            // nullable release is admitted too (`member_release`, rule 1).
+            // nullable release (or a guarded non-null release inside
+            // `if (B->F)`) is admitted too (`member_release`, rule 1).
             let release = matches!(&answer, Some(Ok(read))
                 if !position.admits()
-                    && super::member_release::admits_release(contract, index, read)
+                    && super::member_release::admits_guarded_release(
+                        contract,
+                        index,
+                        read,
+                        self.member_releases.admits_guarded_nonnull(argument),
+                    )
                     && self.member_releases.admits(argument));
             if let Some(Ok(read)) = &answer
                 && (position.admits() || release)
