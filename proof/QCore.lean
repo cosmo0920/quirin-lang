@@ -359,6 +359,7 @@ import QCore.NestedCallEffects
 import QCore.NestedCleanup
 import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion
+import QCore.NeutralInitSummary
 import QCore.NeutralPrefixPreservation
 import QCore.NoBuildScope
 import QCore.NullConditional

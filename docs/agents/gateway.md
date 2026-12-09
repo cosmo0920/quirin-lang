@@ -17357,4 +17357,56 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     enabling) and the corpus guard
     ([report](../reports/r131-const-refines-mut/README.md)).
 
+<a id="constraint-116"></a>
+
+116. **Neutral struct initialisers publish a summary usable only on untracked
+    local aggregates.** Card R134-4 (`neutral_init_summary.rs`; thin hooks in
+    `legacy_summary.rs` (`observations_match_contract` and the W4 derivation
+    loop), `member_store_retention.rs` (`unrebound` visibility and `framed`
+    guard), and `legacy_retained_by.rs` (`retaining_call` and `apply`)).
+    [Rule 10v](#constraint-10v) withholds W4 summaries from every body with an
+    admitted pointer store so no caller reads `Borrowed` for an object whose
+    slots were overwritten (a tracked owner or a member holding custody could
+    otherwise lose its obligation silently). Rule 116 relaxes that gate for
+    neutral struct initialisers such as `flb_json_yyjson_init_alc` without
+    weakening rule 10v's protection:
+
+    1. **Callee body.** Every admitted pointer store in the body writes one of
+       the three neutral constant classes — `Null`, `StringLiteral`, or
+       `Function` (carrying no custody identity) — into either a frame-local
+       record (`owner.is_none()`) or a direct member path `F->m[.n…]` of a
+       formal `F`, with at least one formal member overwritten. The validated
+       W4 contract must give every formal `Borrowed` and return `None` (no
+       release, no retention, no out-slot, no custody return), and every
+       overwritten formal must be unshadowed (`every_reference_is_the_formal`)
+       and unrebound (`unrebound`: no assignment, compound assignment,
+       increment, decrement, or address-of) in the function's Clang AST.
+    2. **Summary publication.** The summary is installed via
+       `insert_retaining` as a `RetainingContract` carrying only
+       `overwritten_paths` (empty retentions), withheld from the ordinary
+       function map so any consumer that ignores overwrites sees an
+       uncontracted callee. A declared contract is never replaced.
+    3. **Call-site discharge.** At a call site, a neutral-init summary is
+       admitted only when the actual at every overwritten formal position is
+       `&local` for a single automatic, non-pointer, non-array, non-volatile
+       local aggregate (`one_automatic_object` and `every_reference_is`); any
+       other actual (a tracked owner, a formal pointer, a global, a `static`
+       local, or a pointer variable) falls through to the uncontracted refusal,
+       preserving rule 10v's gate byte for byte. On the flow (`apply`), `local`
+       must be untracked, carry no tracked target or unknown binding on any
+       place rooted at `local`, hold no active retention (`HeldBy::Frame`) or
+       callback registration (`RegistryKey::Frame`), not be an in-place
+       custody storage object, and hold no descriptor cell; otherwise the call
+       refuses fail-closed (`retention-undecided`). When admitted, bindings
+       rooted at `local` are forgotten (rule 10v event 2) and caller custody
+       state is preserved identically.
+
+    **Do not** admit non-constant neutral stores (`FunctionPointerName`,
+    `SelfAddress`, `InteriorAddress`, `SameObjectDerived`), rebound formals,
+    or callers passing tracked owners, formal pointers, or locals carrying
+    custody. Premises stated, not proved: faithful Clang AST extraction
+    (trust boundary 28). `QCore.NeutralInitSummary` (call-site decision
+    vectors bound to `DECISION_VECTORS`; caller custody preservation theorem;
+    counterexamples); [report](../reports/r134-4-neutral-init-summary/README.md).
+
 <!-- generated:rules:end -->

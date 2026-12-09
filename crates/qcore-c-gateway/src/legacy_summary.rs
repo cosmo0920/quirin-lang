@@ -546,6 +546,22 @@ pub(crate) fn derive_custody_summaries(
                         derivation.environment.insert_retaining(name, retaining);
                         installed = true;
                     }
+                    // Card R134-4 (rule 116): a body whose every pointer store
+                    // writes a neutral constant (function designator, NULL or
+                    // string literal) into a member of an unrebound formal,
+                    // taking no custody, publishes a neutral-init summary
+                    // withheld from the ordinary function map.
+                    None if contracts.contract(&name).is_none()
+                        && let Some(retaining) = crate::neutral_init_summary::infer(
+                            tokens,
+                            &name,
+                            &derivation.environment,
+                            infer_validated_summary,
+                        ) =>
+                    {
+                        derivation.environment.insert_retaining(name, retaining);
+                        installed = true;
+                    }
                     None if let Some(lifetime) =
                         infer_lifetime_summary(tokens, &name, &derivation.environment) =>
                     {
@@ -1987,8 +2003,12 @@ pub(crate) fn observations_match_class(
     // of an untracked object tells no caller its formal was borrowed.
     // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): except while rule 70
     // validates a body whose stores its retention summary states.
+    // Card R134-4 (rule 116): except while rule 116 validates a neutral struct
+    // initialiser whose every pointer store writes a neutral constant into a
+    // member of an unrebound formal.
     if (crate::pointer_store::has_pointer_store(&summary.cfg)
-        && !crate::member_store_retention::summary_admits(&summary.cfg, &entry.parameter_names))
+        && !crate::member_store_retention::summary_admits(&summary.cfg, &entry.parameter_names)
+        && !crate::neutral_init_summary::summary_admits(&summary.cfg, &entry.parameter_names))
         || crate::legacy_c::self_link_init::has_call(&summary.cfg)
         || crate::legacy_c::tracked_self_init::has_call(&summary.cfg)
     {

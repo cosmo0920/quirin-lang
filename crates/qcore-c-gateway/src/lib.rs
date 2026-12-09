@@ -322,6 +322,9 @@ mod owned_out_formal;
 // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): a formal's pointer stored
 // into a member of a formal's object, read as a retention.
 mod member_store_retention;
+// Card R134-4 (rule 116): summaries for neutral struct initialisers whose
+// every pointer store writes a neutral constant into an unrebound formal.
+mod neutral_init_summary;
 // Card CG10-READER-GAPS (rule 71): a logical AND before a parenthesised
 // name is not its address.
 mod logical_and_operand;
