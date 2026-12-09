@@ -373,10 +373,10 @@ contract {
             r#"{{
   "schema_version": 1,
   "composable_root": true,
-  "includes": ["{}"]
+  "includes": [{}]
 }}
 "#,
-            settings.display()
+            json_path(&settings)
         ),
     )
     .unwrap();

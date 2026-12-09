@@ -1245,6 +1245,25 @@ fn infer_live_entry_summary(
             };
             let name = parameters[*out_idx].as_deref()?;
             let slot = format!("*{name}");
+            // Do not intercept rule 85's re-storing shapes (`*out = a(); if (!*out) *out = b();`):
+            // only offer the single-slot null-test fallback when the body has at most one
+            // non-clear store into `*name`.
+            let non_clear_stores = cfg
+                .nodes
+                .iter()
+                .filter(|node| match &node.instruction {
+                    LegacyInstruction::Alias { destination, .. }
+                    | LegacyInstruction::MoveOut { destination, .. }
+                    | LegacyInstruction::ContractCall {
+                        destination: Some(destination),
+                        ..
+                    } => destination == &slot,
+                    _ => false,
+                })
+                .count();
+            if non_clear_stores > 1 {
+                return None;
+            }
             let slot_cfg = crate::legacy_c::keep_or_deliver::with_slot(function, &slot, || {
                 build_function_cfg(tokens, function, environment)
             })
@@ -1271,6 +1290,13 @@ fn infer_live_entry_summary(
         .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
         && candidate.result == ResourceReturnMode::None
         && !candidate.has_container_effect()
+        && cfg.nodes.iter().any(|node| {
+            matches!(
+                &node.instruction,
+                LegacyInstruction::ContractCall { contract, .. }
+                    if !contract.confined_writes.is_empty()
+            )
+        })
         && crate::legacy_c::out_slot_call_write::body_is_confined(function, &cfg)
     {
         candidate.confined_writes = (0..candidate.parameters.len()).collect();

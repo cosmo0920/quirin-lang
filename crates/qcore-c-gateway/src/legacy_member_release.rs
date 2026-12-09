@@ -692,7 +692,9 @@ pub(super) fn member_effect(
     if !visiting.insert(callee.to_owned()) {
         return Some(MemberEffect::Unknown);
     }
+    let consulted = qcore_schemas::contract_consultation::snapshot();
     let effect = characterise(tokens, callee, body_start, contracts, visiting);
+    qcore_schemas::contract_consultation::restore(&consulted);
     visiting.remove(callee);
     Some(effect)
 }

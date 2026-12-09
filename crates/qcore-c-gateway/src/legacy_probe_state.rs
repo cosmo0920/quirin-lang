@@ -101,6 +101,7 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     ("next_site", FieldClass::ProbeState),
     ("formal_parameters", FieldClass::FunctionFact),
     ("fixed_formals", FieldClass::FunctionFact),
+    ("own_out_formals", FieldClass::FunctionFact),
     ("protected_formals", FieldClass::FunctionFact),
     ("typed_model", FieldClass::FunctionFact),
     ("typed_types", FieldClass::FunctionFact),

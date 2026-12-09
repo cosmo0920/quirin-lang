@@ -422,16 +422,7 @@ impl Parser<'_> {
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
-        let texts = tokens
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect::<Vec<_>>();
-        let has_nested_call = super::find_call(&texts)
-            .and_then(|(call_index, _)| super::nested_call(&texts, call_index))
-            .is_some();
-        if !(is_nested_refusal(description)
-            || description == FORMAL_EMBEDDED
-            || (description == super::call_argument_access::GATE_REFUSAL && has_nested_call))
+        if !(is_nested_refusal(description) || description == FORMAL_EMBEDDED)
             || self.nested_call_declines(tokens)
         {
             return None;
@@ -873,4 +864,89 @@ impl Parser<'_> {
         lowered.1 = reading.calls.iter().map(Call::depth).max().unwrap_or(0);
         Ok((lowered, false))
     }
+}
+
+/// Fallback for non-dereferenced `Derived { extent: Borrowed }` nested calls
+/// (e.g. `flb_log_print(..., wasm_runtime_get_exception(fw->module_inst))`),
+/// kept out of `variadic_nested.rs` because `variadic_nested.rs` is a pinned
+/// reading-site artifact.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn admitted_borrowed_view_nested_calls(
+    texts: &[&str],
+    call_index: usize,
+    spans: &[(usize, usize)],
+    outer: &qcore_schemas::contract::ResourceFunctionContract,
+    variadic_tail: bool,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+    model: &crate::typed_field_access::TypedAccessModel,
+    types: &crate::typed_field_access::FunctionTypes,
+    bases: &crate::borrowed_actual::UntrackedBases,
+) -> Option<Vec<crate::variadic_nested::NestedCallActual>> {
+    let inner_name = super::nested_call(texts, call_index)?;
+    let inner = contracts.contract(inner_name)?;
+    if !matches!(
+        inner.result,
+        qcore_schemas::contract::ResourceReturnMode::Derived {
+            extent: qcore_schemas::contract::DerivedExtent::Borrowed,
+            ..
+        }
+    ) {
+        return None;
+    }
+    let mut projected = qcore_schemas::contract::ResourceContracts::default();
+    if let Some(outer_name) = texts.get(call_index) {
+        projected.insert_contract((*outer_name).to_owned(), outer.clone());
+    }
+    let mut neutral = inner.clone();
+    neutral.result = qcore_schemas::contract::ResourceReturnMode::None;
+    projected.insert_contract(inner_name.to_owned(), neutral);
+    let mut admitted = crate::variadic_nested::admitted_nested_calls(
+        texts,
+        call_index,
+        spans,
+        outer,
+        variadic_tail,
+        &projected,
+        model,
+        types,
+        bases,
+    )?;
+    if admitted.iter().any(|n| n.dereferenced) {
+        return None;
+    }
+    for n in &mut admitted {
+        if n.function == inner_name {
+            n.contract = inner.clone();
+        }
+    }
+    Some(admitted)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn borrowed_view_argument_spans(
+    texts: &[&str],
+    call_index: usize,
+    spans: &[(usize, usize)],
+    outer: &qcore_schemas::contract::ResourceFunctionContract,
+    variadic_tail: bool,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+    model: &crate::typed_field_access::TypedAccessModel,
+    types: &crate::typed_field_access::FunctionTypes,
+    bases: &crate::borrowed_actual::UntrackedBases,
+) -> Vec<(usize, usize)> {
+    admitted_borrowed_view_nested_calls(
+        texts,
+        call_index,
+        spans,
+        outer,
+        variadic_tail,
+        contracts,
+        model,
+        types,
+        bases,
+    )
+    .unwrap_or_default()
+    .into_iter()
+    .map(|n| (n.argument_start, n.argument_end))
+    .collect()
 }

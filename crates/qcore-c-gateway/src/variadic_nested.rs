@@ -117,10 +117,6 @@ pub(crate) struct NestedCallActual {
     /// the whole argument, wrapper included, because that is what must leave
     /// the enclosing lexical indirect-access gate.
     pub(crate) dereferenced: bool,
-    /// Whether the nested call's inner arguments contain an admitted C02-P
-    /// member access chain (e.g. `wasm_runtime_get_exception(fw->module_inst)`),
-    /// whose `->` / `.` tokens must leave the lexical indirect-access gate.
-    pub(crate) has_admitted_chain: bool,
     /// Half-open token span of the whole outer argument. Equal to
     /// `start .. end` unless [`Self::dereferenced`].
     pub(crate) argument_start: usize,
@@ -208,19 +204,7 @@ pub(crate) fn admitted_nested_calls(
         let function = texts[nested_index];
         let contract = contracts.contract(function)?.clone();
         // Premises N6 and N7: the nested call's declared effects are the identity.
-        // A non-dereferenced borrowed derived view (`resource_return_borrowed_from`)
-        // owns nothing and transfers no custody when passed directly to a
-        // `Borrowed` or variadic-data-tail position.
-        let result_is_identity = matches!(contract.result, ResourceReturnMode::None)
-            || (prefix == 0
-                && matches!(
-                    contract.result,
-                    ResourceReturnMode::Derived {
-                        extent: qcore_schemas::contract::DerivedExtent::Borrowed,
-                        ..
-                    }
-                ));
-        if !result_is_identity
+        if !matches!(contract.result, ResourceReturnMode::None)
             || !contract
                 .parameters
                 .iter()
@@ -279,11 +263,6 @@ pub(crate) fn admitted_nested_calls(
         {
             return None;
         }
-        let has_admitted_chain = inner_arguments.iter().any(|actual| {
-            (actual.windows(2).any(|w| w == ["-", ">"])
-                || actual.iter().any(|tok| matches!(*tok, "." | "[" | "*")))
-                && crate::borrowed_actual::is_admitted_access_chain(actual, model, types, bases)
-        });
         admitted.push(NestedCallActual {
             argument,
             function: function.to_owned(),
@@ -292,7 +271,6 @@ pub(crate) fn admitted_nested_calls(
             start,
             end,
             dereferenced: prefix > 0,
-            has_admitted_chain,
             argument_start,
             argument_end,
         });
@@ -327,7 +305,7 @@ pub(crate) fn dereferenced_argument_spans(
     )
     .unwrap_or_default()
     .into_iter()
-    .filter(|nested| nested.dereferenced || nested.has_admitted_chain)
+    .filter(|nested| nested.dereferenced)
     .map(|nested| (nested.argument_start, nested.argument_end))
     .collect()
 }

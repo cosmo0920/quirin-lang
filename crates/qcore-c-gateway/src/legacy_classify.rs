@@ -1149,7 +1149,7 @@ impl Parser<'_> {
             let Some(spans) = call_argument_spans(&texts, call_index) else {
                 return Vec::new();
             };
-            crate::variadic_nested::dereferenced_argument_spans(
+            let mut found = crate::variadic_nested::dereferenced_argument_spans(
                 &texts,
                 call_index,
                 &spans,
@@ -1159,7 +1159,21 @@ impl Parser<'_> {
                 &self.typed_model,
                 &self.typed_types,
                 &self.typed_bases,
-            )
+            );
+            if found.is_empty() {
+                found = super::nested_call_route::borrowed_view_argument_spans(
+                    &texts,
+                    call_index,
+                    &spans,
+                    contract,
+                    self.variadic_tails.contains(function),
+                    self.contracts,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.typed_bases,
+                );
+            }
+            found
         });
         borrowed_actuals.extend(dereferenced);
         // Card W44-INDIRECT-CALL-ARGUMENT-ACCESS: the whole actuals the call
@@ -1481,6 +1495,19 @@ impl Parser<'_> {
                         &self.typed_types,
                         &self.typed_bases,
                     )
+                    .or_else(|| {
+                        super::nested_call_route::admitted_borrowed_view_nested_calls(
+                            &texts,
+                            call_index,
+                            spans,
+                            &contract,
+                            variadic_tail,
+                            self.contracts,
+                            &self.typed_model,
+                            &self.typed_types,
+                            &self.typed_bases,
+                        )
+                    })
                 });
                 // Every nested call the premises do not admit keeps card
                 // O04-B09B10's refusal, with its exact existing wording.

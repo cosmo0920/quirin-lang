@@ -316,6 +316,9 @@ pub(crate) fn candidates(
             continue;
         };
         for operand in container.iter().flat_map(|operands| &operands.0) {
+            if contract.link_members.is_empty() {
+                continue;
+            }
             let Operand::Unpublished {
                 entry: Entry::Name(name),
                 link: Some(link),
