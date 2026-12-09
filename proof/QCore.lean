@@ -252,6 +252,7 @@ import QCore.Ieee754Ops
 import QCore.Ieee754Round
 import QCore.Ieee754Vectors32
 import QCore.Ieee754Vectors64
+import QCore.InOutReallocSlot
 import QCore.InPlaceCertifiedUse
 import QCore.InPlaceFailureUse
 import QCore.InPlaceMentionGuard
