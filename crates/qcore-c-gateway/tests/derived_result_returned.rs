@@ -936,3 +936,63 @@ fn an_unresolved_exact_alias_base_cannot_make_null_search_infeasible() {
         "{caller:?}"
     );
 }
+
+/// Card R134-2 (gateway rule 114): a top-level `return (s != NULL) ? d_chr(s, 1) : NULL;`
+/// desugars to `if (s != NULL) { return d_chr(s, 1); } else { return NULL; }` under
+/// `build_derived_return_cfg`, inferring the same `Derived` summary as the
+/// hand-desugared `if` form and preserving caller `use_after_release` detection;
+/// a mixed-formal ternary `return c ? d_chr(a, 1) : d_chr(b, 1);` stays refused.
+#[test]
+fn rule_114_ternary_derived_matches_if_desugaring() {
+    if !clang_available() {
+        return;
+    }
+    let ternary_safe = "char *helper(char *s) { return (s != ((void *)0)) ? d_chr(s, 1) : ((void *)0); } \
+         void w(void) { char *p = d_alloc(4); char *q = helper(p); d_free(p); }";
+    let if_safe = "char *helper(char *s) { if (s != ((void *)0)) { return d_chr(s, 1); } else { return ((void *)0); } } \
+         void w(void) { char *p = d_alloc(4); char *q = helper(p); d_free(p); }";
+    let ternary_uaf = "char *helper(char *s) { return (s != ((void *)0)) ? d_chr(s, 1) : ((void *)0); } \
+         void w(void) { char *p = d_alloc(4); char *q = helper(p); d_free(p); d_len(q); }";
+    let if_uaf = "char *helper(char *s) { if (s != ((void *)0)) { return d_chr(s, 1); } else { return ((void *)0); } } \
+         void w(void) { char *p = d_alloc(4); char *q = helper(p); d_free(p); d_len(q); }";
+
+    let t_summaries = certified_summaries(ternary_safe);
+    let i_summaries = certified_summaries(if_safe);
+    let expected = ResourceFunctionContract::new(
+        vec![ResourceParameterMode::Borrowed],
+        ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: true,
+        },
+    );
+    assert_eq!(t_summaries.get("helper"), Some(&expected));
+    assert_eq!(t_summaries.get("helper"), i_summaries.get("helper"));
+
+    let t_result = analyze(ternary_uaf);
+    let i_result = analyze(if_uaf);
+    let (t_status, t_keys) = function_outcome(&t_result, "w");
+    let (i_status, i_keys) = function_outcome(&i_result, "w");
+    assert_eq!(t_status, i_status);
+    assert_eq!(t_keys, i_keys);
+    assert_ne!(t_status, "Safe");
+    assert!(
+        t_keys.iter().any(|d| d == "use_after_release"),
+        "expected use_after_release, got {t_keys:?}"
+    );
+
+    // Negative control: returning pointers derived from two different formals
+    // must still refuse summary publication, matching the hand-desugared `if`.
+    let mixed = "char *helper(int c, char *a, char *b) { return c ? d_chr(a, 1) : d_chr(b, 1); } \
+         void w(void) { char *a = d_alloc(4); char *b = d_alloc(4); char *q = helper(1, a, b); d_free(a); d_free(b); }";
+    let mixed_result = analyze(mixed);
+    let (mixed_status, mixed_keys) = function_outcome(&mixed_result, "w");
+    assert_ne!(mixed_status, "Safe");
+    assert!(
+        mixed_keys
+            .iter()
+            .any(|d| d == "unsupported:call to uncontracted function `helper`"),
+        "expected uncontracted helper refusal, got {mixed_keys:?}"
+    );
+}
