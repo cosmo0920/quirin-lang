@@ -202,17 +202,37 @@ impl Parser<'_> {
     /// The null test of the slot under validation, as a branch on the slot's
     /// binding; `None` for every other condition and every other build.
     pub(super) fn slot_null_condition(&self, condition: &[Token]) -> Option<PointerNullCondition> {
-        let (function, place) = VALIDATING.with(|slot| slot.borrow().clone())?;
-        if function != self.typed_path_function {
-            return None;
-        }
         let texts = condition
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
         let (name, true_is_null) = slot_test(&texts)?;
         let source = format!("*{name}");
-        (source == place).then_some(PointerNullCondition {
+        let validating = VALIDATING.with(|slot| {
+            slot.borrow().as_ref().is_some_and(|(function, place)| {
+                *function == self.typed_path_function && *place == source
+            })
+        });
+        let declared_out = !validating
+            && self.formal_parameters.contains(name.as_str())
+            && self
+                .contracts
+                .contract(&self.typed_path_function)
+                .is_some_and(|contract| {
+                    super::function_parameters(self.tokens, &self.typed_path_function)
+                        .and_then(|params| {
+                            params
+                                .iter()
+                                .position(|p| p.as_deref() == Some(name.as_str()))
+                        })
+                        .is_some_and(|idx| {
+                            matches!(
+                                contract.parameters.get(idx),
+                                Some(qcore_schemas::contract::ResourceParameterMode::Out { .. })
+                            )
+                        })
+                });
+        (validating || declared_out).then_some(PointerNullCondition {
             source,
             true_is_null,
             validity: None,

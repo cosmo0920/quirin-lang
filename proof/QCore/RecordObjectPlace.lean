@@ -238,4 +238,21 @@ theorem a_parameter_array_is_never_admitted_as_local_object (a : Access) :
     decideArrayObject true .parameter a = .storage := by
   cases a <;> simp [decideArrayObject]
 
+/-- Scalar store through a formal pointer-to-pointer's buffer `(*out)[index] = scalar`:
+carries the `*out` base obligation (`slotSite`) and refuses non-parameter roots or
+non-scalar accesses. -/
+def decideOutSlotSubscript (s : RootStorage) (a : Access) (slotSite : Nat) : Option Lowered :=
+  if s == .parameter && a == .scalarStore then
+    some { bases := [slotSite], chains := [], frame := false }
+  else
+    none
+
+theorem out_slot_subscript_obliges_slot (slotSite : Nat) :
+    decideOutSlotSubscript .parameter .scalarStore slotSite =
+      some { bases := [slotSite], chains := [], frame := false } := rfl
+
+theorem out_slot_subscript_refuses_other_access (s : RootStorage) (slotSite : Nat) :
+    decideOutSlotSubscript s .other slotSite = none := by
+  cases s <;> rfl
+
 end QCore.RecordObjectPlace

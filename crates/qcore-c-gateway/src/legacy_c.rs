@@ -3946,6 +3946,37 @@ fn analyze_defined_function_unscoped(
                                 crate::contract_dependencies::validated(function, "entry");
                             }
                             candidate
+                        } else if derivation.inferred(function).is_some()
+                            && contract
+                                .parameters
+                                .iter()
+                                .any(|mode| matches!(mode, ResourceParameterMode::Out { .. }))
+                        {
+                            let ((mut premised, premised_obs), used) =
+                                crate::legacy_summary::effective_type::with_premise(
+                                    function,
+                                    || analyze_cfg_with_entry(candidate.cfg.clone(), &entry),
+                                );
+                            if used
+                                && crate::legacy_summary::observations_match_contract(
+                                    contract,
+                                    &entry,
+                                    &premised,
+                                    &premised_obs,
+                                )
+                            {
+                                premised.rule_obligations.premises.insert(
+                                    crate::arm_obligations::Carriage {
+                                        rule: crate::legacy_summary::effective_type::RULE
+                                            .to_owned(),
+                                        name: crate::legacy_summary::effective_type::PREMISE
+                                            .to_owned(),
+                                    },
+                                );
+                                premised
+                            } else {
+                                analyze_cfg(fallback.unwrap_or(candidate.cfg))
+                            }
                         } else {
                             analyze_cfg(fallback.unwrap_or(candidate.cfg))
                         }

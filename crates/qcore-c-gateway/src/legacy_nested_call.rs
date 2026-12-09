@@ -422,7 +422,16 @@ impl Parser<'_> {
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
-        if !(is_nested_refusal(description) || description == FORMAL_EMBEDDED)
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let has_nested_call = super::find_call(&texts)
+            .and_then(|(call_index, _)| super::nested_call(&texts, call_index))
+            .is_some();
+        if !(is_nested_refusal(description)
+            || description == FORMAL_EMBEDDED
+            || (description == super::call_argument_access::GATE_REFUSAL && has_nested_call))
             || self.nested_call_declines(tokens)
         {
             return None;

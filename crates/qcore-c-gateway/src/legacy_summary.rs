@@ -486,7 +486,22 @@ pub(crate) fn derive_custody_summaries(
                     }
                     continue;
                 }
-                match infer_validated_summary(tokens, &name, &derivation.environment) {
+                let ordinary = infer_validated_summary(tokens, &name, &derivation.environment)
+                    .or_else(|| {
+                        if contracts.contract(&name).is_some() {
+                            return None;
+                        }
+                        let (found, used) = effective_type::with_premise(&name, || {
+                            infer_validated_summary(tokens, &name, &derivation.environment)
+                        });
+                        found.filter(|contract| {
+                            used && contract
+                                .parameters
+                                .iter()
+                                .any(|mode| matches!(mode, ResourceParameterMode::Out { .. }))
+                        })
+                    });
+                match ordinary {
                     Some(contract) => {
                         match contracts.contract(&name) {
                             // An explicit contract always wins. A disagreement
@@ -1216,7 +1231,28 @@ fn infer_live_entry_summary(
 ) -> Option<ResourceFunctionContract> {
     let parameters = function_parameters(tokens, function)?;
     let cfg = build_function_cfg(tokens, function, environment).ok()?;
-    let candidate = infer_cfg_summary(&parameters, cfg.clone())?;
+    let (cfg, candidate) = match infer_cfg_summary(&parameters, cfg.clone()) {
+        Some(candidate) => (cfg, candidate),
+        None => {
+            let out = out_parameter_candidates(&cfg, &parameters);
+            let out_indices: Vec<usize> = out
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, &is_out)| is_out.then_some(idx))
+                .collect();
+            let [out_idx] = out_indices.as_slice() else {
+                return None;
+            };
+            let name = parameters[*out_idx].as_deref()?;
+            let slot = format!("*{name}");
+            let slot_cfg = crate::legacy_c::keep_or_deliver::with_slot(function, &slot, || {
+                build_function_cfg(tokens, function, environment)
+            })
+            .ok()?;
+            let candidate = infer_cfg_summary(&parameters, slot_cfg.clone())?;
+            (slot_cfg, candidate)
+        }
+    };
     // Card W47-SUMMARY-VALIDATION-PROTECTED-FORMALS: the premises the
     // function's reported row reads (rule 4b).
     premises::validates_under_reported_premises(

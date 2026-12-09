@@ -2006,10 +2006,12 @@ impl<'a> Reader<'a> {
         // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12j): a place rule 12j
         // admitted reads no pointer, so it carries no chain.
         let mut record_object = false;
-        if first.0 == "[]" && !seen_hop && steps.len() == 1 {
+        if first.0 == "[]" && !seen_hop && steps[1..].iter().all(|(op, _)| *op == ".") {
             // Local automatic array subscript (`ArrayToPointerDecay`, no pointer
-            // hop): scalar reads/stores into this function's own stack array
-            // dereference no pointer (`QCore.RecordObjectPlace.decideArrayObject`).
+            // hop, optionally followed by direct `.` struct/union member steps
+            // already validated by `union_bitfield::decide_path`): scalar
+            // reads/stores into this function's own stack array dereference no
+            // pointer (`QCore.RecordObjectPlace.decideArrayObject`).
             let access = if address || pointer_store || aggregate || !self.scalar(node) {
                 crate::record_object_place::Access::Other
             } else if store {
@@ -2028,6 +2030,28 @@ impl<'a> Reader<'a> {
             {
                 record_object = true;
             }
+        }
+        let mut out_slot_subscript = false;
+        if store
+            && !pointer_store
+            && !address
+            && !aggregate
+            && self.scalar(node)
+            && steps.len() == 2
+            && steps[0].0 == "*"
+            && steps[1].0 == "[]"
+            && cursor["referencedDecl"]["kind"].as_str() == Some("ParmVarDecl")
+        {
+            // Scalar store into a formal pointer-to-pointer's buffer:
+            // `(*out)[index] = scalar` (e.g. NUL-terminating an allocated
+            // out-parameter buffer). Check liveness/non-null on `*root` at
+            // transfer without treating it as overwriting `*root` itself.
+            let slot_base = format!("*{root}");
+            if !self.plan.scalar.bases.contains(&slot_base) {
+                self.plan.scalar.bases.push(slot_base);
+            }
+            out_slot_subscript = true;
+            record_object = true;
         }
         if !record_object && matches!(first.0, "->" | "*" | "[]") {
             if !self.plan.scalar.bases.contains(&root.to_owned()) {
@@ -2119,6 +2143,7 @@ impl<'a> Reader<'a> {
             return None;
         }
         if store
+            && !out_slot_subscript
             && (matches!(first.0, "*" | "[]")
                 || union_frame
                 || tracked
