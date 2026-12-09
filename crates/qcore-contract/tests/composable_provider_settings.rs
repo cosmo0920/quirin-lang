@@ -22,6 +22,12 @@ use qcore_contract::load_path_manifest::{
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
+/// A path as a JSON string literal, quotes included. Spliced raw, a Windows
+/// path's backslashes would read as JSON escapes.
+fn json_path(path: &Path) -> String {
+    serde_json::to_string(&path.to_string_lossy()).unwrap()
+}
+
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "qcore-composable-{label}-{}-{}",
@@ -170,16 +176,16 @@ fn composes_multiple_self_contained_providers_with_verified_arities() {
         format!(
             r#"{{
   "schema_version": 1,
-  "extends": "{}",
+  "extends": {},
   "includes": [
-    "{}",
-    "{}"
+    {},
+    {}
   ]
 }}
 "#,
-            shipped.display(),
-            prov_a.display(),
-            prov_b.display()
+            json_path(&shipped),
+            json_path(&prov_a),
+            json_path(&prov_b)
         ),
     )
     .unwrap();
@@ -225,12 +231,12 @@ fn refuses_third_party_user_provider_in_composable_settings() {
         format!(
             r#"{{
   "schema_version": 1,
-  "extends": "{}",
-  "includes": ["{}"]
+  "extends": {},
+  "includes": [{}]
 }}
 "#,
-            shipped.display(),
-            prov.display()
+            json_path(&shipped),
+            json_path(&prov)
         ),
     )
     .unwrap();
@@ -263,12 +269,12 @@ fn refuses_stale_arity_and_includes_on_shipped_manifest() {
         format!(
             r#"{{
   "schema_version": 1,
-  "extends": "{}",
-  "includes": ["{}"]
+  "extends": {},
+  "includes": [{}]
 }}
 "#,
-            shipped.display(),
-            prov.display()
+            json_path(&shipped),
+            json_path(&prov)
         ),
     )
     .unwrap();
@@ -285,10 +291,10 @@ fn refuses_stale_arity_and_includes_on_shipped_manifest() {
             r#"{{
   "schema_version": 1,
   "crates": [],
-  "includes": ["{}"]
+  "includes": [{}]
 }}
 "#,
-            prov.display()
+            json_path(&prov)
         ),
     )
     .unwrap();

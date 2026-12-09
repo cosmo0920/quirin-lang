@@ -231,22 +231,31 @@ fn the_crate_is_on_the_user_load_path_only() {
     let user = read("user-crates-load-path.json");
     assert_eq!(user["extends"], "contract-load-path.json");
     assert_eq!(user["overrides"], serde_json::json!([]));
-    let record = user["crates"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|record| record["name"] == "quirin-provider-libcurl")
-        .expect("the user load path lists the crate");
+    // The user load path includes the crate's own settings, which carry its
+    // crate record and checker bindings relative to the crate directory.
+    let settings_path = "quirin-provider-libcurl/quirin-provider-settings.json";
+    assert!(
+        user["includes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|include| include == settings_path),
+        "the user load path includes the crate's settings"
+    );
+    let settings = read(settings_path);
+    assert_eq!(settings["provider_class"], "repository_provider");
+    assert_eq!(settings["overrides"], serde_json::json!([]));
+    let record = &settings["crate"];
+    assert_eq!(record["name"], "quirin-provider-libcurl");
     assert_eq!(record["namespace"], "libcurl");
     assert_eq!(
         record["modules"].as_array().unwrap().len(),
         quirin_provider_libcurl::MODULES.len()
     );
-    let bindings = user["checkers"]
+    let bindings = settings["checkers"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|binding| binding["crate"] == "quirin-provider-libcurl")
         .collect::<Vec<_>>();
     let mut bound = bindings
         .iter()
@@ -261,9 +270,9 @@ fn the_crate_is_on_the_user_load_path_only() {
     documented.sort();
     assert_eq!(bound, documented, "every declaration is bound exactly once");
     assert!(
-        bindings.iter().all(|binding| {
-            binding["package"] == "quirin-provider-libcurl/checkers/libcurl-check"
-        })
+        bindings
+            .iter()
+            .all(|binding| binding["package"] == "checkers/libcurl-check")
     );
     // The lock pins the version the audited build's headers report.
     let lock: serde_json::Value =
