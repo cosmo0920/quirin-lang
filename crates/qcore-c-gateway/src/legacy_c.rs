@@ -4219,6 +4219,23 @@ fn build_function_cfg_with(
     // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13f): every lookup this build
     // makes is `function`'s consultation; the identity without a recording.
     let result = crate::contract_dependencies::within(function, || {
+        // Card R134-3 (rule 115): a reallocated-return validation parse
+        // re-reads a body the ordinary parse already recorded; suppress the
+        // condition-call census here so `legacy_condition_desugar.rs` stays
+        // byte-identical to its pinned reading-site artifact digest.
+        #[cfg(feature = "indirect-census")]
+        if admit_reallocated_returns {
+            return crate::condition_call_census::suppress(|| {
+                build_function_cfg_unscoped(
+                    tokens,
+                    function,
+                    contracts,
+                    admit_derived_returns,
+                    admit_reallocated_returns,
+                    own,
+                )
+            });
+        }
         build_function_cfg_unscoped(
             tokens,
             function,

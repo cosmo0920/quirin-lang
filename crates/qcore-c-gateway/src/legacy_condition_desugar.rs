@@ -519,7 +519,7 @@ impl Parser<'_> {
             // Census only: a refused call-free expression shares its leaf
             // with any call-bearing one on the same line and position.
             #[cfg(feature = "indirect-census")]
-            if !self.admit_derived_returns && !self.admit_reallocated_returns {
+            if !self.admit_derived_returns {
                 census(self, _line, position, condition, &Err(Refusal::NoCall));
             }
             // Card W47-ACCESS-PATH-POSITIONS (rule 10k): a refused call-free
@@ -533,7 +533,7 @@ impl Parser<'_> {
         // A derived-result validation parse re-reads a body the ordinary
         // parse already recorded.
         #[cfg(feature = "indirect-census")]
-        if !self.admit_derived_returns && !self.admit_reallocated_returns {
+        if !self.admit_derived_returns {
             census(self, _line, position, condition, &outcome);
         }
         self.record_condition_desugar(
