@@ -403,12 +403,15 @@ fn the_libcurl_crate_rides_the_user_load_path_only() {
     let read = |path: &str| -> String { fs::read_to_string(repository().join(path)).unwrap() };
     let shipped = read("providers/contract-load-path.json");
     assert!(!shipped.contains("quirin-provider-libcurl"));
-    let user: Value = serde_json::from_str(&read("providers/user-crates-load-path.json")).unwrap();
+    let user_path = repository().join("providers/user-crates-load-path.json");
+    let loaded =
+        qcore_contract::load_path_manifest::load_contract_load_path_manifest(&user_path).unwrap();
     assert!(
-        user["crates"]
-            .as_array()
+        loaded
+            .extension
+            .as_ref()
             .unwrap()
-            .iter()
-            .any(|record| record["name"] == "quirin-provider-libcurl")
+            .user_crates
+            .contains("quirin-provider-libcurl")
     );
 }

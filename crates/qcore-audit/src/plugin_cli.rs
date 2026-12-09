@@ -28,14 +28,20 @@
 //! the template, the load path itself, packaging a checker — is the SDK's
 //! (`providers/quirin-provider-plugin`), which links no core crate.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use serde_json::Value;
+use qcore_contract::load_path_manifest::{
+    PROVIDER_SETTINGS_SCHEMA, ProviderClass, ProviderFunctionSignature,
+};
+use qcore_schemas::sha256_hex;
+use serde_json::{Value, json};
 
 /// Usage text of `quirin-audit plugin`.
-pub const USAGE: &str = "usage: quirin-audit plugin views --load-path USER.json [--write]";
+pub const USAGE: &str = "usage: quirin-audit plugin views --load-path USER.json [--write] | \
+                         quirin-audit plugin sync --crate-dir DIR [--provider-class repository_provider|third_party_user]";
 
 /// The probed views of the user crates, and whether the file declares them.
 ///
@@ -85,7 +91,51 @@ pub fn views(load_path: &std::path::Path, write: bool) -> Result<bool, String> {
             println!("{name}: {module} is outside the resource view: {reason}");
         }
     }
-    if write && !current {
+    // Check/update any included per-provider settings files too.
+    let manifest_base = load_path.parent().unwrap_or_else(|| Path::new("."));
+    for include in file["includes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        let inc_path = if Path::new(include).is_absolute() {
+            PathBuf::from(include)
+        } else {
+            manifest_base.join(include)
+        };
+        let inc_text = fs::read_to_string(&inc_path)
+            .map_err(|error| format!("{}: {error}", inc_path.display()))?;
+        let mut inc_file: Value =
+            serde_json::from_str(&inc_text).map_err(|error| error.to_string())?;
+        let Some(name) = inc_file["crate"]["name"].as_str().map(str::to_owned) else {
+            continue;
+        };
+        let probed = &probe["crates"][&name]["resource_view"];
+        if &inc_file["crate"]["resource_view"] != probed {
+            current = false;
+            println!(
+                "{name}: declared {} probed {}",
+                inc_file["crate"]["resource_view"], probed
+            );
+            if write {
+                inc_file["crate"]["resource_view"] = probed.clone();
+                let mut bytes =
+                    serde_json::to_vec_pretty(&inc_file).map_err(|error| error.to_string())?;
+                bytes.push(b'\n');
+                fs::write(&inc_path, bytes)
+                    .map_err(|error| format!("{}: {error}", inc_path.display()))?;
+            }
+        }
+        for (module, reason) in probe["crates"][&name]["refused"]
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            println!("{name}: {module} is outside the resource view: {reason}");
+        }
+    }
+    if write && !current && file["crates"].as_array().is_some_and(|c| !c.is_empty()) {
         let mut bytes = serde_json::to_vec_pretty(&file).map_err(|error| error.to_string())?;
         bytes.push(b'\n');
         fs::write(load_path, bytes).map_err(|error| format!("{}: {error}", load_path.display()))?;
@@ -236,41 +286,305 @@ fn lock_digest(root: &std::path::Path, function: &str) -> Option<String> {
         .and_then(|entry| entry["contract_sha256"].as_str().map(str::to_owned))
 }
 
-/// Entry point of `quirin-audit plugin`.
-pub fn main(arguments: Vec<String>) -> ExitCode {
-    let mut iter = arguments.into_iter();
-    if iter.next().as_deref() != Some("views") {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+/// Synchronize a single provider crate's standalone `quirin-provider-settings.json`
+/// locally from its `Cargo.toml`, `src/lib.rs`, `contracts/`, and `quirin-plugin.json`.
+///
+/// No central repository manifest is read or modified; every path inside the
+/// generated settings file is relative to `crate_dir`.
+pub fn sync_provider(
+    crate_dir: &Path,
+    provider_class: ProviderClass,
+) -> Result<(PathBuf, String, usize), String> {
+    let cargo_text = fs::read_to_string(crate_dir.join("Cargo.toml"))
+        .map_err(|e| format!("{}/Cargo.toml: {e}", crate_dir.display()))?;
+    let (name, version, dependencies) = parse_cargo_toml(&cargo_text, crate_dir)?;
+    let lib_text = fs::read_to_string(crate_dir.join("src/lib.rs"))
+        .map_err(|e| format!("{}/src/lib.rs: {e}", crate_dir.display()))?;
+    let namespace = parse_const_str(&lib_text, "NAMESPACE").ok_or_else(|| {
+        format!(
+            "{}/src/lib.rs: missing `pub const NAMESPACE`",
+            crate_dir.display()
+        )
+    })?;
+    let published_list = parse_const_str_slice(&lib_text, "PUBLISHED");
+    let contracts_dir = crate_dir.join("contracts");
+    let modules = read_contract_tree(&contracts_dir)?;
+    if modules.is_empty() {
+        return Err(format!(
+            "{}: no contract modules found under contracts/",
+            crate_dir.display()
+        ));
     }
-    let mut load_path = None;
-    let mut write = false;
-    while let Some(argument) = iter.next() {
-        match argument.as_str() {
-            "--load-path" => load_path = iter.next().map(PathBuf::from),
-            "--write" => write = true,
-            _ => {
-                eprintln!("unknown argument `{argument}`\n{USAGE}");
-                return ExitCode::FAILURE;
+    let mut published = serde_json::Map::new();
+    for pub_mod in published_list {
+        let text = modules.get(&pub_mod).ok_or_else(|| {
+            format!(
+                "{}: PUBLISHED module `{pub_mod}` not found under contracts/",
+                crate_dir.display()
+            )
+        })?;
+        published.insert(pub_mod, json!(sha256_hex(text.as_bytes())));
+    }
+    let mut resource_view = Vec::new();
+    let mut functions = Vec::new();
+    for (module, text) in &modules {
+        let single = BTreeMap::from([(module.clone(), text.clone())]);
+        if let Ok(sigs) = qcore_contract::contract_loader::declared_abi_signatures(&single) {
+            resource_view.push(module.clone());
+            for (function, sig) in sigs {
+                functions.push(ProviderFunctionSignature {
+                    function,
+                    module: module.clone(),
+                    arity: sig.parameters.len(),
+                    variadic: sig.variadic_data_tail,
+                    parameters: sig.parameters,
+                    result: sig.result,
+                });
             }
         }
     }
-    let Some(load_path) = load_path else {
-        eprintln!("{USAGE}");
-        return ExitCode::FAILURE;
+    functions.sort_by(|a, b| a.function.cmp(&b.function));
+    let plugin_path = crate_dir.join("quirin-plugin.json");
+    let plugin_val: Value = if plugin_path.is_file() {
+        serde_json::from_str(
+            &fs::read_to_string(&plugin_path)
+                .map_err(|e| format!("{}: {e}", plugin_path.display()))?,
+        )
+        .map_err(|e| format!("{}: {e}", plugin_path.display()))?
+    } else {
+        json!({ "checkers": [], "overrides": [] })
     };
-    match views(&load_path, write) {
-        Ok(true) => {
-            println!("plugin views: every user crate's resource view is current");
-            ExitCode::SUCCESS
+    let checkers = plugin_val
+        .get("checkers")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let overrides = plugin_val
+        .get("overrides")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let doc = json!({
+        "schema_version": PROVIDER_SETTINGS_SCHEMA,
+        "provider_class": provider_class,
+        "crate": {
+            "name": name,
+            "namespace": namespace,
+            "version": version,
+            "contracts": "contracts",
+            "dependencies": dependencies,
+            "modules": modules.keys().collect::<Vec<_>>(),
+            "published": published,
+            "resource_view": resource_view,
+        },
+        "functions": functions,
+        "checkers": checkers,
+        "overrides": overrides,
+    });
+    let out_path = crate_dir.join("quirin-provider-settings.json");
+    let mut bytes = serde_json::to_vec_pretty(&doc).map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    fs::write(&out_path, bytes).map_err(|e| format!("{}: {e}", out_path.display()))?;
+    Ok((out_path, name, functions.len()))
+}
+
+fn parse_cargo_toml(text: &str, dir: &Path) -> Result<(String, String, Vec<String>), String> {
+    let mut section = String::new();
+    let mut name = None;
+    let mut version = None;
+    let mut deps = BTreeSet::new();
+    for raw in text.lines() {
+        let line = raw.split('#').next().unwrap_or(raw).trim();
+        if line.is_empty() {
+            continue;
         }
-        Ok(false) if write => {
-            println!("plugin views: written to {}", load_path.display());
-            ExitCode::SUCCESS
+        if let Some(sec) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            section = sec.trim().to_owned();
+            if let Some(dep) = section.strip_prefix("dependencies.")
+                && is_contract_dep(dep)
+            {
+                deps.insert(dep.to_owned());
+            }
+            continue;
         }
-        Ok(false) => ExitCode::FAILURE,
-        Err(error) => {
-            eprintln!("plugin views refused: {error}");
+        if section == "package" {
+            if let Some(val) = quoted_value(line, "name") {
+                name = Some(val);
+            } else if let Some(val) = quoted_value(line, "version") {
+                version = Some(val);
+            }
+        } else if section == "dependencies"
+            && let Some((k, _)) = line.split_once('=')
+        {
+            let dep = k
+                .trim()
+                .split('.')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .trim_matches('"');
+            if is_contract_dep(dep) {
+                deps.insert(dep.to_owned());
+            }
+        }
+    }
+    let name = name.ok_or_else(|| format!("{}/Cargo.toml: missing package.name", dir.display()))?;
+    let version =
+        version.ok_or_else(|| format!("{}/Cargo.toml: missing package.version", dir.display()))?;
+    Ok((name, version, deps.into_iter().collect()))
+}
+
+fn is_contract_dep(name: &str) -> bool {
+    (name.starts_with("quirin-provider-") || name.starts_with("qcore-provider-"))
+        && !matches!(name, "quirin-provider-plugin" | "quirin-provider-shared")
+}
+
+fn quoted_value(line: &str, key: &str) -> Option<String> {
+    let rest = line
+        .strip_prefix(key)?
+        .trim_start()
+        .strip_prefix('=')?
+        .trim();
+    let inner = rest.strip_prefix('"')?.strip_suffix('"')?;
+    (!inner.contains('"')).then(|| inner.to_owned())
+}
+
+fn parse_const_str(text: &str, name: &str) -> Option<String> {
+    let prefix = format!("pub const {name}: &str = \"");
+    for line in text.lines() {
+        if let Some(rest) = line.trim().strip_prefix(&prefix)
+            && let Some(val) = rest.strip_suffix("\";")
+        {
+            return Some(val.to_owned());
+        }
+    }
+    None
+}
+
+fn parse_const_str_slice(text: &str, name: &str) -> Vec<String> {
+    let marker = format!("pub const {name}: &[&str] = &[");
+    let Some(start) = text.find(&marker) else {
+        return Vec::new();
+    };
+    let rest = &text[start + marker.len()..];
+    let Some(end) = rest.find("];") else {
+        return Vec::new();
+    };
+    rest[..end]
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect()
+}
+
+fn read_contract_tree(root: &Path) -> Result<BTreeMap<String, String>, String> {
+    let mut out = BTreeMap::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let entries = fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let path = entry.path();
+            let ft = entry.file_type().map_err(|e| e.to_string())?;
+            if ft.is_dir() {
+                stack.push(path);
+            } else if ft.is_file() {
+                let rel = path
+                    .strip_prefix(root)
+                    .map_err(|e| e.to_string())?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if rel.ends_with(".qv") || rel.ends_with(".qcore") {
+                    let text = fs::read_to_string(&path)
+                        .map_err(|e| format!("{}: {e}", path.display()))?;
+                    out.insert(rel, text);
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Entry point of `quirin-audit plugin`.
+pub fn main(arguments: Vec<String>) -> ExitCode {
+    let mut iter = arguments.into_iter();
+    match iter.next().as_deref() {
+        Some("views") => {
+            let mut load_path = None;
+            let mut write = false;
+            while let Some(argument) = iter.next() {
+                match argument.as_str() {
+                    "--load-path" => load_path = iter.next().map(PathBuf::from),
+                    "--write" => write = true,
+                    _ => {
+                        eprintln!("unknown argument `{argument}`\n{USAGE}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+            let Some(load_path) = load_path else {
+                eprintln!("{USAGE}");
+                return ExitCode::FAILURE;
+            };
+            match views(&load_path, write) {
+                Ok(true) => {
+                    println!("plugin views: every user crate's resource view is current");
+                    ExitCode::SUCCESS
+                }
+                Ok(false) if write => {
+                    println!("plugin views: written to {}", load_path.display());
+                    ExitCode::SUCCESS
+                }
+                Ok(false) => ExitCode::FAILURE,
+                Err(error) => {
+                    eprintln!("plugin views refused: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Some("sync") => {
+            let mut crate_dir = None;
+            let mut provider_class = ProviderClass::RepositoryProvider;
+            while let Some(argument) = iter.next() {
+                match argument.as_str() {
+                    "--crate-dir" => crate_dir = iter.next().map(PathBuf::from),
+                    "--provider-class" => match iter.next().as_deref() {
+                        Some("repository_provider") => {
+                            provider_class = ProviderClass::RepositoryProvider;
+                        }
+                        Some("third_party_user") => {
+                            provider_class = ProviderClass::ThirdPartyUser;
+                        }
+                        other => {
+                            eprintln!("invalid --provider-class `{other:?}`\n{USAGE}");
+                            return ExitCode::FAILURE;
+                        }
+                    },
+                    _ => {
+                        eprintln!("unknown argument `{argument}`\n{USAGE}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+            let Some(crate_dir) = crate_dir else {
+                eprintln!("{USAGE}");
+                return ExitCode::FAILURE;
+            };
+            match sync_provider(&crate_dir, provider_class) {
+                Ok((out_path, name, fn_count)) => {
+                    println!(
+                        "plugin sync: {name}: {fn_count} function(s) synced -> {}",
+                        out_path.display()
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("plugin sync refused: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        _ => {
+            eprintln!("{USAGE}");
             ExitCode::FAILURE
         }
     }

@@ -1,0 +1,132 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "curl_easy_escape"
+      ],
+      "module": "libcurl/escape.qv",
+      "package": "checkers/libcurl-check"
+    },
+    {
+      "functions": [
+        "curl_global_init"
+      ],
+      "module": "libcurl/global.qv",
+      "package": "checkers/libcurl-check"
+    },
+    {
+      "functions": [
+        "curl_slist_append"
+      ],
+      "module": "libcurl/slist.qv",
+      "package": "checkers/libcurl-check"
+    },
+    {
+      "functions": [
+        "curl_slist_free_all"
+      ],
+      "module": "libcurl/slist.qv",
+      "package": "checkers/libcurl-check"
+    },
+    {
+      "functions": [
+        "curl_url"
+      ],
+      "module": "libcurl/url.qv",
+      "package": "checkers/libcurl-check"
+    },
+    {
+      "functions": [
+        "curl_url_cleanup"
+      ],
+      "module": "libcurl/url.qv",
+      "package": "checkers/libcurl-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "libcurl/escape.qv",
+      "libcurl/global.qv",
+      "libcurl/slist.qv",
+      "libcurl/url.qv"
+    ],
+    "name": "quirin-provider-libcurl",
+    "namespace": "libcurl",
+    "published": {},
+    "resource_view": [
+      "libcurl/escape.qv",
+      "libcurl/global.qv",
+      "libcurl/slist.qv",
+      "libcurl/url.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 3,
+      "function": "curl_easy_escape",
+      "module": "libcurl/escape.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "curl_global_init",
+      "module": "libcurl/global.qv",
+      "parameters": [
+        "i64"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "curl_slist_append",
+      "module": "libcurl/slist.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "curl_slist_free_all",
+      "module": "libcurl/slist.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "curl_url",
+      "module": "libcurl/url.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "curl_url_cleanup",
+      "module": "libcurl/url.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

@@ -1,0 +1,411 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "yyjson_read_opts"
+      ],
+      "module": "yyjson/doc.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_write_opts"
+      ],
+      "module": "yyjson/doc.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_doc_new"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_doc_free"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_write_opts"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_alc_pool_init"
+      ],
+      "module": "yyjson/alc.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_doc_free"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_doc_get_root"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_doc_get_read_size"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_doc_set_root"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_null"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_bool"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_uint"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_sint"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_real"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_strcpy"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_strncpy"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_arr"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_arr_add_val"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_obj"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    },
+    {
+      "functions": [
+        "yyjson_mut_obj_add"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "checkers/yyjson-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "yyjson/alc.qv",
+      "yyjson/doc.qv",
+      "yyjson/inlines.qv",
+      "yyjson/mut_doc.qv"
+    ],
+    "name": "quirin-provider-yyjson",
+    "namespace": "yyjson",
+    "published": {},
+    "resource_view": [
+      "yyjson/alc.qv",
+      "yyjson/doc.qv",
+      "yyjson/inlines.qv",
+      "yyjson/mut_doc.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 3,
+      "function": "yyjson_alc_pool_init",
+      "module": "yyjson/alc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_doc_free",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_doc_get_read_size",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_doc_get_root",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_mut_arr",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_arr_add_val",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_bool",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "bool"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_mut_doc_free",
+      "module": "yyjson/mut_doc.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_mut_doc_new",
+      "module": "yyjson/mut_doc.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_doc_set_root",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_mut_null",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_mut_obj",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "yyjson_mut_obj_add",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_real",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "f64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_sint",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_strcpy",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "yyjson_mut_strncpy",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_uint",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "yyjson_mut_write_opts",
+      "module": "yyjson/mut_doc.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "yyjson_read_opts",
+      "module": "yyjson/doc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "u32",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "yyjson_write_opts",
+      "module": "yyjson/doc.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

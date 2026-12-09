@@ -558,9 +558,31 @@ def check_user_crates(root=ROOT, metadata=None):
     if load_path_file.is_symlink() or not load_path_file.is_file():
         raise ValueError(f"missing or symbolic-link user load path: {load_path_file}")
     declared = json.loads(load_path_file.read_text())
-    if declared.get("extends") != LOAD_PATH or declared.get("overrides") != []:
+    if declared.get("extends") != LOAD_PATH or declared.get("overrides", []) != []:
         raise ValueError(f"{load_path_file} must extend {LOAD_PATH} and override nothing")
-    records = {record["name"]: record for record in declared.get("crates", [])}
+    records = {record["name"]: (record, False) for record in declared.get("crates", [])}
+    declared_checkers = list(declared.get("checkers", []))
+    for include_rel in declared.get("includes", []):
+        inc_path = (root / include_rel).resolve()
+        settings = json.loads(inc_path.read_text())
+        if settings.get("schema_version") != 1:
+            raise ValueError(f"{inc_path}: unsupported provider settings schema_version")
+        if settings.get("provider_class") != "repository_provider":
+            raise ValueError(
+                f"{inc_path}: third-party user-defined contract provider is refused in composable settings"
+            )
+        rec = settings["crate"]
+        cname = rec["name"]
+        if cname in records:
+            raise ValueError(f"{load_path_file}: duplicate crate {cname}")
+        records[cname] = (rec, True)
+        for chk in settings.get("checkers", []):
+            declared_checkers.append({
+                "crate": cname,
+                "module": chk["module"],
+                "functions": chk["functions"],
+                "package": f"{cname}/{chk['package']}",
+            })
     present = sorted(name for name in USER_LOAD_PATH_PACKAGES if name in packages)
     if sorted(records) != present:
         raise ValueError(f"{load_path_file} lists {sorted(records)}, not the user crates {present}")
@@ -601,15 +623,16 @@ def check_user_crates(root=ROOT, metadata=None):
         if not (directory / "contracts.lock").is_file():
             raise ValueError(f"{name}: no contracts.lock; run `quirin-audit pin --load-path "
                              f"providers/{USER_LOAD_PATH}` after review")
-        record = records[name]
-        if (record.get("contracts") != f"{name}/contracts" or record.get("version") != package["version"]
+        record, from_include = records[name]
+        expected_contracts = "contracts" if from_include else f"{name}/contracts"
+        if (record.get("contracts") != expected_contracts or record.get("version") != package["version"]
                 or record.get("modules") != sorted(modules)):
             raise ValueError(f"stale user load path {load_path_file}: regenerate it with "
-                             "`quirin-plugin load-path` and `quirin-audit plugin views --write`")
+                             "`quirin-audit plugin sync --crate-dir <DIR>`")
         rows.append({"crate": name, "modules": len(modules), "declarations": len(declared_names),
                      "checker_bindings": len(manifest.get("checkers", [])),
                      "resource_view": len(record.get(RESOURCE_VIEW, []))})
-    if declared.get("checkers") != expected_checkers:
+    if declared_checkers != expected_checkers:
         raise ValueError(f"stale user load path {load_path_file}: its checkers are not the crates' "
                          "quirin-plugin.json bindings")
     return rows

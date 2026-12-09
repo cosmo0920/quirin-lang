@@ -107,7 +107,7 @@ use std::path::{Component, Path, PathBuf};
 
 use qcore_frontend::contract_inclusion::valid_contract_module_path;
 use qcore_schemas::sha256_hex;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::contract_inclusion::{
     ContractInclusionError, ContractLoadPath, InclusionCode, PublishedContractCrate,
@@ -116,13 +116,73 @@ use crate::contract_inclusion::{
 /// The only load-path manifest schema this reader accepts.
 pub const LOAD_PATH_MANIFEST_SCHEMA: u32 = 1;
 
+/// The only per-provider composable settings schema this reader accepts.
+pub const PROVIDER_SETTINGS_SCHEMA: u32 = 1;
+
+/// Trust classification of a standalone per-provider settings manifest.
+/// Composable central manifests (`includes`) admit only `RepositoryProvider`
+/// and refuse `ThirdPartyUser` fail-closed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderClass {
+    RepositoryProvider,
+    ThirdPartyUser,
+}
+
+/// One declared function's ABI signature and arity recorded in a per-provider
+/// settings manifest (`quirin-provider-settings.json`), cross-checked against
+/// the `.qv` sources on disk when loaded.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderFunctionSignature {
+    pub function: String,
+    pub module: String,
+    pub arity: usize,
+    pub variadic: bool,
+    pub parameters: Vec<String>,
+    pub result: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProviderCheckerRecord {
+    module: String,
+    functions: Vec<String>,
+    package: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProviderOverrideRecord {
+    function: String,
+    shipped_crate: String,
+    reason: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProviderSettingsDocument {
+    schema_version: u32,
+    provider_class: ProviderClass,
+    #[serde(rename = "crate")]
+    krate: CrateRecord,
+    functions: Vec<ProviderFunctionSignature>,
+    #[serde(default)]
+    checkers: Vec<ProviderCheckerRecord>,
+    #[serde(default)]
+    overrides: Vec<ProviderOverrideRecord>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
     schema_version: u32,
+    #[serde(default)]
     crates: Vec<CrateRecord>,
     #[serde(default)]
     extends: Option<String>,
+    #[serde(default)]
+    includes: Option<Vec<String>>,
     #[serde(default)]
     overrides: Option<Vec<OverrideRecord>>,
     #[serde(default)]
@@ -244,6 +304,9 @@ pub struct LoadPathManifest {
     /// dependencies its modules declare, each checked against the module
     /// texts. A crate that declares none is absent.
     pub contract_dependencies: BTreeMap<String, Vec<qcore_schemas::connect::DeclaredDependency>>,
+    /// Per-provider declared function arity/ABI tables concatenated from any
+    /// composed `includes` (`quirin-provider-settings.json`), keyed by crate name.
+    pub provider_functions: BTreeMap<String, Vec<ProviderFunctionSignature>>,
 }
 
 impl LoadPathManifest {
@@ -359,7 +422,9 @@ fn read_manifest(
     let text = fs::read_to_string(path).map_err(|e| refuse(&origin, e.to_string()))?;
     let manifest: Manifest = serde_json::from_str(&text)
         .map_err(|e| refuse(&origin, format!("malformed load-path manifest: {e}")))?;
-    if manifest.schema_version != LOAD_PATH_MANIFEST_SCHEMA || manifest.crates.is_empty() {
+    if manifest.schema_version != LOAD_PATH_MANIFEST_SCHEMA
+        || (manifest.crates.is_empty() && manifest.includes.as_ref().is_none_or(Vec::is_empty))
+    {
         return Err(refuse(
             &origin,
             "unsupported load-path manifest schema or no crates".into(),
@@ -385,16 +450,114 @@ fn read_manifest(
                 sha256_hex(&bytes),
             ))
         }
-        None if manifest.overrides.is_some() || manifest.checkers.is_some() => {
+        None if manifest.overrides.is_some()
+            || manifest.checkers.is_some()
+            || manifest.includes.is_some() =>
+        {
             return Err(refuse(
                 &origin,
-                "`overrides` and `checkers` belong to a load-path manifest that extends another"
+                "`includes`, `overrides`, and `checkers` belong to a load-path manifest that \
+                 extends another"
                     .into(),
             ));
         }
         None => None,
     };
-    let mut crates = Vec::with_capacity(manifest.crates.len());
+    // Compose any per-provider settings files listed in `includes`. Each
+    // provider settings file resolves its own `contracts` and `checkers`
+    // paths relative to its own directory, and `third_party_user` providers
+    // are refused fail-closed.
+    let mut record_entries: Vec<(PathBuf, CrateRecord)> = manifest
+        .crates
+        .into_iter()
+        .map(|record| (base.to_path_buf(), record))
+        .collect();
+    let mut raw_overrides: Vec<OverrideRecord> = manifest.overrides.unwrap_or_default();
+    let mut raw_checkers: Vec<(PathBuf, CheckerRecord)> = manifest
+        .checkers
+        .unwrap_or_default()
+        .into_iter()
+        .map(|record| (base.to_path_buf(), record))
+        .collect();
+    let mut declared_provider_functions: BTreeMap<String, Vec<ProviderFunctionSignature>> =
+        BTreeMap::new();
+    let mut seen_includes = BTreeSet::new();
+    for include_spelling in manifest.includes.unwrap_or_default() {
+        let include_path = if Path::new(&include_spelling).is_absolute() {
+            PathBuf::from(&include_spelling)
+        } else {
+            base.join(&include_spelling)
+        };
+        let canonical = include_path
+            .canonicalize()
+            .map_err(|e| refuse(&origin, format!("{}: {e}", include_path.display())))?;
+        if !seen_includes.insert(canonical.clone()) {
+            return Err(refuse(
+                &origin,
+                format!("duplicate included provider settings `{include_spelling}`"),
+            ));
+        }
+        let provider_dir = include_path
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        let settings_text = fs::read_to_string(&include_path)
+            .map_err(|e| refuse(&origin, format!("{}: {e}", include_path.display())))?;
+        let settings: ProviderSettingsDocument = serde_json::from_str(&settings_text)
+            .map_err(|e| refuse(&origin, format!("{}: {e}", include_path.display())))?;
+        if settings.schema_version != PROVIDER_SETTINGS_SCHEMA {
+            return Err(refuse(
+                &origin,
+                format!(
+                    "{}: unsupported provider settings schema_version {}",
+                    include_path.display(),
+                    settings.schema_version
+                ),
+            ));
+        }
+        if settings.provider_class != ProviderClass::RepositoryProvider {
+            return Err(refuse(
+                &settings.krate.name,
+                format!(
+                    "third-party user-defined contract provider `{}` is refused by composable \
+                     provider settings",
+                    settings.krate.name
+                ),
+            ));
+        }
+        let crate_name = settings.krate.name.clone();
+        if declared_provider_functions
+            .insert(crate_name.clone(), settings.functions)
+            .is_some()
+        {
+            return Err(refuse(
+                &crate_name,
+                format!("crate `{crate_name}` is included twice in composable provider settings"),
+            ));
+        }
+        for chk in settings.checkers {
+            raw_checkers.push((
+                provider_dir.clone(),
+                CheckerRecord {
+                    user_crate: crate_name.clone(),
+                    module: chk.module,
+                    functions: chk.functions,
+                    package: chk.package,
+                },
+            ));
+        }
+        for ov in settings.overrides {
+            raw_overrides.push(OverrideRecord {
+                function: ov.function,
+                user_crate: crate_name.clone(),
+                shipped_crate: ov.shipped_crate,
+                reason: ov.reason,
+            });
+        }
+        record_entries.push((provider_dir, settings.krate));
+    }
+    let mut crates = Vec::with_capacity(record_entries.len());
     let mut contract_roots = BTreeMap::new();
     let mut resource_views = BTreeMap::new();
     let mut bounds_views = BTreeMap::new();
@@ -405,10 +568,9 @@ fn read_manifest(
     // it, on this manifest or the one it extends. The derived namespace, not
     // the recorded one: a recorded namespace that is not the derived one is
     // `QI017`'s refusal, checked when the load path is built.
-    let mut namespace_owners: BTreeMap<String, String> = manifest
-        .crates
+    let mut namespace_owners: BTreeMap<String, String> = record_entries
         .iter()
-        .filter_map(|record| {
+        .filter_map(|(_, record)| {
             crate::contract_inclusion::derive_contract_namespace(&record.name)
                 .map(|namespace| (namespace, record.name.clone()))
         })
@@ -420,7 +582,7 @@ fn read_manifest(
                 .or_insert_with(|| krate.name.clone());
         }
     }
-    for record in manifest.crates {
+    for (record_base, record) in record_entries {
         let name = record.name.clone();
         if !relative_directory(&record.contracts) {
             return Err(refuse(
@@ -431,7 +593,7 @@ fn read_manifest(
                 ),
             ));
         }
-        let root = base.join(&record.contracts);
+        let root = record_base.join(&record.contracts);
         let root_metadata = fs::symlink_metadata(&root)
             .map_err(|e| refuse(&name, format!("{}: {e}", root.display())))?;
         if !root_metadata.is_dir() {
@@ -649,6 +811,52 @@ fn read_manifest(
         if !recorded.is_empty() {
             contract_dependencies.insert(name.clone(), recorded);
         }
+        if let Some(expected_fns) = declared_provider_functions.get(&name) {
+            if expected_fns
+                .windows(2)
+                .any(|pair| pair[0].function >= pair[1].function)
+            {
+                return Err(refuse(
+                    &name,
+                    "provider settings `functions` are not sorted and unique".into(),
+                ));
+            }
+            let view_modules: BTreeSet<&str> = record
+                .resource_view
+                .as_deref()
+                .unwrap_or(&record.modules)
+                .iter()
+                .map(String::as_str)
+                .collect();
+            let mut actual_fns = Vec::new();
+            for (module, text) in &modules {
+                if !view_modules.contains(module.as_str()) {
+                    continue;
+                }
+                let single = BTreeMap::from([(module.clone(), text.clone())]);
+                let sigs = crate::contract_loader::declared_abi_signatures(&single)
+                    .map_err(|e| refuse(&name, format!("{module}: {e}")))?;
+                for (function, sig) in sigs {
+                    actual_fns.push(ProviderFunctionSignature {
+                        function,
+                        module: module.clone(),
+                        arity: sig.parameters.len(),
+                        variadic: sig.variadic_data_tail,
+                        parameters: sig.parameters,
+                        result: sig.result,
+                    });
+                }
+            }
+            actual_fns.sort_by(|a, b| a.function.cmp(&b.function));
+            if *expected_fns != actual_fns {
+                return Err(refuse(
+                    &name,
+                    "provider settings `functions` (arity/ABI table) differs from the contracts \
+                     on disk; run `quirin-audit provider sync --crate-dir <DIR>`"
+                        .into(),
+                ));
+            }
+        }
         contract_roots.insert(name.clone(), root);
         crates.push(PublishedContractCrate {
             name,
@@ -669,6 +877,7 @@ fn read_manifest(
             outer_views,
             extension: None,
             contract_dependencies,
+            provider_functions: BTreeMap::new(),
         });
     };
     let user_crates: BTreeSet<String> = contract_roots.keys().cloned().collect();
@@ -680,7 +889,7 @@ fn read_manifest(
         ));
     }
     let mut overrides = Vec::new();
-    for record in manifest.overrides.unwrap_or_default() {
+    for record in raw_overrides {
         if !user_crates.contains(&record.user_crate)
             || !shipped_crates.contains(&record.shipped_crate)
             || record.function.trim().is_empty()
@@ -703,7 +912,7 @@ fn read_manifest(
         });
     }
     let mut checkers = Vec::new();
-    for record in manifest.checkers.unwrap_or_default() {
+    for (checker_base, record) in raw_checkers {
         let owner = crates
             .iter()
             .find(|krate| krate.name == record.user_crate)
@@ -721,7 +930,7 @@ fn read_manifest(
                 ),
             ));
         };
-        if !relative_directory(&record.package) || !base.join(&record.package).is_dir() {
+        if !relative_directory(&record.package) || !checker_base.join(&record.package).is_dir() {
             return Err(refuse(
                 &origin,
                 format!(
@@ -743,7 +952,7 @@ fn read_manifest(
             module: record.module,
             module_sha256,
             functions: record.functions,
-            package: base.join(&record.package),
+            package: checker_base.join(&record.package),
             package_spelling: record.package,
         });
     }
@@ -767,6 +976,7 @@ fn read_manifest(
         bounds_views: all_bounds_views,
         outer_views: all_outer_views,
         contract_dependencies: all_dependencies,
+        provider_functions: declared_provider_functions,
         extension: Some(LoadPathExtension {
             base: base_path,
             base_sha256,

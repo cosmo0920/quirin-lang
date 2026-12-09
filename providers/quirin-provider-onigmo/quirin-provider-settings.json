@@ -1,0 +1,203 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "onig_init"
+      ],
+      "module": "onigmo/init.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_foreach_name"
+      ],
+      "module": "onigmo/names.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_new"
+      ],
+      "module": "onigmo/regex.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_free"
+      ],
+      "module": "onigmo/regex.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_region_new"
+      ],
+      "module": "onigmo/region.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_region_free"
+      ],
+      "module": "onigmo/region.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_search"
+      ],
+      "module": "onigmo/search.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_match"
+      ],
+      "module": "onigmo/search.qv",
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "functions": [
+        "onig_name_to_backref_number"
+      ],
+      "module": "onigmo/search.qv",
+      "package": "checkers/onigmo-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "onigmo/init.qv",
+      "onigmo/names.qv",
+      "onigmo/regex.qv",
+      "onigmo/region.qv",
+      "onigmo/search.qv"
+    ],
+    "name": "quirin-provider-onigmo",
+    "namespace": "onigmo",
+    "published": {},
+    "resource_view": [
+      "onigmo/init.qv",
+      "onigmo/names.qv",
+      "onigmo/regex.qv",
+      "onigmo/region.qv",
+      "onigmo/search.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 3,
+      "function": "onig_foreach_name",
+      "module": "onigmo/names.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "onig_free",
+      "module": "onigmo/regex.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "onig_init",
+      "module": "onigmo/init.qv",
+      "parameters": [],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "onig_match",
+      "module": "onigmo/search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "isize",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "onig_name_to_backref_number",
+      "module": "onigmo/search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "onig_new",
+      "module": "onigmo/regex.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "onig_region_free",
+      "module": "onigmo/region.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "onig_region_new",
+      "module": "onigmo/region.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "onig_search",
+      "module": "onigmo/search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "isize",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

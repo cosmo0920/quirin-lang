@@ -1,0 +1,531 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "bh_read_file_to_buffer"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "get_package_type"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_full_init"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_destroy"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_load"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_set_wasi_args_ex"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_instantiate"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_deinstantiate"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_create_exec_env"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_destroy_exec_env"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_lookup_function"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_func_get_param_count"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_func_get_param_types"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_func_get_result_count"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_func_get_result_types"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_call_wasm"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_call_wasm_a"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_application_execute_main"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_get_exception"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_clear_exception"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_module_malloc"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_module_dup_data"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_module_free"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_validate_app_addr"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_validate_app_str_addr"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_runtime_addr_app_to_native"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "checkers/wamr-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "wamr/exec.qv",
+      "wamr/memory.qv",
+      "wamr/runtime.qv"
+    ],
+    "name": "quirin-provider-wamr",
+    "namespace": "wamr",
+    "published": {},
+    "resource_view": [
+      "wamr/exec.qv",
+      "wamr/memory.qv",
+      "wamr/runtime.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 2,
+      "function": "bh_read_file_to_buffer",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "get_package_type",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_application_execute_main",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_func_get_param_count",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_func_get_param_types",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_func_get_result_count",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_func_get_result_types",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_addr_app_to_native",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "wasm_runtime_call_wasm",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "wasm_runtime_call_wasm_a",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_clear_exception",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_create_exec_env",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_deinstantiate",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "wasm_runtime_destroy",
+      "module": "wamr/runtime.qv",
+      "parameters": [],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_destroy_exec_env",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_full_init",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_get_exception",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "wasm_runtime_instantiate",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u32",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "wasm_runtime_load",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_lookup_function",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_runtime_module_dup_data",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_module_free",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_runtime_module_malloc",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 12,
+      "function": "wasm_runtime_set_wasi_args_ex",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<const, u8>>",
+        "u32",
+        "ptr<mut, ptr<const, u8>>",
+        "u32",
+        "ptr<mut, ptr<const, u8>>",
+        "u32",
+        "ptr<mut, ptr<mut, u8>>",
+        "i32",
+        "i64",
+        "i64",
+        "i64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_unload",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_runtime_validate_app_addr",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "u64"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_validate_app_str_addr",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "bool",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

@@ -1,0 +1,2985 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "BIO_free"
+      ],
+      "module": "openssl/bio.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_set_callback_ex"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_set_callback"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_write_ex"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_write"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_read_ex"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_read"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_puts"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_gets"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_ctrl"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_create"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_destroy"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_callback_ctrl"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_sendmmsg"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_meth_set_recvmmsg"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BN_free"
+      ],
+      "module": "openssl/bn.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ENGINE_free"
+      ],
+      "module": "openssl/engine.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ERR_clear_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ERR_error_string_n"
+      ],
+      "module": "openssl/err.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ERR_get_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ERR_peek_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ERR_peek_last_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_PKEY_free"
+      ],
+      "module": "openssl/evp.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_EncodeBlock"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_MD_CTX_free"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_MD_CTX_new"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_md5"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_sha256"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_sha512"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_default_properties_is_fips_enabled"
+      ],
+      "module": "openssl/init.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "OPENSSL_init_ssl"
+      ],
+      "module": "openssl/init.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BIO_new_file"
+      ],
+      "module": "openssl/lookup.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ENGINE_by_id"
+      ],
+      "module": "openssl/lookup.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "PEM_read_bio_PrivateKey"
+      ],
+      "module": "openssl/pem.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "PEM_read_bio_X509"
+      ],
+      "module": "openssl/pem.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "PKCS12_free"
+      ],
+      "module": "openssl/pkcs12.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "d2i_PKCS12_bio"
+      ],
+      "module": "openssl/pkcs12.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_free"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_new"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_free"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_new"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_shutdown"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "TLS_server_method"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_get_cert_store"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_load_verify_locations"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_sess_set_get_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_sess_set_new_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_sess_set_remove_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_cert_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_client_cert_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_default_passwd_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_default_passwd_cb_userdata"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_default_verify_paths"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_info_callback"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_msg_callback"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_options"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_security_callback"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_verify"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_use_PrivateKey"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_use_PrivateKey_file"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_use_certificate"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_add_client_custom_ext"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_add_custom_ext"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_add_server_custom_ext"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_allow_early_data_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_alpn_select_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_cert_verify_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_client_hello_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_keylog_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_next_proto_select_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_next_protos_advertised_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_psk_client_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_psk_find_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_psk_server_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_psk_use_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_record_padding_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_allow_early_data_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_psk_client_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_psk_find_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_psk_server_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_psk_use_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_record_padding_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_session_ticket_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_generate_session_id"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_generate_session_id"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_tmp_dh_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_tmp_dh_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_stateless_cookie_generate_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_stateless_cookie_verify_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_cookie_generate_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_cookie_verify_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_session_secret_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_srp_username_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_srp_client_pwd_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_srp_verify_param_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_async_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_async_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_new_pending_conn_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_connect"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_do_handshake"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get1_peer_certificate"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get_certificate"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get_client_CA_list"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get_error"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_read"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_accept_state"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_cert_cb"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_info_callback"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_msg_callback"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_security_callback"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_verify"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_state_string_long"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_write"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "OPENSSL_sk_free"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "OPENSSL_sk_new_null"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "OPENSSL_sk_push"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "OPENSSL_sk_value"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "RSA_meth_set_finish"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "DSA_meth_set_finish"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "DH_meth_set_finish"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EC_KEY_METHOD_set_init"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ENGINE_set_finish_function"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ENGINE_set_destroy_function"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ENGINE_set_pkey_meths"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ENGINE_set_pkey_asn1_meths"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_PKEY_asn1_set_free"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "ASYNC_WAIT_CTX_set_wait_fd"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_MD_meth_set_cleanup"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_CIPHER_meth_set_cleanup"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_PKEY_meth_set_cleanup"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_free"
+      ],
+      "module": "openssl/x509.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_new_item"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_free"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_init"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_shutdown"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_ctrl"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_subject"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_issuer_serial"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_fingerprint"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_alias"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_CTX_get_current_cert"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_CTX_get_error"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_CTX_get_error_depth"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_CTX_set_error"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_add_cert"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_free"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_get0_objects"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_flags"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_get_issuer_name"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_new"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_verify_cb"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_verify"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_get_issuer"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_check_issued"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_check_revocation"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_get_crl"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_check_crl"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_cert_crl"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_check_policy"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_lookup_certs"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_lookup_crls"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_set_cleanup"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "checkers/openssl-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "openssl/bio.qv",
+      "openssl/bio_slots.qv",
+      "openssl/bn.qv",
+      "openssl/engine.qv",
+      "openssl/err.qv",
+      "openssl/evp.qv",
+      "openssl/evp_digest.qv",
+      "openssl/init.qv",
+      "openssl/lookup.qv",
+      "openssl/pem.qv",
+      "openssl/pkcs12.qv",
+      "openssl/ssl.qv",
+      "openssl/ssl_ctx.qv",
+      "openssl/ssl_handshake.qv",
+      "openssl/ssl_handshake_setters.qv",
+      "openssl/ssl_io.qv",
+      "openssl/stack.qv",
+      "openssl/teardown_slots.qv",
+      "openssl/x509.qv",
+      "openssl/x509_lookup_slots.qv",
+      "openssl/x509_store.qv",
+      "openssl/x509_store_slots.qv"
+    ],
+    "name": "quirin-provider-openssl",
+    "namespace": "openssl",
+    "published": {},
+    "resource_view": [
+      "openssl/bio.qv",
+      "openssl/bio_slots.qv",
+      "openssl/bn.qv",
+      "openssl/engine.qv",
+      "openssl/err.qv",
+      "openssl/evp.qv",
+      "openssl/evp_digest.qv",
+      "openssl/init.qv",
+      "openssl/lookup.qv",
+      "openssl/pem.qv",
+      "openssl/pkcs12.qv",
+      "openssl/ssl.qv",
+      "openssl/ssl_ctx.qv",
+      "openssl/ssl_handshake.qv",
+      "openssl/ssl_handshake_setters.qv",
+      "openssl/ssl_io.qv",
+      "openssl/stack.qv",
+      "openssl/teardown_slots.qv",
+      "openssl/x509.qv",
+      "openssl/x509_lookup_slots.qv",
+      "openssl/x509_store.qv",
+      "openssl/x509_store_slots.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 5,
+      "function": "ASYNC_WAIT_CTX_set_wait_fd",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "BIO_free",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_callback_ctrl",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_create",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_ctrl",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_destroy",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_gets",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_puts",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_read",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_read_ex",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_recvmmsg",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_sendmmsg",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_write",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_set_write_ex",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_new_file",
+      "module": "openssl/lookup.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_set_callback",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_set_callback_ex",
+      "module": "openssl/bio_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "BN_free",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "DH_meth_set_finish",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "DSA_meth_set_finish",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "EC_KEY_METHOD_set_init",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "fnptr",
+        "fnptr",
+        "fnptr",
+        "fnptr",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_by_id",
+      "module": "openssl/lookup.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_free",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ENGINE_set_destroy_function",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ENGINE_set_finish_function",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ENGINE_set_pkey_asn1_meths",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ENGINE_set_pkey_meths",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ERR_clear_error",
+      "module": "openssl/err.qv",
+      "parameters": [],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ERR_error_string_n",
+      "module": "openssl/err.qv",
+      "parameters": [
+        "u64",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ERR_get_error",
+      "module": "openssl/err.qv",
+      "parameters": [],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ERR_peek_error",
+      "module": "openssl/err.qv",
+      "parameters": [],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ERR_peek_last_error",
+      "module": "openssl/err.qv",
+      "parameters": [],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "EVP_CIPHER_meth_set_cleanup",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "EVP_EncodeBlock",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "EVP_MD_CTX_free",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "EVP_MD_CTX_new",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "EVP_MD_meth_set_cleanup",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "EVP_PKEY_asn1_set_free",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "EVP_PKEY_free",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "EVP_PKEY_meth_set_cleanup",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "EVP_default_properties_is_fips_enabled",
+      "module": "openssl/init.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "EVP_md5",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "EVP_sha256",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "EVP_sha512",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "OPENSSL_init_ssl",
+      "module": "openssl/init.qv",
+      "parameters": [
+        "u64",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "OPENSSL_sk_free",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "OPENSSL_sk_new_null",
+      "module": "openssl/stack.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "OPENSSL_sk_push",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "OPENSSL_sk_value",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "PEM_read_bio_PrivateKey",
+      "module": "openssl/pem.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "PEM_read_bio_X509",
+      "module": "openssl/pem.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "PKCS12_free",
+      "module": "openssl/pkcs12.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "RSA_meth_set_finish",
+      "module": "openssl/teardown_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "SSL_CTX_add_client_custom_ext",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 8,
+      "function": "SSL_CTX_add_custom_ext",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u32",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "SSL_CTX_add_server_custom_ext",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_free",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_get_cert_store",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_load_verify_locations",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_new",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_sess_set_get_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_sess_set_new_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_sess_set_remove_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_allow_early_data_cb",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_alpn_select_cb",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_async_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_cert_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_cert_verify_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_client_cert_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_client_hello_cb",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_cookie_generate_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_cookie_verify_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_default_passwd_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_default_passwd_cb_userdata",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_set_default_verify_paths",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_generate_session_id",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_info_callback",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_keylog_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_msg_callback",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_new_pending_conn_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_next_proto_select_cb",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_next_protos_advertised_cb",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_options",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_psk_client_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_psk_find_session_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_psk_server_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_psk_use_session_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_record_padding_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_security_callback",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "SSL_CTX_set_session_ticket_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_srp_client_pwd_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_srp_username_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_srp_verify_param_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_stateless_cookie_generate_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_stateless_cookie_verify_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_set_tmp_dh_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_verify",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_use_PrivateKey",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_use_PrivateKey_file",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_use_certificate",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_use_certificate_chain_file",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_connect",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_do_handshake",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_free",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_get1_peer_certificate",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_get_certificate",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_get_client_CA_list",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_get_error",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_new",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_read",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_set_accept_state",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_set_allow_early_data_cb",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_async_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_set_cert_cb",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_generate_session_id",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_info_callback",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_msg_callback",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_psk_client_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_psk_find_session_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_psk_server_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_psk_use_session_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_record_padding_callback",
+      "module": "openssl/ssl_handshake.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_security_callback",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_set_session_secret_cb",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_set_tmp_dh_callback",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_set_verify",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_shutdown",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_state_string_long",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_write",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "TLS_server_method",
+      "module": "openssl/ssl.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_ctrl",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_free",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_get_by_alias",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_get_by_fingerprint",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_get_by_issuer_serial",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_get_by_subject",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_init",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_new_item",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_LOOKUP_meth_set_shutdown",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_STORE_CTX_get_current_cert",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_STORE_CTX_get_error",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_STORE_CTX_get_error_depth",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_CTX_set_error",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_add_cert",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_STORE_free",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_STORE_get0_objects",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_cert_crl",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_check_crl",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_check_issued",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_check_policy",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_check_revocation",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_cleanup",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_flags",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_get_crl",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_get_issuer",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_lookup_certs",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_lookup_crls",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_verify",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set_verify_cb",
+      "module": "openssl/x509_store_slots.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_free",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_get_issuer_name",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "X509_new",
+      "module": "openssl/x509_store.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "d2i_PKCS12_bio",
+      "module": "openssl/pkcs12.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

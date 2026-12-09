@@ -1,0 +1,403 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "sqlite3_prepare_v2"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_finalize"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_reset"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_clear_bindings"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_step"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_bind_int64"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_bind_text"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_bind_int"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_bind_null"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_column_int64"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_column_int"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_column_text"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_changes"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_errmsg"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_busy_timeout"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_errstr"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_last_insert_rowid"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_limit"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_free"
+      ],
+      "module": "sqlite/mem.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_mprintf"
+      ],
+      "module": "sqlite/mem.qv",
+      "package": "checkers/sqlite-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "sqlite/db.qv",
+      "sqlite/mem.qv",
+      "sqlite/stmt.qv"
+    ],
+    "name": "quirin-provider-sqlite",
+    "namespace": "sqlite",
+    "published": {},
+    "resource_view": [
+      "sqlite/db.qv",
+      "sqlite/mem.qv",
+      "sqlite/stmt.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 3,
+      "function": "sqlite3_bind_int",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "sqlite3_bind_int64",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_bind_null",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "sqlite3_bind_text",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<const, u8>",
+        "i32",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_busy_timeout",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_changes",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_clear_bindings",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_column_int",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_column_int64",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_column_text",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_errmsg",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_errstr",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_finalize",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_free",
+      "module": "sqlite/mem.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_last_insert_rowid",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i64",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "sqlite3_limit",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_mprintf",
+      "module": "sqlite/mem.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": true
+    },
+    {
+      "arity": 5,
+      "function": "sqlite3_prepare_v2",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, ptr<const, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_reset",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_step",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_vfs_find",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}
