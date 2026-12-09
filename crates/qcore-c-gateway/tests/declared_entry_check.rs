@@ -374,14 +374,60 @@ fn the_check_is_evidence_only() {
     }
     let declared = W_RELEASE;
     let header = "static inline void w(void *p) { free(p); }";
-    let contracts = contracts(declared);
-    let unrecorded = run("only-a", header, USER, &contracts, false);
-    let recorded = run("only-b", header, USER, &contracts, true);
+    let release_contracts = contracts(declared);
+    let unrecorded = run("only-a", header, USER, &release_contracts, false);
+    let recorded = run("only-b", header, USER, &release_contracts, true);
     // Every row identical: status, diagnostics, CFG and exits.
     assert_eq!(unrecorded.summary, recorded.summary);
-    // Without a recording nothing is recorded.
+    // Without a recording nothing is recorded; with one, `13m` actually ran.
     assert!(unrecorded.record.validated.is_empty());
-    // The check consults nothing on behalf of `user`, which spells no `free`.
+    assert_eq!(
+        evidence(&recorded.record, "w"),
+        BTreeSet::from(["13m".to_owned()])
+    );
+    // `user`'s CFG build legitimately reads same-unit 1-arg destination-free
+    // helper `w`'s body via `member_release::guard_unit_callees` ->
+    // `member_effect` -> `characterise` (to compute `characterised_touched`),
+    // which consults `free` inside `user`'s scope regardless of `13m`.
+    // Comparing against a recorded run where `13m` is ineligible
+    // (`W_RELEASE_USERS`, which `declared_entry_check::candidate` skips)
+    // proves the declared-entry check itself adds no consultation to `user`.
+    let unchecked = run("only-c", header, USER, &contracts(W_RELEASE_USERS), true);
+    assert!(!evidence(&unchecked.record, "w").contains("13m"));
     let user = recorded.record.functions.get("user").expect("user's log");
-    assert!(!user.found.contains("free"), "{user:?}");
+    let unchecked_user = unchecked
+        .record
+        .functions
+        .get("user")
+        .expect("unchecked user's log");
+    assert_eq!(user, unchecked_user);
+    // For a `13m`-validated wrapper called with a destination (`W_ALLOC`),
+    // `guard_unit_callees` does not inspect `w`'s body, so `user`'s log must
+    // contain neither `malloc` nor `__assert_fail` from `w`'s body check.
+    let alloc_header = "extern void __assert_fail(const char *, const char *, unsigned int, const char *) __attribute__((__noreturn__));\n\
+         static inline void *w(size_t n) { void *p = malloc(n); \
+         if (!p) __assert_fail(\"p\", \"w.h\", 1, \"w\"); return p; }";
+    let alloc_main = "void user(void) { void *p = w(4); free(p); }";
+    let alloc_contracts = contracts(W_ALLOC);
+    let alloc_run = run(
+        "only-alloc",
+        alloc_header,
+        alloc_main,
+        &alloc_contracts,
+        true,
+    );
+    assert_eq!(
+        evidence(&alloc_run.record, "w"),
+        BTreeSet::from(["13m".to_owned()])
+    );
+    let alloc_user = alloc_run
+        .record
+        .functions
+        .get("user")
+        .expect("alloc user's log");
+    assert!(!alloc_user.found.contains("malloc"), "{alloc_user:?}");
+    assert!(
+        !alloc_user.found.contains("__assert_fail"),
+        "{alloc_user:?}"
+    );
 }
