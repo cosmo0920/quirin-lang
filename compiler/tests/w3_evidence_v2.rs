@@ -125,6 +125,7 @@ fn response(request: &VerificationRequestV2) -> VerificationResponseV2 {
         plugin_id: request.plugin_id.clone(),
         verdict: ProposedVerdict::Safe,
         diagnostics: vec![],
+        taint: Default::default(),
         evidence: Some(ProposedEvidenceV2 {
             evidence_version: 2,
             unit: request.unit.clone(),

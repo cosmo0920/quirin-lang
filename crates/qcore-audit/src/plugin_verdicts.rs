@@ -368,6 +368,7 @@ mod tests {
                     code: "plugin-reason".into(),
                     detail: format!("{label} says {proposed}"),
                 }],
+                taint: qcore_schemas::taint::TaintMask::empty(),
             }),
             verdict,
         }

@@ -119,17 +119,28 @@ pub(crate) struct Call {
 /// What a call may write, over one analysis.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Frame {
-    /// The AST read: every call of the body, plus the CFG lines where each
-    /// logical callee is modeled by a call-bearing instruction.
+    /// The AST read: every call of the body, the CFG lines where each
+    /// logical callee is modeled by a call-bearing instruction, and the names
+    /// of automatic local array variables (`T a[N]`) whose storage is strictly
+    /// in this function's stack frame.
     Read {
         calls: Vec<Call>,
         modeled_lines: BTreeMap<String, BTreeSet<usize>>,
+        local_arrays: BTreeSet<String>,
     },
     /// The AST did not read: no actual is read as excluded.
     Unread,
 }
 
 impl Frame {
+    /// Whether `name` is an automatic local array variable of this function
+    /// (storage strictly in this frame, disjoint from every caller out-slot).
+    pub(crate) fn is_local_array(&self, name: &str) -> bool {
+        match self {
+            Self::Read { local_arrays, .. } => local_arrays.contains(name),
+            Self::Unread => false,
+        }
+    }
     /// Whether the call-bearing instruction at `line` may write a caller
     /// object: a call on its lines has a reaching position that is not an
     /// `Out` position of the instruction's own contract for that callee.
@@ -149,6 +160,7 @@ impl Frame {
             Self::Read {
                 calls,
                 modeled_lines,
+                ..
             } => (
                 calls
                     .iter()
@@ -465,6 +477,7 @@ pub(crate) fn frame<'a>(
         crate::typed_access_path::with_indirect_call_unit(|unit| {
             let ast = unit.function(function)?;
             let mut automatic = BTreeMap::new();
+            let mut local_arrays = BTreeSet::new();
             walk(ast, &mut |node| {
                 if matches!(node["kind"].as_str(), Some("VarDecl" | "ParmVarDecl"))
                     && let Some(id) = node["id"].as_str()
@@ -472,6 +485,14 @@ pub(crate) fn frame<'a>(
                     let local = node["kind"].as_str() == Some("ParmVarDecl")
                         || !matches!(node["storageClass"].as_str(), Some("static" | "extern"));
                     automatic.insert(id.to_owned(), local && pointer_free(node));
+                    if node["kind"].as_str() == Some("VarDecl")
+                        && local
+                        && let Some(name) = node["name"].as_str()
+                        && crate::typed_access_path::qual(node)
+                            .is_some_and(|ty| ty.contains('[') && ty.contains(']'))
+                    {
+                        local_arrays.insert(name.to_owned());
+                    }
                 }
             });
             let clean = fresh_object::clean_locals(ast, &automatic, &constructors);
@@ -521,12 +542,16 @@ pub(crate) fn frame<'a>(
                 }));
             });
             // A call whose lines the AST does not give is no exclusion.
-            calls.into_iter().collect::<Option<Vec<_>>>()
+            calls
+                .into_iter()
+                .collect::<Option<Vec<_>>>()
+                .map(|calls| (calls, local_arrays))
         })
         .flatten()
-        .map_or(Frame::Unread, |calls| Frame::Read {
+        .map_or(Frame::Unread, |(calls, local_arrays)| Frame::Read {
             calls,
             modeled_lines,
+            local_arrays,
         }),
     )
 }

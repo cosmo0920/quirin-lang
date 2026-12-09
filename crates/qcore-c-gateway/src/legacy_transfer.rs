@@ -2097,10 +2097,14 @@ fn split_sanctioned_cleanup_tail(cfg: &mut LegacyCfg, has_sanctioned: bool) {
         {
             continue;
         }
-        // Single-entry tail: no edge from outside `tail` enters any node != `c`.
-        let single_entry = tail
-            .iter()
-            .all(|&id| id == c || predecessors[id].iter().all(|pred| tail.contains(pred)));
+        // Single-entry tail: no edge from outside `tail` enters any non-exit
+        // node != `c` (a shared synthetic exit node may also be reached by
+        // earlier `return` statements; cloning it leaves those edges intact).
+        let single_entry = tail.iter().all(|&id| {
+            id == c
+                || cfg.nodes[id].is_exit
+                || predecessors[id].iter().all(|pred| tail.contains(pred))
+        });
         if !single_entry {
             continue;
         }
@@ -4513,19 +4517,26 @@ pub(super) fn transfer_base(
             // dereferenced bases are all fresh heap allocations created in this
             // function (e.g. `(*output)[n] = '\0'` after `*output = malloc(n + 1)`),
             // writes only into storage disjoint from every caller out-slot.
-            let disjoint_scalar_store = destination.is_none()
-                && chains.is_empty()
-                && bases.iter().all(|base| {
-                    state.pointers.get(base).is_some_and(|pointer| {
-                        !pointer.unknown
-                            && pointer.derivation.is_identity()
-                            && pointer.targets.len() == 1
-                            && pointer.targets.iter().all(|site| {
-                                !context.caller_sites.contains(site)
-                                    && kind_of(&context.site_kinds, *site).is_heap()
-                            })
-                    })
-                });
+            let disjoint_scalar_store = chains.is_empty()
+                && ((bases.is_empty()
+                    && destination.as_deref().is_none_or(|d| !d.starts_with('*')))
+                    || (destination.is_none()
+                        && !bases.is_empty()
+                        && bases.iter().all(|base| {
+                            context
+                                .out_slot_call_write
+                                .as_ref()
+                                .is_some_and(|f| f.is_local_array(base))
+                                || state.pointers.get(base).is_some_and(|pointer| {
+                                    !pointer.unknown
+                                        && pointer.derivation.is_identity()
+                                        && pointer.targets.len() == 1
+                                        && pointer.targets.iter().all(|site| {
+                                            !context.caller_sites.contains(site)
+                                                && kind_of(&context.site_kinds, *site).is_heap()
+                                        })
+                                })
+                        })));
             let premised = context
                 .effective_type
                 .as_ref()

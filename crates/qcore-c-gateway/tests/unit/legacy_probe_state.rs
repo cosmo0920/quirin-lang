@@ -155,6 +155,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         contracts,
         next_site: 3,
         fixed_formals: Default::default(),
+        own_out_formals: BTreeSet::new(),
         formal_parameters: BTreeSet::new(),
         protected_formals: BTreeSet::new(),
         typed_model: Default::default(),

@@ -883,4 +883,60 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(h);\n
         let r_bad = &unconfined_summary.functions["r"];
         assert_eq!(format!("{:?}", r_bad.status), "Unknown");
     }
+
+    #[test]
+    fn wasm_v2_cleanup_loop_shape_certifies() {
+        let extra = "\
+extern fn x_confined(h: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(h);\n\
+           ensures normal resource_confined_writes(h); ensures normal resource_return_none(); };\n\
+extern fn x_confined_u32(h: ptr<mut, u8>, v: u32) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(h);\n\
+           ensures normal resource_confined_writes(h); ensures normal resource_borrowed(v);\n\
+           ensures normal resource_return_none(); };";
+
+        let summary = analyze_with(
+            extra,
+            "void x_confined(void *h);\n\
+             void x_confined_u32(void *h, unsigned int v);\n\
+             int r(void *h, const char *src, __SIZE_TYPE__ len, char **output, __SIZE_TYPE__ *output_len) {\n\
+                 unsigned int buffers[2] = {0};\n\
+                 int index;\n\
+                 int ret = -1;\n\
+                 *output = (void *)0;\n\
+                 *output_len = 0;\n\
+                 if (len == 0) {\n\
+                     return -1;\n\
+                 }\n\
+                 buffers[0] = 1;\n\
+                 buffers[1] = 2;\n\
+                 if (!buffers[0] || !buffers[1]) {\n\
+                     goto cleanup;\n\
+                 }\n\
+                 *output = x_alloc(len + 1);\n\
+                 if (*output == (void *)0) {\n\
+                     goto cleanup;\n\
+                 }\n\
+                 x_memcpy(*output, src, len);\n\
+                 (*output)[len] = '\\0';\n\
+                 *output_len = len;\n\
+                 ret = 0;\n\
+             cleanup:\n\
+                 x_confined(h);\n\
+                 for (index = 0; index < 2; index++) {\n\
+                     if (buffers[index] != 0) {\n\
+                         x_confined_u32(h, buffers[index]);\n\
+                     }\n\
+                 }\n\
+                 return ret;\n\
+             }",
+        );
+        let r = &summary.functions["r"];
+        assert_eq!(
+            format!("{:?}", r.status),
+            "Safe",
+            "expected Safe, got diags: {:?}",
+            r.diagnostics
+        );
+    }
 }
