@@ -78,7 +78,8 @@ fn slot_clauses_load_withheld_and_the_borrowed_result_loads_plainly() {
             slot: 1,
             base: 0,
             nullable: true,
-            const_dropped: true
+            const_dropped: true,
+            nonnull_on_return: None,
         }]
     );
     let child = contracts.contract("child").expect("in the function map");

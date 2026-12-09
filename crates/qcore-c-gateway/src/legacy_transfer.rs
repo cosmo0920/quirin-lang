@@ -387,6 +387,12 @@ pub(super) struct AbstractState {
     /// cell-creating call's result, with the identities it witnesses and the
     /// creation's class. Joined by intersection.
     pub(super) cell_witnesses: BTreeMap<String, super::descriptor_cells_route::CellWitness>,
+    /// Return-code-conditioned derived-out nullness witnesses
+    /// (`resource_out_derived_nonnull_on_return`): maps the call's return
+    /// destination variable to `(slot_name, nonnull_guard)`. Joined by
+    /// intersection.
+    pub(super) derived_out_witnesses:
+        BTreeMap<String, (String, qcore_schemas::relational_post::ReturnRelation)>,
     /// Card **MK-EVENT-CELL-CROSS-FUNCTION** (rule 38c): the facts of the
     /// records with a declared cell protocol this path read. Empty in every
     /// environment that declares no protocol, which keeps the join as it was.
@@ -574,6 +580,8 @@ impl AbstractState {
             &mut self.cell_witnesses,
             &incoming.cell_witnesses,
         );
+        self.derived_out_witnesses
+            .retain(|k, v| incoming.derived_out_witnesses.get(k) == Some(v));
         self.widened |= incoming.widened;
         self.unmodeled |= incoming.unmodeled;
         self.join_collections(&before, incoming);
@@ -6522,6 +6530,22 @@ pub(super) fn refine_edge<'a>(
             if let Some(storage) = in_place_custody::witnessed_storage(state, source) {
                 return Some((source, refine_pointer_null(state, &storage, !assume_null)));
             }
+            if let Some((slot_name, guard)) = state.derived_out_witnesses.get(source).cloned() {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let edge_rel = ReturnRelation::new(
+                    if assume_null {
+                        RelationOp::Eq
+                    } else {
+                        RelationOp::Ne
+                    },
+                    0,
+                );
+                if !edge_rel.meets(guard.negated())
+                    && let Some(pointer) = state.pointers.get_mut(&slot_name)
+                {
+                    pointer.may_be_null = false;
+                }
+            }
             if carries_integer_identity(state, source, kinds) {
                 return None;
             }
@@ -6535,6 +6559,26 @@ pub(super) fn refine_edge<'a>(
             comparison,
             literal,
         } => {
+            if let Some((slot_name, guard)) = state.derived_out_witnesses.get(source).cloned() {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                if let Ok(constant) = i64::try_from(*literal) {
+                    let op = match comparison {
+                        super::ResultComparison::Eq => RelationOp::Eq,
+                        super::ResultComparison::Ne => RelationOp::Ne,
+                        super::ResultComparison::Lt => RelationOp::Lt,
+                        super::ResultComparison::Le => RelationOp::Le,
+                        super::ResultComparison::Gt => RelationOp::Gt,
+                        super::ResultComparison::Ge => RelationOp::Ge,
+                    };
+                    let rel = ReturnRelation::new(op, constant);
+                    let edge_rel = if edge == 0 { rel } else { rel.negated() };
+                    if !edge_rel.meets(guard.negated())
+                        && let Some(pointer) = state.pointers.get_mut(&slot_name)
+                    {
+                        pointer.may_be_null = false;
+                    }
+                }
+            }
             super::descriptor_cells_route::refine(
                 source,
                 super::descriptor_cells_route::EdgeFact::Compared(

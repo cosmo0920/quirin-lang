@@ -82,6 +82,8 @@ pub enum SlotOperand {
         base: BaseActual,
         nullable: bool,
         const_dropped: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nonnull_on_return: Option<qcore_schemas::relational_post::ReturnRelation>,
     },
 }
 
@@ -376,6 +378,7 @@ impl Parser<'_> {
                 base,
                 nullable: out.nullable,
                 const_dropped: out.const_dropped,
+                nonnull_on_return: out.nonnull_on_return,
             });
         }
         Ok(operands)
@@ -431,10 +434,12 @@ fn refuse(
 }
 
 /// Hook 2 (rules 12x, 12z): each slot operand decided against `state`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn apply(
     function: &str,
     line: usize,
     called: &str,
+    destination: Option<&str>,
     operands: &[SlotOperand],
     state: &mut AbstractState,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
@@ -588,6 +593,7 @@ pub(super) fn apply(
                 base,
                 nullable,
                 const_dropped,
+                nonnull_on_return,
             } => {
                 let before = match actual {
                     SlotActual::CallerSlot(_) => OutSlotBefore::CallerSlot,
@@ -624,6 +630,11 @@ pub(super) fn apply(
                         state.invalidated.remove(name);
                         state.borrows.remove(name);
                         state.pointers.insert(name.clone(), derived);
+                        if let (Some(guard), Some(dest)) = (nonnull_on_return, destination) {
+                            state
+                                .derived_out_witnesses
+                                .insert(dest.to_owned(), (name.clone(), *guard));
+                        }
                     }
                     OutSlotOutcome::Refuse => {
                         let pointer = match actual {
@@ -905,6 +916,31 @@ pub(super) fn before(
 /// copies and new borrowed results.
 pub(super) fn after(node: &LegacyCfgNode, state: &mut AbstractState) {
     let rebound = super::rebound_names(&node.instruction);
+    if !state.derived_out_witnesses.is_empty() && !rebound.is_empty() {
+        let freshly_witnessed = match &node.instruction {
+            LegacyInstruction::ContractCall {
+                destination: Some(dest),
+                retention: Some(retained),
+                ..
+            } if retained.slots.iter().any(|slot| {
+                matches!(
+                    slot,
+                    SlotOperand::Out {
+                        nonnull_on_return: Some(_),
+                        ..
+                    }
+                )
+            }) =>
+            {
+                Some(dest.as_str())
+            }
+            _ => None,
+        };
+        state.derived_out_witnesses.retain(|witness, (slot, _)| {
+            freshly_witnessed == Some(witness.as_str())
+                || (!rebound.contains(&witness.as_str()) && !rebound.contains(&slot.as_str()))
+        });
+    }
     let borrowed_call = match &node.instruction {
         LegacyInstruction::ContractCall {
             destination: Some(destination),

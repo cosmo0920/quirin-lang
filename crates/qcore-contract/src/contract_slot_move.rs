@@ -40,7 +40,9 @@
 
 use std::collections::BTreeMap;
 
+use qcore_frontend::lexer::{Symbol, TokenKind};
 use qcore_schemas::contract::{ResourceFunctionContract, ResourceKind, ResourceParameterMode};
+use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
 use qcore_schemas::slot_move::{DerivedOut, SlotMove};
 
 /// `resource_slot_moved(s, n)`.
@@ -48,6 +50,9 @@ pub(super) const SLOT_MOVED: &str = "resource_slot_moved";
 
 /// `resource_out_derived(s, p, n)`.
 pub(super) const OUT_DERIVED: &str = "resource_out_derived";
+
+/// `resource_out_derived_nonnull_on_return(s, p, n, op, constant)`.
+pub(super) const OUT_DERIVED_NONNULL_ON_RETURN: &str = "resource_out_derived_nonnull_on_return";
 
 /// `resource_return_borrowed_from(p, n)`.
 pub(super) const RETURN_BORROWED_FROM: &str = "resource_return_borrowed_from";
@@ -90,7 +95,59 @@ pub(super) enum WrittenSlot {
         slot: String,
         base: String,
         null: String,
+        nonnull_on_return: Option<(String, String)>,
     },
+}
+
+/// Parse `resource_out_derived_nonnull_on_return(s, p, n, op, constant)`
+/// before the identifier-only predicate reader because `constant` is a signed
+/// integer literal.
+pub(super) fn parse_raw(expression: &str) -> Result<Option<WrittenSlot>, String> {
+    let tokens = super::token_kinds(expression)?;
+    if !matches!(tokens.first(), Some(TokenKind::Word(word)) if word == OUT_DERIVED_NONNULL_ON_RETURN)
+    {
+        return Ok(None);
+    }
+    let malformed = || {
+        format!(
+            "malformed `{OUT_DERIVED_NONNULL_ON_RETURN}` clause `{expression}`: write \
+             `{OUT_DERIVED_NONNULL_ON_RETURN}(SLOT, BASE, nullable|non_null, eq|ne|lt|le|gt|ge, INT)`"
+        )
+    };
+    let [
+        TokenKind::Word(_),
+        TokenKind::Symbol(Symbol::LeftParen),
+        TokenKind::Word(slot),
+        TokenKind::Symbol(Symbol::Comma),
+        TokenKind::Word(base),
+        TokenKind::Symbol(Symbol::Comma),
+        TokenKind::Word(null),
+        TokenKind::Symbol(Symbol::Comma),
+        TokenKind::Word(op),
+        TokenKind::Symbol(Symbol::Comma),
+        rest @ ..,
+    ] = tokens.as_slice()
+    else {
+        return Err(malformed());
+    };
+    let constant = match rest {
+        [
+            TokenKind::Symbol(Symbol::Minus),
+            TokenKind::Integer(digits),
+            TokenKind::Symbol(Symbol::RightParen),
+        ] => format!("-{digits}"),
+        [
+            TokenKind::Integer(digits),
+            TokenKind::Symbol(Symbol::RightParen),
+        ] => digits.clone(),
+        _ => return Err(malformed()),
+    };
+    Ok(Some(WrittenSlot::OutDerived {
+        slot: slot.clone(),
+        base: base.clone(),
+        null: null.clone(),
+        nonnull_on_return: Some((op.clone(), constant)),
+    }))
 }
 
 /// Read one slot clause from its predicate words, `None` for any other
@@ -105,9 +162,45 @@ pub(super) fn clause(words: &[&str]) -> Option<WrittenSlot> {
             slot: (*slot).to_owned(),
             base: (*base).to_owned(),
             null: (*null).to_owned(),
+            nonnull_on_return: None,
+        }),
+        [
+            OUT_DERIVED_NONNULL_ON_RETURN,
+            slot,
+            base,
+            null,
+            op,
+            constant,
+        ] => Some(WrittenSlot::OutDerived {
+            slot: (*slot).to_owned(),
+            base: (*base).to_owned(),
+            null: (*null).to_owned(),
+            nonnull_on_return: Some(((*op).to_owned(), (*constant).to_owned())),
         }),
         _ => None,
     }
+}
+
+fn parse_return_relation(op: &str, constant: &str) -> Result<ReturnRelation, String> {
+    let op = match op {
+        "eq" => RelationOp::Eq,
+        "ne" => RelationOp::Ne,
+        "lt" => RelationOp::Lt,
+        "le" => RelationOp::Le,
+        "gt" => RelationOp::Gt,
+        "ge" => RelationOp::Ge,
+        other => {
+            return Err(format!(
+                "`{OUT_DERIVED_NONNULL_ON_RETURN}` comparison must be eq/ne/lt/le/gt/ge, not `{other}`"
+            ));
+        }
+    };
+    let value: i64 = constant.parse().map_err(|_| {
+        format!(
+            "`{OUT_DERIVED_NONNULL_ON_RETURN}` constant must be a signed integer, not `{constant}`"
+        )
+    })?;
+    Ok(ReturnRelation::new(op, value))
 }
 
 fn nullability(word: &str) -> Result<bool, String> {
@@ -185,7 +278,11 @@ pub(super) fn declaration(
                     result,
                 });
             }
-            WrittenSlot::OutDerived { base, .. } => {
+            WrittenSlot::OutDerived {
+                base,
+                nonnull_on_return,
+                ..
+            } => {
                 if !OUT_SLOTS.contains(&parameter_types[slot].as_str()) {
                     return Err(format!(
                         "a derived out slot names a pointer-to-pointer parameter, not `{slot_name}`"
@@ -202,12 +299,24 @@ pub(super) fn declaration(
                     ));
                 }
                 borrowed(base_at, base, "derived out slot's base")?;
+                let nonnull_on_return = match nonnull_on_return {
+                    Some((op, constant)) => {
+                        if return_type == "unit" || return_type.starts_with("ptr<") {
+                            return Err(format!(
+                                "`{OUT_DERIVED_NONNULL_ON_RETURN}` requires an integer return type, not `{return_type}`"
+                            ));
+                        }
+                        Some(parse_return_relation(op, constant)?)
+                    }
+                    None => None,
+                };
                 outs.push(DerivedOut {
                     slot,
                     base: base_at,
                     nullable,
                     const_dropped: parameter_types[base_at] == "ptr<const, u8>"
                         && parameter_types[slot] == "ptr<mut, ptr<mut, u8>>",
+                    nonnull_on_return,
                 });
             }
         }

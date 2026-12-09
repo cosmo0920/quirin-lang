@@ -831,8 +831,8 @@
     {
       "function": "wasm_runtime_module_malloc",
       "module": "wamr/memory.qv",
-      "contract_sha256": "35357216698a8c3dd83c0d2afa8040bfdc48f4edec970ef19dc013cceb3b33a1",
-      "pinned_at": "2026-12-08T10:24:24Z",
+      "contract_sha256": "1da0e98a4447b69d305a11862f3706eef5218100eb1e2b5071c355b31aa8db6f",
+      "pinned_at": "2026-12-09T08:19:13Z",
       "identities": [
         {
           "reviewed_at": [

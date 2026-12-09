@@ -2560,6 +2560,10 @@ fn load_function_in(
             counted_users::record(&mut collected, clause, &index)?;
             continue;
         }
+        if let Some(written) = slot_move::parse_raw(expression)? {
+            slot_clauses.push(written);
+            continue;
+        }
         let words = predicate_call(expression)?;
         let words = words.iter().map(String::as_str).collect::<Vec<_>>();
         if let Some(clause) = counted_users::parse(Some(&words), expression)? {

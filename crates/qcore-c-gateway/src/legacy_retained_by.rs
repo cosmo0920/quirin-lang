@@ -1606,6 +1606,7 @@ pub(super) fn apply(
             function,
             line,
             retained_callee(called).unwrap_or(called),
+            destination,
             &operands.slots,
             state,
             diagnostics,

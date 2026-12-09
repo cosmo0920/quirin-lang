@@ -70,4 +70,10 @@ pub struct DerivedOut {
     /// mutable (`strtol`: `const char *` in, `char **` out), as §C04.3.1's
     /// `const_dropped`.
     pub const_dropped: bool,
+    /// Optional return-code guard (`resource_out_derived_nonnull_on_return`):
+    /// when the callee returns an integer satisfying this relation (e.g.
+    /// `ne 0`), `*s` is guaranteed non-null. Omitted when `None` so existing
+    /// contracts serialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nonnull_on_return: Option<crate::relational_post::ReturnRelation>,
 }

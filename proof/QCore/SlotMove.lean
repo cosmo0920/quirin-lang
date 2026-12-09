@@ -270,4 +270,20 @@ theorem slot_trace_vectors_hold :
       (run State.empty es).refused == refused && (run State.empty es).live.length == live) = true := by
   decide
 
+/-- Return-code-conditioned derived-out nullness refinement
+(`resource_out_derived_nonnull_on_return`): `edgeImpliesGuard` is
+`!edgeRel.meets(guard.negated())`. Only when the branch edge implies the
+contract's non-null return guard does `mayBeNull` clear to `false`; on every
+other edge (or without a branch), `mayBeNull` stays `true` (fail-closed). -/
+def refineDerivedOutNull (mayBeNull : Bool) (edgeImpliesGuard : Bool) : Bool :=
+  if edgeImpliesGuard then false else mayBeNull
+
+theorem unrefined_edge_keeps_nullable (b : Bool) :
+    refineDerivedOutNull b false = b := by
+  simp [refineDerivedOutNull]
+
+theorem implied_guard_proves_nonnull (b : Bool) :
+    refineDerivedOutNull b true = false := by
+  simp [refineDerivedOutNull]
+
 end QCore.SlotMove
