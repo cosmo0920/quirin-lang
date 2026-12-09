@@ -25,8 +25,10 @@
 //!    as a `#cell` formula in the verification diagnostic.
 
 use qcore_schemas::plugin::{
-    PluginDiagnostic, PluginManifest, ProposedVerdict, VerificationRequestV2,
-    VerificationResponseV2,
+    PluginManifest, ProposedVerdict, VerificationRequestV2, VerificationResponseV2,
+};
+use quirin_provider_plugin::extension::{
+    ContractExtensionPlugin, ExtensionCheckOutcome, ExtensionElementSpec,
 };
 
 /// The crate name a request's translation unit carries.
@@ -643,61 +645,82 @@ pub fn check_function(
     ))
 }
 
-/// Answer one evidence-v2 verification request.
+/// Plugin-side extensible contract implementation for yyjson 0.13.0.
+pub struct YyjsonExtensionPlugin;
+
+impl ContractExtensionPlugin for YyjsonExtensionPlugin {
+    fn crate_name(&self) -> &'static str {
+        CRATE
+    }
+
+    fn extension_namespace(&self) -> &'static str {
+        crate::NAMESPACE
+    }
+
+    fn elements(&self) -> &'static [ExtensionElementSpec] {
+        &[ExtensionElementSpec {
+            name: "yyjson.simd_cell_guardrail",
+            description: "16-/32-byte SIMD cell alignment and YYJSON_PADDING_SIZE (4-byte) bounds guardrail",
+            lean_theorem_family: None,
+        }]
+    }
+
+    fn check(
+        &self,
+        request: &VerificationRequestV2,
+        _manifest: &PluginManifest,
+    ) -> Option<ExtensionCheckOutcome> {
+        let functions = quirin_provider_plugin::checker::requested_functions(request);
+        if functions.is_empty() {
+            return None;
+        }
+        let module = crate::MODULES.iter().find(|(path, text)| {
+            request.unit.translation_unit == format!("{CRATE}:{path}")
+                && quirin_provider_plugin::sha256_hex(text.as_bytes()) == request.unit.source_digest
+        });
+        let mut notes = Vec::new();
+        let mut discharged = std::collections::BTreeSet::new();
+        let mut verdict = ProposedVerdict::Safe;
+        match module {
+            None => {
+                verdict = ProposedVerdict::Unknown;
+                notes.push(format!(
+                    "{}: #sha256(#unit) == {} && #sha256(#unit) in #built_modules -> #false",
+                    request.unit.translation_unit, request.unit.source_digest
+                ));
+            }
+            Some((path, text)) => {
+                for function in functions {
+                    match check_function(path, text, function) {
+                        Ok(note) => {
+                            notes.push(note);
+                            discharged.insert(function.to_owned());
+                        }
+                        Err(failure) => {
+                            verdict = ProposedVerdict::Unknown;
+                            notes.push(failure);
+                        }
+                    }
+                }
+            }
+        }
+        Some(ExtensionCheckOutcome {
+            verdict,
+            summary: "#checked(#signature, #requires, #ensures, #simd_cell_guardrail) && #user_contract_witness"
+                .into(),
+            notes,
+            discharged,
+        })
+    }
+}
+
+/// Answer one evidence-v2 verification request via [`YyjsonExtensionPlugin`].
 #[must_use]
 pub fn answer(
     request: &VerificationRequestV2,
     manifest: &PluginManifest,
 ) -> Option<VerificationResponseV2> {
-    let functions = quirin_provider_plugin::checker::requested_functions(request);
-    if functions.is_empty() {
-        return None;
-    }
-    let module = crate::MODULES.iter().find(|(path, text)| {
-        request.unit.translation_unit == format!("{CRATE}:{path}")
-            && quirin_provider_plugin::sha256_hex(text.as_bytes()) == request.unit.source_digest
-    });
-    let mut notes = Vec::new();
-    let mut discharged = std::collections::BTreeSet::new();
-    let mut verdict = ProposedVerdict::Safe;
-    match module {
-        None => {
-            verdict = ProposedVerdict::Unknown;
-            notes.push(format!(
-                "{}: #sha256(#unit) == {} && #sha256(#unit) in #built_modules -> #false",
-                request.unit.translation_unit, request.unit.source_digest
-            ));
-        }
-        Some((path, text)) => {
-            for function in functions {
-                match check_function(path, text, function) {
-                    Ok(note) => {
-                        notes.push(note);
-                        discharged.insert(function.to_owned());
-                    }
-                    Err(failure) => {
-                        verdict = ProposedVerdict::Unknown;
-                        notes.push(failure);
-                    }
-                }
-            }
-        }
-    }
-    let mut response = quirin_provider_plugin::checker::respond_with_user_contract_witness(
-        request,
-        manifest,
-        verdict,
-        "#checked(#signature, #requires, #ensures, #simd_cell_guardrail) && #user_contract_witness",
-        &discharged,
-    );
-    response
-        .diagnostics
-        .extend(notes.into_iter().map(|message| PluginDiagnostic {
-            code: format!("{}.binding", manifest.plugin_id),
-            message,
-            fact_id: None,
-        }));
-    Some(response)
+    quirin_provider_plugin::extension::answer(&YyjsonExtensionPlugin, request, manifest)
 }
 
 #[cfg(test)]

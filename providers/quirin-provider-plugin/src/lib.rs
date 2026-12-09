@@ -44,6 +44,7 @@
 //! change that: the SDK builds requests' answers, the core decides.
 
 pub mod checker;
+pub mod extension;
 pub mod load_path;
 pub mod package;
 pub mod template;

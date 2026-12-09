@@ -305,3 +305,100 @@ fn refuses_stale_arity_and_includes_on_shipped_manifest() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn composable_root_works_without_central_manifest_and_enforces_extension_taint() {
+    let root = temp_dir("composable-root-taint");
+    let prov_dir = root.join("standalone_prov");
+    let contracts = prov_dir.join("contracts/simd");
+    fs::create_dir_all(&contracts).unwrap();
+    fs::write(
+        contracts.join("ops.qv"),
+        r#"module contract;
+extern fn simd_op(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+"#,
+    )
+    .unwrap();
+    let settings = prov_dir.join("quirin-provider-settings.json");
+    fs::write(
+        &settings,
+        r#"{
+  "schema_version": 1,
+  "provider_class": "repository_provider",
+  "crate": {
+    "name": "quirin-provider-simd",
+    "namespace": "simd",
+    "version": "0.1.0",
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": ["simd/ops.qv"],
+    "published": {},
+    "resource_view": ["simd/ops.qv"]
+  },
+  "functions": [
+    {
+      "function": "simd_op",
+      "module": "simd/ops.qv",
+      "arity": 1,
+      "variadic": false,
+      "parameters": ["ptr<mut, u8>"],
+      "result": "i32"
+    }
+  ],
+  "extension_elements": [
+    {
+      "name": "simd.cell_alignment_16",
+      "description": "16-byte SIMD alignment cell guardrail without Lean 4 proof",
+      "lean_theorem_family": null,
+      "taint": ["plugin_extension_no_lean_proof"]
+    }
+  ],
+  "checkers": [],
+  "overrides": []
+}
+"#,
+    )
+    .unwrap();
+
+    // Standalone composable root: NO `extends` and NO central contract-load-path.json!
+    let standalone = root.join("standalone-composable.json");
+    fs::write(
+        &standalone,
+        format!(
+            r#"{{
+  "schema_version": 1,
+  "composable_root": true,
+  "includes": ["{}"]
+}}
+"#,
+            settings.display()
+        ),
+    )
+    .unwrap();
+    let loaded = load_contract_load_path_manifest(&standalone).expect("composable root loads");
+    assert!(loaded.extension.is_none());
+    assert!(
+        loaded
+            .taint
+            .contains(qcore_schemas::taint::TaintFlag::PluginExtensionNoLeanProof)
+    );
+    assert_eq!(loaded.taint.to_string(), "TAINT[P]");
+    assert_eq!(loaded.extension_elements["quirin-provider-simd"].len(), 1);
+
+    // Stripping taint from an unproved extension element must refuse fail-closed.
+    let untainted_settings = fs::read_to_string(&settings)
+        .unwrap()
+        .replace("[\"plugin_extension_no_lean_proof\"]", "[]");
+    fs::write(&settings, untainted_settings).unwrap();
+    let err = load_contract_load_path_manifest(&standalone).unwrap_err();
+    assert!(
+        err.to_string().contains("lacks a Lean 4 theorem family"),
+        "expected missing-taint refusal, got: {err}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}

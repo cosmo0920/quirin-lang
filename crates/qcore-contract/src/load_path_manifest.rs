@@ -159,6 +159,20 @@ struct ProviderOverrideRecord {
     reason: String,
 }
 
+/// One plugin-defined contract extension element declared in
+/// `quirin-provider-settings.json`. Elements without a `lean_theorem_family`
+/// must carry `TaintFlag::PluginExtensionNoLeanProof` (fail-closed).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionElementRecord {
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub lean_theorem_family: Option<String>,
+    #[serde(default)]
+    pub taint: qcore_schemas::taint::TaintMask,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProviderSettingsDocument {
@@ -167,6 +181,8 @@ struct ProviderSettingsDocument {
     #[serde(rename = "crate")]
     krate: CrateRecord,
     functions: Vec<ProviderFunctionSignature>,
+    #[serde(default)]
+    extension_elements: Vec<ExtensionElementRecord>,
     #[serde(default)]
     checkers: Vec<ProviderCheckerRecord>,
     #[serde(default)]
@@ -177,6 +193,8 @@ struct ProviderSettingsDocument {
 #[serde(deny_unknown_fields)]
 struct Manifest {
     schema_version: u32,
+    #[serde(default)]
+    composable_root: bool,
     #[serde(default)]
     crates: Vec<CrateRecord>,
     #[serde(default)]
@@ -307,6 +325,12 @@ pub struct LoadPathManifest {
     /// Per-provider declared function arity/ABI tables concatenated from any
     /// composed `includes` (`quirin-provider-settings.json`), keyed by crate name.
     pub provider_functions: BTreeMap<String, Vec<ProviderFunctionSignature>>,
+    /// Per-provider plugin-defined extension elements concatenated from composed
+    /// `includes`, keyed by crate name.
+    pub extension_elements: BTreeMap<String, Vec<ExtensionElementRecord>>,
+    /// Monotonic union of taint flags across all composed providers' extension
+    /// elements (`QCore.Taint.join`).
+    pub taint: qcore_schemas::taint::TaintMask,
 }
 
 impl LoadPathManifest {
@@ -440,6 +464,13 @@ fn read_manifest(
                 "an extended load-path manifest must not itself extend another".into(),
             ));
         }
+        Some(_) if manifest.composable_root => {
+            return Err(refuse(
+                &origin,
+                "`composable_root: true` is standalone and cannot be combined with `extends`"
+                    .into(),
+            ));
+        }
         Some(spelling) => {
             let base_path = base.join(spelling);
             let bytes = fs::read(&base_path)
@@ -450,14 +481,15 @@ fn read_manifest(
                 sha256_hex(&bytes),
             ))
         }
-        None if manifest.overrides.is_some()
-            || manifest.checkers.is_some()
-            || manifest.includes.is_some() =>
+        None if !manifest.composable_root
+            && (manifest.overrides.is_some()
+                || manifest.checkers.is_some()
+                || manifest.includes.is_some()) =>
         {
             return Err(refuse(
                 &origin,
                 "`includes`, `overrides`, and `checkers` belong to a load-path manifest that \
-                 extends another"
+                 extends another (or sets `composable_root: true`)"
                     .into(),
             ));
         }
@@ -481,6 +513,8 @@ fn read_manifest(
         .collect();
     let mut declared_provider_functions: BTreeMap<String, Vec<ProviderFunctionSignature>> =
         BTreeMap::new();
+    let mut extension_elements: BTreeMap<String, Vec<ExtensionElementRecord>> = BTreeMap::new();
+    let mut composed_taint = qcore_schemas::taint::TaintMask::empty();
     let mut seen_includes = BTreeSet::new();
     for include_spelling in manifest.includes.unwrap_or_default() {
         let include_path = if Path::new(&include_spelling).is_absolute() {
@@ -527,6 +561,50 @@ fn read_manifest(
             ));
         }
         let crate_name = settings.krate.name.clone();
+        if !settings.extension_elements.is_empty() {
+            let expected_prefix = format!("{}.", settings.krate.namespace);
+            if settings
+                .extension_elements
+                .windows(2)
+                .any(|pair| pair[0].name >= pair[1].name)
+            {
+                return Err(refuse(
+                    &crate_name,
+                    "provider settings `extension_elements` are not sorted and unique".into(),
+                ));
+            }
+            for elem in &settings.extension_elements {
+                if !elem.name.starts_with(&expected_prefix)
+                    || elem.name.len() == expected_prefix.len()
+                {
+                    return Err(refuse(
+                        &crate_name,
+                        format!(
+                            "extension element `{}` must be prefixed with `{expected_prefix}`",
+                            elem.name
+                        ),
+                    ));
+                }
+                let required_taint = qcore_schemas::taint::TaintMask::for_plugin_extension(
+                    elem.lean_theorem_family.as_deref(),
+                );
+                for flag in required_taint.iter() {
+                    if !elem.taint.contains(flag) {
+                        return Err(refuse(
+                            &crate_name,
+                            format!(
+                                "extension element `{}` lacks a Lean 4 theorem family and must \
+                                 carry taint flag `{}`",
+                                elem.name,
+                                flag.name()
+                            ),
+                        ));
+                    }
+                }
+                composed_taint = composed_taint.join(&elem.taint);
+            }
+            extension_elements.insert(crate_name.clone(), settings.extension_elements);
+        }
         if declared_provider_functions
             .insert(crate_name.clone(), settings.functions)
             .is_some()
@@ -877,7 +955,9 @@ fn read_manifest(
             outer_views,
             extension: None,
             contract_dependencies,
-            provider_functions: BTreeMap::new(),
+            provider_functions: declared_provider_functions,
+            extension_elements,
+            taint: composed_taint,
         });
     };
     let user_crates: BTreeSet<String> = contract_roots.keys().cloned().collect();
@@ -968,6 +1048,9 @@ fn read_manifest(
     all_outer_views.extend(outer_views);
     let mut all_dependencies = shipped.contract_dependencies;
     all_dependencies.extend(contract_dependencies);
+    let mut all_extensions = shipped.extension_elements;
+    all_extensions.extend(extension_elements);
+    let total_taint = shipped.taint.join(&composed_taint);
     refuse_dependency_cycles(&origin, &all_dependencies)?;
     Ok(LoadPathManifest {
         load_path: ContractLoadPath::new(all)?,
@@ -977,6 +1060,8 @@ fn read_manifest(
         outer_views: all_outer_views,
         contract_dependencies: all_dependencies,
         provider_functions: declared_provider_functions,
+        extension_elements: all_extensions,
+        taint: total_taint,
         extension: Some(LoadPathExtension {
             base: base_path,
             base_sha256,

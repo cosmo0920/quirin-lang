@@ -58,6 +58,8 @@ pub mod reason;
 pub mod reference_count;
 // Card CG23-RELATIONAL-POSTCONDITIONS: return-code dispositions.
 pub mod relational_post;
+// Linux-kernel-style monotonic taint flags for plugin extensions without Lean 4 proofs.
+pub mod taint;
 // Card CELL-GUARD-RESULT-RANGE-CHECKED (C09.4, gateway rule 38e).
 pub mod result_range;
 pub mod retained_by;

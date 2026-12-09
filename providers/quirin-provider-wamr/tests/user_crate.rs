@@ -105,6 +105,20 @@ fn wamr_checker_answers_safe_for_valid_and_unknown_on_tamper() {
             .iter()
             .any(|d| d.message.contains("#linear_mem_alloc"))
     );
+    assert!(
+        ok.diagnostics
+            .iter()
+            .any(|d| d.code.ends_with(".taint") && d.message.contains("TAINT[P]"))
+    );
+    assert_eq!(
+        ok.evidence
+            .as_ref()
+            .unwrap()
+            .assumptions_used
+            .get("taint:plugin_extension_no_lean_proof")
+            .copied(),
+        Some(true)
+    );
 
     let mut tampered = req;
     tampered.unit.source_digest = "0".repeat(64);
