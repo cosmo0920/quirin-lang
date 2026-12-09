@@ -805,6 +805,15 @@ pub enum LegacyInstruction {
         stated: bool,
         fallback: Box<LegacyInstruction>,
     },
+    /// Frame-interior move-out (`*out_buf = container.member;`,
+    /// `QCore.FrameInteriorCustody`): transfers ownership of a tracked
+    /// frame-container interior member into an out-parameter slot.
+    InteriorMoveOut {
+        container: String,
+        member: String,
+        destination: String,
+        site: usize,
+    },
     /// Card **MK-EVENT-CELL-CROSS-FUNCTION** (rule 38c): a store to, or a
     /// close of, a member of a record with a declared cell protocol, read
     /// after the statement's own lowering (a separate node: the statement's
@@ -3946,7 +3955,8 @@ fn analyze_defined_function_unscoped(
                                 crate::contract_dependencies::validated(function, "entry");
                             }
                             candidate
-                        } else if derivation.inferred(function).is_some()
+                        } else if (derivation.inferred(function).is_some()
+                            || derivation.environment().contract(function).is_some())
                             && contract
                                 .parameters
                                 .iter()

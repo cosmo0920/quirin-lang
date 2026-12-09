@@ -84,6 +84,7 @@ pub(super) fn called(instruction: &LegacyInstruction, out: &mut Vec<String>) {
         }
         LegacyInstruction::BranchOnElementNull { fallback, .. }
         | LegacyInstruction::MoveOut { fallback, .. } => called(fallback, out),
+        LegacyInstruction::InteriorMoveOut { .. } => {}
         LegacyInstruction::SubObjectStore {
             value, fallback, ..
         } => {

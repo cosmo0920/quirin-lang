@@ -30,6 +30,7 @@ extern fn msgpack_sbuffer_init(sbuf: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(sbuf);
+    ensures normal resource_interior_limited_init(sbuf, data);
     ensures normal resource_return_none();
 };
 
@@ -37,6 +38,21 @@ extern fn msgpack_sbuffer_destroy(sbuf: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(sbuf);
+    ensures normal resource_interior_limited_released(sbuf, data);
+    ensures normal resource_return_none();
+};
+
+// `lib/msgpack-c/include/msgpack/sbuffer.h:60-92`: grows `sbuf->data` in place
+// via `realloc(sbuf->data, nsize)`, copies `buf[0..len]` into it, and returns
+// 0 on success or -1 on allocation failure. Never frees `sbuf` itself and
+// never leaks a prior `sbuf->data`.
+extern fn msgpack_sbuffer_write(data: ptr<mut, u8>, buf: ptr<const, u8>, len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_interior_limited_owned(data, data);
     ensures normal resource_return_none();
 };
 

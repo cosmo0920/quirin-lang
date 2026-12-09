@@ -229,6 +229,7 @@ import QCore.FormalBindingEnvironments
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
+import QCore.FrameInteriorCustody
 import QCore.Frontend
 import QCore.FunctionPointerDeclarators
 import QCore.FunctionPointerFormal

@@ -235,7 +235,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_contract::contract_loader::{
-    self, DeclaredAbiSignature, FUNCTION_POINTER_ABI_TYPE, VA_LIST_ABI_TYPE,
+    self, DeclaredAbiSignature, FUNCTION_POINTER_ABI_TYPE, RECORD_ABI_TYPE, VA_LIST_ABI_TYPE,
 };
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::reason::ReasonCategory;
@@ -1992,10 +1992,12 @@ fn project_scalar(
                         typedefs,
                     )
                 }
-                // An aggregate *value* has no spelling in this vocabulary, for
-                // the same reason a `struct tag` value has none. Refused, not
-                // guessed at some integer.
-                TypedefTarget::Aggregate { stars: 0 } => None,
+                // A by-value aggregate parameter projects to `RECORD_ABI_TYPE`
+                // (`record`, borrowed-only, parameter-only); a by-value
+                // aggregate result remains refused.
+                TypedefTarget::Aggregate { stars: 0 } => {
+                    (!result).then(|| BTreeSet::from([RECORD_ABI_TYPE]))
+                }
                 // Card W43-ABI-ENUM-AND-CONST-PP (rule 12u): an untagged
                 // enumeration's value is the integer projection Clang states
                 // for it, asked by the outermost name (a typedef is
@@ -2031,6 +2033,9 @@ fn project_scalar(
         ["enum", tag] if is_c_identifier(tag) => {
             super::enum_projection::project(&format!("enum {tag}"))
                 .map(|spelling| BTreeSet::from([spelling]))
+        }
+        ["struct" | "union", tag] if is_c_identifier(tag) => {
+            (!result).then(|| BTreeSet::from([RECORD_ABI_TYPE]))
         }
         _ => None,
     }

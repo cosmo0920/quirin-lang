@@ -386,7 +386,8 @@ pub(crate) fn check_instruction_depth(cfg: &LegacyCfg) -> Result<(), String> {
                 | ArgumentReads { .. }
                 | AggregateStore { .. }
                 | NoOp
-                | Unknown { .. } => {}
+                | Unknown { .. }
+                | InteriorMoveOut { .. } => {}
             }
         }
     }

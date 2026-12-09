@@ -344,6 +344,47 @@ pub struct ResourceFunctionContract {
     /// byte as before.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub confined_writes: BTreeSet<usize>,
+    /// Frame-interior custody effects on caller-owned container parameters'
+    /// interior pointer members (`QCore.FrameInteriorCustody`).
+    /// Omitted when empty, so every contract without one serializes byte for
+    /// byte as before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interior_limited: Vec<InteriorLimitedEffect>,
+}
+
+/// Frame-interior custody effect on a caller-owned container parameter's
+/// interior pointer member (`QCore.FrameInteriorCustody`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InteriorLimitedEffect {
+    /// Container initializer: interior member starts NULL (`inactive`).
+    Init { parameter: usize, member: String },
+    /// Reallocating write into interior member (`inactive | live -> live`,
+    /// `moved_out -> fault`).
+    Owned { parameter: usize, member: String },
+    /// Releases interior member (`inactive | live -> inactive`,
+    /// `moved_out -> fault`).
+    Released { parameter: usize, member: String },
+}
+
+impl InteriorLimitedEffect {
+    #[must_use]
+    pub const fn parameter(&self) -> usize {
+        match self {
+            Self::Init { parameter, .. }
+            | Self::Owned { parameter, .. }
+            | Self::Released { parameter, .. } => *parameter,
+        }
+    }
+
+    #[must_use]
+    pub fn member(&self) -> &str {
+        match self {
+            Self::Init { member, .. }
+            | Self::Owned { member, .. }
+            | Self::Released { member, .. } => member,
+        }
+    }
 }
 
 /// Card **W45-FB-RETRY-LIFETIME**: an intrusive-container effect on the object
@@ -486,6 +527,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.confined_writes.is_empty() {
             debug.field("confined_writes", &self.confined_writes);
         }
+        if !self.interior_limited.is_empty() {
+            debug.field("interior_limited", &self.interior_limited);
+        }
         debug.finish()
     }
 }
@@ -507,6 +551,7 @@ impl ResourceFunctionContract {
             failure_uses: BTreeSet::new(),
             link_preconditions: BTreeMap::new(),
             confined_writes: BTreeSet::new(),
+            interior_limited: Vec::new(),
         }
     }
 

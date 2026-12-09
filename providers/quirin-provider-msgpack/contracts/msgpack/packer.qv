@@ -88,3 +88,15 @@ contract {
     ensures normal resource_callback_registered(callback, pk);
     ensures normal resource_return_none();
 };
+
+// `lib/msgpack-c/include/msgpack/pack.h:108`: recursively serializes the
+// by-value `msgpack_object d` by invoking `pk->callback(pk->data, buf, len)`
+// zero or more times; returns 0 on success or -1 on write error.
+extern fn msgpack_pack_object(pk: ptr<mut, u8>, d: record) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};

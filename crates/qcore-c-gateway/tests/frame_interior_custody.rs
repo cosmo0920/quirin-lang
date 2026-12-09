@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Frame-interior custody tests (`QCore.FrameInteriorCustody`):
+//! stack-allocated containers owning an interior heap member (`mp_sbuf.data`)
+//! across `resource_interior_limited_{init,owned,released}`, registered
+//! frame-interior writer callbacks, and move-out into `*out_buf`.
+
+use std::collections::BTreeMap;
+
+use qcore_c_gateway::legacy_c::{
+    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
+    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+};
+use qcore_contract::contract_loader::load_resource_contract_sources;
+
+const CONTRACTS: &str = r#"
+module contract;
+
+extern fn sbuf_init(sbuf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sbuf);
+    ensures normal resource_interior_limited_init(sbuf, data);
+    ensures normal resource_return_none();
+};
+
+extern fn sbuf_destroy(sbuf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sbuf);
+    ensures normal resource_interior_limited_released(sbuf, data);
+    ensures normal resource_return_none();
+};
+
+extern fn sbuf_write(data: ptr<mut, u8>, buf: ptr<const, u8>, len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_interior_limited_owned(data, data);
+    ensures normal resource_return_none();
+};
+
+extern fn packer_init(pk: ptr<mut, u8>, data: ptr<mut, u8>, callback: fnptr) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_retained_by(data, pk);
+    ensures normal resource_callback_registered(callback, pk);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_object(pk: ptr<mut, u8>, d: record) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn format_msgpack(log_event: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_event);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+"#;
+
+const HEADER: &str = r#"
+typedef __SIZE_TYPE__ size_t;
+typedef int (*packer_write_cb)(void *data, const char *buf, size_t len);
+typedef struct msgpack_packer {
+    void *data;
+    packer_write_cb callback;
+} msgpack_packer;
+typedef struct msgpack_sbuffer {
+    size_t size;
+    char *data;
+    size_t alloc;
+} msgpack_sbuffer;
+typedef struct msgpack_object {
+    int type;
+} msgpack_object;
+struct log_event {
+    msgpack_object *body;
+};
+void sbuf_init(msgpack_sbuffer *sbuf);
+void sbuf_destroy(msgpack_sbuffer *sbuf);
+int sbuf_write(void *data, const char *buf, size_t len);
+void packer_init(msgpack_packer *pk, void *data, packer_write_cb cb);
+int pack_object(msgpack_packer *pk, msgpack_object d);
+"#;
+
+fn analyze(entry: &str, body: &str) -> BTreeMap<String, LegacyFunctionSummary> {
+    let mut sources = BTreeMap::new();
+    sources.insert("frame_interior.qv".to_owned(), CONTRACTS.to_owned());
+    let contracts = load_resource_contract_sources(&sources).expect("contracts load");
+    let source = format!("{HEADER}\n{body}");
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, entry, &contracts)
+        .expect("analysis completes");
+    match result {
+        UnrestrictedLegacyResult::Safe(cert) => cert.summary.functions,
+        UnrestrictedLegacyResult::Unsafe(summary) => summary.functions,
+        UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => summary.functions,
+        other => panic!("unexpected result: {other:?}"),
+    }
+}
+
+#[test]
+fn init_pack_move_out_certifies_safe() {
+    let report = analyze(
+        "format_msgpack",
+        "int format_msgpack(struct log_event *ev, void **out_buf, size_t *out_size) {\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             *out_buf = mp_sbuf.data;\n\
+             *out_size = mp_sbuf.size;\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["format_msgpack"];
+    assert_eq!(func.status, AnalysisStatus::Safe, "{:?}", func.diagnostics);
+}
+
+#[test]
+fn init_pack_destroy_certifies_safe() {
+    let report = analyze(
+        "subject",
+        "int subject(struct log_event *ev) {\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             sbuf_destroy(&mp_sbuf);\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["subject"];
+    assert_eq!(func.status, AnalysisStatus::Safe, "{:?}", func.diagnostics);
+}
+
+#[test]
+fn init_pack_without_move_or_destroy_reports_leak() {
+    let report = analyze(
+        "subject",
+        "int subject(struct log_event *ev) {\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["subject"];
+    assert_eq!(func.status, AnalysisStatus::Unsafe, "{:?}", func.diagnostics);
+    assert!(
+        func.diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::Leak { .. })),
+        "{:?}",
+        func.diagnostics
+    );
+}
+
+#[test]
+fn destroy_after_move_out_reports_double_release() {
+    let report = analyze(
+        "format_msgpack",
+        "int format_msgpack(struct log_event *ev, void **out_buf, size_t *out_size) {\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             *out_buf = mp_sbuf.data;\n\
+             *out_size = mp_sbuf.size;\n\
+             sbuf_destroy(&mp_sbuf);\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["format_msgpack"];
+    assert_eq!(func.status, AnalysisStatus::Unsafe, "{:?}", func.diagnostics);
+    assert!(
+        func.diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::DoubleRelease { .. })),
+        "{:?}",
+        func.diagnostics
+    );
+}
+
+#[test]
+fn pack_after_move_out_reports_use_after_release() {
+    let report = analyze(
+        "format_msgpack",
+        "int format_msgpack(struct log_event *ev, void **out_buf, size_t *out_size) {\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             *out_buf = mp_sbuf.data;\n\
+             *out_size = mp_sbuf.size;\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["format_msgpack"];
+    assert_eq!(func.status, AnalysisStatus::Unsafe, "{:?}", func.diagnostics);
+    assert!(
+        func.diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::UseAfterRelease { .. })),
+        "{:?}",
+        func.diagnostics
+    );
+}
+
+#[test]
+fn move_out_of_untracked_container_refuses_fail_closed() {
+    let report = analyze(
+        "format_msgpack",
+        "int format_msgpack(struct log_event *ev, void **out_buf, size_t *out_size) {\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             *out_buf = mp_sbuf.data;\n\
+             *out_size = mp_sbuf.size;\n\
+             return 0;\n\
+         }\n",
+    );
+    let func = &report["format_msgpack"];
+    assert_eq!(
+        func.status,
+        AnalysisStatus::Unknown,
+        "{:?}",
+        func.diagnostics
+    );
+}

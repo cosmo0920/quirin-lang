@@ -1254,6 +1254,7 @@ fn infer_live_entry_summary(
                 .filter(|node| match &node.instruction {
                     LegacyInstruction::Alias { destination, .. }
                     | LegacyInstruction::MoveOut { destination, .. }
+            | LegacyInstruction::InteriorMoveOut { destination, .. }
                     | LegacyInstruction::ContractCall {
                         destination: Some(destination),
                         ..
@@ -1499,6 +1500,7 @@ fn out_parameter_candidates(cfg: &LegacyCfg, parameters: &[Option<String>]) -> V
             LegacyInstruction::Alias { destination, .. }
             | LegacyInstruction::Clear { destination }
             | LegacyInstruction::MoveOut { destination, .. }
+            | LegacyInstruction::InteriorMoveOut { destination, .. }
             | LegacyInstruction::ContractCall {
                 destination: Some(destination),
                 ..
@@ -2109,7 +2111,7 @@ fn out_slots_match(
                     // exactly the declared kind.
                     kind == contract.parameter_kind(index)
                         && disposition == SiteDisposition::Live
-                        && !site_nullable
+                        && (!site_nullable || nullable)
                         && !parameter_sites.contains(&site)
                         && claimed.insert(site)
                 }

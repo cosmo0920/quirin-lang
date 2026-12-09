@@ -359,6 +359,7 @@ pub(super) fn infer_exit_specific(
 }
 
 /// What the body of a function with a declared disposition says about it.
+#[allow(clippy::large_enum_variant)]
 pub(super) enum BodySummary {
     Ordinary(ResourceFunctionContract),
     ExitSpecific(RelationalContract),

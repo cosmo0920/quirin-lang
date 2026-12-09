@@ -4,12 +4,18 @@
   "crate": "quirin-provider-msgpack",
   "files": {
     "msgpack/packer.qv": {
-      "clause_count": 7,
-      "declaration_count": 1,
+      "clause_count": 12,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 7,
           "name": "msgpack_packer_init",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_object",
           "resource_mode": null,
           "resource_table": "retaining"
         }
@@ -18,16 +24,24 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "c22d3b1da4ec22151a1dac3a0ae686021a5c6782a8f76ec1e442da70fb80b63a"
+      "sha256": "be21b3a5cd6ab872d3c995f2194b21971bb74cbacd29da49b37cdda43ebe33ba"
     },
     "msgpack/sbuffer.qv": {
-      "clause_count": 11,
-      "declaration_count": 4,
+      "clause_count": 19,
+      "declaration_count": 5,
       "declarations": [
         {
-          "clauses": 3,
+          "clauses": 4,
           "name": "msgpack_sbuffer_init",
           "resource_mode": {
+            "interior_limited": [
+              {
+                "init": {
+                  "member": "data",
+                  "parameter": 0
+                }
+              }
+            ],
             "parameters": [
               "borrowed"
             ],
@@ -36,10 +50,39 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
+          "clauses": 4,
           "name": "msgpack_sbuffer_destroy",
           "resource_mode": {
+            "interior_limited": [
+              {
+                "released": {
+                  "member": "data",
+                  "parameter": 0
+                }
+              }
+            ],
             "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "msgpack_sbuffer_write",
+          "resource_mode": {
+            "interior_limited": [
+              {
+                "owned": {
+                  "member": "data",
+                  "parameter": 0
+                }
+              }
+            ],
+            "parameters": [
+              "borrowed",
+              "borrowed",
               "borrowed"
             ],
             "result": "none"
@@ -79,10 +122,10 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a1787799d619fe230caa582784a0b880c0ab6adb33fb3a25c21069e7ae82cadb"
+      "sha256": "fc6f69fcd8da22982781320655ce10d42ba8d6161e2b7749e6485d1d7deeac50"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 12,
+      "clause_count": 13,
       "declaration_count": 3,
       "declarations": [
         {
@@ -97,9 +140,12 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
+          "clauses": 4,
           "name": "msgpack_unpacked_destroy",
           "resource_mode": {
+            "confined_writes": [
+              0
+            ],
             "parameters": [
               "borrowed"
             ],
@@ -126,7 +172,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7aae709122a74e4ba406c3ca7fb344001a1fa9d37949de2d87e9d1b1e9f7a1a0"
+      "sha256": "3f4fad0f7edb44ff2fa5b72f18458f1164f80f1868d24568ad47966b5484fca5"
     }
   },
   "outer_view": [],

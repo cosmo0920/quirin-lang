@@ -203,6 +203,7 @@ fn plain(contract: &ResourceFunctionContract) -> bool {
         && contract.result_kind.is_heap()
         && contract.container_effects.is_empty()
         && contract.counted_users.is_empty()
+        && contract.interior_limited.is_empty()
         && contract.result == ResourceReturnMode::None
 }
 

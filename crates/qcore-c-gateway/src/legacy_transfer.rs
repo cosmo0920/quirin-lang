@@ -347,6 +347,13 @@ pub(super) struct AbstractState {
     /// function that calls no registering callee, which keeps the join as it
     /// was.
     pub(super) registries: BTreeMap<callback_route::RegistryKey, callback_route::Registration>,
+    /// Frame-interior custody (`QCore.FrameInteriorCustody`): abstract custody
+    /// state of each stack-local frame container's interior owned member.
+    pub(super) interior_limited: BTreeMap<(String, String), InteriorState>,
+    /// Frame container retained in a frame callback registry holder (e.g.
+    /// `msgpack_packer_init(&mp_pck, &mp_sbuf, msgpack_sbuffer_write)` records
+    /// `RegistryKey::Frame("mp_pck") -> "mp_sbuf"`).
+    pub(super) registry_retained_frame: BTreeMap<callback_route::RegistryKey, String>,
     /// Card **OP-CONSTRUCTOR-DECLARATIONS** (rules 12o, 13w, 14e): the
     /// states a constructor stated of a tracked result, by site and member.
     /// A state not held alike on every arriving path is undecided (dropped).
@@ -582,6 +589,14 @@ impl AbstractState {
         );
         self.derived_out_witnesses
             .retain(|k, v| incoming.derived_out_witnesses.get(k) == Some(v));
+        for (key, &rhs) in &incoming.interior_limited {
+            self.interior_limited
+                .entry(key.clone())
+                .and_modify(|lhs| *lhs = lhs.join(rhs))
+                .or_insert(rhs);
+        }
+        self.registry_retained_frame
+            .retain(|k, v| incoming.registry_retained_frame.get(k) == Some(v));
         self.widened |= incoming.widened;
         self.unmodeled |= incoming.unmodeled;
         self.join_collections(&before, incoming);
@@ -2316,6 +2331,7 @@ fn analyze_cfg_with_entry_collected(
                 &acquisition_lines,
                 &mut diagnostics,
             );
+            report_interior_exit(&cfg.function, node.line, &output, &mut diagnostics);
         }
         for (edge, &successor) in node.successors.iter().enumerate() {
             let mut edge_output = output.clone();
@@ -3636,6 +3652,7 @@ pub(crate) fn instruction_produced_sites(instruction: &LegacyInstruction) -> Vec
         LegacyInstruction::MoveOut { site, fallback, .. } => std::iter::once(*site)
             .chain(instruction_produced_sites(fallback))
             .collect(),
+        LegacyInstruction::InteriorMoveOut { site, .. } => vec![*site],
         // Card W45-CONTAINER-ROOT-REACH: a foreign unlink's element site.
         LegacyInstruction::ContractCall {
             produced_sites,
@@ -3669,6 +3686,7 @@ pub(crate) fn offset_produced_sites(instruction: &mut LegacyInstruction, offset:
             *site += offset;
             offset_produced_sites(fallback, offset);
         }
+        LegacyInstruction::InteriorMoveOut { site, .. } => *site += offset,
         LegacyInstruction::ContractCall {
             produced_sites,
             container,
@@ -5168,6 +5186,51 @@ pub(super) fn transfer_base(
                     );
                 }
             }
+            if !contract.interior_limited.is_empty() {
+                for effect in &contract.interior_limited {
+                    let Some(container) = arguments
+                        .get(effect.parameter())
+                        .and_then(|arg| arg.as_deref())
+                        .and_then(|arg| arg.strip_prefix('&'))
+                    else {
+                        continue;
+                    };
+                    match effect {
+                        qcore_schemas::contract::InteriorLimitedEffect::Init { member, .. } => {
+                            apply_interior_init(
+                                function,
+                                node.line,
+                                container,
+                                member,
+                                &mut state,
+                                diagnostics,
+                            );
+                        }
+                        qcore_schemas::contract::InteriorLimitedEffect::Owned { member, .. } => {
+                            apply_interior_write(
+                                function,
+                                node.line,
+                                container,
+                                member,
+                                &mut state,
+                                diagnostics,
+                            );
+                        }
+                        qcore_schemas::contract::InteriorLimitedEffect::Released {
+                            member, ..
+                        } => {
+                            apply_interior_release(
+                                function,
+                                node.line,
+                                container,
+                                member,
+                                &mut state,
+                                diagnostics,
+                            );
+                        }
+                    }
+                }
+            }
         }
         LegacyInstruction::OpaqueValue {
             destination,
@@ -5314,6 +5377,51 @@ pub(super) fn transfer_base(
         // Card OUT-SLOT-MEMBER-THEN-FRESH: decided by [`transfer_dispatch`].
         LegacyInstruction::MoveOut { .. } => {
             unreachable!("move-outs are transferred by `transfer_dispatch`")
+        }
+        LegacyInstruction::InteriorMoveOut {
+            container,
+            member,
+            destination,
+            site,
+        } => {
+            let key = (container.clone(), member.clone());
+            match state.interior_limited.get(&key).copied() {
+                Some(InteriorState::Inactive | InteriorState::Live { .. }) => {
+                    state.interior_limited.insert(key, InteriorState::MovedOut);
+                    state.resources.insert(*site, LIVE);
+                    state.pointers.insert(
+                        destination.clone(),
+                        AbstractPointer {
+                            targets: BTreeSet::from([*site]),
+                            unknown: false,
+                            may_be_null: true,
+                            derivation: Derivation::Identity,
+                        },
+                    );
+                }
+                Some(InteriorState::MovedOut | InteriorState::Fault) => {
+                    state.interior_limited.insert(key, InteriorState::Fault);
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line: node.line,
+                        kind: LegacyDiagnosticKind::UseAfterRelease {
+                            acquisition_line: node.line,
+                        },
+                    });
+                }
+                None => {
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line: node.line,
+                        kind: LegacyDiagnosticKind::Unsupported {
+                            description: format!(
+                                "frame-interior move-out of untracked `{container}.{member}`"
+                            ),
+                        },
+                    });
+                    state.unmodeled = true;
+                }
+            }
         }
         LegacyInstruction::SelfInitCall { .. } | LegacyInstruction::TrackedSelfInit { .. } => {
             unreachable!("checked initializer calls are transferred by dispatch")
@@ -7320,6 +7428,126 @@ pub(super) fn report_leaks(
             // Card NULLABLE-GUARDED-RELEASE (rule 74c): held until the
             // settled exit decides it.
             held.hold(line, acquisition_line(acquisition_lines, site), site, node);
+        }
+    }
+}
+
+/// Abstract custody state of a frame-allocated container's interior owned
+/// pointer member (`QCore.FrameInteriorCustody`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum InteriorState {
+    Inactive,
+    Live { acquisition_line: usize },
+    MovedOut,
+    Fault,
+}
+
+impl InteriorState {
+    fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Fault, _) | (_, Self::Fault) => Self::Fault,
+            (Self::Live { acquisition_line: a }, Self::Live { acquisition_line: b }) => {
+                Self::Live {
+                    acquisition_line: a.min(b),
+                }
+            }
+            (Self::Live { acquisition_line }, _) | (_, Self::Live { acquisition_line }) => {
+                Self::Live { acquisition_line }
+            }
+            (Self::MovedOut, _) | (_, Self::MovedOut) => Self::MovedOut,
+            (Self::Inactive, Self::Inactive) => Self::Inactive,
+        }
+    }
+}
+
+fn apply_interior_init(
+    function: &str,
+    line: usize,
+    container: &str,
+    member: &str,
+    state: &mut AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    let key = (container.to_owned(), member.to_owned());
+    if let Some(InteriorState::Live { acquisition_line }) = state.interior_limited.get(&key).copied()
+    {
+        diagnostics.insert(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::Leak { acquisition_line },
+        });
+    }
+    state.interior_limited.insert(key, InteriorState::Inactive);
+}
+
+pub(super) fn apply_interior_write(
+    function: &str,
+    line: usize,
+    container: &str,
+    member: &str,
+    state: &mut AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    let key = (container.to_owned(), member.to_owned());
+    let next = match state.interior_limited.get(&key).copied() {
+        None | Some(InteriorState::Inactive) => InteriorState::Live {
+            acquisition_line: line,
+        },
+        Some(InteriorState::Live { acquisition_line }) => InteriorState::Live { acquisition_line },
+        Some(InteriorState::MovedOut | InteriorState::Fault) => {
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::UseAfterRelease {
+                    acquisition_line: line,
+                },
+            });
+            InteriorState::Fault
+        }
+    };
+    state.interior_limited.insert(key, next);
+}
+
+fn apply_interior_release(
+    function: &str,
+    line: usize,
+    container: &str,
+    member: &str,
+    state: &mut AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    let key = (container.to_owned(), member.to_owned());
+    let next = match state.interior_limited.get(&key).copied() {
+        None | Some(InteriorState::Inactive | InteriorState::Live { .. }) => {
+            InteriorState::Inactive
+        }
+        Some(InteriorState::MovedOut | InteriorState::Fault) => {
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::DoubleRelease {
+                    acquisition_line: line,
+                },
+            });
+            InteriorState::Fault
+        }
+    };
+    state.interior_limited.insert(key, next);
+}
+
+fn report_interior_exit(
+    function: &str,
+    line: usize,
+    state: &AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    for &interior in state.interior_limited.values() {
+        if let InteriorState::Live { acquisition_line } = interior {
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::Leak { acquisition_line },
+            });
         }
     }
 }

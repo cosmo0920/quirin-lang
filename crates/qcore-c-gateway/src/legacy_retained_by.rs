@@ -61,6 +61,10 @@ pub enum RetainedSpelling {
     /// `.`), a pointer to a member (at least one) of the object the plain
     /// name `X` denotes; `true` when `X` is an unrebound formal.
     Interior(String, Vec<String>, bool),
+    /// Frame-interior custody (`QCore.FrameInteriorCustody`): `&L`, `L` one
+    /// automatic stack object of this function, retained only in another
+    /// frame holder of the same function.
+    Frame(String),
 }
 
 /// A holder's actual, as spelled.
@@ -259,7 +263,7 @@ fn only_holder_mentions(body: &[&str], name: &str, contracts: &ResourceContracts
             if callee.is_some_and(|callee| {
                 contracts
                     .retaining_contract(callee)
-                    .is_some_and(qcore_schemas::retained_by::RetainingContract::retains)
+                    .is_some_and(|rc| rc.retains() || !rc.callbacks.is_empty())
             }) {
                 continue;
             }
@@ -868,6 +872,22 @@ impl Parser<'_> {
             match (retained, held) {
                 // A static `P` outlives every holder; a non-static one in the
                 // program-lifetime holder is undecided whatever the state says.
+                // A frame object (`&L`) may only be retained by another frame
+                // holder in the same function frame.
+                (Some(RetainedSpelling::Frame(container)), Some((HolderSpelling::Frame(h), _))) => {
+                    operands.retentions.push((
+                        RetainedSpelling::Frame(container),
+                        retained_text,
+                        HolderSpelling::Frame(h),
+                        holder_text,
+                    ));
+                }
+                (Some(RetainedSpelling::Frame(_)), _) => {
+                    return Some(refuse(
+                        self,
+                        undecided_description(function, &retained_text, &holder_text),
+                    ));
+                }
                 (Some(retained), Some((held, _)))
                     if held != HolderSpelling::Global || retained == RetainedSpelling::Literal =>
                 {
@@ -1228,6 +1248,16 @@ impl Parser<'_> {
                 .map(|(formal, _)| RetainedSpelling::Formal(formal))
                 .unwrap_or_else(|| RetainedSpelling::Name((*name).to_owned()))
             }),
+            // Frame-interior custody: `&L` where `L` is one automatic object
+            // of this function (`one_automatic_object` + `every_reference_is`).
+            Some(["&", root]) if is_identifier(root) => {
+                self.typed_positions_index()
+                    .is_some_and(|index| {
+                        super::in_place_custody::one_automatic_object(&index.function, root)
+                            && super::in_place_custody::every_reference_is(&index.function, root)
+                    })
+                    .then(|| RetainedSpelling::Frame((*root).to_owned()))
+            }
             // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION: `&X->f[->g]`.
             Some(["&", root, rest @ ..]) if is_identifier(root) => member_chain(rest)
                 .filter(|fields| !fields.is_empty())
@@ -1467,6 +1497,7 @@ pub(super) fn retained_class(state: &AbstractState, retained: &RetainedSpelling)
         RetainedSpelling::Name(name) => {
             tracked(state, name).map_or(Retained::Other, Retained::Tracked)
         }
+        RetainedSpelling::Frame(_) => Retained::Other,
         // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION: an interior of a
         // caller's object is that object's member; of a tracked identity, its
         // member; anything else is undecided.
@@ -1558,6 +1589,15 @@ pub(super) fn apply(
     for (index, (retained, retained_text, holder, holder_text)) in
         operands.retentions.iter().enumerate()
     {
+        if let (RetainedSpelling::Frame(container), HolderSpelling::Frame(holder_name)) =
+            (retained, holder)
+        {
+            state.registry_retained_frame.insert(
+                super::callback_route::RegistryKey::Frame(holder_name.clone()),
+                container.clone(),
+            );
+            continue;
+        }
         match decide(
             &retained_class(state, retained),
             &holder_class(state, holder, destination),

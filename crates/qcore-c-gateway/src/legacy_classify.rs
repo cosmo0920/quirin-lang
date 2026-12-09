@@ -1009,6 +1009,46 @@ impl Parser<'_> {
             self.record_legacy_typed_parity(tokens, "scalar_member_store", &instruction);
             return instruction;
         }
+        // Frame-interior custody (`QCore.FrameInteriorCustody`):
+        // - `*out_buf = mp_sbuf.data;` moves a tracked frame-container
+        //   interior owned member into a declared `Out` formal slot.
+        // - `*out_size = mp_sbuf.size;` stores a scalar member of a local
+        //   automatic struct through a borrowed scalar-pointer formal
+        //   (placed before `scalar_field_noop` so an untracked scalar-pointer
+        //   formal is not routed into a bound-pointer alias check).
+        if let Some(equal) = assignment
+            && !contains_call(tokens)
+            && let ["*", lhs] = &texts[..equal]
+            && let [container, ".", member] = &texts[equal + 1..]
+            && is_identifier(lhs)
+            && is_identifier(container)
+            && is_identifier(member)
+            && self.typed_positions_index().is_some_and(|index| {
+                super::in_place_custody::one_automatic_object(&index.function, container)
+            })
+        {
+            if self.own_out_formals.contains(*lhs) {
+                let site = self.next_site;
+                self.next_site += 1;
+                return LegacyInstruction::InteriorMoveOut {
+                    container: (*container).to_owned(),
+                    member: (*member).to_owned(),
+                    destination: format!("*{lhs}"),
+                    site,
+                };
+            }
+            let rhs_is_scalar_field = matches!(
+                self.typed_types.declared_type(container),
+                Some(crate::typed_field_access::DeclaredType::Record(tag))
+                    if self.typed_model.scalar_field(tag, member)
+            );
+            if self.formal_parameters.contains(*lhs)
+                && self.typed_types.scalar_element(lhs).is_some()
+                && rhs_is_scalar_field
+            {
+                return LegacyInstruction::NoOp;
+            }
+        }
         // One typed exception to the lexical indirect-access gate below: a
         // direct scalar-field access whose declared types make it
         // custody-neutral. Scalar destinations still lose their old facts. The whitelist is
@@ -1200,7 +1240,15 @@ impl Parser<'_> {
                     )
                 }) && cast_place(&texts[start..end])
                     .is_some_and(|place| !place.contains(['.', '[', '*']) && !place.contains("->"));
-                if self.slot_address(function, index, &texts[start..end]) || is_borrowed_cast {
+                let is_borrowed_record = self.is_borrowed_record_actual(
+                    function,
+                    index,
+                    &texts[start..end],
+                );
+                if self.slot_address(function, index, &texts[start..end])
+                    || is_borrowed_cast
+                    || is_borrowed_record
+                {
                     borrowed_actuals.push((start, end));
                 }
             }
@@ -1714,6 +1762,8 @@ impl Parser<'_> {
                                 // 12x, 12z): `&NAME` at a slot position is
                                 // decided by the slot's own rule.
                                 && !self.slot_address(function, index, argument)
+                                && !self.is_borrowed_record_actual(function, index, argument)
+                                && !self.interior_limited_address(&contract, index, argument)
                                 && (((!matches!(mode, ResourceParameterMode::Out { .. })
                                     && argument.contains(&"&"))
                                     || (matches!(mode, ResourceParameterMode::Borrowed)
@@ -1748,7 +1798,14 @@ impl Parser<'_> {
                         raw_arguments
                             .as_ref()
                             .and_then(|arguments| arguments.get(index))
-                            .and_then(|argument| contract_argument_place(argument, *mode))
+                            .and_then(|argument| {
+                                if self.interior_limited_address(&contract, index, argument)
+                                    && let ["&", name] = *argument
+                                {
+                                    return Some(format!("&{name}"));
+                                }
+                                contract_argument_place(argument, *mode)
+                            })
                     })
                     .collect::<Vec<_>>();
                 // Card CG25-RESOURCE-KINDS (rule 11v): an in-place position's
@@ -2139,5 +2196,73 @@ impl Parser<'_> {
         }
 
         LegacyInstruction::NoOp
+    }
+
+    /// Whether `argument` at parameter `index` of `function` is a by-value
+    /// record copy (`RECORD_ABI_TYPE`, e.g. `*log_event->body` passed to
+    /// `msgpack_pack_object`), which is borrowed-only and transfers no custody.
+    fn is_borrowed_record_actual(
+        &self,
+        function: &str,
+        index: usize,
+        argument: &[&str],
+    ) -> bool {
+        let Ok(abis) =
+            qcore_contract::contract_loader::declared_abi_signatures_of(self.contracts)
+        else {
+            return false;
+        };
+        let abi_name = crate::retained_by::retained_callee(function).unwrap_or(function);
+        let Some(abi) = abis.get(abi_name) else {
+            return false;
+        };
+        if abi.parameters.get(index).map(String::as_str)
+            != Some(qcore_contract::contract_loader::RECORD_ABI_TYPE)
+        {
+            return false;
+        }
+        let arg = strip_parentheses(argument);
+        if arg.contains(&"&") || arg.contains(&"=") || arg.contains(&"(") {
+            return false;
+        }
+        match arg {
+            ["*", base, "->", member] | ["*", base, "-", ">", member]
+                if is_identifier(base)
+                    && is_identifier(member)
+                    && self.formal_parameters.contains(*base) =>
+            {
+                true
+            }
+            ["*", base] if is_identifier(base) && self.formal_parameters.contains(*base) => true,
+            [base, ".", member] | [base, "->", member] | [base, "-", ">", member]
+                if is_identifier(base) && is_identifier(member) =>
+            {
+                true
+            }
+            [base] if is_identifier(base) => true,
+            _ => false,
+        }
+    }
+
+    /// Whether `argument` is `&NAME` of one automatic stack object at a
+    /// parameter position carrying a `resource_interior_limited_*` clause.
+    fn interior_limited_address(
+        &self,
+        contract: &ResourceFunctionContract,
+        index: usize,
+        argument: &[&str],
+    ) -> bool {
+        let ["&", name] = argument else {
+            return false;
+        };
+        is_identifier(name)
+            && contract
+                .interior_limited
+                .iter()
+                .any(|effect| effect.parameter() == index)
+            && self.typed_positions_index().is_some_and(|idx| {
+                super::in_place_custody::one_automatic_object(&idx.function, name)
+                    && super::in_place_custody::every_reference_is(&idx.function, name)
+            })
     }
 }

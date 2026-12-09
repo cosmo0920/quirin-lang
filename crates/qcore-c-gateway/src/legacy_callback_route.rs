@@ -2069,6 +2069,57 @@ pub(super) fn apply(
                             super::cascade_resource_action(state, site, false);
                         }
                     }
+                    (false, Decision::Refused(crate::callback_contracts::EFFECTFUL, _))
+                        if state.registry_retained_frame.contains_key(&key)
+                            && candidates.iter().all(|(_, contract)| {
+                                contract.as_ref().is_some_and(|c| {
+                                    c.parameter_kinds.is_empty()
+                                        && c.result_kind.is_heap()
+                                        && c.container_effects.is_empty()
+                                        && c.counted_users.is_empty()
+                                        && c.result
+                                            == qcore_schemas::contract::ResourceReturnMode::None
+                                        && c.parameters.iter().all(|m| {
+                                            matches!(
+                                                m,
+                                                qcore_schemas::contract::ResourceParameterMode::Borrowed
+                                            )
+                                        })
+                                        && !c.interior_limited.is_empty()
+                                        && c.interior_limited.iter().all(|e| {
+                                            matches!(
+                                                e,
+                                                qcore_schemas::contract::InteriorLimitedEffect::Owned {
+                                                    parameter: 0,
+                                                    ..
+                                                }
+                                            )
+                                        })
+                                })
+                            }) =>
+                    {
+                        let container = state.registry_retained_frame[&key].clone();
+                        for (_, contract) in &candidates {
+                            if let Some(c) = contract {
+                                for effect in &c.interior_limited {
+                                    if let qcore_schemas::contract::InteriorLimitedEffect::Owned {
+                                        member,
+                                        ..
+                                    } = effect
+                                    {
+                                        super::apply_interior_write(
+                                            function,
+                                            line,
+                                            &container,
+                                            member,
+                                            state,
+                                            diagnostics,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
                     (false, Decision::Refused(reason, candidate)) => refuse(
                         function,
                         line,

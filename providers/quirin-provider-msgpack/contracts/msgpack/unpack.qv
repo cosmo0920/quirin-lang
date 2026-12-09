@@ -36,6 +36,7 @@ extern fn msgpack_unpacked_destroy(result: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(result);
+    ensures normal resource_confined_writes(result);
     ensures normal resource_return_none();
 };
 

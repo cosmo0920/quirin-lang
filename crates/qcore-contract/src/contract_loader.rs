@@ -496,6 +496,10 @@ pub const FUNCTION_POINTER_ABI_TYPE: &str = "fnptr";
 /// `vsnprintf`, called in 25 functions of the pinned corpus.
 pub const VA_LIST_ABI_TYPE: &str = "va_list";
 
+/// Projection of a C `struct` or `union` passed by value at a parameter
+/// (borrowed-only, parameter-only, never a result type in v1).
+pub const RECORD_ABI_TYPE: &str = "record";
+
 /// The introducer of the retired `qcore-premise` comment directive (card
 /// HASH-CONTRACTS, superseded by HASH-CLAUSE's `resource_literal_argument`
 /// clause).
@@ -777,12 +781,15 @@ fn parameter_abi_types() -> impl Iterator<Item = &'static str> {
         .chain(POINTER_ABI_TYPES.iter().copied())
         .chain(std::iter::once(FUNCTION_POINTER_ABI_TYPE))
         .chain(std::iter::once(VA_LIST_ABI_TYPE))
+        .chain(std::iter::once(RECORD_ABI_TYPE))
 }
 
-/// The result vocabulary: `unit` plus every parameter type except `va_list`,
-/// which is a parameter type only.
+/// The result vocabulary: `unit` plus every parameter type except `va_list`
+/// and `record`, which are parameter types only.
 fn result_abi_types() -> impl Iterator<Item = &'static str> {
-    std::iter::once("unit").chain(parameter_abi_types().filter(|ty| *ty != VA_LIST_ABI_TYPE))
+    std::iter::once("unit").chain(
+        parameter_abi_types().filter(|ty| *ty != VA_LIST_ABI_TYPE && *ty != RECORD_ABI_TYPE),
+    )
 }
 
 /// Load all selected modules atomically. No partial environment escapes on error.
@@ -2137,6 +2144,7 @@ fn load_function_in(
     // position's own kind and mode once every mode is read.
     let mut failure_uses: Vec<Option<ResourceKind>> = vec![None; decl.parameters.len()];
     let mut confined_writes: BTreeSet<usize> = BTreeSet::new();
+    let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -2632,6 +2640,51 @@ fn load_function_in(
                     "duplicate `resource_confined_writes` for parameter `{p}`"
                 ));
             }
+            continue;
+        }
+        if let [
+            keyword @ ("resource_interior_limited_init"
+            | "resource_interior_limited_owned"
+            | "resource_interior_limited_released"),
+            p,
+            member,
+        ] = words.as_slice()
+        {
+            let param_index = index(p)?;
+            let is_ident = !member.is_empty()
+                && member
+                    .bytes()
+                    .enumerate()
+                    .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()));
+            if !is_ident {
+                return Err(format!(
+                    "`{keyword}` requires a C member identifier, not `{member}`"
+                ));
+            }
+            let effect = match *keyword {
+                "resource_interior_limited_init" => {
+                    qcore_schemas::contract::InteriorLimitedEffect::Init {
+                        parameter: param_index,
+                        member: (*member).to_owned(),
+                    }
+                }
+                "resource_interior_limited_owned" => {
+                    qcore_schemas::contract::InteriorLimitedEffect::Owned {
+                        parameter: param_index,
+                        member: (*member).to_owned(),
+                    }
+                }
+                _ => qcore_schemas::contract::InteriorLimitedEffect::Released {
+                    parameter: param_index,
+                    member: (*member).to_owned(),
+                },
+            };
+            if interior_limited.contains(&effect) {
+                return Err(format!(
+                    "duplicate `{keyword}` for parameter `{p}` member `{member}`"
+                ));
+            }
+            interior_limited.push(effect);
             continue;
         }
         if words.as_slice() == ["resource_variadic_data_tail"] {
@@ -3183,6 +3236,22 @@ fn load_function_in(
                 );
             }
         }
+        for effect in &interior_limited {
+            let idx = effect.parameter();
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                return Err(
+                    "`resource_interior_limited_*` requires a `resource_borrowed` parameter".into(),
+                );
+            }
+            if !parameter_types
+                .get(idx)
+                .is_some_and(|ty| ty.starts_with("ptr<"))
+            {
+                return Err(
+                    "`resource_interior_limited_*` requires a pointer parameter".into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -3194,6 +3263,7 @@ fn load_function_in(
         contract.link_members = collected.link_members.clone();
         contract.link_preconditions = collected.link_preconditions.clone();
         contract.confined_writes = confined_writes.clone();
+        contract.interior_limited = interior_limited.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
