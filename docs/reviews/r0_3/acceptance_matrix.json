@@ -6626,7 +6626,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 243,
+  "contract_modules": 245,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6928,11 +6928,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r133 (USER DECISIONS 2026-12-08: \"Start the next five rows #57-#61\"; 2026-12-09: \"Merge the finished cards onto integrate/r133 and don't run the full gate on each of the implementation cards. If you want to run the test cases on each cards, you just need to run provider and quirin-audit related tests and sync the custody task. After merging the r133 tip branch, you're finally able to run the full gate of the testing.\"; \"Land r133 now\"). Contents: R133-57 df7297fad, R133-58 014e7257e, R133-59 43f038051, R133-60 d84044e50, R133-61 cc7bd1c1e (queue rows #57-#61; 40 of 48 candidates declared, 8 omitted fail-closed), the base test fix 6edc07c8c (Parser::declared_non_local_exit classified in PARSER_FIELDS; every_parser_field_is_classified_in_declaration_order failed on main 035b4637c after c17951915), and their integration amendments. Base main 035b4637c; every card started from it. Each card's scoped gate was stopped by user decision before its provider workspace tests finished; their crate tests, contracts.py sync and check exit 0. On the merged tip: contracts.py sync no change, check exit 0, quirin-audit views --check exit 0 (80 multi-module functions, 84 relations). Full landing gate via scripts/gate_scope.py --base 035b4637c --full --landing through private/toolchain/env.sh on 0dbef4792: all 14 steps exit 0; Rust 737 units / 783 summaries, 10886 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 861 tests OK; provider package build/verify exit 0; provider workspace tests 206 passed, 1 ignored; provider fmt and Clippy exit 0. No card changes Lean; check_lean_audits.py exit 0 (589 audits). Main did not move during the gate. Pinned-route parity (quirin-audit measure --declared) was not run, and land.py publish still cannot run on this host until unprivileged user namespaces are allowed; it is owed.",
-  "workspace_tests": 10886,
-  "provider_tests": 206,
+  "note": "Landing integrate/r134. USER DECISIONS 2026-12-09: \"Start the next five cards with agy -p\"; \"NO, R134-1 must be a part of this landing\"; \"Delegate the tip-only failures to agy and fix them\". 2026-12-10: \"Land r134 when the gate passes\". Contents: R134-1 (flb_json_mut_strncpy contract), R134-2 (rule 114), R134-3 (rule 115), R134-4 (rule 116), R134-5 (rule 117); the base fixes 946b28815 (walker entries), c62fa0b42 (declared_entry_check) and c79db03c5 (two stale ABI expectations after main d12a41d2e); the integration amendment 6902cfaf0 (rules 114 and 115); and the reading-site pin fix 3965ba6a3. Every card was written by headless Antigravity from base 7d7f585b2. The batch was rebased with --rebase-merges onto 729ae45b1. Full landing gate via scripts/gate_scope.py --base 729ae45b1 --full --landing through private/toolchain/env.sh on c79db03c5: 13 of 14 steps exit 0. Rust: 739 units / 785 summaries, 10930 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Lean: 595 audits exit 0. Provider package build/verify exit 0. Provider: 207 passed, 1 ignored. Provider fmt and Clippy exit 0. Python: 861 tests, 1 failure (matrix lean_audits 589 vs 595), which the landing regeneration fixes, and the suite is rerun after the records commit. Pinned-route parity was not run, and land.py publish is still owed on this host.",
+  "workspace_tests": 10930,
+  "provider_tests": 207,
   "python_evidence_validator_tests": 861,
-  "lean_audits": 589,
+  "lean_audits": 595,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7132,6 +7132,7 @@
    "AuditFrameEffectBinding.lean",
    "AuditFrameHelperTask.lean",
    "AuditFrameHolderOneDeclaration.lean",
+   "AuditFrameInteriorCustody.lean",
    "AuditFunctionPointerDeclarators.lean",
    "AuditFunctionPointerFormal.lean",
    "AuditFunctionTypedefPointer.lean",
@@ -7148,6 +7149,7 @@
    "AuditHypothesisGraph.lean",
    "AuditIdentitySiteScan.lean",
    "AuditIeee754.lean",
+   "AuditInOutReallocSlot.lean",
    "AuditInPlaceCertifiedUse.lean",
    "AuditInPlaceFailureUse.lean",
    "AuditInPlaceMentionGuard.lean",
@@ -7243,6 +7245,7 @@
    "AuditNestedCallEffects.lean",
    "AuditNeutralExpressionPosition.lean",
    "AuditNeutralFrameRecursion.lean",
+   "AuditNeutralInitSummary.lean",
    "AuditNeutralPrefixPreservation.lean",
    "AuditNoBuildScope.lean",
    "AuditNullConditional.lean",
@@ -7341,6 +7344,7 @@
    "AuditReadOnlyActualFrame.lean",
    "AuditReadShare.lean",
    "AuditReallocCoActual.lean",
+   "AuditReallocatedReturnWrapper.lean",
    "AuditReasonCarrier.lean",
    "AuditReasonCategory.lean",
    "AuditReclamation.lean",
@@ -7400,6 +7404,7 @@
    "AuditReturnPositionEscape.lean",
    "AuditReturnRefusedCallLowering.lean",
    "AuditReturnStrictMemberNull.lean",
+   "AuditReturnTernary.lean",
    "AuditReviewHoldStanding.lean",
    "AuditRkLogCallerFrame.lean",
    "AuditRouteSelection.lean",
@@ -7469,6 +7474,7 @@
    "AuditSymbolicClassAdmission.lean",
    "AuditSymbolicOverlapAdmission.lean",
    "AuditSyncRunFacts.lean",
+   "AuditTaint.lean",
    "AuditTaskExecution.lean",
    "AuditTaskRecordCaptures.lean",
    "AuditTaskTraceFixedOutcomes.lean",
@@ -7528,9 +7534,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 0dbef4792 (base 035b4637c): 14 of 14 steps exit 0 (Rust 10886 passed, provider 206 passed / 1 ignored, Python 861); Lean 589 audits exit 0",
+  "standing_gate": "full landing gate on c79db03c5 (base 729ae45b1): 13 of 14 steps exit 0 (Rust 10930 passed, provider 207 passed / 1 ignored); Python 860/861 before the matrix regeneration; Lean 595 audits exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/r133-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/r134-integration/integration/gate.json)"
  },
  "named_followups": [
   {

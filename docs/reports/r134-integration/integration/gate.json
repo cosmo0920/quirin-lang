@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/r134. USER DECISIONS 2026-12-09: \"Start the next five cards with agy -p\"; \"NO, R134-1 must be a part of this landing\"; \"Delegate the tip-only failures to agy and fix them\". 2026-12-10: \"Land r134 when the gate passes\". Contents: R134-1 (flb_json_mut_strncpy contract), R134-2 (rule 114), R134-3 (rule 115), R134-4 (rule 116), R134-5 (rule 117); the base fixes 946b28815 (walker entries), c62fa0b42 (declared_entry_check) and c79db03c5 (two stale ABI expectations after main d12a41d2e); the integration amendment 6902cfaf0 (rules 114 and 115); and the reading-site pin fix 3965ba6a3. Every card was written by headless Antigravity from base 7d7f585b2. The batch was rebased with --rebase-merges onto 729ae45b1. Full landing gate via scripts/gate_scope.py --base 729ae45b1 --full --landing through private/toolchain/env.sh on c79db03c5: 13 of 14 steps exit 0. Rust: 739 units / 785 summaries, 10930 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Lean: 595 audits exit 0. Provider package build/verify exit 0. Provider: 207 passed, 1 ignored. Provider fmt and Clippy exit 0. Python: 861 tests, 1 failure (matrix lean_audits 589 vs 595), which the landing regeneration fixes, and the suite is rerun after the records commit. Pinned-route parity was not run, and land.py publish is still owed on this host.",
+  "workspace_tests": 10930,
+  "provider_tests": 207,
+  "python_evidence_validator_tests": 861,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on c79db03c5 (base 729ae45b1): 13 of 14 steps exit 0 (Rust 10930 passed, provider 207 passed / 1 ignored); Python 860/861 before the matrix regeneration; Lean 595 audits exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 595
+}
