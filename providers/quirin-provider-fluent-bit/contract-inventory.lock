@@ -2934,8 +2934,8 @@
       "sha256": "81fc7442aea7329c150420f0f492ae35259c5ff5fe803e4d6b45b5702fcbcde7"
     },
     "fluent_bit/json_mut.qv": {
-      "clause_count": 32,
-      "declaration_count": 7,
+      "clause_count": 37,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 3,
@@ -2960,6 +2960,26 @@
           "name": "flb_json_mut_arr",
           "resource_mode": {
             "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_json_mut_strncpy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
               "borrowed"
             ],
             "result": {
@@ -3048,7 +3068,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fa455b95baf0157db8ef191a800a65bfa3e67ced00732e35c654cebd69b4f7c3"
+      "sha256": "0942fde5b9c8ffa9cf1d6b1cfd607e7e7dff9bb13659a982362b5ebc14e814a4"
     },
     "fluent_bit/kv_fstore_lock_engine.qv": {
       "clause_count": 37,

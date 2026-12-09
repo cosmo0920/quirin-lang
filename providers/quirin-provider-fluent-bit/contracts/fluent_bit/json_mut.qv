@@ -23,6 +23,18 @@ module contract;
 //   returning a borrowed pointer or `NULL`.
 // - `flb_json_mut_arr` (`src/flb_json.c:1572-1575`): allocates an array node
 //   owned by `document`, returning a borrowed pointer or `NULL`.
+// - `flb_json_mut_strncpy` (`src/flb_json.c:1577-1598`, public prototype
+//   `include/fluent-bit/flb_json.h:50-52`): returns `NULL` if `document` or
+//   `value` is `NULL` (`:1583-1585`); allocates a `FLB_JSON_MUT_STRING` node
+//   linked into `document->values` via `mut_value_create` (`:730-747`,
+//   called at `:1587`); copies `value[0..length]` into a fresh `flb_sds_t`
+//   via `flb_sds_create_len` (`src/flb_sds.c:58-76`, called at `:1592`,
+//   borrowing `value`). On `flb_sds_create_len` failure (`:1593-1595`),
+//   returns `NULL` while leaving the node linked in `document->values` with
+//   `data.string == NULL`; `flb_json_mut_doc_destroy` (`:1495-1505`) checks
+//   `value->data.string != NULL` before `flb_sds_destroy` and frees the node,
+//   so no leak occurs and the returned pointer (when non-NULL) is borrowed
+//   from `document`.
 // - `flb_json_mut_obj_add_val` (`src/flb_json.c:1869-1880`): links `value`
 //   (already owned by `document`) into `object`; borrows all arguments.
 // - `flb_json_mut_arr_add_val` (`src/flb_json.c:1651-1680`): links `value`
@@ -34,6 +46,16 @@ module contract;
 // - `flb_json_mut_doc_destroy` (`src/flb_json.c:1482-1523`): leading null guard
 //   `if (document == NULL) return;`, frees all document-owned nodes and
 //   `document`.
+//
+// NOT CLAIMED:
+// - Does not claim UTF-8 validity, JSON escaping, or non-NUL content of
+//   `value[0..length]` in `flb_json_mut_strncpy` or `flb_json_mut_obj_add_strn`.
+// - Does not claim that `flb_json_mut_strncpy` leaves `document->values`
+//   unchanged on `flb_sds_create_len` allocation failure (an unreferenced node
+//   with `data.string == NULL` stays linked until `flb_json_mut_doc_destroy`).
+// - Does not declare internal/static `src/flb_json.c` helpers (such as
+//   `mut_value_create`) or other public `flb_json.h` functions not listed
+//   below.
 
 extern fn flb_json_mut_obj(document: ptr<mut, u8>) -> ptr<mut, u8>
 contract {
@@ -46,6 +68,17 @@ extern fn flb_json_mut_arr(document: ptr<mut, u8>) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(document);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn flb_json_mut_strncpy(document: ptr<mut, u8>,
+                               value: ptr<const, u8>,
+                               length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
     ensures normal resource_return_borrowed_from(document, nullable);
 };
 
