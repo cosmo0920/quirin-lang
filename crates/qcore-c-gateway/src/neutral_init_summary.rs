@@ -244,10 +244,11 @@ fn statement(cfg: &crate::legacy_c::LegacyCfg, parameters: &[Option<String>]) ->
 fn formal_decl_id<'a>(function: &'a Value, formal_name: &str) -> Option<&'a str> {
     let mut found = Vec::new();
     for child in children(function) {
-        if kind(child) == "ParmVarDecl" && child["name"].as_str() == Some(formal_name) {
-            if let Some(id) = child["id"].as_str() {
-                found.push(id);
-            }
+        if kind(child) == "ParmVarDecl"
+            && child["name"].as_str() == Some(formal_name)
+            && let Some(id) = child["id"].as_str()
+        {
+            found.push(id);
         }
     }
     match found.as_slice() {

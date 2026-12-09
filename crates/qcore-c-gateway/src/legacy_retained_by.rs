@@ -1040,10 +1040,8 @@ impl Parser<'_> {
                         .then(|| HolderSpelling::Frame((*name).to_owned())),
                     _ => None,
                 };
-                match frame {
-                    Some(held) => operands.overwritten.push((held, holder_text)),
-                    None => return None,
-                }
+                let held = frame?;
+                operands.overwritten.push((held, holder_text));
             }
         } else {
             // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): every member path a
