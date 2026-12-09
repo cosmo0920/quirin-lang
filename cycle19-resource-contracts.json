@@ -56,6 +56,7 @@
     "providers/qcore-provider-libevent/contracts/monkey/logging.qv",
     "providers/qcore-provider-libevent/contracts/monkey/rconf_file_header.qv",
     "providers/qcore-provider-libevent/contracts/monkey/scalar_observation.qv",
+    "providers/qcore-provider-libevent/contracts/monkey/server_core.qv",
     "providers/qcore-provider-libevent/contracts/monkey/string.qv",
     "providers/qcore-provider-libevent/contracts/monkey/vhost_set.qv",
     "qcore-provider-librdkafka:librdkafka/memory.qv",

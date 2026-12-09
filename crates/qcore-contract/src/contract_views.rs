@@ -1533,6 +1533,11 @@ pub enum RelationCheck {
         /// C struct tag → QCore nominal.
         nominals: &'static [(&'static str, &'static str)],
     },
+    /// A source-shape metadata module paired transitively with a resource-v1
+    /// view through an intermediate typed declaration `via` that is checked
+    /// against `detailed` by `SourceShape` and against `view` by
+    /// `LifecycleProfiles`.
+    TransitiveSourceShape { via: &'static str },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -2073,6 +2078,119 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         assumed_premises: &[],
         finding: None,
     },
+    // Monkey: resource-v1 event-loop backend declarations in
+    // `monkey/server_core.qv` beside the typed wrapper/policy profiles in
+    // `monkey/wrapper_paths.qv` and `monkey/wait_source_policy.qv`.
+    RegisteredRelation {
+        function: "_mk_event_add",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_channel_create",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_channel_destroy",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_del",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_inject",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_loop_create",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_loop_create",
+        detailed: "monkey/wait_source_policy.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::TransitiveSourceShape {
+            via: "monkey/wrapper_paths.qv",
+        },
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_loop_destroy",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_loop_destroy",
+        detailed: "monkey/wait_source_policy.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::TransitiveSourceShape {
+            via: "monkey/wrapper_paths.qv",
+        },
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_timeout_create",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_timeout_destroy",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_wait_2",
+        detailed: "monkey/wrapper_paths.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::LifecycleProfiles,
+        assumed_premises: &[],
+        finding: None,
+    },
+    RegisteredRelation {
+        function: "_mk_event_wait_2",
+        detailed: "monkey/wait_source_policy.qv",
+        view: "monkey/server_core.qv",
+        check: RelationCheck::TransitiveSourceShape {
+            via: "monkey/wrapper_paths.qv",
+        },
+        assumed_premises: &[],
+        finding: None,
+    },
     // The Libevent callback's summary declares only its user argument, the
     // C callback's third parameter.
     RegisteredRelation {
@@ -2177,6 +2295,27 @@ fn check_relation_with_declarations(
                 projection,
                 nominals,
             )
+        }
+        RelationCheck::TransitiveSourceShape { via } => {
+            let via_decl = find_declaration(declarations, relation.function, via)?;
+            let has_source_shape = REGISTERED_RELATIONS.iter().any(|entry| {
+                entry.function == relation.function
+                    && entry.detailed == relation.detailed
+                    && entry.view == via
+                    && matches!(entry.check, RelationCheck::SourceShape { .. })
+            });
+            if !has_source_shape {
+                Err(format!(
+                    "missing registered SourceShape relation ({} / {via})",
+                    relation.detailed
+                ))
+            } else {
+                check_lifecycle_profiles(via_decl, view).map(|mut evidence| {
+                    evidence.detailed = detailed.module.clone();
+                    evidence.relation = "transitive_source_shape";
+                    evidence
+                })
+            }
         }
     }
     .map_err(context)?;

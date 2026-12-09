@@ -16,6 +16,7 @@
     "contracts/monkey/rconf_file_header.qv": "db2407bfbeba742dcde06c722503dc280a3c6c01f2801b7fd546d7bb7ee91803",
     "contracts/monkey/result_range.qv": "d6ea9b348959caed059718d594b6a30f4290c130c0bc89116ed02ce92f1a82c7",
     "contracts/monkey/scalar_observation.qv": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303",
+    "contracts/monkey/server_core.qv": "d9515e5927963c33bf861e4441f60b14713df330bfac243dbfc9d3b8d1e33efe",
     "contracts/monkey/string.qv": "ee0d13e55f40331438e572703773a222c56a519e511a8ff885be1616fecba8a2",
     "contracts/monkey/timeout_teardown.qv": "404892b072c89ca07ede6b607661bb61b12bb1e43928f20fca09fa2ebe17b7f9",
     "contracts/monkey/vhost_set.qv": "1d9b9bad2a1e1f30cb2530cb600c831eeffee5c387c796b996f26efcc314af46",

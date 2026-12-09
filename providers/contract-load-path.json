@@ -168,6 +168,7 @@
         "monkey/rconf_file_header.qv",
         "monkey/result_range.qv",
         "monkey/scalar_observation.qv",
+        "monkey/server_core.qv",
         "monkey/string.qv",
         "monkey/timeout_teardown.qv",
         "monkey/vhost_set.qv",
@@ -234,6 +235,7 @@
         "monkey/memory.qv",
         "monkey/rconf_file_header.qv",
         "monkey/scalar_observation.qv",
+        "monkey/server_core.qv",
         "monkey/string.qv",
         "monkey/vhost_set.qv"
       ],

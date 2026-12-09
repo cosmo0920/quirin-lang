@@ -1,29 +1,61 @@
 {
   "schema_version": 1,
-  "multi_module_functions": 80,
-  "relation_count": 84,
+  "multi_module_functions": 87,
+  "relation_count": 97,
   "relation_kinds": {
-    "lifecycle_profiles": 41,
+    "lifecycle_profiles": 51,
     "lifecycle_profiles_refined": 1,
     "null_deref_beside": 25,
     "projection": 11,
     "renamed_equivalent": 1,
-    "source_shape": 5
+    "source_shape": 5,
+    "transitive_source_shape": 3
   },
   "multi_module": {
     "__errno_location": [
       "libc/errno.qv",
       "libc/null_deref.qv"
     ],
+    "_mk_event_add": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_channel_create": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_channel_destroy": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_del": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_inject": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
     "_mk_event_loop_create": [
+      "monkey/server_core.qv",
       "monkey/wait_source_policy.qv",
       "monkey/wrapper_paths.qv"
     ],
     "_mk_event_loop_destroy": [
+      "monkey/server_core.qv",
       "monkey/wait_source_policy.qv",
       "monkey/wrapper_paths.qv"
     ],
+    "_mk_event_timeout_create": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
+    "_mk_event_timeout_destroy": [
+      "monkey/server_core.qv",
+      "monkey/wrapper_paths.qv"
+    ],
     "_mk_event_wait_2": [
+      "monkey/server_core.qv",
       "monkey/wait_source_policy.qv",
       "monkey/wrapper_paths.qv"
     ],
@@ -343,10 +375,66 @@
       "source": "registry"
     },
     {
+      "function": "_mk_event_add",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_channel_create",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_channel_destroy",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_del",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_inject",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_loop_create",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "transitive_source_shape",
+      "source": "registry"
+    },
+    {
       "function": "_mk_event_loop_create",
       "detailed": "monkey/wait_source_policy.qv",
       "view": "monkey/wrapper_paths.qv",
       "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_loop_create",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_loop_destroy",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "transitive_source_shape",
       "source": "registry"
     },
     {
@@ -357,10 +445,45 @@
       "source": "registry"
     },
     {
+      "function": "_mk_event_loop_destroy",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_timeout_create",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_timeout_destroy",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_wait_2",
+      "detailed": "monkey/wait_source_policy.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "transitive_source_shape",
+      "source": "registry"
+    },
+    {
       "function": "_mk_event_wait_2",
       "detailed": "monkey/wait_source_policy.qv",
       "view": "monkey/wrapper_paths.qv",
       "relation": "source_shape",
+      "source": "registry"
+    },
+    {
+      "function": "_mk_event_wait_2",
+      "detailed": "monkey/wrapper_paths.qv",
+      "view": "monkey/server_core.qv",
+      "relation": "lifecycle_profiles",
       "source": "registry"
     },
     {

@@ -422,7 +422,29 @@ impl Parser<'_> {
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
-        if !(is_nested_refusal(description) || description == FORMAL_EMBEDDED)
+        let has_borrowed_view_nested_call = description == super::call_argument_access::GATE_REFUSAL
+            && {
+                let texts = tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                super::find_call(&texts)
+                    .and_then(|(call_index, _)| super::nested_call(&texts, call_index))
+                    .and_then(|inner_name| self.contracts.contract(inner_name))
+                    .is_some_and(|inner| {
+                        matches!(
+                            inner.result,
+                            qcore_schemas::contract::ResourceReturnMode::Derived {
+                                extent: qcore_schemas::contract::DerivedExtent::Borrowed
+                                    | qcore_schemas::contract::DerivedExtent::Interior,
+                                ..
+                            }
+                        )
+                    })
+            };
+        if !(is_nested_refusal(description)
+            || description == FORMAL_EMBEDDED
+            || has_borrowed_view_nested_call)
             || self.nested_call_declines(tokens)
         {
             return None;
@@ -887,7 +909,8 @@ pub(super) fn admitted_borrowed_view_nested_calls(
     if !matches!(
         inner.result,
         qcore_schemas::contract::ResourceReturnMode::Derived {
-            extent: qcore_schemas::contract::DerivedExtent::Borrowed,
+            extent: qcore_schemas::contract::DerivedExtent::Borrowed
+                | qcore_schemas::contract::DerivedExtent::Interior,
             ..
         }
     ) {
