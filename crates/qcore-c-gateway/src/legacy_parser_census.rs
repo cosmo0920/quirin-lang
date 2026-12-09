@@ -37,7 +37,8 @@ impl Parser<'_> {
         // already recorded; recording it again would double-count. So would the
         // call argument rule's second classification of a refused statement
         // (card W44-INDIRECT-CALL-ARGUMENT-ACCESS).
-        if self.admit_derived_returns || self.argument_probe.rerun {
+        if self.admit_derived_returns || self.admit_reallocated_returns || self.argument_probe.rerun
+        {
             return;
         }
         crate::indirect_census::record(
@@ -185,7 +186,11 @@ impl Parser<'_> {
         instruction: &LegacyInstruction,
     ) {
         use crate::sub_object_store_census as census;
-        if !census::collecting() || self.admit_derived_returns || self.argument_probe.rerun {
+        if !census::collecting()
+            || self.admit_derived_returns
+            || self.admit_reallocated_returns
+            || self.argument_probe.rerun
+        {
             return;
         }
         let texts = tokens
@@ -569,7 +574,7 @@ impl Parser<'_> {
     /// feature off; called only after every return route has refused.
     #[cfg(feature = "indirect-census")]
     pub(super) fn census_return(&self, line: usize, texts: &[&str]) {
-        if self.admit_derived_returns {
+        if self.admit_derived_returns || self.admit_reallocated_returns {
             return;
         }
         let calls = texts

@@ -1,0 +1,10 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "R134-3",
+  "base": "7d7f585b2",
+  "measured_tip": "f99a3ec2c",
+  "profiles": [],
+  "increment_paragraph": "**R134-3** (batch r134, gateway rule 115; [report](../../reports/r134-3-return-derived-realloc/README.md)). Admits direct `return f(args);` wrappers of callees with `ResourceReturnMode::Reallocated { parameter, nullable: true }` (`flb_json_yyjson_realloc` in `src/flb_json.c`) through a dedicated reallocated-return CFG (`admit_reallocated_returns` / `build_reallocated_return_cfg`) and W4 inference route (`legacy_reallocated_summary.rs`), while leaving `escapes_only_fresh_custody` unchanged on ordinary CFGs. Admission requires the replaced argument to be a bare formal `P` (no cast or expression, no `uncast_returned_call` rewrite), no other custody event before or beside the return, and validation of the re-targeted `Reallocated { parameter: P, nullable: true }` summary (`P`: `Owned { nullable: false }`, all other formals `Borrowed`) under `observations_match_contract` and `validates_under_reported_premises`. `Derived` return-call wrappers were already implemented by `W43-RESULT-ALIAS-RETURNED`; `mutable_value_to_yyjson` and `msgpack_to_yyjson_mut` remain `Unknown` due to anonymous-union member actuals (`value->data.*`, `object->via.*`) and recursion/nested calls, recorded as follow-ups. Lean `QCore.ReallocatedReturnWrapper` (`AuditReallocatedReturnWrapper.lean`, 8 audited theorems; 591/591 Lean audits pass) proves fail-closed refusal on ordinary CFGs and missing premises, and that the re-targeted summary is the composition of `f`'s `Reallocated` contract with the identity on formal `P`. On Fluent Bit `1a9b0d532` `src/flb_json.c`, `flb_json_yyjson_realloc` moves `Unknown` -> `Safe` (`Safe` 11 -> 12, `Unknown` 50 -> 49, `Pending` 0, `Unsafe` 0), matching `PREDICTION.md`.",
+  "status_edits": [],
+  "ledger": []
+}

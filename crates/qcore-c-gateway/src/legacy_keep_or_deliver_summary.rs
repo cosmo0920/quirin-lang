@@ -102,6 +102,7 @@ pub(super) fn infer(
                 environment,
                 &summary.delivered,
                 false,
+                false,
             )
             .ok()
         })?;

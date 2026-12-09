@@ -63,8 +63,8 @@ use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract, Resou
 
 use super::{
     AnalysisStatus, EntryCustody, LegacyFunctionSummary, Token, analyze_cfg_with_entry,
-    build_derived_return_cfg, build_function_cfg, checked_spec, function_parameters,
-    member_release,
+    build_derived_return_cfg, build_function_cfg, build_reallocated_return_cfg, checked_spec,
+    function_parameters, member_release,
 };
 use crate::legacy_summary::CustodyDerivation;
 
@@ -209,11 +209,18 @@ fn entry_holds(
     let Some(parameters) = function_parameters(tokens, function) else {
         return false;
     };
-    // As the row route: a derived result is checked on the CFG that desugars
-    // a derived `return f(…)`.
+    // As the row route: a derived or reallocated result is checked on the CFG
+    // that desugars `return f(…)`.
     let entry_cfg =
         if matches!(declared.result, ResourceReturnMode::Derived { .. }) && contextual.is_none() {
             match build_derived_return_cfg(tokens, function, derivation.environment()) {
+                Ok(cfg) => cfg,
+                Err(_) => return false,
+            }
+        } else if matches!(declared.result, ResourceReturnMode::Reallocated { .. })
+            && contextual.is_none()
+        {
+            match build_reallocated_return_cfg(tokens, function, derivation.environment()) {
                 Ok(cfg) => cfg,
                 Err(_) => return false,
             }

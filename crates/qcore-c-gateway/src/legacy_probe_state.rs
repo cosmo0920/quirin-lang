@@ -123,6 +123,7 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     ("census_function", FieldClass::Census),
     ("census_bindings", FieldClass::Census),
     ("admit_derived_returns", FieldClass::FunctionFact),
+    ("admit_reallocated_returns", FieldClass::FunctionFact),
     ("argument_probe", FieldClass::ProbeState),
     ("member_releases", FieldClass::FunctionFact),
     ("member_effect_reading", FieldClass::FunctionFact),
@@ -240,6 +241,7 @@ impl Parser<'_> {
             #[cfg(feature = "indirect-census")]
                 census_bindings: _,
             admit_derived_returns: _,
+            admit_reallocated_returns: _,
             argument_probe,
             member_releases: _,
             // Card MEMBER-EFFECT-SUMMARY: an immutable reading of the body.

@@ -80,6 +80,8 @@ pub struct ConstructionContext {
     pub tokens: ObjectId,
     pub contracts: ObjectId,
     pub admit_derived_returns: bool,
+    #[serde(default)]
+    pub admit_reallocated_returns: bool,
     pub own: Option<crate::legacy_c::ResourceFunctionContract>,
 }
 
