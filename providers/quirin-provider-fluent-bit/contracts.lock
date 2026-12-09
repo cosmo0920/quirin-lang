@@ -6328,6 +6328,35 @@
       ]
     },
     {
+      "function": "flb_json_mut_strncpy",
+      "module": "fluent_bit/json_mut.qv",
+      "contract_sha256": "e0e4b7bfd87ce4b1477989c1ed9e11166acb4279c463dbcdb43b6170aa55817c",
+      "pinned_at": "2026-12-09T11:11:33Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_json.h",
+              "kind": "declaration",
+              "declaration_sha256": "7707c5d39d5b067b4fa7526fa78bb01441b375fcc2b3d51742794018250302c6"
+            },
+            {
+              "path": "src/flb_json.c",
+              "kind": "definition",
+              "declaration_sha256": "7707c5d39d5b067b4fa7526fa78bb01441b375fcc2b3d51742794018250302c6",
+              "body_sha256": "0cd8a0204b45d44c288f4c7ad01da7350c828a964f579ea17f5eba810d8a1aac"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_kv_get_key_value",
       "module": "fluent_bit/kv_fstore_lock_engine.qv",
       "contract_sha256": "7829b414ac568ea6462bcb629e4197e3959d2655a3d35f914a0d5eb9d7c93024",
