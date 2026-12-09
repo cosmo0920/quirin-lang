@@ -61,7 +61,7 @@
 //! refusal. Not switchable: a switch would re-admit an unchecked premise.
 //! The Lean model is `QCore.ElementLinkPremises`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{AbstractState, LegacyInstruction};
 
@@ -209,6 +209,10 @@ pub(crate) enum Reach {
     Nothing,
     /// Only objects at these sites.
     Sites(BTreeSet<usize>),
+    /// Only specific fields of objects at these sites (a same-unit
+    /// characterised helper with `whole_escaped == false`;
+    /// `QCore.ScalarCallKillPolicy.characterisedPreserves`).
+    SiteMembers(BTreeMap<usize, BTreeSet<String>>),
     /// Possibly any object.
     Everything,
 }
@@ -372,14 +376,31 @@ fn call_reach(
     state: &AbstractState,
     arguments: &[Option<String>],
     scalar_actuals: &[usize],
+    member_release_actuals: &[usize],
+    characterised_touched: Option<&BTreeSet<String>>,
     nested: &[crate::legacy_c::NestedContractCall],
     destination: Option<&str>,
 ) -> Reach {
+    if let Some(touched) = characterised_touched
+        && nested.is_empty()
+        && destination.is_none()
+        && let [Some(place)] = arguments
+    {
+        return match reach_places(state, [place.as_str()]) {
+            Reach::Sites(sites) => Reach::SiteMembers(
+                sites
+                    .into_iter()
+                    .map(|site| (site, touched.clone()))
+                    .collect(),
+            ),
+            other => other,
+        };
+    }
     let actuals = arguments
         .iter()
         .enumerate()
         .map(|(index, place)| {
-            if scalar_actuals.contains(&index) {
+            if scalar_actuals.contains(&index) || member_release_actuals.contains(&index) {
                 Kind::Scalar
             } else if place.is_some() {
                 Kind::Place
@@ -441,11 +462,15 @@ pub(in crate::legacy_c) fn reach(instruction: &LegacyInstruction, state: &Abstra
             nested,
             destination,
             scalar_actuals,
+            member_release_actuals,
+            characterised_touched,
             ..
         } => call_reach(
             state,
             arguments,
             scalar_actuals,
+            member_release_actuals,
+            characterised_touched.as_ref(),
             nested,
             destination.as_deref(),
         ),
@@ -498,6 +523,20 @@ pub(in crate::legacy_c) fn before_nested(
                     || !reached.contains(site)
             });
         }
+        Reach::SiteMembers(reached) => {
+            state.link_ready.retain(|(site, member)| {
+                reached
+                    .get(site)
+                    .is_none_or(|touched| !touched.contains(member))
+            });
+            state.carried_links.retain(|site, record| match record {
+                super::carried_link::CarriedLink::Spent(_) => true,
+                super::carried_link::CarriedLink::Ready(member)
+                | super::carried_link::CarriedLink::Owed(member) => reached
+                    .get(site)
+                    .is_none_or(|touched| !touched.contains(member)),
+            });
+        }
         Reach::Everything => {
             state.link_ready.clear();
             super::carried_link::forget_ready(state);
@@ -514,6 +553,11 @@ pub(in crate::legacy_c) fn retain(instruction: &LegacyInstruction, state: &mut A
     match reach(instruction, state) {
         Reach::Nothing => {}
         Reach::Sites(reached) => state.link_ready.retain(|(site, _)| !reached.contains(site)),
+        Reach::SiteMembers(reached) => state.link_ready.retain(|(site, member)| {
+            reached
+                .get(site)
+                .is_none_or(|touched| !touched.contains(member))
+        }),
         Reach::Everything => state.link_ready.clear(),
     }
 }

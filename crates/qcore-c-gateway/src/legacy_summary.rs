@@ -240,7 +240,12 @@ impl CustodyDerivation {
 
     /// The contract a defined function's own body is checked against.
     pub(crate) fn entry_contract(&self, function: &str) -> Option<&ResourceFunctionContract> {
-        self.environment.contract(function)
+        self.environment.contract(function).or_else(|| {
+            self.environment
+                .retaining_contract(function)
+                .filter(|declared| declared.is_member_paths_only())
+                .map(|declared| &declared.contract)
+        })
     }
 
     /// The validated summary this derivation read off `function`'s own body,

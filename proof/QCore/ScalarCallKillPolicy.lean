@@ -361,4 +361,30 @@ theorem vectors_hold :
     killVectors.all (fun (a, n, b, r) => decidedBefore a n == b && decided a n == r) = true := by
   decide
 
+/-!
+## Member-disjoint link preservation (same-unit characterised helpers & member releases)
+
+A same-unit characterised helper `H(p)` with `wholeEscaped = false` touches only the
+fields in `touched : List String`, so any carried or initialised link on `p->m` with
+`m ∉ touched` is untouched; if `m ∈ touched` or `wholeEscaped = true`, the link is killed.
+-/
+
+/-- Whether a same-unit characterised call on `site` preserves a link record on `member`. -/
+def characterisedPreserves (wholeEscaped : Bool) (touched : List String) (member : String) : Bool :=
+  !wholeEscaped && !(touched.contains member)
+
+theorem characterised_escaped_kills (touched : List String) (member : String) :
+    characterisedPreserves true touched member = false := by
+  simp [characterisedPreserves]
+
+theorem characterised_touched_member_kills (touched : List String) (member : String)
+    (ht : member ∈ touched) :
+    characterisedPreserves false touched member = false := by
+  simp [characterisedPreserves, ht]
+
+theorem characterised_disjoint_member_preserves (touched : List String) (member : String)
+    (hd : member ∉ touched) :
+    characterisedPreserves false touched member = true := by
+  simp [characterisedPreserves, hd]
+
 end QCore.ScalarCallKillPolicy

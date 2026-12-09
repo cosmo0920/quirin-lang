@@ -259,12 +259,20 @@ pub(super) fn rewrite_released_positions(
     result: &mut LegacyInstruction,
     used: &[AdmittedArgument],
 ) {
-    let LegacyInstruction::ContractCall { contract, .. } = result else {
+    let LegacyInstruction::ContractCall {
+        contract,
+        member_release_actuals,
+        ..
+    } = result
+    else {
         return;
     };
     for entry in used.iter().filter(|entry| entry.release) {
         if let Some(mode) = contract.parameters.get_mut(entry.index) {
             *mode = ResourceParameterMode::Borrowed;
+        }
+        if !member_release_actuals.contains(&entry.index) {
+            member_release_actuals.push(entry.index);
         }
     }
 }
@@ -360,7 +368,34 @@ pub(super) fn guard_unit_callees(
         })
     };
     let count = cfg.nodes.len();
+    let mut characterised_cache = BTreeMap::<String, Option<BTreeSet<String>>>::new();
     for id in 0..count {
+        if let LegacyInstruction::ContractCall {
+            function,
+            destination: None,
+            arguments,
+            nested,
+            characterised_touched,
+            ..
+        } = &mut cfg.nodes[id].instruction
+            && nested.is_empty()
+            && matches!(arguments.as_slice(), [Some(_)])
+        {
+            let touched = characterised_cache
+                .entry(function.clone())
+                .or_insert_with(|| {
+                    match member_effect(tokens, function, contracts, &mut BTreeSet::new()) {
+                        Some(MemberEffect::Characterised {
+                            touched,
+                            whole_escaped: false,
+                            ..
+                        }) => Some(touched),
+                        _ => None,
+                    }
+                })
+                .clone();
+            *characterised_touched = touched;
+        }
         let mut actuals = Vec::<String>::new();
         for (function, arguments) in guarded_calls(&cfg.nodes[id].instruction) {
             if !is_guarded(function) {
@@ -635,6 +670,10 @@ pub(super) enum MemberEffect {
     Characterised {
         touched: BTreeSet<String>,
         released: BTreeSet<String>,
+        /// True if the formal was passed whole to an external (no-body) callee
+        /// anywhere in the chain, so its untouched fields are not bounded by
+        /// `touched`.
+        whole_escaped: bool,
     },
     /// Any other use: a copy, an address, another actual, an uncontracted
     /// callee, a recursive chain.
@@ -679,6 +718,7 @@ fn characterise(
     let actuals = member_actuals(&texts);
     let mut touched = BTreeSet::new();
     let mut released = BTreeSet::new();
+    let mut whole_escaped = false;
     for at in 0..texts.len() {
         if texts[at] != formal {
             continue;
@@ -718,14 +758,20 @@ fn characterise(
             match member_effect(tokens, inner, contracts, visiting) {
                 // No body here: the declaration governs what it does
                 // through its argument (P-B08-SHALLOW); an undeclared one
-                // is not characterised.
-                None if contracts.contract(inner).is_some() => continue,
+                // is not characterised. Mark `whole_escaped` so callers do not
+                // assume untouched fields are preserved.
+                None if contracts.contract(inner).is_some() => {
+                    whole_escaped = true;
+                    continue;
+                }
                 Some(MemberEffect::Characterised {
                     touched: inner_touched,
                     released: inner_released,
+                    whole_escaped: inner_escaped,
                 }) => {
                     touched.extend(inner_touched);
                     released.extend(inner_released);
+                    whole_escaped |= inner_escaped;
                     continue;
                 }
                 None | Some(MemberEffect::Unknown) => return MemberEffect::Unknown,
@@ -733,7 +779,11 @@ fn characterise(
         }
         return MemberEffect::Unknown;
     }
-    MemberEffect::Characterised { touched, released }
+    MemberEffect::Characterised {
+        touched,
+        released,
+        whole_escaped,
+    }
 }
 
 /// The admissible `(base, member)` places of one body.
@@ -867,7 +917,9 @@ fn admissible_places(
                 let callee = texts[*call];
                 match member_effect(tokens, callee, contracts, &mut BTreeSet::new()) {
                     None => {}
-                    Some(MemberEffect::Characterised { touched, released }) => {
+                    Some(MemberEffect::Characterised {
+                        touched, released, ..
+                    }) => {
                         if released.contains(field) && unconditionally_after(*call) {
                             double_releases
                                 .entry((base.clone(), field.to_owned()))
@@ -884,7 +936,9 @@ fn admissible_places(
             for call in &base_borrows {
                 let callee = texts[*call];
                 match member_effect(tokens, callee, contracts, &mut BTreeSet::new()) {
-                    Some(MemberEffect::Characterised { touched, released }) => {
+                    Some(MemberEffect::Characterised {
+                        touched, released, ..
+                    }) => {
                         if released.contains(field) || (*call > release && touched.contains(field))
                         {
                             withheld = true;

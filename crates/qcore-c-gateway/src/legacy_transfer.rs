@@ -4802,6 +4802,8 @@ pub(super) fn transfer_base(
             retention,
             scalar_actuals: _,
             reallocation_reads,
+            member_release_actuals: _,
+            characterised_touched: _,
         } => {
             // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call
             // whose other actual names the reallocated object is refused.

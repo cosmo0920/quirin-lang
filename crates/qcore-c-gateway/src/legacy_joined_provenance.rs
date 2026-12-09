@@ -831,6 +831,8 @@ mod tests {
             retention: None,
             scalar_actuals: Vec::new(),
             reallocation_reads: Vec::new(),
+            member_release_actuals: Vec::new(),
+            characterised_touched: None,
         };
         cfg.conditional_names.insert("q".to_string());
         let reachable = BTreeSet::from([0, 1, 2, 3]);
@@ -938,6 +940,8 @@ mod tests {
             retention: None,
             scalar_actuals: Vec::new(),
             reallocation_reads: Vec::new(),
+            member_release_actuals: Vec::new(),
+            characterised_touched: None,
         }
     }
 

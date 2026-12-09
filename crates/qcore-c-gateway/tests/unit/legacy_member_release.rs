@@ -630,3 +630,91 @@ fn guarded_non_null_member_release_certifies_while_unguarded_refuses() {
         with_helper.functions["subject"].diagnostics
     );
 }
+
+#[test]
+fn carried_link_survives_member_release_and_disjoint_helper() {
+    let extra = "module contract;\n\
+         extern fn q_list_del(e: ptr<mut, u8>) -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_borrowed(e);\n\
+             ensures normal resource_unpublished(e);\n\
+             ensures normal resource_return_none();\n\
+         };\n\
+         extern fn subject(n: ptr<mut, u8>) -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_unpublished(n, _head);\n\
+             ensures normal resource_released(n, nonnull);\n\
+             ensures normal resource_return_none();\n\
+             quant live #n: item.buf |-> #released;\n\
+         };\n\
+         extern fn q_nop() -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_return_none();\n\
+         };\n";
+    let sources = [
+        (
+            "q_base.qcore".to_owned(),
+            include_str!("../fixtures/contracts/q_base.qv").to_owned(),
+        ),
+        (
+            "q_nullable.qcore".to_owned(),
+            include_str!("../fixtures/contracts/q_nullable.qv").to_owned(),
+        ),
+        ("q_peek.qcore".to_owned(), Q_PEEK.to_owned()),
+        ("q_list.qcore".to_owned(), extra.to_owned()),
+    ]
+    .into_iter()
+    .collect();
+    let contracts = crate::contract_loader::load_resource_contract_sources(&sources).unwrap();
+    let header = "struct q_list { struct q_list *prev; struct q_list *next; };\n\
+         struct item { void *buf; int n; struct q_list _head; };\n";
+    let disjoint = format!(
+        "{header}\
+         void helper(struct item *n) {{\n\
+             if (n->n != 0) {{\n\
+                 q_peek(n->buf);\n\
+             }}\n\
+         }}\n\
+         void subject(struct item *n) {{\n\
+             if (n->buf) {{\n\
+                 helper(n);\n\
+                 q_free(n->buf);\n\
+             }}\n\
+             q_nop();\n\
+             q_list_del(&n->_head);\n\
+             q_nullable_free(n);\n\
+         }}\n"
+    );
+    let summary = analyze_legacy_c_translation_unit(&disjoint, "subject", &contracts).unwrap();
+    assert_eq!(
+        status(&summary, "subject"),
+        AnalysisStatus::Safe,
+        "disjoint helper + member release must preserve carried link: {:?}",
+        summary.functions["subject"].diagnostics
+    );
+
+    let touching = format!(
+        "{header}\
+         void helper(struct item *n) {{\n\
+             q_list_del(&n->_head);\n\
+         }}\n\
+         void subject(struct item *n) {{\n\
+             if (n->buf) {{\n\
+                 helper(n);\n\
+                 q_free(n->buf);\n\
+             }}\n\
+             q_nop();\n\
+             q_list_del(&n->_head);\n\
+             q_nullable_free(n);\n\
+         }}\n"
+    );
+    let summary_bad = analyze_legacy_c_translation_unit(&touching, "subject", &contracts).unwrap();
+    assert_ne!(
+        status(&summary_bad, "subject"),
+        AnalysisStatus::Safe,
+        "helper touching _head must kill carried link"
+    );
+}

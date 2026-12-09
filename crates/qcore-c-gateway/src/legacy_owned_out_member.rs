@@ -186,6 +186,8 @@ impl Parser<'_> {
                 retention,
                 scalar_actuals,
                 reallocation_reads,
+                member_release_actuals,
+                characterised_touched,
             }) if function == minted
                 && contract == minted_contract
                 && produced_sites.is_empty()
@@ -207,6 +209,8 @@ impl Parser<'_> {
                     retention,
                     scalar_actuals,
                     reallocation_reads,
+                    member_release_actuals,
+                    characterised_touched,
                 }
             }
             _ => {

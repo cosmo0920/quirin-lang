@@ -216,6 +216,14 @@ pub(in crate::legacy_c) fn retain(instruction: &LegacyInstruction, state: &mut A
         super::link_member::Reach::Sites(sites) => state.carried_links.retain(|site, record| {
             matches!(record, CarriedLink::Spent(_)) || !sites.contains(site)
         }),
+        super::link_member::Reach::SiteMembers(site_members) => {
+            state.carried_links.retain(|site, record| match record {
+                CarriedLink::Spent(_) => true,
+                CarriedLink::Ready(member) | CarriedLink::Owed(member) => site_members
+                    .get(site)
+                    .is_none_or(|touched| !touched.contains(member)),
+            });
+        }
         super::link_member::Reach::Everything => forget_ready(state),
     }
 }

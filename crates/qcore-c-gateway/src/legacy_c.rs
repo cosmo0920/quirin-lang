@@ -772,6 +772,17 @@ pub enum LegacyInstruction {
         /// Empty for every other call.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         reallocation_reads: Vec<String>,
+        /// Positions lowered by `member_release::rewrite_released_positions`
+        /// (admitted child-pointer member releases `base->field`, disjoint from
+        /// `base`'s intrusive list link members). Read only by `link_member::reach`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        member_release_actuals: Vec<usize>,
+        /// For a single-argument call to a same-unit characterised helper with
+        /// `whole_escaped == false`, the exact set of fields of its formal that
+        /// the helper touches (`QCore.ScalarCallKillPolicy.characterisedPreserves`).
+        /// Read only by `link_member::reach`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        characterised_touched: Option<BTreeSet<String>>,
     },
     BranchOnNull {
         source: String,
@@ -3929,6 +3940,7 @@ fn analyze_defined_function_unscoped(
                             if candidate.status == AnalysisStatus::Safe
                                 && candidate.diagnostics.is_empty()
                                 && derivation.conflict(function).is_none()
+                                && derivation.environment().contract(function).is_some()
                                 && *contract == contract.custody_projection()
                             {
                                 crate::contract_dependencies::validated(function, "entry");

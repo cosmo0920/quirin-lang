@@ -1927,6 +1927,8 @@ impl Parser<'_> {
                 };
                 return LegacyInstruction::ContractCall {
                     reallocation_reads,
+                    member_release_actuals: Vec::new(),
+                    characterised_touched: None,
                     scalar_actuals,
                     container,
                     retention: None,

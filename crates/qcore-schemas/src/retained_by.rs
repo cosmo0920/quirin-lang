@@ -405,6 +405,19 @@ impl RetainingContract {
             .as_ref()
             .is_some_and(|l| !l.bindings.is_empty() || !l.blocks.is_empty())
     }
+    /// True when this retaining declaration carries only `member_paths`
+    /// (`quant live #p: T.f |-> #released;`) beside its custody contract,
+    /// with no other side-table clauses and not withdrawn.
+    #[must_use]
+    pub fn is_member_paths_only(&self) -> bool {
+        if self.member_paths.is_empty() || self.member_paths_withdrawn {
+            return false;
+        }
+        let mut stripped = self.clone();
+        stripped.member_paths.clear();
+        stripped == Self::custody_only(self.contract.clone())
+    }
+
     /// An initially empty side declaration, withheld from the function map.
     #[must_use]
     pub fn custody_only(contract: ResourceFunctionContract) -> Self {
