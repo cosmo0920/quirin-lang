@@ -5206,7 +5206,9 @@ pub(super) fn transfer_base(
                                 diagnostics,
                             );
                         }
-                        qcore_schemas::contract::InteriorLimitedEffect::Owned { member, .. } => {
+                        qcore_schemas::contract::InteriorLimitedEffect::Owned {
+                            member, ..
+                        } => {
                             apply_interior_write(
                                 function,
                                 node.line,
@@ -7446,11 +7448,16 @@ impl InteriorState {
     fn join(self, other: Self) -> Self {
         match (self, other) {
             (Self::Fault, _) | (_, Self::Fault) => Self::Fault,
-            (Self::Live { acquisition_line: a }, Self::Live { acquisition_line: b }) => {
+            (
                 Self::Live {
-                    acquisition_line: a.min(b),
-                }
-            }
+                    acquisition_line: a,
+                },
+                Self::Live {
+                    acquisition_line: b,
+                },
+            ) => Self::Live {
+                acquisition_line: a.min(b),
+            },
             (Self::Live { acquisition_line }, _) | (_, Self::Live { acquisition_line }) => {
                 Self::Live { acquisition_line }
             }
@@ -7469,7 +7476,8 @@ fn apply_interior_init(
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
     let key = (container.to_owned(), member.to_owned());
-    if let Some(InteriorState::Live { acquisition_line }) = state.interior_limited.get(&key).copied()
+    if let Some(InteriorState::Live { acquisition_line }) =
+        state.interior_limited.get(&key).copied()
     {
         diagnostics.insert(LegacyDiagnostic {
             function: function.to_owned(),

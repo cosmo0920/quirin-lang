@@ -118,8 +118,7 @@ fn analyze(entry: &str, body: &str) -> BTreeMap<String, LegacyFunctionSummary> {
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, entry, &contracts)
-        .expect("analysis completes");
+    let result = analyze_unrestricted_c11(&unit, entry, &contracts).expect("analysis completes");
     match result {
         UnrestrictedLegacyResult::Safe(cert) => cert.summary.functions,
         UnrestrictedLegacyResult::Unsafe(summary) => summary.functions,
@@ -182,7 +181,12 @@ fn init_pack_without_move_or_destroy_reports_leak() {
          }\n",
     );
     let func = &report["subject"];
-    assert_eq!(func.status, AnalysisStatus::Unsafe, "{:?}", func.diagnostics);
+    assert_eq!(
+        func.status,
+        AnalysisStatus::Unsafe,
+        "{:?}",
+        func.diagnostics
+    );
     assert!(
         func.diagnostics
             .iter()
@@ -209,7 +213,12 @@ fn destroy_after_move_out_reports_double_release() {
          }\n",
     );
     let func = &report["format_msgpack"];
-    assert_eq!(func.status, AnalysisStatus::Unsafe, "{:?}", func.diagnostics);
+    assert_eq!(
+        func.status,
+        AnalysisStatus::Unsafe,
+        "{:?}",
+        func.diagnostics
+    );
     assert!(
         func.diagnostics
             .iter()
@@ -236,7 +245,12 @@ fn pack_after_move_out_reports_use_after_release() {
          }\n",
     );
     let func = &report["format_msgpack"];
-    assert_eq!(func.status, AnalysisStatus::Unsafe, "{:?}", func.diagnostics);
+    assert_eq!(
+        func.status,
+        AnalysisStatus::Unsafe,
+        "{:?}",
+        func.diagnostics
+    );
     assert!(
         func.diagnostics
             .iter()

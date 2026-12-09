@@ -1250,14 +1250,13 @@ impl Parser<'_> {
             }),
             // Frame-interior custody: `&L` where `L` is one automatic object
             // of this function (`one_automatic_object` + `every_reference_is`).
-            Some(["&", root]) if is_identifier(root) => {
-                self.typed_positions_index()
-                    .is_some_and(|index| {
-                        super::in_place_custody::one_automatic_object(&index.function, root)
-                            && super::in_place_custody::every_reference_is(&index.function, root)
-                    })
-                    .then(|| RetainedSpelling::Frame((*root).to_owned()))
-            }
+            Some(["&", root]) if is_identifier(root) => self
+                .typed_positions_index()
+                .is_some_and(|index| {
+                    super::in_place_custody::one_automatic_object(&index.function, root)
+                        && super::in_place_custody::every_reference_is(&index.function, root)
+                })
+                .then(|| RetainedSpelling::Frame((*root).to_owned())),
             // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION: `&X->f[->g]`.
             Some(["&", root, rest @ ..]) if is_identifier(root) => member_chain(rest)
                 .filter(|fields| !fields.is_empty())

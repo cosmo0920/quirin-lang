@@ -1240,11 +1240,8 @@ impl Parser<'_> {
                     )
                 }) && cast_place(&texts[start..end])
                     .is_some_and(|place| !place.contains(['.', '[', '*']) && !place.contains("->"));
-                let is_borrowed_record = self.is_borrowed_record_actual(
-                    function,
-                    index,
-                    &texts[start..end],
-                );
+                let is_borrowed_record =
+                    self.is_borrowed_record_actual(function, index, &texts[start..end]);
                 if self.slot_address(function, index, &texts[start..end])
                     || is_borrowed_cast
                     || is_borrowed_record
@@ -2201,14 +2198,8 @@ impl Parser<'_> {
     /// Whether `argument` at parameter `index` of `function` is a by-value
     /// record copy (`RECORD_ABI_TYPE`, e.g. `*log_event->body` passed to
     /// `msgpack_pack_object`), which is borrowed-only and transfers no custody.
-    fn is_borrowed_record_actual(
-        &self,
-        function: &str,
-        index: usize,
-        argument: &[&str],
-    ) -> bool {
-        let Ok(abis) =
-            qcore_contract::contract_loader::declared_abi_signatures_of(self.contracts)
+    fn is_borrowed_record_actual(&self, function: &str, index: usize, argument: &[&str]) -> bool {
+        let Ok(abis) = qcore_contract::contract_loader::declared_abi_signatures_of(self.contracts)
         else {
             return false;
         };

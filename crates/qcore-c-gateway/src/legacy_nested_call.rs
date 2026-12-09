@@ -422,8 +422,8 @@ impl Parser<'_> {
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
-        let has_borrowed_view_nested_call = description == super::call_argument_access::GATE_REFUSAL
-            && {
+        let has_borrowed_view_nested_call =
+            description == super::call_argument_access::GATE_REFUSAL && {
                 let texts = tokens
                     .iter()
                     .map(|token| token.text.as_str())

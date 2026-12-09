@@ -787,9 +787,8 @@ fn parameter_abi_types() -> impl Iterator<Item = &'static str> {
 /// The result vocabulary: `unit` plus every parameter type except `va_list`
 /// and `record`, which are parameter types only.
 fn result_abi_types() -> impl Iterator<Item = &'static str> {
-    std::iter::once("unit").chain(
-        parameter_abi_types().filter(|ty| *ty != VA_LIST_ABI_TYPE && *ty != RECORD_ABI_TYPE),
-    )
+    std::iter::once("unit")
+        .chain(parameter_abi_types().filter(|ty| *ty != VA_LIST_ABI_TYPE && *ty != RECORD_ABI_TYPE))
 }
 
 /// Load all selected modules atomically. No partial environment escapes on error.
@@ -2652,10 +2651,9 @@ fn load_function_in(
         {
             let param_index = index(p)?;
             let is_ident = !member.is_empty()
-                && member
-                    .bytes()
-                    .enumerate()
-                    .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()));
+                && member.bytes().enumerate().all(|(i, b)| {
+                    b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit())
+                });
             if !is_ident {
                 return Err(format!(
                     "`{keyword}` requires a C member identifier, not `{member}`"
@@ -3247,9 +3245,7 @@ fn load_function_in(
                 .get(idx)
                 .is_some_and(|ty| ty.starts_with("ptr<"))
             {
-                return Err(
-                    "`resource_interior_limited_*` requires a pointer parameter".into(),
-                );
+                return Err("`resource_interior_limited_*` requires a pointer parameter".into());
             }
         }
         let failure_uses =

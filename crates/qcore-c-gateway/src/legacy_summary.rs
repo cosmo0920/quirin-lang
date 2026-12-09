@@ -1254,7 +1254,7 @@ fn infer_live_entry_summary(
                 .filter(|node| match &node.instruction {
                     LegacyInstruction::Alias { destination, .. }
                     | LegacyInstruction::MoveOut { destination, .. }
-            | LegacyInstruction::InteriorMoveOut { destination, .. }
+                    | LegacyInstruction::InteriorMoveOut { destination, .. }
                     | LegacyInstruction::ContractCall {
                         destination: Some(destination),
                         ..

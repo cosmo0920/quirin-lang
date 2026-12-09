@@ -362,6 +362,14 @@ fn instruction(instruction: &LegacyInstruction) -> String {
         LegacyInstruction::SelfInitCall { function, base, .. } => {
             format!("SelfInitCall {function}({base}) [checked empty frame]")
         }
+        LegacyInstruction::InteriorMoveOut {
+            container,
+            member,
+            destination,
+            site,
+        } => {
+            format!("InteriorMoveOut {destination} = {container}.{member} [site {site}]")
+        }
     }
 }
 
