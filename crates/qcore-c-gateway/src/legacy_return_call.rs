@@ -88,7 +88,16 @@
 //!   escaping the fresh site would carry the *old* site's obligation out with
 //!   it. That is precisely "a `Consumed`/`Released` mode discharging a live
 //!   obligation of the caller at that exit", and it is the case ground 2 was
-//!   right about. It keeps the refusal it has today.
+//!   right about. It keeps the refusal it has today on every ordinary CFG.
+//!
+//!   **Amended by card R134-3 (rule 115).** A CFG built with
+//!   `admit_reallocated_returns` (`build_reallocated_return_cfg`) desugars a
+//!   whole-call `return f(args);` with `Reallocated { parameter, nullable: true }`
+//!   when the replaced argument is a bare formal of the wrapper and no cast
+//!   rewrite was applied. That CFG is analysed only when the wrapper validates
+//!   a matching `Reallocated` summary re-targeted to that formal, so callers
+//!   receive the exact replacement obligation `f` stated. See
+//!   `legacy_reallocated_summary` for the validation.
 //!
 //! * [`ResourceReturnMode::Derived`] (card W43-LIBC-RESULT-ALIAS, a fourth
 //!   constructor) — **refused, by name**, for the same reason: the result is
@@ -349,6 +358,57 @@ pub(crate) fn lowers_refused_whole_call(tokens: &[Token], texts: &[&str], refuse
     refused
         && whole_expression_call(tokens, texts)
             .is_some_and(|callee| !NOT_A_CALLEE.contains(&callee))
+}
+
+/// Card **R134-3** (rule 115): for a whole-call expression `NAME ( a0, a1, … )`,
+/// is the `parameter`-th actual a single bare identifier naming one of
+/// `formal_parameters` (no cast, no parentheses, no member access, no local)?
+pub(crate) fn bare_formal_argument(
+    tokens: &[Token],
+    parameter: usize,
+    formal_parameters: &std::collections::BTreeSet<String>,
+) -> bool {
+    if tokens.len() < 3 || tokens[1].text != "(" {
+        return false;
+    }
+    let Some(close) = matching(tokens, 1, "(", ")") else {
+        return false;
+    };
+    if close != tokens.len() - 1 {
+        return false;
+    }
+    let inner = &tokens[2..close];
+    if inner.is_empty() {
+        return false;
+    }
+    let mut arg_index = 0usize;
+    let mut start = 0usize;
+    let mut depth = 0usize;
+    for (idx, token) in inner.iter().enumerate() {
+        match token.text.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => match depth.checked_sub(1) {
+                Some(next) => depth = next,
+                None => return false,
+            },
+            "," if depth == 0 => {
+                if arg_index == parameter {
+                    let arg = &inner[start..idx];
+                    return arg.len() == 1
+                        && is_identifier(&arg[0].text)
+                        && formal_parameters.contains(&arg[0].text);
+                }
+                arg_index += 1;
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 || arg_index != parameter {
+        return false;
+    }
+    let arg = &inner[start..];
+    arg.len() == 1 && is_identifier(&arg[0].text) && formal_parameters.contains(&arg[0].text)
 }
 
 /// The synthetic `PLACE = ` prefix, carrying the `return` statement's own line

@@ -135,14 +135,14 @@ impl Parser<'_> {
             .unwrap_or(instruction);
         // Card GAPO-RETURN-CORRECTNESS (rule 15z): rule 12h's H-U0, asked as
         // at a statement: a cast actual of a place is that place.
-        let instruction = self
-            .uncast_returned_call(
-                &return_call::assignment_prefix(line),
-                expression,
-                &instruction,
-                &restore,
-            )
-            .unwrap_or(instruction);
+        let uncast = self.uncast_returned_call(
+            &return_call::assignment_prefix(line),
+            expression,
+            &instruction,
+            &restore,
+        );
+        let used_uncast = uncast.is_some();
+        let instruction = uncast.unwrap_or(instruction);
         let admitted = matches!(
             &instruction,
             LegacyInstruction::ContractCall {
@@ -152,7 +152,20 @@ impl Parser<'_> {
             } if destination == return_call::RETURN_RESULT_PLACE
                 && (return_call::escapes_only_fresh_custody(contract.result)
                     || (self.admit_derived_returns
-                        && matches!(contract.result, ResourceReturnMode::Derived { .. })))
+                        && matches!(contract.result, ResourceReturnMode::Derived { .. }))
+                    || (self.admit_reallocated_returns
+                        && !used_uncast
+                        && matches!(
+                            contract.result,
+                            ResourceReturnMode::Reallocated {
+                                parameter,
+                                nullable: true,
+                            } if return_call::bare_formal_argument(
+                                expression,
+                                parameter,
+                                &self.formal_parameters,
+                            )
+                        )))
         );
         if admitted {
             Some(instruction)

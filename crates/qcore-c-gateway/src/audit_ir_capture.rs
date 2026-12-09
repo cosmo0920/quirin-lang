@@ -184,6 +184,7 @@ pub(crate) fn record_build(
     tokens: &[Token],
     contracts: &ResourceContracts,
     admit_derived_returns: bool,
+    admit_reallocated_returns: bool,
     own: Option<&ResourceFunctionContract>,
     result: &Result<LegacyCfg, LegacyCError>,
 ) {
@@ -200,6 +201,7 @@ pub(crate) fn record_build(
             tokens,
             contracts,
             admit_derived_returns,
+            admit_reallocated_returns,
             own,
             result,
         ) {
@@ -209,12 +211,14 @@ pub(crate) fn record_build(
 }
 
 impl Capture {
+    #[allow(clippy::too_many_arguments)]
     fn record(
         &mut self,
         function: &str,
         tokens: &[Token],
         contracts: &ResourceContracts,
         admit_derived_returns: bool,
+        admit_reallocated_returns: bool,
         own: Option<&ResourceFunctionContract>,
         result: &Result<LegacyCfg, LegacyCError>,
     ) -> Result<(), String> {
@@ -225,6 +229,7 @@ impl Capture {
             tokens: ObjectId,
             contracts: ObjectId,
             admit_derived_returns: bool,
+            admit_reallocated_returns: bool,
             own: Option<&'a ResourceFunctionContract>,
         }
         let construction = self.store.write_object(&Construction {
@@ -233,6 +238,7 @@ impl Capture {
             tokens: self.store.write_object(&tokens)?,
             contracts: self.store.write_object(contracts)?,
             admit_derived_returns,
+            admit_reallocated_returns,
             own,
         })?;
         let context = FragmentContext {

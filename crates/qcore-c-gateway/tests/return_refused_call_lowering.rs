@@ -429,10 +429,13 @@ fn a_reallocated_result_keeps_the_return_refusal() {
     if !clang_available() {
         return;
     }
-    // The W4 route declines a `Reallocated` result on soundness grounds; the
-    // classifier *admits* the call, so this rule, which lowers only a refusal,
-    // must not touch it.
-    stays_refused("void *subject(void *p) { return q_realloc(p, 8); }");
+    // The W4 route declines a non-wrapper `Reallocated` result on soundness
+    // grounds (card R134-3 / rule 115 admits only pure bare-formal wrappers
+    // with a validated `Reallocated` summary); the classifier *admits* the
+    // call, so this rule, which lowers only a refusal, must not touch it.
+    stays_refused(
+        "void *subject(void) { void *p = q_alloc(); if (!p) { return 0; } return q_realloc(p, 8); }",
+    );
 }
 
 #[test]

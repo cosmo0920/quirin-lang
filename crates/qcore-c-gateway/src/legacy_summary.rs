@@ -995,6 +995,7 @@ fn infer_validated_summary(
             }
         } else {
             infer_derived_result(tokens, function, environment)
+                .or_else(|| reallocated::infer_reallocated_wrapper(tokens, function, environment))
         }
     })
 }
@@ -2274,6 +2275,9 @@ mod neutral;
 
 #[path = "legacy_derived_summary.rs"]
 mod derived;
+
+#[path = "legacy_reallocated_summary.rs"]
+mod reallocated;
 
 #[path = "legacy_summary_premises.rs"]
 mod premises;

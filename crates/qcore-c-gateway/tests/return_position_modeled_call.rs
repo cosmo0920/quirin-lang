@@ -344,24 +344,32 @@ fn the_exposed_leak_is_the_retained_acquisition_and_not_the_shape() {
 // The discharging direction: the `Reallocated` refusal
 // ---------------------------------------------------------------------------
 
-/// **The soundness arm wave 33 was right about.** A `Reallocated` result denotes
-/// the identity the caller passed at the named parameter — `apply_contract_call`
-/// records `conditional_replacements[fresh] = old` — so escaping it at the exit
-/// would carry the *old* site's obligation out with it, discharging an
-/// obligation this body already owed. The return position refuses it.
+/// **The soundness arm wave 33 was right about, amended by card R134-3 (rule
+/// 115).** A `Reallocated` result denotes the identity passed at the named
+/// parameter — `apply_contract_call` records `conditional_replacements[fresh] = old`
+/// — so escaping it at an ordinary exit would carry the *old* site's
+/// obligation out with it, discharging an obligation this body already owed.
+/// Reallocating a local allocation in return position therefore keeps the
+/// return refusal; only a pure bare-formal wrapper that validates a matching
+/// re-targeted `Reallocated` summary (rule 115) is admitted.
 #[test]
 fn a_reallocated_result_is_refused_at_a_return() {
     if !clang_available() {
         return;
     }
-    let refused = run("void *subject(void *p) { return q_realloc(p, 8); }");
+    let refused = run(
+        "void *subject(void) { void *p = q_alloc(); if (!p) { return 0; } return q_realloc(p, 8); }",
+    );
     assert!(
         refused.refuses_return(),
-        "a reallocating callee must keep the return refusal: {:?}",
+        "a non-wrapper reallocating callee must keep the return refusal: {:?}",
         refused.unsupported()
     );
     assert_ne!(refused.status, AnalysisStatus::Safe);
     assert!(!refused.certified);
+
+    let wrapper = run("void *subject(void *p) { return q_realloc(p, 8); }");
+    assert_eq!(wrapper.status, AnalysisStatus::Safe, "{wrapper:?}");
 }
 
 /// Non-vacuity for the row above, and the sharpest form it can take: the *same

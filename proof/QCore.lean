@@ -462,6 +462,7 @@ import QCore.ReadLoan
 import QCore.ReadOnlyActualFrame
 import QCore.ReadShare
 import QCore.ReallocCoActual
+import QCore.ReallocatedReturnWrapper
 import QCore.ReasonCarrier
 import QCore.ReasonCategory
 import QCore.Reclamation

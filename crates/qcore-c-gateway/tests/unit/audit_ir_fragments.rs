@@ -59,6 +59,7 @@ fn context(store: &FragmentStore) -> FragmentContext {
                 tokens: store.write_object(&Vec::<String>::new()).unwrap(),
                 contracts: store.write_object(&ResourceContracts::default()).unwrap(),
                 admit_derived_returns: false,
+                admit_reallocated_returns: false,
                 own: None,
             })
             .unwrap(),

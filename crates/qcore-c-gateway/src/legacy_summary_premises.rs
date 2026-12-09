@@ -65,6 +65,7 @@ pub(super) enum Route {
     LiveEntry,
     RemovedWrapper,
     DerivedResult,
+    ReallocatedWrapper,
 }
 
 impl Route {
@@ -73,6 +74,7 @@ impl Route {
             Self::LiveEntry => "live-entry",
             Self::RemovedWrapper => "removed-wrapper",
             Self::DerivedResult => "derived-result",
+            Self::ReallocatedWrapper => "reallocated-wrapper",
         }
     }
 }
@@ -120,6 +122,7 @@ pub(super) fn validates_under_reported_premises(
             environment,
             candidate,
             route == Route::DerivedResult,
+            route == Route::ReallocatedWrapper,
         ) {
             Err(_) => (true, false),
             Ok(cfg) if &cfg == inferred_on => (false, true),
@@ -151,8 +154,14 @@ pub(super) fn class_validates_under_reported_premises(
         return true;
     }
     let (cfg_changed, validates) = without_parity_rows(|| {
-        match build_function_cfg_under_own_contract(tokens, function, environment, analysis, false)
-        {
+        match build_function_cfg_under_own_contract(
+            tokens,
+            function,
+            environment,
+            analysis,
+            false,
+            false,
+        ) {
             Err(_) => (true, false),
             Ok(cfg) if &cfg == inferred_on => (false, true),
             Ok(cfg) => (

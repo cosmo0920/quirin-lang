@@ -17357,4 +17357,67 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     enabling) and the corpus guard
     ([report](../reports/r131-const-refines-mut/README.md)).
 
+<a id="constraint-115"></a>
+
+115. **Direct `return f(args);` wrappers of `Reallocated` callees require a
+    validated re-targeted `Reallocated` summary; ordinary CFGs keep refusing
+    `Reallocated`.** Card R134-3 (`flb_json_yyjson_realloc`). `Derived`
+    return-call wrappers are already handled by `W43-RESULT-ALIAS-RETURNED`
+    (`legacy_derived_summary.rs`, `build_derived_return_cfg`). The logic lives
+    in:
+
+    * `crates/qcore-c-gateway/src/legacy_return_call.rs`
+      (`bare_formal_argument`; `escapes_only_fresh_custody` stays unchanged);
+    * `crates/qcore-c-gateway/src/legacy_return_routes.rs`
+      (`return_call_instruction`'s `admit_reallocated_returns` arm, refusing
+      any `uncast_returned_call` rewrite);
+    * `crates/qcore-c-gateway/src/legacy_reallocated_summary.rs`
+      (`infer_reallocated_wrapper`, `pure_reallocated_wrapper_formal`);
+    * `crates/qcore-c-gateway/src/legacy_c.rs`
+      (`body_calls_reallocated_result`, `build_reallocated_return_cfg`,
+      `analyze_defined_function_unscoped`), `legacy_summary.rs`,
+      `legacy_summary_premises.rs` (`Route::ReallocatedWrapper`), and
+      `legacy_declared_entry_check.rs`.
+
+    (1) **Ordinary CFGs unchanged.** `escapes_only_fresh_custody` still returns
+    `false` for `Reallocated`, `Derived`, and `Removed`. Only
+    `build_reallocated_return_cfg` sets `admit_reallocated_returns = true`, and
+    `analyze_defined_function_unscoped` / `legacy_declared_entry_check` use it
+    only when the contract in force has `ResourceReturnMode::Reallocated`,
+    falling back to the ordinary CFG on any validation failure.
+
+    (2) **Strict pure-wrapper premises.** Admission requires:
+    - `return f(args);` is a whole-expression call (no outer cast or expression)
+      with no `uncast_returned_call` rewrite;
+    - `f`'s contract has `ResourceReturnMode::Reallocated { parameter: k, nullable: true }`,
+      `ResourceKind::Heap`, no container/retention/nested/aggregate-access
+      effect, and every sibling parameter `Borrowed`;
+    - the `k`-th actual is a single bare identifier matching a formal `P` of
+      the wrapper (refusing casts, parenthesised expressions, member reads, and
+      local variables);
+    - every reallocated return call in the body targets the same formal `P` and
+      flows directly into `EscapeIfOwned { source: RETURN_RESULT_PLACE }`;
+    - no other custody event precedes or accompanies the return (no pointer
+      store, no out-slot write, no formal reassignment, no other call, no
+      alias/clear/create/release; only pure non-custody instructions and
+      null-constant exits are permitted);
+    - the re-targeted candidate (`P`: `Owned { nullable: false }`, all other
+      formals `Borrowed`, result `Reallocated { parameter: P, nullable: true }`)
+      passes `observations_match_contract` and
+      `validates_under_reported_premises`.
+
+    (3) **Out of scope.** Self-recursion, nested calls in arguments, and
+    union-member call-argument reads (`mutable_value_to_yyjson`,
+    `msgpack_to_yyjson_mut`) stay refused.
+
+    **Lean.** `QCore.ReallocatedReturnWrapper` (`AuditReallocatedReturnWrapper.lean`):
+    `ordinary_cfg_refuses_reallocated`, `missing_premise_refuses`,
+    `retarget_summary_mode`, `retarget_pending_is_direct_call`,
+    `retarget_resolved_is_direct_call`,
+    `guarded_null_branch_matches_failure_outcome`,
+    `caller_unhandled_null_keeps_old_live`, and
+    `caller_handled_both_outcomes_releases_all`. Tests live in
+    `crates/qcore-c-gateway/tests/unit/legacy_reallocated_summary.rs`
+    ([report](../reports/r134-3-return-derived-realloc/README.md)).
+
 <!-- generated:rules:end -->
