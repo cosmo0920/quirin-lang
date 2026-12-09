@@ -331,14 +331,21 @@ fn a_union_without_the_attribute_or_away_from_a_parameter_stays_unread() {
     if !clang_available() {
         return;
     }
-    // No transparent attribute: a union value, as before the card.
+    // No transparent attribute: a plain by-value union parameter projects to
+    // `record`, never to the transparent-union pointer `ptr<const, u8>`, so it
+    // disagrees with `ADDRESS` and is withdrawn.
     let plain = "struct sa;\ntypedef union { const struct sa *a; } plain_arg;\n\
 int k(int fd, plain_arg addr, unsigned int len);";
-    // A further typedef name for the union, and a pointer to it.
+    assert_eq!(
+        address_outcome(plain, ADDRESS),
+        AbiOutcome::Withdrawn(AbiRefusal::ParameterTypeDisagreement),
+        "{plain}"
+    );
+    // A further typedef name for the union, and a pointer to it, stay unread.
     let chained =
         format!("{CONST_UNION}typedef csa_arg csa2;\nint k(int fd, csa2 addr, unsigned int len);");
     let pointer = format!("{CONST_UNION}int k(int fd, csa_arg *addr, unsigned int len);");
-    for c in [plain.to_owned(), chained, pointer] {
+    for c in [chained, pointer] {
         assert_eq!(
             address_outcome(&c, ADDRESS),
             AbiOutcome::Withdrawn(AbiRefusal::UnreadableDeclaration),

@@ -605,10 +605,10 @@ const ROWS: &[Row] = &[
         outcome: None,
     },
     Row {
-        label: "an aggregate *value* still has no spelling in this vocabulary",
+        label: "a by-value aggregate parameter projects to `record`, disagreeing with `usize`",
         declared: "p: ptr<mut, u8>, n: usize",
         c: "typedef struct { int a; } k_rec;\nvoid k_use(void *p, k_rec n);",
-        outcome: Some(AbiRefusal::UnreadableDeclaration),
+        outcome: Some(AbiRefusal::ParameterTypeDisagreement),
     },
     // Card W43-ABI-ENUM-AND-CONST-PP (rule 12u): an enumeration is read now,
     // as the implementation-defined integer type Clang states for the target.
