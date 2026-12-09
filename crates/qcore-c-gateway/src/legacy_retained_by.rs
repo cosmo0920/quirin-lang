@@ -1015,28 +1015,58 @@ impl Parser<'_> {
                 }
             }
         }
-        // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): every member path a
-        // derived retention summary overwrote must be a path holder of this
-        // function (its own unrebound formal, P-HOLDER-PATH-STABLE), whatever
-        // the body stored there; otherwise the call refuses.
-        for path in &declaration.overwritten_paths {
-            let root = actual(path.root);
-            let holder_text = root.map_or_else(
-                || "?".to_owned(),
-                |a| format!("{}->{}", a.join(" "), path.fields.join("->")),
-            );
-            match root.and_then(|root| {
-                self.path_holder_at(root, &path.fields, body.as_deref(), derived_call)
-            }) {
-                Some((held, _)) => operands.overwritten.push((held, holder_text)),
-                None => {
-                    return Some(refuse(
-                        self,
-                        crate::member_store_retention::overwrite_description(
-                            function,
-                            &holder_text,
-                        ),
-                    ));
+        // Card R134-4 (rule 116): a neutral-init summary overwrites members of
+        // an unrebound formal with neutral constants and applies ONLY when the
+        // caller passes `&local` of a single automatic local aggregate. Any
+        // other actual falls through to the uncontracted refusal (preserving
+        // rule 10v's gate byte-for-byte).
+        if crate::neutral_init_summary::is_neutral_init_summary(&declaration) {
+            for path in &declaration.overwritten_paths {
+                let root = actual(path.root);
+                let holder_text = root.map_or_else(
+                    || "?".to_owned(),
+                    |a| format!("{}->{}", a.join(" "), path.fields.join("->")),
+                );
+                let frame = match root {
+                    Some(["&", name]) if is_identifier(name) => self
+                        .typed_positions_index()
+                        .is_some_and(|index| {
+                            super::in_place_custody::one_automatic_object(&index.function, name)
+                                && super::in_place_custody::every_reference_is(
+                                    &index.function,
+                                    name,
+                                )
+                        })
+                        .then(|| HolderSpelling::Frame((*name).to_owned())),
+                    _ => None,
+                };
+                let held = frame?;
+                operands.overwritten.push((held, holder_text));
+            }
+        } else {
+            // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): every member path a
+            // derived retention summary overwrote must be a path holder of this
+            // function (its own unrebound formal, P-HOLDER-PATH-STABLE), whatever
+            // the body stored there; otherwise the call refuses.
+            for path in &declaration.overwritten_paths {
+                let root = actual(path.root);
+                let holder_text = root.map_or_else(
+                    || "?".to_owned(),
+                    |a| format!("{}->{}", a.join(" "), path.fields.join("->")),
+                );
+                match root.and_then(|root| {
+                    self.path_holder_at(root, &path.fields, body.as_deref(), derived_call)
+                }) {
+                    Some((held, _)) => operands.overwritten.push((held, holder_text)),
+                    None => {
+                        return Some(refuse(
+                            self,
+                            crate::member_store_retention::overwrite_description(
+                                function,
+                                &holder_text,
+                            ),
+                        ));
+                    }
                 }
             }
         }
@@ -1549,40 +1579,87 @@ pub(super) fn apply(
     for (retained, holder) in &operands.removals {
         apply_removal(state, retained.as_ref(), holder.as_ref(), destination);
     }
-    // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): an overwritten path whose
-    // root this body tracks (holds custody of, or bound) is not the caller's
-    // slot P-CG11-CALLER-SLOT speaks of, and a binding of a place rooted at
-    // it that carries a target or is unknown would be dropped by the
-    // overwrite (rule 10v's premise 3): the call refuses. Otherwise every
-    // binding of a place rooted there is forgotten (rule 10v's event 2).
+    // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70) and Card R134-4 (rule 116):
+    // an overwritten path whose root this body tracks (holds custody of, or
+    // bound) is refused, and a binding of a place rooted at it that carries a
+    // target or is unknown would be dropped by the overwrite (rule 10v's
+    // premise 3): the call refuses. Otherwise every binding of a place rooted
+    // there is forgotten (rule 10v's event 2).
     for (holder, holder_text) in &operands.overwritten {
-        let root = match holder {
-            HolderSpelling::Path(root, _) => Some(root.as_str()),
-            _ => None,
-        };
-        let carried = root.is_some_and(|root| {
-            state.pointers.iter().any(|(place, pointer)| {
-                super::pointer_store_flow::rooted_at(place, root)
-                    && (!pointer.targets.is_empty() || pointer.unknown)
-            })
-        });
-        if let (Some(root), false) = (root, carried) {
-            state
-                .pointers
-                .retain(|place, _| !super::pointer_store_flow::rooted_at(place, root));
-        }
-        if carried || !matches!(holder_class(state, holder, destination), Holder::Path(..)) {
-            diagnostics.insert(LegacyDiagnostic {
-                function: function.to_owned(),
-                line,
-                kind: LegacyDiagnosticKind::Unsupported {
-                    description: crate::member_store_retention::overwrite_description(
-                        retained_callee(called).unwrap_or(called),
-                        holder_text,
-                    ),
-                },
-            });
-            state.unmodeled = true;
+        match holder {
+            HolderSpelling::Frame(name) => {
+                let carried = state.pointers.contains_key(name.as_str())
+                    || state.pointers.iter().any(|(place, pointer)| {
+                        super::pointer_store_flow::rooted_at(place, name)
+                            && (!pointer.targets.is_empty() || pointer.unknown)
+                    })
+                    || state
+                        .retained
+                        .iter()
+                        .any(|(_, by)| matches!(by, HeldBy::Frame(held) if held == name))
+                    || state
+                        .registries
+                        .contains_key(&super::callback_route::RegistryKey::Frame(name.clone()))
+                    || state
+                        .status_witnesses
+                        .values()
+                        .any(|(_, storage)| storage == name)
+                    || state.cells.entries().any(|(key, _)| {
+                        key.name == *name || super::pointer_store_flow::rooted_at(&key.name, name)
+                    });
+                if crate::neutral_init_summary::decide_call(
+                    crate::neutral_init_summary::ActualClass::UntrackedAggregate,
+                    carried,
+                ) == crate::neutral_init_summary::CallDecision::Admit
+                {
+                    state
+                        .pointers
+                        .retain(|place, _| !super::pointer_store_flow::rooted_at(place, name));
+                } else {
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line,
+                        kind: LegacyDiagnosticKind::Unsupported {
+                            description: crate::neutral_init_summary::overwrite_description(
+                                retained_callee(called).unwrap_or(called),
+                                holder_text,
+                            ),
+                        },
+                    });
+                    state.unmodeled = true;
+                }
+            }
+            _ => {
+                let root = match holder {
+                    HolderSpelling::Path(root, _) => Some(root.as_str()),
+                    _ => None,
+                };
+                let carried = root.is_some_and(|root| {
+                    state.pointers.iter().any(|(place, pointer)| {
+                        super::pointer_store_flow::rooted_at(place, root)
+                            && (!pointer.targets.is_empty() || pointer.unknown)
+                    })
+                });
+                if let (Some(root), false) = (root, carried) {
+                    state
+                        .pointers
+                        .retain(|place, _| !super::pointer_store_flow::rooted_at(place, root));
+                }
+                if carried || !matches!(holder_class(state, holder, destination), Holder::Path(..))
+                {
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line,
+                        kind: LegacyDiagnosticKind::Unsupported {
+                            description: crate::member_store_retention::overwrite_description(
+                                retained_callee(called).unwrap_or(called),
+                                holder_text,
+                            ),
+                        },
+                    });
+                    state.unmodeled = true;
+                }
+            }
         }
     }
     for (index, (retained, retained_text, holder, holder_text)) in
