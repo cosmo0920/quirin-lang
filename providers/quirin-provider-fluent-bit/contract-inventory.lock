@@ -7383,6 +7383,42 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "ec00fbb107547449c4f57a0da1c65f06f9bb3e8ea49a4b04119069d6fbb3edfb"
+    },
+    "fluent_bit/wasm.qv": {
+      "clause_count": 15,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 8,
+          "name": "flb_wasm_destroy",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_wasm_format_msgpack_mode",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              {
+                "out": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "9fae0062d26fbc045e9a49524f31f762ee131d80b1efd61a5474a334783c2d49"
     }
   },
   "outer_view": [
@@ -7468,7 +7504,8 @@
     "fluent_bit/time.qv",
     "fluent_bit/tls/sched_proxy_hs.qv",
     "fluent_bit/unicode/unicode_file_fstore_ha.qv",
-    "fluent_bit/unicode_file_fstore_ha.qv"
+    "fluent_bit/unicode_file_fstore_ha.qv",
+    "fluent_bit/wasm.qv"
   ],
   "schema_version": 2
 }

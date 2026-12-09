@@ -2006,14 +2006,37 @@ impl<'a> Reader<'a> {
         // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12j): a place rule 12j
         // admitted reads no pointer, so it carries no chain.
         let mut record_object = false;
-        if matches!(first.0, "->" | "*" | "[]") {
+        if first.0 == "[]" && !seen_hop && steps.len() == 1 {
+            // Local automatic array subscript (`ArrayToPointerDecay`, no pointer
+            // hop): scalar reads/stores into this function's own stack array
+            // dereference no pointer (`QCore.RecordObjectPlace.decideArrayObject`).
+            let access = if address || pointer_store || aggregate || !self.scalar(node) {
+                crate::record_object_place::Access::Other
+            } else if store {
+                crate::record_object_place::Access::ScalarStore
+            } else {
+                crate::record_object_place::Access::ScalarRead
+            };
+            let storage = match (self.function, cursor["referencedDecl"]["id"].as_str()) {
+                (Some(function), Some(decl)) => {
+                    crate::record_object_place::root_storage(function, decl)
+                }
+                _ => crate::record_object_place::RootStorage::Outside,
+            };
+            if crate::record_object_place::decide_array_object(true, storage, access)
+                == crate::record_object_place::Decision::Admit
+            {
+                record_object = true;
+            }
+        }
+        if !record_object && matches!(first.0, "->" | "*" | "[]") {
             if !self.plan.scalar.bases.contains(&root.to_owned()) {
                 self.plan.scalar.bases.push(root.to_owned());
             }
             if first.0 == "->" && !self.plan.scalar.record_bases.contains(&root.to_owned()) {
                 self.plan.scalar.record_bases.push(root.to_owned());
             }
-        } else if !(self.never_bound)(root) {
+        } else if !record_object && !(self.never_bound)(root) {
             // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12j): asked only
             // where the never-bound premise refused, a `.`-only scalar place
             // on a record object of this function's automatic storage.

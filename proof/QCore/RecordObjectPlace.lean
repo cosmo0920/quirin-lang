@@ -201,4 +201,41 @@ theorem the_frame_adds_no_target (spared : Nat → Bool) (st : State) (p : Nat) 
       · simp [hs] at h; rw [← h]
       · simp [hs] at h; rw [← h]
 
+/-- `record_object_place::decide_array_object`: a single subscript on an
+automatic-storage local array (`ArrayToPointerDecay`, `noHop = true`; never a
+parameter, which decays to a pointer in C11 6.7.6.3p7) performing a scalar read
+or store dereferences no pointer and carries no base obligation. -/
+def decideArrayObject (noHop : Bool) (s : RootStorage) (a : Access) : Decision :=
+  if !noHop then .hop
+  else if s != .automatic then .storage
+  else if a == .other then .access
+  else .admit
+
+/-- The local-array decision vectors, spelled as
+`record_object_place::ARRAY_DECISION_VECTORS`. -/
+def arrayDecisionVectors : List (Bool × RootStorage × Access × Decision) :=
+  [ (true, .automatic, .scalarStore, .admit)
+  , (true, .automatic, .scalarRead, .admit)
+  , (true, .parameter, .scalarStore, .storage)
+  , (true, .specified, .scalarStore, .storage)
+  , (true, .outside, .scalarRead, .storage)
+  , (false, .automatic, .scalarStore, .hop)
+  , (true, .automatic, .other, .access) ]
+
+theorem array_decision_vectors_hold :
+    arrayDecisionVectors.all (fun (n, s, a, r) => decideArrayObject n s a == r) = true := by
+  decide
+
+theorem admitted_array_object_is_automatic_scalar_without_hop
+    (n : Bool) (s : RootStorage) (a : Access) :
+    decideArrayObject n s a = .admit ↔
+      n = true ∧ s = .automatic ∧ a ≠ .other := by
+  cases n <;> cases s <;> cases a <;> simp [decideArrayObject]
+
+/-- A parameter array decays to a pointer (C11 6.7.6.3p7) and is never admitted
+without a dereference obligation. -/
+theorem a_parameter_array_is_never_admitted_as_local_object (a : Access) :
+    decideArrayObject true .parameter a = .storage := by
+  cases a <;> simp [decideArrayObject]
+
 end QCore.RecordObjectPlace

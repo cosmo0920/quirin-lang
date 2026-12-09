@@ -15455,6 +15455,64 @@
       ]
     },
     {
+      "function": "flb_wasm_destroy",
+      "module": "fluent_bit/wasm.qv",
+      "contract_sha256": "9ffd40d9b685d7866f5e98bac3c1e56b6cc8ee1b41bcfdbf9b8aad12f2229592",
+      "pinned_at": "2026-12-09T06:15:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/wasm/flb_wasm.h",
+              "kind": "declaration",
+              "declaration_sha256": "e785731c598cc43c269eb5070184efcbe6d658d7464e47c2ee5c9fc3fb3e899e"
+            },
+            {
+              "path": "src/wasm/flb_wasm.c",
+              "kind": "definition",
+              "declaration_sha256": "e785731c598cc43c269eb5070184efcbe6d658d7464e47c2ee5c9fc3fb3e899e",
+              "body_sha256": "5100731b92fa6100c62b96a6a20ab1dc9d73f9dcac37cd8a2e96faebe1eceb1d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_wasm_format_msgpack_mode",
+      "module": "fluent_bit/wasm.qv",
+      "contract_sha256": "8db9d0a1ed354653512631d262965dbadabc893638471493c1afe09ffcdbb12d",
+      "pinned_at": "2026-12-09T06:15:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/wasm/flb_wasm.h",
+              "kind": "declaration",
+              "declaration_sha256": "e28320fe29b7010c819d97408f1e308e83717d8b185eebf3ce4f39343dbe3177"
+            },
+            {
+              "path": "src/wasm/flb_wasm.c",
+              "kind": "definition",
+              "declaration_sha256": "e28320fe29b7010c819d97408f1e308e83717d8b185eebf3ce4f39343dbe3177",
+              "body_sha256": "71de172415c84a24d955b4151b79409c633b842a02422db93d76c08f59aad4eb"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_zstd_compress",
       "module": "fluent_bit/compress_parser_strptime.qv",
       "contract_sha256": "5670aeb5c76f48ca266bfd3fa8edf2a74fa77233dd5c323241422529c18be34c",

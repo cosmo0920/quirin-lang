@@ -45,6 +45,13 @@ fn the_decision_vectors_hold() {
             "{dot_only} {root} {use_}"
         );
     }
+    for &(no_hop, root, use_, expected) in ARRAY_DECISION_VECTORS {
+        assert_eq!(
+            decide_array_object(no_hop, storage(root), access(use_)).code(),
+            expected,
+            "{no_hop} {root} {use_}"
+        );
+    }
 }
 
 #[test]

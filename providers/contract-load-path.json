@@ -508,7 +508,8 @@
         "fluent_bit/time.qv",
         "fluent_bit/tls/sched_proxy_hs.qv",
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
-        "fluent_bit/unicode_file_fstore_ha.qv"
+        "fluent_bit/unicode_file_fstore_ha.qv",
+        "fluent_bit/wasm.qv"
       ],
       "published": {
         "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
@@ -946,7 +947,8 @@
         "fluent_bit/time.qv",
         "fluent_bit/tls/sched_proxy_hs.qv",
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
-        "fluent_bit/unicode_file_fstore_ha.qv"
+        "fluent_bit/unicode_file_fstore_ha.qv",
+        "fluent_bit/wasm.qv"
       ],
       "bounds_view": [
         "fluent_bit/null_deref.qv",

@@ -150,6 +150,22 @@ pub(crate) fn decide(dot_only: bool, storage: RootStorage, access: Access) -> De
     }
 }
 
+/// `QCore.RecordObjectPlace.decideArrayObject`: a single subscript on an
+/// automatic-storage local array (`ArrayToPointerDecay`, `no_hop == true`,
+/// never a parameter which decays to a pointer in C11 6.7.6.3p7) performing a
+/// scalar read or store dereferences no pointer and carries no base obligation.
+pub(crate) fn decide_array_object(no_hop: bool, storage: RootStorage, access: Access) -> Decision {
+    if !no_hop {
+        Decision::Hop
+    } else if storage != RootStorage::Automatic {
+        Decision::Storage
+    } else if access == Access::Other {
+        Decision::Access
+    } else {
+        Decision::Admit
+    }
+}
+
 /// The decision vectors shared with `proof/QCore/RecordObjectPlace.lean`
 /// (`decisionVectors`): dot-only, storage, access, decision.
 #[cfg(test)]
@@ -164,6 +180,19 @@ pub(crate) const DECISION_VECTORS: &[(bool, &str, &str, &str)] = &[
     (true, "outside", "scalar-read", "storage"),
     (true, "automatic", "other", "access"),
     (true, "parameter", "other", "access"),
+];
+
+/// The local-array decision vectors shared with `proof/QCore/RecordObjectPlace.lean`
+/// (`arrayDecisionVectors`): no-hop, storage, access, decision.
+#[cfg(test)]
+pub(crate) const ARRAY_DECISION_VECTORS: &[(bool, &str, &str, &str)] = &[
+    (true, "automatic", "scalar-store", "admit"),
+    (true, "automatic", "scalar-read", "admit"),
+    (true, "parameter", "scalar-store", "storage"),
+    (true, "specified", "scalar-store", "storage"),
+    (true, "outside", "scalar-read", "storage"),
+    (false, "automatic", "scalar-store", "hop"),
+    (true, "automatic", "other", "access"),
 ];
 
 /// The storage of the declaration `decl` (a Clang declaration id) as
