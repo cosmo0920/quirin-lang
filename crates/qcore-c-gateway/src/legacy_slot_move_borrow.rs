@@ -249,17 +249,33 @@ fn outs_at(declaration: &RetainingContract, index: usize) -> bool {
     declaration.derived_outs.iter().any(|out| out.slot == index)
 }
 
+/// Extract `NAME` from a local slot address `&NAME` or `(void **) &NAME` /
+/// `(const void **) &NAME` (after stripping outer parentheses).
+fn local_slot_name<'a>(argument: &'a [&'a str]) -> Option<&'a str> {
+    let words = strip(argument);
+    match words {
+        ["&", name] if is_identifier(name) => Some(*name),
+        ["(", "void", "*", "*", ")", "&", name]
+        | ["(", "const", "void", "*", "*", ")", "&", name]
+            if is_identifier(name) =>
+        {
+            Some(*name)
+        }
+        _ => None,
+    }
+}
+
 impl Parser<'_> {
-    /// Rules 12x, 12z: whether `argument` is `&NAME` at a slot position of the
-    /// route-G callee `function` (its minted name). Such an actual is the
-    /// slot's place, decided by [`apply`] against the state, not an unmodeled
-    /// address.
+    /// Rules 12x, 12z: whether `argument` is `&NAME` (or `(void **) &NAME`) at a
+    /// slot position of the route-G callee `function` (its minted name). Such an
+    /// actual is the slot's place, decided by [`apply`] against the state, not
+    /// an unmodeled address.
     pub(super) fn slot_address(&self, function: &str, index: usize, argument: &[&str]) -> bool {
         crate::retained_by::retained_callee(function)
             .and_then(|original| self.contracts.retaining_contract(original))
             .is_some_and(|declaration| {
                 (moves_at(declaration, index) || outs_at(declaration, index))
-                    && matches!(strip(argument), ["&", name] if is_identifier(name))
+                    && local_slot_name(argument).is_some()
             })
     }
 
@@ -281,10 +297,10 @@ impl Parser<'_> {
             let words = spelled.iter().map(String::as_str).collect::<Vec<_>>();
             let text = words.join(" ");
             let words = strip(&words);
+            if let Some(name) = local_slot_name(words) {
+                return Ok((SlotActual::Local(name.to_owned()), text));
+            }
             match words {
-                ["&", name] if is_identifier(name) => {
-                    Ok((SlotActual::Local((*name).to_owned()), text))
-                }
                 [name]
                     if is_identifier(name)
                         && self.caller_formals.contains(name)
@@ -1369,5 +1385,20 @@ mod tests {
         assert!(out_validated(&reader, "p", "slice", &contracts));
         let foreign = words("{ * p = other -> data ; return 0 ; }");
         assert!(!out_validated(&foreign, "p", "slice", &contracts));
+    }
+
+    #[test]
+    fn local_slot_name_accepts_void_double_pointer_casts() {
+        assert_eq!(local_slot_name(&words("& native")), Some("native"));
+        assert_eq!(
+            local_slot_name(&words("( void * * ) & native")),
+            Some("native")
+        );
+        assert_eq!(
+            local_slot_name(&words("( const void * * ) & native")),
+            Some("native")
+        );
+        assert_eq!(local_slot_name(&words("( void * ) & native")), None);
+        assert_eq!(local_slot_name(&words("& a -> b")), None);
     }
 }
