@@ -420,7 +420,13 @@ pub(in crate::legacy_c) fn reach(instruction: &LegacyInstruction, state: &Abstra
         | LegacyInstruction::BranchOnNull { .. }
         | LegacyInstruction::BranchOnValidity { .. }
         | LegacyInstruction::BranchOnResult { .. }
-        | LegacyInstruction::TrackedSelfInit { .. } => Reach::Nothing,
+        | LegacyInstruction::TrackedSelfInit { .. }
+        | LegacyInstruction::ArgumentReads { .. }
+        | LegacyInstruction::IndirectScalarAccess {
+            destination: None,
+            frame: None,
+            ..
+        } => Reach::Nothing,
         LegacyInstruction::Acquire { destination, .. }
         | LegacyInstruction::Alias { destination, .. }
         | LegacyInstruction::Clear { destination } => {

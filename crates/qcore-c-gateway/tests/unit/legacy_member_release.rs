@@ -608,4 +608,25 @@ fn guarded_non_null_member_release_certifies_while_unguarded_refuses() {
          }\n",
     );
     assert_ne!(status(&unguarded, "subject"), AnalysisStatus::Safe);
+
+    let with_helper = analyze(
+        "void helper(struct node *n) {\n\
+             if (n->n != 0) {\n\
+                 q_peek(n->buf);\n\
+             }\n\
+         }\n\
+         void subject(struct node *n) {\n\
+             if (n->buf) {\n\
+                 helper(n);\n\
+                 q_free(n->buf);\n\
+             }\n\
+             q_nullable_free(n);\n\
+         }\n",
+    );
+    assert_eq!(
+        status(&with_helper, "subject"),
+        AnalysisStatus::Safe,
+        "{:?}",
+        with_helper.functions["subject"].diagnostics
+    );
 }

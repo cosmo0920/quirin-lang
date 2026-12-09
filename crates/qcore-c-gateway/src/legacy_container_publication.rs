@@ -572,6 +572,22 @@ fn entry(argument: &[&str]) -> Entry {
     }
 }
 
+/// The link member named directly by `& base -> field` at a plain unlink
+/// actual (e.g. `mk_list_del(&fw->_head)`).
+fn entry_member(argument: &[&str]) -> Option<String> {
+    let fused = fuse(argument);
+    let argument = fused
+        .iter()
+        .map(|(text, _)| text.as_str())
+        .collect::<Vec<_>>();
+    match argument.as_slice() {
+        ["&", base, "->", field] if is_identifier(base) && is_identifier(field) => {
+            Some((*field).to_owned())
+        }
+        _ => None,
+    }
+}
+
 fn container(argument: &[&str], formals: &CallerFormals) -> Container {
     let fused = fuse(argument);
     let argument = fused
@@ -662,7 +678,11 @@ pub fn operands(
                 ContainerEffect::Unpublished => Operand::Unpublished {
                     entry: entry(argument(index)),
                     foreign: None,
-                    link: contract.link_members.get(&index).cloned(),
+                    link: contract
+                        .link_members
+                        .get(&index)
+                        .cloned()
+                        .or_else(|| entry_member(argument(index))),
                 },
                 ContainerEffect::ElementsReleased => {
                     let container = container(argument(index), formals);
@@ -964,6 +984,19 @@ fn apply_with(
                                 let description = link_member::held_refusal(called, name, link);
                                 refuse(function, line, description, Some(name), state, diagnostics);
                             }
+                            true
+                        }
+                        // Direct unlink (e.g. `mk_list_del(&fw->_head)`) inside
+                        // a body whose own contract carries `resource_unpublished(fw, _head)`:
+                        // spends the carried link once on a live held object,
+                        // matching `QCore.CarriedLinkObligation.admits`.
+                        Ok(Some(site))
+                            if !destroyer
+                                && element_release::destroyer_takes_held(state, site)
+                                && carried_link::admits(state, site, link) =>
+                        {
+                            state.unlinked.insert(site);
+                            carried_link::spend(state, site);
                             true
                         }
                         _ => false,
