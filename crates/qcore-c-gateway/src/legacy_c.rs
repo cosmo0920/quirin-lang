@@ -312,6 +312,11 @@ mod condition_acquisition_route;
 #[path = "legacy_value_connective.rs"]
 mod value_connective_route;
 
+// Card R134-2 (rule 114): direct fail-closed CFG desugaring of top-level
+// `return C ? E1 : E2;` into `if (C) { return E1; } else { return E2; }`.
+#[path = "legacy_return_ternary.rs"]
+mod return_ternary_route;
+
 // Card CG07-GENERIC-AND-STATEMENT-EXPRESSIONS (rule 11g): GNU statement
 // expressions in a discarded, initializer, assigned or returned position,
 // lowered from the stream in C's order, a fallback after every existing route
@@ -6159,6 +6164,11 @@ impl Parser<'_> {
                 // is no escape.
                 if let Some(tested) = self.pointer_test_return(&expression, line) {
                     return Ok(tested);
+                }
+                // Card R134-2 (rule 114): top-level `return C ? E1 : E2;`
+                // desugared to `if (C) { return E1; } else { return E2; }`.
+                if let Some(desugared) = self.return_ternary_desugar(&expression, line) {
+                    return Ok(desugared);
                 }
                 let statement = self.return_statement(expression.clone(), line);
                 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the return

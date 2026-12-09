@@ -179,3 +179,101 @@ fn lean_merge_vectors_run_through_route_g() {
     }
     assert_eq!(count, 5);
 }
+
+/// Card R134-2 (gateway rule 114): direct top-level `return C ? E1 : E2;`
+/// desugaring to `if (C) { return E1; } else { return E2; }`, carrying `C`'s
+/// exact branch refinements (including null refinement) into each arm and
+/// refusing whenever `C` is impure/unmodeled or either arm is refused.
+#[test]
+fn rule_114_return_ternary_equivalence_and_refusals() {
+    if !clang_available() {
+        return;
+    }
+
+    // Positive fixtures reduced from `flb_json.c` shapes: each must match the
+    // hand-desugared `if (C) { return E1; } else { return E2; }` verdict and
+    // diagnostics exactly.
+    for (label, ternary, desugared, expect_safe) in [
+        (
+            "flb_json_mut_obj_contracted_owned",
+            "void *subject(struct S *document) { return (document != ((void *)0)) ? r_wrap(document) : ((void *)0); }",
+            "void *subject(struct S *document) { if (document != ((void *)0)) { return r_wrap(document); } else { return ((void *)0); } }",
+            true,
+        ),
+        (
+            "null_refined_owned_local",
+            "void *subject(void) { void *p = q_alloc(); return (p != ((void *)0)) ? p : ((void *)0); }",
+            "void *subject(void) { void *p = q_alloc(); if (p != ((void *)0)) { return p; } else { return ((void *)0); } }",
+            true,
+        ),
+        (
+            "null_refined_nullable_local_consumed_on_nonnull_arm",
+            "int subject(void) { void *p = q_maybe_alloc(); return (p != ((void *)0)) ? r_consume_code(p) : 0; }",
+            "int subject(void) { void *p = q_maybe_alloc(); if (p != ((void *)0)) { return r_consume_code(p); } else { return 0; } }",
+            true,
+        ),
+        (
+            "nested_ternary_return",
+            "void *subject(struct S *a, struct S *b) { return (a != ((void *)0)) ? r_wrap(a) : (b != ((void *)0)) ? r_wrap(b) : ((void *)0); }",
+            "void *subject(struct S *a, struct S *b) { if (a != ((void *)0)) { return r_wrap(a); } else if (b != ((void *)0)) { return r_wrap(b); } else { return ((void *)0); } }",
+            true,
+        ),
+        (
+            "leak_on_false_arm_preserved",
+            "void *subject(int c) { void *p = q_alloc(); return c ? p : ((void *)0); }",
+            "void *subject(int c) { void *p = q_alloc(); if (c) { return p; } else { return ((void *)0); } }",
+            false,
+        ),
+    ] {
+        let t_run = gs(ternary);
+        let i_run = gs(desugared);
+        assert_eq!(
+            t_run.status, i_run.status,
+            "{label}: status mismatch: ternary={t_run:?} vs if={i_run:?}"
+        );
+        assert_eq!(
+            t_run.diagnostics, i_run.diagnostics,
+            "{label}: diagnostics mismatch: ternary={t_run:?} vs if={i_run:?}"
+        );
+        if expect_safe {
+            assert!(t_run.safe(), "{label}: expected Safe, got {t_run:?}");
+        } else {
+            assert!(
+                t_run.unsafe_() && t_run.has("Leak"),
+                "{label}: expected Unsafe Leak, got {t_run:?}"
+            );
+        }
+    }
+
+    // Negative fixtures (near-misses excluded by rule 114's premises): all
+    // must remain Unknown (never Safe).
+    for (label, source) in [
+        (
+            "flb_json_doc_get_root_interior_address_arm",
+            "struct I *subject(struct S *document) { return (document != ((void *)0)) ? &document->in : ((void *)0); }",
+        ),
+        (
+            "flb_json_mut_obj_uncontracted_arm",
+            "void *uncontracted_create(struct S *document, int kind); \
+             void *subject(struct S *document) { return (document != ((void *)0)) ? uncontracted_create(document, 1) : ((void *)0); }",
+        ),
+        (
+            "reallocated_call_arm_refused",
+            "void *subject(void *p) { return (p != ((void *)0)) ? q_realloc(p, 8) : ((void *)0); }",
+        ),
+        (
+            "impure_uncontracted_call_in_condition_refused",
+            "void *subject(struct S *s) { return (opaque()) ? r_wrap(s) : ((void *)0); }",
+        ),
+        (
+            "impure_pointer_store_in_condition_refused",
+            "void *subject(struct S *s) { return (s->p = q_alloc()) ? r_wrap(s) : ((void *)0); }",
+        ),
+    ] {
+        let run = gs(source);
+        assert!(
+            !run.safe() && !run.unsafe_(),
+            "{label}: expected Unknown, got {run:?}"
+        );
+    }
+}
