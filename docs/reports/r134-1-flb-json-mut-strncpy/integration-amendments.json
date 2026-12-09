@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "R134-1-FLB-JSON-MUT-STRNCPY",
+ "base": "7d7f585b2",
+ "measured_tip": "29d353361",
+ "profiles": [],
+ "increment_paragraph": "**R134-1-FLB-JSON-MUT-STRNCPY** (batch r134, card R134-1; [report](../../reports/r134-1-flb-json-mut-strncpy/README.md)). Declares public `flb_json_mut_strncpy` (`include/fluent-bit/flb_json.h:50-52`, `src/flb_json.c:1577-1598`) in the existing `quirin-provider-fluent-bit` module `fluent_bit/json_mut.qv` (7 → 8 declarations, 32 → 37 clauses): all three arguments (`document`, `value`, `length`) borrowed, result `resource_return_borrowed_from(document, nullable)`. Audited at `1a9b0d532`: `mut_value_create` (`src/flb_json.c:730-747`) links the node into `document->values`, `flb_sds_create_len` (`src/flb_sds.c:58-76`) copies `value[0..length]` into a fresh `flb_sds_t` without retaining `value`, and on `flb_sds_create_len` failure (`:1593-1595`) the node stays in `document->values` with `data.string == NULL` and is freed without leak by `flb_json_mut_doc_destroy` (`:1495-1505`). Pinned at `1a9b0d532` (471 pinned, 0 flexible, `+ flb_json_mut_strncpy` only); in force at live revisions `66910c10`, `046accf6`, and `6d12f29c` through the `1a9b0d532` identity. No hand-maintained list changed. Single-unit `src/flb_json.c` measurement (`Safe=10, Unknown=51` before and after under `contract-load-path.json`) shows `flb_json_mut_arr_add_strncpy` and `flb_json_mut_obj_add_strncpy` still report `call to uncontracted function flb_json_mut_strncpy` inside `src/flb_json.c` because Rule 13a (`legacy_slot_move_borrow.rs:1304-1355`) withdraws any `DerivedExtent::Borrowed` declaration inside its defining TU when `borrowed_validated` cannot validate the body (`mut_value_create`, Group B1); external callers (verified on a reduced fixture, and `src/opentelemetry/flb_opentelemetry_otlp_json.c:519`) receive the pinned contract immediately. Prediction: `route system` / `none`, `route slice` / `none`.",
+ "status_edits": [],
+ "ledger": []
+}
