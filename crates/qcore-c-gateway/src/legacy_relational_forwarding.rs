@@ -542,7 +542,7 @@ fn relational_row_read(
         let unwritten = unwritten_class::unwritten_slots(&contract.classes, index);
         let analysis = unwritten_class::analysis_contract(&class.contract, &unwritten);
         let validated = EntryCustody::build(&cfg, &parameters, &analysis)
-            .map(|entry| {
+            .and_then(|entry| {
                 let (candidate, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
                 let ok = crate::legacy_summary::observations_match_class(
                     &analysis,
@@ -553,7 +553,6 @@ fn relational_row_read(
                 );
                 ok.then_some(candidate)
             })
-            .flatten()
             .or_else(|| {
                 // A forwarding wrapper's unwritten class (`ne 0`, where the slot
                 // is `Borrowed`) passes the slot pointer to a forwarded callee
