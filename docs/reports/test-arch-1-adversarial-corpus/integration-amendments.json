@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "TEST-ARCH-1-ADVERSARIAL-CORPUS",
+  "base": "3c2a20cb0",
+  "measured_tip": "e7abacb86",
+  "increment_paragraph": "**`TEST-ARCH-1-ADVERSARIAL-CORPUS` (2026-12-11, base `3c2a20cb0`).** Shared adversarial \"must-never-be-Safe\" C11/C99 corpus, test-only rule entry-point registry, and mechanical enrollment meta-test ([report](../../reports/test-arch-1-adversarial-corpus/README.md)). Adds `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json` (22 LLP64-safe adversarial cases covering the 2026-12-10 `plain_scalar_copy` and `ConstScalarCursor` soundness incidents plus core `docs/agents/rules/*.md` refusal boundaries, with r135 rules 118–121 in optional `pending_rule_refs`), `crates/qcore-c-gateway/tests/support/rule_entry_points.rs` (mapping all 25 `crates/gateway-rules/registry.toml` rules plus 11 direct gateway rules and running direct unit-level boundary probes), `crates/qcore-c-gateway/tests/adversarial_never_safe.rs` (default gateway pipeline plus synthetic mutation self-checks), and `scripts/tests/test_adversarial_enrollment.py` (freezing the 266 base gateway rules in `LEGACY_BASELINE_GATEWAY_RULES` and failing closed when any post-baseline rule is unenrolled). Probing all 22 cases on `3c2a20cb0` surfaced 4 open soundness findings returning `Safe` (`out-param-indirect-scalar-store`, `cursor-custody-call-arg`, `cursor-mutable-pointee`, `bound-untracked-multi-hop-addr`), preserved verbatim with `\"status\": \"open-finding\"` and a marker-removal tripwire; the other 18 return `Unknown` (15) or `Unsafe` (3). Scoped card gate (`gate_scope.py --base 3c2a20cb0`): 9 steps passed (12 Rust test units, 66 passed / 0 failed; 868 Python tests / 0 skipped); native and `x86_64-pc-windows-msvc` Clippy exit 0; LLP64 scan 0 hazards.",
+  "status_edits": [],
+  "ledger": []
+}

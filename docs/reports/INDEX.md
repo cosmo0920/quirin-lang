@@ -1733,6 +1733,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [task-route-tsan](task-route-tsan/README.md) | TASK-ROUTE-TSAN — ThreadSanitizer on the checked task route (wave 37) |
 
+| [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |
+
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |
 
 | [thread-local-custody-free-read](archive/language-and-tooling/thread-local-custody-free-read/README.md) | THREAD-LOCAL-CUSTODY-FREE-READ |
