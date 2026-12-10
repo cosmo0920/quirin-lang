@@ -171,23 +171,22 @@ fn a_prefix_decrement_marks_its_root_as_bound_and_refuses() {
     if !clang_available() {
         return;
     }
+    // Card R135-2 flip (rule 118): `chain_statement` (`scalar_chains`) now
+    // populates `root_bound_untracked` using rule 11d's `eligible_root`, so
+    // an unbound eligible formal `b` in `--b->item->leaf->weight;` certifies
+    // `Safe`. BEFORE: `("Unknown", ["unknown_alias:b"])`.
     assert_eq!(
         outcome("void w(struct c_box *b) { --b->item->leaf->weight; }"),
-        ("Unknown", vec!["unknown_alias:b".to_owned()])
+        safe()
     );
-    // A root written `( * b ) .` names the formal's slot `*b`, which the
-    // protected-formal reading counts as a use of the formal's identity, so
-    // an unbound formal is never never-bound there: the same answer, for a
-    // store and for a read.
+    // Card R135-2 flip (rule 118): `(*b).item->count` is likewise an eligible
+    // bound-untracked scalar chain through formal `b`, so both the store and
+    // the read certify `Safe`. BEFORE: `("Unknown", ["unknown_alias:b"])`.
     for body in [
         "void w(struct c_box *b) { (*b).item->count = 3; }",
         "int w(struct c_box *b) { int y; y = (*b).item->count + 1; return y; }",
     ] {
-        assert_eq!(
-            outcome(body),
-            ("Unknown", vec!["unknown_alias:b".to_owned()]),
-            "{body}"
-        );
+        assert_eq!(outcome(body), safe(), "{body}");
     }
 }
 

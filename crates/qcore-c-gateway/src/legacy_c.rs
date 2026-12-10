@@ -473,6 +473,10 @@ mod member_handoff_route;
 // root premise, read off one state, and its census.
 #[path = "legacy_bound_untracked.rs"]
 mod bound_untracked_route;
+// Card R135-2 (rule 118): bound-untracked roots for scalar member stores and
+// single-hop borrowed member-address actuals.
+#[path = "legacy_bound_untracked_store_address.rs"]
+mod bound_untracked_store_address_route;
 // Card NULL-SAFETY-PROPERTY (rule 14n): decision 1's non-null reading of a
 // dereferenced target-free alias, under a named premise.
 #[path = "legacy_null_premise.rs"]
@@ -1528,6 +1532,12 @@ pub struct LegacyCfg {
     /// environment's declarations and this body's lowered calls.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub owned_unless: BTreeMap<String, usize>,
+    /// Card **R135-2** (rule 118): pointer roots eligible for rule 11d's
+    /// bound-untracked premise (`bound_untracked::eligible_root`), populated
+    /// lazily only for roots appearing in `ScalarMemberStore` or
+    /// `ContractCall::aggregate_addresses`.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub bound_untracked_roots: BTreeSet<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4783,6 +4793,9 @@ fn build_function_cfg_unscoped(
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.
     owned_unless::settle(&mut cfg, contracts);
+    // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
+    // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
+    bound_untracked_store_address_route::settle(&mut cfg, &parser);
     // Card W45-CALLEE-SUMMARY-CASCADE (`AGGREGATE-NULL-TEST-AFTER-RELEASE`):
     // a null test of a member place keeps the dereference obligation of
     // every pointer it reads through.

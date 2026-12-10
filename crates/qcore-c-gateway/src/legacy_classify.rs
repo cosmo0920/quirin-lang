@@ -255,12 +255,16 @@ impl Parser<'_> {
             // Card W44-INDIRECT-CHAIN-ACCESS: the same typed route with
             // record-pointer member chains as accesses, in the same position
             // and for the same refusals. See `crate::indirect_chain_access`.
-            if let Some(chained) = crate::indirect_chain_access::chain_statement(
+            if let Some(mut chained) = crate::indirect_chain_access::chain_statement(
                 &texts,
                 &self.typed_model,
                 &self.typed_types,
                 &self.typed_bases,
             ) {
+                super::bound_untracked_store_address_route::mark_scalar_chains(
+                    self,
+                    &mut chained.chains,
+                );
                 if crate::typed_access_path::parity_enabled() {
                     let new = self.typed_path_plan(tokens);
                     crate::typed_access_path::record_parity(
