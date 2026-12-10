@@ -996,3 +996,256 @@ fn rule_114_ternary_derived_matches_if_desugaring() {
         "expected uncontracted helper refusal, got {mixed_keys:?}"
     );
 }
+
+/// Card R135-3 (gateway rule 119): derived pointer-member, decayed fixed-size
+/// scalar array-member, 2-hop member chain, local-from-member, and non-null
+/// `&local->field` returns certify and publish `Derived(Borrowed, nullable)`
+/// summaries, while callers attempting to free the result are refused.
+#[test]
+fn rule_119_derived_member_array_decay_and_address_returns_certify() {
+    if !clang_available() {
+        return;
+    }
+
+    // 1. `flb_output_name` / `flb_input_name` shape: pointer member + fixed-size
+    // scalar array member decay (`char name[64]`).
+    let name_shape = "\
+        struct ins { char *alias; char name[64]; }; \
+        const char *get_name(struct ins *ins) { \
+            if (ins->alias) { return ins->alias; } \
+            return ins->name; \
+        } \
+        void w(struct ins *ins) { const char *n = get_name(ins); (void)n; }";
+    let summaries = certified_summaries(name_shape);
+    let expected_borrowed = ResourceFunctionContract::new(
+        vec![ResourceParameterMode::Borrowed],
+        ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Borrowed,
+            nullable: true,
+            const_dropped: false,
+        },
+    );
+    assert_eq!(summaries.get("get_name"), Some(&expected_borrowed));
+    let res = analyze(name_shape);
+    assert_eq!(function_outcome(&res, "get_name").0, "Safe");
+    assert_eq!(function_outcome(&res, "w").0, "Safe");
+
+    // 2. `flb_input_event_loop_get` shape: `thi = ins->thi; return thi->evl;`
+    // combined with 2-hop `return ins->config->evl;`.
+    let evl_shape = "\
+        struct evl { int fd; }; \
+        struct thi { struct evl *evl; }; \
+        struct cfg { struct evl *evl; }; \
+        struct ins { int threaded; struct thi *thi; struct cfg *config; }; \
+        struct evl *get_evl(struct ins *ins) { \
+            struct thi *thi; \
+            if (ins->threaded) { thi = ins->thi; return thi->evl; } \
+            return ins->config->evl; \
+        } \
+        void w(struct ins *ins) { struct evl *e = get_evl(ins); (void)e; }";
+    let evl_summaries = certified_summaries(evl_shape);
+    assert_eq!(evl_summaries.get("get_evl"), Some(&expected_borrowed));
+    let evl_res = analyze(evl_shape);
+    assert_eq!(function_outcome(&evl_res, "get_evl").0, "Safe");
+
+    // 3. `get_input_chunk_source_name` shape: cast member read into local +
+    // 2-hop `chunk->st->name` + `Derived(Borrowed)` call on `ic->in`.
+    let chunk_shape = "\
+        struct stream { char *name; };\n\
+        struct cio_chunk { struct stream *st; };\n\
+        struct in_ins { char *alias; char name[64]; };\n\
+        struct ic { int fs_backlog; void *chunk; struct in_ins *in; };\n\
+        const char *in_name(struct in_ins *ins) {\n\
+            if (ins->alias) { return ins->alias; }\n\
+            return ins->name;\n\
+        }\n\
+        static const char *source_name(struct ic *ic) {\n\
+            struct cio_chunk *chunk;\n\
+            if (ic->fs_backlog && ic->chunk != ((void *)0)) {\n\
+                chunk = (struct cio_chunk *) ic->chunk;\n\
+                if (chunk->st != ((void *)0) && chunk->st->name != ((void *)0)) {\n\
+                    return chunk->st->name;\n\
+                }\n\
+            }\n\
+            return in_name(ic->in);\n\
+        }\n\
+        void w(struct ic *ic) { const char *s = source_name(ic); (void)s; }";
+    let chunk_res = analyze(chunk_shape);
+    assert_eq!(
+        function_outcome(&chunk_res, "source_name"),
+        ("Safe".to_owned(), vec![]),
+        "source_name failed; in_name={:?}, w={:?}",
+        function_outcome(&chunk_res, "in_name"),
+        function_outcome(&chunk_res, "w"),
+    );
+    let chunk_summaries = certified_summaries(chunk_shape);
+    assert_eq!(chunk_summaries.get("source_name"), Some(&expected_borrowed));
+
+    // 4. `flb_input_collector_get_event` shape: non-null `Derived(Borrowed)`
+    // local returned as `&collector->event`.
+    let event_shape = "\
+        struct ev { int fd; }; \
+        struct coll { int id; struct ev event; }; \
+        struct ins { struct coll *first; }; \
+        static struct coll *get_coll(int id, struct ins *ins) { \
+            if (id < 0) { return ((void *)0); } \
+            return ins->first; \
+        } \
+        struct ev *get_event(int coll_id, struct ins *ins) { \
+            struct coll *collector; \
+            collector = get_coll(coll_id, ins); \
+            if (collector == ((void *)0)) { return ((void *)0); } \
+            return &collector->event; \
+        } \
+        void w(struct ins *ins) { struct ev *e = get_event(0, ins); (void)e; }";
+    let event_summaries = certified_summaries(event_shape);
+    let expected_param1 = ResourceFunctionContract::new(
+        vec![
+            ResourceParameterMode::Borrowed,
+            ResourceParameterMode::Borrowed,
+        ],
+        ResourceReturnMode::Derived {
+            parameter: 1,
+            extent: DerivedExtent::Borrowed,
+            nullable: true,
+            const_dropped: false,
+        },
+    );
+    assert_eq!(event_summaries.get("get_event"), Some(&expected_param1));
+    let event_res = analyze(event_shape);
+    assert_eq!(function_outcome(&event_res, "get_event").0, "Safe");
+}
+
+/// Card R135-3 (gateway rule 119): negative fail-closed controls.
+/// - tracked local allocation (`p = d_alloc(...); return &p->x;` and `return p->alias;`);
+/// - multi-formal return (`c ? a->alias : b->alias`);
+/// - `&stack_local.x`;
+/// - unguarded nullable `&local->event`;
+/// - union member return;
+/// - caller attempting `d_free(get_name(ins))` must be refused.
+#[test]
+fn rule_119_negative_controls_stay_refused() {
+    if !clang_available() {
+        return;
+    }
+
+    // 1. Tracked local allocation: returning `&p->x` must NOT certify `Safe`
+    // and must NOT publish a summary (would hide a leak).
+    let tracked_addr = "\
+        struct box { int x; }; \
+        int *leak_addr(void) { \
+            struct box *p = (struct box *) d_alloc(8); \
+            if (!p) { return ((void *)0); } \
+            return &p->x; \
+        } \
+        void w(void) { int *q = leak_addr(); (void)q; }";
+    let tracked_res = analyze(tracked_addr);
+    assert_ne!(function_outcome(&tracked_res, "leak_addr").0, "Safe");
+    assert_ne!(function_outcome(&tracked_res, "w").0, "Safe");
+
+    // 2. Multi-formal ternary return `c ? a->name : b->name`: must refuse
+    // (neither `Safe` nor any summary). Even for single-hop `a->alias` /
+    // `b->alias`, rule 119 must never publish a `Derived` summary.
+    let multi_formal_array = "\
+        struct ins { char name[64]; }; \
+        char *pick(int c, struct ins *a, struct ins *b) { \
+            return c ? a->name : b->name; \
+        } \
+        void w(struct ins *a, struct ins *b) { char *p = pick(1, a, b); (void)p; }";
+    let multi_res = analyze(multi_formal_array);
+    assert_ne!(function_outcome(&multi_res, "pick").0, "Safe");
+    assert_ne!(function_outcome(&multi_res, "w").0, "Safe");
+
+    let multi_formal_ptr = "\
+        struct ins { char *alias; }; \
+        char *pick_ptr(int c, struct ins *a, struct ins *b) { \
+            return c ? a->alias : b->alias; \
+        } \
+        void w(struct ins *a, struct ins *b) { char *p = pick_ptr(1, a, b); (void)p; }";
+    let multi_ptr_summaries = certified_summaries(multi_formal_ptr);
+    assert!(
+        !matches!(
+            multi_ptr_summaries.get("pick_ptr").map(|c| c.result),
+            Some(ResourceReturnMode::Derived { .. })
+        ),
+        "multi-formal return must never publish a Derived summary: {:?}",
+        multi_ptr_summaries.get("pick_ptr")
+    );
+
+    // 3. Stack-local member address `&local.x`: must refuse.
+    let stack_addr = "\
+        struct box { int x; }; \
+        int *stack_ref(void) { \
+            struct box local; \
+            local.x = 1; \
+            return &local.x; \
+        } \
+        void w(void) { int *q = stack_ref(); (void)q; }";
+    let stack_res = analyze(stack_addr);
+    assert_ne!(function_outcome(&stack_res, "stack_ref").0, "Safe");
+
+    // 4. Unguarded nullable `&local->event`: must refuse.
+    let unguarded_addr = "\
+        struct ev { int fd; }; \
+        struct coll { struct ev event; }; \
+        struct ins { struct coll *first; }; \
+        static struct coll *get_coll(struct ins *ins) { return ins->first; } \
+        struct ev *unguarded(struct ins *ins) { \
+            struct coll *c = get_coll(ins); \
+            return &c->event; \
+        } \
+        void w(struct ins *ins) { struct ev *e = unguarded(ins); (void)e; }";
+    let unguarded_res = analyze(unguarded_addr);
+    assert_ne!(function_outcome(&unguarded_res, "unguarded").0, "Safe");
+
+    // 5. Union member return: array-member decay must refuse (`Unknown`), and
+    // pointer-member must never publish a `Derived` summary.
+    let union_array_ret = "\
+        union u { char name[64]; int n; }; \
+        char *from_union_arr(union u *u) { return u->name; } \
+        void w(union u *u) { char *p = from_union_arr(u); (void)p; }";
+    let union_arr_res = analyze(union_array_ret);
+    assert_ne!(function_outcome(&union_arr_res, "from_union_arr").0, "Safe");
+
+    let union_ptr_ret = "\
+        union u { char *p; int n; }; \
+        char *from_union(union u *u) { return u->p; } \
+        void w(union u *u) { char *p = from_union(u); (void)p; }";
+    let union_summaries = certified_summaries(union_ptr_ret);
+    assert!(
+        !matches!(
+            union_summaries.get("from_union").map(|c| c.result),
+            Some(ResourceReturnMode::Derived { .. })
+        ),
+        "union member return must never publish a Derived summary: {:?}",
+        union_summaries.get("from_union")
+    );
+
+    // 6. Caller attempting to free the derived result must be refused / accused.
+    let caller_frees = "\
+        struct ins { char *alias; char name[64]; }; \
+        char *get_name(struct ins *ins) { \
+            if (ins->alias) { return ins->alias; } \
+            return ins->name; \
+        } \
+        void w(void) { \
+            struct ins *ins = (struct ins *) d_alloc(80); \
+            if (!ins) { return; } \
+            char *n = get_name(ins); \
+            d_free(n); \
+            d_free(ins); \
+        }";
+    let free_res = analyze(caller_frees);
+    let (free_status, free_keys) = function_outcome(&free_res, "w");
+    assert_ne!(
+        free_status, "Safe",
+        "freeing a derived member must be refused"
+    );
+    assert!(
+        free_keys
+            .iter()
+            .any(|d| d == "invalid_release" || d.starts_with("unknown_alias:")),
+        "expected invalid_release or unknown_alias, got {free_keys:?}"
+    );
+}

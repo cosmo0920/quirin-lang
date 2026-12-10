@@ -1014,7 +1014,8 @@ fn infer_validated_summary(
             // Every non-neutral result and every failed refinement retain
             // the earlier route unchanged.
             if ordinary.result == ResourceReturnMode::None
-                && crate::legacy_c::exact_formal_return::candidate(tokens, function)
+                && (crate::legacy_c::exact_formal_return::candidate(tokens, function)
+                    || crate::legacy_c::derived_member_return::candidate(tokens, function))
                 && let Some(exact) = infer_derived_result(tokens, function, environment)
                 && exact.parameters == ordinary.parameters
             {

@@ -306,7 +306,10 @@ fn custody_names(instruction: &LegacyInstruction) -> Vec<(&str, bool)> {
             destination,
             source,
         } => vec![(destination, true), (source, false)],
-        Release { source } | Escape { source } | ExactFormalReturn { source, .. } => {
+        Release { source }
+        | Escape { source }
+        | ExactFormalReturn { source, .. }
+        | DerivedMemberReturn { base: source, .. } => {
             vec![(source, false)]
         }
         SelfInitCall { base, .. } | TrackedSelfInit { base, .. } => vec![(base, false)],

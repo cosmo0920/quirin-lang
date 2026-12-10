@@ -373,6 +373,7 @@ pub(crate) fn check_instruction_depth(cfg: &LegacyCfg) -> Result<(), String> {
                 | Escape { .. }
                 | EscapeIfOwned { .. }
                 | ExactFormalReturn { .. }
+                | DerivedMemberReturn { .. }
                 | ContractCall { .. }
                 | BranchOnNull { .. }
                 | BranchOnValidity { .. }

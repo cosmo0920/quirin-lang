@@ -532,6 +532,10 @@ pub(crate) mod retention_guard;
 mod detach_route;
 #[path = "legacy_lookup.rs"]
 mod lookup_route;
+// Card R135-3 (rule 119): derived pointer-member, array-member decay, and
+// `&local->field` return expressions on the derived-return CFG.
+#[path = "derived_member_return.rs"]
+pub(crate) mod derived_member_return;
 // Card DETACH-RESULT-WRAPPER-COMPOSITION (rule 33): checked removed-selection
 // frames, their build-stream expansion and their selection entry.
 #[path = "legacy_selection.rs"]
@@ -1144,6 +1148,13 @@ pub enum LegacyInstruction {
         compatible_roots: Vec<String>,
         access: Box<LegacyInstruction>,
         fallback: Box<LegacyInstruction>,
+    },
+    /// Rule 119 (card R135-3): derived-CFG return of `base->field`,
+    /// `base->field1->field2`, or `&base->field`. Appended to preserve
+    /// every existing serialized instruction discriminant.
+    DerivedMemberReturn {
+        base: String,
+        kind: derived_member_return::DerivedMemberKind,
     },
 }
 
@@ -4124,6 +4135,7 @@ pub(crate) fn body_calls_derived_result(
     ((derived_call || lookup_route::read(tokens, function).is_some())
         && body.iter().any(|token| token.text == "return"))
         || exact_formal_return::candidate(tokens, function)
+        || derived_member_return::candidate(tokens, function)
 }
 
 /// Card **W43-RESULT-ALIAS-RETURNED**: the CFG a derived-result summary is
@@ -6321,6 +6333,11 @@ impl Parser<'_> {
         if let Some(exact) = self.exact_formal_return_route(&expression, line) {
             return exact;
         }
+        // Rule 119 (card R135-3): on the derived-return CFG only, confirmed
+        // `base->field`, `base->field1->field2`, or `&base->field` returns.
+        if let Some(derived) = self.derived_member_return_route(&expression, line) {
+            return derived;
+        }
         {
             {
                 let texts = expression
@@ -6441,6 +6458,40 @@ impl Parser<'_> {
                 }
             }
         }
+    }
+
+    /// Rule 119 (card R135-3): on the derived-return CFG only, lower a
+    /// Clang-AST-confirmed `base->field`, `base->field1->field2`, or
+    /// `&base->field` return expression to `DerivedMemberReturn`.
+    fn derived_member_return_route(
+        &mut self,
+        expression: &[Token],
+        line: usize,
+    ) -> Option<Statement> {
+        if !self.admit_derived_returns {
+            return None;
+        }
+        let texts = expression
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let shape = derived_member_return::parse_return_shape(&texts)?;
+        let index = self.typed_positions_index()?;
+        if !derived_member_return::confirm_in_ast(index, line, &shape) {
+            return None;
+        }
+        Some(Statement::Return {
+            line,
+            writes: self.expression_writes(expression),
+            expression_supported: true,
+            returned_place: None,
+            returned_evaluation: Some(Box::new(LegacyInstruction::DerivedMemberReturn {
+                base: shape.base,
+                kind: shape.kind,
+            })),
+            returned_evaluation_escapes: false,
+            returns_null_constant: false,
+        })
     }
 
     /// One expression or declaration statement, `tokens` without its `;`.

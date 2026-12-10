@@ -220,14 +220,19 @@ fn returns_derived_destination(cfg: &LegacyCfg) -> bool {
             }
             LegacyInstruction::IndirectScalarAccess {
                 destination: Some(destination),
+                borrowed_destination,
                 ..
-            } if node.lookup_read.is_some() => Some(destination.as_str()),
+            } if node.lookup_read.is_some() || *borrowed_destination => Some(destination.as_str()),
             _ => None,
         })
         .collect::<BTreeSet<_>>();
     cfg.nodes.iter().any(|node| {
         node.is_exit
-            && (matches!(node.instruction, LegacyInstruction::ExactFormalReturn { .. }) || matches!(
+            && (matches!(
+                node.instruction,
+                LegacyInstruction::ExactFormalReturn { .. }
+                    | LegacyInstruction::DerivedMemberReturn { .. }
+            ) || matches!(
                 &node.instruction,
                 LegacyInstruction::EscapeIfOwned { source } if destinations.contains(source.as_str())
             ))

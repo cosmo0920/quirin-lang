@@ -427,6 +427,7 @@ pub(crate) fn admits_descriptor_read(
             plain(destination) && !names.contains(destination)
         }
         LegacyInstruction::ExactFormalReturn { .. }
+        | LegacyInstruction::DerivedMemberReturn { .. }
         | LegacyInstruction::SelfInitCall { .. }
         | LegacyInstruction::Acquire { .. }
         | LegacyInstruction::BranchOnNull { .. }

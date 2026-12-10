@@ -125,7 +125,11 @@ impl CfgBuilder {
                 // `EscapeIfOwned`, so `observe_exit` needs no arm for a call
                 // result.
                 if let Some(call) = returned_evaluation {
-                    if matches!(**call, LegacyInstruction::ExactFormalReturn { .. }) {
+                    if matches!(
+                        **call,
+                        LegacyInstruction::ExactFormalReturn { .. }
+                            | LegacyInstruction::DerivedMemberReturn { .. }
+                    ) {
                         return self.push((**call).clone(), Vec::new(), *line, true);
                     }
                     let exit_instruction = if *returned_evaluation_escapes {

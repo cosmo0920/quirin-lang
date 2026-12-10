@@ -17582,4 +17582,63 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     * **Tests.** `crates/qcore-c-gateway/tests/slot_move_interior_borrow/inout_realloc_slot.rs`;
       [report](../reports/r134-5-inout-realloc-slot/README.md).
 
+<a id="constraint-119"></a>
+
+119. **Derived pointer-member, decayed fixed-size scalar array-member, and
+    non-null `&local->field` returns on the derived-return CFG publish
+    `Derived(Borrowed, nullable)` over one single formal; ordinary CFGs stay
+    unchanged.** Card R135-3 (`crates/qcore-c-gateway/src/derived_member_return.rs`,
+    with thin hooks in `legacy_c.rs`, `legacy_classify.rs`,
+    `legacy_cfg_builder.rs`, `legacy_derived_summary.rs`,
+    `legacy_list_iteration.rs`, `legacy_summary.rs`, and `legacy_transfer.rs`).
+
+    (1) **Ordinary CFGs unchanged.** `derived_member_return_route` runs only
+    when `Parser::admit_derived_returns` is `true` (inside
+    `build_derived_return_cfg`), never on ordinary CFGs.
+
+    (2) **Clang-AST-confirmed shapes.** The route emits
+    `LegacyInstruction::DerivedMemberReturn` only when the Clang AST
+    (`StatementIndex`) confirms the `ReturnStmt` (or rule 114 ternary arm) at
+    that line matches one of three non-union `isArrow == true` shapes whose
+    overall expression has a non-union, non-volatile, non-atomic pointer type:
+    - `base->field` (`Member1`): `field` is a non-union pointer member or a
+      fixed-size scalar array member (`char[N]`, etc.; never an array of
+      pointers) decaying via `ArrayToPointerDecay`;
+    - `base->field1->field2` (`Member2`): two non-union `->` hops, intermediate
+      pointer, final pointer or fixed-size scalar array;
+    - `&base->field` (`AddressOfMember`): `UnaryOperator("&")` over a
+      non-union `->` member (excluding `&stack_local.field`).
+
+    (3) **Clean name-only derived-base flow invariant.** During derived-result
+    analysis (`!context.derived_bases.is_empty()`), `clean_derived_base` admits
+    a variable only when `!state.unmodeled && !state.widened`, the binding is
+    known with one target `site` in `derived_bases` and **not** in
+    `state.resources` (never a tracked local allocation or tracked formal), has
+    no unresolved effect, invalidation, or field links, and has `Identity` or
+    `Derived(Borrowed)` derivation. Clean name-only bases are read transparently
+    in read-only `IndirectScalarAccess` (`frame.is_none()`), propagated across
+    member-read local assignments (`thi = ins->thi;`,
+    `chunk = (struct cio_chunk *) input_chunk->chunk;`, and `mk_list_entry` over
+    `&formal->member`), and resolved as owners of member actuals to
+    `Derived(Borrowed)` callees (`flb_input_name(input_chunk->in)`).
+    `AddressOfMember` additionally requires `!pointer.may_be_null`, and all
+    three shapes refuse a null-joined base (`null_join_route::refuses_premise`).
+
+    (4) **Single-formal `Derived(Borrowed, nullable)` publication.**
+    `select_base`, `infer_for_base`, and `observations_match_contract` enforce
+    that every non-NULL exit traces to the same single formal `F`, zero
+    unescaped local allocations exist, and the validated summary carries
+    `ResourceReturnMode::Derived { parameter: F, extent: Borrowed, nullable: true }`
+    (never `Owned`), so callers attempting to free the result are refused.
+
+    **Lean.** `QCore.DerivedMemberReturn` (`AuditDerivedMemberReturn.lean`):
+    `ordinary_cfg_refuses_derived_member`, `stack_local_address_refused`,
+    `union_member_refused`, `non_pointer_return_refused`,
+    `tracked_allocation_never_clean`, `unguarded_address_of_member_refused`,
+    `null_joined_refused`, `multi_formal_exits_refused`,
+    `published_summary_is_borrowed_never_owned`, and
+    `caller_free_of_derived_member_refused`. Tests live in
+    `crates/qcore-c-gateway/tests/derived_result_returned.rs`
+    ([report](../reports/r135-3-derived-member-return/README.md)).
+
 <!-- generated:rules:end -->
