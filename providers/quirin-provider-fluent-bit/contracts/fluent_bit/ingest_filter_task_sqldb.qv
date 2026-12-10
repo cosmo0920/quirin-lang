@@ -147,3 +147,64 @@ contract {
     ensures normal resource_borrowed(file);
     ensures normal resource_return_owned(nullable);
 };
+
+// src/flb_metrics.c:188-206. Unconditionally walks `metrics->list`, frees each
+// metric entry, frees `metrics->title`, and calls `flb_free(metrics)` (NULL
+// faults at `&metrics->list`).
+extern fn flb_metrics_destroy(metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metrics, nonnull);
+    ensures normal resource_return_none();
+    quant live #metrics: flb_metrics.title |-> #released;
+};
+
+// src/flb_uri.c:72-85. Returns NULL if `pos < 0` or out of range, else
+// `&uri->map[pos]` (interior pointer into `uri`, never owned by the caller).
+extern fn flb_uri_get(uri: ptr<mut, u8>, pos: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(pos);
+    ensures normal resource_return_interior(uri, nullable);
+};
+
+// src/flb_mp.c:806-809. Read-only scan of `data[0..bytes]` using a stack
+// `mpack_reader_t`; returns a scalar flag mask.
+extern fn flb_mp_log_group_boundaries(data: ptr<const, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+// src/flb_mp.c:970-1030. Read-only scan of `data[offset..bytes]` writing
+// scalar outputs `*window_end` and `*window_records`; returns scalar status.
+extern fn flb_mp_log_window_next(data: ptr<const, u8>,
+                                 bytes: usize,
+                                 offset: usize,
+                                 limit_bytes: usize,
+                                 limit_records: i32,
+                                 window_end: ptr<mut, u8>,
+                                 window_records: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(limit_bytes);
+    ensures normal resource_borrowed(limit_records);
+    ensures normal resource_borrowed(window_end);
+    ensures normal resource_borrowed(window_records);
+    ensures normal resource_return_none();
+};
+
+// src/flb_coro.c:44-50. `FLB_TLS_GET(flb_coro_key)`: returns the thread-local
+// coroutine pointer, not owned by the caller and not tied to a parameter
+// (precedent: `flb_engine_evl_get`, `flb_sched_ctx_get`).
+extern fn flb_coro_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

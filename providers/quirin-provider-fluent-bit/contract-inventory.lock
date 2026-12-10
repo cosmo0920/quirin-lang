@@ -2321,8 +2321,8 @@
       "sha256": "bd8da53f1995528e28de99f40b4d557c1de9f3908f325e8a1b41e227f790e63b"
     },
     "fluent_bit/ingest_filter_task_sqldb.qv": {
-      "clause_count": 54,
-      "declaration_count": 11,
+      "clause_count": 77,
+      "declaration_count": 16,
       "declarations": [
         {
           "clauses": 3,
@@ -2470,13 +2470,76 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_metrics_destroy",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_uri_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_mp_log_group_boundaries",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_mp_log_window_next",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "flb_coro_get",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "12c529694c45a2db898b550d2d48e4ff02b10e3dcf65bdcf545a749375ec4836"
+      "sha256": "e5c38f6fa34287bfcd3afdb38bc9a3dad4f791bb9b7dda476636e24cb55a5579"
     },
     "fluent_bit/input_chunk_destroy.qv": {
       "clause_count": 5,
