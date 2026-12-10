@@ -4519,8 +4519,14 @@ fn build_function_cfg_unscoped(
     // Card W45-RETURN-EXPRESSION-FAMILIES: read before the model moves.
     let return_facts = return_family::FunctionFacts::read(tokens, function, &typed_model);
     // Card W45-CALLEE-SUMMARY-CASCADE: rule 1's lexical premises, read once.
-    let member_releases =
-        member_release::AdmissibleReleases::read(tokens, body_start, &formal_parameters, contracts);
+    let member_releases = member_release::AdmissibleReleases::read(
+        tokens,
+        function,
+        body_start,
+        &formal_parameters,
+        &parameters,
+        contracts,
+    );
     // Card MEMBER-EFFECT-SUMMARY (rule 38j): the member-effect body check; its
     // release places join rule 1's admissible places.
     let member_effect_reading =

@@ -4501,6 +4501,7 @@ pub(super) fn transfer_base(
                     && null_premise_route::base_resolves(function, node.line, read_state, &slot)
             } else {
                 null_premise_route::base_resolves(function, node.line, read_state, base)
+                    || (frame.is_none() && context.traversal.custody_free.is_const_cursor(base))
             };
             if !resolves {
                 read_failed = true;
@@ -4956,6 +4957,11 @@ pub(super) fn transfer_base(
                 &context.traversal.borrowed_path,
             ) => {}
         // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+        // QCore.ConstScalarCursor: returning an unbound read-only `const` scalar
+        // byte-pointer cursor escapes no owned resource.
+        LegacyInstruction::EscapeIfOwned { source }
+            if !state.pointers.contains_key(source)
+                && context.traversal.custody_free.is_const_cursor(source) => {}
         LegacyInstruction::EscapeIfOwned { source } => {
             // Card W43-INDEX-TRAVERSAL: returning a declared scalar whose
             // binding carries no target (a counter's zero fact) returns no

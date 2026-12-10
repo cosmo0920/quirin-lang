@@ -482,8 +482,10 @@ impl AdmissibleReleases {
 
     pub(super) fn read(
         tokens: &[Token],
+        function: &str,
         body_start: usize,
         formals: &BTreeSet<String>,
+        ordered_formals: &[Option<String>],
         contracts: &ResourceContracts,
     ) -> Self {
         let Some(body_end) = matching(tokens, body_start, "{", "}") else {
@@ -493,8 +495,14 @@ impl AdmissibleReleases {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        let (places, guarded_nonnull, double_releases) =
-            admissible_places(tokens, &texts, formals, contracts);
+        let (places, guarded_nonnull, double_releases) = admissible_places(
+            tokens,
+            function,
+            &texts,
+            formals,
+            ordered_formals,
+            contracts,
+        );
         Self {
             places,
             guarded_nonnull,
@@ -800,8 +808,10 @@ type DoubleReleases = BTreeMap<(String, String), String>;
 /// where the callees' bodies are read.
 fn admissible_places(
     tokens: &[Token],
+    function: &str,
     texts: &[&str],
     formals: &BTreeSet<String>,
+    ordered_formals: &[Option<String>],
     contracts: &ResourceContracts,
 ) -> (Places, Places, DoubleReleases) {
     let mut admitted = BTreeSet::new();
@@ -886,10 +896,47 @@ fn admissible_places(
             let [(release, is_nonnull_guarded)] = releases[..] else {
                 continue; // P2: none, or more than one
             };
-            if !occurrences
+            // Frame-interior resetter (e.g. `flb_pack_state_reset`): when the
+            // enclosing function declares `resource_interior_limited_released(base, field)`,
+            // an immediate nullifying store `base->field = NULL;` after the release
+            // discharges P2 and P4 without freeing the outer struct `base`.
+            let formal_index = ordered_formals
                 .iter()
-                .all(|at| *at == release || (*at < release && is_null_test(texts, *at, 4)))
-            {
+                .position(|param| param.as_deref() == Some(base.as_str()));
+            let declared_interior_release = formal_index.is_some_and(|idx| {
+                contracts.contract(function).is_some_and(|c| {
+                    c.interior_limited.iter().any(|effect| {
+                        matches!(
+                            effect,
+                            qcore_schemas::contract::InteriorLimitedEffect::Released {
+                                parameter,
+                                member,
+                            } if *parameter == idx && member == field
+                        )
+                    })
+                })
+            });
+            let is_nullifying_store = |at: usize| -> bool {
+                if texts.get(at + 4) != Some(&"=") {
+                    return false;
+                }
+                let Some(semi) = (at + 5..texts.len()).find(|&i| texts[i] == ";") else {
+                    return false;
+                };
+                is_null_constant(&texts[at + 5..semi])
+            };
+            let mut nullifying_stores = 0usize;
+            let p2_ok = occurrences.iter().all(|at| {
+                if *at == release || (*at < release && is_null_test(texts, *at, 4)) {
+                    true
+                } else if declared_interior_release && *at > release && is_nullifying_store(*at) {
+                    nullifying_stores += 1;
+                    nullifying_stores == 1
+                } else {
+                    false
+                }
+            });
+            if !p2_ok {
                 continue; // P2: another use of the place
             }
             if loops
@@ -908,6 +955,13 @@ fn admissible_places(
             let released_after = base_releases
                 .iter()
                 .any(|call| unconditionally_after(*call));
+            let interior_nullified_after = declared_interior_release
+                && occurrences.iter().any(|at| {
+                    *at > release
+                        && depth[*at] == 0
+                        && is_nullifying_store(*at)
+                        && !texts[release..*at].contains(&"return")
+                });
             // Card W45-SR5-SOUNDNESS: every `R(B)` of the body, before or
             // after the release, is read for what `R` does to `B->F`. A
             // callee this unit defines releases it again (a double release
@@ -949,7 +1003,7 @@ fn admissible_places(
                     None | Some(MemberEffect::Unknown) => withheld = true,
                 }
             }
-            if released_after && !withheld {
+            if (released_after || interior_nullified_after) && !withheld {
                 admitted.insert((base.clone(), field.to_owned()));
                 if is_nonnull_guarded {
                     guarded_nonnull.insert((base.clone(), field.to_owned()));

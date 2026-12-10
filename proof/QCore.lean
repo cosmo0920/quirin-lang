@@ -130,6 +130,7 @@ import QCore.ConditionLeafReads
 import QCore.ConditionalGroupDepth
 import QCore.CondvarJoin
 import QCore.Connectives
+import QCore.ConstScalarCursor
 import QCore.ConstantDoWhile
 import QCore.ConsumedReturnRefusal
 import QCore.ContainerPublication

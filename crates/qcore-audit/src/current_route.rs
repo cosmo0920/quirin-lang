@@ -356,12 +356,21 @@ pub fn run_current_route_with_options(
     };
     if let Some(selection) = route.selection {
         for group in &selection.groups {
-            let library = profile.library(&group.library).ok_or_else(|| {
-                format!(
-                    "unit selection `{}` names library `{}`, which the source profile does not declare",
-                    selection.name, group.library
-                )
-            })?;
+            let unresolved = match profile.library(&group.library) {
+                Some(library) => unresolved_for(library),
+                None if route
+                    .library_providers
+                    .is_some_and(|table| table.slice_for(&group.library).is_ok()) =>
+                {
+                    None
+                }
+                None => {
+                    return Err(format!(
+                        "unit selection `{}` names library `{}`, which the source profile does not declare",
+                        selection.name, group.library
+                    ));
+                }
+            };
             let mut selected = Vec::new();
             // Card AUDIT-CANONICAL-PATHS: two selected files that locate to
             // one source would analyse its records twice; refused, named.
@@ -388,7 +397,7 @@ pub fn run_current_route_with_options(
                 }
             }
             group_keys.push((group.library.clone(), group.label().to_owned()));
-            groups.push((group.label().to_owned(), selected, unresolved_for(library)));
+            groups.push((group.label().to_owned(), selected, unresolved));
         }
     } else {
         for selection in crate::load_library_selections(&profile.directory().join("audit.json"))? {
@@ -1166,6 +1175,10 @@ pub fn historical_reference_revision_of(
     for library in libraries {
         let pin = profile
             .pin_for(library)
+            .or_else(|| {
+                let pins = &profile.manifest().pins;
+                (pins.len() == 1).then(|| pins.values().next()).flatten()
+            })
             .ok_or_else(|| format!("selected library `{library}` has no pin"))?;
         commits.insert(pin.git_commit.clone());
     }

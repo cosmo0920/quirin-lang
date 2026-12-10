@@ -959,6 +959,15 @@ impl Parser<'_> {
                     destination: (*name).to_owned(),
                 };
             }
+            // Pure-borrowed variadic data-tail call (e.g. `printf("[%zd] ", cnt++)`)
+            // whose only increment/decrement is a single unary step on a declared
+            // non-formal scalar: the call transfers no custody and forgets that
+            // scalar's value fact.
+            if let Some(scalar) = self.variadic_data_call_scalar_increment(&texts) {
+                return LegacyInstruction::ForgetScalar {
+                    destination: scalar,
+                };
+            }
             return LegacyInstruction::Unknown {
                 description: "unmodeled increment or decrement expression".into(),
                 writes: self.refused_writes(&texts),
@@ -2364,5 +2373,71 @@ impl Parser<'_> {
                         && w[3].text == container
                 })
             })
+    }
+
+    /// Pure-borrowed variadic data-tail call (e.g. `printf("[%zd] ", cnt++)`)
+    /// whose only increment/decrement is a single unary `++`/`--` on one
+    /// declared non-formal scalar variable. Returns that scalar's name so the
+    /// transfer forgets its scalar value fact while admitting the custody-neutral
+    /// call.
+    fn variadic_data_call_scalar_increment(&self, texts: &[&str]) -> Option<String> {
+        let [callee, "(", .., ")"] = texts else {
+            return None;
+        };
+        if !self.variadic_tails.contains(*callee) && !self.variadic_borrowed_tails.contains(*callee)
+        {
+            return None;
+        }
+        let contract = self.contracts.contract(callee)?;
+        if contract.result != ResourceReturnMode::None
+            || contract.has_container_effect()
+            || !contract
+                .parameters
+                .iter()
+                .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
+        {
+            return None;
+        }
+        let spans = super::call_argument_spans(texts, 0)?;
+        if spans.len() < contract.parameters.len() {
+            return None;
+        }
+        let mut incremented: Option<String> = None;
+        for &(start, end) in &spans {
+            let arg = strip_parentheses(&texts[start..end]);
+            let has_inc = arg
+                .windows(2)
+                .any(|pair| matches!(pair, ["+", "+"] | ["-", "-"]));
+            if has_inc {
+                let operand = match arg {
+                    ["+", "+", rest @ ..] | ["-", "-", rest @ ..] => Some(rest),
+                    [rest @ .., "+", "+"] | [rest @ .., "-", "-"] => Some(rest),
+                    _ => None,
+                };
+                let [name] = operand.map(strip_parentheses)? else {
+                    return None;
+                };
+                if self.formal_parameters.contains(*name)
+                    || !crate::typed_field_access::is_scalar_initializer(
+                        name,
+                        &["1"],
+                        &self.typed_model,
+                        &self.typed_types,
+                    )
+                {
+                    return None;
+                }
+                if incremented.is_some() {
+                    return None;
+                }
+                incremented = Some((*name).to_owned());
+            } else if arg
+                .iter()
+                .any(|t| matches!(*t, "(" | ")" | "*" | "&" | "->"))
+            {
+                return None;
+            }
+        }
+        incremented
     }
 }

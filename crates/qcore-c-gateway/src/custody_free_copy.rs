@@ -135,6 +135,11 @@ pub struct CustodyFreeCopies {
     /// a literal or constant copy).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub locals: BTreeSet<String>,
+    /// Read-only `const` scalar pointer cursors `(destination, source)` over an
+    /// unbound borrowed `const char *` / `const uint8_t *` formal (Lean
+    /// `QCore.ConstScalarCursor`).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub const_cursors: BTreeSet<(String, String)>,
 }
 
 /// Which reading admits one copy.
@@ -143,6 +148,7 @@ pub(crate) enum Reading {
     Literal,
     Constant,
     FormalCopy,
+    ConstScalarCursor,
 }
 
 impl CustodyFreeCopies {
@@ -151,6 +157,15 @@ impl CustodyFreeCopies {
             && self.constants.is_empty()
             && self.formals.is_empty()
             && self.copies.is_empty()
+            && self.const_cursors.is_empty()
+    }
+
+    /// Whether `name` is a verified read-only `const` scalar byte-pointer cursor
+    /// (either a local cursor or its root formal).
+    pub(crate) fn is_const_cursor(&self, name: &str) -> bool {
+        self.const_cursors
+            .iter()
+            .any(|(dst, src)| dst == name || src == name)
     }
 
     /// The reading under which `destination = source` (with `source`
@@ -160,6 +175,12 @@ impl CustodyFreeCopies {
             && (self.formals.contains(source) || self.copies.contains(source))
         {
             return Some(Reading::FormalCopy);
+        }
+        if self
+            .const_cursors
+            .contains(&(destination.to_owned(), source.to_owned()))
+        {
+            return Some(Reading::ConstScalarCursor);
         }
         if !self.locals.contains(destination) {
             return None;
@@ -626,13 +647,232 @@ pub(crate) fn read(
         formals.insert((*name).to_owned());
         copies.extend(own);
     }
+    let const_cursors = read_const_scalar_cursors(
+        &visits,
+        &parameters,
+        &variables,
+        &references,
+        &automatic,
+        formal_root,
+        never_bound,
+    );
     CustodyFreeCopies {
         literals,
         constants,
         formals,
         copies,
         locals,
+        const_cursors,
     }
+}
+
+/// Whether `text` is a single-level pointer to a `const` scalar byte/char type
+/// (`const char *`, `const unsigned char *`, `const signed char *`, `const uint8_t *`).
+fn const_scalar_byte_pointer(text: &str) -> bool {
+    if !single_level_pointer(text) {
+        return false;
+    }
+    let Some(pointee) = text.trim().strip_suffix('*') else {
+        return false;
+    };
+    let words: Vec<&str> = pointee.split_whitespace().collect();
+    words.contains(&"const")
+        && words.iter().all(|w| {
+            matches!(
+                *w,
+                "const" | "restrict" | "__restrict" | "char" | "unsigned" | "signed" | "uint8_t"
+            )
+        })
+        && words.iter().any(|w| matches!(*w, "char" | "uint8_t"))
+}
+
+/// Whether a cursor reference is a custody-free read-only cursor operation
+/// (stepping `p++`/`p += n`, pointer arithmetic `p + i`/`end - p`, comparison
+/// `p < end`, dereference `*p`/`p[i]`, null test, borrowed call actual,
+/// copying into another const-byte-pointer local, or returning a const cursor).
+fn cursor_use_admitted(
+    visit: &Visit<'_>,
+    is_formal: bool,
+    const_cursor_local: &dyn Fn(&Value) -> Option<String>,
+) -> (bool, Option<String>) {
+    let (used, copy_target) = classify(visit, const_cursor_local);
+    match used {
+        Use::CopyToLocal | Use::InitLocal => return (true, copy_target),
+        Use::NullTest | Use::Dereference | Use::CallArgument => return (true, None),
+        Use::Rebind if !is_formal => return (true, None),
+        Use::Return if !is_formal => return (true, None),
+        Use::Address => return (false, None),
+        _ => {}
+    }
+    let reference = visit.node;
+    let Some(parent) = visit.ancestors.last().copied() else {
+        return (false, None);
+    };
+    // Local cursor stepping: `p++`, `p--`, `p += n`, `p -= n`.
+    if !is_formal {
+        match (kind(parent), parent["opcode"].as_str()) {
+            ("UnaryOperator", Some("++" | "--")) => return (true, None),
+            ("CompoundAssignOperator", Some("+=" | "-=")) if first_child(parent, reference) => {
+                return (true, None);
+            }
+            _ => {}
+        }
+    }
+    if !(kind(parent) == "ImplicitCastExpr"
+        && parent["castKind"].as_str() == Some("LValueToRValue"))
+    {
+        return (false, None);
+    }
+    let ancestors = &visit.ancestors[..visit.ancestors.len() - 1];
+    let Some((user, _)) = consumer(parent, ancestors) else {
+        return (false, None);
+    };
+    match (kind(user), user["opcode"].as_str()) {
+        // Pointer arithmetic (`buf + len`, `p + i`, `end - p`) and ordered comparisons.
+        ("BinaryOperator", Some("+" | "-" | "<" | "<=" | ">" | ">=")) => {
+            // If `buf + len` directly initializes a const-byte-pointer local,
+            // track that local in the cursor closure too.
+            let target = ancestors
+                .iter()
+                .rev()
+                .skip_while(|a| !std::ptr::eq(**a, user))
+                .nth(1)
+                .and_then(|grand| match kind(grand) {
+                    "VarDecl" => const_cursor_local(grand),
+                    "BinaryOperator" if grand["opcode"].as_str() == Some("=") => {
+                        children(grand).first().and_then(const_cursor_local)
+                    }
+                    _ => None,
+                });
+            (true, target)
+        }
+        _ => (false, None),
+    }
+}
+
+/// Read-only `const` scalar byte-pointer cursors over unbound borrowed formals
+/// (Lean `QCore.ConstScalarCursor`).
+fn read_const_scalar_cursors(
+    visits: &[Visit<'_>],
+    parameters: &BTreeMap<&str, Vec<&Value>>,
+    variables: &BTreeMap<&str, Vec<&Value>>,
+    references: &BTreeMap<&str, Vec<Reference<'_>>>,
+    automatic: &dyn Fn(&str) -> bool,
+    formal_root: &dyn Fn(&str) -> bool,
+    _never_bound: &dyn Fn(&str) -> bool,
+) -> BTreeSet<(String, String)> {
+    let const_cursor_local = |node: &Value| -> Option<String> {
+        let name = match kind(node) {
+            "DeclRefExpr" if node["referencedDecl"]["kind"].as_str() == Some("VarDecl") => {
+                node["referencedDecl"]["name"].as_str()?
+            }
+            "VarDecl" => node["name"].as_str()?,
+            _ => return None,
+        };
+        (automatic(name)
+            && variables.get(name).is_some_and(|decls| {
+                decls
+                    .iter()
+                    .all(|d| type_of(d).is_some_and(const_scalar_byte_pointer))
+            }))
+        .then(|| name.to_owned())
+    };
+    let mut pairs = BTreeSet::new();
+    for (name, declarations) in parameters {
+        let [declaration] = declarations.as_slice() else {
+            continue;
+        };
+        let Some(id) = declaration["id"].as_str() else {
+            continue;
+        };
+        if variables.contains_key(name)
+            || !type_of(declaration).is_some_and(const_scalar_byte_pointer)
+            || !formal_root(name)
+        {
+            continue;
+        }
+        let Some(uses) = references.get(name) else {
+            continue;
+        };
+        if uses.iter().any(|r| r.id != id) {
+            continue;
+        }
+        let mut ok = true;
+        let mut frontier = Vec::new();
+        for reference in uses {
+            let (admitted, target) =
+                cursor_use_admitted(&visits[reference.at], true, &const_cursor_local);
+            if !admitted {
+                ok = false;
+                break;
+            }
+            frontier.extend(target);
+        }
+        if !ok || frontier.is_empty() {
+            continue;
+        }
+        let mut own = BTreeSet::new();
+        while let Some(cursor) = frontier.pop() {
+            if !own.insert(cursor.clone()) {
+                continue;
+            }
+            // Verify every initializer / plain assignment into `cursor` comes
+            // only from `name` or another cursor (never a resource-acquiring call).
+            for decl in variables.get(cursor.as_str()).into_iter().flatten() {
+                if let Some(init) = children(decl).first()
+                    && contains_call_expr(init)
+                {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+            for reference in references.get(cursor.as_str()).into_iter().flatten() {
+                if !reference.ty.is_some_and(const_scalar_byte_pointer) {
+                    ok = false;
+                    break;
+                }
+                let (admitted, target) =
+                    cursor_use_admitted(&visits[reference.at], false, &const_cursor_local);
+                if !admitted {
+                    ok = false;
+                    break;
+                }
+                // If this reference is the LHS of `=`, refuse any call on the RHS.
+                if let Some(parent) = visits[reference.at].ancestors.last().copied()
+                    && kind(parent) == "BinaryOperator"
+                    && parent["opcode"].as_str() == Some("=")
+                    && first_child(parent, visits[reference.at].node)
+                    && children(parent).last().is_some_and(contains_call_expr)
+                {
+                    ok = false;
+                    break;
+                }
+                frontier.extend(target);
+            }
+            if !ok {
+                break;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        for dst in &own {
+            pairs.insert((dst.clone(), (*name).to_owned()));
+            for src in &own {
+                if dst != src {
+                    pairs.insert((dst.clone(), src.clone()));
+                }
+            }
+        }
+    }
+    pairs
+}
+
+fn contains_call_expr(node: &Value) -> bool {
+    kind(node) == "CallExpr" || children(node).iter().any(contains_call_expr)
 }
 
 #[cfg(test)]

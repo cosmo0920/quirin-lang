@@ -579,9 +579,24 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         .as_deref()
         .map(crate::unit_selection::UnitSelection::load)
         .transpose()?;
+    let selection_scopes = match &selection {
+        Some(selection) => selection.library_provider_scopes(),
+        None => crate::load_audit_library_scopes(&profile_directory.join("audit.json"))?,
+    };
     if let Some(selection) = &selection {
         for group in &selection.groups {
-            if profile.library(&group.library).is_none() {
+            let in_library_providers = command_line
+                .library_providers
+                .as_ref()
+                .is_some_and(|m| m.contains_key(&group.library))
+                || configuration
+                    .library_providers
+                    .as_ref()
+                    .is_some_and(|m| m.contains_key(&group.library))
+                || selection_scopes
+                    .as_ref()
+                    .is_some_and(|m| m.contains_key(&group.library));
+            if profile.library(&group.library).is_none() && !in_library_providers {
                 return Err(format!(
                     "unit selection `{}` names library `{}`, which the source profile does not \
                      declare",
@@ -590,10 +605,6 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             }
         }
     }
-    let selection_scopes = match &selection {
-        Some(selection) => selection.library_provider_scopes(),
-        None => crate::load_audit_library_scopes(&profile_directory.join("audit.json"))?,
-    };
     let has_library_providers = command_line.library_providers.is_some()
         || configuration.library_providers.is_some()
         || selection_scopes.is_some();

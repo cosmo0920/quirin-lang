@@ -1,0 +1,6 @@
+import QCore.ConstScalarCursor
+
+#print axioms QCore.ConstScalarCursor.mutable_or_aggregate_refused
+#print axioms QCore.ConstScalarCursor.addr_taken_refused
+#print axioms QCore.ConstScalarCursor.store_or_custody_refused
+#print axioms QCore.ConstScalarCursor.admitted_cursor_preserves_custody
