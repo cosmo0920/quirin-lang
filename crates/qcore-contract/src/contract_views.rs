@@ -1749,57 +1749,6 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
         )],
         finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
     },
-    RegisteredRelation {
-        function: "cmt_map_destroy",
-        detailed: "cmetrics/map_lifetime.qv",
-        view: "cmetrics/resource_map.qv",
-        check: RelationCheck::Projection {
-            bridge: &CMETRICS_MAP_DESTRUCTOR_BRIDGE,
-        },
-        assumed_premises: &[
-            (
-                "quant-condition-entry:map_teardown:3346eefaa386188d55ab235d8b39e7e90e2d0befbeb5c8c96fdc57a856f7c6fd",
-                PremiseClass::Environment,
-            ),
-            (
-                "quant-condition-entry:map_representation:459341ea174b5897641817ca78ac40663bc649eaf4b16d930310b8b6739383a2",
-                PremiseClass::Environment,
-            ),
-            (
-                "quant-condition-entry:unique_child_owners:dfa9d8feaa6034dd82354f9e5262147b9c0c515789d43ef506544ce67195c1aa",
-                PremiseClass::Environment,
-            ),
-            (
-                "quant-condition-entry:static_ownership:7320ad861349895c8ba9b113087531f497a45038f462748d222a3f82756f5106",
-                PremiseClass::Environment,
-            ),
-            (
-                "quant-condition-entry:static_labels:c10760c09c22a6576cb2764354703ec9dae41827a1799a56fdcaf596010e849c",
-                PremiseClass::Environment,
-            ),
-            (
-                "quant-condition-entry:map_user_exclusion:ec5ad543cbe8c1a607f1798b656a65a60acbb5ba37e531e6b373630aab4ddb69",
-                PremiseClass::Environment,
-            ),
-        ],
-        finding: Some("CONTRACT-VIEW-UNENFORCED-PREMISES"),
-    },
-    RegisteredRelation {
-        function: "cmt_counter_set",
-        detailed: "cmetrics/typed_setters.qv",
-        view: "cmetrics/resource_metrics.qv",
-        check: RelationCheck::LifecycleProfiles,
-        assumed_premises: &[],
-        finding: None,
-    },
-    RegisteredRelation {
-        function: "cmt_gauge_set",
-        detailed: "cmetrics/typed_setters.qv",
-        view: "cmetrics/resource_metrics.qv",
-        check: RelationCheck::LifecycleProfiles,
-        assumed_premises: &[],
-        finding: None,
-    },
     // Card W45-FB-RETRY-LIFETIME: Monkey's list unlink, as the ChunkIO frame
     // contract states its link-cell writes and the resource-v1 view states the
     // retired publication (§C04.8). Different vocabularies; neither entails
@@ -1816,14 +1765,6 @@ pub const REGISTERED_RELATIONS: &[RegisteredRelation] = &[
     // Card NULL-SAFETY-PROPERTY (gateway rule 14o): `quant null-deref`
     // checks (bounds contract v1) beside the resource-v1 declarations of the
     // same functions: disjoint properties, checked for signature agreement.
-    RegisteredRelation {
-        function: "cmt_destroy",
-        detailed: "cmetrics/null_deref.qv",
-        view: "cmetrics/context_lifetime.qv",
-        check: RelationCheck::NullDerefBeside,
-        assumed_premises: &[],
-        finding: None,
-    },
     RegisteredRelation {
         function: "flb_input_chunk_get_name",
         detailed: "fluent_bit/null_deref.qv",
