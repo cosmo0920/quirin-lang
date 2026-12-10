@@ -1,0 +1,13 @@
+{
+  "note": "Main CI fix on base 4f445af21. USER DECISIONS 2026-12-10: \"we need to pull the CI results on quiring-lang repo and fix the results ASAP\"; \"Push the fix after rebasing off the current master and the gate passes\". Fixes: clippy map_flatten; plain_scalar_copy fails closed to file_scope_scalar_copy (matching Lean scalarGlobalCopy) with file_scope_scalars.rs extracted so pinned typed_field_access.rs stays byte-identical; ConstScalarCursor requires a contracted Borrowed call argument; retired cmetrics/ctraces removed from contract corpus, views, provider-shared and CLI tests; user-crates load path includes restored; '|' admitted only inside [[quant #platform]] (Q038); inet_pton added to libc gap declarations. Fixes written by headless Antigravity. Full landing gate via scripts/gate_scope.py --base 4f445af21 --full --landing through private/toolchain/env.sh on 3c2a20cb0: 13 of 14 steps exit 0. Rust: 742 units / 787 summaries, 10937 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Provider package build/verify exit 0. Provider: 215 passed, 1 ignored. Provider fmt and Clippy exit 0. Python: 861 tests, 1 failure (matrix lean_audits 595 committed vs 601 live; main added Lean audits after r134 without regenerating), which this regeneration fixes, and the suite is rerun after the records commit. The gate scope planned no Lean step (no proof changes), so scripts/check_lean_audits.py was run separately on 3c2a20cb0 through gate_slot lean: 601 audits exit 0.",
+  "workspace_tests": 10937,
+  "provider_tests": 215,
+  "python_evidence_validator_tests": 861,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 3c2a20cb0 (base 4f445af21): 13 of 14 steps exit 0 (Rust 10937 passed, provider 215 passed / 1 ignored); Python 860/861 before the matrix regeneration; Lean 601 audits exit 0 (run separately)",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 601
+}

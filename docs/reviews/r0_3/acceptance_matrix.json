@@ -179,8 +179,6 @@
   "compile_task_identity": "1 (new in G01)",
   "provider_packages": {
    "qcore.chunkio": "0.13.0",
-   "qcore.cmetrics": "0.2.0",
-   "qcore.ctraces": "0.1.0",
    "qcore.libevent": "0.2.0",
    "qcore.librdkafka": "0.1.0"
   }
@@ -6626,7 +6624,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 245,
+  "contract_modules": 225,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6901,15 +6899,17 @@
    "crates/quirin-audit-plugin-openssl",
    "crates/quirin-source-analysis"
   ],
-  "provider_workspace_members": 21,
+  "provider_workspace_members": 23,
   "provider_workspace_member_paths": [
    "conformance",
    "qcore-provider-chunkio",
-   "qcore-provider-cmetrics",
-   "qcore-provider-ctraces",
    "qcore-provider-libevent",
    "qcore-provider-librdkafka",
    "quirin-provider-cfl",
+   "quirin-provider-cmetrics",
+   "quirin-provider-cprofiles",
+   "quirin-provider-ctraces",
+   "quirin-provider-flb-simd",
    "quirin-provider-fluent-bit",
    "quirin-provider-fluent-otel-proto",
    "quirin-provider-libc",
@@ -6928,11 +6928,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r134. USER DECISIONS 2026-12-09: \"Start the next five cards with agy -p\"; \"NO, R134-1 must be a part of this landing\"; \"Delegate the tip-only failures to agy and fix them\". 2026-12-10: \"Land r134 when the gate passes\". Contents: R134-1 (flb_json_mut_strncpy contract), R134-2 (rule 114), R134-3 (rule 115), R134-4 (rule 116), R134-5 (rule 117); the base fixes 946b28815 (walker entries), c62fa0b42 (declared_entry_check) and c79db03c5 (two stale ABI expectations after main d12a41d2e); the integration amendment 6902cfaf0 (rules 114 and 115); and the reading-site pin fix 3965ba6a3. Every card was written by headless Antigravity from base 7d7f585b2. The batch was rebased with --rebase-merges onto 729ae45b1. Full landing gate via scripts/gate_scope.py --base 729ae45b1 --full --landing through private/toolchain/env.sh on c79db03c5: 13 of 14 steps exit 0. Rust: 739 units / 785 summaries, 10930 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Lean: 595 audits exit 0. Provider package build/verify exit 0. Provider: 207 passed, 1 ignored. Provider fmt and Clippy exit 0. Python: 861 tests, 1 failure (matrix lean_audits 589 vs 595), which the landing regeneration fixes, and the suite is rerun after the records commit. Pinned-route parity was not run, and land.py publish is still owed on this host.",
-  "workspace_tests": 10930,
-  "provider_tests": 207,
+  "note": "Main CI fix on base 4f445af21. USER DECISIONS 2026-12-10: \"we need to pull the CI results on quiring-lang repo and fix the results ASAP\"; \"Push the fix after rebasing off the current master and the gate passes\". Fixes: clippy map_flatten; plain_scalar_copy fails closed to file_scope_scalar_copy (matching Lean scalarGlobalCopy) with file_scope_scalars.rs extracted so pinned typed_field_access.rs stays byte-identical; ConstScalarCursor requires a contracted Borrowed call argument; retired cmetrics/ctraces removed from contract corpus, views, provider-shared and CLI tests; user-crates load path includes restored; '|' admitted only inside [[quant #platform]] (Q038); inet_pton added to libc gap declarations. Fixes written by headless Antigravity. Full landing gate via scripts/gate_scope.py --base 4f445af21 --full --landing through private/toolchain/env.sh on 3c2a20cb0: 13 of 14 steps exit 0. Rust: 742 units / 787 summaries, 10937 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Provider package build/verify exit 0. Provider: 215 passed, 1 ignored. Provider fmt and Clippy exit 0. Python: 861 tests, 1 failure (matrix lean_audits 595 committed vs 601 live; main added Lean audits after r134 without regenerating), which this regeneration fixes, and the suite is rerun after the records commit. The gate scope planned no Lean step (no proof changes), so scripts/check_lean_audits.py was run separately on 3c2a20cb0 through gate_slot lean: 601 audits exit 0.",
+  "workspace_tests": 10937,
+  "provider_tests": 215,
   "python_evidence_validator_tests": 861,
-  "lean_audits": 595,
+  "lean_audits": 601,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7035,6 +7035,7 @@
    "AuditConditionalGroupDepth.lean",
    "AuditCondvarJoin.lean",
    "AuditConnectives.lean",
+   "AuditConstScalarCursor.lean",
    "AuditConstantDoWhile.lean",
    "AuditConsumedReturnRefusal.lean",
    "AuditContainerPublication.lean",
@@ -7129,6 +7130,7 @@
    "AuditForgetMarkedUse.lean",
    "AuditForgetPublishedJoin.lean",
    "AuditFormalBindingEnvironments.lean",
+   "AuditFormalCallbackRegistryDelegation.lean",
    "AuditFrameEffectBinding.lean",
    "AuditFrameHelperTask.lean",
    "AuditFrameHolderOneDeclaration.lean",
@@ -7291,6 +7293,7 @@
    "AuditOutSlotCallWrite.lean",
    "AuditOutSlotCallWriteFresh.lean",
    "AuditOutSlotKeepOrDeliver.lean",
+   "AuditOutSlotRelationalForwarding.lean",
    "AuditOutSlotRewriteAfterOwnTest.lean",
    "AuditOuterContract.lean",
    "AuditOuterListCandidates.lean",
@@ -7303,6 +7306,7 @@
    "AuditParenthesisedCallee.lean",
    "AuditParenthesisedMemberOperand.lean",
    "AuditPipeDesugaring.lean",
+   "AuditPlatformSymbolAlias.lean",
    "AuditPluginNeutralOverlap.lean",
    "AuditPluginPremiseDecomposition.lean",
    "AuditPluginReadingEnvironment.lean",
@@ -7415,6 +7419,7 @@
    "AuditScalarCalls.lean",
    "AuditScalarComposedString.lean",
    "AuditScalarEpochTasks.lean",
+   "AuditScalarGlobalAndMemberAddr.lean",
    "AuditScalarLoopBounds.lean",
    "AuditScalarMemberStore.lean",
    "AuditScalarNoOpAliasRead.lean",
@@ -7433,6 +7438,7 @@
    "AuditSettledLeakJoined.lean",
    "AuditSettledLeakLeafless.lean",
    "AuditSiblingBorrowedCalls.lean",
+   "AuditSimdVectorValue.lean",
    "AuditSingleEmissionRoute.lean",
    "AuditSizeofOperand.lean",
    "AuditSlicePermissions.lean",
@@ -7534,9 +7540,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on c79db03c5 (base 729ae45b1): 13 of 14 steps exit 0 (Rust 10930 passed, provider 207 passed / 1 ignored); Python 860/861 before the matrix regeneration; Lean 595 audits exit 0",
+  "standing_gate": "full landing gate on 3c2a20cb0 (base 4f445af21): 13 of 14 steps exit 0 (Rust 10937 passed, provider 215 passed / 1 ignored); Python 860/861 before the matrix regeneration; Lean 601 audits exit 0 (run separately)",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/r134-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/main-ci-fix-4f445af21/gate.json)"
  },
  "named_followups": [
   {
