@@ -1059,13 +1059,43 @@ fn real_packages_answer_identically_under_the_confined_profile() {
 /// The assertions are loose on purpose: this case exists to publish measured
 /// numbers and to pin that every verified dispatch records one, not to pin a
 /// machine's timing.
+fn copy_package_tree(src: &Path, dst: &Path) {
+    std::fs::create_dir_all(dst).unwrap();
+    for entry in std::fs::read_dir(src).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        let target = dst.join(entry.file_name());
+        if path.is_dir() {
+            copy_package_tree(&path, &target);
+        } else if entry.file_name() == "provider" {
+            process_fixture::copy_executable(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
 #[test]
 #[cfg(unix)]
 fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
     use qcore_verifier_host::ProcessOutcome;
-    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
+    let shared = qcore_provider_conformance::shared_packages::verified_packages_dir();
+    let output = std::env::temp_dir().join(format!(
+        "qcore-provider-identity-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&output).unwrap();
+    std::fs::copy(shared.join("packages.json"), output.join("packages.json")).unwrap();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
+    for artifact in index["artifacts"].as_array().unwrap() {
+        let id = artifact["plugin_id"].as_str().unwrap();
+        copy_package_tree(&shared.join(id), &output.join(id));
+    }
     let mut measured = 0;
     for artifact in index["artifacts"].as_array().unwrap() {
         let id = artifact["plugin_id"].as_str().unwrap();
@@ -1144,4 +1174,5 @@ fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
             .expect("the restored package verifies again");
     }
     assert_eq!(measured, 25);
+    std::fs::remove_dir_all(&output).unwrap();
 }

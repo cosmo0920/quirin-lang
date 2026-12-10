@@ -311,5 +311,4 @@ fn real_package_composes_two_levels_without_admitting_false_contracts() {
             .verdict,
         ProposedVerdict::Unknown
     );
-
 }

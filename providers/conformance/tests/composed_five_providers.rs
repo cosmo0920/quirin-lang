@@ -885,7 +885,6 @@ fn the_five_package_registry_composes_only_what_its_packages_implement() {
     );
     assert_eq!(outcome.verdict, ProposedVerdict::Unknown);
     assert!(has(&outcome, "QP009"), "{:?}", outcome.diagnostics);
-
 }
 
 /// The five packages' declared scopes, read from the built manifests. This is
