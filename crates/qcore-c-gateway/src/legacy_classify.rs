@@ -1301,6 +1301,29 @@ impl Parser<'_> {
                 &self.typed_bases,
             )
         {
+            // Rule 119 (card R135-3): on the derived-return CFG only, preserve
+            // the base of `local = root->field;` so a subsequent
+            // `return local->member;` traces back to `root`.
+            if self.admit_derived_returns
+                && destination != return_call::RETURN_RESULT_PLACE
+                && let Some(shape) =
+                    super::derived_member_return::parse_return_shape(&texts[equal + 1..])
+                && matches!(
+                    shape.kind,
+                    super::derived_member_return::DerivedMemberKind::Member1
+                )
+            {
+                return LegacyInstruction::IndirectScalarAccess {
+                    typed_alternative: None,
+                    alias_reads: self.read_alias(Some(&shape.base)).into_iter().collect(),
+                    bases: vec![shape.base],
+                    destination: Some(destination),
+                    frame: None,
+                    chains: Vec::new(),
+                    borrowed_destination: true,
+                    readback: None,
+                };
+            }
             return LegacyInstruction::OpaqueValue {
                 destination,
                 alias_read: self.read_alias(texts.get(equal + 1).copied()),

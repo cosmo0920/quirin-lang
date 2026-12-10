@@ -35,9 +35,6 @@ use qcore_schemas::contract::{DerivedExtent, ResourceParameterMode, ResourceRetu
 
 use super::clang_available;
 
-/// The refusal of a return the gateway does not model (`clang_gap.rs`'s `RETURN`).
-const RETURN: &str = "unmodeled call, aggregate or indirect access in return expression";
-
 const NAME: &str = include_str!(
     "../../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_name.qv"
 );
@@ -279,16 +276,8 @@ fn the_source_name_shape_trades_its_uncontracted_call() {
     let base = row(SOURCE_NAME, "get_input_chunk_source_name", false);
     assert!(base.mentions(UNCONTRACTED), "{base:?}");
     let tip = row(SOURCE_NAME, "get_input_chunk_source_name", true);
-    // The call is decided, but its actual is a member read, so the return of
-    // the call is refused as the other return already was: the row trades the
-    // uncontracted leaf for a return-expression leaf and stays not Safe.
-    assert!(!tip.safe() && !tip.mentions(UNCONTRACTED), "{tip:?}");
-    assert_eq!(
-        tip.kinds
-            .iter()
-            .filter(|kind| kind.as_str() == RETURN)
-            .count(),
-        2,
-        "{tip:?}"
-    );
+    // Card R135-3 (rule 119): with `flb_input_name`'s contract in force, both
+    // `return chunk->st->name;` and `return flb_input_name(input_chunk->in);`
+    // now trace to `input_chunk` on the derived-return CFG and certify `Safe`.
+    assert!(tip.safe() && tip.kinds.is_empty(), "{tip:?}");
 }

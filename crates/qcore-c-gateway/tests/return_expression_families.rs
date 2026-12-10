@@ -260,11 +260,13 @@ fn a_pointer_result_keeps_the_refusal() {
         "Unknown",
         &[RETURN],
     );
+    // Card R135-3 (rule 119): returning a decayed fixed-size scalar array
+    // member of a borrowed formal now certifies with `Derived(Borrowed, nullable)`.
     expect(
         "interior pointer of a borrowed object",
         "const char *w(const struct k_named * const n) { return n->name; }",
-        "Unknown",
-        &[RETURN],
+        "Safe",
+        &[],
     );
 }
 

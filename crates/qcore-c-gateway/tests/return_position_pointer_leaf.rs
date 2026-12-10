@@ -303,10 +303,12 @@ fn a_bound_base_keeps_the_return_refusal() {
     if !clang_available() {
         return;
     }
-    // written
+    // written (conditional overwrite creates a multi-formal join, which rule
+    // 119 still refuses; unconditional `view = other;` traces to single formal
+    // `other` and certifies `Derived(Borrowed, nullable)` under rule 119).
     refused_in_return_but_admitted_in_a_condition(
-        "struct z_node *subject(struct z_view *view, struct z_view *other) { \
-         view = other; return view->head->next; }",
+        "struct z_node *subject(int c, struct z_view *view, struct z_view *other) { \
+         if (c) { view = other; } return view->head->next; }",
         "void subject(struct z_view *view) { void *p; p = q_alloc(); \
          if (view->head->next) { q_free(p); return; } q_free(p); }",
     );
@@ -317,12 +319,14 @@ fn a_bound_base_keeps_the_return_refusal() {
         "void subject(struct z_view *view) { void *p; p = q_alloc(); \
          if (view->head->next) { q_free(p); return; } q_free(p); }",
     );
-    // named inside a call's argument list
+    // named inside a call's argument list (3-hop chain stays outside rule 119's
+    // 2-hop bound; 2-hop `view->head->next` after a borrowed `z_hold` call now
+    // certifies `Derived(Borrowed, nullable)` under rule 119).
     refused_in_return_but_admitted_in_a_condition(
         "struct z_node *subject(struct z_view *view) { \
-         z_hold(view->head); return view->head->next; }",
+         z_hold(view->head); return view->head->next->next; }",
         "void subject(struct z_view *view) { void *p; p = q_alloc(); \
-         if (view->head->next) { q_free(p); return; } q_free(p); }",
+         if (view->head->next->next) { q_free(p); return; } q_free(p); }",
     );
 }
 

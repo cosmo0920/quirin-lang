@@ -1414,6 +1414,25 @@ pub(super) fn observe_exit(
                 exact_formal_return::Flow::Refuse => ReturnedValue::Ambiguous,
             }
         }
+        LegacyInstruction::DerivedMemberReturn { base, kind } => {
+            let derived_bases: BTreeSet<usize> = entry.derived_bases.keys().copied().collect();
+            let null_joined = transfer::null_join_route::refuses_premise(state, base);
+            match super::derived_member_return::classify(
+                state,
+                base,
+                *kind,
+                &derived_bases,
+                null_joined,
+            ) {
+                super::derived_member_return::Flow::Derived(site) => ReturnedValue::Derived {
+                    site,
+                    extent: DerivedExtent::Borrowed,
+                    nullable: true,
+                    const_dropped: false,
+                },
+                super::derived_member_return::Flow::Refuse => ReturnedValue::Ambiguous,
+            }
+        }
 
         LegacyInstruction::EscapeIfOwned { source } if source == return_call::NULL_RETURN_PLACE => {
             ReturnedValue::Null
@@ -4504,7 +4523,23 @@ pub(super) fn transfer_base(
         let view = alias_failures
             .is_empty()
             .then(|| lookup_route::read_view(node, &state, &context.derived_bases))
-            .flatten();
+            .flatten()
+            .or_else(|| {
+                (alias_failures.is_empty()
+                    && frame.is_none()
+                    && node.lookup_read.is_none()
+                    && !context.exact_return_bases.is_empty())
+                .then(|| {
+                    super::derived_member_return::read_view(
+                        &state,
+                        &context.derived_bases,
+                        bases,
+                        chains.iter().map(|chain| chain.root.as_str()),
+                        |base| transfer::null_join_route::refuses_premise(&state, base),
+                    )
+                })
+                .flatten()
+            });
         let read_state = view.as_ref().unwrap_or(&state);
         let mut read_failed = !alias_failures.is_empty();
         diagnostics.extend(alias_failures);
@@ -4570,16 +4605,34 @@ pub(super) fn transfer_base(
         } else {
             None
         };
+        let derived_member_binding = if !read_failed
+            && *borrowed_destination
+            && frame.is_none()
+            && lookup_binding.is_none()
+            && read_back.is_none()
+        {
+            super::derived_member_return::borrowed_member_binding(
+                &state,
+                &context.derived_bases,
+                bases,
+                chains.iter().map(|chain| chain.root.as_str()),
+            )
+        } else {
+            None
+        };
         if let Some(destination) = destination {
             if *borrowed_destination {
                 state.pointers.insert(
                     destination.clone(),
-                    lookup_binding.or(read_back).unwrap_or(AbstractPointer {
-                        targets: BTreeSet::new(),
-                        unknown: true,
-                        may_be_null: true,
-                        derivation: Derivation::Identity,
-                    }),
+                    lookup_binding
+                        .or(read_back)
+                        .or(derived_member_binding)
+                        .unwrap_or(AbstractPointer {
+                            targets: BTreeSet::new(),
+                            unknown: true,
+                            may_be_null: true,
+                            derivation: Derivation::Identity,
+                        }),
                 );
             } else {
                 state.pointers.remove(destination);
@@ -4843,6 +4896,30 @@ pub(super) fn transfer_base(
         // possibly-null binding with an unresolved-alias refusal. Any later
         // custody use of it (a release, an escape, an `Owned` position) finds
         // no binding and refuses exactly as the source would have.
+        // Rule 119 (card R135-3): under derived-result analysis, copying an
+        // unbound member of a clean name-only derived base (`thi = ins->thi;`)
+        // propagates the derived base to `destination`.
+        LegacyInstruction::Alias {
+            destination,
+            source,
+        } if !context.derived_bases.is_empty()
+            && !state.pointers.contains_key(source)
+            && !is_indirect_place(destination)
+            && super::derived_member_return::member_actual_derived_base(
+                &state,
+                &context.derived_bases,
+                source,
+            )
+            .is_some() =>
+        {
+            if let Some(derived) = super::derived_member_return::member_actual_derived_base(
+                &state,
+                &context.derived_bases,
+                source,
+            ) {
+                state.pointers.insert(destination.clone(), derived);
+            }
+        }
         LegacyInstruction::Alias {
             destination,
             source,
@@ -4957,6 +5034,19 @@ pub(super) fn transfer_base(
                 source,
                 *parameter,
                 &context.exact_return_bases,
+                diagnostics,
+                function,
+                node.line,
+            );
+        }
+        LegacyInstruction::DerivedMemberReturn { base, kind } => {
+            let null_joined = transfer::null_join_route::refuses_premise(&state, base);
+            super::derived_member_return::apply(
+                &mut state,
+                base,
+                *kind,
+                &context.derived_bases,
+                null_joined,
                 diagnostics,
                 function,
                 node.line,
@@ -5208,6 +5298,38 @@ pub(super) fn transfer_base(
                             selecting.as_ref(),
                             produced_sites,
                         );
+                    }
+                    // Rule 119 (card R135-3): if a `Derived(Borrowed)` callee
+                    // took a member actual of a clean name-only derived base
+                    // (e.g. `flb_input_name(input_chunk->in)`), bind its
+                    // destination to that derived base.
+                    if !context.derived_bases.is_empty()
+                        && let Some(destination) = destination.as_deref()
+                        && !is_indirect_place(destination)
+                        && let ResourceReturnMode::Derived {
+                            parameter,
+                            extent: DerivedExtent::Borrowed,
+                            nullable,
+                            const_dropped,
+                        } = contract.result
+                        && state
+                            .pointers
+                            .get(destination)
+                            .is_some_and(|ptr| ptr.targets.is_empty() && ptr.unknown)
+                        && let Some(actual) = arguments.get(parameter).and_then(Option::as_deref)
+                        && let Some(base) = super::derived_member_return::member_actual_derived_base(
+                            &state,
+                            &context.derived_bases,
+                            actual,
+                        )
+                    {
+                        let derived = derive_pointer(
+                            Some(&base),
+                            DerivedExtent::Borrowed,
+                            nullable,
+                            const_dropped,
+                        );
+                        state.pointers.insert(destination.to_owned(), derived);
                     }
                 }
             }
