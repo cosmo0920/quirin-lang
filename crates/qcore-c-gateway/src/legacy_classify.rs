@@ -2209,24 +2209,24 @@ impl Parser<'_> {
                         &self.typed_types,
                     ));
             if let Some(source) = canonical_place(right) {
-                // An enumeration constant or a non-descriptor scalar (local,
-                // formal, or unshadowed file-scope scalar) assigned to a
-                // direct scalar variable (never an indirect `*p` store or an
-                // opaque/pointer/qualified target) carries no pointer custody,
-                // so aliasing it only reports a spurious unresolved alias.
-                let source_is_scalar = is_identifier(&source)
-                    && (self.typed_types.declared_is_scalar(&source)
-                        || (self.typed_types.declared_type(&source).is_none()
-                            && self.file_scope_scalars.is_file_scope_scalar(&source)));
-                let dest_is_scalar = is_identifier(&destination)
-                    && (self.typed_types.declared_is_scalar(&destination)
-                        || (self.typed_types.declared_type(&destination).is_none()
-                            && self.file_scope_scalars.is_file_scope_scalar(&destination)));
-                let plain_scalar_copy = source_is_scalar
-                    && dest_is_scalar
+                // An enumeration constant, or a non-descriptor local/formal
+                // scalar assigned to an unshadowed file-scope scalar
+                // (`QCore.ScalarGlobalAndMemberAddr.scalarGlobalCopy`), carries
+                // no pointer custody; aliasing it only reports a spurious
+                // unresolved alias. Indirect targets (`*p`), local-to-local
+                // scalar copies, and reads of file-scope objects into locals
+                // keep their existing routes.
+                let source_is_local_scalar =
+                    is_identifier(&source) && self.typed_types.declared_is_scalar(&source);
+                let dest_is_file_scope_scalar = is_identifier(&destination)
+                    && self.typed_types.declared_type(&destination).is_none()
+                    && self.file_scope_scalars.is_file_scope_scalar(&destination);
+                let file_scope_scalar_copy = source_is_local_scalar
+                    && dest_is_file_scope_scalar
                     && !self.descriptor_names.contains(&source)
                     && !self.descriptor_names.contains(&destination);
-                if (scalar_only && self.typed_model.is_enum_constant(&source)) || plain_scalar_copy
+                if (scalar_only && self.typed_model.is_enum_constant(&source))
+                    || file_scope_scalar_copy
                 {
                     return self.scalar_effect(&texts);
                 }
