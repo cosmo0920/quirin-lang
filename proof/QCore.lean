@@ -226,6 +226,7 @@ import QCore.Flow
 import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
 import QCore.FormalBindingEnvironments
+import QCore.FormalCallbackRegistryDelegation
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
@@ -406,6 +407,7 @@ import QCore.OutParameterScalarFramePremise
 import QCore.OutSlotCallWrite
 import QCore.OutSlotCallWriteFresh
 import QCore.OutSlotKeepOrDeliver
+import QCore.OutSlotRelationalForwarding
 import QCore.OutSlotRewriteAfterOwnTest
 import QCore.OuterContract
 import QCore.OuterListCandidates
@@ -537,6 +539,7 @@ import QCore.ScalarCallKillPolicy
 import QCore.ScalarCalls
 import QCore.ScalarComposedString
 import QCore.ScalarEpochTasks
+import QCore.ScalarGlobalAndMemberAddr
 import QCore.ScalarLoopBounds
 import QCore.ScalarMemberStore
 import QCore.ScalarNoOpAliasRead

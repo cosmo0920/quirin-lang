@@ -2934,8 +2934,8 @@
       "sha256": "81fc7442aea7329c150420f0f492ae35259c5ff5fe803e4d6b45b5702fcbcde7"
     },
     "fluent_bit/json_mut.qv": {
-      "clause_count": 37,
-      "declaration_count": 8,
+      "clause_count": 134,
+      "declaration_count": 27,
       "declarations": [
         {
           "clauses": 3,
@@ -3062,13 +3062,305 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mut_value_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mut_kv_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mut_array_entry_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mut_val_contains",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "flb_json_mut_obj_add_val_len",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "render_msgpack_document",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "render_msgpack_document_yyjson",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "render_mutable_document",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "render_mutable_document_yyjson",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "copy_msgpack_to_mutable",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "copy_msgpack_map_to_mutable",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "copy_msgpack_array_to_mutable",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "render_msgpack_object",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 7,
+          "name": "render_mutable_value",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 7,
+          "name": "render_mutable_object",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 7,
+          "name": "render_mutable_array",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_to_yyjson_mut",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mutable_value_to_yyjson",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mutable_to_yyjson_mut",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0942fde5b9c8ffa9cf1d6b1cfd607e7e7dff9bb13659a982362b5ebc14e814a4"
+      "sha256": "69808e6cd10611f5350be25915a73f2ccb0597cf8f9745de8de130bff108860f"
     },
     "fluent_bit/kv_fstore_lock_engine.qv": {
       "clause_count": 37,
@@ -3936,7 +4228,7 @@
       "sha256": "429ea5c77be513b677e2c9873b55720c2715a319a782fa96e7113be42b30db97"
     },
     "fluent_bit/mp_pack_aws_sqldb.qv": {
-      "clause_count": 50,
+      "clause_count": 52,
       "declaration_count": 14,
       "declarations": [
         {
@@ -4084,15 +4376,10 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
+          "clauses": 5,
           "name": "flb_pack_state_reset",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
+          "resource_mode": null,
+          "resource_table": "retaining"
         },
         {
           "clauses": 7,
@@ -4130,7 +4417,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "37726b6b706e9338abe26e78f1e7b6d95426328211e9f39736b310127542b522"
+      "sha256": "d01870fb1d1053b35e65a09501920167025500614692db45f79cc26232b041dc"
     },
     "fluent_bit/multiline/multiline_lifecycle.qv": {
       "clause_count": 36,
@@ -4793,8 +5080,8 @@
       "sha256": "90ebdbb52b0e2337b8cdda244196b3d3a0997962c3cd30c0f25c721b16df1e15"
     },
     "fluent_bit/pack_json_utils.qv": {
-      "clause_count": 56,
-      "declaration_count": 7,
+      "clause_count": 228,
+      "declaration_count": 32,
       "declarations": [
         {
           "clauses": 9,
@@ -4842,13 +5129,276 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "jsmn_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "jsmn_parse",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_pack_set_null_as_nan",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 11,
+          "name": "flb_pack_json_recs_ext",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 10,
+          "name": "pack_json_to_msgpack",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 10,
+          "name": "pack_json_to_msgpack_yyjson",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 6,
+          "name": "msgpack_to_json_buf",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "pack_print_fluent_record",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "is_float",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "json_find_escapable_simd",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "pack_numeric_token",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 7,
+          "name": "pack_string_token",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 10,
+          "name": "msgpack_pack_formatted_datetime",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_pack_json_legacy",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 10,
+          "name": "flb_pack_json_recs_legacy",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 9,
+          "name": "flb_pack_json_yyjson",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 10,
+          "name": "flb_pack_json_recs_yyjson",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 7,
+          "name": "try_to_write",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "msgpack2json_scalar",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "msgpack2json",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_json_tokenise",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "tokens_to_msgpack",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_metadata_pop_from_msgpack",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_unescape_string_utf8",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "yyjson_val_to_msgpack",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "aa1bdb0fc5cae369a44df5a7db74d291cf4792ced0617cac9cca30aff9429966"
+      "sha256": "4db0a2e608887c4809caa985719bf7ba9f890fb293bd05a0c17a9415d41629b4"
     },
     "fluent_bit/parser_lua_sp_blob.qv": {
       "clause_count": 30,

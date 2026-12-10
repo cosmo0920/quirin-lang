@@ -4,8 +4,8 @@
   "crate": "quirin-provider-msgpack",
   "files": {
     "msgpack/packer.qv": {
-      "clause_count": 12,
-      "declaration_count": 2,
+      "clause_count": 64,
+      "declaration_count": 13,
       "declarations": [
         {
           "clauses": 7,
@@ -18,13 +18,85 @@
           "name": "msgpack_pack_object",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_uint64",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_int64",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_double",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_pack_nil",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_pack_true",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_pack_false",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_array",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_map",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_str",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "msgpack_pack_str_body",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_object_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "be21b3a5cd6ab872d3c995f2194b21971bb74cbacd29da49b37cdda43ebe33ba"
+      "sha256": "0f5c8284150470e4214cbd9760c21dcf8dc58fa5c0f4da2353d6941ff90a8d72"
     },
     "msgpack/sbuffer.qv": {
       "clause_count": 19,

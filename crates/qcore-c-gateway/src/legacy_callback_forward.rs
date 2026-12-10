@@ -336,6 +336,65 @@ impl Parser<'_> {
                 _ => false,
             })
     }
+
+    /// Formal callback registry delegation (`QCore.FormalCallbackRegistryDelegation`):
+    /// a `CallbackClause::RegistryInvoked { holder: at, actuals }` on a callee
+    /// where `actual(at)` is an unchanged formal parameter `F` of the enclosing
+    /// function, the enclosing function's own non-withdrawn declaration states
+    /// `CallbackClause::RegistryInvoked` on `F`, and neither clause passes
+    /// custody-carrying callback actuals (all `CallbackActual::Supplied`). The
+    /// invocation is discharged at the enclosing function's callers, where the
+    /// concrete registry holder is tracked.
+    pub(super) fn forwarded_registry_invocation(
+        &self,
+        at: usize,
+        actuals: &[CallbackActual],
+        actual: &dyn Fn(usize) -> Option<Vec<String>>,
+    ) -> bool {
+        if !actuals
+            .iter()
+            .all(|item| matches!(item, CallbackActual::Supplied))
+        {
+            return false;
+        }
+        let Some(words) = actual(at) else {
+            return false;
+        };
+        let [formal] = words.as_slice() else {
+            return false;
+        };
+        let function = self.typed_path_function.as_str();
+        let Some(own) = self.contracts.retaining_contract(function) else {
+            return false;
+        };
+        if own.callbacks_withdrawn {
+            return false;
+        }
+        let Some((_, body)) = super::slot_move_route::defined_body(self.tokens, function) else {
+            return false;
+        };
+        let Some(parameters) = super::callback_route::parameter_names(self.tokens, function) else {
+            return false;
+        };
+        let Some(index) = parameters.iter().position(|name| name == formal) else {
+            return false;
+        };
+        if super::callback_route::rebound(&body, formal) {
+            return false;
+        }
+        own.callbacks.iter().any(|clause| {
+            matches!(
+                clause,
+                CallbackClause::RegistryInvoked {
+                    holder,
+                    actuals: own_actuals,
+                } if *holder == index
+                    && own_actuals
+                        .iter()
+                        .all(|item| matches!(item, CallbackActual::Supplied))
+            )
+        })
+    }
 }
 
 #[cfg(test)]

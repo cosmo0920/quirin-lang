@@ -1608,6 +1608,9 @@ impl Parser<'_> {
                     holder: at,
                     actuals,
                 } => {
+                    if self.forwarded_registry_invocation(*at, actuals, actual) {
+                        continue;
+                    }
                     let holder = holder(*at).ok_or_else(|| undecided_holder(*at))?;
                     operands.texts.push(text(*at));
                     operands.uses.push(RegistryUse::Invoke {

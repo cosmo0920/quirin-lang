@@ -82,6 +82,24 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_return_none();
 };
+
+extern fn copy_bytes(dest: ptr<mut, u8>, src: ptr<const, u8>, n: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_alias(dest, nonnull);
+};
+
+extern fn helper_pack(pk: ptr<mut, u8>, d: record) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
 "#;
 
 const HEADER: &str = r#"
@@ -107,6 +125,7 @@ void sbuf_destroy(msgpack_sbuffer *sbuf);
 int sbuf_write(void *data, const char *buf, size_t len);
 void packer_init(msgpack_packer *pk, void *data, packer_write_cb cb);
 int pack_object(msgpack_packer *pk, msgpack_object d);
+void *copy_bytes(void *dest, const void *src, size_t n);
 "#;
 
 fn analyze(entry: &str, body: &str) -> BTreeMap<String, LegacyFunctionSummary> {
@@ -278,4 +297,32 @@ fn move_out_of_untracked_container_refuses_fail_closed() {
         "{:?}",
         func.diagnostics
     );
+}
+
+#[test]
+fn formal_callback_registry_delegation_certifies_safe() {
+    let report = analyze(
+        "helper_pack",
+        "int helper_pack(msgpack_packer *pk, msgpack_object d) {\n\
+             return pack_object(pk, d);\n\
+         }\n",
+    );
+    let func = &report["helper_pack"];
+    assert_eq!(func.status, AnalysisStatus::Safe, "{:?}", func.diagnostics);
+}
+
+#[test]
+fn borrowed_pointer_offset_with_scalar_deref_certifies_safe() {
+    let report = analyze(
+        "try_write",
+        "int try_write(char *buf, int *off, unsigned int left, const char *str, unsigned int str_len) {\n\
+             if (left < str_len) {\n\
+                 return 0;\n\
+             }\n\
+             copy_bytes(buf + *off, str, str_len);\n\
+             return 1;\n\
+         }\n",
+    );
+    let func = &report["try_write"];
+    assert_eq!(func.status, AnalysisStatus::Safe, "{:?}", func.diagnostics);
 }

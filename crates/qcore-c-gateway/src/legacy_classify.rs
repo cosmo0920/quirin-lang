@@ -1049,6 +1049,29 @@ impl Parser<'_> {
                 return LegacyInstruction::NoOp;
             }
         }
+        // Frame-interior custody (`QCore.FrameInteriorCustody`):
+        // `buf = sbuf.data;` moves a tracked frame-container interior owned
+        // member into a local pointer variable (e.g. `tokens_to_msgpack`
+        // returning `buf` after `msgpack_sbuffer_init(&sbuf)`).
+        if let Some(equal) = assignment
+            && !contains_call(tokens)
+            && let [lhs] = &texts[..equal]
+            && let [container, ".", member] = &texts[equal + 1..]
+            && is_identifier(lhs)
+            && is_identifier(container)
+            && is_identifier(member)
+            && self.typed_types.may_bind(lhs)
+            && self.is_interior_limited_move_out(container, member)
+        {
+            let site = self.next_site;
+            self.next_site += 1;
+            return LegacyInstruction::InteriorMoveOut {
+                container: (*container).to_owned(),
+                member: (*member).to_owned(),
+                destination: (*lhs).to_owned(),
+                site,
+            };
+        }
         // One typed exception to the lexical indirect-access gate below: a
         // direct scalar-field access whose declared types make it
         // custody-neutral. Scalar destinations still lose their old facts. The whitelist is
@@ -1242,9 +1265,12 @@ impl Parser<'_> {
                     .is_some_and(|place| !place.contains(['.', '[', '*']) && !place.contains("->"));
                 let is_borrowed_record =
                     self.is_borrowed_record_actual(function, index, &texts[start..end]);
+                let is_borrowed_offset =
+                    self.is_borrowed_pointer_offset(function, index, &texts[start..end]);
                 if self.slot_address(function, index, &texts[start..end])
                     || is_borrowed_cast
                     || is_borrowed_record
+                    || is_borrowed_offset
                 {
                     borrowed_actuals.push((start, end));
                 }
@@ -1760,6 +1786,7 @@ impl Parser<'_> {
                                 // decided by the slot's own rule.
                                 && !self.slot_address(function, index, argument)
                                 && !self.is_borrowed_record_actual(function, index, argument)
+                                && !self.is_borrowed_pointer_offset(function, index, argument)
                                 && !self.interior_limited_address(&contract, index, argument)
                                 && (((!matches!(mode, ResourceParameterMode::Out { .. })
                                     && argument.contains(&"&"))
@@ -2173,9 +2200,22 @@ impl Parser<'_> {
                         &self.typed_types,
                     ));
             if let Some(source) = canonical_place(right) {
-                // An enumeration constant names no place this projection can
-                // ever bind, so aliasing it only reports an unresolved alias.
-                if scalar_only && self.typed_model.is_enum_constant(&source) {
+                // An enumeration constant or a non-descriptor scalar (local,
+                // formal, or unshadowed file-scope scalar) assigned to a
+                // non-pointer target carries no pointer custody, so aliasing
+                // it only reports a spurious unresolved alias.
+                let source_is_scalar = self.typed_types.declared_is_scalar(&source)
+                    || (self.typed_types.declared_type(&source).is_none()
+                        && self.typed_model.is_file_scope_scalar(&source));
+                let dest_is_non_pointer = !self.typed_types.may_bind(&destination)
+                    || (self.typed_types.declared_type(&destination).is_none()
+                        && self.typed_model.is_file_scope_scalar(&destination));
+                let plain_scalar_copy = source_is_scalar
+                    && !self.descriptor_names.contains(&source)
+                    && !self.descriptor_names.contains(&destination)
+                    && dest_is_non_pointer;
+                if (scalar_only && self.typed_model.is_enum_constant(&source)) || plain_scalar_copy
+                {
                     return self.scalar_effect(&texts);
                 }
                 return LegacyInstruction::Alias {
@@ -2254,6 +2294,75 @@ impl Parser<'_> {
             && self.typed_positions_index().is_some_and(|idx| {
                 super::in_place_custody::one_automatic_object(&idx.function, name)
                     && super::in_place_custody::every_reference_is(&idx.function, name)
+            })
+    }
+
+    /// Whether `argument` at `Borrowed` parameter `index` of `function` is
+    /// pointer arithmetic over a never-bound pointer base plus/minus a scalar
+    /// or dereferenced never-bound scalar pointer (e.g. `buf + *off` in
+    /// `memcpy(buf + *off, str, str_len)`), which carries no custody.
+    fn is_borrowed_pointer_offset(&self, function: &str, index: usize, argument: &[&str]) -> bool {
+        let Some(contract) = self.contracts.contract(function) else {
+            return false;
+        };
+        if !matches!(
+            contract.parameters.get(index),
+            Some(ResourceParameterMode::Borrowed)
+        ) {
+            return false;
+        }
+        match strip_parentheses(argument) {
+            [base, "+" | "-", "*", scalar_ptr]
+                if is_identifier(base)
+                    && is_identifier(scalar_ptr)
+                    && self.typed_bases.never_bound(base)
+                    && (self.typed_bases.never_bound(scalar_ptr)
+                        || self.formal_parameters.contains(*scalar_ptr))
+                    && self.typed_types.scalar_element(scalar_ptr).is_some() =>
+            {
+                true
+            }
+            [base, "+" | "-", scalar]
+                if is_identifier(base)
+                    && is_identifier(scalar)
+                    && self.typed_bases.never_bound(base)
+                    && self.typed_types.declared_is_scalar(scalar)
+                    && !self.descriptor_names.contains(scalar) =>
+            {
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `container.member` is the tracked interior-owned member of a
+    /// local automatic object initialized by a `resource_interior_limited_init`
+    /// contract in this function.
+    fn is_interior_limited_move_out(&self, container: &str, member: &str) -> bool {
+        let is_auto = self.typed_positions_index().is_some_and(|idx| {
+            super::in_place_custody::one_automatic_object(&idx.function, container)
+        });
+        if !is_auto {
+            return false;
+        }
+        self.contracts
+            .functions()
+            .iter()
+            .any(|(fn_name, contract)| {
+                contract.interior_limited.iter().any(|effect| {
+                    matches!(
+                        effect,
+                        qcore_schemas::contract::InteriorLimitedEffect::Init {
+                            member: init_member,
+                            ..
+                        } if init_member == member
+                    )
+                }) && self.tokens.windows(4).any(|w| {
+                    w[0].text == *fn_name
+                        && w[1].text == "("
+                        && w[2].text == "&"
+                        && w[3].text == container
+                })
             })
     }
 }

@@ -315,7 +315,56 @@ impl Parser<'_> {
         }
         // Card CG15-STORAGE-DURATION-AND-VOLATILE (rule 11h). Asked last:
         // the address of a static-duration object carries no identity.
-        self.static_address_return(expression)
+        if let Some(static_addr) = self.static_address_return(expression) {
+            return Some(static_addr);
+        }
+        // Null-guarded interior member address of a never-bound formal:
+        // `return (p != NULL) ? &p->field : NULL;` returns a borrowed interior
+        // pointer or NULL with no ownership transfer and no null dereference.
+        self.null_guarded_formal_member_address_return(&texts)
+    }
+
+    fn null_guarded_formal_member_address_return(
+        &self,
+        texts: &[&str],
+    ) -> Option<(LegacyInstruction, bool)> {
+        let texts = strip_parentheses(texts);
+        let q = texts.iter().position(|t| *t == "?")?;
+        let colon = texts[q + 1..]
+            .iter()
+            .position(|t| *t == ":")
+            .map(|off| q + 1 + off)?;
+        let cond = strip_parentheses(&texts[..q]);
+        let then_arm = strip_parentheses(&texts[q + 1..colon]);
+        let else_arm = strip_parentheses(&texts[colon + 1..]);
+        let (root, addr_arm, null_arm) = match cond {
+            [name] if is_identifier(name) => (*name, then_arm, else_arm),
+            [name, "!", "=", rest @ ..] if is_identifier(name) && is_null_constant(rest) => {
+                (*name, then_arm, else_arm)
+            }
+            [name, "=", "=", rest @ ..] if is_identifier(name) && is_null_constant(rest) => {
+                (*name, else_arm, then_arm)
+            }
+            _ => return None,
+        };
+        if !is_null_constant(null_arm) {
+            return None;
+        }
+        let ["&", base, "-", ">", field] = addr_arm else {
+            return None;
+        };
+        if *base != root || !is_identifier(field) {
+            return None;
+        }
+        if !self.formal_parameters.contains(root) || !self.typed_bases.never_bound(root) {
+            return None;
+        }
+        let addressable = matches!(
+            self.typed_types.declared_type(root),
+            Some(crate::typed_field_access::DeclaredType::RecordPointer(tag))
+                if self.typed_model.addressable_field(tag, field)
+        );
+        addressable.then_some((LegacyInstruction::NoOp, false))
     }
 
     /// Card **RETURN-STRICT-MEMBER-NULL-UNTRACKED-ROOT** (rule 74v): the

@@ -4377,7 +4377,7 @@ fn build_function_cfg_unscoped(
             })
             .collect()
     });
-    let own_out_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
+    let mut own_out_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
         parameters
             .iter()
             .zip(&contract.parameters)
@@ -4388,6 +4388,17 @@ fn build_function_cfg_unscoped(
             })
             .collect()
     });
+    if let Some(relational) = contracts.relational_contract(function) {
+        for class in &relational.classes {
+            for (name, mode) in parameters.iter().zip(&class.contract.parameters) {
+                if matches!(mode, ResourceParameterMode::Out { .. })
+                    && let Some(name) = name
+                {
+                    own_out_formals.insert(name.clone());
+                }
+            }
+        }
+    }
     let protected_formals =
         protected_resource_formals_under(tokens, body_start, &parameters, contracts, own_contract);
     let variadic_tails = declared_variadic_tails(contracts);

@@ -277,6 +277,11 @@ pub(crate) struct TypedAccessModel {
     /// only by the dereference-of-a-call-result rule in
     /// [`crate::variadic_nested`].
     scalar_pointer_results: BTreeMap<String, bool>,
+    /// File-scope scalar variables (`static int flag = 0;`), mapped to whether
+    /// **every** file-scope declaration of that name resolves to
+    /// [`DeclaredType::Scalar`] with zero pointer levels. `false` is absorbing
+    /// so any non-scalar or conflicting declaration retires the fact.
+    file_scope_scalars: BTreeMap<String, bool>,
     // --- AG1-INDIRECT-MEMBER-ACCESS (rule 61) hook: begin ---
     /// The struct tag every `typedef` declaration of a name denotes, when each
     /// one is exactly `typedef struct TAG NAME;` or the defining
@@ -615,6 +620,7 @@ impl TypedAccessModel {
         model.read_records(texts);
         model.read_enum_constants(texts);
         model.read_scalar_pointer_results(texts);
+        model.read_file_scope_scalars(texts);
         #[cfg(feature = "indirect-census")]
         {
             model.census_file_scope = file_scope_names(&model, texts);
@@ -767,6 +773,76 @@ impl TypedAccessModel {
             .get(function)
             .copied()
             .unwrap_or(false)
+    }
+
+    /// Record file-scope (brace depth 0) scalar variable declarations such as
+    /// `static int convert_nan_to_null = 0;`. Any conflicting or non-scalar
+    /// declaration absorbs `false`.
+    fn read_file_scope_scalars(&mut self, texts: &[&str]) {
+        let mut depth = 0usize;
+        let mut index = 0usize;
+        while index < texts.len() {
+            match texts[index] {
+                "{" => {
+                    depth += 1;
+                    index += 1;
+                    continue;
+                }
+                "}" => {
+                    depth = depth.saturating_sub(1);
+                    index += 1;
+                    continue;
+                }
+                _ if depth > 0 => {
+                    index += 1;
+                    continue;
+                }
+                _ => {}
+            }
+            if !is_name(texts[index])
+                || RESERVED_WORDS.contains(&texts[index])
+                || !matches!(texts.get(index + 1), Some(&";") | Some(&"="))
+            {
+                index += 1;
+                continue;
+            }
+            let mut start = index;
+            while start > 0 {
+                let previous = texts[start - 1];
+                if previous == "*"
+                    || IGNORED_SPECIFIERS.contains(&previous)
+                    || REJECTING_QUALIFIERS.contains(&previous)
+                    || matches!(previous, "struct" | "union" | "enum" | "typedef")
+                    || (is_name(previous) && !RESERVED_WORDS.contains(&previous))
+                    || ARITHMETIC_KEYWORDS.contains(&previous)
+                    || previous == "void"
+                {
+                    start -= 1;
+                    continue;
+                }
+                break;
+            }
+            if start == index || (start > 0 && !matches!(texts[start - 1], ";" | "}")) {
+                index += 1;
+                continue;
+            }
+            let prefix = &texts[start..index];
+            let scalar = !prefix.is_empty()
+                && !prefix.contains(&"typedef")
+                && !prefix.contains(&"*")
+                && matches!(self.classify_specifiers(prefix, 0), DeclaredType::Scalar);
+            self.file_scope_scalars
+                .entry(texts[index].to_owned())
+                .and_modify(|agreed| *agreed &= scalar)
+                .or_insert(scalar);
+            index += 1;
+        }
+    }
+
+    /// Whether every file-scope declaration of `name` in this unit is a plain
+    /// scalar variable (zero `*`, no array/struct/union).
+    pub(crate) fn is_file_scope_scalar(&self, name: &str) -> bool {
+        self.file_scope_scalars.get(name).copied().unwrap_or(false)
     }
 
     /// Whether `specifiers` name an **object type that is not a pointer type**

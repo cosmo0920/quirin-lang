@@ -5422,16 +5422,28 @@ pub(super) fn transfer_base(
             match state.interior_limited.get(&key).copied() {
                 Some(InteriorState::Inactive | InteriorState::Live { .. }) => {
                     state.interior_limited.insert(key, InteriorState::MovedOut);
-                    state.resources.insert(*site, LIVE);
-                    state.pointers.insert(
-                        destination.clone(),
-                        AbstractPointer {
-                            targets: BTreeSet::from([*site]),
-                            unknown: false,
-                            may_be_null: true,
-                            derivation: Derivation::Identity,
-                        },
-                    );
+                    if is_indirect_place(destination)
+                        && !context.sanctioned.contains(destination.as_str())
+                    {
+                        reject_unsanctioned_store(
+                            function,
+                            node.line,
+                            destination,
+                            &mut state,
+                            diagnostics,
+                        );
+                    } else {
+                        state.resources.insert(*site, LIVE);
+                        state.pointers.insert(
+                            destination.clone(),
+                            AbstractPointer {
+                                targets: BTreeSet::from([*site]),
+                                unknown: false,
+                                may_be_null: true,
+                                derivation: Derivation::Identity,
+                            },
+                        );
+                    }
                 }
                 Some(InteriorState::MovedOut | InteriorState::Fault) => {
                     state.interior_limited.insert(key, InteriorState::Fault);

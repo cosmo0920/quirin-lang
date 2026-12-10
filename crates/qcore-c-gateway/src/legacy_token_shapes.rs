@@ -479,10 +479,22 @@ pub(super) fn contract_argument_place(
         // guard; the callee's borrowed resource effect still consumes nothing.
         // A C-style pointer cast `(const uint8_t *)p` of a plain variable keeps
         // its address (C11 6.3.2.3p7) and preserves `p` as the borrowed place.
-        ResourceParameterMode::Borrowed => canonical_place(argument).or_else(|| {
-            cast_place(argument)
-                .filter(|place| !place.contains(['.', '[', '*']) && !place.contains("->"))
-        }),
+        ResourceParameterMode::Borrowed => canonical_place(argument)
+            .or_else(|| {
+                cast_place(argument)
+                    .filter(|place| !place.contains(['.', '[', '*']) && !place.contains("->"))
+            })
+            .or_else(|| match strip_parentheses(argument) {
+                [base, "+" | "-", "*", scalar_ptr]
+                    if is_identifier(base) && is_identifier(scalar_ptr) =>
+                {
+                    Some((*base).to_owned())
+                }
+                [base, "+" | "-", scalar] if is_identifier(base) && is_identifier(scalar) => {
+                    Some((*base).to_owned())
+                }
+                _ => None,
+            }),
         ResourceParameterMode::Out { .. } => {
             let argument = strip_parentheses(argument);
             if argument.first() == Some(&"&") {

@@ -100,3 +100,105 @@ contract {
     ensures normal resource_callback_registry_invoked(pk, _, _, _);
     ensures normal resource_return_none();
 };
+
+// `lib/msgpack-c/include/msgpack/pack.h:64-91`: primitive, container-header,
+// and string-body packers. Each borrows its arguments and invokes
+// `pk->callback(pk->data, buf, len)` zero or more times; returns 0 or -1.
+extern fn msgpack_pack_uint64(pk: ptr<mut, u8>, d: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_int64(pk: ptr<mut, u8>, d: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_double(pk: ptr<mut, u8>, d: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_nil(pk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_true(pk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_false(pk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_array(pk: ptr<mut, u8>, n: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_map(pk: ptr<mut, u8>, n: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_str(pk: ptr<mut, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_str_body(pk: ptr<mut, u8>, b: ptr<const, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+// Cycle 5: `msgpack_object_print` (`lib/msgpack-c/include/msgpack/object.h:102`,
+// `lib/msgpack-c/src/objectc.c`): writes a textual representation of by-value
+// `msgpack_object` `o` to `FILE *out` without allocating or releasing resources.
+extern fn msgpack_object_print(out: ptr<mut, u8>, o: record) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_none();
+};

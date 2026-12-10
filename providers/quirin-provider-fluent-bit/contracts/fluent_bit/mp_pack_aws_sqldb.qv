@@ -140,6 +140,8 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
+    quant live #s: flb_pack_state.tokens |-> #released;
+    quant live #s: flb_pack_state.buf_data |-> #released;
 };
 
 extern fn flb_base64_encode(dst: ptr<mut, u8>,

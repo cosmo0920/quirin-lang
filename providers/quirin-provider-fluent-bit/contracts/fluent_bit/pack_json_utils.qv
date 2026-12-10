@@ -207,3 +207,400 @@ contract {
     ensures normal resource_borrowed(err);
     ensures normal resource_return_none();
 };
+
+// Vendored jsmn tokenizer (`lib/jsmn/jsmn.h:92,99,268-464`), audited at
+// `1a9b0d532ff372562f215e69d83555599bbaa06e`:
+// - `jsmn_init`: zeroes `parser->{pos,toknext,toksuper}`; borrows `parser`.
+// - `jsmn_parse`: parses `js[0..len]` into caller-supplied `tokens[0..num_tokens]`
+//   without allocating or releasing any resource; borrows all arguments.
+extern fn jsmn_init(parser: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_return_none();
+};
+
+extern fn jsmn_parse(parser: ptr<mut, u8>,
+                     js: ptr<const, u8>,
+                     len: usize,
+                     tokens: ptr<mut, u8>,
+                     num_tokens: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(tokens);
+    ensures normal resource_borrowed(num_tokens);
+    ensures normal resource_return_none();
+};
+
+// Cycle 2 `src/flb_pack.c`, `src/flb_pack_json.c`, and `lib/cmetrics` audited
+// contracts (`1a9b0d532ff372562f215e69d83555599bbaa06e`):
+// - `flb_pack_set_null_as_nan` (`src/flb_pack.c:63-68`): updates file-scope int.
+// - `flb_pack_json_recs_ext` (`src/flb_pack_json.c:112-120`),
+//   `pack_json_to_msgpack` (`src/flb_pack.c:618-667`),
+//   `pack_json_to_msgpack_yyjson` (`src/flb_pack.c:400-524`): return 0 with
+//   owned nullable buffer in `*out_buf`/`*buffer`, nonzero leaving it unwritten.
+// - `msgpack_to_json_buf` (`src/flb_pack.c:1283-1297`): formats into caller buf.
+// - `pack_print_fluent_record` (`src/flb_pack.c:864-905`): borrows by-value
+//   `msgpack_unpacked` and prints to stdout.
+// - `is_float` (`src/flb_pack.c:170-241`), `json_find_escapable_simd` (`:82-121`):
+//   read-only SIMD scanners (returning int / borrowed pointer into `s`).
+// - `pack_numeric_token` (`:243-279`), `pack_string_token` (`:281-321`),
+//   `msgpack_pack_formatted_datetime` (`:1438-1470`): borrow all arguments and
+//   invoke the msgpack packer callback registry on `pck`/`tmp_pck`.
+extern fn flb_pack_set_null_as_nan(b: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_json_recs_ext(json: ptr<const, u8>,
+                                 len: usize,
+                                 out_buf: ptr<mut, ptr<mut, u8>>,
+                                 out_size: ptr<mut, u8>,
+                                 out_root_type: ptr<mut, u8>,
+                                 out_records: ptr<mut, u8>,
+                                 consumed: ptr<mut, u8>,
+                                 opts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(out_root_type);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_json_to_msgpack(js: ptr<const, u8>,
+                               len: usize,
+                               buffer: ptr<mut, ptr<mut, u8>>,
+                               size: ptr<mut, u8>,
+                               root_type: ptr<mut, u8>,
+                               records: ptr<mut, u8>,
+                               consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_json_to_msgpack_yyjson(js: ptr<const, u8>,
+                                      len: usize,
+                                      buffer: ptr<mut, ptr<mut, u8>>,
+                                      size: ptr<mut, u8>,
+                                      root_type: ptr<mut, u8>,
+                                      records: ptr<mut, u8>,
+                                      consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_to_json_buf(json_str: ptr<mut, u8>,
+                              json_size: usize,
+                              obj: ptr<const, u8>,
+                              escape_unicode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json_str);
+    ensures normal resource_borrowed(json_size);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_print_fluent_record(cnt: usize, result: record) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cnt);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn is_float(buf: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn json_find_escapable_simd(s: ptr<const, u8>, n: usize) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+extern fn pack_numeric_token(pck: ptr<mut, u8>, p: ptr<const, u8>, flen: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(flen);
+    ensures normal resource_callback_registry_invoked(pck, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_string_token(state: ptr<mut, u8>,
+                            p: ptr<const, u8>,
+                            flen: i32,
+                            pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(flen);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_callback_registry_invoked(pck, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_formatted_datetime(out_buf: ptr<mut, u8>,
+                                          time_formatted: ptr<mut, u8>,
+                                          max_len: i32,
+                                          tmp_pck: ptr<mut, u8>,
+                                          tms: ptr<mut, u8>,
+                                          date_format: ptr<const, u8>,
+                                          time_format: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(time_formatted);
+    ensures normal resource_borrowed(max_len);
+    ensures normal resource_borrowed(tmp_pck);
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_borrowed(date_format);
+    ensures normal resource_borrowed(time_format);
+    ensures normal resource_callback_registry_invoked(tmp_pck, _, _, _);
+    ensures normal resource_return_none();
+};
+
+// Cycle 3 `src/flb_pack.c` forwarding wrappers (`src/flb_pack.c:669-720`),
+// audited at `1a9b0d532ff372562f215e69d83555599bbaa06e`: each directly returns
+// `pack_json_to_msgpack` or `pack_json_to_msgpack_yyjson` with identical
+// return-code out-slot disposition (`0` -> owned nullable `*buffer`, nonzero ->
+// borrowed `buffer`).
+extern fn flb_pack_json_legacy(js: ptr<const, u8>,
+                               len: usize,
+                               buffer: ptr<mut, ptr<mut, u8>>,
+                               size: ptr<mut, u8>,
+                               root_type: ptr<mut, u8>,
+                               consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_json_recs_legacy(js: ptr<const, u8>,
+                                    len: usize,
+                                    buffer: ptr<mut, ptr<mut, u8>>,
+                                    size: ptr<mut, u8>,
+                                    root_type: ptr<mut, u8>,
+                                    out_records: ptr<mut, u8>,
+                                    consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_json_yyjson(js: ptr<const, u8>,
+                               len: usize,
+                               buffer: ptr<mut, ptr<mut, u8>>,
+                               size: ptr<mut, u8>,
+                               root_type: ptr<mut, u8>,
+                               consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_pack_json_recs_yyjson(js: ptr<const, u8>,
+                                    len: usize,
+                                    buffer: ptr<mut, ptr<mut, u8>>,
+                                    size: ptr<mut, u8>,
+                                    root_type: ptr<mut, u8>,
+                                    out_records: ptr<mut, u8>,
+                                    consumed: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(root_type);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_return_none();
+};
+
+// Cycle 4 `src/flb_pack.c` audited internal helpers
+// (`1a9b0d532ff372562f215e69d83555599bbaa06e`):
+// - `try_to_write` (`:954-966`): copies `str[0..str_len]` into `buf + *off`.
+// - `msgpack2json_scalar` (`:1017-1130`), `msgpack2json` (`:1140-1281`):
+//   format msgpack object into caller-supplied `buf[0..left]` (internal frame
+//   array allocated and freed before return in `msgpack2json`).
+// - `flb_json_tokenise` (`:123-168`): parses `js[0..len]` into `state->tokens`
+//   (may realloc `state->tokens` owned by `state`), borrows all arguments.
+// - `tokens_to_msgpack` (`:528-608`): packs tokenized JSON into a fresh
+//   `msgpack_sbuffer` and returns owned `sbuf.data` or `NULL`.
+// - `flb_metadata_pop_from_msgpack` (`:847-862`): writes borrowed pointers into
+//   `*metadata` / `*map` pointing into `upk->data`; borrows all arguments.
+extern fn try_to_write(buf: ptr<mut, u8>,
+                       off: ptr<mut, u8>,
+                       left: usize,
+                       str: ptr<const, u8>,
+                       str_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack2json_scalar(buf: ptr<mut, u8>,
+                              off: ptr<mut, u8>,
+                              left: usize,
+                              o: ptr<const, u8>,
+                              escape_unicode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack2json(buf: ptr<mut, u8>,
+                       off: ptr<mut, u8>,
+                       left: usize,
+                       o: ptr<const, u8>,
+                       escape_unicode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_tokenise(js: ptr<const, u8>,
+                            len: usize,
+                            state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn tokens_to_msgpack(state: ptr<mut, u8>,
+                            js: ptr<const, u8>,
+                            out_size: ptr<mut, u8>,
+                            last_byte: ptr<mut, u8>,
+                            out_records: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(last_byte);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_metadata_pop_from_msgpack(metadata: ptr<mut, ptr<mut, u8>>,
+                                        upk: ptr<mut, u8>,
+                                        map: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metadata);
+    ensures normal resource_borrowed(upk);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+// Cycle 5 `src/flb_unescape.c:186-387` audited at
+// `1a9b0d532ff372562f215e69d83555599bbaa06e`: pure byte-copy unescaping from
+// `in_buf[0..sz]` into caller-supplied `out_buf`; borrows all arguments.
+extern fn flb_unescape_string_utf8(in_buf: ptr<const, u8>,
+                                   sz: i32,
+                                   out_buf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(sz);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_return_none();
+};
+
+// Cycle 6 `src/flb_pack.c:324-384` audited at
+// `1a9b0d532ff372562f215e69d83555599bbaa06e`: recursively packs `yyjson_val`
+// into `pck` via `msgpack_pack_*`, borrowing all arguments and invoking `pck`'s
+// callback registry.
+extern fn yyjson_val_to_msgpack(val: ptr<mut, u8>,
+                                pck: ptr<mut, u8>,
+                                depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_callback_registry_invoked(pck, _, _, _);
+    ensures normal resource_return_none();
+};

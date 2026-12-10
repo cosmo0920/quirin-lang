@@ -464,10 +464,13 @@ fn admitted_read_run(
                 cursor += 1;
                 continue;
             }
-            // A remaining identifier must be a declared scalar. A pointer-typed
+            // A remaining identifier must be a declared scalar (local/formal,
+            // or an unshadowed file-scope scalar variable). A pointer-typed
             // name standing on its own is refused: this rule reads *through*
             // record pointers, it never admits one as a bare operand.
-            if types.declared_type(text) != Some(&DeclaredType::Scalar) {
+            let is_scalar = types.declared_type(text) == Some(&DeclaredType::Scalar)
+                || (types.declared_type(text).is_none() && model.is_file_scope_scalar(text));
+            if !is_scalar {
                 return false;
             }
             cursor += 1;

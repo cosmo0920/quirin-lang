@@ -541,17 +541,42 @@ fn relational_row_read(
         let parameters = function_parameters(&restricted, function)?;
         let unwritten = unwritten_class::unwritten_slots(&contract.classes, index);
         let analysis = unwritten_class::analysis_contract(&class.contract, &unwritten);
-        let entry = EntryCustody::build(&cfg, &parameters, &analysis)?;
-        let (candidate, observations) = analyze_cfg_with_entry(cfg, &entry);
-        if !crate::legacy_summary::observations_match_class(
-            &analysis,
-            &unwritten,
-            &entry,
-            &candidate,
-            &observations,
-        ) {
-            return None;
-        }
+        let validated = EntryCustody::build(&cfg, &parameters, &analysis)
+            .map(|entry| {
+                let (candidate, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
+                let ok = crate::legacy_summary::observations_match_class(
+                    &analysis,
+                    &unwritten,
+                    &entry,
+                    &candidate,
+                    &observations,
+                );
+                ok.then_some(candidate)
+            })
+            .flatten()
+            .or_else(|| {
+                // A forwarding wrapper's unwritten class (`ne 0`, where the slot
+                // is `Borrowed`) passes the slot pointer to a forwarded callee
+                // whose matching class is also `Borrowed`. Validating directly
+                // against `class.contract` (without promoting the slot to `Out`)
+                // still rejects any `*slot = ...` store while admitting the
+                // borrowed pass-through.
+                if unwritten.is_empty() {
+                    return None;
+                }
+                let entry = EntryCustody::build(&cfg, &parameters, &class.contract)?;
+                let (candidate, observations) = analyze_cfg_with_entry(cfg, &entry);
+                let empty = std::collections::BTreeSet::new();
+                crate::legacy_summary::observations_match_class(
+                    &class.contract,
+                    &empty,
+                    &entry,
+                    &candidate,
+                    &observations,
+                )
+                .then_some(candidate)
+            });
+        let candidate = validated?;
         first.get_or_insert(candidate);
     }
     if forwards {
@@ -709,5 +734,81 @@ mod tests {
             class(ResourceParameterMode::Out { nullable: false }),
             class(ResourceParameterMode::Borrowed),
         ]));
+    }
+
+    #[test]
+    fn out_slot_forwarding_wrapper_validates_both_classes() {
+        use qcore_schemas::contract::ResourceReturnMode;
+        let tokens = stream(
+            "int callee ( const char * js , char * * out_buf , void * opts ) ; \
+             int wrapper ( const char * js , char * * buffer ) { \
+                 return callee ( js , buffer , ( ( void * ) 0 ) ) ; \
+             }",
+        );
+        let eq = ReturnRelation::new(RelationOp::Eq, 0);
+        let ne = ReturnRelation::new(RelationOp::Ne, 0);
+        let mut env = ResourceContracts::default();
+        env.insert_relational(
+            "callee",
+            RelationalContract {
+                origin: RelationalOrigin::Declared,
+                classes: vec![
+                    ExitClass {
+                        relation: eq,
+                        contract: ResourceFunctionContract::new(
+                            [
+                                ResourceParameterMode::Borrowed,
+                                ResourceParameterMode::Out { nullable: true },
+                                ResourceParameterMode::Borrowed,
+                            ],
+                            ResourceReturnMode::None,
+                        ),
+                    },
+                    ExitClass {
+                        relation: ne,
+                        contract: ResourceFunctionContract::new(
+                            [
+                                ResourceParameterMode::Borrowed,
+                                ResourceParameterMode::Borrowed,
+                                ResourceParameterMode::Borrowed,
+                            ],
+                            ResourceReturnMode::None,
+                        ),
+                    },
+                ],
+                withdrawn: None,
+            },
+        );
+        let wrapper_contract = RelationalContract {
+            origin: RelationalOrigin::Declared,
+            classes: vec![
+                ExitClass {
+                    relation: eq,
+                    contract: ResourceFunctionContract::new(
+                        [
+                            ResourceParameterMode::Borrowed,
+                            ResourceParameterMode::Out { nullable: true },
+                        ],
+                        ResourceReturnMode::None,
+                    ),
+                },
+                ExitClass {
+                    relation: ne,
+                    contract: ResourceFunctionContract::new(
+                        [
+                            ResourceParameterMode::Borrowed,
+                            ResourceParameterMode::Borrowed,
+                        ],
+                        ResourceReturnMode::None,
+                    ),
+                },
+            ],
+            withdrawn: None,
+        };
+        env.insert_relational("wrapper", wrapper_contract.clone());
+        let row = relational_row(&tokens, "wrapper", &env, &wrapper_contract)
+            .expect("out-slot forwarding wrapper validates both eq and ne classes");
+        assert_eq!(row.status, AnalysisStatus::Safe);
+        assert!(row.diagnostics.is_empty());
     }
 }

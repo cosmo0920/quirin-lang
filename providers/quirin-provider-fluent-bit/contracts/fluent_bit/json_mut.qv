@@ -138,3 +138,240 @@ contract {
     ensures normal resource_released(document, nullable);
     ensures normal resource_return_none();
 };
+
+// Internal `src/flb_json.c` mutable-document helpers audited at
+// `1a9b0d532ff372562f215e69d83555599bbaa06e`:
+// - `mut_value_create` (`src/flb_json.c:730-747`): allocates a node via
+//   `flb_calloc`, links it into `document->values` (freed by
+//   `flb_json_mut_doc_destroy`), and returns a borrowed pointer or `NULL`.
+// - `mut_kv_create` (`src/flb_json.c:749-773`): allocates a kv node + key
+//   copy, frees node on key-copy failure, links into `document->kvs`, returns
+//   a borrowed pointer or `NULL`.
+// - `mut_array_entry_create` (`src/flb_json.c:775-791`): allocates an entry
+//   node, links into `document->entries`, returns a borrowed pointer or `NULL`.
+// - `mut_val_contains` (`src/flb_json.c:793-830`): read-only recursive search.
+// - `flb_json_mut_obj_add_val_len` (`src/flb_json.c:1831-1867`): links `value`
+//   (owned by `document`) into `object` under a copied key; borrows all args.
+extern fn mut_value_create(document: ptr<mut, u8>, kind: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn mut_kv_create(document: ptr<mut, u8>,
+                        key: ptr<const, u8>,
+                        key_length: usize,
+                        value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn mut_array_entry_create(document: ptr<mut, u8>,
+                                 value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn mut_val_contains(value: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_val_len(document: ptr<mut, u8>,
+                                       object: ptr<mut, u8>,
+                                       key: ptr<const, u8>,
+                                       key_length: usize,
+                                       value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+// Cycle 2 `src/flb_json.c` audited contracts (`1a9b0d532ff372562f215e69d83555599bbaa06e`):
+// - `render_msgpack_document` (`:403-439`), `render_msgpack_document_yyjson` (`:653-687`),
+//   `render_mutable_document` (`:1104-1144`), `render_mutable_document_yyjson` (`:689-727`):
+//   borrow `document` and scalar out `length`, return an owned `flb_malloc` buffer or `NULL`.
+// - `copy_msgpack_to_mutable` (`:890-939`), `copy_msgpack_map_to_mutable` (`:860-888`),
+//   `copy_msgpack_array_to_mutable` (`:838-858`): allocate nodes owned by `document`,
+//   returning a borrowed pointer or `NULL`.
+extern fn render_msgpack_document(document: ptr<mut, u8>,
+                                  length: ptr<mut, u8>,
+                                  pretty: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn render_msgpack_document_yyjson(document: ptr<mut, u8>,
+                                         length: ptr<mut, u8>,
+                                         pretty: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn render_mutable_document(document: ptr<mut, u8>,
+                                  length: ptr<mut, u8>,
+                                  pretty: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn render_mutable_document_yyjson(document: ptr<mut, u8>,
+                                         length: ptr<mut, u8>,
+                                         pretty: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn copy_msgpack_to_mutable(document: ptr<mut, u8>,
+                                  object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn copy_msgpack_map_to_mutable(document: ptr<mut, u8>,
+                                      map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn copy_msgpack_array_to_mutable(document: ptr<mut, u8>,
+                                        array: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+// Cycle 4 `src/flb_json.c` audited rendering & yyjson-conversion helpers
+// (`1a9b0d532ff372562f215e69d83555599bbaa06e`):
+// - `render_msgpack_object` (`:356-401`), `render_mutable_value` (`:1058-1102`),
+//   `render_mutable_object` (`:946-1003`), `render_mutable_array` (`:1005-1056`):
+//   append JSON text into `*buffer` via `flb_sds_cat_safe` (in-out reallocated
+//   `flb_sds_t` slot, `resource_slot_moved(buffer, nonnull)`), borrowing all
+//   other arguments and returning `0` or `-1`.
+// - `msgpack_to_yyjson_mut` (`:442-513`), `mutable_value_to_yyjson` (`:515-547`),
+//   `mutable_to_yyjson_mut` (`:549-651`): construct `yyjson_mut_val` nodes
+//   owned by `document`, returning a borrowed pointer or `NULL`.
+extern fn render_msgpack_object(buffer: ptr<mut, ptr<mut, u8>>,
+                                object: ptr<mut, u8>,
+                                pretty: i32,
+                                depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_slot_moved(buffer, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn render_mutable_value(buffer: ptr<mut, ptr<mut, u8>>,
+                               value: ptr<mut, u8>,
+                               pretty: i32,
+                               depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_slot_moved(buffer, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn render_mutable_object(buffer: ptr<mut, ptr<mut, u8>>,
+                                value: ptr<mut, u8>,
+                                pretty: i32,
+                                depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_slot_moved(buffer, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn render_mutable_array(buffer: ptr<mut, ptr<mut, u8>>,
+                               value: ptr<mut, u8>,
+                               pretty: i32,
+                               depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_slot_moved(buffer, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_to_yyjson_mut(document: ptr<mut, u8>,
+                                object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn mutable_value_to_yyjson(document: ptr<mut, u8>,
+                                  value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
+
+extern fn mutable_to_yyjson_mut(document: ptr<mut, u8>,
+                                value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_borrowed_from(document, nullable);
+};
