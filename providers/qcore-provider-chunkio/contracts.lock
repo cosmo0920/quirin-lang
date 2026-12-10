@@ -1666,6 +1666,35 @@
       ]
     },
     {
+      "function": "cio_stats_get",
+      "module": "chunkio/resource_content.qv",
+      "contract_sha256": "6afcae4267e0d6be32b9b22d9687b588f527711bcef6008815639fa8ed93a29a",
+      "pinned_at": "2026-12-10T05:15:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_stats.h",
+              "kind": "declaration",
+              "declaration_sha256": "226029174befeb3f77051045dabfdd6d3fe58036a2784a6b9c22473cde3f4c82"
+            },
+            {
+              "path": "lib/chunkio/src/cio_stats.c",
+              "kind": "definition",
+              "declaration_sha256": "226029174befeb3f77051045dabfdd6d3fe58036a2784a6b9c22473cde3f4c82",
+              "body_sha256": "248d99b0e618f911db5dc6aac413fbfe2897e5672c5aae4980cd1f9c8b77544e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_stream_destroy",
       "module": "chunkio/resource_destructor.qv",
       "contract_sha256": "bd141054bd9cc719e528d13a3c8ec73e2d1f0074ca1b77a313a9d2d6a9b7c34a",
@@ -1693,6 +1722,35 @@
               "kind": "definition",
               "declaration_sha256": "841619ca359b18bb057d8423a2ba13d11985eba6349637b2acdd256f2393e693",
               "body_sha256": "4ac1a24b30a74cfbf5b8d9542caa1e119d6395b45d9a92f55234c54f8e8ee22f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_stream_get",
+      "module": "chunkio/resource_content.qv",
+      "contract_sha256": "c2e3411c88abeee4760aae78f301d8e797c0edcfcdd104cbce6a7aee836687b6",
+      "pinned_at": "2026-12-10T05:15:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_stream.h",
+              "kind": "declaration",
+              "declaration_sha256": "e7607ba9ff7a00d9dd1c944fb23147f95390418d90e90bc2c3d6d9ed89609b3a"
+            },
+            {
+              "path": "lib/chunkio/src/cio_stream.c",
+              "kind": "definition",
+              "declaration_sha256": "e7607ba9ff7a00d9dd1c944fb23147f95390418d90e90bc2c3d6d9ed89609b3a",
+              "body_sha256": "02c9988ff62517677b377ca8bf146837cf0060b53abc77b81330fe7ffe35dfdd"
             }
           ]
         }
