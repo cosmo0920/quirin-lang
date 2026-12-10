@@ -177,7 +177,7 @@ impl AggregateStoreBases {
 
     /// Rule 61 (1): the struct tag premise 2 reads for an admissible base:
     /// its declared `struct TAG *`, or the struct a local's alias names.
-    fn base_tag<'a>(&'a self, name: &str, types: &'a FunctionTypes) -> Option<&'a str> {
+    pub(crate) fn base_tag<'a>(&'a self, name: &str, types: &'a FunctionTypes) -> Option<&'a str> {
         match types.declared_type(name) {
             Some(DeclaredType::RecordPointer(tag)) => Some(tag.as_str()),
             Some(DeclaredType::Opaque) => self.alias_tags.get(name).map(String::as_str),

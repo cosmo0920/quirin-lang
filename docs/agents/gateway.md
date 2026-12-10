@@ -17606,16 +17606,20 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
       `ContractCall::aggregate_addresses`, or `chain_statement` chain (zero
       extra Clang launches elsewhere; fail-closed when Clang is unavailable).
     * **Scalar member stores.** `LegacyInstruction::ScalarMemberStore` (direct
-      `p->field = scalar`) and `indirect_chain_access::chain_statement`
-      (`scalar_chains`, multi-hop scalar member stores) admit an eligible
-      bound-untracked root when the premise holds. Pointer-valued member stores
-      (`p->ptr = x`) never enter either route and stay refused.
-    * **Single-hop borrowed member-address actuals.**
+      `p->field = scalar`), scalar-field `LegacyInstruction::AggregateStore`
+      (B08 `StoredValue::Untracked` with `scalar_field`), and
+      `indirect_chain_access::chain_statement` (`scalar_chains`, multi-hop
+      scalar member stores) admit an eligible bound-untracked root when the
+      premise holds. Pointer-valued member stores (`p->ptr = x`) never qualify
+      and stay refused.
+    * **Single-hop borrowed member-address and borrowed member-read actuals.**
       `ContractCall::aggregate_addresses` (produced solely by
       `aggregate_store::member_address_actuals` for exact `&p->field` on a
-      non-pointer `addressable_field` at a declared `Borrowed` formal) admits an
-      eligible bound-untracked owner when the premise holds; tracked owners keep
-      `resolved_aggregate_owner`. On the Clang fallback
+      non-pointer `addressable_field` at a declared `Borrowed` formal) and
+      non-consumed `ContractCall::aggregate_reads` (strictly `Borrowed` member
+      reads, excluding `aggregate_consumed`) admit an eligible bound-untracked
+      owner when the premise holds; tracked owners keep
+      `resolved_aggregate_owner` / `bound_read_resolves`. On the Clang fallback
       (`typed_access_positions::StatementIndex::argument`), single-hop
       `&p->field` (`is_single_hop_arrow_member_address`) is deferred to the flow
       under `roots_deferred` with `chain.root_untracked_only = true`, refusing

@@ -31,21 +31,56 @@ use crate::bound_untracked_store_address::{
 use crate::indirect_chain_access::AccessChain;
 
 /// Lazily populate `cfg.bound_untracked_roots` for every root referenced by a
-/// `ScalarMemberStore` or `ContractCall::aggregate_addresses` node in `cfg`.
-/// Bodies with neither instruction never consult Clang.
+/// `ScalarMemberStore`, a scalar-field `AggregateStore`, a non-consumed
+/// `ContractCall::aggregate_reads`, or a `ContractCall::aggregate_addresses`
+/// node in `cfg`. Bodies with none of these never consult Clang.
+///
+/// Eligible root names are stored as `"root"`; eligible scalar-field
+/// `AggregateStore` places are additionally stored as `"root->field"` so
+/// pointer-field `AggregateStore` nodes on the same root stay refused.
 pub(super) fn settle(cfg: &mut super::LegacyCfg, parser: &super::Parser<'_>) {
     let mut candidates = BTreeSet::new();
+    let mut scalar_store_places: Vec<(String, String)> = Vec::new();
     for node in &cfg.nodes {
         match &node.instruction {
             super::LegacyInstruction::ScalarMemberStore { base, .. } => {
                 candidates.insert(base.clone());
             }
+            super::LegacyInstruction::AggregateStore { place } => {
+                if let (Some(owner), Some(field)) = (
+                    crate::aggregate_store::place_owner(place),
+                    crate::aggregate_store::place_field(place),
+                ) {
+                    let tag = match parser.typed_types.declared_type(owner) {
+                        Some(crate::typed_field_access::DeclaredType::RecordPointer(tag)) => {
+                            Some(tag.as_str())
+                        }
+                        _ => parser.store_bases.base_tag(owner, &parser.typed_types),
+                    };
+                    if tag.is_some_and(|tag| {
+                        parser.typed_model.record_definition_is_complete(tag)
+                            && parser.typed_model.scalar_field(tag, field)
+                    }) {
+                        candidates.insert(owner.to_owned());
+                        scalar_store_places.push((owner.to_owned(), place.clone()));
+                    }
+                }
+            }
             super::LegacyInstruction::ContractCall {
+                aggregate_reads,
+                aggregate_consumed,
                 aggregate_addresses,
                 ..
             } => {
                 for owner in aggregate_addresses {
                     candidates.insert(owner.clone());
+                }
+                for place in aggregate_reads {
+                    if !aggregate_consumed.contains(place)
+                        && let Some(owner) = crate::aggregate_store::place_owner(place)
+                    {
+                        candidates.insert(owner.to_owned());
+                    }
                 }
             }
             _ => {}
@@ -60,6 +95,11 @@ pub(super) fn settle(cfg: &mut super::LegacyCfg, parser: &super::Parser<'_>) {
     for name in candidates {
         if eligible_root_by_name(&index.function, &name) {
             cfg.bound_untracked_roots.insert(name);
+        }
+    }
+    for (owner, place) in scalar_store_places {
+        if cfg.bound_untracked_roots.contains(&owner) {
+            cfg.bound_untracked_roots.insert(place);
         }
     }
 }

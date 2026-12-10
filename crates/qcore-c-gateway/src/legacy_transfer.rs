@@ -4299,13 +4299,24 @@ pub(super) fn transfer_base(
     // C00 premise in its read direction.
     if let LegacyInstruction::ContractCall {
         aggregate_reads,
+        aggregate_consumed,
         aggregate_addresses,
         container,
         ..
     } = &node.instruction
         && let Some(owner) = aggregate_reads
             .iter()
-            .find(|place| !bound_read_resolves(&state, place, &context.caller_sites))
+            .find(|place| {
+                !bound_read_resolves(&state, place, &context.caller_sites)
+                    && !(!aggregate_consumed.contains(*place)
+                        && crate::aggregate_store::place_owner(place).is_some_and(|owner| {
+                            bound_untracked_store_address_route::borrowed_member_address_admitted(
+                                &state,
+                                owner,
+                                context.bound_untracked_roots.contains(owner),
+                            )
+                        }))
+            })
             .and_then(|place| crate::aggregate_store::place_owner(place))
             // O04-B09B10: the same C00 premise for a member *address*. The
             // member itself carries no link — it is declared with no `*` — so
@@ -4721,6 +4732,21 @@ pub(super) fn transfer_base(
                 Some(site) => {
                     let field = crate::aggregate_store::place_field(place).unwrap_or_default();
                     Some((site, field.to_owned(), place.to_owned()))
+                }
+                // Card R135-2 (rule 118): scalar-field `AggregateStore` through
+                // a bound-untracked root alters no tracked custody site;
+                // pointer-field stores are never in `bound_untracked_roots`.
+                None if matches!(
+                    &node.instruction,
+                    LegacyInstruction::AggregateStore { place }
+                        if bound_untracked_store_address_route::scalar_member_store_admitted(
+                            &state,
+                            owner,
+                            context.bound_untracked_roots.contains(place),
+                        )
+                ) =>
+                {
+                    None
                 }
                 None => {
                     diagnostics.insert(LegacyDiagnostic {

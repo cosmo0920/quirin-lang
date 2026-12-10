@@ -349,14 +349,17 @@ fn rule118_bound_untracked_scalar_store_and_borrowed_member_address_positive() {
         return;
     }
     // Reduced from `flb_task_route_defer` / `flb_task_route_resume` /
-    // `flb_input_collector_pause`: neutral lookup result, scalar member store,
-    // and single-hop `&r->in` at a declared `Borrowed` formal.
+    // `flb_input_collector_pause`: neutral lookup result, scalar member stores
+    // (including negative literal via B08 `AggregateStore`), borrowed pointer
+    // member read (`r->next`), and single-hop `&r->in` at a declared `Borrowed`
+    // formal.
     let run = run("void subject(struct S *o) {\n\
          struct S *r = bu_get(o);\n\
          if (!r) return;\n\
-         r->a = 1;\n\
+         r->a = -1;\n\
+         q_observe(r->next);\n\
          q_observe(&r->in);\n\
-         r->a = 2;\n\
+         r->a = 0;\n\
          }");
     assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
 
@@ -412,9 +415,10 @@ fn rule118_bound_untracked_store_and_address_negative_controls() {
     );
     assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
 
-    // 4. `&r->in` at custody positions (`Released`, `Out`, `Consumed`, `Owned`) stays refused.
+    // 4. `&r->in` and `r->next` at custody positions (`Released`, `Out`, `Consumed`, `Owned`) stay refused.
     for call in [
         "q_free(&r->in);",
+        "q_free(r->next);",
         "q_make((void **)&r->in);",
         "q_consume(&r->in);",
         "q_mutate(&r->in);",
