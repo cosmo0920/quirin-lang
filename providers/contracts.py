@@ -542,9 +542,23 @@ def declared_functions(text):
 
 
 def declaration_blocks(text):
-    """Each `extern fn` declaration's text, comments removed."""
+    """Each `extern fn` declaration's text, comments removed.
+
+    `alias extern fn NAME = TARGET;` declarations inherit their target's
+    contract block so downstream checks (callee-effect, version range) see the
+    same body without regex-bleeding across `;`."""
     stripped = re.sub(r"/\*.*?\*/", " ", re.sub(r"//[^\n]*", "", text), flags=re.S)
-    return re.findall(r"\bextern\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)(.*?)\};", stripped, re.S)
+    alias_re = re.compile(
+        r"\balias\s+extern\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*;"
+    )
+    aliases = alias_re.findall(stripped)
+    without_aliases = alias_re.sub("", stripped)
+    blocks = re.findall(r"\bextern\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)(.*?)\};", without_aliases, re.S)
+    by_name = {name: block for name, block in blocks}
+    for alias_name, target_name in aliases:
+        if target_name in by_name:
+            blocks.append((alias_name, by_name[target_name]))
+    return blocks
 
 
 def check_user_crates(root=ROOT, metadata=None):

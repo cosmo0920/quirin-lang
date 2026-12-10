@@ -1,0 +1,8 @@
+import QCore.PlatformSymbolAlias
+
+#print axioms QCore.PlatformSymbolAlias.self_alias_refused
+#print axioms QCore.PlatformSymbolAlias.collision_refused
+#print axioms QCore.PlatformSymbolAlias.dangling_target_refused
+#print axioms QCore.PlatformSymbolAlias.elaborated_preserves_abi_and_custody
+#print axioms QCore.PlatformSymbolAlias.abi_gate_fail_closed
+#print axioms QCore.PlatformSymbolAlias.empty_platform_applies_all

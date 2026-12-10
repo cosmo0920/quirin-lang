@@ -424,6 +424,7 @@ import QCore.ParentTeardown
 import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
 import QCore.PipeDesugaring
+import QCore.PlatformSymbolAlias
 import QCore.PluginNeutralOverlap
 import QCore.PluginPremiseDecomposition
 import QCore.PluginReadingEnvironment

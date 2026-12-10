@@ -154,6 +154,64 @@
       ]
     },
     {
+      "function": "flb_api_create",
+      "module": "fluent_bit/ingest_filter_task_sqldb.qv",
+      "contract_sha256": "8b11f164f8361858cab8b004a7a7c7ed12b54d26ec1a116038d40d6403adf825",
+      "pinned_at": "2026-12-10T10:34:54Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_api.h",
+              "kind": "declaration",
+              "declaration_sha256": "ab44558f6a0a0b11b04edc056eb6ac82cbcc72d0321e1f583b591a10d9dfb4c4"
+            },
+            {
+              "path": "src/flb_api.c",
+              "kind": "definition",
+              "declaration_sha256": "ab44558f6a0a0b11b04edc056eb6ac82cbcc72d0321e1f583b591a10d9dfb4c4",
+              "body_sha256": "0a6adb975445ef24e6a91ab2adf61230b72863e5392b1f214576b1152908c9a0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_api_destroy",
+      "module": "fluent_bit/ingest_filter_task_sqldb.qv",
+      "contract_sha256": "1fc925b73ab65f1707578ebd277fe621e51d0b18f8c10bd0b95bb96b9843e0f8",
+      "pinned_at": "2026-12-10T10:34:54Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/flb_api.h",
+              "kind": "declaration",
+              "declaration_sha256": "89064bf4a81a6be3c0bc0e2a24ad8733a79608924c598faf516f27d8a2e0bbeb"
+            },
+            {
+              "path": "src/flb_api.c",
+              "kind": "definition",
+              "declaration_sha256": "89064bf4a81a6be3c0bc0e2a24ad8733a79608924c598faf516f27d8a2e0bbeb",
+              "body_sha256": "1365acbf23f9877c40086e8c761c3b3c9f737ecdc66b287c10dbb57579a032a9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "flb_aws_aggregation_reset",
       "module": "fluent_bit/aws/aws_client_sigv4.qv",
       "contract_sha256": "46ac201dfb6494de1ede52e4bc9a889171861ac545346e2e1aefdd5401c77185",
@@ -772,6 +830,35 @@
               "kind": "definition",
               "declaration_sha256": "c76dfd016a7922827107b566701f808c36323e07c71072a743a4cfbe48b0e621",
               "body_sha256": "67c65b203c71876132fa85987ba52bdfd570e302bfc6cf906576d6bcad2c8054"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_cf_create_from_file",
+      "module": "fluent_bit/ingest_filter_task_sqldb.qv",
+      "contract_sha256": "adfac67c1223e918c5461f9eda3261e2c8b1ac83e35e25cf78cc60d1eb35f907",
+      "pinned_at": "2026-12-10T10:34:54Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
+            }
+          ],
+          "sites": [
+            {
+              "path": "include/fluent-bit/config_format/flb_cf.h",
+              "kind": "declaration",
+              "declaration_sha256": "f37fe2c9f792c7562106763a2ff1fefe5974e29220bd6d1b6e092566e9121557"
+            },
+            {
+              "path": "src/config_format/flb_config_format.c",
+              "kind": "definition",
+              "declaration_sha256": "f37fe2c9f792c7562106763a2ff1fefe5974e29220bd6d1b6e092566e9121557",
+              "body_sha256": "f449ed554131b58eff60dc810e976e06f2fc3634d7bcce0d29c4b44e0236f560"
             }
           ]
         }
@@ -15415,8 +15502,8 @@
     {
       "function": "flb_upstream_node_destroy",
       "module": "fluent_bit/ingest_filter_task_sqldb.qv",
-      "contract_sha256": "28fe9424ac5aaceef9be67090a0f0bc4e1db8c9cb167f37339ee814863fcc121",
-      "pinned_at": "2026-12-03T16:50:34Z",
+      "contract_sha256": "556a37d379bee2860049bd6dc6ad43ea3c22223a42d1739bb4452f933fe3ce5f",
+      "pinned_at": "2026-12-10T10:34:54Z",
       "identities": [
         {
           "reviewed_at": [

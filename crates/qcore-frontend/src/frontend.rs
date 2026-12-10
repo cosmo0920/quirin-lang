@@ -115,6 +115,13 @@ pub struct SourceDeclaration {
     /// declaration still starts at its own first word — so every reader that
     /// reconstructs a declaration from its tokens reads it exactly as before.
     pub c_ffi: Option<Span>,
+    /// Platform scope metadata from `[[quant #platform NT|Linux|Darwin|FreeBSD]]`
+    /// written immediately before this declaration (or its `alias extern fn`).
+    /// Empty means platform-independent (all platforms).
+    pub platforms: Vec<SourcePlatform>,
+    /// When this declaration was elaborated from `alias extern fn NAME = TARGET;`,
+    /// holds `Some(TARGET)`.
+    pub alias_of: Option<String>,
 }
 
 /// A source-level function contract retained as structured syntax.  Semantic
@@ -514,6 +521,9 @@ pub struct SourceProgram {
     /// Card `SUPPLIED-OWNED-RETURN-CODE-HANDOFF`: every `alias #NAME =
     /// @C_NAME;` of a contract module, in source order.
     aliases: Vec<Located<SourceAlias>>,
+    /// Platform-aware extern function symbol aliases (`[[quant #platform ...]]
+    /// alias extern fn NAME = TARGET;`) of a contract module, in source order.
+    extern_fn_aliases: Vec<Located<SourceExternFnAlias>>,
     source: String,
     lexical_tokens: Vec<Token>,
     /// `crate::lexer::tokens_in_source_order` of `lexical_tokens`, read once.
@@ -557,6 +567,13 @@ impl SourceProgram {
     /// alone, so an alias never reaches another module.
     pub fn aliases(&self) -> &[Located<SourceAlias>] {
         &self.aliases
+    }
+
+    /// Platform-aware `alias extern fn NAME = TARGET;` declarations of a
+    /// contract module, in source order. Each alias is also elaborated into
+    /// `self.declarations` with `alias_of = Some(TARGET)` and `platforms`.
+    pub fn extern_fn_aliases(&self) -> &[Located<SourceExternFnAlias>] {
+        &self.extern_fn_aliases
     }
 
     /// Whether `span` lies inside one of this file's `extern library NAME;`
@@ -707,6 +724,52 @@ impl fmt::Display for SourceProgram {
 pub struct SourceAlias {
     pub name: String,
     pub target: String,
+}
+
+/// Target platform tag for `[[quant #platform NT|Linux|Darwin|FreeBSD]]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SourcePlatform {
+    Linux,
+    Darwin,
+    Nt,
+    FreeBsd,
+}
+
+impl SourcePlatform {
+    /// Parse a closed platform tag name (`Linux`, `Darwin`, `NT`, `FreeBSD`).
+    #[must_use]
+    pub fn parse_name(name: &str) -> Option<Self> {
+        match name {
+            "Linux" => Some(Self::Linux),
+            "Darwin" => Some(Self::Darwin),
+            "NT" => Some(Self::Nt),
+            "FreeBSD" => Some(Self::FreeBsd),
+            _ => None,
+        }
+    }
+
+    /// Canonical surface spelling of the platform tag.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Linux => "Linux",
+            Self::Darwin => "Darwin",
+            Self::Nt => "NT",
+            Self::FreeBsd => "FreeBSD",
+        }
+    }
+}
+
+/// One `[[quant #platform ...]] alias extern fn NAME = TARGET;` declaration
+/// of a contract module, absorbing platform-specific symbol spellings
+/// (e.g. glibc `__xpg_basename` for POSIX `basename`, MSVC `_strdup` for
+/// `strdup`) while preserving the target's full contract and declared-ABI gate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceExternFnAlias {
+    pub name: String,
+    pub target: String,
+    pub platforms: Vec<SourcePlatform>,
+    pub platform_span: Option<Span>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -896,6 +959,7 @@ impl<'a> SourceParser<'a> {
         let mut runtime_imports = Vec::new();
         let mut library_bindings = Vec::new();
         let mut aliases: Vec<Located<SourceAlias>> = Vec::new();
+        let mut extern_fn_aliases: Vec<Located<SourceExternFnAlias>> = Vec::new();
         let (mode, mode_span, mut cursor) = self.module_header()?;
         while cursor < self.tokens.len() {
             let directive = self.symbol(cursor, Symbol::Hash) && self.word(cursor + 1, "import");
@@ -1038,6 +1102,134 @@ impl<'a> SourceParser<'a> {
                      resolves it, against a published contract load path",
                 ));
             }
+            // Optional `[[quant #platform NT|Linux|Darwin|FreeBSD]]` attribute
+            // immediately preceding an `alias extern fn` or `extern fn`
+            // declaration of a contract module.
+            let (platforms, platform_span) = if self.symbol(cursor, Symbol::LeftBracket)
+                && self.symbol(cursor + 1, Symbol::LeftBracket)
+                && self.word(cursor + 2, "quant")
+                && self.symbol(cursor + 3, Symbol::Hash)
+                && self.word(cursor + 4, "platform")
+            {
+                let attr_start = cursor;
+                if mode != SourceModuleMode::Contract && mode_span.is_some() {
+                    return Err(self.error(
+                        cursor,
+                        "`[[quant #platform ...]]` belongs to a contract module",
+                    ));
+                }
+                cursor += 5;
+                let mut parsed_platforms = Vec::new();
+                loop {
+                    let word = self.identifier(cursor)?;
+                    let Some(platform) = SourcePlatform::parse_name(word) else {
+                        return Err(self.error(
+                            cursor,
+                            format!(
+                                "unknown platform `{word}` in `[[quant #platform ...]]`: \
+                                 expected one of Linux, Darwin, NT, FreeBSD"
+                            ),
+                        ));
+                    };
+                    if parsed_platforms.contains(&platform) {
+                        return Err(self.error(
+                            cursor,
+                            format!("duplicate platform `{word}` in `[[quant #platform ...]]`"),
+                        ));
+                    }
+                    parsed_platforms.push(platform);
+                    cursor += 1;
+                    if self.symbol(cursor, Symbol::Pipe) {
+                        cursor += 1;
+                        continue;
+                    }
+                    break;
+                }
+                if !self.symbol(cursor, Symbol::RightBracket)
+                    || !self.symbol(cursor + 1, Symbol::RightBracket)
+                {
+                    return Err(
+                        self.error(cursor, "expected `]]` to close `[[quant #platform ...]]`")
+                    );
+                }
+                cursor += 2;
+                let span = self.range_span(attr_start, cursor);
+                if !self.words(cursor, &["alias", "extern", "fn"])
+                    && !self.words(cursor, &["extern", "fn"])
+                    && !(self.symbol(cursor, Symbol::QuantOpen)
+                        && self.word(cursor + 1, "quant")
+                        && self.symbol(cursor + 2, Symbol::Hash)
+                        && self.word(cursor + 3, "c_ffi")
+                        && self.symbol(cursor + 4, Symbol::QuantClose))
+                {
+                    return Err(self.error(
+                        cursor,
+                        "`[[quant #platform ...]]` marks an `extern fn` or `alias extern fn` declaration",
+                    ));
+                }
+                (parsed_platforms, Some(span))
+            } else {
+                (Vec::new(), None)
+            };
+            // `alias extern fn ALIAS_NAME = TARGET_NAME;`
+            if self.words(cursor, &["alias", "extern", "fn"]) {
+                let start = platform_span.map_or(cursor, |span| {
+                    // Use the alias token position for error spans while
+                    // recording the full span starting at the attribute.
+                    let _ = span;
+                    cursor
+                });
+                if mode != SourceModuleMode::Contract && mode_span.is_some() {
+                    return Err(self.error(
+                        cursor,
+                        "an `alias extern fn` declaration belongs to a contract module",
+                    ));
+                }
+                let name = self.identifier(cursor + 3)?.to_owned();
+                if !self.symbol(cursor + 4, Symbol::Equal) {
+                    return Err(self.error(
+                        cursor + 4,
+                        "expected `=` in `alias extern fn NAME = TARGET;`",
+                    ));
+                }
+                let target = self.identifier(cursor + 5)?.to_owned();
+                if name == target {
+                    return Err(self.error(
+                        cursor + 3,
+                        format!("`alias extern fn {name} = {target};` cannot alias itself"),
+                    ));
+                }
+                if !self.symbol(cursor + 6, Symbol::Semicolon) {
+                    return Err(
+                        self.error(cursor + 6, "expected semicolon after `alias extern fn`")
+                    );
+                }
+                cursor += 7;
+                if extern_fn_aliases
+                    .iter()
+                    .any(|alias| alias.value.name == name)
+                {
+                    return Err(self.error(
+                        start + 3,
+                        format!("extern fn alias `{name}` is declared more than once"),
+                    ));
+                }
+                let full_span = Span {
+                    start: platform_span
+                        .map_or_else(|| self.range_span(start, cursor).start, |s| s.start),
+                    end: self.range_span(start, cursor).end,
+                };
+                extern_fn_aliases.push(Located {
+                    span: full_span,
+                    value: SourceExternFnAlias {
+                        name,
+                        target,
+                        platforms,
+                        platform_span,
+                    },
+                });
+                continue;
+            }
             // Card `W48-QR-C-STRUCT-IMPORT` (user decision 4): the FFI marker
             // `[| quant #c_ffi |]` on the declaration that follows it. Five
             // tokens the lexer already produced (`[|` and `|]` are the
@@ -1066,8 +1258,51 @@ impl<'a> SourceParser<'a> {
             };
             let (mut declaration, next) = self.declaration(cursor)?;
             declaration.value.c_ffi = c_ffi;
+            declaration.value.platforms = platforms;
             declarations.push(declaration);
             cursor = next;
+        }
+        // Elaborate `alias extern fn NAME = TARGET;` into `declarations` so
+        // every contract loader, ABI gate, revision hasher, and inventory probe
+        // sees the aliased symbol with the exact same contract & ABI signature
+        // as its target, fail-closed on missing target or name collision.
+        for alias in &extern_fn_aliases {
+            if declarations
+                .iter()
+                .any(|decl| decl.value.name == alias.value.name)
+            {
+                return Err(SourceParseError {
+                    span: alias.span,
+                    message: format!(
+                        "extern fn alias `{}` collides with an existing declaration",
+                        alias.value.name
+                    ),
+                });
+            }
+            let Some(target) = declarations.iter().find(|decl| {
+                decl.value.kind == DeclarationKind::ExternFunction
+                    && decl.value.name == alias.value.target
+                    && decl.value.alias_of.is_none()
+            }) else {
+                return Err(SourceParseError {
+                    span: alias.span,
+                    message: format!(
+                        "extern fn alias `{}` targets unknown extern fn `{}`",
+                        alias.value.name, alias.value.target
+                    ),
+                });
+            };
+            let mut elaborated = target.value.clone();
+            elaborated.name = alias.value.name.clone();
+            elaborated.platforms = alias.value.platforms.clone();
+            elaborated.alias_of = Some(alias.value.target.clone());
+            if elaborated.tokens.get(2) == Some(&TokenKind::Word(alias.value.target.clone())) {
+                elaborated.tokens[2] = TokenKind::Word(alias.value.name.clone());
+            }
+            declarations.push(Located {
+                span: alias.span,
+                value: elaborated,
+            });
         }
         for index in 0..self.tokens.len().saturating_sub(1) {
             if self.symbol(index, Symbol::Hash) && self.word(index + 1, "import") {
@@ -1111,6 +1346,7 @@ impl<'a> SourceParser<'a> {
                 imports,
                 library_bindings,
                 aliases,
+                extern_fn_aliases,
                 task_expressions,
                 result_matches,
                 mode,
@@ -1265,6 +1501,8 @@ impl<'a> SourceParser<'a> {
                         .map(|token| token.kind.clone())
                         .collect(),
                     c_ffi: None,
+                    platforms: Vec::new(),
+                    alias_of: None,
                 },
             },
             end,

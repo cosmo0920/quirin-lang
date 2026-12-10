@@ -20,6 +20,12 @@
       "pinned_at": "2026-10-26T17:29:54Z"
     },
     {
+      "function": "__xpg_basename",
+      "module": "libc/stream_path_helpers.qv",
+      "contract_sha256": "4f54819b030fb88ffe9a6c2cd72bf8a5a1b28b158dfede9c3506798090bbd6ef",
+      "pinned_at": "2026-12-10T10:43:22Z"
+    },
+    {
       "function": "abort",
       "module": "libc/stdlib.qv",
       "contract_sha256": "16ed9eb63e63bbb6b546a8cdd62c347f4ec2312c9c4e5688819ca403716fd65f",
@@ -66,6 +72,12 @@
       "module": "libc/stdlib.qv",
       "contract_sha256": "cd9017ff3986d1ae689b974d0e15d6bc3311cd321ac057dccd09b16da846fd5f",
       "pinned_at": "2026-11-30T04:15:59Z"
+    },
+    {
+      "function": "basename",
+      "module": "libc/stream_path_helpers.qv",
+      "contract_sha256": "171499346006bfff8fab8c1f08b29e4d75e3a1007d77e9b67da29b9aced77e36",
+      "pinned_at": "2026-12-10T10:43:22Z"
     },
     {
       "function": "bind",
@@ -251,13 +263,13 @@
       "function": "fputc",
       "module": "libc/stream_path_helpers.qv",
       "contract_sha256": "5df34c29217853cd557226707414e9feef4d2059dabf8722af94b1f0960f84c1",
-      "pinned_at": "2026-12-06T16:35:46Z"
+      "pinned_at": "2026-12-10T10:43:22Z"
     },
     {
       "function": "fputs",
       "module": "libc/stream_path_helpers.qv",
       "contract_sha256": "9f87ccc1a5a0b03c8e91beab4a5162302564e4f4919c1723d4cd48a50fd8e6ec",
-      "pinned_at": "2026-12-06T16:35:46Z"
+      "pinned_at": "2026-12-10T10:43:22Z"
     },
     {
       "function": "fread",
@@ -396,6 +408,12 @@
       "module": "libc/socket.qv",
       "contract_sha256": "8e2717c845662614e61600d4dde47ca08d8dde04a2b3969379f65f0b9b0d9747",
       "pinned_at": "2026-12-03T04:06:04Z"
+    },
+    {
+      "function": "inet_pton",
+      "module": "libc/socket.qv",
+      "contract_sha256": "885f92288911cd35224e4b67bb67c3058ce75464a927da80f4801fe696330d34",
+      "pinned_at": "2026-12-10T10:34:54Z"
     },
     {
       "function": "isatty",
@@ -737,7 +755,7 @@
       "function": "realpath",
       "module": "libc/stream_path_helpers.qv",
       "contract_sha256": "7c22f95cb12f0456372685dba42bc48e66eb28d5d7cc461c6fa7d933c2686706",
-      "pinned_at": "2026-12-06T16:35:46Z"
+      "pinned_at": "2026-12-10T10:43:22Z"
     },
     {
       "function": "recv",
@@ -1139,7 +1157,7 @@
       "function": "unlinkat",
       "module": "libc/stream_path_helpers.qv",
       "contract_sha256": "52db8e291f7423758b79cc0e4af0987b56ce270c532d402d2a64dd65683abe49",
-      "pinned_at": "2026-12-06T16:35:46Z"
+      "pinned_at": "2026-12-10T10:43:22Z"
     },
     {
       "function": "usleep",

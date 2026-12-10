@@ -2321,8 +2321,8 @@
       "sha256": "bd8da53f1995528e28de99f40b4d557c1de9f3908f325e8a1b41e227f790e63b"
     },
     "fluent_bit/ingest_filter_task_sqldb.qv": {
-      "clause_count": 33,
-      "declaration_count": 8,
+      "clause_count": 54,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 3,
@@ -2411,19 +2411,10 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 3,
+          "clauses": 14,
           "name": "flb_upstream_node_destroy",
-          "resource_mode": {
-            "parameters": [
-              {
-                "released": {
-                  "nullable": false
-                }
-              }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
+          "resource_mode": null,
+          "resource_table": "retaining"
         },
         {
           "clauses": 3,
@@ -2435,13 +2426,57 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "flb_api_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_api_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_cf_create_from_file",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ab53d93eb590b8b9bcc3b51e9e6d5f16c6655c464b651437e186e81cec3afcc9"
+      "sha256": "12c529694c45a2db898b550d2d48e4ff02b10e3dcf65bdcf545a749375ec4836"
     },
     "fluent_bit/input_chunk_destroy.qv": {
       "clause_count": 5,

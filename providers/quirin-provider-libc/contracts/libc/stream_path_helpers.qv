@@ -135,3 +135,20 @@ contract {
     ensures normal resource_borrowed(resolved);
     ensures normal resource_return_owned(nullable);
 };
+
+// POSIX `basename(char *path)` (`<libgen.h>`): may modify `path` in place and
+// returns either a pointer into `path` or static storage (`"."` / `"/"`).
+// Modeled conservatively as `resource_return_interior(path, nonnull)` (never
+// grants ownership; requires `path` to outlive the returned pointer).
+// On GNU Linux (`glibc`), `<libgen.h>` redirects `basename` to `__xpg_basename`.
+[[quant #platform Linux|Darwin|FreeBSD]]
+extern fn basename(path: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_interior(path, nonnull);
+};
+
+[[quant #platform Linux]]
+alias extern fn __xpg_basename = basename;

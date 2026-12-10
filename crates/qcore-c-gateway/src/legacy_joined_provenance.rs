@@ -156,11 +156,23 @@ impl Facts {
                     names.retain(|name| preserved.contains(name));
                 }
                 self.present.extend(produced_sites);
-                if contract
-                    .parameters
-                    .iter()
-                    .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
-                    && matches!(contract.result, ResourceReturnMode::Owned { .. })
+                let tie_result = match contract.result {
+                    ResourceReturnMode::Owned { .. } => contract
+                        .parameters
+                        .iter()
+                        .all(|mode| matches!(mode, ResourceParameterMode::Borrowed)),
+                    ResourceReturnMode::Reallocated { parameter, .. } => {
+                        contract.parameters.iter().enumerate().all(|(i, mode)| {
+                            if i == parameter {
+                                matches!(mode, ResourceParameterMode::Owned { .. })
+                            } else {
+                                matches!(mode, ResourceParameterMode::Borrowed)
+                            }
+                        })
+                    }
+                    _ => false,
+                };
+                if tie_result
                     && let (Some(destination), [site]) = (destination, produced_sites.as_slice())
                 {
                     self.bindings

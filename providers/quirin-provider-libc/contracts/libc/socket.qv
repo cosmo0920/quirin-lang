@@ -474,3 +474,13 @@ contract {
     ensures normal resource_return_owned(sentinel);
     ensures normal resource_return_kind(descriptor);
 };
+
+extern fn inet_pton(af: i32, src: ptr<const, u8>, dst: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(af);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_return_none();
+};

@@ -101,6 +101,17 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_released(node, nonnull);
     ensures normal resource_return_none();
+    quant live #node: flb_upstream_node.name |-> #released;
+    quant live #node: flb_upstream_node.host |-> #released;
+    quant live #node: flb_upstream_node.port |-> #released;
+    quant live #node: flb_upstream_node.ht |-> #released;
+    quant live #node: flb_upstream_node.u |-> #released;
+    quant live #node: flb_upstream_node.tls_ca_path |-> #released;
+    quant live #node: flb_upstream_node.tls_ca_file |-> #released;
+    quant live #node: flb_upstream_node.tls_crt_file |-> #released;
+    quant live #node: flb_upstream_node.tls_key_file |-> #released;
+    quant live #node: flb_upstream_node.tls_key_passwd |-> #released;
+    quant live #node: flb_upstream_node.tls |-> #released;
 };
 
 extern fn flb_output_set_http_debug_callbacks(ins: ptr<mut, u8>) -> i32
@@ -108,4 +119,31 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
+};
+
+// src/flb_api.c:29-59. `flb_api_create` allocates `struct flb_api` with
+// `flb_malloc` and populates function-pointer fields only; `flb_api_destroy`
+// calls `flb_free(api)`.
+extern fn flb_api_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_api_destroy(api: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(api, nullable);
+    ensures normal resource_return_none();
+};
+
+// src/config_format/flb_config_format.c:998. When `cf == NULL`, allocates and
+// returns a fresh owned `struct flb_cf` (or NULL on failure).
+extern fn flb_cf_create_from_file(cf: ptr<mut, u8>, file: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(cf, 0);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_owned(nullable);
 };

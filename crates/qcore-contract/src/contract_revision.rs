@@ -319,9 +319,16 @@ pub fn module_declaration_digests(
         })
         .collect::<Result<BTreeMap<_, _>, _>>()?;
     let mut declarations = Vec::new();
+    let mut normalised_by_name: BTreeMap<String, String> = BTreeMap::new();
     for declaration in parsed.declarations {
         let text = &source[declaration.span.start..declaration.span.end];
         let (mut normalised, kinds) = normalise(text)?;
+        if let Some(target_name) = &declaration.value.alias_of
+            && let Some(target_normalised) = normalised_by_name.get(target_name)
+        {
+            normalised.push(' ');
+            normalised.push_str(target_normalised);
+        }
         for (name, alias) in &aliases {
             let spelled = kinds.windows(2).any(|pair| {
                 pair[0] == TokenKind::Symbol(qcore_frontend::lexer::Symbol::Hash)
@@ -332,6 +339,7 @@ pub fn module_declaration_digests(
                 normalised.push_str(alias);
             }
         }
+        normalised_by_name.insert(declaration.value.name.clone(), normalised.clone());
         let start = declaration
             .value
             .c_ffi

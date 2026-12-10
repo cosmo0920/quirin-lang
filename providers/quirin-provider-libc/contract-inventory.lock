@@ -692,8 +692,8 @@
       "sha256": "4a43e3071b5dac23b89965cca00794f529b5640237ee05f14ca5651786ca9d19"
     },
     "libc/socket.qv": {
-      "clause_count": 139,
-      "declaration_count": 22,
+      "clause_count": 145,
+      "declaration_count": 23,
       "declarations": [
         {
           "clauses": 8,
@@ -999,13 +999,26 @@
             "result_kind": "descriptor"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "inet_pton",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "b64bb26334869641cdcf8f9970974ea07eb1b79022dbe6681e922d0f6850d510"
+      "sha256": "b61cf59b7372793c69c7616fd6354ef1683b6a312669decc1eaa11086a365aef"
     },
     "libc/stdio.qv": {
       "clause_count": 81,
@@ -1473,8 +1486,8 @@
       "sha256": "5855bab95868432e091a47d9090891d05a84be2009860d452867d054600c809c"
     },
     "libc/stream_path_helpers.qv": {
-      "clause_count": 22,
-      "declaration_count": 4,
+      "clause_count": 30,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 5,
@@ -1528,13 +1541,49 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "basename",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": false,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "__xpg_basename",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": false,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f794881362c719a029ef947ac10a4fbffc85885f7cc7584c9bc74be9ab4dabc7"
+      "sha256": "92558bd3cb7030f5f0a3f31f84c34eda5c0ce274877cdca07febe708bf9cf580"
     },
     "libc/string.qv": {
       "clause_count": 107,

@@ -475,6 +475,8 @@ pub(super) fn find_closures(
                             .map(|token| token.kind.clone())
                             .collect(),
                         c_ffi: None,
+                        platforms: Vec::new(),
+                        alias_of: None,
                     },
                 });
                 taken.push(extent);
