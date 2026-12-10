@@ -656,7 +656,6 @@ pub(crate) fn read(
         contracts,
         &automatic,
         formal_root,
-        never_bound,
     );
     CustodyFreeCopies {
         literals,
@@ -823,7 +822,6 @@ fn read_const_scalar_cursors(
     contracts: &qcore_schemas::contract::ResourceContracts,
     automatic: &dyn Fn(&str) -> bool,
     formal_root: &dyn Fn(&str) -> bool,
-    _never_bound: &dyn Fn(&str) -> bool,
 ) -> BTreeSet<(String, String)> {
     let const_cursor_local = |node: &Value| -> Option<String> {
         let name = match kind(node) {
