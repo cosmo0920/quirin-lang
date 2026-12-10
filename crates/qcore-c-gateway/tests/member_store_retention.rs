@@ -182,7 +182,8 @@ fn a_body_whose_stores_are_all_rule_10v_publishes_no_summary() {
     if !clang_available() {
         return;
     }
-    // Rule 10v's gate is unchanged for a body with no rule-70 store.
+    // Rule 10v's gate is unchanged for a body with no rule-70 store when the
+    // caller passes a formal pointer (not `&local` of an automatic aggregate).
     let source = "void init(struct S *s) { s->p = 0; s->a = 0; }\n\
                   void subject(struct S *s) { init(s); }";
     let run = run_function(source, "subject");
@@ -191,4 +192,117 @@ fn a_body_whose_stores_are_all_rule_10v_publishes_no_summary() {
         run.refused("call to uncontracted function `init`"),
         "{run:?}"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Card R134-4 (rule 116): neutral struct initialiser summaries
+// ---------------------------------------------------------------------------
+
+// Reduced from `src/flb_json.c:110-139` (`flb_json_yyjson_init_alc`):
+// `__SIZE_TYPE__` keeps the fixture LLP64-clean on Windows.
+const ALC_INIT: &str = "\
+typedef __SIZE_TYPE__ q_size_t;\n\
+struct Alc {\n\
+    void *(*malloc_fn)(void *ctx, q_size_t size);\n\
+    void *(*realloc_fn)(void *ctx, void *ptr, q_size_t old_size, q_size_t size);\n\
+    void (*free_fn)(void *ctx, void *ptr);\n\
+    void *ctx;\n\
+    const char *tag;\n\
+};\n\
+static void *alc_malloc(void *ctx, q_size_t size) { (void)ctx; (void)size; return q_alloc(); }\n\
+static void *alc_realloc(void *ctx, void *ptr, q_size_t old_size, q_size_t size) { (void)ctx; (void)old_size; (void)size; return ptr; }\n\
+static void alc_free(void *ctx, void *ptr) { (void)ctx; q_free(ptr); }\n\
+static void init_alc(struct Alc *allocator) {\n\
+    allocator->malloc_fn = alc_malloc;\n\
+    allocator->realloc_fn = alc_realloc;\n\
+    allocator->free_fn = alc_free;\n\
+    allocator->ctx = 0;\n\
+    allocator->tag = \"flb\";\n\
+}\n";
+
+#[test]
+fn rule_116_neutral_struct_init_admits_untracked_local_aggregate_callers() {
+    if !clang_available() {
+        return;
+    }
+    for caller in [
+        // Reduced from `flb_json_tree_read` / `render_*_document_yyjson`:
+        // `&allocator` of a local stack struct, then borrowed by another call.
+        "void subject(void) { struct Alc allocator; init_alc(&allocator); q_observe(&allocator); }",
+        // Caller also owns an unrelated heap resource and frees it cleanly.
+        "void subject(void) { struct Alc allocator; void *p = q_alloc(); init_alc(&allocator); q_free(p); }",
+    ] {
+        let source = format!("{ALC_INIT}{caller}");
+        let run = run_function(&source, "subject");
+        assert!(run.safe(), "{caller}: {run:?}");
+    }
+    // Nested member neutral store + scalar store + frame-local record store.
+    let nested = "\
+void init_nested(struct S *s) { struct I tmp; tmp.p = 0; s->p = 0; s->in.p = 0; s->cb = f; s->a = 1; }\n\
+void subject(void) { struct S local; init_nested(&local); q_observe(&local); }";
+    let run = run_function(nested, "subject");
+    assert!(run.safe(), "{run:?}");
+}
+
+#[test]
+fn rule_116_neutral_struct_init_refuses_tracked_owners_formals_globals_and_custody_locals() {
+    if !clang_available() {
+        return;
+    }
+    // Caller passes a tracked owner (`q_alloc()`): must stay refused.
+    let tracked = format!(
+        "{ALC_INIT}void subject(void) {{ struct Alc *a = q_alloc(); if (a == 0) return; init_alc(a); q_free(a); }}"
+    );
+    let run = run_function(&tracked, "subject");
+    assert!(!run.safe(), "{run:?}");
+    assert!(
+        run.refused("call to uncontracted function `init_alc`"),
+        "{run:?}"
+    );
+
+    // Caller passes a formal pointer: must stay refused.
+    let formal = format!("{ALC_INIT}void subject(struct Alc *a) {{ init_alc(a); }}");
+    let run = run_function(&formal, "subject");
+    assert!(!run.safe(), "{run:?}");
+    assert!(
+        run.refused("call to uncontracted function `init_alc`"),
+        "{run:?}"
+    );
+
+    // Caller passes `&global` (file-scope object): must stay refused.
+    let global = format!("{ALC_INIT}struct Alc g_alc;\nvoid subject(void) {{ init_alc(&g_alc); }}");
+    let run = run_function(&global, "subject");
+    assert!(!run.safe(), "{run:?}");
+    assert!(
+        run.refused("call to uncontracted function `init_alc`"),
+        "{run:?}"
+    );
+
+    // Caller passes `&static_local` (static storage duration): must stay refused.
+    let static_local =
+        format!("{ALC_INIT}void subject(void) {{ static struct Alc a; init_alc(&a); }}");
+    let run = run_function(&static_local, "subject");
+    assert!(!run.safe(), "{run:?}");
+    assert!(
+        run.refused("call to uncontracted function `init_alc`"),
+        "{run:?}"
+    );
+
+    // Caller passes `&local` whose member already holds tracked custody: must stay refused.
+    let member_custody = "\
+void init_s(struct S *s) { s->p = 0; }\n\
+void subject(void) { struct S local; local.p = q_alloc(); init_s(&local); q_free(local.p); }";
+    let run = run_function(member_custody, "subject");
+    assert!(!run.safe(), "{run:?}");
+
+    // Callee writes a non-constant neutral (`self-address` / `interior-address`):
+    // rule 116 withholds the summary, so even `&local` stays refused.
+    for non_const_callee in [
+        "void init_self(struct S *s) { s->self = s; }\nvoid subject(void) { struct S local; init_self(&local); }",
+        "void init_rebound(struct S *s, struct S *t) { s = t; s->p = 0; }\nvoid subject(void) { struct S a; struct S b; init_rebound(&a, &b); }",
+        "void init_release(struct S *s, void *x) { s->p = 0; q_free(x); }\nvoid subject(void) { struct S local; void *p = q_alloc(); init_release(&local, p); }",
+    ] {
+        let run = run_function(non_const_callee, "subject");
+        assert!(!run.safe(), "{non_const_callee}: {run:?}");
+    }
 }

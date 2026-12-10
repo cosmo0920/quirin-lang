@@ -953,6 +953,21 @@
     "providers/**"
    ],
    "why": "shipped_manifests_carry_no_checker_binding lists every profile directory, reads its profile.json and loads the resource_contract_manifest it names with the load path that manifest names, which reads every crate module on it"
+  },
+  {
+   "source": "crates/qcore-audit/tests/libcurl_user_crate_versions.rs",
+   "literal": "providers",
+   "reads": [
+    "providers/user-crates-load-path.json",
+    "providers/quirin-provider-libcurl/quirin-provider-settings.json"
+   ],
+   "why": "a base path: the_libcurl_crate_rides_the_user_load_path_only reads the user load path manifest and the libcurl settings file it includes, both named exactly"
+  },
+  {
+   "source": "crates/qcore-contract/tests/composable_provider_settings.rs",
+   "literal": "third_party",
+   "reads": [],
+   "why": "a path component inside the test's scratch directory under std::env::temp_dir() (refuses_third_party_user_provider_in_composable_settings writes a provider there); the repository's third_party/ is never opened"
   }
  ],
  "expansions": [

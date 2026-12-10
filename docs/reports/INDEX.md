@@ -1257,6 +1257,18 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [r133-integration](r133-integration/README.md) | R133-INTEGRATION: integration decisions for batch r133 |
 
+| [r134-1-flb-json-mut-strncpy](r134-1-flb-json-mut-strncpy/README.md) | R134-1: `flb_json_mut_strncpy` contract |
+
+| [r134-2-return-ternary](r134-2-return-ternary/README.md) | R134-2: `return c ? a : b;` CFG desugaring (gateway rule 114) |
+
+| [r134-3-return-derived-realloc](r134-3-return-derived-realloc/README.md) | R134-3: Wrapper returns of `Derived` and `Reallocated` results (rule 115) |
+
+| [r134-4-neutral-init-summary](r134-4-neutral-init-summary/README.md) | R134-4: Summaries for neutral struct initialisers (gateway rule 116) |
+
+| [r134-5-inout-realloc-slot](r134-5-inout-realloc-slot/README.md) | R134-5: In-out reallocated buffer slot (gateway rule 117) |
+
+| [r134-integration](r134-integration/README.md) | R134-INTEGRATION: integration decisions for batch r134 |
+
 | [r34-k-repair](archive/wave-48/r34-k-repair/README.md) | R34-K-REPAIR: the combined K tip's six pin failures and three unpredicted moves |
 
 | [rdhttp-header-summary-gap](archive/language-and-tooling/rdhttp-header-summary-gap/README.md) | RDHTTP-HEADER-SUMMARY-GAP: the unit index of a unit nesting beyond the default JSON limit |

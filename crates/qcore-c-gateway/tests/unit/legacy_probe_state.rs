@@ -180,6 +180,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         #[cfg(feature = "indirect-census")]
         census_bindings: Default::default(),
         admit_derived_returns: false,
+        admit_reallocated_returns: false,
         argument_probe: Default::default(),
         member_releases: Default::default(),
         member_effect_reading: Default::default(),

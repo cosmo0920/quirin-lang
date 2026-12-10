@@ -1032,6 +1032,13 @@ pub(crate) struct EntryCustody {
     /// names by position, as [`Self::build`] received them; empty for an
     /// entry built any other way, which no `ElementsReleased` clause matches.
     pub(crate) parameter_names: Vec<Option<String>>,
+    /// Card **R134-5** (gateway rule 117): `(synthetic_local, formal_name)`
+    /// pairs for in-out reallocated buffer slots whose single live non-null
+    /// identity at exit is discharged back to the caller.
+    pub(crate) inout_realloc_slots: Vec<(String, String)>,
+    /// Card **R134-5** (gateway rule 117): entry acquisition line for each
+    /// synthetic in-out reallocated slot's initial identity `s0`.
+    pub(crate) inout_slot_entry_lines: BTreeMap<usize, usize>,
 }
 
 impl EntryCustody {
@@ -1065,6 +1072,8 @@ impl EntryCustody {
             site_kinds: BTreeMap::new(),
             selection: None,
             parameter_names: parameters.to_vec(),
+            inout_realloc_slots: Vec::new(),
+            inout_slot_entry_lines: BTreeMap::new(),
         };
         if let ResourceReturnMode::Derived { parameter, .. } = contract.result {
             // The base must be a borrowed, named formal: the summary claims the
@@ -1191,6 +1200,13 @@ impl EntryCustody {
         for place in self.out_slots.iter().flatten() {
             if let Some(pointer) = state.pointers.get(place) {
                 sites.extend(pointer.targets.iter().copied());
+            }
+        }
+        // Card R134-5 (rule 117): an in-out reallocated slot discharges only
+        // its single live non-null identity at exit.
+        for (slot_var, _) in &self.inout_realloc_slots {
+            if let Some(site) = super::inout_realloc_slot::exempt_site(state, slot_var) {
+                sites.insert(site);
             }
         }
         sites
@@ -2261,6 +2277,12 @@ fn analyze_cfg_with_entry_collected(
                 .into_iter()
                 .map(|site| (site, node.line))
         })
+        .chain(
+            entry_custody
+                .inout_slot_entry_lines
+                .iter()
+                .map(|(&site, &line)| (site, line)),
+        )
         .collect::<BTreeMap<_, _>>();
 
     while let Some(node_id) = work.pop_front() {
@@ -2332,6 +2354,16 @@ fn analyze_cfg_with_entry_collected(
                 &mut diagnostics,
             );
             report_interior_exit(&cfg.function, node.line, &output, &mut diagnostics);
+            // Card R134-5 (rule 117): undecided in-out reallocated slot exits.
+            if !entry_custody.inout_realloc_slots.is_empty() {
+                super::inout_realloc_slot::report_exit(
+                    &cfg.function,
+                    node.line,
+                    &entry_custody.inout_realloc_slots,
+                    &output,
+                    &mut diagnostics,
+                );
+            }
         }
         for (edge, &successor) in node.successors.iter().enumerate() {
             let mut edge_output = output.clone();

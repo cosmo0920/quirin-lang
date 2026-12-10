@@ -178,7 +178,7 @@ pub(crate) fn holder_path(destination: &TypedPlace) -> Option<Vec<String>> {
 
 /// Premise 3: the declaration `id` is never written or address-taken in
 /// `function`.
-fn unrebound(function: &Value, id: &str) -> bool {
+pub(crate) fn unrebound(function: &Value, id: &str) -> bool {
     let mut unrebound = true;
     visit(function, &mut |node| {
         let target = match kind(node) {
@@ -411,7 +411,9 @@ pub(crate) fn framed(
         let Some(declared) = contracts.retaining_contract(texts[at]) else {
             continue;
         };
-        if declared.overwritten_paths.is_empty() {
+        if declared.overwritten_paths.is_empty()
+            || crate::neutral_init_summary::is_neutral_init_summary(declared)
+        {
             continue;
         }
         let Some(spans) = crate::legacy_c::call_argument_spans(&texts, at) else {

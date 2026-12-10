@@ -430,7 +430,8 @@ fn contextual_cfg_unscoped(
             index += 1;
         }
     }
-    let mut cfg = build_function_cfg_with(&abstracted, function, environment, false, own).ok()?;
+    let mut cfg =
+        build_function_cfg_with(&abstracted, function, environment, false, false, own).ok()?;
     for node in &mut cfg.nodes {
         if let LegacyInstruction::BranchOnNull {
             source,

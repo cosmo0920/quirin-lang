@@ -29,6 +29,7 @@
 //! final analysis); the scripts keep the last record per key, which is the
 //! final analysis's.
 
+use std::cell::Cell;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::sync::Mutex;
@@ -37,6 +38,26 @@ use std::sync::Mutex;
 pub const CONDITION_CALL_CENSUS_PATH: &str = "QCORE_CONDITION_CALL_CENSUS";
 
 static SINK: Mutex<Option<Option<BufWriter<File>>>> = Mutex::new(None);
+
+thread_local! {
+    static SUPPRESSED: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Suppress condition-call census recording on the current thread for the
+/// duration of `f`. Used by re-parses (such as R134-3's reallocated-return
+/// validation CFG) that re-read a body the ordinary parse already recorded,
+/// without editing the pinned `legacy_condition_desugar.rs` artifact.
+pub(crate) fn suppress<T>(f: impl FnOnce() -> T) -> T {
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            SUPPRESSED.with(|depth| depth.set(depth.get().saturating_sub(1)));
+        }
+    }
+    SUPPRESSED.with(|depth| depth.set(depth.get() + 1));
+    let _guard = Guard;
+    f()
+}
 
 /// One callee of a recorded expression.
 #[derive(Clone, Debug, serde::Serialize)]
@@ -76,6 +97,9 @@ pub fn collecting() -> bool {
 
 /// Append one record.
 pub fn record(record: Record) {
+    if SUPPRESSED.with(|depth| depth.get() > 0) {
+        return;
+    }
     let Ok(mut guard) = SINK.lock() else {
         return;
     };
@@ -89,5 +113,26 @@ pub fn record(record: Record) {
     if let Ok(line) = serde_json::to_string(&record) {
         let _ = writeln!(writer, "{line}");
         let _ = writer.flush();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SUPPRESSED, suppress};
+
+    #[test]
+    fn suppress_nests_and_restores_on_unwind() {
+        assert_eq!(SUPPRESSED.with(|d| d.get()), 0);
+        suppress(|| {
+            assert_eq!(SUPPRESSED.with(|d| d.get()), 1);
+            let _ = std::panic::catch_unwind(|| {
+                suppress(|| {
+                    assert_eq!(SUPPRESSED.with(|d| d.get()), 2);
+                    panic!("unwind check");
+                });
+            });
+            assert_eq!(SUPPRESSED.with(|d| d.get()), 1);
+        });
+        assert_eq!(SUPPRESSED.with(|d| d.get()), 0);
     }
 }

@@ -375,13 +375,26 @@ pub(crate) fn derive_custody_summaries(
                 if contracts.contract(&name).is_none()
                     && contracts.relational_contract(&name).is_none()
                 {
-                    match crate::legacy_c::slot_move_summary::infer(
+                    let slot_summary = match crate::legacy_c::slot_move_summary::infer(
                         tokens,
                         &name,
                         &derivation.environment,
                         planned.is_recursive(),
                         infer_validated_summary,
                     ) {
+                        crate::legacy_c::slot_move_summary::SlotSummary::Ordinary => {
+                            // Card R134-5 (rule 117): direct/temp-guarded in-out
+                            // reallocated buffer slot summaries.
+                            crate::legacy_c::inout_realloc_slot::infer(
+                                tokens,
+                                &name,
+                                &derivation.environment,
+                                planned.is_recursive(),
+                            )
+                        }
+                        other => other,
+                    };
+                    match slot_summary {
                         crate::legacy_c::slot_move_summary::SlotSummary::Ordinary => {}
                         crate::legacy_c::slot_move_summary::SlotSummary::Nothing => {
                             slot_held.insert(name.clone());
@@ -537,6 +550,22 @@ pub(crate) fn derive_custody_summaries(
                     // the function map like a declared retention.
                     None if contracts.contract(&name).is_none()
                         && let Some(retaining) = crate::member_store_retention::infer(
+                            tokens,
+                            &name,
+                            &derivation.environment,
+                            infer_validated_summary,
+                        ) =>
+                    {
+                        derivation.environment.insert_retaining(name, retaining);
+                        installed = true;
+                    }
+                    // Card R134-4 (rule 116): a body whose every pointer store
+                    // writes a neutral constant (function designator, NULL or
+                    // string literal) into a member of an unrebound formal,
+                    // taking no custody, publishes a neutral-init summary
+                    // withheld from the ordinary function map.
+                    None if contracts.contract(&name).is_none()
+                        && let Some(retaining) = crate::neutral_init_summary::infer(
                             tokens,
                             &name,
                             &derivation.environment,
@@ -995,6 +1024,7 @@ fn infer_validated_summary(
             }
         } else {
             infer_derived_result(tokens, function, environment)
+                .or_else(|| reallocated::infer_reallocated_wrapper(tokens, function, environment))
         }
     })
 }
@@ -1987,8 +2017,12 @@ pub(crate) fn observations_match_class(
     // of an untracked object tells no caller its formal was borrowed.
     // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): except while rule 70
     // validates a body whose stores its retention summary states.
+    // Card R134-4 (rule 116): except while rule 116 validates a neutral struct
+    // initialiser whose every pointer store writes a neutral constant into a
+    // member of an unrebound formal.
     if (crate::pointer_store::has_pointer_store(&summary.cfg)
-        && !crate::member_store_retention::summary_admits(&summary.cfg, &entry.parameter_names))
+        && !crate::member_store_retention::summary_admits(&summary.cfg, &entry.parameter_names)
+        && !crate::neutral_init_summary::summary_admits(&summary.cfg, &entry.parameter_names))
         || crate::legacy_c::self_link_init::has_call(&summary.cfg)
         || crate::legacy_c::tracked_self_init::has_call(&summary.cfg)
     {
@@ -2274,6 +2308,9 @@ mod neutral;
 
 #[path = "legacy_derived_summary.rs"]
 mod derived;
+
+#[path = "legacy_reallocated_summary.rs"]
+mod reallocated;
 
 #[path = "legacy_summary_premises.rs"]
 mod premises;

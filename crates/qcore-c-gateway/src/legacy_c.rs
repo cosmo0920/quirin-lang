@@ -312,6 +312,11 @@ mod condition_acquisition_route;
 #[path = "legacy_value_connective.rs"]
 mod value_connective_route;
 
+// Card R134-2 (rule 114): direct fail-closed CFG desugaring of top-level
+// `return C ? E1 : E2;` into `if (C) { return E1; } else { return E2; }`.
+#[path = "legacy_return_ternary.rs"]
+mod return_ternary_route;
+
 // Card CG07-GENERIC-AND-STATEMENT-EXPRESSIONS (rule 11g): GNU statement
 // expressions in a discarded, initializer, assigned or returned position,
 // lowered from the stream in C's order, a fallback after every existing route
@@ -510,7 +515,7 @@ pub(crate) mod retained_by_route;
 // Card NAME-KEYED-HOLDER-SHADOWING (rule 86): rule 12t's formal-keyed
 // readings need the formal to be one declaration.
 #[path = "legacy_formal_declaration.rs"]
-mod formal_declaration;
+pub(crate) mod formal_declaration;
 // Card MK-EVENT-DESCRIPTOR-QUANT (rule 38): descriptor cells (the operands,
 // the cell table's transfer, the witnesses, the exit and release refusals).
 #[path = "legacy_descriptor_cells.rs"]
@@ -537,6 +542,9 @@ pub(crate) mod slot_move_route;
 // of a helper forwarding its slot formal.
 #[path = "legacy_slot_move_summary.rs"]
 pub(crate) mod slot_move_summary;
+// Card R134-5 (rule 117): in-out reallocated buffer slot.
+#[path = "legacy_inout_realloc_slot.rs"]
+pub(crate) mod inout_realloc_slot;
 // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS (rule 12x amended): a slot mover's
 // pointee result and borrowed variadic tail.
 #[path = "legacy_slot_move_forms.rs"]
@@ -3915,21 +3923,29 @@ fn analyze_defined_function_unscoped(
         Some(contract) => match function_parameters(tokens, function) {
             Some(parameters) => {
                 // Card W43-RESULT-ALIAS-RETURNED: a derived result is checked on
-                // the CFG that desugars a derived `return f(…)`; a body that does
-                // not validate falls back to the ordinary CFG's contract-free
+                // the CFG that desugars a derived `return f(…)`; card R134-3
+                // (rule 115): a reallocated result is checked on the CFG that
+                // desugars a bare-formal `return f(…)`. A body that does not
+                // validate falls back to the ordinary CFG's contract-free
                 // analysis, exactly as any other failed entry does.
-                let (entry_cfg, fallback) =
-                    if matches!(contract.result, ResourceReturnMode::Derived { .. })
-                        && !has_contextual
-                    {
-                        (
-                            build_derived_return_cfg(tokens, function, derivation.environment())
-                                .ok(),
-                            Some(cfg),
-                        )
-                    } else {
-                        (Some(cfg), None)
-                    };
+                let (entry_cfg, fallback) = if !has_contextual
+                    && matches!(contract.result, ResourceReturnMode::Derived { .. })
+                {
+                    (
+                        build_derived_return_cfg(tokens, function, derivation.environment()).ok(),
+                        Some(cfg),
+                    )
+                } else if !has_contextual
+                    && matches!(contract.result, ResourceReturnMode::Reallocated { .. })
+                {
+                    (
+                        build_reallocated_return_cfg(tokens, function, derivation.environment())
+                            .ok(),
+                        Some(cfg),
+                    )
+                } else {
+                    (Some(cfg), None)
+                };
                 (|| match entry_cfg {
                     Some(entry_cfg) => {
                         let Some(entry) = EntryCustody::build(&entry_cfg, &parameters, contract)
@@ -4024,6 +4040,20 @@ fn analyze_defined_function_unscoped(
                     contract,
                 )
             })
+            // Card R134-5 (rule 117): in-out reallocated buffer slot row analysis.
+            .or_else(|| {
+                inout_realloc_slot::plan(tokens, function, derivation.environment()).and_then(
+                    |plan| {
+                        inout_realloc_slot::analyze_row(
+                            tokens,
+                            function,
+                            derivation.environment(),
+                            &plan,
+                        )
+                        .map(|(summary, _)| summary)
+                    },
+                )
+            })
             .unwrap_or_else(|| analyze_cfg(cfg)),
     };
     if let Some((inferred, declared)) = derivation.conflict(function) {
@@ -4067,7 +4097,7 @@ pub(crate) fn build_function_cfg(
     function: &str,
     contracts: &ResourceContracts,
 ) -> Result<LegacyCfg, LegacyCError> {
-    build_function_cfg_with(tokens, function, contracts, false, None)
+    build_function_cfg_with(tokens, function, contracts, false, false, None)
 }
 
 /// Card **W43-RESULT-ALIAS-RETURNED**: does the body name a callee whose contract in force has a derived result,
@@ -4106,7 +4136,44 @@ pub(crate) fn build_derived_return_cfg(
     function: &str,
     contracts: &ResourceContracts,
 ) -> Result<LegacyCfg, LegacyCError> {
-    build_function_cfg_with(tokens, function, contracts, true, None)
+    build_function_cfg_with(tokens, function, contracts, true, false, None)
+}
+
+/// Card **R134-3** (rule 115): does the body name a callee whose contract in
+/// force has a nullable `Reallocated` result, and does it `return` anything?
+pub(crate) fn body_calls_reallocated_result(
+    tokens: &[Token],
+    function: &str,
+    environment: &ResourceContracts,
+) -> bool {
+    let Some((start, _)) = find_function_body(tokens, function) else {
+        return false;
+    };
+    let Some(end) = matching(tokens, start, "{", "}") else {
+        return false;
+    };
+    let body = &tokens[start + 1..end];
+    let reallocated_call = body.windows(2).any(|pair| {
+        pair[1].text == "("
+            && environment.contract(&pair[0].text).is_some_and(|contract| {
+                matches!(
+                    contract.result,
+                    ResourceReturnMode::Reallocated { nullable: true, .. }
+                )
+            })
+    });
+    reallocated_call && body.iter().any(|token| token.text == "return")
+}
+
+/// Card **R134-3** (rule 115): the CFG a reallocated-result return-call wrapper
+/// summary is inferred and validated on. Ordinary CFGs keep refusing
+/// `Reallocated` in return position.
+pub(crate) fn build_reallocated_return_cfg(
+    tokens: &[Token],
+    function: &str,
+    contracts: &ResourceContracts,
+) -> Result<LegacyCfg, LegacyCError> {
+    build_function_cfg_with(tokens, function, contracts, false, true, None)
 }
 
 /// Card **W47-SUMMARY-VALIDATION-PROTECTED-FORMALS**: the CFG the reported
@@ -4122,12 +4189,14 @@ pub(crate) fn build_function_cfg_under_own_contract(
     contracts: &ResourceContracts,
     own: &ResourceFunctionContract,
     admit_derived_returns: bool,
+    admit_reallocated_returns: bool,
 ) -> Result<LegacyCfg, LegacyCError> {
     build_function_cfg_with(
         tokens,
         function,
         contracts,
         admit_derived_returns,
+        admit_reallocated_returns,
         Some(own),
     )
 }
@@ -4137,6 +4206,7 @@ fn build_function_cfg_with(
     function: &str,
     contracts: &ResourceContracts,
     admit_derived_returns: bool,
+    admit_reallocated_returns: bool,
     own: Option<&ResourceFunctionContract>,
 ) -> Result<LegacyCfg, LegacyCError> {
     // K2-BUILTIN-BIT-COUNTS hook (rule 94): begin
@@ -4149,7 +4219,31 @@ fn build_function_cfg_with(
     // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13f): every lookup this build
     // makes is `function`'s consultation; the identity without a recording.
     let result = crate::contract_dependencies::within(function, || {
-        build_function_cfg_unscoped(tokens, function, contracts, admit_derived_returns, own)
+        // Card R134-3 (rule 115): a reallocated-return validation parse
+        // re-reads a body the ordinary parse already recorded; suppress the
+        // condition-call census here so `legacy_condition_desugar.rs` stays
+        // byte-identical to its pinned reading-site artifact digest.
+        #[cfg(feature = "indirect-census")]
+        if admit_reallocated_returns {
+            return crate::condition_call_census::suppress(|| {
+                build_function_cfg_unscoped(
+                    tokens,
+                    function,
+                    contracts,
+                    admit_derived_returns,
+                    admit_reallocated_returns,
+                    own,
+                )
+            });
+        }
+        build_function_cfg_unscoped(
+            tokens,
+            function,
+            contracts,
+            admit_derived_returns,
+            admit_reallocated_returns,
+            own,
+        )
     });
     // FB-CHUNK-LIFECYCLE hook (rule 90): begin
     let result = result.map(|cfg| static_constant_formal::select(tokens, function, cfg));
@@ -4159,6 +4253,7 @@ fn build_function_cfg_with(
         tokens,
         contracts,
         admit_derived_returns,
+        admit_reallocated_returns,
         own,
         &result,
     );
@@ -4170,6 +4265,7 @@ fn build_function_cfg_unscoped(
     function: &str,
     contracts: &ResourceContracts,
     admit_derived_returns: bool,
+    admit_reallocated_returns: bool,
     own: Option<&ResourceFunctionContract>,
 ) -> Result<LegacyCfg, LegacyCError> {
     // Card W47-SUMMARY-VALIDATION-PROTECTED-FORMALS: the contract in force for
@@ -4489,6 +4585,7 @@ fn build_function_cfg_unscoped(
         #[cfg(feature = "indirect-census")]
         census_bindings: census_body_bindings(tokens, body_start, contracts),
         admit_derived_returns,
+        admit_reallocated_returns,
         argument_probe: call_argument_access::ArgumentProbe::default(),
         member_releases,
         member_effect_reading,
@@ -5457,6 +5554,10 @@ struct Parser<'a> {
     /// (see [`return_call::NULL_RETURN_PLACE`]). `false` for every other CFG,
     /// which therefore keeps the W43-LIBC-RESULT-ALIAS refusal byte for byte.
     admit_derived_returns: bool,
+    /// Card **R134-3** (rule 115): build the CFG a reallocated-result
+    /// return-call wrapper summary is validated on. `false` for every other
+    /// CFG, keeping `escapes_only_fresh_custody`'s refusal unchanged.
+    admit_reallocated_returns: bool,
     /// Card **W44-INDIRECT-CALL-ARGUMENT-ACCESS**: the actuals the call
     /// argument rule admitted while it classifies one statement again. Empty
     /// otherwise, which makes every hook reading it the identity.
@@ -6160,6 +6261,11 @@ impl Parser<'_> {
                 if let Some(tested) = self.pointer_test_return(&expression, line) {
                     return Ok(tested);
                 }
+                // Card R134-2 (rule 114): top-level `return C ? E1 : E2;`
+                // desugared to `if (C) { return E1; } else { return E2; }`.
+                if let Some(desugared) = self.return_ternary_desugar(&expression, line) {
+                    return Ok(desugared);
+                }
                 let statement = self.return_statement(expression.clone(), line);
                 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the return
                 // fallbacks (10s, 10u, 10y, 10z, 11g, 11i, 11u, 12f), in their
@@ -6329,7 +6435,8 @@ impl Parser<'_> {
                         .map(|(instruction, _)| Box::new(instruction.clone())),
                     returned_evaluation_escapes: returned_evaluation
                         .is_some_and(|(_, escapes)| escapes),
-                    returns_null_constant: self.admit_derived_returns
+                    returns_null_constant: (self.admit_derived_returns
+                        || self.admit_reallocated_returns)
                         && return_call::is_null_pointer_constant(&texts),
                 }
             }

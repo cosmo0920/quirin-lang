@@ -1838,7 +1838,7 @@ impl Parser<'_> {
         outcome: Option<&LegacyInstruction>,
         used: &[AdmittedArgument],
     ) {
-        if self.admit_derived_returns || !census::collecting() {
+        if self.admit_derived_returns || self.admit_reallocated_returns || !census::collecting() {
             return;
         }
         let texts = tokens

@@ -177,6 +177,9 @@ pub mod slot_pointee_stored_back;
 // Card FLB-SDS-REALLOC-CONTRACTS (rule 109): a reallocating call whose other
 // actual names the reallocated object is refused.
 pub mod realloc_co_actual;
+// Card R134-5 (rule 117): in-out reallocated buffer slot; the G hooks are in
+// `legacy_inout_realloc_slot.rs`.
+pub mod inout_realloc_slot;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;
@@ -322,6 +325,9 @@ mod owned_out_formal;
 // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): a formal's pointer stored
 // into a member of a formal's object, read as a retention.
 mod member_store_retention;
+// Card R134-4 (rule 116): summaries for neutral struct initialisers whose
+// every pointer store writes a neutral constant into an unrebound formal.
+mod neutral_init_summary;
 // Card CG10-READER-GAPS (rule 71): a logical AND before a parenthesised
 // name is not its address.
 mod logical_and_operand;

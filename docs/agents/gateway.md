@@ -17357,4 +17357,229 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     enabling) and the corpus guard
     ([report](../reports/r131-const-refines-mut/README.md)).
 
+<a id="constraint-114"></a>
+
+114. **A top-level `return C ? E1 : E2;` with a pure branch-admitted condition
+    and two return-admitted arms is desugared directly to `if (C) { return E1;
+    } else { return E2; }` in the CFG.** Card R134-2
+    (`crates/qcore-c-gateway/src/legacy_return_ternary.rs`, thin hook in
+    `crates/qcore-c-gateway/src/legacy_c.rs` inside `parse_statement`'s
+    `return` arm). In C11 §6.5.15p4, `C ? E1 : E2` evaluates `C` once, inserts
+    a sequence point, and evaluates only the selected arm; returning its value
+    is therefore identical to branching on `C` and executing `return E1;` or
+    `return E2;`. Before this rule, call-free, access-free ternaries such as
+    `return (p != NULL) ? p : NULL;` were accepted by
+    `supported_neutral_expression` as `NoOp` returns (never escaping `p`,
+    producing a false `Leak` on owned locals and an unsound `result: None`
+    summary on exact formal returns), and rule 10z (`connective_return`) ran
+    only after `return_statement` refused and required Clang's
+    `typed_positions_index()`.
+
+    The rule admits a top-level `return C ? E1 : E2;` (outer parentheses
+    stripped, nested up to depth 4) **only** when:
+
+    1. `C` is syntactically side-effect-free (no calls, assignments,
+       increments/decrements, commas, braces, nested `?`, or tracked
+       descriptor names) and admitted by the `if` statement's branch routes,
+       carrying `C`'s exact refinements (`null_condition`, `distinct_condition`,
+       `element_condition`, `condition_plan`, `condition_access`,
+       `condition_supported`) into the generated `Statement::If`;
+    2. `E1` and `E2` are both non-empty (excluding GNU `X ?: B`, which stays
+       rule 10z's) and each arm lowers to an admitted return statement (no
+       generic return refusal and no `Unknown` instruction);
+    3. no operator or side effect stands outside `C ? E1 : E2` (no top-level
+       comma or assignment before `?`).
+
+    Any failure of (1)–(3) restores the full `ParserProbeState` (rule 15x) and
+    returns `None`, leaving the expression to the existing return routes and
+    fallbacks (including rule 10z) byte for byte. An uncontracted call arm, a
+    `Reallocated` call arm, or an unmodeled interior address arm such as
+    `&document->root` therefore keeps its existing refusal.
+
+    **Lean.** `QCore.ReturnTernary` (audited by `AuditReturnTernary.lean`):
+    `desugar_preserves_return_semantics`,
+    `desugar_true_edge_evaluates_only_then`,
+    `desugar_false_edge_evaluates_only_else`,
+    `null_refinement_carried_to_arms`, `null_eq_refinement_carried_to_arms`,
+    `null_refinement_agrees_with_if`, `desugar_arms_discharge_nothing_prior`,
+    and the four fail-closed refusal theorems (`impure_condition_declines`,
+    `unadmitted_condition_declines`, `refused_then_arm_declines`,
+    `refused_else_arm_declines`). Tests in
+    `crates/qcore-c-gateway/tests/cg06_value_connectives.rs` and
+    `crates/qcore-c-gateway/tests/derived_result_returned.rs`
+    ([report](../reports/r134-2-return-ternary/README.md)).
+
+<a id="constraint-115"></a>
+
+115. **Direct `return f(args);` wrappers of `Reallocated` callees require a
+    validated re-targeted `Reallocated` summary; ordinary CFGs keep refusing
+    `Reallocated`.** Card R134-3 (`flb_json_yyjson_realloc`). `Derived`
+    return-call wrappers are already handled by `W43-RESULT-ALIAS-RETURNED`
+    (`legacy_derived_summary.rs`, `build_derived_return_cfg`). The logic lives
+    in:
+
+    * `crates/qcore-c-gateway/src/legacy_return_call.rs`
+      (`bare_formal_argument`; `escapes_only_fresh_custody` stays unchanged);
+    * `crates/qcore-c-gateway/src/legacy_return_routes.rs`
+      (`return_call_instruction`'s `admit_reallocated_returns` arm, refusing
+      any `uncast_returned_call` rewrite);
+    * `crates/qcore-c-gateway/src/legacy_reallocated_summary.rs`
+      (`infer_reallocated_wrapper`, `pure_reallocated_wrapper_formal`);
+    * `crates/qcore-c-gateway/src/legacy_c.rs`
+      (`body_calls_reallocated_result`, `build_reallocated_return_cfg`,
+      `analyze_defined_function_unscoped`), `legacy_summary.rs`,
+      `legacy_summary_premises.rs` (`Route::ReallocatedWrapper`), and
+      `legacy_declared_entry_check.rs`.
+
+    (1) **Ordinary CFGs unchanged.** `escapes_only_fresh_custody` still returns
+    `false` for `Reallocated`, `Derived`, and `Removed`. Only
+    `build_reallocated_return_cfg` sets `admit_reallocated_returns = true`, and
+    `analyze_defined_function_unscoped` / `legacy_declared_entry_check` use it
+    only when the contract in force has `ResourceReturnMode::Reallocated`,
+    falling back to the ordinary CFG on any validation failure.
+
+    (2) **Strict pure-wrapper premises.** Admission requires:
+    - `return f(args);` is a whole-expression call (no outer cast or expression)
+      with no `uncast_returned_call` rewrite;
+    - `f`'s contract has `ResourceReturnMode::Reallocated { parameter: k, nullable: true }`,
+      `ResourceKind::Heap`, no container/retention/nested/aggregate-access
+      effect, and every sibling parameter `Borrowed`;
+    - the `k`-th actual is a single bare identifier matching a formal `P` of
+      the wrapper (refusing casts, parenthesised expressions, member reads, and
+      local variables);
+    - every reallocated return call in the body targets the same formal `P` and
+      flows directly into `EscapeIfOwned { source: RETURN_RESULT_PLACE }`;
+    - no other custody event precedes or accompanies the return (no pointer
+      store, no out-slot write, no formal reassignment, no other call, no
+      alias/clear/create/release; only pure non-custody instructions and
+      null-constant exits are permitted);
+    - the re-targeted candidate (`P`: `Owned { nullable: false }`, all other
+      formals `Borrowed`, result `Reallocated { parameter: P, nullable: true }`)
+      passes `observations_match_contract` and
+      `validates_under_reported_premises`.
+
+    (3) **Out of scope.** Self-recursion, nested calls in arguments, and
+    union-member call-argument reads (`mutable_value_to_yyjson`,
+    `msgpack_to_yyjson_mut`) stay refused.
+
+    **Lean.** `QCore.ReallocatedReturnWrapper` (`AuditReallocatedReturnWrapper.lean`):
+    `ordinary_cfg_refuses_reallocated`, `missing_premise_refuses`,
+    `retarget_summary_mode`, `retarget_pending_is_direct_call`,
+    `retarget_resolved_is_direct_call`,
+    `guarded_null_branch_matches_failure_outcome`,
+    `caller_unhandled_null_keeps_old_live`, and
+    `caller_handled_both_outcomes_releases_all`. Tests live in
+    `crates/qcore-c-gateway/tests/unit/legacy_reallocated_summary.rs`
+    ([report](../reports/r134-3-return-derived-realloc/README.md)).
+
+<a id="constraint-116"></a>
+
+116. **Neutral struct initialisers publish a summary usable only on untracked
+    local aggregates.** Card R134-4 (`neutral_init_summary.rs`; thin hooks in
+    `legacy_summary.rs` (`observations_match_contract` and the W4 derivation
+    loop), `member_store_retention.rs` (`unrebound` visibility and `framed`
+    guard), and `legacy_retained_by.rs` (`retaining_call` and `apply`)).
+    [Rule 10v](#constraint-10v) withholds W4 summaries from every body with an
+    admitted pointer store so no caller reads `Borrowed` for an object whose
+    slots were overwritten (a tracked owner or a member holding custody could
+    otherwise lose its obligation silently). Rule 116 relaxes that gate for
+    neutral struct initialisers such as `flb_json_yyjson_init_alc` without
+    weakening rule 10v's protection:
+
+    1. **Callee body.** Every admitted pointer store in the body writes one of
+       the three neutral constant classes — `Null`, `StringLiteral`, or
+       `Function` (carrying no custody identity) — into either a frame-local
+       record (`owner.is_none()`) or a direct member path `F->m[.n…]` of a
+       formal `F`, with at least one formal member overwritten. The validated
+       W4 contract must give every formal `Borrowed` and return `None` (no
+       release, no retention, no out-slot, no custody return), and every
+       overwritten formal must be unshadowed (`every_reference_is_the_formal`)
+       and unrebound (`unrebound`: no assignment, compound assignment,
+       increment, decrement, or address-of) in the function's Clang AST.
+    2. **Summary publication.** The summary is installed via
+       `insert_retaining` as a `RetainingContract` carrying only
+       `overwritten_paths` (empty retentions), withheld from the ordinary
+       function map so any consumer that ignores overwrites sees an
+       uncontracted callee. A declared contract is never replaced.
+    3. **Call-site discharge.** At a call site, a neutral-init summary is
+       admitted only when the actual at every overwritten formal position is
+       `&local` for a single automatic, non-pointer, non-array, non-volatile
+       local aggregate (`one_automatic_object` and `every_reference_is`); any
+       other actual (a tracked owner, a formal pointer, a global, a `static`
+       local, or a pointer variable) falls through to the uncontracted refusal,
+       preserving rule 10v's gate byte for byte. On the flow (`apply`), `local`
+       must be untracked, carry no tracked target or unknown binding on any
+       place rooted at `local`, hold no active retention (`HeldBy::Frame`) or
+       callback registration (`RegistryKey::Frame`), not be an in-place
+       custody storage object, and hold no descriptor cell; otherwise the call
+       refuses fail-closed (`retention-undecided`). When admitted, bindings
+       rooted at `local` are forgotten (rule 10v event 2) and caller custody
+       state is preserved identically.
+
+    **Do not** admit non-constant neutral stores (`FunctionPointerName`,
+    `SelfAddress`, `InteriorAddress`, `SameObjectDerived`), rebound formals,
+    or callers passing tracked owners, formal pointers, or locals carrying
+    custody. Premises stated, not proved: faithful Clang AST extraction
+    (trust boundary 28). `QCore.NeutralInitSummary` (call-site decision
+    vectors bound to `DECISION_VECTORS`; caller custody preservation theorem;
+    counterexamples); [report](../reports/r134-4-neutral-init-summary/README.md).
+
+<a id="constraint-117"></a>
+
+117. **An in-out reallocated buffer slot is lowered to a tracked slot local
+    checked at every exit, and publishes a non-null slot-move summary only when
+    every exit discharges one live object.** Card **R134-5**
+    (`card/r134-5-inout-realloc-slot`). The pure decision lives in
+    `crates/qcore-c-gateway/src/inout_realloc_slot.rs` (`classify_formal`,
+    `decide_exit`, `decide_publication`, `MENTION_VECTORS`, `EXIT_VECTORS`,
+    `PUBLICATION_VECTORS`), and the route-G adapter in
+    `crates/qcore-c-gateway/src/legacy_inout_realloc_slot.rs` (`plan`,
+    `rewrite_tokens`, `analyze_row`, `infer`, `exempt_site`, `report_exit`),
+    hooked into `legacy_summary.rs` (beside rule 12x's `slot_move_summary::infer`),
+    `legacy_c.rs` (`analyze_defined_function_unscoped`), and `legacy_transfer.rs`
+    (`EntryCustody`, `exempt_sites`, exit reporting).
+
+    * **Eligibility.** A pointer formal `p` (`T **p` or typedef'd pointer-to-buffer
+      such as `flb_sds_t *buffer`) qualifies only when the body contains between
+      1 and `MAX_SLOT_REALLOCS` (8, matching `MAX_ALIAS_TARGETS`) `DirectRealloc`
+      (`*p = f(*p, ...)`) or `ReadRealloc` (`tmp = f(*p, ...)`) mentions with `f`
+      carrying `ResourceReturnMode::Reallocated` at `*p` and no other mention of
+      `p` in `f`'s actuals, and every other mention of `p` is a plain slot store
+      (`*p = rhs`), a null test (`*p == NULL`, `*p != NULL`, `!*p`, `if (*p)`,
+      including preprocessed `((void *)0)`), or a `Borrowed` actual reading `*p`.
+      Any other mention (bare `p`, escaping/storing/aliasing `p`,
+      freeing/consuming `*p`, returning `*p`, member/index access on `p`) is
+      `Other` and disqualifies `p`.
+    * **Body lowering and exit discharge.** Each qualifying `*p` is rewritten
+      to a fresh synthetic local `__qcore_inout_slot_<p>` initialized at entry
+      with a live non-null identity `s0` (not in `parameter_sites`). At every
+      normal exit, `decide_exit` exempts the slot's target from leak reporting
+      only when it holds exactly one live non-null identity held nowhere else.
+      An empty/NULL slot at exit (`NullOrEmpty`) exempts nothing: when `*p =
+      f(*p, ...)` overwrote `*p` with `NULL` on a nullable `Reallocated` failure
+      path (leaving `s0` owned per `f`'s contract, as in `flb_sds_cat`),
+      `report_leaks` reports `Leak` (`Unsafe`); an empty exit with no live site
+      or any `Other` exit refuses fail-closed (`inout-realloc-slot-undecided`,
+      `Unknown`).
+    * **Derived summary publication.** No new `.qv` contract clause is added:
+      `C04.15` (`resource_slot_moved`) already expresses the caller-side custody
+      effect. When a non-recursive body validates `Safe` with zero diagnostics
+      and no returned custody, W4 publishes a derived `RetainingContract`
+      carrying `resource_slot_moved(p, nonnull)` on each qualifying formal, so
+      callers passing `&local` apply rule 12x's existing table, alias
+      invalidation, and co-actual refusal. An `Unsafe`, `Unknown`, or recursive
+      body publishes nothing.
+    * **Lean parity.** `QCore.InOutReallocSlot` (`AuditInOutReallocSlot.lean`):
+      `classifyFormal_requires_realloc_and_no_other`,
+      `discharge_requires_one_live_unheld`, `null_exit_never_discharges`,
+      `published_summary_requires_validated_nonrecursive`,
+      `published_slot_refuses_null_caller`,
+      `direct_nullable_realloc_failure_leaks`,
+      `nonnull_direct_realloc_preserves_obligation`,
+      `temp_guarded_realloc_preserves_obligation`,
+      `temp_guarded_agrees_with_slot_move`, `mention_vectors_hold`,
+      `exit_vectors_hold`, `publication_vectors_hold`.
+    * **Tests.** `crates/qcore-c-gateway/tests/slot_move_interior_borrow/inout_realloc_slot.rs`;
+      [report](../reports/r134-5-inout-realloc-slot/README.md).
+
 <!-- generated:rules:end -->

@@ -252,6 +252,7 @@ import QCore.Ieee754Ops
 import QCore.Ieee754Round
 import QCore.Ieee754Vectors32
 import QCore.Ieee754Vectors64
+import QCore.InOutReallocSlot
 import QCore.InPlaceCertifiedUse
 import QCore.InPlaceFailureUse
 import QCore.InPlaceMentionGuard
@@ -359,6 +360,7 @@ import QCore.NestedCallEffects
 import QCore.NestedCleanup
 import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion
+import QCore.NeutralInitSummary
 import QCore.NeutralPrefixPreservation
 import QCore.NoBuildScope
 import QCore.NullConditional
@@ -462,6 +464,7 @@ import QCore.ReadLoan
 import QCore.ReadOnlyActualFrame
 import QCore.ReadShare
 import QCore.ReallocCoActual
+import QCore.ReallocatedReturnWrapper
 import QCore.ReasonCarrier
 import QCore.ReasonCategory
 import QCore.Reclamation
@@ -523,6 +526,7 @@ import QCore.ReturnFamilyUntrackedReversedSubscript
 import QCore.ReturnPositionEscape
 import QCore.ReturnRefusedCallLowering
 import QCore.ReturnStrictMemberNull
+import QCore.ReturnTernary
 import QCore.ReviewHoldStanding
 import QCore.RkLogCallerFrame
 import QCore.RouteSelection

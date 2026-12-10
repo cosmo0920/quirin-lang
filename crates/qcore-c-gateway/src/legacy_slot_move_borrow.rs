@@ -386,7 +386,7 @@ impl Parser<'_> {
 }
 
 /// Whether a structure other than a name holds `site`.
-fn held_elsewhere(state: &AbstractState, site: usize) -> bool {
+pub(super) fn held_elsewhere(state: &AbstractState, site: usize) -> bool {
     state
         .contained
         .iter()
