@@ -21,14 +21,14 @@ fn sources() -> BTreeMap<String, String> {
         (
             "cmetrics/metric_setters.qv".into(),
             include_str!(
-                "../../../providers/qcore-provider-cmetrics/contracts/cmetrics/metric_setters.qv"
+                "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/metric_setters.qv"
             )
             .into(),
         ),
         (
             "cmetrics/typed_setters.qv".into(),
             include_str!(
-                "../../../providers/qcore-provider-cmetrics/contracts/cmetrics/typed_setters.qv"
+                "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/typed_setters.qv"
             )
             .into(),
         ),

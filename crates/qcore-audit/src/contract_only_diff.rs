@@ -585,8 +585,8 @@ mod tests {
             "contract/profiles/fluent-bit/audit.json",
             "providers/quirin-provider-libc/contracts/libc/memory.qv",
             "providers/qcore-provider-chunkio/contracts/chunkio/contracts.lock",
-            "providers/qcore-provider-cmetrics/contracts.lock",
-            "providers/qcore-provider-cmetrics/bounds-contracts.lock",
+            "providers/quirin-provider-cmetrics/contracts.lock",
+            "providers/quirin-provider-cmetrics/bounds-contracts.lock",
             "providers/quirin-provider-libc/contract-inventory.lock",
             "providers/quirin-provider-libc/outer-contracts.lock",
         ] {

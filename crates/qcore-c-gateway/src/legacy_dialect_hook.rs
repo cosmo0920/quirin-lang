@@ -100,13 +100,14 @@ pub(super) fn name_refusals(
     name: &str,
     dialect_refusals: &BTreeMap<String, String>,
     extensions: &Extensions,
+    contracts: &qcore_schemas::ResourceContracts,
 ) {
     let mut descriptions = Vec::new();
     if let Some(refusal) = dialect_refusals.get(name) {
         descriptions.push(refusal.clone());
     }
     if extensions.spelled
-        && let Some(refusal) = extension_refusal(name)
+        && let Some(refusal) = extension_refusal(name, contracts)
     {
         descriptions.push(refusal);
     }
@@ -126,11 +127,31 @@ pub(super) fn name_refusals(
     summary.status = classify_diagnostics(&summary.diagnostics);
 }
 
+/// Whether `callee` has a declared contract whose every parameter is
+/// `Borrowed` and whose result transfers no custody (`None`), so scalar-lane
+/// SIMD vector values passed to or returned from it carry zero custody effect.
+fn is_contracted_pure_simd_callee(
+    callee: &str,
+    contracts: &qcore_schemas::ResourceContracts,
+) -> bool {
+    let Some(contract) = contracts.functions().get(callee) else {
+        return false;
+    };
+    contract.result == qcore_schemas::ResourceReturnMode::None
+        && contract.container_effects.is_empty()
+        && contract.counted_users.is_empty()
+        && contract.link_members.is_empty()
+        && contract
+            .parameters
+            .iter()
+            .all(|param| *param == qcore_schemas::ResourceParameterMode::Borrowed)
+}
+
 /// The definition's extension use, from its typed AST: the unit's index, or,
 /// where the unit's AST cannot be indexed, the definition's own filtered AST.
 /// A definition whose AST cannot be read either way, in a unit that spells an
 /// extension, is refused as well: the use cannot be excluded.
-fn extension_refusal(name: &str) -> Option<String> {
+fn extension_refusal(name: &str, contracts: &qcore_schemas::ResourceContracts) -> Option<String> {
     let index = crate::typed_access_path::StatementIndex::read(name);
     let fallback;
     let ast = match &index {
@@ -141,8 +162,12 @@ fn extension_refusal(name: &str) -> Option<String> {
         }
     };
     match ast {
-        Some(ast) => identity::extension_in_ast(ast, &crate::typed_access_path::type_id)
-            .map(|(family, spelling)| identity::extension_refusal(family, &spelling)),
+        Some(ast) => identity::extension_in_ast_with_contracted_simd(
+            ast,
+            &crate::typed_access_path::type_id,
+            &|callee| is_contracted_pure_simd_callee(callee, contracts),
+        )
+        .map(|(family, spelling)| identity::extension_refusal(family, &spelling)),
         None => Some(
             "C extension types could not be excluded: the definition's typed AST is unavailable (CG30)"
                 .into(),

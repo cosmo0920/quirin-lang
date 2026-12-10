@@ -164,16 +164,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "qcore-provider-cmetrics"
-version = "0.2.0"
-dependencies = [
- "qcore-schemas",
- "quirin-provider-shared",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "qcore-provider-conformance"
 version = "0.1.0"
 dependencies = [
@@ -184,16 +174,6 @@ dependencies = [
  "qcore-schemas",
  "qcore-verification",
  "qcore-verifier-host",
- "quirin-provider-shared",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "qcore-provider-ctraces"
-version = "0.1.0"
-dependencies = [
- "qcore-schemas",
  "quirin-provider-shared",
  "serde",
  "serde_json",
@@ -266,6 +246,48 @@ dependencies = [
 [[package]]
 name = "quirin-provider-cfl"
 version = "0.1.0"
+
+[[package]]
+name = "quirin-provider-cmetrics"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "quirin-provider-shared",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-provider-cprofiles"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-provider-ctraces"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "quirin-provider-shared",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-provider-flb-simd"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "quirin-provider-fluent-bit"

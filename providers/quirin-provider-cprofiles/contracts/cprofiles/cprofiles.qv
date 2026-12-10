@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Vendored CProfiles public lifecycle and msgpack/text codec contracts,
+// audited at Fluent Bit `1a9b0d532ff372562f215e69d83555599bbaa06e`:
+// - `cprof_create` (`lib/cprofiles/src/cprofiles.c:23-35`): allocates a
+//   `struct cprof` via `calloc(1, sizeof(struct cprof))`, returns owned nullable.
+// - `cprof_destroy` (`lib/cprofiles/src/cprofiles.c:37-60`): leading `if (!cprof) return;`,
+//   destroys all linked `resource_profiles` and frees `cprof`.
+// - `cprof_encode_msgpack_create` (`lib/cprofiles/src/cprof_encode_msgpack.c:922-955`):
+//   sets `*result_buffer = NULL`, encodes into a temporary mpack buffer, on `0`
+//   assigns `*result_buffer = cfl_sds_create_len(...)` (nonnull on `0`), frees
+//   temporary buffer unconditionally.
+// - `cprof_encode_msgpack_destroy` (`:957-962`): NULL-safe `cfl_sds_destroy`.
+// - `cprof_decode_msgpack_create` (`lib/cprofiles/src/cprof_decode_msgpack.c:2178-2227`):
+//   on `0` writes nonnull owned `struct cprof *` to `*result_context`; on
+//   nonzero frees `context.inner_context` and leaves `*result_context` unwritten.
+// - `cprof_decode_msgpack_destroy` (`:2229-2234`): NULL-safe `cprof_destroy`.
+// - `cprof_encode_text_create` (`lib/cprofiles/src/cprof_encode_text.c:2937-3030`):
+//   on `0` writes nonnull owned `cfl_sds_t` to `*result_buffer`; on nonzero
+//   destroys internal buffers and leaves `*result_buffer` unwritten.
+// - `cprof_encode_text_destroy` (`:3032-3037`): NULL-safe `cfl_sds_destroy`.
+
+extern fn cprof_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cprof_destroy(cprof: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cprof, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_encode_msgpack_create(result_buffer: ptr<mut, ptr<mut, u8>>,
+                                      profile: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(result_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(result_buffer));
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_encode_msgpack_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_decode_msgpack_create(result_context: ptr<mut, ptr<mut, u8>>,
+                                      in_buf: ptr<mut, u8>,
+                                      in_size: usize,
+                                      offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(result_context, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(result_context));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_decode_msgpack_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_encode_text_create(result_buffer: ptr<mut, ptr<mut, u8>>,
+                                   profile: ptr<mut, u8>,
+                                   render_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(result_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(result_buffer));
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(render_mode);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_encode_text_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

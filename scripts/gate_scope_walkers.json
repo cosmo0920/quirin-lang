@@ -468,9 +468,9 @@
   },
   {
    "source": "crates/qcore-audit/tests/source_contract_config.rs",
-   "literal": "providers/qcore-provider-cmetrics",
+   "literal": "providers/quirin-provider-cmetrics",
    "reads": [
-    "providers/qcore-provider-cmetrics/**"
+    "providers/quirin-provider-cmetrics/**"
    ],
    "why": "census: its units list the directory (2 directory opens or ls-files pathspecs), so a new file can change what they see: the whole directory"
   },

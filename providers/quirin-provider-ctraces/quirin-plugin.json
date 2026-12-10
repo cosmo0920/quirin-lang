@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "module": "ctraces/builders_otel.qv",
+      "functions": [
+        "ctr_encode_opentelemetry_create",
+        "ctr_encode_opentelemetry_destroy",
+        "ctr_id_create_random",
+        "ctr_instrumentation_scope_create",
+        "ctr_instrumentation_scope_destroy",
+        "ctr_resource_span_create",
+        "ctr_resource_span_get_resource",
+        "ctr_resource_span_set_schema_url",
+        "ctr_scope_span_create",
+        "ctr_scope_span_set_instrumentation_scope",
+        "ctr_span_set_attribute_string"
+      ],
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "module": "ctraces/context_lifetime.qv",
+      "functions": [
+        "ctr_attributes_set_array",
+        "ctr_attributes_set_bool",
+        "ctr_attributes_set_double",
+        "ctr_attributes_set_int64",
+        "ctr_attributes_set_kvlist",
+        "ctr_attributes_set_string",
+        "ctr_destroy",
+        "ctr_errno_print",
+        "ctr_id_cmp",
+        "ctr_id_get_len",
+        "ctr_mpack_consume_int_tag",
+        "ctr_mpack_consume_uint_tag",
+        "ctr_mpack_unpack_array",
+        "ctr_mpack_unpack_map",
+        "ctr_span_set_dropped_attributes_count",
+        "ctr_span_set_dropped_events_count",
+        "ctr_span_set_dropped_links_count",
+        "ctr_span_set_flags",
+        "sds_cat_safe"
+      ],
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "module": "ctraces/mpack_string_out.qv",
+      "functions": [
+        "ctr_mpack_consume_string_or_nil_tag"
+      ],
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "module": "ctraces/resource_mpack_core.qv",
+      "functions": [
+        "ctr_attributes_create",
+        "ctr_attributes_destroy",
+        "ctr_create",
+        "ctr_decode_msgpack_create",
+        "ctr_decode_msgpack_destroy",
+        "ctr_id_create",
+        "ctr_id_destroy",
+        "ctr_id_from_base16",
+        "ctr_id_get_buf",
+        "ctr_link_create",
+        "ctr_mpack_consume_binary_or_nil_tag",
+        "ctr_mpack_consume_binary_tag",
+        "ctr_mpack_consume_double_tag",
+        "ctr_mpack_consume_int32_tag",
+        "ctr_mpack_consume_int64_tag",
+        "ctr_mpack_consume_nil_tag",
+        "ctr_mpack_consume_string_tag",
+        "ctr_mpack_consume_uint32_tag",
+        "ctr_mpack_consume_uint64_tag",
+        "ctr_mpack_peek_array_length",
+        "ctr_mpack_peek_type",
+        "ctr_resource_set_dropped_attr_count",
+        "ctr_scope_span_destroy",
+        "ctr_span_destroy",
+        "ctr_span_event_add_ts"
+      ],
+      "package": "checkers/ctraces-check"
+    }
+  ],
+  "overrides": []
+}

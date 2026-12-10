@@ -8,7 +8,7 @@
       "library": "cmetrics",
       "provider": "qcore.cmetrics",
       "contract": {
-        "manifest": "../../../providers/qcore-provider-cmetrics/contracts.json",
+        "manifest": "../../../providers/quirin-provider-cmetrics/contracts.json",
         "sha256": "52b527485b0ea955c70057eb4ee38076a7aabe40840013242309fc1d1ca7c528",
         "owner": "qcore.cmetrics",
         "path": "contracts/cmetrics/counter_reset.qv"

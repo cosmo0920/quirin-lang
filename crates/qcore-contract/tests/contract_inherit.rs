@@ -405,8 +405,8 @@ fn recorded_namespaces_equal_the_derived_ones() {
         // Card CONTRACT-INHERIT-QCORE-PROVIDER-NAMING (the user's option B):
         // the second admitted prefix derives the same way.
         ("qcore-provider-chunkio", "chunkio"),
-        ("qcore-provider-cmetrics", "cmetrics"),
-        ("qcore-provider-ctraces", "ctraces"),
+        ("quirin-provider-cmetrics", "cmetrics"),
+        ("quirin-provider-ctraces", "ctraces"),
         ("qcore-provider-libevent", "libevent"),
         ("qcore-provider-librdkafka", "librdkafka"),
     ] {

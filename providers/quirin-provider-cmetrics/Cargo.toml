@@ -1,0 +1,20 @@
+[package]
+name = "quirin-provider-cmetrics"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+qcore-schemas = { workspace = true }
+quirin-provider-plugin = { path = "../quirin-provider-plugin" }
+quirin-provider-shared = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "quirin-provider-cmetrics"
+path = "src/main.rs"
+
+[[bin]]
+name = "quirin-cmetrics-check"
+path = "src/bin/cmetrics_check.rs"

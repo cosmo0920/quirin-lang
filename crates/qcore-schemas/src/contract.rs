@@ -350,6 +350,11 @@ pub struct ResourceFunctionContract {
     /// byte as before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub interior_limited: Vec<InteriorLimitedEffect>,
+    /// Weak interior-boundary alignment/stride multiple in bytes (`quant #align N multiple;`),
+    /// effective only within interior/frame custody (e.g. 16 bytes for SSE2/NEON SIMD).
+    /// Omitted when `None` so existing serialized contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simd_align_bytes: Option<u32>,
 }
 
 /// Frame-interior custody effect on a caller-owned container parameter's
@@ -552,6 +557,7 @@ impl ResourceFunctionContract {
             link_preconditions: BTreeMap::new(),
             confined_writes: BTreeSet::new(),
             interior_limited: Vec::new(),
+            simd_align_bytes: None,
         }
     }
 

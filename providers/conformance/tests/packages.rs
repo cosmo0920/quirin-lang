@@ -683,16 +683,25 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                 | "quirin-provider-yyjson"
                 | "quirin-provider-luajit"
                 | "quirin-provider-wamr"
+                | "quirin-provider-cprofiles"
+                | "quirin-provider-cmetrics"
+                | "quirin-provider-ctraces"
+                | "quirin-provider-flb-simd"
         );
         if is_user_crate {
             user_crates += 1;
             for dependency in package["dependencies"].as_array().unwrap() {
                 let dependency_name = dependency["name"].as_str().unwrap();
+                let allowed_shared = matches!(
+                    name,
+                    "quirin-provider-cmetrics" | "quirin-provider-ctraces"
+                ) && dependency_name == "quirin-provider-shared";
                 assert!(
-                    matches!(
+                    (matches!(
                         dependency_name,
                         "qcore-schemas" | "serde" | "serde_json" | "quirin-provider-plugin"
-                    ) && dependency["kind"].is_null(),
+                    ) || allowed_shared)
+                        && dependency["kind"].is_null(),
                     "{name}: {dependency}"
                 );
             }
@@ -790,11 +799,11 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
             );
         }
     }
-    assert_eq!(artifacts, 5);
+    assert_eq!(artifacts, 3);
     // Card OTEL-PROTO-PHASE-B1 adds quirin-provider-fluent-otel-proto.
     assert_eq!(shared, 7);
     assert_eq!(sdk, 1);
-    assert_eq!(user_crates, 7);
+    assert_eq!(user_crates, 11);
     // Card CONTRACT-INHERIT-ADOPTION: the one contract-use edge among the data
     // crates. Adding another is a deliberate edit here.
     data_edges.sort();
@@ -849,10 +858,10 @@ fn only_template_carrying_crates_are_packaged() {
         templates,
         [
             "qcore-provider-chunkio",
-            "qcore-provider-cmetrics",
-            "qcore-provider-ctraces",
             "qcore-provider-libevent",
             "qcore-provider-librdkafka",
+            "quirin-provider-cmetrics",
+            "quirin-provider-ctraces",
         ]
     );
     assert!(!root.join("conformance/provider-template.json").exists());

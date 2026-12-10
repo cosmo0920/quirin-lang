@@ -1219,6 +1219,21 @@ pub fn extension_in_ast(
     function: &Value,
     type_id: &dyn Fn(&Value) -> Option<CTypeId>,
 ) -> Option<(CExtensionFamily, String)> {
+    extension_in_ast_with_contracted_simd(function, type_id, &|_| false)
+}
+
+/// Like [`extension_in_ast`], except that scalar-lane SIMD vector values used
+/// exclusively through contracted pure-borrowed SIMD callees
+/// (`is_contracted_simd_callee`) are admitted (Lean `QCore.SimdVectorValue`).
+///
+/// Uncontracted calls, vector arithmetic (`BinaryOperator`, `ArraySubscriptExpr`,
+/// `UnaryOperator` other than `&`), vector parameters/returns, pointer-lane
+/// vectors, and shuffle/convert/matrix nodes remain refused with `CG30`.
+pub fn extension_in_ast_with_contracted_simd(
+    function: &Value,
+    type_id: &dyn Fn(&Value) -> Option<CTypeId>,
+    is_contracted_simd_callee: &dyn Fn(&str) -> bool,
+) -> Option<(CExtensionFamily, String)> {
     let mut found = None;
     walk(function, &mut |node| {
         if found.is_some() {
@@ -1235,20 +1250,101 @@ pub fn extension_in_ast(
             found = Some((CExtensionFamily::Complex, opcode.to_owned()));
             return;
         }
-        if let Some(id) = type_id(node)
-            && let Some(family) = id.extension()
-        {
-            found = Some((family, id.spelling().to_owned()));
-            return;
-        }
-        for spelling in type_spellings(node) {
-            if let Some(family) = extension_of_spelling(spelling) {
-                found = Some((family, spelling.to_owned()));
+        let detected = type_id(node)
+            .and_then(|id| {
+                id.extension()
+                    .map(|family| (family, id.spelling().to_owned()))
+            })
+            .or_else(|| {
+                type_spellings(node).into_iter().find_map(|spelling| {
+                    extension_of_spelling(spelling).map(|family| (family, spelling.to_owned()))
+                })
+            });
+        if let Some((family, spelling)) = detected {
+            if family == CExtensionFamily::Vector
+                && is_admitted_contracted_simd_node(node, &spelling, is_contracted_simd_callee)
+            {
                 return;
             }
+            found = Some((family, spelling));
         }
     });
     found
+}
+
+/// Whether a `CExtensionFamily::Vector` AST node belongs to the contracted-only
+/// scalar-lane SIMD fragment proved custody-invariant in `QCore.SimdVectorValue`.
+fn is_admitted_contracted_simd_node(
+    node: &Value,
+    spelling: &str,
+    is_contracted_simd_callee: &dyn Fn(&str) -> bool,
+) -> bool {
+    let kind = node["kind"].as_str().unwrap_or("");
+    let inner = node["inner"].as_array();
+    // Reject pointer-lane vectors unconditionally; a pointer *to* a vector
+    // (`flb_vector8 *`) is allowed only for `&v` and contracted callee signatures.
+    let before_attr = spelling.split("__attribute__").next().unwrap_or(spelling);
+    if before_attr.contains('*')
+        && !matches!(kind, "UnaryOperator" | "DeclRefExpr" | "ImplicitCastExpr")
+    {
+        return false;
+    }
+    match kind {
+        // `sizeof(flb_vector8)` is a compile-time integer constant.
+        "UnaryExprOrTypeTraitExpr" => true,
+        // Local variable declaration (`flb_vector8 v;` or `flb_vector8 dq = flb_vector8_broadcast(..);`).
+        // Never admits `ParmVarDecl` or non-call initializers.
+        "VarDecl" => match inner.and_then(|items| items.first()) {
+            None => true,
+            Some(init) => call_expr_callee_name(init).is_some_and(is_contracted_simd_callee),
+        },
+        // Reference to a local vector variable or to a contracted SIMD function.
+        "DeclRefExpr" => {
+            let ref_kind = node["referencedDecl"]["kind"].as_str().unwrap_or("");
+            match ref_kind {
+                "VarDecl" => true,
+                "FunctionDecl" => node["referencedDecl"]["name"]
+                    .as_str()
+                    .is_some_and(is_contracted_simd_callee),
+                _ => false,
+            }
+        }
+        // Standard lvalue-to-rvalue / function-to-pointer decay / no-op casts.
+        "ImplicitCastExpr" => matches!(
+            node["castKind"].as_str(),
+            Some("LValueToRValue" | "FunctionToPointerDecay" | "NoOp")
+        ),
+        "ParenExpr" => true,
+        // Address of a local vector variable (`&v` passed to `flb_vector8_load(&v, p)`).
+        "UnaryOperator" => {
+            node["opcode"].as_str() == Some("&")
+                && inner
+                    .and_then(|items| items.first())
+                    .is_some_and(|child| child["kind"].as_str() == Some("DeclRefExpr"))
+        }
+        // Direct call to a contracted pure-borrowed SIMD function.
+        "CallExpr" => call_expr_callee_name(node).is_some_and(is_contracted_simd_callee),
+        _ => false,
+    }
+}
+
+/// Extract the direct callee name of a `CallExpr` (unwrapping `ImplicitCastExpr` / `ParenExpr`).
+fn call_expr_callee_name(node: &Value) -> Option<&str> {
+    if node["kind"].as_str() != Some("CallExpr") {
+        return None;
+    }
+    let mut callee = node["inner"].as_array()?.first()?;
+    loop {
+        match callee["kind"].as_str() {
+            Some("ImplicitCastExpr" | "ParenExpr") => {
+                callee = callee["inner"].as_array()?.first()?;
+            }
+            Some("DeclRefExpr") => {
+                return callee["referencedDecl"]["name"].as_str();
+            }
+            _ => return None,
+        }
+    }
 }
 
 /// Route T's thin hook: the named refusal of a definition that uses an

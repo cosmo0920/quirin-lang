@@ -36,7 +36,7 @@ use qcore_c_gateway::legacy_c::check_legacy_safety_certificate;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 /// The pinned provider declarations the chain reads, verbatim in substance
-/// (quirin-provider-cfl `sds_lifetime.qv`, qcore-provider-ctraces
+/// (quirin-provider-cfl `sds_lifetime.qv`, quirin-provider-ctraces
 /// `context_lifetime.qv`).
 pub(super) const DECLARATIONS: &str = r"module contract;
 extern fn cfl_kvlist_insert_array(list: ptr<mut, u8>, key: ptr<mut, u8>, value: ptr<mut, u8>) -> i32 contract { requires resource_contract_v1; ensures normal resource_borrowed(list); ensures normal resource_borrowed(key); ensures normal resource_on_return(eq, 0, resource_consumed(value, nullable)); ensures normal resource_on_return(ne, 0, resource_owned(value, nullable)); ensures normal resource_return_none(); };

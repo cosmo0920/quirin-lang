@@ -1925,6 +1925,10 @@ mod tests {
             "quirin-provider-yyjson",
             "quirin-provider-luajit",
             "quirin-provider-wamr",
+            "quirin-provider-cprofiles",
+            "quirin-provider-cmetrics",
+            "quirin-provider-ctraces",
+            "quirin-provider-flb-simd",
             "quirin-provider-fluent-bit",
         ] {
             assert!(

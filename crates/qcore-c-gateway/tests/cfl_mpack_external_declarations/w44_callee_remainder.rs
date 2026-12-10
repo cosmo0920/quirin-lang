@@ -16,7 +16,7 @@
 //! callees with no body in any analysed unit: the sections appended to
 //! `libc/{stdlib,unistd}.qv` (quirin-provider-libc) and
 //! `fluent_bit/scalar_helpers.qv` (quirin-provider-fluent-bit), and the new
-//! `cmetrics/prometheus_remote_write.qv` (qcore-provider-cmetrics); report
+//! `cmetrics/prometheus_remote_write.qv` (quirin-provider-cmetrics); report
 //! `docs/reports/w44-callee-remainder/README.md`.
 //!
 //! Each declaration is loaded from its production module and exercised on
@@ -62,7 +62,7 @@ const FLB_HELPERS: &str = include_str!(
     "../../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/scalar_helpers.qv"
 );
 const CMT_PROMETHEUS: &str = include_str!(
-    "../../../../providers/qcore-provider-cmetrics/contracts/cmetrics/prometheus_remote_write.qv"
+    "../../../../providers/quirin-provider-cmetrics/contracts/cmetrics/prometheus_remote_write.qv"
 );
 
 /// The prototypes as the audited host's headers, Fluent Bit 046accf6's

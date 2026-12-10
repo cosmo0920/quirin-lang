@@ -177,8 +177,8 @@ mod tests {
             executables,
             [
                 "qcore-provider-chunkio",
-                "qcore-provider-cmetrics",
-                "qcore-provider-ctraces",
+                "quirin-provider-cmetrics",
+                "quirin-provider-ctraces",
                 "qcore-provider-libevent",
                 "qcore-provider-librdkafka",
             ]

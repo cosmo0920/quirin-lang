@@ -59,7 +59,7 @@ const RDKAFKA_LZ4: &str =
 const RDKAFKA_R4_SECTION: &str =
     "// ## Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4: three neutral helpers";
 const CMETRICS_VALUES: &str =
-    include_str!("../../../providers/qcore-provider-cmetrics/contracts/cmetrics/metric_values.qv");
+    include_str!("../../../providers/quirin-provider-cmetrics/contracts/cmetrics/metric_values.qv");
 const CMETRICS_SECTION: &str =
     "// Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS (wave 48, round 18): the three";
 

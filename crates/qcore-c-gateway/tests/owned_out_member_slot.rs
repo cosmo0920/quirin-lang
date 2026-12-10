@@ -35,10 +35,11 @@ use text::normalize_newlines;
 const LIBC_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
 const CMETRICS: &str = include_str!(
-    "../../../providers/qcore-provider-cmetrics/contracts/cmetrics/mpack_string_out.qv"
+    "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/mpack_string_out.qv"
 );
-const CTRACES: &str =
-    include_str!("../../../providers/qcore-provider-ctraces/contracts/ctraces/mpack_string_out.qv");
+const CTRACES: &str = include_str!(
+    "../../../providers/quirin-provider-ctraces/contracts/ctraces/mpack_string_out.qv"
+);
 const RDKAFKA: &str = include_str!(
     "../../../providers/qcore-provider-librdkafka/contracts/librdkafka/compress_out.qv"
 );

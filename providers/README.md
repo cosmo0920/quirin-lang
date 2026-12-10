@@ -101,8 +101,8 @@ and SHA-256 values. The ownership map is `providers/contracts.py`.
 | Crate | Owned contract families |
 |---|---|
 | `qcore-provider-chunkio` | `chunkio/` |
-| `qcore-provider-cmetrics` | `cmetrics/` |
-| `qcore-provider-ctraces` | `ctraces/` |
+| `quirin-provider-cmetrics` | `cmetrics/` |
+| `quirin-provider-ctraces` | `ctraces/` |
 | `qcore-provider-libevent` | `monkey/` |
 | `qcore-provider-librdkafka` | `librdkafka/` |
 

@@ -737,6 +737,7 @@ pub(crate) fn without_local(
                     SourceContractClauseKind::QuantLive => "quant live",
                     SourceContractClauseKind::QuantLink => "quant #link",
                     SourceContractClauseKind::QuantViewOf => "quant #view_of",
+                    SourceContractClauseKind::QuantAlign => "quant #align",
                     SourceContractClauseKind::QuantViaRelation => "quant #via",
                     SourceContractClauseKind::QuantEffect(_) => {
                         return Err("quant effect models are not resource summaries".into());

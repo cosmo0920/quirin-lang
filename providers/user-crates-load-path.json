@@ -1,16 +1,3204 @@
 {
-  "schema_version": 1,
-  "extends": "contract-load-path.json",
-  "includes": [
-    "quirin-provider-libcurl/quirin-provider-settings.json",
-    "quirin-provider-luajit/quirin-provider-settings.json",
-    "quirin-provider-onigmo/quirin-provider-settings.json",
-    "quirin-provider-openssl/quirin-provider-settings.json",
-    "quirin-provider-sqlite/quirin-provider-settings.json",
-    "quirin-provider-wamr/quirin-provider-settings.json",
-    "quirin-provider-yyjson/quirin-provider-settings.json"
+  "checkers": [
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_atomic_initialize",
+        "cmt_destroy"
+      ],
+      "module": "cmetrics/context_lifetime.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_counter_allow_reset"
+      ],
+      "module": "cmetrics/counter_reset.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_log_print"
+      ],
+      "module": "cmetrics/logging.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_map_create",
+        "cmt_map_destroy",
+        "cmt_map_metric_destroy",
+        "cmt_map_metric_get",
+        "cmt_map_metric_get_val",
+        "cmt_map_metrics_expire"
+      ],
+      "module": "cmetrics/map_lifetime.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_metric_hist_count_set",
+        "cmt_metric_hist_set",
+        "cmt_metric_hist_sum_set",
+        "cmt_metric_set",
+        "cmt_metric_set_exp_hist_count",
+        "cmt_metric_set_exp_hist_sum",
+        "cmt_summary_count_set",
+        "cmt_summary_quantile_set",
+        "cmt_summary_sum_set"
+      ],
+      "module": "cmetrics/metric_setters.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_atomic_compare_exchange",
+        "cmt_atomic_load",
+        "cmt_atomic_store",
+        "cmt_math_d64_to_uint64",
+        "cmt_math_uint64_to_d64",
+        "cmt_metric_get_int64_value",
+        "cmt_metric_get_start_timestamp",
+        "cmt_metric_get_timestamp",
+        "cmt_metric_get_uint64_value",
+        "cmt_metric_get_value",
+        "cmt_metric_get_value_type",
+        "cmt_metric_has_start_timestamp",
+        "cmt_metric_hist_get_count_value",
+        "cmt_metric_hist_get_sum_value",
+        "cmt_metric_hist_get_value",
+        "cmt_metric_set_double",
+        "cmt_metric_set_int64",
+        "cmt_metric_set_start_timestamp",
+        "cmt_metric_set_timestamp",
+        "cmt_metric_set_uint64",
+        "cmt_metric_unset_start_timestamp",
+        "cmt_summary_get_count_value",
+        "cmt_summary_get_sum_value",
+        "cmt_summary_quantile_get_value"
+      ],
+      "module": "cmetrics/metric_values.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_mpack_consume_string_tag"
+      ],
+      "module": "cmetrics/mpack_string_out.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_mpack_consume_double_tag",
+        "cmt_mpack_consume_int_tag",
+        "cmt_mpack_consume_uint_tag",
+        "cmt_mpack_unpack_array",
+        "cmt_mpack_unpack_map"
+      ],
+      "module": "cmetrics/mpack_utils.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_destroy"
+      ],
+      "module": "cmetrics/null_deref.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_opts_exit",
+        "cmt_opts_init"
+      ],
+      "module": "cmetrics/opts_lifetime.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "prometheus__label__init",
+        "prometheus__metric_metadata__init",
+        "prometheus__sample__init",
+        "prometheus__time_series__init",
+        "prometheus__write_request__free_unpacked",
+        "prometheus__write_request__get_packed_size",
+        "prometheus__write_request__init",
+        "prometheus__write_request__pack",
+        "prometheus__write_request__unpack"
+      ],
+      "module": "cmetrics/prometheus_remote_write.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_counter_get_val",
+        "cmt_decode_prometheus_create",
+        "cmt_encode_msgpack_create",
+        "cmt_encode_opentelemetry_create",
+        "cmt_encode_opentelemetry_destroy",
+        "cmt_encode_text_create",
+        "cmt_encode_text_destroy",
+        "cmt_gauge_get_val",
+        "cmt_histogram_buckets_create_size",
+        "cmt_label_add"
+      ],
+      "module": "cmetrics/resource_codec_labels.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_decode_opentelemetry_destroy",
+        "cmt_exp_histogram_set_default",
+        "cmt_histogram_set_default",
+        "cmt_metric_hist_count_set",
+        "cmt_metric_hist_set",
+        "cmt_metric_hist_sum_set",
+        "cmt_metric_set_exp_hist_count",
+        "cmt_metric_set_exp_hist_sum",
+        "cmt_summary_count_set",
+        "cmt_summary_quantile_set",
+        "cmt_summary_set_default",
+        "cmt_summary_sum_set",
+        "cmt_untyped_set"
+      ],
+      "module": "cmetrics/resource_codec_setters.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_map_create",
+        "cmt_map_destroy",
+        "cmt_map_metric_destroy",
+        "cmt_map_metric_get",
+        "cmt_map_metric_get_val",
+        "cmt_map_metrics_expire"
+      ],
+      "module": "cmetrics/resource_map.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_cat",
+        "cmt_counter_add",
+        "cmt_counter_allow_reset",
+        "cmt_counter_create",
+        "cmt_counter_destroy",
+        "cmt_counter_inc",
+        "cmt_counter_set",
+        "cmt_create",
+        "cmt_decode_msgpack_create",
+        "cmt_decode_msgpack_destroy",
+        "cmt_encode_msgpack_destroy",
+        "cmt_gauge_add",
+        "cmt_gauge_create",
+        "cmt_gauge_dec",
+        "cmt_gauge_destroy",
+        "cmt_gauge_inc",
+        "cmt_gauge_set",
+        "cmt_histogram_buckets_destroy",
+        "cmt_histogram_destroy",
+        "cmt_histogram_observe",
+        "cmt_labels_add_kv",
+        "cmt_labels_count",
+        "cmt_labels_create",
+        "cmt_labels_destroy",
+        "cmt_metric_exp_hist_get_snapshot",
+        "cmt_metric_exp_hist_snapshot_destroy",
+        "cmt_metric_set",
+        "cmt_opts_exit",
+        "cmt_opts_init",
+        "cmt_untyped_destroy"
+      ],
+      "module": "cmetrics/resource_metrics.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cmetrics",
+      "functions": [
+        "cmt_counter_set",
+        "cmt_exp_histogram_set_default",
+        "cmt_gauge_set",
+        "cmt_histogram_set_default",
+        "cmt_summary_set_default",
+        "cmt_untyped_set"
+      ],
+      "module": "cmetrics/typed_setters.qv",
+      "package": "quirin-provider-cmetrics/checkers/cmetrics-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_create"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_destroy"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_encode_msgpack_create"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_encode_msgpack_destroy"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_decode_msgpack_create"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_decode_msgpack_destroy"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_encode_text_create"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-cprofiles",
+      "functions": [
+        "cprof_encode_text_destroy"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "quirin-provider-cprofiles/checkers/cprofiles-check"
+    },
+    {
+      "crate": "quirin-provider-ctraces",
+      "functions": [
+        "ctr_encode_opentelemetry_create",
+        "ctr_encode_opentelemetry_destroy",
+        "ctr_id_create_random",
+        "ctr_instrumentation_scope_create",
+        "ctr_instrumentation_scope_destroy",
+        "ctr_resource_span_create",
+        "ctr_resource_span_get_resource",
+        "ctr_resource_span_set_schema_url",
+        "ctr_scope_span_create",
+        "ctr_scope_span_set_instrumentation_scope",
+        "ctr_span_set_attribute_string"
+      ],
+      "module": "ctraces/builders_otel.qv",
+      "package": "quirin-provider-ctraces/checkers/ctraces-check"
+    },
+    {
+      "crate": "quirin-provider-ctraces",
+      "functions": [
+        "ctr_attributes_set_array",
+        "ctr_attributes_set_bool",
+        "ctr_attributes_set_double",
+        "ctr_attributes_set_int64",
+        "ctr_attributes_set_kvlist",
+        "ctr_attributes_set_string",
+        "ctr_destroy",
+        "ctr_errno_print",
+        "ctr_id_cmp",
+        "ctr_id_get_len",
+        "ctr_mpack_consume_int_tag",
+        "ctr_mpack_consume_uint_tag",
+        "ctr_mpack_unpack_array",
+        "ctr_mpack_unpack_map",
+        "ctr_span_set_dropped_attributes_count",
+        "ctr_span_set_dropped_events_count",
+        "ctr_span_set_dropped_links_count",
+        "ctr_span_set_flags",
+        "sds_cat_safe"
+      ],
+      "module": "ctraces/context_lifetime.qv",
+      "package": "quirin-provider-ctraces/checkers/ctraces-check"
+    },
+    {
+      "crate": "quirin-provider-ctraces",
+      "functions": [
+        "ctr_mpack_consume_string_or_nil_tag"
+      ],
+      "module": "ctraces/mpack_string_out.qv",
+      "package": "quirin-provider-ctraces/checkers/ctraces-check"
+    },
+    {
+      "crate": "quirin-provider-ctraces",
+      "functions": [
+        "ctr_attributes_create",
+        "ctr_attributes_destroy",
+        "ctr_create",
+        "ctr_decode_msgpack_create",
+        "ctr_decode_msgpack_destroy",
+        "ctr_id_create",
+        "ctr_id_destroy",
+        "ctr_id_from_base16",
+        "ctr_id_get_buf",
+        "ctr_link_create",
+        "ctr_mpack_consume_binary_or_nil_tag",
+        "ctr_mpack_consume_binary_tag",
+        "ctr_mpack_consume_double_tag",
+        "ctr_mpack_consume_int32_tag",
+        "ctr_mpack_consume_int64_tag",
+        "ctr_mpack_consume_nil_tag",
+        "ctr_mpack_consume_string_tag",
+        "ctr_mpack_consume_uint32_tag",
+        "ctr_mpack_consume_uint64_tag",
+        "ctr_mpack_peek_array_length",
+        "ctr_mpack_peek_type",
+        "ctr_resource_set_dropped_attr_count",
+        "ctr_scope_span_destroy",
+        "ctr_span_destroy",
+        "ctr_span_event_add_ts"
+      ],
+      "module": "ctraces/resource_mpack_core.qv",
+      "package": "quirin-provider-ctraces/checkers/ctraces-check"
+    },
+    {
+      "crate": "quirin-provider-flb-simd",
+      "functions": [
+        "flb_simd_info",
+        "flb_vector32_eq",
+        "flb_vector8_broadcast",
+        "flb_vector8_eq",
+        "flb_vector8_has",
+        "flb_vector8_has_le",
+        "flb_vector8_has_zero",
+        "flb_vector8_is_highbit_set",
+        "flb_vector8_load",
+        "flb_vector8_ssub"
+      ],
+      "module": "flb_simd/simd.qv",
+      "package": "quirin-provider-flb-simd/checkers/flb-simd-check"
+    },
+    {
+      "crate": "quirin-provider-libcurl",
+      "functions": [
+        "curl_easy_escape"
+      ],
+      "module": "libcurl/escape.qv",
+      "package": "quirin-provider-libcurl/checkers/libcurl-check"
+    },
+    {
+      "crate": "quirin-provider-libcurl",
+      "functions": [
+        "curl_global_init"
+      ],
+      "module": "libcurl/global.qv",
+      "package": "quirin-provider-libcurl/checkers/libcurl-check"
+    },
+    {
+      "crate": "quirin-provider-libcurl",
+      "functions": [
+        "curl_slist_append"
+      ],
+      "module": "libcurl/slist.qv",
+      "package": "quirin-provider-libcurl/checkers/libcurl-check"
+    },
+    {
+      "crate": "quirin-provider-libcurl",
+      "functions": [
+        "curl_slist_free_all"
+      ],
+      "module": "libcurl/slist.qv",
+      "package": "quirin-provider-libcurl/checkers/libcurl-check"
+    },
+    {
+      "crate": "quirin-provider-libcurl",
+      "functions": [
+        "curl_url"
+      ],
+      "module": "libcurl/url.qv",
+      "package": "quirin-provider-libcurl/checkers/libcurl-check"
+    },
+    {
+      "crate": "quirin-provider-libcurl",
+      "functions": [
+        "curl_url_cleanup"
+      ],
+      "module": "libcurl/url.qv",
+      "package": "quirin-provider-libcurl/checkers/libcurl-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_gettop"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_settop"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushvalue"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_insert"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_remove"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_replace"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_checkstack"
+      ],
+      "module": "luajit/stack.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_type"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_typename"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_isnumber"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_isstring"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawequal"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_tonumber"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_tointeger"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_toboolean"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_objlen"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_touserdata"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_topointer"
+      ],
+      "module": "luajit/inspect.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushnil"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushnumber"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushinteger"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushboolean"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawgeti"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawget"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setfenv"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_newstate"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_close"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_openlibs"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_gc"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaJIT_setmode"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getallocf"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setallocf"
+      ],
+      "module": "luajit/state.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_error"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_error"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_argerror"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checklstring"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checknumber"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checkinteger"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_checktype"
+      ],
+      "module": "luajit/error.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setfield"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getfield"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_settable"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawseti"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_rawset"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_next"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_createtable"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushlstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushcclosure"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pushlightuserdata"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_newuserdata"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_ref"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_unref"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_newmetatable"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_buffinit"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_pushresult"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_call"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_pcall"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_loadbuffer"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "luaL_loadfile"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_getinfo"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_sethook"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-luajit",
+      "functions": [
+        "lua_setupvalue"
+      ],
+      "module": "luajit/call_debug.qv",
+      "package": "quirin-provider-luajit/checkers/luajit-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_init"
+      ],
+      "module": "onigmo/init.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_foreach_name"
+      ],
+      "module": "onigmo/names.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_new"
+      ],
+      "module": "onigmo/regex.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_free"
+      ],
+      "module": "onigmo/regex.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_region_new"
+      ],
+      "module": "onigmo/region.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_region_free"
+      ],
+      "module": "onigmo/region.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_search"
+      ],
+      "module": "onigmo/search.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_match"
+      ],
+      "module": "onigmo/search.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-onigmo",
+      "functions": [
+        "onig_name_to_backref_number"
+      ],
+      "module": "onigmo/search.qv",
+      "package": "quirin-provider-onigmo/checkers/onigmo-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_free"
+      ],
+      "module": "openssl/bio.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_set_callback_ex"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_set_callback"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_write_ex"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_write"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_read_ex"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_read"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_puts"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_gets"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_ctrl"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_create"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_destroy"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_callback_ctrl"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_sendmmsg"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_meth_set_recvmmsg"
+      ],
+      "module": "openssl/bio_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BN_free"
+      ],
+      "module": "openssl/bn.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ENGINE_free"
+      ],
+      "module": "openssl/engine.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ERR_clear_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ERR_error_string_n"
+      ],
+      "module": "openssl/err.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ERR_get_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ERR_peek_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ERR_peek_last_error"
+      ],
+      "module": "openssl/err.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_PKEY_free"
+      ],
+      "module": "openssl/evp.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_EncodeBlock"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_MD_CTX_free"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_MD_CTX_new"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_md5"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_sha256"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_sha512"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_default_properties_is_fips_enabled"
+      ],
+      "module": "openssl/init.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "OPENSSL_init_ssl"
+      ],
+      "module": "openssl/init.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "BIO_new_file"
+      ],
+      "module": "openssl/lookup.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ENGINE_by_id"
+      ],
+      "module": "openssl/lookup.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "PEM_read_bio_PrivateKey"
+      ],
+      "module": "openssl/pem.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "PEM_read_bio_X509"
+      ],
+      "module": "openssl/pem.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "PKCS12_free"
+      ],
+      "module": "openssl/pkcs12.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "d2i_PKCS12_bio"
+      ],
+      "module": "openssl/pkcs12.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_free"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_new"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_free"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_new"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_shutdown"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "TLS_server_method"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_get_cert_store"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_load_verify_locations"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_sess_set_get_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_sess_set_new_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_sess_set_remove_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_cert_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_client_cert_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_default_passwd_cb"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_default_passwd_cb_userdata"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_default_verify_paths"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_info_callback"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_msg_callback"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_options"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_security_callback"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_verify"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_use_PrivateKey"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_use_PrivateKey_file"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_use_certificate"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_add_client_custom_ext"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_add_custom_ext"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_add_server_custom_ext"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_allow_early_data_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_alpn_select_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_cert_verify_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_client_hello_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_keylog_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_next_proto_select_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_next_protos_advertised_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_psk_client_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_psk_find_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_psk_server_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_psk_use_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_record_padding_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_allow_early_data_cb"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_psk_client_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_psk_find_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_psk_server_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_psk_use_session_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_record_padding_callback"
+      ],
+      "module": "openssl/ssl_handshake.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_session_ticket_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_generate_session_id"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_generate_session_id"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_tmp_dh_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_tmp_dh_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_stateless_cookie_generate_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_stateless_cookie_verify_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_cookie_generate_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_cookie_verify_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_session_secret_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_srp_username_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_srp_client_pwd_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_srp_verify_param_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_async_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_async_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_CTX_set_new_pending_conn_cb"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_connect"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_do_handshake"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_get1_peer_certificate"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_get_certificate"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_get_client_CA_list"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_get_error"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_read"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_accept_state"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_cert_cb"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_info_callback"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_msg_callback"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_security_callback"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_set_verify"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_state_string_long"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "SSL_write"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "OPENSSL_sk_free"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "OPENSSL_sk_new_null"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "OPENSSL_sk_push"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "OPENSSL_sk_value"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "RSA_meth_set_finish"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "DSA_meth_set_finish"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "DH_meth_set_finish"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EC_KEY_METHOD_set_init"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ENGINE_set_finish_function"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ENGINE_set_destroy_function"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ENGINE_set_pkey_meths"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ENGINE_set_pkey_asn1_meths"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_PKEY_asn1_set_free"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "ASYNC_WAIT_CTX_set_wait_fd"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_MD_meth_set_cleanup"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_CIPHER_meth_set_cleanup"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "EVP_PKEY_meth_set_cleanup"
+      ],
+      "module": "openssl/teardown_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_free"
+      ],
+      "module": "openssl/x509.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_new_item"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_free"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_init"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_shutdown"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_ctrl"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_subject"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_issuer_serial"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_fingerprint"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_LOOKUP_meth_set_get_by_alias"
+      ],
+      "module": "openssl/x509_lookup_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_CTX_get_current_cert"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_CTX_get_error"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_CTX_get_error_depth"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_CTX_set_error"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_add_cert"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_free"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_get0_objects"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_flags"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_get_issuer_name"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_new"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_verify_cb"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_verify"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_get_issuer"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_check_issued"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_check_revocation"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_get_crl"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_check_crl"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_cert_crl"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_check_policy"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_lookup_certs"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_lookup_crls"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-openssl",
+      "functions": [
+        "X509_STORE_set_cleanup"
+      ],
+      "module": "openssl/x509_store_slots.qv",
+      "package": "quirin-provider-openssl/checkers/openssl-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_prepare_v2"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_finalize"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_reset"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_clear_bindings"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_step"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_int64"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_text"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_int"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_bind_null"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_column_int64"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_column_int"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_column_text"
+      ],
+      "module": "sqlite/stmt.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_changes"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_errmsg"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_busy_timeout"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_errstr"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_last_insert_rowid"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_limit"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_free"
+      ],
+      "module": "sqlite/mem.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-sqlite",
+      "functions": [
+        "sqlite3_mprintf"
+      ],
+      "module": "sqlite/mem.qv",
+      "package": "quirin-provider-sqlite/checkers/sqlite-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "bh_read_file_to_buffer"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "get_package_type"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_full_init"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_destroy"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_load"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_set_wasi_args_ex"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_instantiate"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_deinstantiate"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_create_exec_env"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_destroy_exec_env"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_malloc"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_free"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_lookup_function"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_param_count"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_param_types"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_result_count"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_func_get_result_types"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_call_wasm"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_call_wasm_a"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_application_execute_main"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_get_exception"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_clear_exception"
+      ],
+      "module": "wamr/exec.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_module_malloc"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_module_dup_data"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_module_free"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_validate_app_addr"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_validate_app_str_addr"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-wamr",
+      "functions": [
+        "wasm_runtime_addr_app_to_native"
+      ],
+      "module": "wamr/memory.qv",
+      "package": "quirin-provider-wamr/checkers/wamr-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_read_opts"
+      ],
+      "module": "yyjson/doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_write_opts"
+      ],
+      "module": "yyjson/doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_doc_new"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_doc_free"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_write_opts"
+      ],
+      "module": "yyjson/mut_doc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_alc_pool_init"
+      ],
+      "module": "yyjson/alc.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_doc_free"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_doc_get_root"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_doc_get_read_size"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_doc_set_root"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_null"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_bool"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_uint"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_sint"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_real"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_strcpy"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_strncpy"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_arr"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_arr_add_val"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_obj"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    },
+    {
+      "crate": "quirin-provider-yyjson",
+      "functions": [
+        "yyjson_mut_obj_add"
+      ],
+      "module": "yyjson/inlines.qv",
+      "package": "quirin-provider-yyjson/checkers/yyjson-check"
+    }
   ],
-  "crates": [],
+  "crates": [
+    {
+      "contracts": "quirin-provider-cmetrics/contracts",
+      "dependencies": [
+        "quirin-provider-shared"
+      ],
+      "modules": [
+        "cmetrics/context_lifetime.qv",
+        "cmetrics/counter_reset.qv",
+        "cmetrics/logging.qv",
+        "cmetrics/map_lifetime.qv",
+        "cmetrics/metric_setters.qv",
+        "cmetrics/metric_values.qv",
+        "cmetrics/mpack_string_out.qv",
+        "cmetrics/mpack_utils.qv",
+        "cmetrics/null_deref.qv",
+        "cmetrics/opts_lifetime.qv",
+        "cmetrics/prometheus_remote_write.qv",
+        "cmetrics/resource_codec_labels.qv",
+        "cmetrics/resource_codec_setters.qv",
+        "cmetrics/resource_map.qv",
+        "cmetrics/resource_metrics.qv",
+        "cmetrics/typed_setters.qv"
+      ],
+      "name": "quirin-provider-cmetrics",
+      "namespace": "cmetrics",
+      "published": {},
+      "resource_view": [
+        "cmetrics/context_lifetime.qv",
+        "cmetrics/logging.qv",
+        "cmetrics/metric_values.qv",
+        "cmetrics/mpack_string_out.qv",
+        "cmetrics/mpack_utils.qv",
+        "cmetrics/prometheus_remote_write.qv",
+        "cmetrics/resource_codec_labels.qv",
+        "cmetrics/resource_codec_setters.qv",
+        "cmetrics/resource_map.qv",
+        "cmetrics/resource_metrics.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-cprofiles/contracts",
+      "dependencies": [],
+      "modules": [
+        "cprofiles/cprofiles.qv"
+      ],
+      "name": "quirin-provider-cprofiles",
+      "namespace": "cprofiles",
+      "published": {},
+      "resource_view": [
+        "cprofiles/cprofiles.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-ctraces/contracts",
+      "dependencies": [
+        "quirin-provider-shared"
+      ],
+      "modules": [
+        "ctraces/builders_otel.qv",
+        "ctraces/context_lifetime.qv",
+        "ctraces/mpack_string_out.qv",
+        "ctraces/resource_mpack_core.qv"
+      ],
+      "name": "quirin-provider-ctraces",
+      "namespace": "ctraces",
+      "published": {},
+      "resource_view": [
+        "ctraces/builders_otel.qv",
+        "ctraces/context_lifetime.qv",
+        "ctraces/mpack_string_out.qv",
+        "ctraces/resource_mpack_core.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-flb-simd/contracts",
+      "dependencies": [],
+      "modules": [
+        "flb_simd/simd.qv"
+      ],
+      "name": "quirin-provider-flb-simd",
+      "namespace": "flb_simd",
+      "published": {
+        "flb_simd/simd.qv": "e287e09daebd152a5bb452f22820d2beb0b56a2d54d0688442f7f15470e9ce8d"
+      },
+      "resource_view": [
+        "flb_simd/simd.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-libcurl/contracts",
+      "dependencies": [],
+      "modules": [
+        "libcurl/escape.qv",
+        "libcurl/global.qv",
+        "libcurl/slist.qv",
+        "libcurl/url.qv"
+      ],
+      "name": "quirin-provider-libcurl",
+      "namespace": "libcurl",
+      "published": {},
+      "resource_view": [
+        "libcurl/escape.qv",
+        "libcurl/global.qv",
+        "libcurl/slist.qv",
+        "libcurl/url.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-luajit/contracts",
+      "dependencies": [],
+      "modules": [
+        "luajit/call_debug.qv",
+        "luajit/error.qv",
+        "luajit/inspect.qv",
+        "luajit/push_raw.qv",
+        "luajit/stack.qv",
+        "luajit/state.qv",
+        "luajit/table_alloc.qv"
+      ],
+      "name": "quirin-provider-luajit",
+      "namespace": "luajit",
+      "published": {},
+      "resource_view": [
+        "luajit/call_debug.qv",
+        "luajit/error.qv",
+        "luajit/inspect.qv",
+        "luajit/push_raw.qv",
+        "luajit/stack.qv",
+        "luajit/state.qv",
+        "luajit/table_alloc.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-onigmo/contracts",
+      "dependencies": [],
+      "modules": [
+        "onigmo/init.qv",
+        "onigmo/names.qv",
+        "onigmo/regex.qv",
+        "onigmo/region.qv",
+        "onigmo/search.qv"
+      ],
+      "name": "quirin-provider-onigmo",
+      "namespace": "onigmo",
+      "published": {},
+      "resource_view": [
+        "onigmo/init.qv",
+        "onigmo/names.qv",
+        "onigmo/regex.qv",
+        "onigmo/region.qv",
+        "onigmo/search.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-openssl/contracts",
+      "dependencies": [],
+      "modules": [
+        "openssl/bio.qv",
+        "openssl/bio_slots.qv",
+        "openssl/bn.qv",
+        "openssl/engine.qv",
+        "openssl/err.qv",
+        "openssl/evp.qv",
+        "openssl/evp_digest.qv",
+        "openssl/init.qv",
+        "openssl/lookup.qv",
+        "openssl/pem.qv",
+        "openssl/pkcs12.qv",
+        "openssl/ssl.qv",
+        "openssl/ssl_ctx.qv",
+        "openssl/ssl_handshake.qv",
+        "openssl/ssl_handshake_setters.qv",
+        "openssl/ssl_io.qv",
+        "openssl/stack.qv",
+        "openssl/teardown_slots.qv",
+        "openssl/x509.qv",
+        "openssl/x509_lookup_slots.qv",
+        "openssl/x509_store.qv",
+        "openssl/x509_store_slots.qv"
+      ],
+      "name": "quirin-provider-openssl",
+      "namespace": "openssl",
+      "published": {},
+      "resource_view": [
+        "openssl/bio.qv",
+        "openssl/bio_slots.qv",
+        "openssl/bn.qv",
+        "openssl/engine.qv",
+        "openssl/err.qv",
+        "openssl/evp.qv",
+        "openssl/evp_digest.qv",
+        "openssl/init.qv",
+        "openssl/lookup.qv",
+        "openssl/pem.qv",
+        "openssl/pkcs12.qv",
+        "openssl/ssl.qv",
+        "openssl/ssl_ctx.qv",
+        "openssl/ssl_handshake.qv",
+        "openssl/ssl_handshake_setters.qv",
+        "openssl/ssl_io.qv",
+        "openssl/stack.qv",
+        "openssl/teardown_slots.qv",
+        "openssl/x509.qv",
+        "openssl/x509_lookup_slots.qv",
+        "openssl/x509_store.qv",
+        "openssl/x509_store_slots.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-sqlite/contracts",
+      "dependencies": [],
+      "modules": [
+        "sqlite/db.qv",
+        "sqlite/mem.qv",
+        "sqlite/stmt.qv"
+      ],
+      "name": "quirin-provider-sqlite",
+      "namespace": "sqlite",
+      "published": {},
+      "resource_view": [
+        "sqlite/db.qv",
+        "sqlite/mem.qv",
+        "sqlite/stmt.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-wamr/contracts",
+      "dependencies": [],
+      "modules": [
+        "wamr/exec.qv",
+        "wamr/memory.qv",
+        "wamr/runtime.qv"
+      ],
+      "name": "quirin-provider-wamr",
+      "namespace": "wamr",
+      "published": {},
+      "resource_view": [
+        "wamr/exec.qv",
+        "wamr/memory.qv",
+        "wamr/runtime.qv"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "contracts": "quirin-provider-yyjson/contracts",
+      "dependencies": [],
+      "modules": [
+        "yyjson/alc.qv",
+        "yyjson/doc.qv",
+        "yyjson/inlines.qv",
+        "yyjson/mut_doc.qv"
+      ],
+      "name": "quirin-provider-yyjson",
+      "namespace": "yyjson",
+      "published": {},
+      "resource_view": [
+        "yyjson/alc.qv",
+        "yyjson/doc.qv",
+        "yyjson/inlines.qv",
+        "yyjson/mut_doc.qv"
+      ],
+      "version": "0.1.0"
+    }
+  ],
+  "extends": "contract-load-path.json",
   "overrides": [],
-  "checkers": []
+  "schema_version": 1
 }

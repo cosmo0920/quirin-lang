@@ -1036,7 +1036,31 @@ fn read_manifest(
             package_spelling: record.package,
         });
     }
-    let mut all = shipped.load_path.crates().cloned().collect::<Vec<_>>();
+    // When a user crate on an extended load path declares explicit overrides
+    // targeting a shipped crate that derives the same namespace (migrating a
+    // shipped `qcore-provider-*` crate onto `quirin-provider-*` via
+    // `quirin-provider-plugin`), the user crate supersedes that shipped crate
+    // on the extended load path while `contract-load-path.json` keeps the
+    // shipped crate intact.
+    let superseded_shipped: BTreeSet<String> = crates
+        .iter()
+        .filter_map(|user| {
+            let same_ns_shipped = shipped
+                .load_path
+                .crates()
+                .find(|s| s.namespace == user.namespace)?;
+            let explicitly_overrides = overrides
+                .iter()
+                .any(|ov| ov.user_crate == user.name && ov.shipped_crate == same_ns_shipped.name);
+            explicitly_overrides.then(|| same_ns_shipped.name.clone())
+        })
+        .collect();
+    let mut all = shipped
+        .load_path
+        .crates()
+        .filter(|s| !superseded_shipped.contains(&s.name))
+        .cloned()
+        .collect::<Vec<_>>();
     all.extend(crates);
     let mut roots = shipped.contract_roots;
     roots.extend(contract_roots);

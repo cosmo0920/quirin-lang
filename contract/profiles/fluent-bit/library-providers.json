@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "contract_load_path": "../../../providers/contract-load-path.json",
+  "contract_load_path": "../../../providers/user-crates-load-path.json",
   "quirin_providers_only": false,
   "libraries": {
     "cmetrics": {
@@ -9,7 +9,7 @@
         "quirin-provider-cfl",
         "quirin-provider-mpack",
         "quirin-provider-msgpack",
-        "qcore-provider-cmetrics",
+        "quirin-provider-cmetrics",
         "quirin-provider-fluent-otel-proto"
       ],
       "dependent_libraries": []
@@ -20,7 +20,7 @@
         "quirin-provider-cfl",
         "quirin-provider-mpack",
         "quirin-provider-msgpack",
-        "qcore-provider-ctraces",
+        "quirin-provider-ctraces",
         "quirin-provider-fluent-otel-proto"
       ],
       "dependent_libraries": [

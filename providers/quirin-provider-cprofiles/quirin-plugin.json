@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_create"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_destroy"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_encode_msgpack_create"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_encode_msgpack_destroy"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_decode_msgpack_create"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_decode_msgpack_destroy"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_encode_text_create"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_encode_text_destroy"], "package": "checkers/cprofiles-check" }
+  ]
+}

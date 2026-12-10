@@ -1,0 +1,16 @@
+[package]
+name = "quirin-provider-flb-simd"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Quirin resource-custody contract plugin for Fluent Bit flb_simd.h"
+
+[dependencies]
+qcore-schemas = { workspace = true }
+quirin-provider-plugin = { path = "../quirin-provider-plugin" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "quirin-flb-simd-check"
+path = "src/bin/flb_simd_check.rs"

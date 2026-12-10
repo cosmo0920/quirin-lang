@@ -724,8 +724,6 @@ fn the_cycle19_provider_selection_is_the_cycle19_manifest_module_for_module() {
         resolved.closure_names().collect::<Vec<_>>(),
         [
             "qcore-provider-chunkio",
-            "qcore-provider-cmetrics",
-            "qcore-provider-ctraces",
             "qcore-provider-libevent",
             "qcore-provider-librdkafka",
             "quirin-provider-cfl",
@@ -778,7 +776,7 @@ fn every_real_crate_selected_whole_is_its_loader_view() {
     let repository = repository();
     let load_path = repository.join("providers/contract-load-path.json");
     let crates = real_crates(&repository);
-    assert_eq!(crates.len(), 12);
+    assert_eq!(crates.len(), 10);
     // The declared views are the loader's own.
     let probe = probe_resource_views(&load_path).unwrap();
     let declared: Value = serde_json::from_slice(&fs::read(&load_path).unwrap()).unwrap();

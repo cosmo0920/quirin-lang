@@ -146,6 +146,7 @@ impl ViewDeclaration {
                     SourceContractClauseKind::QuantCell => "quant cell".into(),
                     SourceContractClauseKind::QuantLink => "quant #link".into(),
                     SourceContractClauseKind::QuantViewOf => "quant #view_of".into(),
+                    SourceContractClauseKind::QuantAlign => "quant #align".into(),
                     SourceContractClauseKind::QuantViaRelation => "quant #via".into(),
                 },
                 expression: clause.value.expression_source.trim().to_owned(),

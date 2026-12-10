@@ -13,7 +13,7 @@
 // limitations under the License.
 
 //! Card LOG-PRINT-BODY-CONTRACTS: the shipped declarations of `cmt_log_print`
-//! (`qcore-provider-cmetrics`, `cmetrics/logging.qv`) and `cio_log_print`
+//! (`quirin-provider-cmetrics`, `cmetrics/logging.qv`) and `cio_log_print`
 //! (`qcore-provider-chunkio`, `chunkio/logging.qv`), read through rule 12n.
 //!
 //! Each states the five fixed parameters borrowed and the context's log
@@ -46,7 +46,7 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
 
 const CMETRICS: &str =
-    include_str!("../../../providers/qcore-provider-cmetrics/contracts/cmetrics/logging.qv");
+    include_str!("../../../providers/quirin-provider-cmetrics/contracts/cmetrics/logging.qv");
 const CHUNKIO: &str =
     include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/logging.qv");
 

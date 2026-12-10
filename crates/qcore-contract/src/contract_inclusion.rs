@@ -798,6 +798,7 @@ fn clauses_of(declaration: &SourceDeclaration) -> Vec<Clause> {
                             crate::contract_dependency::LINK_INTRODUCER.into()
                         }
                         SourceContractClauseKind::QuantViewOf => "quant #view_of".into(),
+                        SourceContractClauseKind::QuantAlign => "quant #align".into(),
                         SourceContractClauseKind::QuantViaRelation => "quant #via".into(),
                     };
                     (introducer, clause.value.expression_source.clone())

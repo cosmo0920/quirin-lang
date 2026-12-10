@@ -140,8 +140,8 @@ fn the_executable_crates_are_on_the_load_path_with_derived_namespaces() {
         crates,
         [
             "qcore-provider-chunkio",
-            "qcore-provider-cmetrics",
-            "qcore-provider-ctraces",
+            "quirin-provider-cmetrics",
+            "quirin-provider-ctraces",
             "qcore-provider-libevent",
             "qcore-provider-librdkafka",
             "quirin-provider-cfl",
@@ -155,8 +155,8 @@ fn the_executable_crates_are_on_the_load_path_with_derived_namespaces() {
     );
     for (name, namespace) in [
         ("qcore-provider-chunkio", "chunkio"),
-        ("qcore-provider-cmetrics", "cmetrics"),
-        ("qcore-provider-ctraces", "ctraces"),
+        ("quirin-provider-cmetrics", "cmetrics"),
+        ("quirin-provider-ctraces", "ctraces"),
         (LIBEVENT, "libevent"),
         (LIBRDKAFKA, "librdkafka"),
     ] {

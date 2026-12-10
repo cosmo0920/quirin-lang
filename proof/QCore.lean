@@ -560,6 +560,7 @@ import QCore.SettledLeakJoined
 import QCore.SettledLeakLeafless
 import QCore.ShortCircuit
 import QCore.SiblingBorrowedCalls
+import QCore.SimdVectorValue
 import QCore.SingleEmissionRoute
 import QCore.SizeofOperand
 import QCore.SlicePermissions

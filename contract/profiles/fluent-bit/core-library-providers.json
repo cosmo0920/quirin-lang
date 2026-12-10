@@ -9,7 +9,7 @@
         "quirin-provider-cfl",
         "quirin-provider-mpack",
         "quirin-provider-msgpack",
-        "qcore-provider-cmetrics",
+        "quirin-provider-cmetrics",
         "quirin-provider-fluent-otel-proto"
       ],
       "dependent_libraries": []
@@ -20,12 +20,23 @@
         "quirin-provider-cfl",
         "quirin-provider-mpack",
         "quirin-provider-msgpack",
-        "qcore-provider-ctraces",
+        "quirin-provider-ctraces",
         "quirin-provider-fluent-otel-proto"
       ],
       "dependent_libraries": [
         "cmetrics"
       ]
+    },
+    "cprofiles": {
+      "providers": [
+        "quirin-provider-libc",
+        "quirin-provider-cfl",
+        "quirin-provider-mpack",
+        "quirin-provider-msgpack",
+        "quirin-provider-cprofiles",
+        "quirin-provider-fluent-otel-proto"
+      ],
+      "dependent_libraries": []
     },
     "chunkio": {
       "providers": [
@@ -63,6 +74,8 @@
         "quirin-provider-msgpack",
         "quirin-provider-mpack",
         "quirin-provider-fluent-bit",
+        "quirin-provider-cmetrics",
+        "quirin-provider-ctraces",
         "quirin-provider-fluent-otel-proto",
         "quirin-provider-openssl",
         "quirin-provider-libcurl",
@@ -70,11 +83,14 @@
         "quirin-provider-sqlite",
         "quirin-provider-yyjson",
         "quirin-provider-luajit",
-        "quirin-provider-wamr"
+        "quirin-provider-wamr",
+        "quirin-provider-cprofiles",
+        "quirin-provider-flb-simd"
       ],
       "dependent_libraries": [
         "cmetrics",
         "ctraces",
+        "cprofiles",
         "chunkio",
         "librdkafka",
         "monkey-libevent"

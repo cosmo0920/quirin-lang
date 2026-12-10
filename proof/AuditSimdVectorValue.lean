@@ -1,0 +1,12 @@
+import QCore.SimdVectorValue
+
+#print axioms QCore.SimdVectorValue.scalar_lane_carries_zero_handles
+#print axioms QCore.SimdVectorValue.pointer_lane_always_refused
+#print axioms QCore.SimdVectorValue.vector_arith_always_refused
+#print axioms QCore.SimdVectorValue.vector_param_or_return_always_refused
+#print axioms QCore.SimdVectorValue.uncontracted_call_refused
+#print axioms QCore.SimdVectorValue.admitted_simd_preserves_custody
+#print axioms QCore.SimdVectorValue.simd_trace_preserves_custody
+#print axioms QCore.SimdVectorValue.align_16_valid
+#print axioms QCore.SimdVectorValue.zero_align_refused
+#print axioms QCore.SimdVectorValue.weak_interior_stride_progress

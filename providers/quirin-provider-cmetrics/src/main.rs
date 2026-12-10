@@ -85,8 +85,8 @@ mod tests {
     #[test]
     fn namespace_is_derived_and_published_modules_are_owned() {
         let derived = env!("CARGO_PKG_NAME")
-            .strip_prefix("qcore-provider-")
-            .expect("an executable contract crate is named qcore-provider-NAME")
+            .strip_prefix("quirin-provider-")
+            .expect("an executable contract crate is named quirin-provider-NAME")
             .replace('-', "_");
         assert_eq!(NAMESPACE, derived);
         assert!(PUBLISHED.windows(2).all(|pair| pair[0] < pair[1]));

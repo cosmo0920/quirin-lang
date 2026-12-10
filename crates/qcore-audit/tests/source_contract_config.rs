@@ -285,7 +285,7 @@ fn helper_policies_share_the_primary_policy_snapshot_budget() {
 fn relocated_real_cmetrics_bundle_has_exact_policy_parity_without_a_provider() {
     let fixture = Fixture::new();
     let owner =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../providers/qcore-provider-cmetrics");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../providers/quirin-provider-cmetrics");
     let inventory_bytes = fs::read(owner.join("contracts.json")).unwrap();
     let inventory: Value = serde_json::from_slice(&inventory_bytes).unwrap();
     let bundle = fixture.0.join("relocated-data");
@@ -343,7 +343,7 @@ fn shipped_cmetrics_selection_loads_canonical_policy() {
     )
     .unwrap();
     let expected = fs::read_to_string(
-        root.join("providers/qcore-provider-cmetrics/contracts/cmetrics/counter_reset.qv"),
+        root.join("providers/quirin-provider-cmetrics/contracts/cmetrics/counter_reset.qv"),
     )
     .unwrap();
     assert_eq!(policies.contract_for_library("cmetrics").unwrap(), expected);

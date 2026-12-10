@@ -340,9 +340,10 @@ fn a_table_candidate_stating_nothing_at_the_path_keeps_the_payload() {
 }
 
 const CMT_MPACK: &str =
-    include_str!("../../../providers/qcore-provider-cmetrics/contracts/cmetrics/mpack_utils.qv");
-const CTR_CONTEXT: &str =
-    include_str!("../../../providers/qcore-provider-ctraces/contracts/ctraces/context_lifetime.qv");
+    include_str!("../../../providers/quirin-provider-cmetrics/contracts/cmetrics/mpack_utils.qv");
+const CTR_CONTEXT: &str = include_str!(
+    "../../../providers/quirin-provider-ctraces/contracts/ctraces/context_lifetime.qv"
+);
 
 /// The shipped table clauses: the cmetrics and ctraces map unpackers, each
 /// the one table declaration of its module, and neither module states a

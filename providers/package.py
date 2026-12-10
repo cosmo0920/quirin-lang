@@ -39,7 +39,10 @@ def digest(path):
 
 
 def templates():
-    return sorted(ROOT.glob("qcore-provider-*/provider-template.json"))
+    return sorted(
+        list(ROOT.glob("qcore-provider-*/provider-template.json"))
+        + list(ROOT.glob("quirin-provider-*/provider-template.json"))
+    )
 
 
 TEMPLATE_BEGIN = b"<<<qcore.provider-template.v1:begin>>>"
@@ -896,7 +899,8 @@ def checkers(target, audit_bin=None):
     for name in contracts.USER_LOAD_PATH_PACKAGES:
         crate = ROOT / name
         manifest = tomllib.loads((crate / "Cargo.toml").read_text())
-        binaries = [entry["name"] for entry in manifest.get("bin", [])]
+        binaries = [entry["name"] for entry in manifest.get("bin", [])
+                    if entry["name"].endswith("-check")]
         bindings = json.loads((crate / "quirin-plugin.json").read_text())["checkers"]
         packages = sorted({binding["package"] for binding in bindings})
         if not packages:

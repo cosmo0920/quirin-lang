@@ -500,6 +500,14 @@ pub const VA_LIST_ABI_TYPE: &str = "va_list";
 /// (borrowed-only, parameter-only, never a result type in v1).
 pub const RECORD_ABI_TYPE: &str = "record";
 
+/// Projection of a scalar-lane SIMD vector type (`__attribute__((vector_size(..)))`,
+/// `ext_vector_type`, `neon_vector_type`, e.g. `__m128i` / `flb_vector8`).
+///
+/// Deliberately not in [`POINTER_ABI_TYPES`]: every lane is a scalar value and
+/// holds zero resource handles, so only `resource_borrowed` (parameters) and
+/// `resource_return_none()` (results) are admitted.
+pub const SIMD_VECTOR_ABI_TYPE: &str = "simd_vec";
+
 /// The introducer of the retired `qcore-premise` comment directive (card
 /// HASH-CONTRACTS, superseded by HASH-CLAUSE's `resource_literal_argument`
 /// clause).
@@ -782,6 +790,7 @@ fn parameter_abi_types() -> impl Iterator<Item = &'static str> {
         .chain(std::iter::once(FUNCTION_POINTER_ABI_TYPE))
         .chain(std::iter::once(VA_LIST_ABI_TYPE))
         .chain(std::iter::once(RECORD_ABI_TYPE))
+        .chain(std::iter::once(SIMD_VECTOR_ABI_TYPE))
 }
 
 /// The result vocabulary: `unit` plus every parameter type except `va_list`
@@ -2079,6 +2088,7 @@ fn load_function_in(
                 // Card CONNECT-ADOPT-DECLARED-DEPENDENCIES: a link.
                 SourceContractClauseKind::QuantLink => crate::contract_dependency::LINK_INTRODUCER,
                 SourceContractClauseKind::QuantViewOf => "quant #view_of",
+                SourceContractClauseKind::QuantAlign => "quant #align",
                 SourceContractClauseKind::QuantViaRelation => "quant #via",
                 _ => return Err("unsupported error, any-exit, or quantitative clause"),
             };
@@ -2215,6 +2225,7 @@ fn load_function_in(
     let mut cell_releases: Vec<(String, descriptor_cell::WrittenEquality)> = Vec::new();
     let mut removal_guards: Vec<descriptor_cell::WrittenEquality> = Vec::new();
     let mut linkage_markers = 0_usize;
+    let mut simd_align_bytes: Option<u32> = None;
     for clause in clauses {
         if clause.value.kind == SourceContractClauseKind::QuantProposition {
             // The whole graph was type checked above; this is an explicit
@@ -2233,6 +2244,23 @@ fn load_function_in(
             // Declarative contract view-linkage (`quant #view_of dir/module.qv;`),
             // verified by `contract_views` and `quirin-audit views`; adds no
             // runtime custody obligation.
+            continue;
+        }
+        if clause.value.kind == SourceContractClauseKind::QuantAlign {
+            let align = clause
+                .value
+                .expression_source
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u32>().ok())
+                .filter(|n| *n > 0 && n.is_power_of_two())
+                .ok_or_else(|| {
+                    "quant #align requires a positive power-of-two byte alignment".to_owned()
+                })?;
+            if simd_align_bytes.is_some() {
+                return Err("duplicate `quant #align` clause in the same contract".into());
+            }
+            simd_align_bytes = Some(align);
             continue;
         }
         if clause.value.kind == SourceContractClauseKind::QuantViaRelation {
@@ -3260,6 +3288,7 @@ fn load_function_in(
         contract.link_preconditions = collected.link_preconditions.clone();
         contract.confined_writes = confined_writes.clone();
         contract.interior_limited = interior_limited.clone();
+        contract.simd_align_bytes = simd_align_bytes;
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {

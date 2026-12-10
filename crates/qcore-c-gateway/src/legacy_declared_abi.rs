@@ -235,7 +235,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_contract::contract_loader::{
-    self, DeclaredAbiSignature, FUNCTION_POINTER_ABI_TYPE, RECORD_ABI_TYPE, VA_LIST_ABI_TYPE,
+    self, DeclaredAbiSignature, FUNCTION_POINTER_ABI_TYPE, RECORD_ABI_TYPE, SIMD_VECTOR_ABI_TYPE,
+    VA_LIST_ABI_TYPE,
 };
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::reason::ReasonCategory;
@@ -901,6 +902,11 @@ enum TypedefTarget {
     /// pointer typedef and the inline declarator read; the type itself, and
     /// a deeper pointer, stay unread.
     Function,
+    /// Scalar-lane SIMD vector typedef (`__attribute__((__vector_size__(16)))`,
+    /// `ext_vector_type`, `neon_vector_type`, e.g. `__m128i` / `uint8x16_t`).
+    /// Never contains pointer lanes; projects to [`SIMD_VECTOR_ABI_TYPE`] by
+    /// value and to a regular object pointer under `*`.
+    SimdVector,
     /// This reader does not commit to the target.
     Unresolved,
 }
@@ -977,6 +983,9 @@ fn read_typedef_declarator<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTar
         return Some(read);
     }
     if let Some(read) = read_aggregate_typedef(slice) {
+        return Some(read);
+    }
+    if let Some(read) = read_simd_vector_typedef(slice) {
         return Some(read);
     }
     let last = slice.last().copied().filter(|last| is_c_identifier(last))?;
@@ -1130,6 +1139,60 @@ fn read_aggregate_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTarg
         None => TypedefTarget::Aggregate { stars },
     };
     Some((name, target))
+}
+
+/// Scalar-lane SIMD vector typedef, e.g.
+/// `typedef long long __m128i __attribute__((__vector_size__(16), __aligned__(16)));`
+/// or `typedef __attribute__((neon_vector_type(16))) uint8_t uint8x16_t;`.
+///
+/// Refuses (`None`) any pointer-lane vector (`*`), aggregate (`struct`/`union`/
+/// `enum`), or declarator punctuation outside `__attribute__((…))`.
+fn read_simd_vector_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTarget)> {
+    let mut has_vector_attr = false;
+    let mut bare: Vec<&'a str> = Vec::new();
+    let mut index = 0usize;
+    while index < slice.len() {
+        if matches!(slice[index], "__attribute__" | "__attribute")
+            && slice.get(index + 1) == Some(&"(")
+        {
+            let close = matching_close(slice, index + 1)?;
+            let attr_tokens = &slice[index + 2..close];
+            if attr_tokens.iter().any(|token| {
+                matches!(
+                    *token,
+                    "vector_size"
+                        | "__vector_size__"
+                        | "ext_vector_type"
+                        | "__ext_vector_type__"
+                        | "neon_vector_type"
+                        | "neon_polyvector_type"
+                )
+            }) {
+                has_vector_attr = true;
+            }
+            index = close + 1;
+            continue;
+        }
+        bare.push(slice[index]);
+        index += 1;
+    }
+    if !has_vector_attr || bare.len() < 2 {
+        return None;
+    }
+    let name = *bare.last()?;
+    if !is_c_identifier(name) {
+        return None;
+    }
+    let specifiers = &bare[..bare.len() - 1];
+    if specifiers.iter().any(|token| {
+        matches!(
+            *token,
+            "*" | "(" | ")" | "[" | "]" | "{" | "}" | "," | "struct" | "union" | "enum"
+        ) || !is_c_identifier(token)
+    }) {
+        return None;
+    }
+    Some((name, TypedefTarget::SimdVector))
 }
 
 /// Read the declaration whose declarator name stands at `index`, if the tokens
@@ -1669,6 +1732,10 @@ fn project_declarator(
                     // Card W43-LIBC-ABI-READER-SHAPES: a pointer to a
                     // transparent union stays unread, as before the card.
                     Some(TypedefTarget::TransparentUnion) => return None,
+                    Some(TypedefTarget::SimdVector) => {
+                        let projection = pointer_projection(stars, const_pointee);
+                        return (!projection.is_empty()).then_some(projection);
+                    }
                     Some(TypedefTarget::Unresolved) | None => false,
                 }
             }
@@ -1747,6 +1814,7 @@ fn resolve_typedef(
         }
         TypedefTarget::UntaggedEnum => return Some(TypedefTarget::UntaggedEnum),
         TypedefTarget::TransparentUnion => return Some(TypedefTarget::TransparentUnion),
+        TypedefTarget::SimdVector => return Some(TypedefTarget::SimdVector),
         TypedefTarget::Declarator { specifiers, stars } => (specifiers, *stars),
     };
     let core = specifiers
@@ -1802,6 +1870,12 @@ fn resolve_typedef(
             // union's own typedef name only, so a further name for it (or a
             // pointer to it) stays unread, as before the card.
             Some(TypedefTarget::TransparentUnion) => return None,
+            Some(TypedefTarget::SimdVector) if stars == 0 => {
+                return Some(TypedefTarget::SimdVector);
+            }
+            Some(TypedefTarget::SimdVector) => {
+                return Some(TypedefTarget::Aggregate { stars });
+            }
             Some(TypedefTarget::Unresolved) | None => {}
         }
     }
@@ -2023,6 +2097,9 @@ fn project_scalar(
                 TypedefTarget::FunctionPointer => Some(BTreeSet::from([FUNCTION_POINTER_ABI_TYPE])),
                 // A function type's value is no parameter spelling.
                 TypedefTarget::Function | TypedefTarget::Unresolved => None,
+                // A scalar-lane SIMD vector projects to `SIMD_VECTOR_ABI_TYPE`
+                // (`simd_vec`), valid at both parameter and result positions.
+                TypedefTarget::SimdVector => Some(BTreeSet::from([SIMD_VECTOR_ABI_TYPE])),
             }
         }
         // An enumeration's compatible integer type is implementation-defined

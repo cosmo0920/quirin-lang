@@ -3776,7 +3776,14 @@ fn analyze_translation_unit_under_holds(
             specifications: &withdrawn_specifications,
         },
         |summary, name| {
-            dialect_hook::name_refusals(summary, &tokens, name, &dialect_refusals, &extensions);
+            dialect_hook::name_refusals(
+                summary,
+                &tokens,
+                name,
+                &dialect_refusals,
+                &extensions,
+                input,
+            );
         },
     );
     crate::contract_dependencies::unit_evidence(
@@ -3802,6 +3809,7 @@ fn analyze_translation_unit_under_holds(
                     &name,
                     &dialect_refusals,
                     &extensions,
+                    input,
                 );
                 // Card W45-FB-BACKLOG-CUSTODY: a withdrawn specification keeps
                 // its defining function out of `Safe`.

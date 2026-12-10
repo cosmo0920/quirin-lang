@@ -71,8 +71,8 @@ ROOT = Path(__file__).resolve().parent
 # API is owned by its data crate, quirin-provider-fluent-bit.
 OWNERS = {
     "qcore-provider-chunkio": ("chunkio",),
-    "qcore-provider-cmetrics": ("cmetrics",),
-    "qcore-provider-ctraces": ("ctraces",),
+    "quirin-provider-cmetrics": ("cmetrics",),
+    "quirin-provider-ctraces": ("ctraces",),
     "qcore-provider-libevent": ("monkey",),
     "qcore-provider-librdkafka": ("librdkafka",),
 }
@@ -145,7 +145,10 @@ NON_CONTRACT_PACKAGES = ("qcore-provider-conformance", "quirin-provider-plugin")
 USER_LOAD_PATH_PACKAGES = ("quirin-provider-openssl", "quirin-provider-libcurl",
                            "quirin-provider-onigmo", "quirin-provider-sqlite",
                            "quirin-provider-yyjson", "quirin-provider-luajit",
-                           "quirin-provider-wamr")
+                           "quirin-provider-wamr", "quirin-provider-cprofiles",
+                           "quirin-provider-cmetrics",
+                           "quirin-provider-ctraces",
+                           "quirin-provider-flb-simd")
 USER_LOAD_PATH = "user-crates-load-path.json"
 NAMESPACE_CONST = re.compile(r'^pub const NAMESPACE: &str = "([a-z_][a-z0-9_]*)";$', re.M)
 PUBLISHED_CONST = re.compile(r'^pub const PUBLISHED: &\[&str\] = &\[([^\]]*)\];$', re.M)

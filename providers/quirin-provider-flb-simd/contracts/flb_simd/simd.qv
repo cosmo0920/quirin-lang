@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Audited resource-custody contracts for Fluent Bit `include/fluent-bit/flb_simd.h`
+// (SSE2 / NEON / RVV scalar-lane SIMD helpers).
+//
+// Every lane of `flb_vector8` / `flb_vector32` is a scalar integer value (zero
+// resource handles; Lean `QCore.SimdVectorValue`). All functions borrow their
+// arguments and return no heap ownership (`resource_return_none()`).
+// `quant #align 16 multiple;` records the weak interior-boundary 16-byte vector
+// stride multiple for SIMD lane operations (effective only within interior
+// custody; never weakens heap custody).
+
+module contract;
+
+extern fn flb_vector8_load(v: ptr<mut, u8>, s: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_has_zero(v: simd_vec) -> bool
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_ssub(v1: simd_vec, v2: simd_vec) -> simd_vec
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v1);
+    ensures normal resource_borrowed(v2);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_eq(v1: simd_vec, v2: simd_vec) -> simd_vec
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v1);
+    ensures normal resource_borrowed(v2);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector32_eq(v1: simd_vec, v2: simd_vec) -> simd_vec
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v1);
+    ensures normal resource_borrowed(v2);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_broadcast(c: u8) -> simd_vec
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_is_highbit_set(v: simd_vec) -> bool
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_has(v: simd_vec, c: u8) -> bool
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_vector8_has_le(v: simd_vec, c: u8) -> bool
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simd_info() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

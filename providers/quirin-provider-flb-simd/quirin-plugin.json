@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "module": "flb_simd/simd.qv",
+      "functions": [
+        "flb_simd_info",
+        "flb_vector32_eq",
+        "flb_vector8_broadcast",
+        "flb_vector8_eq",
+        "flb_vector8_has",
+        "flb_vector8_has_le",
+        "flb_vector8_has_zero",
+        "flb_vector8_is_highbit_set",
+        "flb_vector8_load",
+        "flb_vector8_ssub"
+      ],
+      "package": "checkers/flb-simd-check"
+    }
+  ],
+  "overrides": []
+}

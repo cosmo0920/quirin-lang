@@ -235,6 +235,9 @@ pub enum SourceContractClauseKind {
     /// `qcore_contract::contract_views` and `quirin-audit views`; adds no
     /// runtime obligation).
     QuantViewOf,
+    /// Weak interior-boundary alignment/stride multiple: `quant #align N multiple;`
+    /// (or `quant #align N;`), where `N` is a positive power-of-two byte alignment.
+    QuantAlign,
     /// Card R131-CONST-REFINES-MUT (contract specification §C04.23.6):
     /// `quant #via NAME;` with `NAME` a relation trait of the closed
     /// refinement prelude
@@ -1505,6 +1508,17 @@ impl<'a> SourceParser<'a> {
                 cursor = self.semicolon_before(cursor + 3, close)? + 1;
                 continue;
             }
+            // Weak interior-boundary alignment/stride multiple:
+            // `quant #align N multiple;` (or `quant #align N;`).
+            if block != LinkageBlock::Link
+                && self.word(cursor, "quant")
+                && self.symbol(cursor + 1, Symbol::Hash)
+                && self.word(cursor + 2, "align")
+            {
+                clauses.push(self.align_clause(clause_start, close)?);
+                cursor = self.semicolon_before(cursor + 3, close)? + 1;
+                continue;
+            }
             // Card R131-CONST-REFINES-MUT: a prelude relation's enabling.
             if block == LinkageBlock::Contract
                 && self.word(cursor, "quant")
@@ -1895,6 +1909,49 @@ impl<'a> SourceParser<'a> {
                 kind: SourceContractClauseKind::QuantViewOf,
                 expression_span,
                 expression_source: target.to_owned(),
+            },
+        })
+    }
+
+    /// Weak interior-boundary alignment/stride multiple:
+    /// `quant #align N multiple;` (or `quant #align N;`), where `N` is a
+    /// positive power-of-two byte boundary (e.g. `16` for 128-bit SIMD).
+    fn align_clause(
+        &self,
+        clause_start: usize,
+        close: usize,
+    ) -> Result<Located<SourceContractClause>, SourceParseError> {
+        let start = clause_start + 3;
+        let semicolon = self.semicolon_before(start, close)?;
+        if start == semicolon {
+            return Err(self.error(
+                start,
+                "align-boundary: expected `quant #align N multiple;` with positive power-of-two N",
+            ));
+        }
+        let expression_span = self.range_span(start, semicolon);
+        let raw = self.source[expression_span.start..expression_span.end].trim();
+        let parts: Vec<&str> = raw.split_whitespace().collect();
+        let valid_n = match parts.as_slice() {
+            [num] | [num, "multiple"] => num
+                .parse::<u32>()
+                .ok()
+                .filter(|n| *n > 0 && n.is_power_of_two()),
+            _ => None,
+        };
+        if valid_n.is_none() {
+            return Err(self.error(
+                start,
+                "align-boundary: expected `quant #align N multiple;` (or `quant #align N;`) \
+                 with positive power-of-two byte alignment N",
+            ));
+        }
+        Ok(Located {
+            span: self.range_span(clause_start, semicolon + 1),
+            value: SourceContractClause {
+                kind: SourceContractClauseKind::QuantAlign,
+                expression_span,
+                expression_source: parts.join(" "),
             },
         })
     }
