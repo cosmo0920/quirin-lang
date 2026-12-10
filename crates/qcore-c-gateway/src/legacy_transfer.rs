@@ -4500,16 +4500,16 @@ pub(super) fn transfer_base(
                     && frame.is_none()
                     && node.lookup_read.is_none()
                     && !context.exact_return_bases.is_empty())
-                    .then(|| {
-                        super::derived_member_return::read_view(
-                            &state,
-                            &context.derived_bases,
-                            bases,
-                            chains.iter().map(|chain| chain.root.as_str()),
-                            |base| transfer::null_join_route::refuses_premise(&state, base),
-                        )
-                    })
-                    .flatten()
+                .then(|| {
+                    super::derived_member_return::read_view(
+                        &state,
+                        &context.derived_bases,
+                        bases,
+                        chains.iter().map(|chain| chain.root.as_str()),
+                        |base| transfer::null_join_route::refuses_premise(&state, base),
+                    )
+                })
+                .flatten()
             });
         let read_state = view.as_ref().unwrap_or(&state);
         let mut read_failed = !alias_failures.is_empty();
