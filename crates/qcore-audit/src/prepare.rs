@@ -81,7 +81,7 @@ use crate::prepare_json::PyJson;
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
 [--output DIR] [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] \
-[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core] [-- CURRENT-ARGUMENTS...]]
+[--build-jobs N] [--link] [--verbose] [--run [--jobs N] [--no-function-linker] [--clear-cache] [--fluent-bit-core | --fb-core | --fluent-bit-plugin | --fb-plugin] [-- CURRENT-ARGUMENTS...]]
        quirin-audit prepare clang-build [--fluent-bit DIR] [--revision REV] [--output DIR] \
 [--clang PATH] [--clangxx PATH] [--cmake PATH] [--repository DIR] [--build-jobs N] [--link] [--verbose]
        quirin-audit prepare monkey --fluent-bit DIR [--output DIR] [--clang PATH] \
@@ -89,6 +89,10 @@ pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revis
 
 /// Fluent Bit core selection wired by `--fluent-bit-core` / `--fb-core`.
 const FLUENT_BIT_CORE_SELECTION: &str = "contract/profiles/fluent-bit/core-throttle-selection.json";
+
+/// Fluent Bit plugin-lifecycle + filter_wasm / out_es / out_http selection wired
+/// by `--fluent-bit-plugin` / `--fb-plugin`.
+const FLUENT_BIT_PLUGIN_SELECTION: &str = "contract/profiles/fluent-bit/plugin-selection.json";
 
 /// Fluent Bit core + user-crate providers wired by `--fluent-bit-core` / `--fb-core`.
 const FLUENT_BIT_CORE_LIBRARY_PROVIDERS: &str =
@@ -167,6 +171,7 @@ struct Options {
     no_function_linker: bool,
     clear_cache: bool,
     fluent_bit_core: bool,
+    fluent_bit_plugin: bool,
 }
 
 fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
@@ -229,7 +234,30 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
             if options.fluent_bit_core {
                 return Err(format!("{flag} is given twice"));
             }
+            if options.fluent_bit_plugin {
+                return Err(
+                    "--fluent-bit-core / --fb-core cannot be combined with --fluent-bit-plugin / --fb-plugin"
+                        .into(),
+                );
+            }
             options.fluent_bit_core = true;
+            index += 1;
+            continue;
+        }
+        if flag == "--fluent-bit-plugin" || flag == "--fb-plugin" {
+            if step != Step::All {
+                return Err(format!("{flag} applies to `prepare --run`\n{USAGE}"));
+            }
+            if options.fluent_bit_plugin {
+                return Err(format!("{flag} is given twice"));
+            }
+            if options.fluent_bit_core {
+                return Err(
+                    "--fluent-bit-plugin / --fb-plugin cannot be combined with --fluent-bit-core / --fb-core"
+                        .into(),
+                );
+            }
+            options.fluent_bit_plugin = true;
             index += 1;
             continue;
         }
@@ -305,6 +333,11 @@ fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
     if options.fluent_bit_core && !options.run {
         return Err(
             "--fluent-bit-core / --fb-core controls the chained audit; it needs --run".into(),
+        );
+    }
+    if options.fluent_bit_plugin && !options.run {
+        return Err(
+            "--fluent-bit-plugin / --fb-plugin controls the chained audit; it needs --run".into(),
         );
     }
     if step == Step::Monkey && options.fluent_bit.is_none() {
@@ -1045,10 +1078,10 @@ fn prepare_all(
     } else {
         None
     };
-    if options.fluent_bit_core {
-        let audit_bin = executable
-            .as_deref()
-            .ok_or("--fluent-bit-core / --fb-core requires --run")?;
+    if options.fluent_bit_core || options.fluent_bit_plugin {
+        let audit_bin = executable.as_deref().ok_or(
+            "--fluent-bit-core / --fb-core / --fluent-bit-plugin / --fb-plugin requires --run",
+        )?;
         prepare_user_crate_checkers(repository, audit_bin, options.verbose)?;
     }
     let started = Instant::now();
@@ -1210,6 +1243,7 @@ fn prepare_all(
         "run": {
             "requested": options.run,
             "fluent_bit_core": options.fluent_bit_core,
+            "fluent_bit_plugin": options.fluent_bit_plugin,
             "current_argv": options.run.then(|| current.clone()),
             "QCORE_CLANG": audit_clang,
         },
@@ -1339,6 +1373,13 @@ fn chained_current_arguments(
         current.extend([
             "--selection".into(),
             text(&repository.join(FLUENT_BIT_CORE_SELECTION))?.into(),
+            "--library-providers".into(),
+            text(&repository.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS))?.into(),
+        ]);
+    } else if options.fluent_bit_plugin {
+        current.extend([
+            "--selection".into(),
+            text(&repository.join(FLUENT_BIT_PLUGIN_SELECTION))?.into(),
             "--library-providers".into(),
             text(&repository.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS))?.into(),
         ]);
@@ -1955,6 +1996,47 @@ mod tests {
                 "/bin/quirin-audit".to_owned(),
             ]
         );
+    }
+
+    #[test]
+    fn fluent_bit_plugin_gate_wires_selection_and_user_crate_providers() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        for flag in ["--fluent-bit-plugin", "--fb-plugin"] {
+            let (step, options) = parse(&args(&["--run", flag])).unwrap();
+            assert_eq!(step, Step::All);
+            assert!(options.fluent_bit_plugin);
+            assert!(!options.fluent_bit_core);
+        }
+        assert!(parse(&args(&["--fb-plugin"])).is_err());
+        assert!(parse(&args(&["--run", "--fb-core", "--fb-plugin"])).is_err());
+        assert!(parse(&args(&["--run", "--fb-plugin", "--fb-core"])).is_err());
+        assert!(parse(&args(&["--run", "--fb-plugin", "--fluent-bit-plugin"])).is_err());
+
+        let selection =
+            crate::unit_selection::UnitSelection::load(&root.join(FLUENT_BIT_PLUGIN_SELECTION))
+                .expect("plugin-selection.json must parse");
+        assert_eq!(selection.name, "fluent-bit-plugin");
+        for required_file in [
+            "src/flb_filter.c",
+            "src/flb_custom.c",
+            "src/flb_plugin.c",
+            "src/flb_plugin_proxy.c",
+            "src/flb_processor.c",
+            "src/flb_http_client.c",
+            "src/flb_upstream.c",
+            "plugins/filter_wasm/filter_wasm.c",
+            "plugins/out_es/es.c",
+            "plugins/out_http/http.c",
+        ] {
+            assert!(
+                selection.groups[0].files.iter().any(|f| f == required_file),
+                "plugin-selection.json must include `{required_file}`"
+            );
+        }
     }
 
     #[cfg(unix)]

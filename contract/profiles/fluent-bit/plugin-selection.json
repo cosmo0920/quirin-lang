@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "name": "fluent-bit-plugin",
+  "description": "Fluent Bit plugin lifecycles (filter, custom, plugin, plugin_alias, plugin_proxy, processor), HTTP/upstream/network/connection/gzip/oauth2/signv4 components, and filter_wasm, out_es, and out_http plugins audited with shipped and plugin-defined user-crate contracts via --fb-plugin.",
+  "groups": [
+    {
+      "library": "fluent_bit",
+      "label": "fluent-bit-plugin",
+      "files": [
+        "src/flb_filter.c",
+        "src/flb_custom.c",
+        "src/flb_plugin.c",
+        "src/flb_plugin_alias.c",
+        "src/flb_plugin_proxy.c",
+        "src/flb_processor.c",
+        "src/flb_connection.c",
+        "src/flb_network.c",
+        "src/flb_upstream.c",
+        "src/flb_upstream_ha.c",
+        "src/flb_upstream_node.c",
+        "src/flb_http_client.c",
+        "src/flb_http_client_debug.c",
+        "src/flb_http_client_http1.c",
+        "src/flb_http_client_http2.c",
+        "src/flb_gzip.c",
+        "src/flb_oauth2.c",
+        "src/flb_signv4.c",
+        "src/flb_signv4_ng.c",
+        "plugins/filter_wasm/filter_wasm.c",
+        "plugins/out_es/es.c",
+        "plugins/out_es/es_bulk.c",
+        "plugins/out_es/es_conf.c",
+        "plugins/out_es/murmur3.c",
+        "plugins/out_http/http.c",
+        "plugins/out_http/http_conf.c"
+      ]
+    }
+  ]
+}
