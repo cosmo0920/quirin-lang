@@ -188,6 +188,7 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
 // these glibc headers are never read on Windows: llp64-scan: allow
 const HEADERS: &str = "\
 #define _GNU_SOURCE
+#include <arpa/inet.h>
 #include <ctype.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -483,13 +484,15 @@ void base_released(void) {
 /// The section marker of card W43-LIBC-ABI-READER-SHAPES in `socket.qv`.
 const READER_SHAPES_SECTION: &str = "// ## Card W43-LIBC-ABI-READER-SHAPES";
 
-/// The names that section declares.
-const READER_SHAPES_DECLARED: [&str; 7] = [
+/// The names that section declares (seven transparent-union socket calls plus
+/// `inet_pton`, added and audited in `27f2d252b`).
+const READER_SHAPES_DECLARED: [&str; 8] = [
     "accept",
     "accept4",
     "bind",
     "connect",
     "getsockname",
+    "inet_pton",
     "recvfrom",
     "sendto",
 ];
@@ -507,6 +510,7 @@ ssize_t c_recvfrom(int fd, void *b, size_t n, struct sockaddr *a, socklen_t *l) 
     return recvfrom(fd, b, n, 0, a, l);
 }
 int c_getsockname(int fd, struct sockaddr *a, socklen_t *l) { return getsockname(fd, a, l); }
+int c_inet_pton(int af, const char *s, void *d) { return inet_pton(af, s, d); }
 int c_getpeername(int fd, struct sockaddr *a, socklen_t *l) { return getpeername(fd, a, l); }
 void c_accept(int fd) { int c = accept(fd, NULL, NULL); if (c < 0) return; close(c); }
 void c_accept4(int fd) {
@@ -519,7 +523,7 @@ unsigned long long c_strtoull(const char *s) { return strtoull(s, NULL, 10); }
 ";
 
 #[test]
-fn the_reader_shapes_section_declares_exactly_its_seven_names() {
+fn the_reader_shapes_section_declares_exactly_its_eight_names() {
     let socket = MODULES
         .iter()
         .find(|(name, _)| *name == "libc/socket.qv")
