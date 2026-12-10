@@ -249,3 +249,44 @@ contract {
     ensures normal resource_released(wasm_config, nullable);
     ensures normal resource_return_none();
 };
+
+// src/flb_network.c:2240-2255. Read-only check of `address->ss_family`;
+// returns the sockaddr byte size or 0.
+extern fn flb_network_address_size(address: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(address);
+    ensures normal resource_return_none();
+};
+
+// src/flb_network.c:2389-2410. Formats peer IP string and port into caller
+// buffers and writes scalar `*str_output_data_size`; no custody transfer.
+extern fn flb_net_socket_address_info(fd: i32,
+                                      address: ptr<mut, u8>,
+                                      port_output_buffer: ptr<mut, u8>,
+                                      str_output_buffer: ptr<mut, u8>,
+                                      str_output_buffer_size: i32,
+                                      str_output_data_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(port_output_buffer);
+    ensures normal resource_borrowed(str_output_buffer);
+    ensures normal resource_borrowed(str_output_buffer_size);
+    ensures normal resource_borrowed(str_output_data_size);
+    ensures normal resource_return_none();
+};
+
+// src/flb_processor.c:1268. Reads key `k` and variant `v` (borrowing both)
+// and installs a copy on processor unit `pu`; returns scalar status.
+extern fn flb_processor_unit_set_property(pu: ptr<mut, u8>,
+                                          k: ptr<const, u8>,
+                                          v: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pu);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
