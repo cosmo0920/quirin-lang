@@ -40,21 +40,42 @@ use crate::bound_untracked::{BindingClass, Premise, decide, rooted_at};
 use crate::indirect_chain_access::{AccessChain, ChainView, LinkBinding, chain_resolves};
 
 /// Whether `base`'s binding is the target-free, possibly-null borrowed alias
-/// decision 1 reads non-null at a dereference. `QCore.NullDeref.premised`.
+/// decision 1 (rule 14n) or rule 120 (`Derived(Borrowed)`) reads non-null at a
+/// dereference. `QCore.DerivedNullPremiseAndLiteralFallback.premised`.
 pub(super) fn premised(state: &super::AbstractState, base: &str) -> bool {
     state.pointers.get(base).is_some_and(|pointer| {
-        crate::null_premise::premised_shape(
+        let derivation = match pointer.derivation {
+            super::Derivation::Identity => {
+                crate::derived_null_premise_literal::PremisedDerivation::Identity
+            }
+            super::Derivation::Derived {
+                extent: qcore_schemas::contract::DerivedExtent::Borrowed,
+                ..
+            } => crate::derived_null_premise_literal::PremisedDerivation::DerivedBorrowed,
+            super::Derivation::Derived {
+                extent: qcore_schemas::contract::DerivedExtent::Exact,
+                ..
+            } => crate::derived_null_premise_literal::PremisedDerivation::DerivedExact,
+            super::Derivation::Derived {
+                extent: qcore_schemas::contract::DerivedExtent::Interior,
+                ..
+            } => crate::derived_null_premise_literal::PremisedDerivation::DerivedInterior,
+            super::Derivation::Mixed => {
+                crate::derived_null_premise_literal::PremisedDerivation::Mixed
+            }
+        };
+        crate::derived_null_premise_literal::premised_shape(
             pointer.targets.is_empty(),
             pointer.unknown,
             pointer.may_be_null,
-            pointer.derivation.is_identity(),
+            derivation,
             state.widened,
+            // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83): a binding some
+            // reaching path held as the null constant is a known null there, which
+            // this premise never reads non-null.
+            super::transfer::null_join_route::refuses_premise(state, base),
         )
     })
-    // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83): a binding some
-    // reaching path held as the null constant is a known null there, which
-    // this premise never reads non-null.
-    && !super::transfer::null_join_route::refuses_premise(state, base)
 }
 
 /// The dereference obligation of a scalar access's base, with decision 1's

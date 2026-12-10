@@ -175,6 +175,7 @@ import QCore.DenominatorCoverage
 import QCore.DerefDecomposition
 import QCore.DereferencedResult
 import QCore.DerivedBaseReading
+import QCore.DerivedNullPremiseAndLiteralFallback
 import QCore.DerivedOutSlot
 import QCore.DerivedResult
 import QCore.DerivedResultInference

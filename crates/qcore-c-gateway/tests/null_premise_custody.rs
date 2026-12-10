@@ -215,3 +215,217 @@ fn every_other_obligation_is_decided_as_before() {
     assert_ne!(outcome.status, AnalysisStatus::Safe, "{outcome:?}");
     assert!(outcome.premises.is_empty(), "{outcome:?}");
 }
+
+// -- Card R135-4 (rule 120a): target-free Derived(Borrowed) null-deref premise -
+
+const DERIVED_CONTRACTS: &str = "\
+module contract;\n\
+extern fn q_alloc() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_return_owned(nonnull); };\n\
+extern fn q_free(p: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(p, nullable); ensures normal resource_return_none(); };\n\
+extern fn r_meta_read(ch: ptr<mut, u8>, meta_buf: ptr<mut, ptr<mut, u8>>, meta_len: ptr<mut, u8>) -> i32\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ch);\n\
+    ensures normal resource_borrowed(meta_buf);\n\
+    ensures normal resource_borrowed(meta_len);\n\
+    ensures normal resource_out_derived(meta_buf, ch, nullable);\n\
+    ensures normal resource_return_none();\n\
+};\n\
+extern fn r_borrowed(ch: ptr<mut, u8>) -> ptr<mut, u8>\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ch);\n\
+    ensures normal resource_return_borrowed_from(ch, nullable);\n\
+};\n\
+extern fn r_exact(ch: ptr<mut, u8>) -> ptr<mut, u8>\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ch);\n\
+    ensures normal resource_return_alias(ch, nullable);\n\
+};\n\
+extern fn r_interior(ch: ptr<mut, u8>) -> ptr<mut, u8>\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(ch);\n\
+    ensures normal resource_return_interior(ch, nullable);\n\
+};\n\
+";
+
+const DERIVED_DECLS: &str = "\
+void *q_alloc(void); void q_free(void *p);\n\
+int r_meta_read(void *ch, char **meta_buf, int *meta_len);\n\
+char *r_borrowed(void *ch);\n\
+char *r_exact(void *ch);\n\
+char *r_interior(void *ch);\n\
+struct chunk_wrap { void *chunk; };\n\
+";
+
+fn run_derived(source: &str) -> Run {
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "r135_4_derived.qv".to_owned(),
+        DERIVED_CONTRACTS.to_owned(),
+    )]))
+    .expect("derived contracts load");
+    let text = format!("{DERIVED_DECLS}\n{source}\n");
+    let outcome = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        },
+        "subject",
+        &contracts,
+    )
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
+    let summary = match &outcome {
+        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
+    };
+    let result = summary
+        .and_then(|summary| summary.functions.get("subject"))
+        .unwrap_or_else(|| panic!("`subject` projected: {outcome:?}"));
+    Run {
+        status: result.status,
+        descriptions: result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::Unsupported { description } => description.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect(),
+        premises: result
+            .null_premises
+            .iter()
+            .map(|premise| (premise.line, premise.variable.clone()))
+            .collect(),
+    }
+}
+
+#[test]
+fn target_free_derived_borrowed_deref_rests_on_a_named_premise() {
+    if !clang_available() {
+        return;
+    }
+    // Positive: reduced from `flb_input_chunk_get_event_type` (`cio_meta_read`
+    // writes a target-free `Derived(Borrowed, nullable)` out-slot into `buf`).
+    let outcome = run_derived(
+        "int subject(struct chunk_wrap *ic) {\n\
+             int len = 0;\n\
+             int ret;\n\
+             char *buf = 0;\n\
+             ret = r_meta_read(ic->chunk, &buf, &len);\n\
+             if (ret == -1) return -1;\n\
+             if (buf[2] == 1) return 1;\n\
+             return 0;\n\
+         }",
+    );
+    assert_eq!(outcome.status, AnalysisStatus::Safe, "{outcome:?}");
+    assert!(outcome.descriptions.is_empty(), "{outcome:?}");
+    assert_eq!(
+        outcome
+            .premises
+            .iter()
+            .map(|(_, v)| v.as_str())
+            .collect::<Vec<_>>(),
+        vec!["buf"],
+        "{outcome:?}"
+    );
+
+    // Positive: direct `resource_return_borrowed_from(..., nullable)` scalar read.
+    let outcome = run_derived(
+        "int subject(void *ch) {\n\
+             char *buf = r_borrowed(ch);\n\
+             return buf[0];\n\
+         }",
+    );
+    assert_eq!(outcome.status, AnalysisStatus::Safe, "{outcome:?}");
+    assert!(outcome.descriptions.is_empty(), "{outcome:?}");
+    assert_eq!(
+        outcome
+            .premises
+            .iter()
+            .map(|(_, v)| v.as_str())
+            .collect::<Vec<_>>(),
+        vec!["buf"],
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn derived_borrowed_premise_refuses_tracked_non_borrowed_mixed_null_join_and_free() {
+    if !clang_available() {
+        return;
+    }
+    // Negative: tracked `Derived(Borrowed)` (non-empty targets) is never premised.
+    let tracked = run_derived(
+        "int subject(void) {\n\
+             void *owner = q_alloc();\n\
+             int len = 0;\n\
+             char *buf = 0;\n\
+             r_meta_read(owner, &buf, &len);\n\
+             int v = buf[0];\n\
+             q_free(owner);\n\
+             return v;\n\
+         }",
+    );
+    assert_eq!(tracked.status, AnalysisStatus::Unknown, "{tracked:?}");
+    assert!(tracked.premises.is_empty(), "{tracked:?}");
+
+    // Negative: `Derived(Exact, nullable)` is never premised.
+    let exact = run_derived(
+        "int subject(void *ch) {\n\
+             char *buf = r_exact(ch);\n\
+             return buf[0];\n\
+         }",
+    );
+    assert_eq!(exact.status, AnalysisStatus::Unknown, "{exact:?}");
+    assert!(exact.premises.is_empty(), "{exact:?}");
+
+    // Negative: `Derived(Interior, nullable)` is never premised.
+    let interior = run_derived(
+        "int subject(void *ch) {\n\
+             char *buf = r_interior(ch);\n\
+             return buf[0];\n\
+         }",
+    );
+    assert_eq!(interior.status, AnalysisStatus::Unknown, "{interior:?}");
+    assert!(interior.premises.is_empty(), "{interior:?}");
+
+    // Negative: `Derivation::Mixed` (Borrowed joined with Interior) is never premised.
+    let mixed = run_derived(
+        "int subject(void *ch, int c) {\n\
+             char *buf;\n\
+             if (c) buf = r_borrowed(ch); else buf = r_interior(ch);\n\
+             return buf[0];\n\
+         }",
+    );
+    assert_eq!(mixed.status, AnalysisStatus::Unknown, "{mixed:?}");
+    assert!(mixed.premises.is_empty(), "{mixed:?}");
+
+    // Negative: rule 83 literal-NULL join into `buf` refuses the premise.
+    let null_join = run_derived(
+        "int subject(void *ch, int c) {\n\
+             int len = 0;\n\
+             char *buf = 0;\n\
+             if (c) r_meta_read(ch, &buf, &len);\n\
+             return buf[0];\n\
+         }",
+    );
+    assert_eq!(null_join.status, AnalysisStatus::Unknown, "{null_join:?}");
+    assert!(null_join.premises.is_empty(), "{null_join:?}");
+
+    // Negative: `q_free(buf)` on a `Derived(Borrowed)` binding stays refused.
+    let release = run_derived(
+        "void subject(void *ch) {\n\
+             int len = 0;\n\
+             char *buf = 0;\n\
+             r_meta_read(ch, &buf, &len);\n\
+             q_free(buf);\n\
+         }",
+    );
+    assert_ne!(release.status, AnalysisStatus::Safe, "{release:?}");
+    assert!(release.premises.is_empty(), "{release:?}");
+}

@@ -76,6 +76,7 @@ fn sample() -> CustodyFreeCopies {
         formals: ["ctx".to_owned()].into(),
         copies: ["r".to_owned(), "s".to_owned()].into(),
         locals: ["r".to_owned(), "s".to_owned(), "err".to_owned()].into(),
+        literal_fallback_formals: BTreeSet::new(),
     }
 }
 
