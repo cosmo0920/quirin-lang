@@ -208,3 +208,44 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// src/flb_http_common.c:269-297. Pure read-only byte validation of HTTP header
+// name and value buffers; returns 0 or -1.
+extern fn flb_http_header_validate(name: ptr<const, u8>,
+                                   name_length: usize,
+                                   value: ptr<const, u8>,
+                                   value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};
+
+// src/flb_http_client.c:1659-1671. Store scalar timeout fields on `c` and
+// update the underlying connection's I/O timeout; return 0.
+extern fn flb_http_set_read_idle_timeout(c: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_response_timeout(c: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+// src/wasm/flb_wasm.c:65-70. `if (wasm_config != NULL) flb_free(wasm_config);`
+extern fn flb_wasm_config_destroy(wasm_config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(wasm_config, nullable);
+    ensures normal resource_return_none();
+};

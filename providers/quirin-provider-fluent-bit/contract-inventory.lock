@@ -2321,8 +2321,8 @@
       "sha256": "bd8da53f1995528e28de99f40b4d557c1de9f3908f325e8a1b41e227f790e63b"
     },
     "fluent_bit/ingest_filter_task_sqldb.qv": {
-      "clause_count": 77,
-      "declaration_count": 16,
+      "clause_count": 94,
+      "declaration_count": 20,
       "declarations": [
         {
           "clauses": 3,
@@ -2533,13 +2533,66 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_http_header_validate",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_http_set_read_idle_timeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_http_set_response_timeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_wasm_config_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e5c38f6fa34287bfcd3afdb38bc9a3dad4f791bb9b7dda476636e24cb55a5579"
+      "sha256": "076d0f982a59b40bf6d659c6ccbb32521512e9e1cc9537c375d17ca820ae0213"
     },
     "fluent_bit/input_chunk_destroy.qv": {
       "clause_count": 5,
