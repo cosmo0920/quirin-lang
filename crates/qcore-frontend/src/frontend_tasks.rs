@@ -476,6 +476,7 @@ pub(super) fn find_closures(
                             .collect(),
                         c_ffi: None,
                         platforms: Vec::new(),
+                        platform_span: None,
                         alias_of: None,
                     },
                 });

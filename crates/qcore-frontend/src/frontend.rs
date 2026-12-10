@@ -119,6 +119,9 @@ pub struct SourceDeclaration {
     /// written immediately before this declaration (or its `alias extern fn`).
     /// Empty means platform-independent (all platforms).
     pub platforms: Vec<SourcePlatform>,
+    /// Span of the `[[quant #platform ...]]` attribute immediately preceding
+    /// this declaration (or its `alias extern fn`), if present.
+    pub platform_span: Option<Span>,
     /// When this declaration was elaborated from `alias extern fn NAME = TARGET;`,
     /// holds `Some(TARGET)`.
     pub alias_of: Option<String>,
@@ -1259,6 +1262,7 @@ impl<'a> SourceParser<'a> {
             let (mut declaration, next) = self.declaration(cursor)?;
             declaration.value.c_ffi = c_ffi;
             declaration.value.platforms = platforms;
+            declaration.value.platform_span = platform_span;
             declarations.push(declaration);
             cursor = next;
         }
@@ -1295,6 +1299,7 @@ impl<'a> SourceParser<'a> {
             let mut elaborated = target.value.clone();
             elaborated.name = alias.value.name.clone();
             elaborated.platforms = alias.value.platforms.clone();
+            elaborated.platform_span = alias.value.platform_span;
             elaborated.alias_of = Some(alias.value.target.clone());
             if elaborated.tokens.get(2) == Some(&TokenKind::Word(alias.value.target.clone())) {
                 elaborated.tokens[2] = TokenKind::Word(alias.value.name.clone());
@@ -1502,6 +1507,7 @@ impl<'a> SourceParser<'a> {
                         .collect(),
                     c_ffi: None,
                     platforms: Vec::new(),
+                    platform_span: None,
                     alias_of: None,
                 },
             },

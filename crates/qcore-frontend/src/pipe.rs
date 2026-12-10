@@ -1151,6 +1151,21 @@ pub fn check_source_operators(program: &SourceProgram) -> Result<(), Vec<SourceD
             .iter()
             .any(|extent| extent.start <= span.start && span.end <= extent.end)
     };
+    // Platform attribute separator `|` inside `[[quant #platform Linux|Darwin|...]]`
+    // (`QCore.PlatformSymbolAlias`). Admitted only inside a parsed attribute span.
+    let in_platform_attr = |span: Span| {
+        program
+            .declarations
+            .iter()
+            .filter_map(|decl| decl.value.platform_span)
+            .chain(
+                program
+                    .extern_fn_aliases()
+                    .iter()
+                    .filter_map(|alias| alias.value.platform_span),
+            )
+            .any(|extent| extent.start <= span.start && span.end <= extent.end)
+    };
 
     // Card `W48-QR-CLOSURES`: the two bars of a closure's capture list (the
     // one `||` of an empty list) are the closure's, directly after
@@ -1192,6 +1207,9 @@ pub fn check_source_operators(program: &SourceProgram) -> Result<(), Vec<SourceD
                 continue;
             }
             TokenKind::Symbol(Symbol::Pipe | Symbol::PipePipe) if closure_bar(token.span) => {
+                continue;
+            }
+            TokenKind::Symbol(Symbol::Pipe) if in_platform_attr(token.span) => {
                 continue;
             }
             // Card CELL-GUARD-RESULT-RANGE-CHECKED: a result set's own

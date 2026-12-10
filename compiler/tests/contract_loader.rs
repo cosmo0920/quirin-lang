@@ -1937,10 +1937,25 @@ fn every_corpus_module_outside_the_v1_vocabulary_is_rejected_not_skipped() {
             .map(|alias| format!("{}\n", &source[alias.span.start..alias.span.end]))
             .collect::<String>();
         for declaration in &parsed.declarations {
+            // An elaborated `alias extern fn NAME = TARGET;` requires its
+            // target `extern fn` in scope to parse; both carry the same
+            // contract clauses, so marker and loadability still agree.
+            let target_text = declaration
+                .value
+                .alias_of
+                .as_deref()
+                .and_then(|target_name| {
+                    parsed
+                        .declarations
+                        .iter()
+                        .find(|d| d.value.name == target_name && d.value.alias_of.is_none())
+                })
+                .map(|target| format!("{}\n", &source[target.span.start..target.span.end]))
+                .unwrap_or_default();
             let text = &source[declaration.span.start..declaration.span.end];
             let single = BTreeMap::from([(
                 relative.clone(),
-                format!("module contract;\n{aliases}{text}\n"),
+                format!("module contract;\n{aliases}{target_text}{text}\n"),
             )]);
             let outcome = load_resource_contract_sources(&single);
             assert_eq!(
