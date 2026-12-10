@@ -275,7 +275,7 @@ pub(crate) const STORE_VECTORS: &[(StoreKind, bool, BindingClass, bool, bool, bo
 /// Decision vectors shared with `proof/QCore/BoundUntrackedStoreAndAddress.lean`
 /// (`addressVectors`): position, shape, eligible, binding, rooted, path_refused, widened, admitted.
 #[cfg(test)]
-pub(crate) const ADDRESS_VECTORS: &[(
+pub(crate) type AddressVector = (
     CallPosition,
     AddressShape,
     bool,
@@ -284,7 +284,10 @@ pub(crate) const ADDRESS_VECTORS: &[(
     bool,
     bool,
     bool,
-)] = &[
+);
+
+#[cfg(test)]
+pub(crate) const ADDRESS_VECTORS: &[AddressVector] = &[
     (
         CallPosition::Borrowed,
         AddressShape::SingleHopArrow,
