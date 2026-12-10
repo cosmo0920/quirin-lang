@@ -77,6 +77,7 @@ fn sample() -> CustodyFreeCopies {
         copies: ["r".to_owned(), "s".to_owned()].into(),
         locals: ["r".to_owned(), "s".to_owned(), "err".to_owned()].into(),
         const_cursors: BTreeSet::new(),
+        literal_fallback_formals: BTreeSet::new(),
     }
 }
 

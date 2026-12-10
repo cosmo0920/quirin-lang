@@ -178,6 +178,7 @@ import QCore.DerefDecomposition
 import QCore.DereferencedResult
 import QCore.DerivedBaseReading
 import QCore.DerivedMemberReturn
+import QCore.DerivedNullPremiseAndLiteralFallback
 import QCore.DerivedOutSlot
 import QCore.DerivedResult
 import QCore.DerivedResultInference
