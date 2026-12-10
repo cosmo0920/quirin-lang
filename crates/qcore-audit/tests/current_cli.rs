@@ -1345,13 +1345,26 @@ fn library_providers_resolve_dependent_library_closure_and_refuse_cycles_or_miss
         &repo_root.join("contract/profiles/fluent-bit/library-providers.json"),
     )
     .expect("fluent-bit library-providers.json must parse");
+    // Commit 03b139acc moved `quirin-provider-cmetrics` and
+    // `quirin-provider-ctraces` out of the shipped `contract-load-path.json`
+    // into `user-crates-load-path.json`, whose checker packages are build
+    // products of `providers/package.py checkers` (enforced fail-closed by
+    // QI014). Exercise closure, slice-size, cycle and missing-dependency
+    // resolution against the shipped load path using the shipped scopes from
+    // `library-providers.json` with `cmetrics` and `ctraces` trimmed.
+    let mut shipped_scopes = fb_file.libraries.clone();
+    shipped_scopes.remove("cmetrics");
+    shipped_scopes.remove("ctraces");
+    if let Some(fb_scope) = shipped_scopes.get_mut("fluent_bit") {
+        fb_scope
+            .dependent_libraries
+            .retain(|dep| dep != "cmetrics" && dep != "ctraces");
+    }
     let load_path = repo_root.join("providers/contract-load-path.json");
     let table = resolve_library_providers_table(
         &load_path,
-        &fb_file.libraries,
+        &shipped_scopes,
         &[
-            "cmetrics".into(),
-            "ctraces".into(),
             "chunkio".into(),
             "librdkafka".into(),
             "fluent_bit".into(),
@@ -1361,7 +1374,7 @@ fn library_providers_resolve_dependent_library_closure_and_refuse_cycles_or_miss
         SelectionSource::Configuration,
         None,
     )
-    .expect("fluent-bit library provider scopes must resolve");
+    .expect("shipped fluent-bit library provider scopes must resolve");
     // `chunkio` loads only libc + chunkio (much smaller than `fluent_bit`).
     let chunkio_slice = table.slice_for("chunkio").unwrap();
     let fb_slice = table.slice_for("fluent_bit").unwrap();
@@ -1369,14 +1382,7 @@ fn library_providers_resolve_dependent_library_closure_and_refuse_cycles_or_miss
     assert!(chunkio_slice.resolved.modules().len() < fb_slice.resolved.modules().len());
     assert_eq!(
         fb_slice.library_closure,
-        vec![
-            "fluent_bit",
-            "cmetrics",
-            "ctraces",
-            "chunkio",
-            "librdkafka",
-            "monkey-libevent",
-        ]
+        vec!["fluent_bit", "chunkio", "librdkafka", "monkey-libevent",]
     );
 
     // Cycle refusal.
