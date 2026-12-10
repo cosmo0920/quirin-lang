@@ -249,8 +249,11 @@ fn rule_114_return_ternary_equivalence_and_refusals() {
     // must remain Unknown (never Safe).
     for (label, source) in [
         (
-            "flb_json_doc_get_root_interior_address_arm",
-            "struct I *subject(struct S *document) { return (document != ((void *)0)) ? &document->in : ((void *)0); }",
+            // Card R135-3 (rule 119): `&document->in` on a guarded borrowed
+            // formal now certifies (asserted below); a stack-local interior
+            // address keeps the refusal.
+            "stack_local_interior_address_arm_refused",
+            "struct I *subject(int c) { struct S local; return c ? &local.in : ((void *)0); }",
         ),
         (
             "flb_json_mut_obj_uncontracted_arm",
@@ -289,4 +292,17 @@ fn rule_114_return_ternary_equivalence_and_refusals() {
     );
     assert!(ternary.safe(), "ternary realloc wrapper: {ternary:?}");
     assert!(desugared.safe(), "desugared realloc wrapper: {desugared:?}");
+    // Rule 114 composed with rule 119: guarded `&document->in` ternary and its
+    // hand-desugared `if` both certify as `Derived(Borrowed, nullable)`.
+    let doc_ternary = gs(
+        "struct I *subject(struct S *document) { return (document != ((void *)0)) ? &document->in : ((void *)0); }",
+    );
+    let doc_desugared = gs(
+        "struct I *subject(struct S *document) { if (document != ((void *)0)) { return &document->in; } else { return ((void *)0); } }",
+    );
+    assert!(doc_ternary.safe(), "ternary &document->in: {doc_ternary:?}");
+    assert!(
+        doc_desugared.safe(),
+        "desugared &document->in: {doc_desugared:?}"
+    );
 }

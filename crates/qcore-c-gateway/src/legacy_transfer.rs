@@ -4496,7 +4496,10 @@ pub(super) fn transfer_base(
             .then(|| lookup_route::read_view(node, &state, &context.derived_bases))
             .flatten()
             .or_else(|| {
-                (alias_failures.is_empty() && frame.is_none() && node.lookup_read.is_none())
+                (alias_failures.is_empty()
+                    && frame.is_none()
+                    && node.lookup_read.is_none()
+                    && !context.exact_return_bases.is_empty())
                     .then(|| {
                         super::derived_member_return::read_view(
                             &state,
