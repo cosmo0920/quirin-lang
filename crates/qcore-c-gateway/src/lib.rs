@@ -346,6 +346,10 @@ mod void_view;
 // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): the per-path bound-untracked
 // root premise; the flow hook is `legacy_bound_untracked.rs`.
 mod bound_untracked;
+// Card R135-2 (rule 118): bound-untracked roots for scalar member stores and
+// single-hop borrowed member-address actuals; the flow hook is
+// `legacy_bound_untracked_store_address.rs`.
+mod bound_untracked_store_address;
 // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12j): `.`-only scalar places
 // on a record object of the function's automatic storage; the hook is
 // `typed_access_path::Reader::path`.

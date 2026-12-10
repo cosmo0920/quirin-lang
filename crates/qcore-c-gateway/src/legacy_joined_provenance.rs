@@ -653,6 +653,7 @@ mod tests {
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
+            bound_untracked_roots: Default::default(),
         }
     }
 
@@ -707,6 +708,7 @@ mod tests {
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
+            bound_untracked_roots: Default::default(),
         }
     }
 
@@ -1112,6 +1114,7 @@ mod tests {
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
+            bound_untracked_roots: Default::default(),
         };
         assert_eq!(
             derive(&cfg)[2].get(&7),

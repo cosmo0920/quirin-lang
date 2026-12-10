@@ -2019,6 +2019,10 @@ pub(super) struct TransferContext<'a> {
     /// Card **R130-CFL-ARENA-EXT** (rule 111): the CFG's owned-unless callees
     /// with their selecting positions; empty elsewhere.
     pub(super) owned_unless: BTreeMap<String, usize>,
+    /// Card **R135-2** (rule 118): pointer roots eligible for rule 11d's
+    /// bound-untracked premise in `ScalarMemberStore` and
+    /// `ContractCall::aggregate_addresses`.
+    pub(super) bound_untracked_roots: BTreeSet<String>,
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -2250,6 +2254,7 @@ fn analyze_cfg_with_entry_collected(
             .chain(entry_custody.site_kinds.clone())
             .collect(),
         owned_unless: cfg.owned_unless.clone(),
+        bound_untracked_roots: cfg.bound_untracked_roots.clone(),
     };
     // C02-P-ALIAS: computed once, before the custody work list starts, and only
     // read below. See [`alias_facts`].
@@ -4319,6 +4324,14 @@ pub(super) fn transfer_base(
                                 owner,
                                 &state,
                             )
+                            // Card R135-2 (rule 118): single-hop `&owner->field`
+                            // at a declared `Borrowed` formal through a
+                            // bound-untracked root (rule 11d premise).
+                            && !bound_untracked_store_address_route::borrowed_member_address_admitted(
+                                &state,
+                                owner,
+                                context.bound_untracked_roots.contains(*owner),
+                            )
                     })
             })
     {
@@ -4402,6 +4415,11 @@ pub(super) fn transfer_base(
     // one typed shape the classifier lowered explicitly.
     if let LegacyInstruction::ScalarMemberStore { base, .. } = &node.instruction
         && !scalar_member_store_base_resolves(&state, base)
+        && !bound_untracked_store_address_route::scalar_member_store_admitted(
+            &state,
+            base,
+            context.bound_untracked_roots.contains(base),
+        )
     {
         diagnostics.insert(LegacyDiagnostic {
             function: function.to_owned(),

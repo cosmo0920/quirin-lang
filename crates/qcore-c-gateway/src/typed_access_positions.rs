@@ -406,12 +406,18 @@ impl StatementIndex {
         let mut reader = self.reader(&never_bound).recording(decisions);
         // Rule 10n: an address `&PATH` is a pointer value, never a read.
         let mut address = false;
+        let mut single_hop_member_address = false;
         let pointer_valued = match strip_pointer_value(actual) {
             Some(value)
                 if kind(value) == "UnaryOperator" && value["opcode"].as_str() == Some("&") =>
             {
                 reader.address(value, true)?;
                 address = true;
+                single_hop_member_address =
+                    crate::bound_untracked_store_address::is_single_hop_arrow_member_address(
+                        value,
+                        &reader.plan.chains,
+                    );
                 true
             }
             // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (rule 14d): an
@@ -441,11 +447,13 @@ impl StatementIndex {
         };
         // A borrowed actual hands nothing out of the body: the never-bound
         // premise suffices, and W44's `ArgumentReads` decides what it names.
-        // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): a pointer read (never an
-        // address, rule 10n's premise) whose other roots are eligible chain
-        // roots is left to the flow's per-path premise.
+        // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): a pointer read whose other
+        // roots are eligible chain roots is left to the flow's per-path premise.
+        // Card R135-2 (rule 118): single-hop `&p->field` (non-pointer member)
+        // at a declared `Borrowed` formal is likewise deferred with
+        // `root_untracked_only`, refusing tracked roots and multi-hop `&p->a->b`.
         if pointer_valued && !reader.roots_admit(&never_bound) {
-            if address || !reader.roots_deferred(&never_bound) {
+            if (address && !single_hop_member_address) || !reader.roots_deferred(&never_bound) {
                 return None;
             }
             // The deferred roots must read as untracked at the flow: rule

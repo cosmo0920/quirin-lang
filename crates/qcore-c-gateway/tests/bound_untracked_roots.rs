@@ -331,7 +331,145 @@ fn a_borrowed_pointer_actual_on_a_bound_root_is_read_by_the_flow() {
         "int subject(struct S *x) {\n struct S *r = bu_get(x);\n q_free(r);\n int n = bu_name(r->name);\n return n;\n}",
     );
     assert!(run.alias_lines("r").len() >= 2, "{run:?}");
-    // An address actual keeps rule 10n's never-bound premise.
+    // Rule 118 flip: single-hop `&r->in` at a `Borrowed` formal is deferred to
+    // the flow under `root_untracked_only`; `q_free(r)` still refuses, so the
+    // function stays non-Safe with only the release diagnostic.
     let run = self::run("void subject(struct S *r) {\n q_observe(&r->in);\n q_free(r);\n}");
     assert!(run.status != AnalysisStatus::Safe, "{run:?}");
+    assert_eq!(
+        run.alias_lines("r").len(),
+        1,
+        "only the release refuses: {run:?}"
+    );
+}
+
+#[test]
+fn rule118_bound_untracked_scalar_store_and_borrowed_member_address_positive() {
+    if !clang_available() {
+        return;
+    }
+    // Reduced from `flb_task_route_defer` / `flb_task_route_resume` /
+    // `flb_input_collector_pause`: neutral lookup result, scalar member store,
+    // and single-hop `&r->in` at a declared `Borrowed` formal.
+    let run = run("void subject(struct S *o) {\n\
+         struct S *r = bu_get(o);\n\
+         if (!r) return;\n\
+         r->a = 1;\n\
+         q_observe(&r->in);\n\
+         r->a = 2;\n\
+         }");
+    assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
+
+    // Guarded nullable derived result (`TargetFree` after null check).
+    let run = self::run(
+        "void subject(struct S *o) {\n\
+         struct S *r = bu_interior(o);\n\
+         if (!r) return;\n\
+         r->a = 1;\n\
+         q_observe(&r->in);\n\
+         }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
+
+    // Multi-hop scalar member store via `scalar_chains` (`chain_statement`).
+    let run = self::run(
+        "void subject(struct S *o) {\n\
+         struct S *r = bu_get(o);\n\
+         if (!r) return;\n\
+         r->next->a = 1;\n\
+         }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
+}
+
+#[test]
+fn rule118_bound_untracked_store_and_address_negative_controls() {
+    if !clang_available() {
+        return;
+    }
+    // 1. Tracked `q_alloc()` local: released use stays refused; leak stays Unsafe.
+    let run = run("void subject(void) { struct S *r = q_alloc(); q_free(r); r->a = 1; }");
+    assert!(run.status != AnalysisStatus::Safe, "{run:?}");
+    let run =
+        self::run("void subject(void) { struct S *r = q_alloc(); q_free(r); q_observe(&r->in); }");
+    assert!(run.status != AnalysisStatus::Safe, "{run:?}");
+    let run =
+        self::run("void subject(void) { struct S *r = q_alloc(); r->a = 1; q_observe(&r->in); }");
+    assert_eq!(run.status, AnalysisStatus::Unsafe, "{run:?}");
+
+    // 2. Unguarded nullable root: both scalar store and `&r->in` stay refused.
+    let run = self::run("void subject(struct S *o) { struct S *r = bu_interior(o); r->a = 1; }");
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+    assert_eq!(run.alias_lines("r").len(), 1, "{run:?}");
+    let run =
+        self::run("void subject(struct S *o) { struct S *r = bu_interior(o); q_observe(&r->in); }");
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+    assert_eq!(run.alias_lines("r").len(), 1, "{run:?}");
+
+    // 3. Pointer-valued member store (`r->next = o` / `r->name = 0`) stays refused.
+    let run = self::run(
+        "void subject(struct S *o) { struct S *r = bu_get(o); if (!r) return; r->next = o; }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+
+    // 4. `&r->in` at custody positions (`Released`, `Out`, `Consumed`, `Owned`) stays refused.
+    for call in [
+        "q_free(&r->in);",
+        "q_make((void **)&r->in);",
+        "q_consume(&r->in);",
+        "q_mutate(&r->in);",
+    ] {
+        let run = self::run(&format!(
+            "void subject(struct S *o) {{ struct S *r = bu_get(o); if (!r) return; {call} }}"
+        ));
+        assert_eq!(run.status, AnalysisStatus::Unknown, "{call}: {run:?}");
+    }
+
+    // 5. Multi-hop `&r->next->in` at a `Borrowed` formal stays refused.
+    let run = self::run(
+        "void subject(struct S *o) { struct S *r = bu_get(o); if (!r) return; q_observe(&r->next->in); }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+
+    // 6. Post-refusal (`state.unmodeled`): both scalar store and `&r->in` stay refused.
+    let run = self::run(
+        "void subject(struct S *o) {\n\
+         struct S *r = bu_get(o);\n\
+         bu_opaque(o);\n\
+         r->a = 1;\n\
+         }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+    assert_eq!(run.alias_lines("r").len(), 1, "{run:?}");
+    let run = self::run(
+        "void subject(struct S *o) {\n\
+         struct S *r = bu_get(o);\n\
+         bu_opaque(o);\n\
+         q_observe(&r->in);\n\
+         }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+    assert_eq!(run.alias_lines("r").len(), 1, "{run:?}");
+
+    // 7. Address-taken root (`&r`) is ineligible and stays refused.
+    let run = self::run(
+        "void subject(struct S *o) {\n\
+         struct S *r = bu_get(o);\n\
+         struct S **slot = &r;\n\
+         r->a = 1;\n\
+         q_observe(slot);\n\
+         }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+
+    // 8. Rooted place bound (`q_make(&r->in.p)`) refuses subsequent store/address.
+    let run = self::run(
+        "void subject(struct S *o) {\n\
+         struct S *r = bu_get(o);\n\
+         q_make(&r->in.p);\n\
+         r->a = 1;\n\
+         }",
+    );
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+    assert!(!run.alias_lines("r").is_empty(), "{run:?}");
 }
