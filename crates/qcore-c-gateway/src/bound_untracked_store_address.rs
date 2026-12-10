@@ -41,7 +41,6 @@
 use serde_json::Value;
 
 use crate::bound_untracked::{BindingClass, Premise, decide as rule11d_decide, eligible_root};
-use crate::indirect_chain_access::AccessChain;
 use crate::typed_c_ast::{children, kind};
 
 /// Whether a member store writes a scalar field or a pointer field.
@@ -133,40 +132,6 @@ pub(crate) fn eligible_root_by_name(function: &Value, name: &str) -> bool {
         return false;
     }
     found.is_some_and(|decl| eligible_root(function, name, decl))
-}
-
-/// Whether a Clang `&` expression `value` (already checked by `Reader::address`
-/// for non-pointer, non-array, non-function-pointer, non-volatile, non-atomic
-/// member type) is strictly a single-hop `&p->field` with one dereferenced
-/// chain and no intermediate links (`&p->a->b` is refused).
-pub(crate) fn is_single_hop_arrow_member_address(value: &Value, chains: &[AccessChain]) -> bool {
-    if kind(value) != "UnaryOperator" || value["opcode"].as_str() != Some("&") {
-        return false;
-    }
-    let Some(place) = children(value).first() else {
-        return false;
-    };
-    if kind(place) != "MemberExpr" || place["isArrow"].as_bool() != Some(true) {
-        return false;
-    }
-    let Some(mut base) = children(place).first() else {
-        return false;
-    };
-    while kind(base) == "ImplicitCastExpr"
-        && matches!(base["castKind"].as_str(), Some("LValueToRValue" | "NoOp"))
-    {
-        let Some(inner) = children(base).first() else {
-            return false;
-        };
-        base = inner;
-    }
-    if kind(base) != "DeclRefExpr" {
-        return false;
-    }
-    matches!(
-        chains,
-        [chain] if chain.dereferenced_root && chain.links.is_empty()
-    )
 }
 
 fn visit<'a>(node: &'a Value, f: &mut impl FnMut(&'a Value)) {

@@ -17589,12 +17589,11 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     **R135-2** (`card/r135-2-bound-untracked-store-address`). The pure decision
     lives in `crates/qcore-c-gateway/src/bound_untracked_store_address.rs`
     (`premise_holds`, `admit_scalar_store`, `admit_borrowed_address`,
-    `eligible_root_by_name`, `is_single_hop_arrow_member_address`,
-    `STORE_VECTORS`, `ADDRESS_VECTORS`), and the flow adapter in
-    `crates/qcore-c-gateway/src/legacy_bound_untracked_store_address.rs`
+    `eligible_root_by_name`, `STORE_VECTORS`, `ADDRESS_VECTORS`), and the flow
+    adapter in `crates/qcore-c-gateway/src/legacy_bound_untracked_store_address.rs`
     (`settle`, `mark_scalar_chains`, `scalar_member_store_admitted`,
     `borrowed_member_address_admitted`), wired via thin hooks in `legacy_c.rs`,
-    `legacy_classify.rs`, `legacy_transfer.rs`, and `typed_access_positions.rs`.
+    `legacy_classify.rs`, and `legacy_transfer.rs`.
 
     * **Premise.** Extends rule 11d's `bound_untracked::decide` with explicit
       `!state.widened`: the root must satisfy `bound_untracked::eligible_root`
@@ -17603,8 +17602,9 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
       or `BindingClass::TargetFree`, have no bound place rooted at it, and enter
       in a state with `!state.unmodeled && !state.widened`. Eligibility is
       settled lazily only when a body lowers a candidate `ScalarMemberStore`,
-      `ContractCall::aggregate_addresses`, or `chain_statement` chain (zero
-      extra Clang launches elsewhere; fail-closed when Clang is unavailable).
+      scalar-field `AggregateStore`, `ContractCall::aggregate_addresses`,
+      non-consumed `ContractCall::aggregate_reads`, or `chain_statement` chain
+      (zero extra Clang launches elsewhere; fail-closed when Clang is unavailable).
     * **Scalar member stores.** `LegacyInstruction::ScalarMemberStore` (direct
       `p->field = scalar`), scalar-field `LegacyInstruction::AggregateStore`
       (B08 `StoredValue::Untracked` with `scalar_field`), and
@@ -17619,12 +17619,9 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
       non-consumed `ContractCall::aggregate_reads` (strictly `Borrowed` member
       reads, excluding `aggregate_consumed`) admit an eligible bound-untracked
       owner when the premise holds; tracked owners keep
-      `resolved_aggregate_owner` / `bound_read_resolves`. On the Clang fallback
-      (`typed_access_positions::StatementIndex::argument`), single-hop
-      `&p->field` (`is_single_hop_arrow_member_address`) is deferred to the flow
-      under `roots_deferred` with `chain.root_untracked_only = true`, refusing
-      every tracked root. Custody positions (`Released`, `Consumed`, `Owned`,
-      `Out`, `Stored`, `Removed`) and multi-hop `&p->a->b` stay refused.
+      `resolved_aggregate_owner` / `bound_read_resolves`. Custody positions
+      (`Released`, `Consumed`, `Owned`, `Out`, `Stored`, `Removed`) and
+      multi-hop `&p->a->b` stay refused.
     * **Lean parity.** `QCore.BoundUntrackedStoreAndAddress`
       (`AuditBoundUntrackedStoreAndAddress.lean`): `store_vectors_hold`,
       `address_vectors_hold`, `premiseHolds_iff`, `admitScalarStore_iff`,
