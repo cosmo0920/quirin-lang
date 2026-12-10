@@ -86,7 +86,12 @@ pub const AUDITED: &[AuditedFunction] = &[
     },
     AuditedFunction {
         function: "cprof_decode_msgpack_create",
-        params: &["ptr<mut, ptr<mut, u8>>", "ptr<mut, u8>", "usize", "ptr<mut, u8>"],
+        params: &[
+            "ptr<mut, ptr<mut, u8>>",
+            "ptr<mut, u8>",
+            "usize",
+            "ptr<mut, u8>",
+        ],
         result: "i32",
         ensures: &[
             "ensures normal resource_on_return(eq, 0, resource_out(result_context, nonnull))",

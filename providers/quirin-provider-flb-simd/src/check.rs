@@ -367,11 +367,7 @@ pub fn answer(
     request: &VerificationRequestV2,
     manifest: &PluginManifest,
 ) -> Option<VerificationResponseV2> {
-    quirin_provider_plugin::extension::answer(
-        &FlbSimdExtensionPlugin,
-        request,
-        manifest,
-    )
+    quirin_provider_plugin::extension::answer(&FlbSimdExtensionPlugin, request, manifest)
 }
 
 #[cfg(test)]

@@ -46,7 +46,10 @@ pub fn check_function(
         .join("\n");
     let marker = format!("extern fn {function}(");
     let Some(start) = cleaned.find(&marker) else {
-        return Err(refuse(function, &format!("{function} in #module({module_path})")));
+        return Err(refuse(
+            function,
+            &format!("{function} in #module({module_path})"),
+        ));
     };
     let rest = &cleaned[start + marker.len()..];
     let Some(body_start) = rest.find('{') else {

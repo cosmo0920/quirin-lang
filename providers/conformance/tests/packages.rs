@@ -692,10 +692,9 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
             user_crates += 1;
             for dependency in package["dependencies"].as_array().unwrap() {
                 let dependency_name = dependency["name"].as_str().unwrap();
-                let allowed_shared = matches!(
-                    name,
-                    "quirin-provider-cmetrics" | "quirin-provider-ctraces"
-                ) && dependency_name == "quirin-provider-shared";
+                let allowed_shared =
+                    matches!(name, "quirin-provider-cmetrics" | "quirin-provider-ctraces")
+                        && dependency_name == "quirin-provider-shared";
                 assert!(
                     (matches!(
                         dependency_name,

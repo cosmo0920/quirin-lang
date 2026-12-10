@@ -24,8 +24,20 @@ pub const PUBLISHED: &[&str] = &[];
 
 /// Every owned module, logical path to text, sorted.
 pub const MODULES: &[(&str, &str)] = &[
-    ("ctraces/builders_otel.qv", include_str!("../contracts/ctraces/builders_otel.qv")),
-    ("ctraces/context_lifetime.qv", include_str!("../contracts/ctraces/context_lifetime.qv")),
-    ("ctraces/mpack_string_out.qv", include_str!("../contracts/ctraces/mpack_string_out.qv")),
-    ("ctraces/resource_mpack_core.qv", include_str!("../contracts/ctraces/resource_mpack_core.qv")),
+    (
+        "ctraces/builders_otel.qv",
+        include_str!("../contracts/ctraces/builders_otel.qv"),
+    ),
+    (
+        "ctraces/context_lifetime.qv",
+        include_str!("../contracts/ctraces/context_lifetime.qv"),
+    ),
+    (
+        "ctraces/mpack_string_out.qv",
+        include_str!("../contracts/ctraces/mpack_string_out.qv"),
+    ),
+    (
+        "ctraces/resource_mpack_core.qv",
+        include_str!("../contracts/ctraces/resource_mpack_core.qv"),
+    ),
 ];

@@ -864,12 +864,8 @@ fn read_const_scalar_cursors(
         let mut ok = true;
         let mut frontier = Vec::new();
         for reference in uses {
-            let (admitted, target) = cursor_use_admitted(
-                &visits[reference.at],
-                true,
-                contracts,
-                &const_cursor_local,
-            );
+            let (admitted, target) =
+                cursor_use_admitted(&visits[reference.at], true, contracts, &const_cursor_local);
             if !admitted {
                 ok = false;
                 break;
