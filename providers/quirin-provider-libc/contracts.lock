@@ -338,6 +338,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "getpid",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "b59fcc56e80cf47036d80d4f0aea31f1e2153b7f33e84ec37c6a7c68cf60a4ae",
+      "pinned_at": "2026-12-10T05:16:01Z"
+    },
+    {
       "function": "getpwnam",
       "module": "libc/unistd.qv",
       "contract_sha256": "71cd9376f40e0d0f6f342537b5e284214a74d8cece9b927da4c9ec13e00ddf67",

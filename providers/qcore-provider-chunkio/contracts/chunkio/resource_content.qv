@@ -242,3 +242,46 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_none();
 };
+
+// Card R135-1, audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (byte-identical at 66910c10, 046accf6 and 6d12f29c):
+// - `cio_stats_get` (`lib/chunkio/include/chunkio/cio_stats.h:37`,
+//   `lib/chunkio/src/cio_stats.c:28-63`): zeroes `*stats` (`:35`), iterates
+//   `ctx->streams` (`:38-62`) and each `stream->chunks` (`:43-61`), increments
+//   scalar fields of `*stats`, and for `CIO_STORE_FS` calls `cio_chunk_is_up(ch)`
+//   (`lib/chunkio/src/cio_chunk.c:616-631`) -> `cio_file_is_up(ch, cf)`
+//   (`lib/chunkio/src/cio_file.c:1721-1731`) -> `cio_file_native_is_open(cf)` /
+//   `cio_file_native_is_mapped(cf)` (`lib/chunkio/include/chunkio/cio_file_native.h:33-34`).
+//   Allocates nothing, frees nothing, stores no pointers, and reaches no
+//   `cio_log_*` call (`cio_options.log_cb` is never invoked). Both `ctx` and
+//   `stats` are borrowed on every path; `void` result carries no custody.
+// - `cio_stream_get` (`lib/chunkio/include/chunkio/cio_stream.h:37`,
+//   `lib/chunkio/src/cio_stream.c:98-111`): iterates `ctx->streams` (`:103-108`),
+//   compares `strcmp(st->name, name) == 0` (`:105`), and returns `st` (`:106`)
+//   or `NULL` (`:110`). Allocates nothing, frees nothing, stores no pointers,
+//   and reaches no `cio_log_*` call (`cio_options.log_cb` is never invoked).
+//   Both `ctx` and `name` are borrowed; the returned `struct cio_stream *` is
+//   a stream node owned by `ctx->streams` (valid until stream/context teardown)
+//   or `NULL`: `resource_return_borrowed_from(ctx, nullable)`.
+//
+// NOT CLAIMED: pointer nullability (neither function checks `ctx` for NULL,
+// `cio_stats_get` passes `stats` directly to `memset`, and `cio_stream_get`
+// passes `name` directly to `strcmp`); counter arithmetic overflow in
+// `struct cio_stats`; stream lookup uniqueness or ordering; thread safety
+// (unsynchronised traversal of `ctx->streams` / `stream->chunks`).
+
+extern fn cio_stats_get(ctx: ptr<mut, u8>, stats: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(stats);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_stream_get(ctx: ptr<mut, u8>, name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
