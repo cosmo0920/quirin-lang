@@ -9,8 +9,6 @@
     "../providers/quirin-provider-msgpack/contracts",
     "../providers/quirin-provider-fluent-bit/contracts",
     "../providers/qcore-provider-chunkio/contracts",
-    "../providers/quirin-provider-cmetrics/contracts",
-    "../providers/quirin-provider-ctraces/contracts",
     "../providers/qcore-provider-libevent/contracts",
     "../providers/qcore-provider-librdkafka/contracts",
     "../providers/quirin-provider-fluent-otel-proto/contracts"

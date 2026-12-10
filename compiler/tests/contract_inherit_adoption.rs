@@ -83,8 +83,6 @@ fn the_real_load_path_reads_and_records_what_the_crates_declare() {
         crates,
         [
             "qcore-provider-chunkio",
-            "quirin-provider-cmetrics",
-            "quirin-provider-ctraces",
             "qcore-provider-libevent",
             "qcore-provider-librdkafka",
             "quirin-provider-cfl",
