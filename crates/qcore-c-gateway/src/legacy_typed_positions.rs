@@ -333,15 +333,26 @@ impl Parser<'_> {
     ) -> Option<crate::typed_access_positions::ArgumentPlan> {
         // Rule 12q: this consultation's own parity decisions.
         let decisions = crate::consultation_decisions::Decisions::new();
-        let plan = self.typed_positions_index()?.argument(
-            callee,
-            index,
-            arity,
-            argument,
-            line,
-            |name| self.position_never_bound(name),
-            Some(&decisions),
-        );
+        let plan =
+            self.typed_positions_index()?
+                .argument(
+                    callee,
+                    index,
+                    arity,
+                    argument,
+                    line,
+                    |name| self.position_never_bound(name),
+                    Some(&decisions),
+                )
+                // Card R135-5 (rule 121): a decayed scalar array member whose
+                // deferred root is a protected formal / tracked local keeps the
+                // lexical gate's refusal directly.
+                .filter(|plan| {
+                    !plan.decayed_scalar_array
+                        || !plan.plan.chains.iter().any(|c| {
+                            c.root_untracked_only && self.protected_formals.contains(&c.root)
+                        })
+                });
         decisions.record_places(
             &self.typed_path_function,
             line,

@@ -57,6 +57,9 @@ pub(crate) struct ArgumentPlan {
     pub(crate) plan: StatementPlan,
     /// The value handed to the callee is a pointer read from memory.
     pub(crate) pointer_valued: bool,
+    /// Card R135-5 (rule 121): true when admitted via a decayed fixed-size
+    /// scalar array member (`decayed_address`).
+    pub(crate) decayed_scalar_array: bool,
 }
 
 /// Every node kind that is an expression the matcher may name. Statement
@@ -405,13 +408,13 @@ impl StatementIndex {
         let actual = self.argument_node(callee, index, arity, texts, line)?;
         let mut reader = self.reader(&never_bound).recording(decisions);
         // Rule 10n: an address `&PATH` is a pointer value, never a read.
-        let mut address = false;
+        let mut pointer_kind = crate::borrowed_actual_decay_cast::PointerActualKind::MemberRead;
         let pointer_valued = match strip_pointer_value(actual) {
             Some(value)
                 if kind(value) == "UnaryOperator" && value["opcode"].as_str() == Some("&") =>
             {
                 reader.address(value, true)?;
-                address = true;
+                pointer_kind = crate::borrowed_actual_decay_cast::PointerActualKind::OtherAddress;
                 true
             }
             // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (rule 14d): an
@@ -424,7 +427,7 @@ impl StatementIndex {
                     true,
                     &never_bound,
                 )?;
-                address = true;
+                pointer_kind = crate::borrowed_actual_decay_cast::PointerActualKind::OtherAddress;
                 true
             }
             // Card W48-BU-SINGLE-LEAF-BODIES (rule 35, arm 2; its own package
@@ -434,18 +437,27 @@ impl StatementIndex {
             // so asking this first changes no older answer.
             Some(value) if crate::rule_hosts::decay_reads(value) => {
                 reader.decayed_address(value)?;
-                address = true;
+                pointer_kind =
+                    crate::borrowed_actual_decay_cast::PointerActualKind::DecayedScalarArray;
                 true
             }
             _ => reader.value(actual)?,
         };
         // A borrowed actual hands nothing out of the body: the never-bound
         // premise suffices, and W44's `ArgumentReads` decides what it names.
-        // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): a pointer read (never an
-        // address, rule 10n's premise) whose other roots are eligible chain
-        // roots is left to the flow's per-path premise.
+        // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d) and Card R135-5 (rule
+        // 121): a pointer read or decayed fixed-size scalar array member
+        // (never `&p->f` or interior offsets) whose other roots are eligible
+        // chain roots is left to the flow's per-path `bound_untracked`
+        // premise with `root_untracked_only = true`.
         if pointer_valued && !reader.roots_admit(&never_bound) {
-            if address || !reader.roots_deferred(&never_bound) {
+            if !crate::borrowed_actual_decay_cast::admit_deferred_root(
+                crate::borrowed_actual_decay_cast::DeferredRootInput {
+                    position: crate::borrowed_actual_decay_cast::ActualPosition::Borrowed,
+                    kind: pointer_kind,
+                    roots_deferred: reader.roots_deferred(&never_bound),
+                },
+            ) {
                 return None;
             }
             // The deferred roots must read as untracked at the flow: rule
@@ -460,6 +472,10 @@ impl StatementIndex {
         Some(ArgumentPlan {
             plan: reader.plan,
             pointer_valued,
+            decayed_scalar_array: matches!(
+                pointer_kind,
+                crate::borrowed_actual_decay_cast::PointerActualKind::DecayedScalarArray
+            ),
         })
     }
 }

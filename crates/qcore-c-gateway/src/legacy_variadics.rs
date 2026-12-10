@@ -609,4 +609,90 @@ impl Parser<'_> {
             ),
         })
     }
+
+    /// Card **R135-5** (rule 121): for any `ContractCall` in `statement` whose
+    /// declared `Borrowed` actuals contain `(void *)&scalar_local` or
+    /// `(const void *)&scalar_local`, append `ForgetScalar` on `scalar_local`
+    /// after the call so scalar branch facts are forgotten just as rule 11w's
+    /// T7 does for `&scalar_local`.
+    pub(super) fn forget_void_cast_scalar_actuals(
+        &self,
+        tokens: &[Token],
+        line: usize,
+        statement: Statement,
+    ) -> Statement {
+        let call_contract = match &statement {
+            Statement::Instruction(
+                LegacyInstruction::ContractCall {
+                    function, contract, ..
+                },
+                _,
+            ) => Some((function.as_str(), contract)),
+            Statement::Block(items) => items.iter().rev().find_map(|item| match item {
+                Statement::Instruction(
+                    LegacyInstruction::ContractCall {
+                        function, contract, ..
+                    },
+                    _,
+                ) => Some((function.as_str(), contract)),
+                _ => None,
+            }),
+            _ => None,
+        };
+        let Some((callee, contract)) = call_contract else {
+            return statement;
+        };
+        let wanted = texts(tokens);
+        let Some((call_index, found_callee)) = super::find_call(&wanted) else {
+            return statement;
+        };
+        if found_callee != callee {
+            return statement;
+        }
+        let Some(spans) = super::call_argument_spans(&wanted, call_index) else {
+            return statement;
+        };
+        let mut to_forget = Vec::new();
+        for (index, &(start, end)) in spans.iter().enumerate() {
+            if !matches!(
+                contract.parameters.get(index),
+                Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+            ) {
+                continue;
+            }
+            if let Some(name) = crate::borrowed_actual_decay_cast::admitted_void_cast_scalar_address(
+                &wanted[start..end],
+                crate::borrowed_actual_decay_cast::ActualPosition::Borrowed,
+                &self.typed_types,
+                &|n| self.descriptor_names.contains(n),
+                &self.protected_formals,
+            ) && !to_forget.contains(&name)
+            {
+                to_forget.push(name);
+            }
+        }
+        if to_forget.is_empty() {
+            return statement;
+        }
+        let mut items = match statement {
+            Statement::Block(items) => items,
+            other => vec![other],
+        };
+        for name in to_forget {
+            let already_forgotten = items.iter().any(|item| {
+                matches!(
+                    item,
+                    Statement::Instruction(LegacyInstruction::ForgetScalar { destination }, _)
+                        if destination == &name
+                )
+            });
+            if !already_forgotten {
+                items.push(Statement::Instruction(
+                    LegacyInstruction::ForgetScalar { destination: name },
+                    line,
+                ));
+            }
+        }
+        Statement::Block(items)
+    }
 }

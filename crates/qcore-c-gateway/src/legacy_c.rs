@@ -6562,7 +6562,7 @@ impl Parser<'_> {
             origin,
             instruction: &instruction,
         }) {
-            return statement;
+            return self.forget_void_cast_scalar_actuals(tokens, line, statement);
         }
         if let LegacyInstruction::ContractCall { destination, .. } = &instruction {
             let use_ = if destination.is_some() {
@@ -6627,7 +6627,11 @@ impl Parser<'_> {
         if let Some(statement) = self.owned_unless_call(tokens, line, &instruction) {
             return statement;
         }
-        Statement::Instruction(instruction, line)
+        self.forget_void_cast_scalar_actuals(
+            tokens,
+            line,
+            Statement::Instruction(instruction, line),
+        )
     }
 
     fn parse_statement_body(&mut self) -> Result<Vec<Statement>, usize> {
