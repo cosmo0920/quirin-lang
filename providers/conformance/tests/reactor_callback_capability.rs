@@ -25,7 +25,6 @@ use qcore_schemas::{PluginId, ProposedVerdict, SemanticWitness};
 use qcore_verification::reactor_source::*;
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
 use std::collections::BTreeMap;
-use std::process::Command;
 use std::sync::Arc;
 
 fn plugin() -> PluginId {
@@ -60,27 +59,7 @@ fn task_for(program: &model::EventProgram<TestProfile>) -> ReactorCallbackTask<T
 
 #[test]
 fn the_real_package_proposes_callback_inventories_without_granting_authority() {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-reactor-callback-package-{}",
-        std::process::id()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let mut registry = VerifierRegistry::default();
     registry
         .register(Arc::new(

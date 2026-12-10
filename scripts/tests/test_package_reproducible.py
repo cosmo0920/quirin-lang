@@ -165,5 +165,45 @@ class SecondCargoHome(unittest.TestCase):
             self.assertEqual(copied, sorted(files))
 
 
+class InputsDigestAndVerifyDir(unittest.TestCase):
+    def test_inputs_digest_is_deterministic_and_sensitive_to_source_and_rustc(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "providers").mkdir()
+            (root / "providers/package.py").write_text("# pkg\n")
+            (root / "providers/contracts.py").write_text("# contracts\n")
+            (root / "providers/contract-load-path.json").write_text("{}\n")
+            src = root / "providers/a/src/main.rs"
+            src.parent.mkdir(parents=True)
+            src.write_text("fn main() {}\n")
+            files = {"providers/a/src/main.rs": src, "Cargo.toml": b"[workspace]\n"}
+            h1 = package.inputs_digest(files, "rustc 1.85.0", repo=root)
+            h2 = package.inputs_digest(files, "rustc 1.85.0", repo=root)
+            self.assertEqual(h1, h2)
+            self.assertEqual(len(h1), 64)
+            # Rustc change changes digest.
+            self.assertNotEqual(h1, package.inputs_digest(files, "rustc 1.86.0", repo=root))
+            # Source byte change changes digest.
+            src.write_text("fn main() { /* edited */ }\n")
+            self.assertNotEqual(h1, package.inputs_digest(files, "rustc 1.85.0", repo=root))
+
+    def test_verify_dir_refuses_missing_and_stale_directories(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.assertRaisesRegex(ValueError, "missing or a symbolic link"):
+                package.verify_dir(root / "missing")
+            empty = root / "empty"
+            empty.mkdir()
+            with self.assertRaisesRegex(ValueError, "missing or symbolic-link packages index"):
+                package.verify_dir(empty)
+            bad_lock = root / "bad-lock"
+            bad_lock.mkdir()
+            (bad_lock / "packages.json").write_text(
+                '{"schema_version": 1, "lock_sha256": "deadbeef"}\n'
+            )
+            with self.assertRaisesRegex(ValueError, "lock_sha256 mismatch"):
+                package.verify_dir(bad_lock)
+
+
 if __name__ == "__main__":
     unittest.main()

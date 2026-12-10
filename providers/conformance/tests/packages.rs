@@ -879,28 +879,7 @@ fn real_packages_answer_identically_under_the_enforced_profile() {
     use qcore_verifier_host::{
         LimitSource, ProcessExecutionProfile, ProcessOutcome, enforceable_limit_kinds,
     };
-    let root = root();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-provider-enforced-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
     let mut checked = 0;
@@ -988,28 +967,7 @@ fn real_packages_answer_identically_under_the_confined_profile() {
     use qcore_verifier_host::{
         ConfinementPolicy, PathAccess, PathState, ProcessExecutionProfile, ProcessOutcome,
     };
-    let root = root();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-provider-confined-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
     let mut checked = 0;
@@ -1107,28 +1065,7 @@ fn real_packages_answer_identically_under_the_confined_profile() {
 #[cfg(unix)]
 fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
     use qcore_verifier_host::ProcessOutcome;
-    let root = root();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-provider-identity-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
     let mut measured = 0;

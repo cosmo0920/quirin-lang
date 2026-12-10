@@ -22,29 +22,12 @@ use qcore_schemas::{PluginId, ProposedVerdict, TargetProfile};
 use qcore_verification::source_effect::{BooleanFieldSourceTask, semantic_profile_for};
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 
 #[test]
 fn cmetrics_process_checks_unit_paths_and_rejects_scalar_or_unbound_claims() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = std::env::temp_dir().join(format!(
-        "qcore-cmetrics-unit-package-{}",
-        std::process::id()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("providers/package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("providers/target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let mut registry = VerifierRegistry::default();
     registry
         .register(Arc::new(

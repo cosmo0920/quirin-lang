@@ -58,7 +58,6 @@ mod reactor;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 
 use qcore_c_gateway::boolean_source::{ChunkSourceResult, import_chunk_source_with_profile};
@@ -142,23 +141,8 @@ fn repository_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn build_packages(tag: &str) -> PathBuf {
-    let providers = repository_root().join("providers");
-    let output = std::env::temp_dir().join(format!("qcore-p08-{tag}-{}", std::process::id()));
-    let built = Command::new("python3")
-        .arg(providers.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(providers.join("target/conformance-artifacts"))
-        .output()
-        .expect("package.py runs");
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
-    output
+fn build_packages(_tag: &str) -> PathBuf {
+    qcore_provider_conformance::shared_packages::verified_packages_dir()
 }
 
 fn manifest_of(output: &Path, plugin: &str) -> PluginManifest {

@@ -15,6 +15,10 @@
 
 """Build and verify deterministic first-party executable provider packages."""
 import argparse
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows has no flock
+    fcntl = None
 import gzip
 import hashlib
 import importlib.util
@@ -656,8 +660,8 @@ def package_files(repo, roots, skip):
     return files
 
 
-def stage(repo, target, env):
-    """Write the staged workspace under `target` and return its root."""
+def workspace_inputs(repo, env, skip=None):
+    """All repository-relative inputs that determine the built provider packages."""
     member_roots, other_roots = workspace_path_packages(repo, env)
     manifest = tomllib.loads((repo / "providers" / "Cargo.toml").read_text())
     staged = staged_manifest(manifest, other_roots)
@@ -666,13 +670,56 @@ def stage(repo, target, env):
     text = toml_document(staged)
     if tomllib.loads(text) != staged:
         raise ValueError("staged manifest does not parse back to its rebased content")
-    root = target / STAGE_DIRECTORY
-    root.mkdir(parents=True, exist_ok=True)
-    files = package_files(repo, member_roots + other_roots, {target.resolve()})
+    files = package_files(repo, member_roots + other_roots, skip or set())
     files["Cargo.toml"] = text.encode()
     files["Cargo.lock"] = repo / "providers" / "Cargo.lock"
+    return files
+
+
+def inputs_digest(files, rustc_version, repo=REPO):
+    """Deterministic SHA-256 fingerprint of all package inputs and rustc identity.
+
+    Uses only repository-relative paths, file bytes and `rustc -vV`, so it is
+    independent of checkout path, target directory and CARGO_HOME (preserving
+    byte-identical `reproduce`)."""
+    hasher = hashlib.sha256()
+    hasher.update(b"qcore-provider-package-inputs/1\n")
+    hasher.update(rustc_version.encode("utf-8"))
+    hasher.update(b"\0")
+    extra = {
+        "providers/package.py": repo / "providers" / "package.py",
+        "providers/contracts.py": repo / "providers" / "contracts.py",
+        "providers/contract-load-path.json": repo / "providers" / "contract-load-path.json",
+    }
+    combined = dict(files)
+    for rel, path in extra.items():
+        if path.is_file():
+            combined[rel] = path
+    for relative in sorted(combined):
+        source = combined[relative]
+        data = source if isinstance(source, bytes) else source.read_bytes()
+        hasher.update(relative.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(hashlib.sha256(data).hexdigest().encode("ascii"))
+        hasher.update(b"\n")
+    return hasher.hexdigest()
+
+
+def current_inputs_hash(repo=REPO, env=None):
+    """Compute `(inputs_sha256, rustc_version)` for the current source tree."""
+    effective_env = os.environ.copy() if env is None else dict(env)
+    version, _, _ = rustc_identity(effective_env)
+    files = workspace_inputs(repo, effective_env)
+    return inputs_digest(files, version, repo=repo), version
+
+
+def stage(repo, target, env):
+    """Write the staged workspace under `target` and return its root and inputs."""
+    files = workspace_inputs(repo, env, {target.resolve()})
+    root = target / STAGE_DIRECTORY
+    root.mkdir(parents=True, exist_ok=True)
     sync_tree(files, root)
-    return root
+    return root, files
 
 
 def remap_flags(stage_root, target, home, sysroot, commit):
@@ -693,7 +740,7 @@ def embedded_paths(executable_bytes, paths):
     return sorted(set(found))
 
 
-def build(output, target, checks=True):
+def build(output, target, checks=True, quiet=False):
     if output.exists():
         raise ValueError(f"output already exists: {output}")
     env = os.environ.copy()
@@ -701,17 +748,20 @@ def build(output, target, checks=True):
     # Prevent ambient build flags from changing a supposedly identical package.
     env.pop("RUSTFLAGS", None)
     if checks:
-        subprocess.run([sys.executable, str(ROOT / "contracts.py"), "check"], check=True)
+        subprocess.run([sys.executable, str(ROOT / "contracts.py"), "check"], check=True,
+                       stdout=subprocess.DEVNULL if quiet else None)
     version, sysroot, commit = rustc_identity(env)
     home = cargo_home(env)
-    stage_root = stage(REPO, target, env)
+    stage_root, staged_files = stage(REPO, target, env)
+    inputs_sha256 = inputs_digest(staged_files, version, repo=REPO)
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(
         remap_flags(stage_root, target, home, sysroot, commit))
     command = ["cargo", "build", "--manifest-path", str(stage_root / "Cargo.toml"),
                "--locked", "--offline", "--release", "--target-dir", str(target), "-j", "2"]
     for template in templates():
         command += ["-p", template.parent.name]
-    subprocess.run(command, check=True, env=env)
+    subprocess.run(command, check=True, env=env,
+                   stdout=subprocess.DEVNULL if quiet else None)
     if (stage_root / "Cargo.lock").read_bytes() != (ROOT / "Cargo.lock").read_bytes():
         raise ValueError("the staged build changed its copy of providers/Cargo.lock")
     forbidden = [REPO, stage_root, target, home, sysroot, Path.home()]
@@ -748,9 +798,92 @@ def build(output, target, checks=True):
     record = {"schema_version": 1, "protocol_version": 1, "evidence_versions": [1, 2],
               "semantic_profile": "per_package_declared_profiles", "artifacts": artifacts,
               "rustc": version,
-              "lock_sha256": digest(ROOT / "Cargo.lock")}
+              "lock_sha256": digest(ROOT / "Cargo.lock"),
+              "inputs_sha256": inputs_sha256}
     (output / "packages.json").write_text(json.dumps(record, indent=2) + "\n")
-    print(json.dumps(record, indent=2))
+    if not quiet:
+        print(json.dumps(record, indent=2))
+    return record
+
+
+def verify_dir(directory, check_source_tree=True):
+    """Verify a complete built package directory against `package.py verify` and
+    (by default) the current source tree's lock, rustc and inputs fingerprint.
+
+    Fail-closed: raises ValueError on any missing, symlinked, tampered, or
+    stale package or index."""
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError(f"package directory is missing or a symbolic link: {directory}")
+    index_path = directory / "packages.json"
+    record = json.loads(regular_bytes(index_path, "packages index").decode("utf-8"))
+    if record.get("schema_version") != 1:
+        raise ValueError(f"unsupported packages.json schema_version in {directory}: "
+                         f"{record.get('schema_version')!r}")
+    expected_lock = digest(ROOT / "Cargo.lock")
+    if record.get("lock_sha256") != expected_lock:
+        raise ValueError(f"prebuilt packages lock_sha256 mismatch in {directory}: "
+                         f"got {record.get('lock_sha256')!r}, expected {expected_lock!r}")
+    if check_source_tree:
+        expected_inputs, expected_rustc = current_inputs_hash(REPO)
+        if record.get("rustc") != expected_rustc:
+            raise ValueError(f"prebuilt packages rustc mismatch in {directory}")
+        if record.get("inputs_sha256") != expected_inputs:
+            raise ValueError(f"prebuilt packages do not match current source tree in {directory}: "
+                             f"got inputs_sha256={record.get('inputs_sha256')!r}, "
+                             f"expected {expected_inputs!r}")
+    artifacts = record.get("artifacts")
+    if not isinstance(artifacts, list) or not artifacts:
+        raise ValueError(f"packages.json has no artifacts in {directory}")
+    expected_ids = sorted(json.loads(t.read_text())["plugin_id"] for t in templates())
+    recorded_ids = [a.get("plugin_id") for a in artifacts if isinstance(a, dict)]
+    if len(recorded_ids) != len(artifacts) or sorted(recorded_ids) != expected_ids:
+        raise ValueError(f"packages.json plugin set mismatch in {directory}: "
+                         f"got {sorted(str(x) for x in recorded_ids)}, expected {expected_ids}")
+    for artifact in artifacts:
+        plugin_id = artifact["plugin_id"]
+        pkg_dir = directory / plugin_id
+        if pkg_dir.is_symlink() or not pkg_dir.is_dir():
+            raise ValueError(f"missing or symbolic-link package directory: {pkg_dir}")
+        verify(pkg_dir)
+        if digest(pkg_dir / "provider") != artifact.get("executable_sha256"):
+            raise ValueError(f"packages.json executable_sha256 mismatch for {plugin_id}")
+        if digest(pkg_dir / "verifier-plugin.json") != artifact.get("manifest_sha256"):
+            raise ValueError(f"packages.json manifest_sha256 mismatch for {plugin_id}")
+        if digest(pkg_dir / "contracts.json") != artifact.get("contracts_manifest_sha256"):
+            raise ValueError(f"packages.json contracts_manifest_sha256 mismatch for {plugin_id}")
+    return record
+
+
+def ensure_shared(cache_dir, target_dir):
+    """Return a verified package directory under `cache_dir` keyed by the
+    current inputs hash, building it once under an exclusive file lock."""
+    inputs_hash, _ = current_inputs_hash(REPO)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    dest = cache_dir / inputs_hash
+    lock_path = cache_dir / f"{inputs_hash}.lock"
+    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        if dest.exists():
+            verify_dir(dest)
+            return dest
+        staging = cache_dir / f".staging-{inputs_hash}-{os.getpid()}"
+        if staging.exists():
+            shutil.rmtree(staging)
+        try:
+            build(staging, target_dir, checks=True, quiet=True)
+            verify_dir(staging)
+            os.rename(staging, dest)
+        except Exception:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+            raise
+        return dest
+    finally:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
 
 
 # The second build of `reproduce` copies the checkout's files except these
@@ -969,6 +1102,17 @@ def main():
                                   "(default: <output>.reproduce)")
     verify_parser = sub.add_parser("verify")
     verify_parser.add_argument("package", type=Path)
+    verify_dir_parser = sub.add_parser(
+        "verify-dir", help="verify a full built package directory and check it matches the "
+        "current source tree (fail-closed)")
+    verify_dir_parser.add_argument("directory", type=Path)
+    sub.add_parser("inputs-hash", help="print the SHA-256 fingerprint of the current package inputs")
+    ensure_parser = sub.add_parser(
+        "ensure-shared", help="ensure a verified package directory exists under --cache-dir, "
+        "building once under an exclusive lock if absent")
+    ensure_parser.add_argument("--cache-dir", required=True, type=Path)
+    ensure_parser.add_argument("--target-dir", type=Path,
+                               default=ROOT / "target" / "conformance-artifacts")
     checkers_parser = sub.add_parser(
         "checkers", help="build and install the user crates' checker plugins, and check the "
         "user load path against them (card OPENSSL-PROVIDER-PLUGIN)")
@@ -990,6 +1134,13 @@ def main():
         output = args.output.resolve()
         work = (args.work_dir or output.with_name(output.name + ".reproduce")).resolve()
         reproduce(output, args.target_dir.resolve(), work)
+    elif args.command == "verify-dir":
+        print(json.dumps(verify_dir(args.directory.resolve()), indent=2))
+    elif args.command == "inputs-hash":
+        inputs_hash, _ = current_inputs_hash(REPO)
+        print(inputs_hash)
+    elif args.command == "ensure-shared":
+        print(ensure_shared(args.cache_dir.resolve(), args.target_dir.resolve()))
     else:
         print(json.dumps(verify(args.package.resolve()), indent=2))
 
