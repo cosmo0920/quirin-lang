@@ -491,6 +491,7 @@ struct Reference<'a> {
 /// never admitted.
 pub(crate) fn read(
     function: &Value,
+    contracts: &qcore_schemas::contract::ResourceContracts,
     formal_root: &dyn Fn(&str) -> bool,
     never_bound: &dyn Fn(&str) -> bool,
 ) -> CustodyFreeCopies {
@@ -652,6 +653,7 @@ pub(crate) fn read(
         &parameters,
         &variables,
         &references,
+        contracts,
         &automatic,
         formal_root,
         never_bound,
@@ -686,6 +688,65 @@ fn const_scalar_byte_pointer(text: &str) -> bool {
         && words.iter().any(|w| matches!(*w, "char" | "uint8_t"))
 }
 
+/// Whether a `Use::CallArgument` reference is passed directly at a
+/// `ResourceParameterMode::Borrowed` parameter position of a contracted callee
+/// (`QCore.ConstScalarCursor.CursorUse.borrowedCallArg`). Uncontracted callees,
+/// indirect callees, and non-borrowed parameter modes fail closed (`false`).
+fn is_borrowed_call_argument(
+    visit: &Visit<'_>,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+) -> bool {
+    let Some(parent) = visit.ancestors.last().copied() else {
+        return false;
+    };
+    if !(kind(parent) == "ImplicitCastExpr"
+        && parent["castKind"].as_str() == Some("LValueToRValue"))
+    {
+        return false;
+    }
+    let ancestors = &visit.ancestors[..visit.ancestors.len() - 1];
+    let Some((user, value)) = consumer(parent, ancestors) else {
+        return false;
+    };
+    if kind(user) != "CallExpr" {
+        return false;
+    }
+    let args = children(user);
+    let Some(callee_expr) = args.first() else {
+        return false;
+    };
+    let Some(arg_index) = args[1..]
+        .iter()
+        .position(|child| std::ptr::eq(child, value))
+    else {
+        return false;
+    };
+    let Some(callee_name) = direct_callee_name(callee_expr) else {
+        return false;
+    };
+    let Some(contract) = contracts.contract(callee_name) else {
+        return false;
+    };
+    matches!(
+        contract.parameters.get(arg_index),
+        Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+    )
+}
+
+fn direct_callee_name(mut node: &Value) -> Option<&str> {
+    loop {
+        match kind(node) {
+            "DeclRefExpr" if node["referencedDecl"]["kind"].as_str() == Some("FunctionDecl") => {
+                return node["referencedDecl"]["name"].as_str();
+            }
+            "ImplicitCastExpr" | "ParenExpr" => {
+                node = children(node).first()?;
+            }
+            _ => return None,
+        }
+    }
+}
+
 /// Whether a cursor reference is a custody-free read-only cursor operation
 /// (stepping `p++`/`p += n`, pointer arithmetic `p + i`/`end - p`, comparison
 /// `p < end`, dereference `*p`/`p[i]`, null test, borrowed call actual,
@@ -693,12 +754,14 @@ fn const_scalar_byte_pointer(text: &str) -> bool {
 fn cursor_use_admitted(
     visit: &Visit<'_>,
     is_formal: bool,
+    contracts: &qcore_schemas::contract::ResourceContracts,
     const_cursor_local: &dyn Fn(&Value) -> Option<String>,
 ) -> (bool, Option<String>) {
     let (used, copy_target) = classify(visit, const_cursor_local);
     match used {
         Use::CopyToLocal | Use::InitLocal => return (true, copy_target),
-        Use::NullTest | Use::Dereference | Use::CallArgument => return (true, None),
+        Use::NullTest | Use::Dereference => return (true, None),
+        Use::CallArgument => return (is_borrowed_call_argument(visit, contracts), None),
         Use::Rebind if !is_formal => return (true, None),
         Use::Return if !is_formal => return (true, None),
         Use::Address => return (false, None),
@@ -757,6 +820,7 @@ fn read_const_scalar_cursors(
     parameters: &BTreeMap<&str, Vec<&Value>>,
     variables: &BTreeMap<&str, Vec<&Value>>,
     references: &BTreeMap<&str, Vec<Reference<'_>>>,
+    contracts: &qcore_schemas::contract::ResourceContracts,
     automatic: &dyn Fn(&str) -> bool,
     formal_root: &dyn Fn(&str) -> bool,
     _never_bound: &dyn Fn(&str) -> bool,
@@ -800,8 +864,12 @@ fn read_const_scalar_cursors(
         let mut ok = true;
         let mut frontier = Vec::new();
         for reference in uses {
-            let (admitted, target) =
-                cursor_use_admitted(&visits[reference.at], true, &const_cursor_local);
+            let (admitted, target) = cursor_use_admitted(
+                &visits[reference.at],
+                true,
+                contracts,
+                &const_cursor_local,
+            );
             if !admitted {
                 ok = false;
                 break;
@@ -834,8 +902,12 @@ fn read_const_scalar_cursors(
                     ok = false;
                     break;
                 }
-                let (admitted, target) =
-                    cursor_use_admitted(&visits[reference.at], false, &const_cursor_local);
+                let (admitted, target) = cursor_use_admitted(
+                    &visits[reference.at],
+                    false,
+                    contracts,
+                    &const_cursor_local,
+                );
                 if !admitted {
                     ok = false;
                     break;

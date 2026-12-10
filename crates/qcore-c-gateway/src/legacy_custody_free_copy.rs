@@ -46,6 +46,7 @@ impl Parser<'_> {
         let function = std::sync::Arc::clone(&index.function);
         read(
             &function,
+            self.contracts,
             &|name| self.position_pointer_root(name),
             &|name| self.position_never_bound(name),
         )
