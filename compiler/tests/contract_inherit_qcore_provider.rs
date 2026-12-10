@@ -45,7 +45,7 @@ use std::path::{Path, PathBuf};
 
 use qcore_contract::bundle::ContractBundle;
 use qcore_contract::contract_inclusion::{
-    ContractLoadPath, PublishedContractCrate, elaborate_contract_module,
+    ContractLoadPath, PublishedContractCrate, derive_contract_namespace, elaborate_contract_module,
 };
 use qcore_contract::contract_loader::{
     PublishedModuleRef, check_source_assumptions, declared_abi_signatures, inclusion_provenance,
@@ -130,49 +130,154 @@ const CONVERSIONS: [(&str, &str, &str, &[Chain]); 2] = [
     ),
 ];
 
+fn read_manifest_crate_records(path: &Path) -> BTreeMap<String, (String, BTreeSet<String>)> {
+    let doc: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let mut records = BTreeMap::new();
+    if let Some(crates) = doc.get("crates").and_then(|v| v.as_array()) {
+        for record in crates {
+            let name = record["name"].as_str().unwrap().to_owned();
+            let ns = record["namespace"].as_str().unwrap().to_owned();
+            let deps: BTreeSet<String> = record["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| d.as_str().unwrap().to_owned())
+                .collect();
+            records.insert(name, (ns, deps));
+        }
+    }
+    if let Some(includes) = doc.get("includes").and_then(|v| v.as_array()) {
+        let base_dir = path.parent().unwrap();
+        for inc in includes {
+            let inc_path = base_dir.join(inc.as_str().unwrap());
+            let settings: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&inc_path).unwrap()).unwrap();
+            let record = &settings["crate"];
+            let name = record["name"].as_str().unwrap().to_owned();
+            let ns = record["namespace"].as_str().unwrap().to_owned();
+            let deps: BTreeSet<String> = record["dependencies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| d.as_str().unwrap().to_owned())
+                .collect();
+            records.insert(name, (ns, deps));
+        }
+    }
+    records
+}
+
+fn check_qcore_provider_load_path_relations(
+    manifest: &qcore_contract::load_path_manifest::LoadPathManifest,
+    shipped_records: &BTreeMap<String, (String, BTreeSet<String>)>,
+    user_crates: &BTreeSet<String>,
+) -> Result<Vec<String>, String> {
+    let loaded: BTreeSet<String> = manifest.contract_roots.keys().cloned().collect();
+    let expected: BTreeSet<String> = shipped_records.keys().cloned().collect();
+    if loaded != expected {
+        return Err(format!(
+            "loaded crate set {loaded:?} disagrees with contract-load-path.json {expected:?}"
+        ));
+    }
+    let overlap: Vec<&str> = loaded
+        .intersection(user_crates)
+        .map(String::as_str)
+        .collect();
+    if !overlap.is_empty() {
+        return Err(format!(
+            "shipped contract-load-path.json overlaps user-crates-load-path.json: {overlap:?}"
+        ));
+    }
+    let mut executable_crates = Vec::new();
+    for (name, (recorded_ns, recorded_deps)) in shipped_records {
+        if !name.starts_with("qcore-provider-") {
+            continue;
+        }
+        let derived = derive_contract_namespace(name)
+            .ok_or_else(|| format!("{name}: derives no valid contract namespace"))?;
+        if *recorded_ns != derived {
+            return Err(format!(
+                "{name}: manifest namespace `{recorded_ns}` != derived `{derived}`"
+            ));
+        }
+        let krate = manifest
+            .load_path
+            .crate_named(name)
+            .ok_or_else(|| format!("{name}: missing from loaded ContractLoadPath"))?;
+        if krate.namespace != derived {
+            return Err(format!(
+                "{name}: loaded namespace `{}` != derived `{derived}`",
+                krate.namespace
+            ));
+        }
+        if !krate.published.is_empty() {
+            return Err(format!("{name}: executable provider must publish nothing"));
+        }
+        if !krate.dependencies.contains("quirin-provider-shared") {
+            return Err(format!(
+                "{name}: executable provider must depend on quirin-provider-shared"
+            ));
+        }
+        if krate.dependencies != *recorded_deps {
+            return Err(format!(
+                "{name}: loaded dependencies {:?} != manifest dependencies {:?}",
+                krate.dependencies, recorded_deps
+            ));
+        }
+        executable_crates.push(name.clone());
+    }
+    if executable_crates.is_empty() {
+        return Err("contract-load-path.json contains no qcore-provider-* crates".to_owned());
+    }
+    Ok(executable_crates)
+}
+
 #[test]
 fn the_executable_crates_are_on_the_load_path_with_derived_namespaces() {
     let manifest = real_load_path();
-    let crates: Vec<_> = manifest.contract_roots.keys().cloned().collect();
-    // Card OTEL-PROTO-PHASE-B1 (deliberate update): the data crate
-    // `quirin-provider-fluent-otel-proto` joins the load path.
-    assert_eq!(
-        crates,
-        [
-            "qcore-provider-chunkio",
-            "qcore-provider-libevent",
-            "qcore-provider-librdkafka",
-            "quirin-provider-cfl",
-            "quirin-provider-fluent-bit",
-            "quirin-provider-fluent-otel-proto",
-            "quirin-provider-libc",
-            "quirin-provider-mpack",
-            "quirin-provider-msgpack",
-            "quirin-provider-shared",
-        ]
-    );
-    for (name, namespace) in [
-        ("qcore-provider-chunkio", "chunkio"),
-        (LIBEVENT, "libevent"),
-        (LIBRDKAFKA, "librdkafka"),
-    ] {
-        let krate = manifest.load_path.crate_named(name).unwrap();
-        assert_eq!(krate.namespace, namespace);
-        assert!(krate.published.is_empty(), "{name} publishes nothing");
-        let expected: BTreeSet<String> = if name == LIBEVENT || name == LIBRDKAFKA {
-            [LIBC, "quirin-provider-shared"]
-                .into_iter()
-                .map(str::to_owned)
-                .collect()
-        } else {
-            ["quirin-provider-shared".to_owned()].into()
-        };
-        assert_eq!(krate.dependencies, expected, "{name}");
-    }
+    let shipped_records =
+        read_manifest_crate_records(&repository().join("providers/contract-load-path.json"));
+    let user_crates: BTreeSet<String> =
+        read_manifest_crate_records(&repository().join("providers/user-crates-load-path.json"))
+            .into_keys()
+            .collect();
+    let executable_crates =
+        check_qcore_provider_load_path_relations(&manifest, &shipped_records, &user_crates)
+            .expect("qcore-provider-* load-path relations must hold");
+    assert!(!executable_crates.is_empty());
     // The corpus index names the same load path, and every root maps back.
     for (name, root) in &manifest.contract_roots {
         assert_eq!(manifest.crate_for_root(root), Some(name.as_str()));
     }
+}
+
+#[test]
+fn qcore_provider_relation_refuses_bad_namespace_or_user_overlap() {
+    let manifest = real_load_path();
+    let shipped_records =
+        read_manifest_crate_records(&repository().join("providers/contract-load-path.json"));
+    let user_crates: BTreeSet<String> =
+        read_manifest_crate_records(&repository().join("providers/user-crates-load-path.json"))
+            .into_keys()
+            .collect();
+    // Drift 1: namespace disagrees with derive_contract_namespace.
+    let mut bad_ns = shipped_records.clone();
+    bad_ns.get_mut(LIBEVENT).unwrap().0 = "wrong_ns".to_owned();
+    let err = check_qcore_provider_load_path_relations(&manifest, &bad_ns, &user_crates)
+        .expect_err("wrong namespace must fail closed");
+    assert!(
+        err.contains(LIBEVENT) && err.contains("wrong_ns"),
+        "unexpected error: {err}"
+    );
+    // Drift 2: executable crate overlaps user-crates-load-path.json.
+    let mut overlapping = user_crates.clone();
+    overlapping.insert(LIBRDKAFKA.to_owned());
+    let err = check_qcore_provider_load_path_relations(&manifest, &shipped_records, &overlapping)
+        .expect_err("overlap with user-crates-load-path.json must fail closed");
+    assert!(
+        err.contains(LIBRDKAFKA) && err.contains("overlaps"),
+        "unexpected error: {err}"
+    );
 }
 
 /// The brief's parity standard, per conversion: the elaboration of every

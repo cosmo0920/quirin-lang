@@ -149,49 +149,106 @@ mod tests {
         assert_eq!(indexed, on_disk);
     }
 
-    /// Card CONTRACT-INHERIT-ADOPTION: the generated load-path manifest
-    /// (`providers/contract-load-path.json`, which core consumers read as data)
-    /// says exactly what the six linked crates record: namespace, owned
-    /// modules, and each published module with the SHA-256 of its linked text.
-    /// Versions and dependency edges come from Cargo metadata and are checked by
-    /// `providers/contracts.py check`.
-    #[test]
-    fn load_path_manifest_matches_the_linked_crates() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("contract-load-path.json");
-        let manifest: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        // Card CONTRACT-INHERIT-QCORE-PROVIDER-NAMING: the remaining three
-        // executable `qcore-provider-*` crates are on the shipped load path
-        // (`03b139acc` moved `cmetrics` and `ctraces` to user crates). A
-        // library cannot link a binary, so they are checked by their own crate
-        // tests and by `providers/contracts.py check`; here, exactly those
-        // three names are set aside and every other record must be a crate
-        // linked below.
-        let all = manifest["crates"].as_array().unwrap();
-        let executables: Vec<_> = all
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum CrateKind {
+        Bin,
+        Lib,
+    }
+
+    fn classify_provider_crate(
+        providers_dir: &std::path::Path,
+        name: &str,
+    ) -> Result<CrateKind, String> {
+        let crate_dir = providers_dir.join(name);
+        let cargo_toml_path = crate_dir.join("Cargo.toml");
+        let cargo_toml = std::fs::read_to_string(&cargo_toml_path).map_err(|error| {
+            format!(
+                "{name}: cannot read manifest {}: {error}",
+                cargo_toml_path.display()
+            )
+        })?;
+        let has_lib = cargo_toml.lines().any(|line| line.trim() == "[lib]")
+            || crate_dir.join("src/lib.rs").is_file();
+        let has_bin = cargo_toml.lines().any(|line| line.trim() == "[[bin]]")
+            || crate_dir.join("src/main.rs").is_file();
+        if has_lib {
+            Ok(CrateKind::Lib)
+        } else if has_bin {
+            Ok(CrateKind::Bin)
+        } else {
+            Err(format!(
+                "{name}: neither library nor binary target found under {}",
+                crate_dir.display()
+            ))
+        }
+    }
+
+    fn partition_load_path_crates<'a>(
+        providers_dir: &std::path::Path,
+        all: &'a [serde_json::Value],
+        linked_names: &[&str],
+    ) -> Result<(Vec<&'a serde_json::Value>, Vec<&'a serde_json::Value>), String> {
+        let workspace_toml = std::fs::read_to_string(providers_dir.join("Cargo.toml"))
+            .map_err(|error| format!("cannot read providers/Cargo.toml: {error}"))?;
+        let linked_set: BTreeSet<&str> = linked_names.iter().copied().collect();
+        let mut bins = Vec::new();
+        let mut libs = Vec::new();
+        for record in all {
+            let name = record["name"]
+                .as_str()
+                .ok_or_else(|| "load-path crate record missing `name`".to_owned())?;
+            if !workspace_toml.contains(&format!("\"{name}\"")) {
+                return Err(format!(
+                    "{name}: listed on contract-load-path.json but absent from providers/Cargo.toml members"
+                ));
+            }
+            match classify_provider_crate(providers_dir, name)? {
+                CrateKind::Bin => {
+                    if linked_set.contains(name) {
+                        return Err(format!(
+                            "{name}: classified as executable (bin) but appears in linked library list"
+                        ));
+                    }
+                    bins.push(record);
+                }
+                CrateKind::Lib => {
+                    if !linked_set.contains(name) {
+                        return Err(format!(
+                            "{name}: classified as library (lib) on contract-load-path.json but missing from linked library list"
+                        ));
+                    }
+                    libs.push(record);
+                }
+            }
+        }
+        let lib_names: BTreeSet<&str> = libs
             .iter()
             .filter_map(|record| record["name"].as_str())
-            .filter(|name| name.starts_with("qcore-provider-"))
             .collect();
-        assert_eq!(
-            executables,
-            [
-                "qcore-provider-chunkio",
-                "qcore-provider-libevent",
-                "qcore-provider-librdkafka",
-            ]
-        );
-        let crates: Vec<_> = all
-            .iter()
-            .filter(|record| {
-                !record["name"]
-                    .as_str()
-                    .unwrap()
-                    .starts_with("qcore-provider-")
-            })
-            .collect();
+        for linked in linked_names {
+            if !lib_names.contains(linked) {
+                return Err(format!(
+                    "{linked}: linked library crate is missing from contract-load-path.json"
+                ));
+            }
+        }
+        Ok((bins, libs))
+    }
+
+    /// Card CONTRACT-INHERIT-ADOPTION: the generated load-path manifest
+    /// (`providers/contract-load-path.json`, which core consumers read as data)
+    /// says exactly what the linked library crates record: namespace, owned
+    /// modules, and each published module with the SHA-256 of its linked text.
+    /// Binary-only executable crates cannot be linked by a library and are
+    /// partitioned from library crates via their Cargo manifests rather than a
+    /// hardcoded name list.
+    #[test]
+    fn load_path_manifest_matches_the_linked_crates() {
+        let providers_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let path = providers_dir.join("contract-load-path.json");
+        let manifest: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let all = manifest["crates"].as_array().unwrap();
         type Linked = (
             &'static str,
             &'static str,
@@ -237,6 +294,13 @@ mod tests {
             ),
             ("quirin-provider-shared", NAMESPACE, PUBLISHED, CONTRACTS),
         ];
+        let linked_names: Vec<&str> = linked.iter().map(|(name, _, _, _)| *name).collect();
+        let (bins, crates) = partition_load_path_crates(&providers_dir, all, &linked_names)
+            .expect("manifest-derived bin/lib partition must match linked crates");
+        assert!(
+            !bins.is_empty(),
+            "expected at least one executable provider crate"
+        );
         assert_eq!(crates.len(), linked.len());
         for (record, (name, namespace, published, contracts)) in crates.iter().zip(linked) {
             assert_eq!(record["name"], name);
@@ -260,6 +324,49 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn manifest_partition_refuses_unlinked_library_or_unknown_crate() {
+        let providers_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(providers_dir.join("contract-load-path.json")).unwrap(),
+        )
+        .unwrap();
+        let all = manifest["crates"].as_array().unwrap();
+        // Drift 1: omit a real library crate from `linked_names`.
+        let incomplete_linked = [
+            "quirin-provider-cfl",
+            "quirin-provider-fluent-bit",
+            "quirin-provider-fluent-otel-proto",
+            "quirin-provider-libc",
+            "quirin-provider-mpack",
+            "quirin-provider-msgpack",
+        ];
+        let err = partition_load_path_crates(&providers_dir, all, &incomplete_linked)
+            .expect_err("unlinked library crate must fail closed");
+        assert!(
+            err.contains("quirin-provider-shared") && err.contains("missing from linked"),
+            "unexpected error: {err}"
+        );
+        // Drift 2: inject a nonexistent crate into the manifest list.
+        let mut with_ghost = all.clone();
+        with_ghost.push(serde_json::json!({ "name": "quirin-provider-ghost" }));
+        let full_linked = [
+            "quirin-provider-cfl",
+            "quirin-provider-fluent-bit",
+            "quirin-provider-fluent-otel-proto",
+            "quirin-provider-libc",
+            "quirin-provider-mpack",
+            "quirin-provider-msgpack",
+            "quirin-provider-shared",
+        ];
+        let err = partition_load_path_crates(&providers_dir, &with_ghost, &full_linked)
+            .expect_err("unknown crate must fail closed");
+        assert!(
+            err.contains("quirin-provider-ghost"),
+            "unexpected error: {err}"
+        );
     }
 
     /// The bundle names each shared module exactly once, and each member

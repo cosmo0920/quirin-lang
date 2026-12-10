@@ -1145,17 +1145,129 @@ def maintain_source_contract_pins(root=ROOT, sync=False):
     return checked
 
 
+def corpus_index_document(load_path):
+    """Derive `contract/corpus.json` from `contract-load-path.json` in
+    canonical sorted order."""
+    return {
+        "schema_version": 2,
+        "load_path": "../providers/contract-load-path.json",
+        "roots": sorted(f"../providers/{record['contracts']}" for record in load_path["crates"]),
+    }
+
+
+def maintain_corpus_index(root=ROOT, load_path=None, sync=False):
+    """Write (`sync`) or verify (`check`) `contract/corpus.json` against
+    `contract-load-path.json`. Fail closed on any missing, extra, or
+    out-of-order root."""
+    root = Path(root).resolve()
+    if load_path is None:
+        load_path = json.loads((root / LOAD_PATH).read_text(encoding="utf-8"))
+    corpus_path = root.parent / "contract" / "corpus.json"
+    if corpus_path.is_symlink():
+        raise ValueError(f"symbolic-link corpus index: {corpus_path}")
+    expected = corpus_index_document(load_path)
+    expected_text = json.dumps(expected, indent=2) + "\n"
+    if sync:
+        corpus_path.parent.mkdir(parents=True, exist_ok=True)
+        corpus_path.write_text(expected_text, encoding="utf-8", newline="\n")
+        return expected
+    if not corpus_path.is_file():
+        raise ValueError(
+            f"missing corpus index: {corpus_path}; run `python3 providers/contracts.py sync`"
+        )
+    actual = json.loads(corpus_path.read_text(encoding="utf-8"))
+    if actual != expected:
+        actual_roots = actual.get("roots", []) if isinstance(actual, dict) else []
+        expected_roots = expected["roots"]
+        missing = sorted(set(expected_roots) - set(actual_roots))
+        extra = sorted(set(actual_roots) - set(expected_roots))
+        details = []
+        if missing:
+            details.append(f"missing roots {missing}")
+        if extra:
+            details.append(f"extra roots {extra}")
+        if not details and actual_roots != expected_roots:
+            details.append("roots are not in canonical contract-load-path.json order")
+        if not details:
+            details.append("metadata differs from contract-load-path.json")
+        raise ValueError(
+            f"stale corpus index {corpus_path}: {'; '.join(details)}; "
+            "run `python3 providers/contracts.py sync`"
+        )
+    return expected
+
+
+def _user_load_path_modules(root):
+    """Map every module path declared on `user-crates-load-path.json` (and its
+    `includes` provider settings files) to its owning crate name."""
+    user_path = Path(root) / USER_LOAD_PATH
+    if not user_path.is_file():
+        return {}
+    doc = json.loads(user_path.read_text(encoding="utf-8"))
+    modules = {}
+    for record in doc.get("crates", []):
+        for module in record.get("modules", []):
+            modules[module] = record["name"]
+    for inc_rel in doc.get("includes", []):
+        inc_path = (Path(root) / inc_rel).resolve()
+        if inc_path.is_file():
+            settings = json.loads(inc_path.read_text(encoding="utf-8"))
+            record = settings.get("crate", {})
+            for module in record.get("modules", []):
+                modules[module] = record["name"]
+    return modules
+
+
+def check_views_lock_on_active_load_path(root=ROOT, load_path=None):
+    """Verify every `detailed` and `view` module in `providers/contract-views.lock`
+    belongs to a crate on the active `contract-load-path.json`, naming the exact
+    stale relation and retired crate on failure."""
+    root = Path(root).resolve()
+    if load_path is None:
+        load_path = json.loads((root / LOAD_PATH).read_text(encoding="utf-8"))
+    lock_file = root / "contract-views.lock"
+    if not lock_file.is_file():
+        raise ValueError(f"missing contract views lock: {lock_file}")
+    active_modules = {}
+    for record in load_path["crates"]:
+        for module in record.get("modules", []):
+            active_modules[module] = record["name"]
+    user_modules = _user_load_path_modules(root)
+    lock_doc = json.loads(lock_file.read_text(encoding="utf-8"))
+    failures = []
+    for rel in lock_doc.get("relations", []):
+        fn = rel.get("function", "<unknown>")
+        for role in ("detailed", "view"):
+            module = rel.get(role)
+            if module not in active_modules:
+                if module in user_modules:
+                    failures.append(
+                        f"stale relation `{fn}` ({role} `{module}`): module belongs to "
+                        f"retired/user-load-path crate `{user_modules[module]}`, not on {LOAD_PATH}"
+                    )
+                else:
+                    failures.append(
+                        f"stale relation `{fn}` ({role} `{module}`): module does not belong to "
+                        f"any crate on {LOAD_PATH}"
+                    )
+    if failures:
+        raise ValueError("contract views active load-path check: " + "; ".join(failures))
+    return len(lock_doc.get("relations", []))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["check", "sync"])
     args = parser.parse_args()
     try:
         load_path = maintain_load_path(sync=args.action == "sync")
+        corpus = maintain_corpus_index(ROOT, load_path=load_path, sync=args.action == "sync")
         inventory = maintain_inventory_locks(load_path=load_path, sync=args.action == "sync")
         rows = maintain(sync=args.action == "sync", load_path=load_path)
         source_contract_pins = maintain_source_contract_pins(ROOT, sync=args.action == "sync")
         locks = verify_locks(ROOT, ROOT / LOAD_PATH)
         views = maintain_views_lock(ROOT, sync=args.action == "sync")
+        views_active = check_views_lock_on_active_load_path(ROOT, load_path=load_path)
         user_crates = check_user_crates(ROOT)
         linkage = check_linkage(ROOT, load_path)
         user_load_path = json.loads((ROOT / USER_LOAD_PATH).read_text())
@@ -1175,6 +1287,8 @@ def main():
     print(json.dumps({
         "locks": locks,
         "views": views,
+        "views_active_relations": views_active,
+        "corpus_roots": len(corpus["roots"]),
         "linkage": linkage,
         "user_crates": user_crates,
         "inventory_locks": inventory,
