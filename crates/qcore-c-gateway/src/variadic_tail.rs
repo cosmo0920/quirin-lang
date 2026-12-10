@@ -114,7 +114,14 @@ pub(crate) fn widened_actual(
         {
             Some(WidenedTail::Borrowed((*name).to_owned()))
         }
-        _ => None,
+        _ => crate::borrowed_actual_decay_cast::admitted_void_cast_scalar_address(
+            argument,
+            crate::borrowed_actual_decay_cast::ActualPosition::VariadicDataTail,
+            types,
+            holds_identity,
+            protected,
+        )
+        .map(WidenedTail::ScalarAddress),
     }
 }
 

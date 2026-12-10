@@ -181,6 +181,10 @@ pub mod realloc_co_actual;
 // Card R134-5 (rule 117): in-out reallocated buffer slot; the G hooks are in
 // `legacy_inout_realloc_slot.rs`.
 pub mod inout_realloc_slot;
+// Card R135-5 (rule 121): decayed fixed-size scalar array members on
+// bound-untracked roots, scalar-typed member casts, constant-index scalar
+// array element members, and `(void *)&scalar_local` at Borrowed/tail actuals.
+pub mod borrowed_actual_decay_cast;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;
