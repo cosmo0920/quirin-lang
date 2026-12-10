@@ -1059,18 +1059,37 @@ fn real_packages_answer_identically_under_the_confined_profile() {
 /// The assertions are loose on purpose: this case exists to publish measured
 /// numbers and to pin that every verified dispatch records one, not to pin a
 /// machine's timing.
-fn copy_package_tree(src: &Path, dst: &Path) {
+fn copy_verified_package(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
-    for entry in std::fs::read_dir(src).unwrap() {
-        let entry = entry.unwrap();
-        let path = entry.path();
-        let target = dst.join(entry.file_name());
-        if path.is_dir() {
-            copy_package_tree(&path, &target);
-        } else if entry.file_name() == "provider" {
-            process_fixture::copy_executable(&path, &target);
-        } else {
-            std::fs::copy(&path, &target).unwrap();
+    std::fs::copy(
+        src.join("verifier-plugin.json"),
+        dst.join("verifier-plugin.json"),
+    )
+    .unwrap();
+    process_fixture::copy_executable(&src.join("provider"), &dst.join("provider"), 0o755);
+    let contracts_json = src.join("contracts.json");
+    if contracts_json.is_file() {
+        std::fs::copy(&contracts_json, dst.join("contracts.json")).unwrap();
+        let inventory: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&contracts_json).unwrap()).unwrap();
+        if let Some(contracts) = inventory.get("contracts").and_then(|v| v.as_object()) {
+            for rel in contracts.keys() {
+                let target = dst.join(rel);
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::copy(src.join(rel), target).unwrap();
+            }
+        }
+        if let Some(includes) = inventory.get("includes").and_then(|v| v.as_object()) {
+            for pin in includes.values() {
+                let rel = format!(
+                    "includes/{}/{}",
+                    pin["crate"].as_str().unwrap(),
+                    pin["module"].as_str().unwrap()
+                );
+                let target = dst.join(&rel);
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::copy(src.join(&rel), target).unwrap();
+            }
         }
     }
 }
@@ -1094,7 +1113,7 @@ fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
     for artifact in index["artifacts"].as_array().unwrap() {
         let id = artifact["plugin_id"].as_str().unwrap();
-        copy_package_tree(&shared.join(id), &output.join(id));
+        copy_verified_package(&shared.join(id), &output.join(id));
     }
     let mut measured = 0;
     for artifact in index["artifacts"].as_array().unwrap() {
