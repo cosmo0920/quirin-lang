@@ -56,7 +56,10 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "W43-INDEX-TRAVERSAL",
         entry_point: "statement-fallback::stepped_access",
-        adversarial_case_ids: &["cursor-uncontracted-call-arg", "cursor-mutable-pointee"],
+        adversarial_case_ids: &[
+            "cursor-uncontracted-call-arg",
+            "cursor-mutable-pointee-step-return",
+        ],
     },
     RuleEntryPoint {
         rule_id: "W44-INDIRECT-CALL-ARGUMENT-ACCESS",
@@ -141,7 +144,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "41",
         entry_point: "legacy_scalar_statement_forms::scalar_statement_form",
-        adversarial_case_ids: &["out-param-indirect-scalar-store"],
+        adversarial_case_ids: &["out-slot-char-store-poisons-frame"],
     },
     RuleEntryPoint {
         rule_id: "33",
@@ -219,7 +222,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         rule_id: "11r",
         entry_point: "relational_post",
         adversarial_case_ids: &[
-            "out-param-indirect-scalar-store",
+            "out-slot-char-store-poisons-frame",
             "relational-untested-call",
         ],
     },
@@ -250,10 +253,10 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "file-scope-scalar-read-into-local",
             "file-scope-pointer-read-into-local",
             "cursor-uncontracted-call-arg",
-            "cursor-custody-call-arg",
+            "cursor-stepped-custody-release",
             "cursor-indirect-fnptr-call-arg",
             "cursor-address-taken",
-            "cursor-mutable-pointee",
+            "cursor-mutable-pointee-step-return",
             "void-cast-ptr-local-addr",
             "void-cast-descriptor-addr",
             "void-cast-scalar-custody-pos",
@@ -269,6 +272,38 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         rule_id: "117",
         entry_point: "inout_realloc_slot::classify_formal",
         adversarial_case_ids: &["inout-realloc-slot-leak-on-null"],
+    },
+    // --- Post-baseline rules (r135: 118-121) ---
+    RuleEntryPoint {
+        rule_id: "118",
+        entry_point: "bound_untracked_store_address::admit_borrowed_address",
+        adversarial_case_ids: &[
+            "bound-untracked-multi-hop-addr",
+            "bound-untracked-tracked-root-store",
+        ],
+    },
+    RuleEntryPoint {
+        rule_id: "119",
+        entry_point: "derived_member_return",
+        adversarial_case_ids: &[
+            "stack-local-interior-return",
+            "multi-formal-join-derived-return",
+        ],
+    },
+    RuleEntryPoint {
+        rule_id: "120",
+        entry_point: "derived_null_premise_literal",
+        adversarial_case_ids: &["derived-null-premise-mixed"],
+    },
+    RuleEntryPoint {
+        rule_id: "121",
+        entry_point: "borrowed_actual_decay_cast::admit_void_cast_scalar_address",
+        adversarial_case_ids: &[
+            "void-cast-ptr-local-addr",
+            "void-cast-descriptor-addr",
+            "void-cast-scalar-custody-pos",
+            "volatile-member-access",
+        ],
     },
 ];
 

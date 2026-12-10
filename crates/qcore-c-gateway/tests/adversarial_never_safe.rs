@@ -37,6 +37,30 @@ use clang_gap::{DECLARATIONS, clang_available, contract_sources};
 use rule_entry_points::{run_unit_boundary_probes, verify_registry_alignment};
 
 const CORPUS_JSON: &str = include_str!("fixtures/adversarial_never_safe.json");
+const SAFE_PINS_JSON: &str = include_str!("fixtures/safe_by_design_pins.json");
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SafePinCatalog {
+    schema_version: u32,
+    #[allow(dead_code)]
+    description: String,
+    pins: Vec<SafePinCase>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SafePinCase {
+    id: String,
+    rule_refs: Vec<String>,
+    #[allow(dead_code)]
+    origin: String,
+    contracts: String,
+    entry: String,
+    c_source: String,
+    #[allow(dead_code)]
+    reason: String,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -200,18 +224,47 @@ fn contracts_for(profile: &str) -> ResourceContracts {
         .unwrap_or_else(|err| panic!("failed to load contracts profile `{profile}`: {err:?}"))
 }
 
-fn run_case(case: &AdversarialCase) -> (AnalysisStatus, Vec<String>) {
-    let text = format!("{DECLARATIONS}\n{}\n", case.c_source);
-    let contracts = contracts_for(&case.contracts);
+fn load_safe_pins() -> SafePinCatalog {
+    let catalog: SafePinCatalog =
+        serde_json::from_str(SAFE_PINS_JSON).expect("safe_by_design_pins.json parses");
+    assert_eq!(catalog.schema_version, 1, "unsupported safe pin schema");
+    assert!(
+        !catalog.pins.is_empty(),
+        "safe pin catalog must be non-empty"
+    );
+    let mut seen_ids = BTreeSet::new();
+    for pin in &catalog.pins {
+        assert!(
+            seen_ids.insert(pin.id.clone()),
+            "duplicate safe pin id `{}`",
+            pin.id
+        );
+        assert!(
+            !pin.rule_refs.is_empty(),
+            "safe pin `{}` must cite its governing rules/Lean modules",
+            pin.id
+        );
+    }
+    catalog
+}
+
+fn run_c_case(
+    id: &str,
+    contracts_profile: &str,
+    entry: &str,
+    c_source: &str,
+) -> (AnalysisStatus, Vec<String>) {
+    let text = format!("{DECLARATIONS}\n{c_source}\n");
+    let contracts = contracts_for(contracts_profile);
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
-        &case.entry,
+        entry,
         &contracts,
     )
-    .unwrap_or_else(|err| panic!("case `{}` rejected by Clang: {err:?}\n{text}", case.id));
+    .unwrap_or_else(|err| panic!("case `{id}` rejected by Clang: {err:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
@@ -220,13 +273,10 @@ fn run_case(case: &AdversarialCase) -> (AnalysisStatus, Vec<String>) {
         UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
         UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
     };
-    let Some(result) = summary.and_then(|s| s.functions.get(&case.entry)) else {
+    let Some(result) = summary.and_then(|s| s.functions.get(entry)) else {
         let reason = match &outcome {
             UnrestrictedLegacyResult::Unknown { reason, .. } => reason.clone(),
-            other => panic!(
-                "case `{}` decided unit without `{}`: {other:?}",
-                case.id, case.entry
-            ),
+            other => panic!("case `{id}` decided unit without `{entry}`: {other:?}"),
         };
         return (AnalysisStatus::Unknown, vec![reason]);
     };
@@ -236,6 +286,45 @@ fn run_case(case: &AdversarialCase) -> (AnalysisStatus, Vec<String>) {
         .map(|d| format!("{:?}", d.kind))
         .collect();
     (result.status, diagnostics)
+}
+
+fn run_case(case: &AdversarialCase) -> (AnalysisStatus, Vec<String>) {
+    run_c_case(&case.id, &case.contracts, &case.entry, &case.c_source)
+}
+
+#[test]
+fn safe_by_design_pins_are_safe() {
+    if !clang_available() {
+        return;
+    }
+    let catalog = load_safe_pins();
+    let mut failures = Vec::new();
+    for pin in &catalog.pins {
+        let (status, diagnostics) = run_c_case(&pin.id, &pin.contracts, &pin.entry, &pin.c_source);
+        eprintln!(
+            "[safe-pin] {}: verdict={} rules={:?} diagnostics={:?}",
+            pin.id,
+            status_name(status),
+            pin.rule_refs,
+            diagnostics
+        );
+        if status != AnalysisStatus::Safe {
+            failures.push(format!(
+                "SAFE-BY-DESIGN PIN REGRESSION: `{}` returned {} instead of Safe \
+                 (rules {:?}; diagnostics {:?})",
+                pin.id,
+                status_name(status),
+                pin.rule_refs,
+                diagnostics
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "safe-by-design pin failures ({}):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }
 
 #[test]

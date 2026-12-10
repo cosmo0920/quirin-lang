@@ -46,6 +46,7 @@ import tracked_files as tf  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CORPUS_PATH = REPO_ROOT / "crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json"
+SAFE_PINS_PATH = REPO_ROOT / "crates/qcore-c-gateway/tests/fixtures/safe_by_design_pins.json"
 ENTRY_POINTS_PATH = REPO_ROOT / "crates/qcore-c-gateway/tests/support/rule_entry_points.rs"
 REGISTRY_PATH = REPO_ROOT / "crates/gateway-rules/registry.toml"
 RULES_DIR = REPO_ROOT / "docs/agents/rules"
@@ -241,6 +242,45 @@ def check_enrollment(active_rules, registry_rules, corpus, entry_points, legacy_
     return errors
 
 
+def validate_safe_pins(catalog, corpus, known_rules, known_lean_modules):
+    """Validate companion Safe-by-design pin list and disjointness from adversarial corpus."""
+    errors = []
+    if catalog.get("schema_version") != 1:
+        errors.append(f"unsupported safe_by_design_pins schema_version: {catalog.get('schema_version')!r}")
+    pins = catalog.get("pins")
+    if not isinstance(pins, list) or not pins:
+        errors.append("safe_by_design_pins.json must contain a non-empty 'pins' list")
+        return errors
+
+    corpus_ids = {c.get("id") for c in corpus.get("cases", [])}
+    seen_ids = set()
+    for idx, pin in enumerate(pins):
+        pin_id = pin.get("id", f"<index {idx}>")
+        if pin_id in seen_ids:
+            errors.append(f"duplicate safe pin id `{pin_id}`")
+        seen_ids.add(pin_id)
+        if pin_id in corpus_ids:
+            errors.append(f"safe pin `{pin_id}` collides with an adversarial corpus case id")
+
+        rule_refs = pin.get("rule_refs")
+        if not isinstance(rule_refs, list) or not rule_refs:
+            errors.append(f"safe pin `{pin_id}`: rule_refs must be a non-empty list")
+        else:
+            for ref in rule_refs:
+                if ref.startswith("QCore."):
+                    if ref not in known_lean_modules:
+                        errors.append(
+                            f"safe pin `{pin_id}`: rule_ref `{ref}` does not match any tracked "
+                            "Lean module under proof/QCore/"
+                        )
+                elif ref not in known_rules:
+                    errors.append(
+                        f"safe pin `{pin_id}`: rule_ref `{ref}` does not match any tracked "
+                        "gateway rule in docs/agents/rules/ or crates/gateway-rules/registry.toml"
+                    )
+    return errors
+
+
 class AdversarialEnrollmentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -249,10 +289,17 @@ class AdversarialEnrollmentTests(unittest.TestCase):
         cls.active_rules = cls.doc_rules | cls.registry_rules
         cls.lean_modules = discover_lean_qcore_modules()
         cls.corpus = json.loads(CORPUS_PATH.read_text(encoding="utf-8"))
+        cls.safe_pins = json.loads(SAFE_PINS_PATH.read_text(encoding="utf-8"))
         cls.entry_points = parse_rule_entry_points(ENTRY_POINTS_PATH.read_text(encoding="utf-8"))
 
     def test_corpus_schema_and_references_are_valid(self):
         errors = validate_corpus(self.corpus, self.active_rules, self.lean_modules)
+        self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_safe_by_design_pins_are_valid(self):
+        errors = validate_safe_pins(
+            self.safe_pins, self.corpus, self.active_rules, self.lean_modules
+        )
         self.assertEqual(errors, [], "\n".join(errors))
 
     def test_all_post_baseline_gateway_rules_are_enrolled(self):

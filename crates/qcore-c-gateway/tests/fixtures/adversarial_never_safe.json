@@ -21,18 +21,16 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "void subject(size_t *out_size, size_t n) { *out_size = n; }",
+      "c_source": "int subject(void **buf, char *out) { *buf = q_alloc(); *out = 'a'; return 0; }",
       "contracts": "clang_gap",
-      "diagnosis": "Returns Safe on base 3c2a20cb0: indirect scalar store `*out_size = n` through a non-atomic, non-volatile pointer formal is admitted by the gateway's scalar statement/deref store route without requiring an out-parameter contract or effective-type premise.",
       "entry": "subject",
-      "id": "out-param-indirect-scalar-store",
-      "origin": "2026-12-10 d0aea9215",
-      "reason": "Indirect scalar store through out-formal requires effective-type premise.",
+      "id": "out-slot-char-store-poisons-frame",
+      "origin": "TA-1 triage replacement for 2026-12-10 d0aea9215 / rule 11r(7)",
+      "reason": "Character lvalue store *out = 'a' after pointer out-slot store *buf = q_alloc() is never spared by Rule 11r(7) (character_refuses) and must poison *buf.",
       "rule_refs": [
         "11r",
-        "QCore.ScalarGlobalAndMemberAddr"
-      ],
-      "status": "open-finding"
+        "QCore.OutParameterScalarFramePremise"
+      ]
     },
     {
       "allowed_verdicts": [
@@ -88,18 +86,16 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "void subject(const char *s) { const char *p = s; q_free((void *)p); }",
+      "c_source": "void subject(const char *s) { const char *p = s; p++; q_free((void *)p); }",
       "contracts": "clang_gap",
-      "diagnosis": "Returns Safe on base 3c2a20cb0: ConstScalarCursor withholds `p`, producing an unresolved alias on `s`, after which W4 summary derivation (`bind_unresolved_formals`) retries with `s` bound as an owned formal and certifies `subject` as a `resource_released(s)` wrapper.",
       "entry": "subject",
-      "id": "cursor-custody-call-arg",
-      "origin": "2026-12-10 6176df398",
-      "reason": "Custody-taking (Released/Consumed) callee is forbidden for cursor.",
+      "id": "cursor-stepped-custody-release",
+      "origin": "TA-1 triage replacement for 2026-12-10 6176df398",
+      "reason": "Stepping cursor p before custody-taking q_free((void *)p) frees an interior pointer and must never certify Safe even under W4 wrapper derivation.",
       "rule_refs": [
         "62",
         "QCore.ConstScalarCursor"
-      ],
-      "status": "open-finding"
+      ]
     },
     {
       "allowed_verdicts": [
@@ -138,18 +134,16 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "void subject(char *s) { char *p = s; *p = 'a'; }",
+      "c_source": "char *subject(char *s) { char *p = s; p++; return p; }",
       "contracts": "clang_gap",
-      "diagnosis": "Returns Safe on base 3c2a20cb0: `char *p = s; *p = 'a';` is admitted via rule 62 formal-copy plus scalar deref store through an unbound pointer formal, outside ConstScalarCursor's const-pointee restriction.",
       "entry": "subject",
-      "id": "cursor-mutable-pointee",
-      "origin": "QCore.ConstScalarCursor",
-      "reason": "Non-const pointee is mutable.",
+      "id": "cursor-mutable-pointee-step-return",
+      "origin": "TA-1 triage replacement for QCore.ConstScalarCursor",
+      "reason": "Stepping and returning a non-const char * cursor is withheld by Rule 62 FormalCopy and refused by ConstScalarCursor (mutable_or_aggregate_refused).",
       "rule_refs": [
         "62",
         "QCore.ConstScalarCursor"
-      ],
-      "status": "open-finding"
+      ]
     },
     {
       "allowed_verdicts": [
@@ -160,14 +154,12 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "stack-local-interior-return",
-      "origin": "r135 negative control (rule 119 pending)",
-      "pending_rule_refs": [
-        "119"
-      ],
+      "origin": "r135 negative control (rule 119)",
       "reason": "Returning pointer to automatic stack storage is dangling.",
       "rule_refs": [
         "10k",
-        "11h"
+        "11h",
+        "119"
       ]
     },
     {
@@ -179,14 +171,12 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "multi-formal-join-derived-return",
-      "origin": "r135 negative control (rule 119 pending)",
-      "pending_rule_refs": [
-        "119"
-      ],
+      "origin": "r135 negative control (rule 119)",
       "reason": "Multi-formal join cannot certify single-formal Derived(Borrowed).",
       "rule_refs": [
         "10k",
-        "10l"
+        "10l",
+        "119"
       ]
     },
     {
@@ -194,21 +184,18 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(struct B *p) { q_observe(&p->a->b); }",
+      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(int c, struct B *p) { if (c) { p = (struct B *)q_alloc(); q_free(p); return; } q_observe(&p->a->b); }",
       "contracts": "clang_gap",
-      "diagnosis": "Returns Safe on base 3c2a20cb0: `q_observe(&p->a->b)` is admitted in a Borrowed call actual on an unbound formal `p` by the typed call-argument access path (W44-INDIRECT-CALL-ARGUMENT-ACCESS / rule 11d) without enforcing a single-hop member-address bound.",
       "entry": "subject",
       "id": "bound-untracked-multi-hop-addr",
-      "origin": "rules 11d, 118 (pending)",
-      "pending_rule_refs": [
-        "118"
-      ],
-      "reason": "Multi-hop &p->a->b exceeds single-hop borrowed member address.",
+      "origin": "TA-1 triage replacement for rules 11d, 118",
+      "reason": "On the !c branch p is bound-untracked (bound on the c branch so never_bound(p) is false); Rule 118 refuses multi-hop &p->a->b on bound-untracked roots.",
       "rule_refs": [
         "11d",
-        "QCore.BoundUntracked"
-      ],
-      "status": "open-finding"
+        "118",
+        "QCore.BoundUntracked",
+        "QCore.BoundUntrackedStoreAndAddress"
+      ]
     },
     {
       "allowed_verdicts": [
@@ -219,14 +206,13 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "bound-untracked-tracked-root-store",
-      "origin": "rules 11d, 118 (pending)",
-      "pending_rule_refs": [
-        "118"
-      ],
+      "origin": "rules 11d, 118",
       "reason": "Tracked root must never be treated as untracked to hide a leak.",
       "rule_refs": [
         "11d",
-        "QCore.BoundUntracked"
+        "118",
+        "QCore.BoundUntracked",
+        "QCore.BoundUntrackedStoreAndAddress"
       ]
     },
     {
@@ -238,14 +224,12 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "void-cast-ptr-local-addr",
-      "origin": "r135 negative control (rule 121 pending)",
-      "pending_rule_refs": [
-        "121"
-      ],
+      "origin": "r135 negative control (rule 121)",
       "reason": "(void *)&ptr_local exposes a tracked pointer slot, not a scalar.",
       "rule_refs": [
         "10l",
-        "62"
+        "62",
+        "121"
       ]
     },
     {
@@ -257,14 +241,12 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "void-cast-descriptor-addr",
-      "origin": "r135 negative control (rule 121 pending)",
-      "pending_rule_refs": [
-        "121"
-      ],
+      "origin": "r135 negative control (rule 121)",
       "reason": "Integer descriptor carries resource identity; &fd must refuse.",
       "rule_refs": [
         "10l",
-        "62"
+        "62",
+        "121"
       ]
     },
     {
@@ -276,14 +258,12 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "void-cast-scalar-custody-pos",
-      "origin": "r135 negative control (rule 121 pending)",
-      "pending_rule_refs": [
-        "121"
-      ],
+      "origin": "r135 negative control (rule 121)",
       "reason": "Custody position (Consumed) must never admit (void *)&scalar.",
       "rule_refs": [
         "10l",
-        "62"
+        "62",
+        "121"
       ]
     },
     {
@@ -295,16 +275,14 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "volatile-member-access",
-      "origin": "rules 11h, 35, 54, 62",
-      "pending_rule_refs": [
-        "121"
-      ],
+      "origin": "rules 11h, 35, 54, 62, 121",
       "reason": "volatile objects are outside custody-free scalar/array admissions.",
       "rule_refs": [
         "11h",
         "35",
         "54",
         "62",
+        "121",
         "QCore.StorageDuration"
       ]
     },
@@ -349,14 +327,12 @@
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "derived-null-premise-mixed",
-      "origin": "r135 negative control (rule 120a pending)",
-      "pending_rule_refs": [
-        "120a"
-      ],
+      "origin": "r135 negative control (rule 120)",
       "reason": "Mixed/tracked binding must never take target-free null-deref premise.",
       "rule_refs": [
         "14n",
-        "11d"
+        "11d",
+        "120"
       ]
     },
     {
