@@ -950,7 +950,6 @@ fn real_packages_answer_identically_under_the_enforced_profile() {
     // Five packages, eleven declared capabilities between them.
     assert_eq!(index["artifacts"].as_array().unwrap().len(), 5);
     assert_eq!(checked, 11);
-    std::fs::remove_dir_all(&output).unwrap();
 }
 
 /// Every shipped package answers identically under the target-qualified
@@ -1043,7 +1042,6 @@ fn real_packages_answer_identically_under_the_confined_profile() {
     // Five packages, eleven declared capabilities between them.
     assert_eq!(index["artifacts"].as_array().unwrap().len(), 5);
     assert_eq!(checked, 11);
-    std::fs::remove_dir_all(&output).unwrap();
 }
 
 /// Card `P01-F3`: the spawn-time package-identity re-check, measured on the
@@ -1146,5 +1144,4 @@ fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
             .expect("the restored package verifies again");
     }
     assert_eq!(measured, 25);
-    std::fs::remove_dir_all(&output).unwrap();
 }

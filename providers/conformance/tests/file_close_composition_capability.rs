@@ -312,5 +312,4 @@ fn real_package_composes_two_levels_without_admitting_false_contracts() {
         ProposedVerdict::Unknown
     );
 
-    std::fs::remove_dir_all(output).unwrap();
 }

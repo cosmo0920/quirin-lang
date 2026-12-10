@@ -886,7 +886,6 @@ fn the_five_package_registry_composes_only_what_its_packages_implement() {
     assert_eq!(outcome.verdict, ProposedVerdict::Unknown);
     assert!(has(&outcome, "QP009"), "{:?}", outcome.diagnostics);
 
-    std::fs::remove_dir_all(output).expect("temporary packages are removed");
 }
 
 /// The five packages' declared scopes, read from the built manifests. This is
@@ -969,5 +968,4 @@ fn the_shipped_packages_declare_disjoint_libraries_and_no_observation_hook() {
             "{plugin} names an unimplemented certificate checker (P06-I4)"
         );
     }
-    std::fs::remove_dir_all(output).expect("temporary packages are removed");
 }

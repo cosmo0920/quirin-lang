@@ -315,5 +315,4 @@ fn real_package_classifies_the_symbolic_class_without_admitting_false_contracts(
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }

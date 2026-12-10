@@ -273,6 +273,5 @@ fn real_package_composes_without_admitting_false_contracts() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
     let _: fn(&CompositionSourceTask) -> &qcore_schemas::VerificationTask = |t| t.task();
 }

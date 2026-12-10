@@ -42,7 +42,7 @@ static VERIFIED_PACKAGES_DIR: OnceLock<PathBuf> = OnceLock::new();
 pub fn providers_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("conformance crate sits under providers/")
+        .expect("conformance crate has a parent workspace directory")
         .to_path_buf()
 }
 

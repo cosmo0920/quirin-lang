@@ -238,7 +238,6 @@ fn the_real_package_proposes_callback_inventories_without_granting_authority() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }
 
 #[test]

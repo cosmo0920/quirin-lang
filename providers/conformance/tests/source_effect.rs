@@ -181,5 +181,4 @@ fn real_package_proposes_source_effects_without_admitting_false_contracts() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }

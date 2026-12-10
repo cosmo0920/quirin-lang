@@ -137,5 +137,4 @@ fn cmetrics_process_checks_unit_paths_and_rejects_scalar_or_unbound_claims() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }
