@@ -4579,6 +4579,13 @@ fn build_function_cfg_unscoped(
                 .with_released_roots(&body, contracts)
         },
     );
+    let file_scope_scalars = {
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        crate::file_scope_scalars::FileScopeScalars::read(&texts, &typed_model)
+    };
     let mut parser = Parser {
         tokens,
         cursor: body_start,
@@ -4589,6 +4596,7 @@ fn build_function_cfg_unscoped(
         own_out_formals,
         protected_formals,
         typed_model,
+        file_scope_scalars,
         typed_types,
         typed_bases,
         store_bases,
@@ -5496,6 +5504,7 @@ struct Parser<'a> {
     /// [`crate::typed_field_access`]. Everything outside that whitelist keeps
     /// the lexical rejection.
     typed_model: TypedAccessModel,
+    file_scope_scalars: crate::file_scope_scalars::FileScopeScalars,
     typed_types: FunctionTypes,
     /// Access bases this function never binds to a resource identity, used only
     /// to admit the borrowed pointer-field actuals of

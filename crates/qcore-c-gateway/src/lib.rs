@@ -72,6 +72,7 @@ pub mod counter_source;
 #[cfg(feature = "indirect-census")]
 pub mod destination_suffix_census;
 pub mod ffi_layout;
+mod file_scope_scalars;
 // Card FB-BACKLOG-ACCOUNTING (rule 92): checked saturating ledger transitions.
 pub mod ledger_transition;
 // Card FB-LEDGER-LOOP-SITES (rule 92): a ledger update inside a list iteration.

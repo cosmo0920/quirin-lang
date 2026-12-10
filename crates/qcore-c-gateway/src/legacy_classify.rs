@@ -2217,11 +2217,11 @@ impl Parser<'_> {
                 let source_is_scalar = is_identifier(&source)
                     && (self.typed_types.declared_is_scalar(&source)
                         || (self.typed_types.declared_type(&source).is_none()
-                            && self.typed_model.is_file_scope_scalar(&source)));
+                            && self.file_scope_scalars.is_file_scope_scalar(&source)));
                 let dest_is_scalar = is_identifier(&destination)
                     && (self.typed_types.declared_is_scalar(&destination)
                         || (self.typed_types.declared_type(&destination).is_none()
-                            && self.typed_model.is_file_scope_scalar(&destination)));
+                            && self.file_scope_scalars.is_file_scope_scalar(&destination)));
                 let plain_scalar_copy = source_is_scalar
                     && dest_is_scalar
                     && !self.descriptor_names.contains(&source)

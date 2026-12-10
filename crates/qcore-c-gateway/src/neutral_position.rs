@@ -269,12 +269,31 @@ pub(crate) enum ExpressionRole {
 /// This is consulted **only after** `legacy_c::supported_neutral_expression`
 /// has already refused, so a `true` here is always a new admission and a
 /// `false` here always leaves the existing refusal in place.
+#[cfg(test)]
 pub(crate) fn is_neutral_expression(
     texts: &[&str],
     role: ExpressionRole,
     contracts: &ResourceContracts,
     model: &TypedAccessModel,
     types: &FunctionTypes,
+) -> bool {
+    is_neutral_expression_with_file_scope_scalars(
+        texts,
+        role,
+        contracts,
+        model,
+        types,
+        &crate::file_scope_scalars::FileScopeScalars::default(),
+    )
+}
+
+pub(crate) fn is_neutral_expression_with_file_scope_scalars(
+    texts: &[&str],
+    role: ExpressionRole,
+    contracts: &ResourceContracts,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    file_scope_scalars: &crate::file_scope_scalars::FileScopeScalars,
 ) -> bool {
     if texts.is_empty() || texts.len() > EXPRESSION_TOKEN_LIMIT {
         return false;
@@ -284,6 +303,7 @@ pub(crate) fn is_neutral_expression(
         contracts,
         model,
         types,
+        file_scope_scalars,
         0,
         role == ExpressionRole::Decides,
     )
@@ -294,6 +314,7 @@ fn neutral(
     contracts: &ResourceContracts,
     model: &TypedAccessModel,
     types: &FunctionTypes,
+    file_scope_scalars: &crate::file_scope_scalars::FileScopeScalars,
     depth: usize,
     pointer_leaf: bool,
 ) -> bool {
@@ -324,7 +345,15 @@ fn neutral(
         }
         // All-or-nothing: an occurrence this rule cannot admit refuses the
         // whole expression, exactly as `contains_call` refuses it today.
-        let Some(end) = admitted_neutral_call(texts, index, contracts, model, types, depth) else {
+        let Some(end) = admitted_neutral_call(
+            texts,
+            index,
+            contracts,
+            model,
+            types,
+            file_scope_scalars,
+            depth,
+        ) else {
             return false;
         };
         spans.push((index, end));
@@ -337,7 +366,7 @@ fn neutral(
     if is_scalar_operand_expression(&outside, model, types) {
         return true;
     }
-    admitted_read_run(&outside, model, types, pointer_leaf)
+    admitted_read_run(&outside, model, types, file_scope_scalars, pointer_leaf)
 }
 
 /// Whether `texts[index]` opens a call-shaped occurrence.
@@ -358,6 +387,7 @@ fn admitted_neutral_call(
     contracts: &ResourceContracts,
     model: &TypedAccessModel,
     types: &FunctionTypes,
+    file_scope_scalars: &crate::file_scope_scalars::FileScopeScalars,
     depth: usize,
 ) -> Option<usize> {
     let name = texts[index];
@@ -408,7 +438,17 @@ fn admitted_neutral_call(
         // argument of an admitted call can carry a tracked identity, because
         // none of them names a pointer at all — therefore survives card
         // REACH-GATE unchanged.
-        if argument.is_empty() || !neutral(argument, contracts, model, types, depth + 1, false) {
+        if argument.is_empty()
+            || !neutral(
+                argument,
+                contracts,
+                model,
+                types,
+                file_scope_scalars,
+                depth + 1,
+                false,
+            )
+        {
             return None;
         }
     }
@@ -426,6 +466,7 @@ fn admitted_read_run(
     texts: &[&str],
     model: &TypedAccessModel,
     types: &FunctionTypes,
+    file_scope_scalars: &crate::file_scope_scalars::FileScopeScalars,
     pointer_leaf: bool,
 ) -> bool {
     // A function whose declarations this reader refused admits nothing, exactly
@@ -469,7 +510,8 @@ fn admitted_read_run(
             // name standing on its own is refused: this rule reads *through*
             // record pointers, it never admits one as a bare operand.
             let is_scalar = types.declared_type(text) == Some(&DeclaredType::Scalar)
-                || (types.declared_type(text).is_none() && model.is_file_scope_scalar(text));
+                || (types.declared_type(text).is_none()
+                    && file_scope_scalars.is_file_scope_scalar(text));
             if !is_scalar {
                 return false;
             }

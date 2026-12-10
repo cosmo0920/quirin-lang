@@ -121,12 +121,13 @@ impl Parser<'_> {
         if supported_neutral_expression(tokens) {
             return true;
         }
-        crate::neutral_position::is_neutral_expression(
+        crate::neutral_position::is_neutral_expression_with_file_scope_scalars(
             &texts,
             role,
             self.contracts,
             &self.typed_model,
             &self.typed_types,
+            &self.file_scope_scalars,
         )
     }
 

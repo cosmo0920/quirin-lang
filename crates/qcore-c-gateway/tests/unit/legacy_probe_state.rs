@@ -159,6 +159,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         formal_parameters: BTreeSet::new(),
         protected_formals: BTreeSet::new(),
         typed_model: Default::default(),
+        file_scope_scalars: Default::default(),
         typed_types: Default::default(),
         typed_bases: Default::default(),
         store_bases: Default::default(),
