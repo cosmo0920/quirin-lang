@@ -1,0 +1,10 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "R135-3",
+  "base": "6ac9abc02",
+  "measured_tip": "8f9c4c862",
+  "profiles": [],
+  "increment_paragraph": "**R135-3** (batch r135, gateway rule 119; [report](../../reports/r135-3-derived-member-return/README.md)). Admits Clang-AST-confirmed non-union `base->field` (pointer member or fixed-size scalar array decay), `base->field1->field2`, and non-null `&base->field` returns on the derived-return CFG (`build_derived_return_cfg`, `admit_derived_returns`), publishing `ResourceReturnMode::Derived { parameter: F, extent: Borrowed, nullable: true }` (never `Owned`) only when every non-NULL exit traces to the same single name-only borrowed formal `F` and zero unescaped local allocations exist. Ordinary CFGs (`admit_derived_returns = false`), tracked local allocations (`p = q_alloc(); return &p->x;`), multi-formal joins (`c ? a->x : b->x`), `&stack_local.x`, unguarded `&local->field`, union members, and callers freeing the returned pointer stay refused. Implemented in `crates/qcore-c-gateway/src/derived_member_return.rs` with thin hooks in `legacy_c.rs`, `legacy_classify.rs`, `legacy_cfg_builder.rs`, `legacy_derived_summary.rs`, `legacy_list_iteration.rs`, `legacy_summary.rs`, and `legacy_transfer.rs`. Lean `QCore.DerivedMemberReturn` (`AuditDerivedMemberReturn.lean`, 10 audited theorems; 596/596 Lean audits pass) proves fail-closed refusal on ordinary CFGs, stack-local `.` addresses, union members, non-pointer returns, tracked allocations, unguarded `&local->field`, null-joined bases, multi-formal exits, and caller `free` of the published `Derived(Borrowed, nullable)` result. On Fluent Bit `1a9b0d532` (`src/flb_output.c`, `src/flb_input_chunk.c`, `src/flb_input.c`), all five target functions (`flb_output_name`, `get_input_chunk_source_name`, `flb_input_name`, `flb_input_event_loop_get`, `flb_input_collector_get_event`) move `Unknown` -> `Safe` with 0 regressions (`Safe` 60 -> 65, `Unknown` 133 -> 128, `Pending` 0, `Unsafe` 0), matching `PREDICTION.md`.",
+  "status_edits": [],
+  "ledger": []
+}

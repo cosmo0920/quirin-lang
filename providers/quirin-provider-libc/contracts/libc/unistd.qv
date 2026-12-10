@@ -507,3 +507,24 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_none();
 };
+
+// # Card R135-1: `getpid`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under rule 10j (contract
+// spec C06.2) like every libc declaration. Read from the audited host's
+// `/usr/include/unistd.h:650`:
+//
+//   extern __pid_t getpid (void) __THROW;                    // int (`i32`)
+//
+// POSIX `getpid()` returns the calling process ID as a scalar `pid_t` (`i32`
+// on x86_64-pc-linux-gnu, matching `setsid` above). It takes no arguments and
+// allocates, frees, or retains no resource (`resource_return_none()`).
+//
+// NOT CLAIMED: PID value range, namespace visibility, or caching across `fork`.
+
+extern fn getpid() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};

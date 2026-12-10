@@ -140,6 +140,11 @@ pub struct CustodyFreeCopies {
     /// `QCore.ConstScalarCursor`).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub const_cursors: BTreeSet<(String, String)>,
+    /// Card R135-4 (rule 120): single-level object-pointer formal parameters
+    /// receiving a string-literal fallback whose every use in the function is
+    /// read-only.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub literal_fallback_formals: BTreeSet<String>,
 }
 
 /// Which reading admits one copy.
@@ -158,6 +163,7 @@ impl CustodyFreeCopies {
             && self.formals.is_empty()
             && self.copies.is_empty()
             && self.const_cursors.is_empty()
+            && self.literal_fallback_formals.is_empty()
     }
 
     /// Whether `name` is a verified read-only `const` scalar byte-pointer cursor
@@ -166,6 +172,12 @@ impl CustodyFreeCopies {
         self.const_cursors
             .iter()
             .any(|(dst, src)| dst == name || src == name)
+    }
+
+    /// Card R135-4 (rule 120): whether `destination = source` is a string
+    /// literal fallback into a read-only pointer formal.
+    pub(crate) fn admits_literal_fallback(&self, destination: &str, source: &str) -> bool {
+        self.literals && source == LITERAL && self.literal_fallback_formals.contains(destination)
     }
 
     /// The reading under which `destination = source` (with `source`
@@ -657,6 +669,19 @@ pub(crate) fn read(
         &automatic,
         formal_root,
     );
+    let ref_index: BTreeMap<&str, Vec<(usize, &str)>> = references
+        .iter()
+        .map(|(&name, uses)| (name, uses.iter().map(|r| (r.at, r.id)).collect()))
+        .collect();
+    let literal_fallback_formals =
+        crate::derived_null_premise_literal::read_literal_fallback_formals(
+            literals,
+            &visits,
+            &parameters,
+            &variables,
+            &ref_index,
+            &copies_into,
+        );
     CustodyFreeCopies {
         literals,
         constants,
@@ -664,6 +689,7 @@ pub(crate) fn read(
         copies,
         locals,
         const_cursors,
+        literal_fallback_formals,
     }
 }
 

@@ -473,6 +473,10 @@ mod member_handoff_route;
 // root premise, read off one state, and its census.
 #[path = "legacy_bound_untracked.rs"]
 mod bound_untracked_route;
+// Card R135-2 (rule 118): bound-untracked roots for scalar member stores and
+// single-hop borrowed member-address actuals.
+#[path = "legacy_bound_untracked_store_address.rs"]
+mod bound_untracked_store_address_route;
 // Card NULL-SAFETY-PROPERTY (rule 14n): decision 1's non-null reading of a
 // dereferenced target-free alias, under a named premise.
 #[path = "legacy_null_premise.rs"]
@@ -532,6 +536,10 @@ pub(crate) mod retention_guard;
 mod detach_route;
 #[path = "legacy_lookup.rs"]
 mod lookup_route;
+// Card R135-3 (rule 119): derived pointer-member, array-member decay, and
+// `&local->field` return expressions on the derived-return CFG.
+#[path = "derived_member_return.rs"]
+pub(crate) mod derived_member_return;
 // Card DETACH-RESULT-WRAPPER-COMPOSITION (rule 33): checked removed-selection
 // frames, their build-stream expansion and their selection entry.
 #[path = "legacy_selection.rs"]
@@ -1145,6 +1153,13 @@ pub enum LegacyInstruction {
         access: Box<LegacyInstruction>,
         fallback: Box<LegacyInstruction>,
     },
+    /// Rule 119 (card R135-3): derived-CFG return of `base->field`,
+    /// `base->field1->field2`, or `&base->field`. Appended to preserve
+    /// every existing serialized instruction discriminant.
+    DerivedMemberReturn {
+        base: String,
+        kind: derived_member_return::DerivedMemberKind,
+    },
 }
 
 /// Card **W43-INDEX-TRAVERSAL**: what a pointer step does to the pointer's
@@ -1528,6 +1543,12 @@ pub struct LegacyCfg {
     /// environment's declarations and this body's lowered calls.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub owned_unless: BTreeMap<String, usize>,
+    /// Card **R135-2** (rule 118): pointer roots eligible for rule 11d's
+    /// bound-untracked premise (`bound_untracked::eligible_root`), populated
+    /// lazily only for roots appearing in `ScalarMemberStore` or
+    /// `ContractCall::aggregate_addresses`.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub bound_untracked_roots: BTreeSet<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4132,6 +4153,7 @@ pub(crate) fn body_calls_derived_result(
     ((derived_call || lookup_route::read(tokens, function).is_some())
         && body.iter().any(|token| token.text == "return"))
         || exact_formal_return::candidate(tokens, function)
+        || derived_member_return::candidate(tokens, function)
 }
 
 /// Card **W43-RESULT-ALIAS-RETURNED**: the CFG a derived-result summary is
@@ -4783,6 +4805,9 @@ fn build_function_cfg_unscoped(
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.
     owned_unless::settle(&mut cfg, contracts);
+    // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
+    // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
+    bound_untracked_store_address_route::settle(&mut cfg, &parser);
     // Card W45-CALLEE-SUMMARY-CASCADE (`AGGREGATE-NULL-TEST-AFTER-RELEASE`):
     // a null test of a member place keeps the dereference obligation of
     // every pointer it reads through.
@@ -6355,6 +6380,11 @@ impl Parser<'_> {
         if let Some(exact) = self.exact_formal_return_route(&expression, line) {
             return exact;
         }
+        // Rule 119 (card R135-3): on the derived-return CFG only, confirmed
+        // `base->field`, `base->field1->field2`, or `&base->field` returns.
+        if let Some(derived) = self.derived_member_return_route(&expression, line) {
+            return derived;
+        }
         {
             {
                 let texts = expression
@@ -6477,6 +6507,40 @@ impl Parser<'_> {
         }
     }
 
+    /// Rule 119 (card R135-3): on the derived-return CFG only, lower a
+    /// Clang-AST-confirmed `base->field`, `base->field1->field2`, or
+    /// `&base->field` return expression to `DerivedMemberReturn`.
+    fn derived_member_return_route(
+        &mut self,
+        expression: &[Token],
+        line: usize,
+    ) -> Option<Statement> {
+        if !self.admit_derived_returns {
+            return None;
+        }
+        let texts = expression
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let shape = derived_member_return::parse_return_shape(&texts)?;
+        let index = self.typed_positions_index()?;
+        if !derived_member_return::confirm_in_ast(index, line, &shape) {
+            return None;
+        }
+        Some(Statement::Return {
+            line,
+            writes: self.expression_writes(expression),
+            expression_supported: true,
+            returned_place: None,
+            returned_evaluation: Some(Box::new(LegacyInstruction::DerivedMemberReturn {
+                base: shape.base,
+                kind: shape.kind,
+            })),
+            returned_evaluation_escapes: false,
+            returns_null_constant: false,
+        })
+    }
+
     /// One expression or declaration statement, `tokens` without its `;`.
     /// Card CG02-ELABORATION-CORE: the statement walker's lowering, also the
     /// lowering of every sequenced piece the elaborator hands back (rule 10s).
@@ -6596,7 +6660,7 @@ impl Parser<'_> {
             origin,
             instruction: &instruction,
         }) {
-            return statement;
+            return self.forget_void_cast_scalar_actuals(tokens, line, statement);
         }
         if let LegacyInstruction::ContractCall { destination, .. } = &instruction {
             let use_ = if destination.is_some() {
@@ -6661,7 +6725,11 @@ impl Parser<'_> {
         if let Some(statement) = self.owned_unless_call(tokens, line, &instruction) {
             return statement;
         }
-        Statement::Instruction(instruction, line)
+        self.forget_void_cast_scalar_actuals(
+            tokens,
+            line,
+            Statement::Instruction(instruction, line),
+        )
     }
 
     fn parse_statement_body(&mut self) -> Result<Vec<Statement>, usize> {

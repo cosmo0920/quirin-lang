@@ -996,6 +996,20 @@ impl super::Parser<'_> {
             }
             _ => return None,
         };
+        let derived_list_root = self
+            .admit_derived_returns
+            .then(|| {
+                origin
+                    .as_deref()
+                    .and_then(super::derived_member_return::list_head_arrow_root)
+                    .map(str::to_owned)
+            })
+            .flatten()
+            .filter(|_| bases.is_empty());
+        let (bases, borrowed_destination) = match derived_list_root {
+            Some(root) => (vec![root], true),
+            None => (bases, false),
+        };
         self.element_origins
             .propose(&shape.destination, origin, &shape.member);
         Some(LegacyInstruction::IndirectScalarAccess {
@@ -1008,7 +1022,7 @@ impl super::Parser<'_> {
             destination: Some(shape.destination),
             frame: None,
             chains,
-            borrowed_destination: false,
+            borrowed_destination,
             readback: None,
         })
     }

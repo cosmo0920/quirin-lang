@@ -1306,6 +1306,7 @@ fn alias_cfg(nodes: Vec<LegacyCfgNode>) -> LegacyCfg {
         cell_frames: Default::default(),
         thread_local_reads: Default::default(),
         owned_unless: Default::default(),
+        bound_untracked_roots: Default::default(),
     }
 }
 

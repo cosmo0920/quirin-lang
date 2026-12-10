@@ -795,3 +795,6 @@ fn a_certificate_resting_on_the_borrowed_position_is_refused_when_the_mode_chang
         .expect_err("a non-borrowed position must withdraw the admission");
     check_legacy_safety_certificate(&certificate).expect("the baseline still rechecks");
 }
+
+#[path = "borrowed_field_actuals/r135_5_borrowed_actual_decay_cast.rs"]
+mod r135_5_borrowed_actual_decay_cast;

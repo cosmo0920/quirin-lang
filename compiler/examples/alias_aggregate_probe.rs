@@ -370,6 +370,9 @@ fn instruction(instruction: &LegacyInstruction) -> String {
         } => {
             format!("InteriorMoveOut {destination} = {container}.{member} [site {site}]")
         }
+        LegacyInstruction::DerivedMemberReturn { base, kind } => {
+            format!("DerivedMemberReturn {base} ({kind:?})")
+        }
     }
 }
 

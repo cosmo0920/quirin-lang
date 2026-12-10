@@ -17582,4 +17582,232 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     * **Tests.** `crates/qcore-c-gateway/tests/slot_move_interior_borrow/inout_realloc_slot.rs`;
       [report](../reports/r134-5-inout-realloc-slot/README.md).
 
+<a id="constraint-118"></a>
+
+118. **Bound-untracked roots (rule 11d) are admitted for scalar member stores
+    and single-hop `&p->field` actuals at declared `Borrowed` formals.** Card
+    **R135-2** (`card/r135-2-bound-untracked-store-address`). The pure decision
+    lives in `crates/qcore-c-gateway/src/bound_untracked_store_address.rs`
+    (`premise_holds`, `admit_scalar_store`, `admit_borrowed_address`,
+    `eligible_root_by_name`, `STORE_VECTORS`, `ADDRESS_VECTORS`), and the flow
+    adapter in `crates/qcore-c-gateway/src/legacy_bound_untracked_store_address.rs`
+    (`settle`, `mark_scalar_chains`, `scalar_member_store_admitted`,
+    `borrowed_member_address_admitted`), wired via thin hooks in `legacy_c.rs`,
+    `legacy_classify.rs`, and `legacy_transfer.rs`.
+
+    * **Premise.** Extends rule 11d's `bound_untracked::decide` with explicit
+      `!state.widened`: the root must satisfy `bound_untracked::eligible_root`
+      (unique non-static pointer parameter or automatic local in the function's
+      Clang AST, never shadowed, never `&root`-addressed), have `BindingClass::Absent`
+      or `BindingClass::TargetFree`, have no bound place rooted at it, and enter
+      in a state with `!state.unmodeled && !state.widened`. Eligibility is
+      settled lazily only when a body lowers a candidate `ScalarMemberStore`,
+      scalar-field `AggregateStore`, `ContractCall::aggregate_addresses`,
+      non-consumed `ContractCall::aggregate_reads`, or `chain_statement` chain
+      (zero extra Clang launches elsewhere; fail-closed when Clang is unavailable).
+    * **Scalar member stores.** `LegacyInstruction::ScalarMemberStore` (direct
+      `p->field = scalar`), scalar-field `LegacyInstruction::AggregateStore`
+      (B08 `StoredValue::Untracked` with `scalar_field`), and
+      `indirect_chain_access::chain_statement` (`scalar_chains`, multi-hop
+      scalar member stores) admit an eligible bound-untracked root when the
+      premise holds. Pointer-valued member stores (`p->ptr = x`) never qualify
+      and stay refused.
+    * **Single-hop borrowed member-address and borrowed member-read actuals.**
+      `ContractCall::aggregate_addresses` (produced solely by
+      `aggregate_store::member_address_actuals` for exact `&p->field` on a
+      non-pointer `addressable_field` at a declared `Borrowed` formal) and
+      non-consumed `ContractCall::aggregate_reads` (strictly `Borrowed` member
+      reads, excluding `aggregate_consumed`) admit an eligible bound-untracked
+      owner when the premise holds; tracked owners keep
+      `resolved_aggregate_owner` / `bound_read_resolves`. Custody positions
+      (`Released`, `Consumed`, `Owned`, `Out`, `Stored`, `Removed`) and
+      multi-hop `&p->a->b` stay refused.
+    * **Lean parity.** `QCore.BoundUntrackedStoreAndAddress`
+      (`AuditBoundUntrackedStoreAndAddress.lean`): `store_vectors_hold`,
+      `address_vectors_hold`, `premiseHolds_iff`, `admitScalarStore_iff`,
+      `pointer_store_never_admitted`, `admitBorrowedAddress_iff`,
+      `custody_position_never_admitted`, `multi_hop_address_never_admitted`,
+      `bound_binding_never_admitted`,
+      `widened_rooted_refused_or_ineligible_never_admitted`,
+      `deferred_address_refuses_tracked_root`,
+      `deferred_address_resolves_only_untracked`,
+      `scalar_store_preserves_tracked_custody`.
+    * **Tests.** `crates/qcore-c-gateway/tests/bound_untracked_roots.rs`
+      (`rule118_*`) and `bound_untracked_store_address::tests`;
+      [report](../reports/r135-2-bound-untracked-store-address/README.md).
+
+<a id="constraint-119"></a>
+
+119. **Derived pointer-member, decayed fixed-size scalar array-member, and
+    non-null `&local->field` returns on the derived-return CFG publish
+    `Derived(Borrowed, nullable)` over one single formal; ordinary CFGs stay
+    unchanged.** Card R135-3 (`crates/qcore-c-gateway/src/derived_member_return.rs`,
+    with thin hooks in `legacy_c.rs`, `legacy_classify.rs`,
+    `legacy_cfg_builder.rs`, `legacy_derived_summary.rs`,
+    `legacy_list_iteration.rs`, `legacy_summary.rs`, and `legacy_transfer.rs`).
+
+    (1) **Ordinary CFGs unchanged.** `derived_member_return_route` runs only
+    when `Parser::admit_derived_returns` is `true` (inside
+    `build_derived_return_cfg`), never on ordinary CFGs.
+
+    (2) **Clang-AST-confirmed shapes.** The route emits
+    `LegacyInstruction::DerivedMemberReturn` only when the Clang AST
+    (`StatementIndex`) confirms the `ReturnStmt` (or rule 114 ternary arm) at
+    that line matches one of three non-union `isArrow == true` shapes whose
+    overall expression has a non-union, non-volatile, non-atomic pointer type:
+    - `base->field` (`Member1`): `field` is a non-union pointer member or a
+      fixed-size scalar array member (`char[N]`, etc.; never an array of
+      pointers) decaying via `ArrayToPointerDecay`;
+    - `base->field1->field2` (`Member2`): two non-union `->` hops, intermediate
+      pointer, final pointer or fixed-size scalar array;
+    - `&base->field` (`AddressOfMember`): `UnaryOperator("&")` over a
+      non-union `->` member (excluding `&stack_local.field`).
+
+    (3) **Clean name-only derived-base flow invariant.** During derived-result
+    analysis (`!context.derived_bases.is_empty()`), `clean_derived_base` admits
+    a variable only when `!state.unmodeled && !state.widened`, the binding is
+    known with one target `site` in `derived_bases` and **not** in
+    `state.resources` (never a tracked local allocation or tracked formal), has
+    no unresolved effect, invalidation, or field links, and has `Identity` or
+    `Derived(Borrowed)` derivation. Clean name-only bases are read transparently
+    in read-only `IndirectScalarAccess` (`frame.is_none()`), propagated across
+    member-read local assignments (`thi = ins->thi;`,
+    `chunk = (struct cio_chunk *) input_chunk->chunk;`, and `mk_list_entry` over
+    `&formal->member`), and resolved as owners of member actuals to
+    `Derived(Borrowed)` callees (`flb_input_name(input_chunk->in)`).
+    `AddressOfMember` additionally requires `!pointer.may_be_null`, and all
+    three shapes refuse a null-joined base (`null_join_route::refuses_premise`).
+
+    (4) **Single-formal `Derived(Borrowed, nullable)` publication.**
+    `select_base`, `infer_for_base`, and `observations_match_contract` enforce
+    that every non-NULL exit traces to the same single formal `F`, zero
+    unescaped local allocations exist, and the validated summary carries
+    `ResourceReturnMode::Derived { parameter: F, extent: Borrowed, nullable: true }`
+    (never `Owned`), so callers attempting to free the result are refused.
+
+    **Lean.** `QCore.DerivedMemberReturn` (`AuditDerivedMemberReturn.lean`):
+    `ordinary_cfg_refuses_derived_member`, `stack_local_address_refused`,
+    `union_member_refused`, `non_pointer_return_refused`,
+    `tracked_allocation_never_clean`, `unguarded_address_of_member_refused`,
+    `null_joined_refused`, `multi_formal_exits_refused`,
+    `published_summary_is_borrowed_never_owned`, and
+    `caller_free_of_derived_member_refused`. Tests live in
+    `crates/qcore-c-gateway/tests/derived_result_returned.rs`
+    ([report](../reports/r135-3-derived-member-return/README.md)).
+
+<a id="constraint-120"></a>
+
+120. **Target-free `Derived(Borrowed)` null-deref premise and read-only
+    string-literal formal fallback.** Card R135-4
+    (`crates/qcore-c-gateway/src/derived_null_premise_literal.rs`, thin hooks in
+    `legacy_null_premise.rs`, `custody_free_copy.rs`, and `legacy_transfer.rs`).
+
+    1. **Target-free `Derived(Borrowed)` null-deref premise (120a).** Extends
+       [rule 14n](#constraint-14n)'s `premised` predicate from
+       `Derivation::Identity` alone to
+       `Derivation::Identity | Derivation::Derived { extent: DerivedExtent::Borrowed, .. }`,
+       keeping every other condition unchanged (`targets.is_empty() && unknown &&
+       may_be_null && !state.widened && !null_join_route::refuses_premise(state, base)`).
+       Every relied-on scalar dereference (such as `buf[2]` after
+       `cio_meta_read(ic->chunk, &buf, &len)`) records the named premise
+       `null-deref:<fn>:<line>:<var>` on the summary, row, dependency set, and
+       Safe roll-up; `state.pointers` is untouched, so the binding remains
+       `may_be_null = true` and `Derived(Borrowed)` for every custody rule (a
+       release such as `q_free(buf)` stays refused). Tracked bindings,
+       `Derivation::Mixed`, `DerivedExtent::Exact`, `DerivedExtent::Interior`,
+       known bindings, widened states, and [rule 83](#constraint-83)
+       null-joined bindings are never premised.
+    2. **Read-only string-literal formal fallback (120b).** Extends
+       [rule 62](#constraint-62)'s `Alias` admission for
+       `source == "__qcore_literal__"` to a single-level object-pointer formal
+       parameter (`ParmVarDecl`, declared once, unshadowed, neither `volatile`
+       nor `_Atomic`) that has at least one `StringLiteral` assignment
+       (`in = "no-tag";`) and whose every reference in the function is
+       read-only (`NullTest`, `Dereference`, or a plain `=` whose RHS is a
+       `StringLiteral`), never passed as a call argument, returned,
+       address-taken, written (`++`/`--`/compound), copied into another
+       variable, assigned a non-literal, or stored. At transfer, the arm fires **only** when both
+       `source` and `destination` are unbound on the incoming abstract state
+       (`!state.pointers.contains_key(source) && !state.pointers.contains_key(destination)`),
+       leaving `destination` unbound with no `UnknownAlias { variable: "__qcore_literal__" }`
+       report. Any bound or tracked destination (a live tracked pointer
+       overwritten by a literal, or a W4-bound formal) stays on the existing
+       path and keeps its `Leak` accusation or refusal.
+
+    **Lean.** `QCore.DerivedNullPremiseAndLiteralFallback` (audited by
+    `AuditDerivedNullPremiseAndLiteralFallback.lean`):
+    `relied_on_derived_borrowed_premise_is_listed`,
+    `tracked_binding_is_never_premised`,
+    `non_borrowed_derived_or_mixed_is_never_premised`,
+    `widened_known_or_null_joined_is_never_premised`,
+    `identity_agrees_with_rule_14n`, `premised_vectors_hold`,
+    `non_readonly_use_withholds_fallback`,
+    `ambiguous_literal_withholds_fallback`,
+    `literal_fallback_requires_literal_rebind`,
+    `literal_fallback_changes_no_obligation`,
+    `bound_destination_keeps_old_transfer`,
+    `unbound_admitted_fallback_leaves_unbound_and_silent`, and
+    `fallback_use_vectors_hold` (bound to Rust vector tables). Tests in
+    `crates/qcore-c-gateway/tests/null_premise_custody.rs` and
+    `crates/qcore-c-gateway/tests/ag2_unresolved_alias.rs`
+    ([report](../reports/r135-4-derived-null-premise-literal/README.md)).
+
+<a id="constraint-121"></a>
+
+121. **Fixed-size scalar array-member decay on `bound_untracked` roots and
+     `(void *)&scalar_local` casts are admitted at `Borrowed` and variadic
+     data-tail actuals only.** Card **R135-5**
+     (`card/r135-5-borrowed-actual-decay-cast`). The pure decisions live in
+     `crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs`
+     (`admit_deferred_root`, `admit_void_cast_scalar_address`,
+     `admit_scalar_cast_or_element`, `parse_void_cast_address`,
+     `DEFERRED_ROOT_VECTORS`, `VOID_CAST_VECTORS`,
+     `SCALAR_CAST_ELEMENT_VECTORS`), with thin hooks in
+     `typed_access_positions.rs`, `variadic_tail.rs`, `legacy_variadics.rs`,
+     and `legacy_c.rs` (keeping SHA-256-pinned `legacy_condition_desugar.rs`,
+     `variadic_nested.rs`, and `typed_field_access.rs` byte-identical).
+
+     * **Decayed fixed-size scalar array member on a `bound_untracked` root.**
+       Rules [35](#constraint-35) and [66](#constraint-66) read a 1D
+       fixed-size scalar array member decaying to `T *` (`p->name` where
+       `name` is `char[64]` or a scalar typedef array, neither `volatile` nor
+       `_Atomic`, never an array of pointers or records) as `&p->name[0]`.
+       In `StatementIndex::argument` (consulted only for `Borrowed` and
+       `resource_variadic_data_tail()` positions, including branch-condition
+       calls), when `p` is not `never_bound`, rule 121 defers the root check
+       to rule [11d](#constraint-11d)'s per-path `bound_untracked` premise
+       with `root_untracked_only = true`, so the flow admits `p` only when
+       `bound_untracked(state, p)` holds (`BindingClass::TargetFree`,
+       non-null, non-widened, no rooted places, `!state.unmodeled`). Other
+       address forms (`&p->field`, interior offsets) are unchanged here.
+     * **`(void *)&scalar_local` and `(const void *)&scalar_local`.** At
+       declared `Borrowed` and variadic data-tail actuals, an explicit
+       `(void *)` or `(const void *)` cast of `&name` is admitted only when
+       `name` is a declared arithmetic/enumeration scalar (never a pointer,
+       record, union, or array), carries no integer-carried resource identity
+       (not a descriptor name), and is not a protected formal or tracked
+       local. Every admitted site emits `ForgetScalar` on `name` after the
+       call, matching rule [11w](#constraint-11w)'s T7.
+     * **Scalar-typed casts of admitted scalar member chains and
+       constant-index scalar array element members.** Admitted at `Borrowed`
+       and variadic data-tail positions for scalar elements, modeled indices
+       (never unmodeled non-constant expressions), and scalar-to-scalar casts
+       (never pointer casts or custody positions).
+     * **Lean parity.** `QCore.BorrowedActualArrayDecayAndScalarCast`
+       (`AuditBorrowedActualArrayDecayAndScalarCast.lean`):
+       `deferred_root_refuses_custody`,
+       `deferred_root_refuses_other_address`,
+       `deferred_root_requires_eligible_root`, `deferred_root_vectors_hold`,
+       `void_cast_refuses_non_scalar`, `void_cast_refuses_custody`,
+       `void_cast_refuses_identity_or_protected`,
+       `void_cast_admit_requires_all_premises`, `void_cast_vectors_hold`,
+       `scalar_cast_element_refuses_non_scalar`,
+       `scalar_cast_element_refuses_unmodeled_index`,
+       `scalar_cast_element_refuses_custody`,
+       `scalar_cast_element_refuses_pointer_cast`,
+       `scalar_cast_element_vectors_hold`.
+     * **Tests.**
+       `crates/qcore-c-gateway/tests/borrowed_field_actuals/r135_5_borrowed_actual_decay_cast.rs`;
+       [report](../reports/r135-5-borrowed-actual-decay-cast/README.md).
+
 <!-- generated:rules:end -->

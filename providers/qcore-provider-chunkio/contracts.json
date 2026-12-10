@@ -41,7 +41,7 @@
     "contracts/chunkio/nested_cleanup.qv": "f114d905af7451a7225881613e35a994a5323e5a5abdc88954c9de44bc2fd96c",
     "contracts/chunkio/nested_memory_teardown.qv": "02e39748935ef81fd5bba9b2a38181d5719925079fccb73d7f1e9f5752824e68",
     "contracts/chunkio/parent_teardown.qv": "92eecbdcc97238208f63be327f7e0eabc085c3549737bc84e594a15fa0a6d49d",
-    "contracts/chunkio/resource_content.qv": "23850e54e7a56527b558d25dd3abbc0882863a1b7ff753d461d76dc5b70ba56d",
+    "contracts/chunkio/resource_content.qv": "0c56fd8187d25357195a55e425165f9c17917d8da7fc3569bf3812bfe192d5ef",
     "contracts/chunkio/resource_destructor.qv": "39a237673b5b308f334458f340f96774d5a72254ca57a6d7e93dda64c086ef9b",
     "contracts/chunkio/resource_lifecycle.qv": "f6a2aa9fe03e6aa5d121e4871eb701ae4dfdce7b1ba1dc16e9055b73fa760485",
     "contracts/chunkio/resource_open_close.qv": "2b045609e16ecbdda6d3b205beb366888ff56f09fe5694fee9563a42b184af19",

@@ -222,10 +222,65 @@ fn a_shadowed_destination_is_not_read() {
 #[test]
 fn a_literal_into_a_formal_is_not_read() {
     expect(
-        "the destination must be an automatic local",
+        "the destination must be an automatic local (a formal passed to a call is withheld by rule 120b too)",
         "x_size w(const char *s) { s = \"a\"; return x_len(s); }",
         "Unknown",
         &["unknown_alias:__qcore_literal__"],
+    );
+}
+
+#[test]
+fn a_readonly_literal_fallback_formal_is_admitted_under_rule_120() {
+    // Positive: reduced from `sanitize_name_component` (`src/flb_storage.c:782-798`).
+    expect(
+        "reduced from `sanitize_name_component`: `if (!in) in = \"no-tag\";`",
+        "int w(const char *in, char *out, x_size out_sz) {\n\
+             x_size i;\n\
+             if (out_sz == 0) return 0;\n\
+             if (!in) { in = \"no-tag\"; }\n\
+             for (i = 0; i < out_sz - 1 && in[i] != 0; i++) { out[i] = in[i]; }\n\
+             out[i] = 0;\n\
+             return 1;\n\
+         }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "simple read-only formal literal fallback with dereference",
+        "int w(const char *s) { if (!s) s = \"default\"; return s[0]; }",
+        "Safe",
+        &[],
+    );
+    // Negative controls (rule 120b withholds):
+    expect(
+        "formal returned after literal fallback is withheld",
+        "const char *w(const char *s) { if (!s) s = \"a\"; return s; }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__", "unknown_alias:s"],
+    );
+    expect(
+        "formal passed to release after reachable literal fallback stays refused",
+        "void w(char *s, int c) { if (c) s = \"a\"; x_free(s); }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__", "unknown_alias:s"],
+    );
+    expect(
+        "formal overwritten by live allocation then literal accuses Leak",
+        "int w(char *s) { s = x_fresh(4); s = \"a\"; return s[0]; }",
+        "Unsafe",
+        &["Leak", "unknown_alias:__qcore_literal__"],
+    );
+    expect(
+        "formal whose address is taken is withheld",
+        "int w(const char *s) { const char **pp = &s; (void) pp; s = \"a\"; return s[0]; }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__", ASSIGNMENT],
+    );
+    expect(
+        "formal stepped with ++ is withheld",
+        "int w(const char *s) { if (!s) s = \"a\"; s++; return s[0]; }",
+        "Unknown",
+        &["unknown_alias:__qcore_literal__", "unknown_alias:s"],
     );
 }
 

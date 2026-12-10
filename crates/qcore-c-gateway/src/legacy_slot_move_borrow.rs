@@ -786,6 +786,7 @@ fn mutation(instruction: &LegacyInstruction) -> Mutation {
         LegacyInstruction::Escape { .. }
         | LegacyInstruction::EscapeIfOwned { .. }
         | LegacyInstruction::ExactFormalReturn { .. }
+        | LegacyInstruction::DerivedMemberReturn { .. }
         | LegacyInstruction::BranchOnNull { .. }
         | LegacyInstruction::BranchOnValidity { .. }
         | LegacyInstruction::BranchOnResult { .. }

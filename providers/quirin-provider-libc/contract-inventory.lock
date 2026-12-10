@@ -2500,8 +2500,8 @@
       "sha256": "fc823b86b3ef37d80ce709156c4c69c5265b945cff7241a870e8cb832953efce"
     },
     "libc/unistd.qv": {
-      "clause_count": 147,
-      "declaration_count": 30,
+      "clause_count": 150,
+      "declaration_count": 31,
       "declarations": [
         {
           "clauses": 4,
@@ -2862,13 +2862,22 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "getpid",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3d14c26eeaafed863839a4a456f6f18dd60129ae507e50aa66c607a38ca2696e"
+      "sha256": "403a9d99859675f5d876b0bdec4a750ca057bb0a638ccb927c05674662204eac"
     },
     "libc/zero_filled.qv": {
       "clause_count": 2,

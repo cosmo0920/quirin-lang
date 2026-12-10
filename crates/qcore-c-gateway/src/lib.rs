@@ -181,6 +181,10 @@ pub mod realloc_co_actual;
 // Card R134-5 (rule 117): in-out reallocated buffer slot; the G hooks are in
 // `legacy_inout_realloc_slot.rs`.
 pub mod inout_realloc_slot;
+// Card R135-5 (rule 121): decayed fixed-size scalar array members on
+// bound-untracked roots, scalar-typed member casts, constant-index scalar
+// array element members, and `(void *)&scalar_local` at Borrowed/tail actuals.
+pub mod borrowed_actual_decay_cast;
 // Card REFCOUNT-RESOURCE-KIND (gateway rules 13b, 13c): the reference-count
 // kind's pure decisions are here, the G hooks in `legacy_reference_count.rs`.
 pub mod reference_count;
@@ -268,6 +272,9 @@ pub mod thread_local_read;
 // Card AG2-UNRESOLVED-ALIAS (rule 62): copy sources that carry no resource
 // identity (literals, enumerators, read-only copies of unbound formals).
 pub mod custody_free_copy;
+// Card R135-4 (rule 120): target-free Derived(Borrowed) null-deref premise
+// and read-only string-literal formal fallbacks.
+pub mod derived_null_premise_literal;
 // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): begin. A local holding only loads
 // from untracked objects is decided at a null test and a return as the load.
 pub mod borrowed_path_local;
@@ -347,6 +354,10 @@ mod void_view;
 // Card CG10-BOUND-UNTRACKED-ROOTS (rule 11d): the per-path bound-untracked
 // root premise; the flow hook is `legacy_bound_untracked.rs`.
 mod bound_untracked;
+// Card R135-2 (rule 118): bound-untracked roots for scalar member stores and
+// single-hop borrowed member-address actuals; the flow hook is
+// `legacy_bound_untracked_store_address.rs`.
+mod bound_untracked_store_address;
 // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12j): `.`-only scalar places
 // on a record object of the function's automatic storage; the hook is
 // `typed_access_path::Reader::path`.

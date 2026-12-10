@@ -306,7 +306,10 @@ fn custody_names(instruction: &LegacyInstruction) -> Vec<(&str, bool)> {
             destination,
             source,
         } => vec![(destination, true), (source, false)],
-        Release { source } | Escape { source } | ExactFormalReturn { source, .. } => {
+        Release { source }
+        | Escape { source }
+        | ExactFormalReturn { source, .. }
+        | DerivedMemberReturn { base: source, .. } => {
             vec![(source, false)]
         }
         SelfInitCall { base, .. } | TrackedSelfInit { base, .. } => vec![(base, false)],
@@ -575,6 +578,7 @@ mod exact_formal_tests {
             cell_frames: Default::default(),
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
+            bound_untracked_roots: Default::default(),
         };
         let facts = FunctionFacts {
             volatile_objects: BTreeSet::from(["p".into()]),

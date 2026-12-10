@@ -39,9 +39,11 @@ import QCore.BooleanConditionProfile
 import QCore.BooleanFieldUnit
 import QCore.BorrowLiveness
 import QCore.BorrowedActual
+import QCore.BorrowedActualArrayDecayAndScalarCast
 import QCore.BorrowedPathLocal
 import QCore.BoundFieldRead
 import QCore.BoundUntracked
+import QCore.BoundUntrackedStoreAndAddress
 import QCore.BoundsBodyStanding
 import QCore.BoundsPinHold
 import QCore.BoundsTransport
@@ -176,6 +178,8 @@ import QCore.DenominatorCoverage
 import QCore.DerefDecomposition
 import QCore.DereferencedResult
 import QCore.DerivedBaseReading
+import QCore.DerivedMemberReturn
+import QCore.DerivedNullPremiseAndLiteralFallback
 import QCore.DerivedOutSlot
 import QCore.DerivedResult
 import QCore.DerivedResultInference
