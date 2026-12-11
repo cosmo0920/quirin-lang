@@ -190,6 +190,10 @@ EVIDENCE_FILES = [
     # `proof` to executed on the checked mutex event-list binding, superseding
     # earlier lane records by declaration (constraint 21).
     "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
+    # Card `CTP-5`: proof-stage flips for epoch (CT35, CT36, CT38, CT39),
+    # composed_epoch (CT22, CT23, CT25; CT24 stays withdrawn), and legacy_c
+    # (CT40, CT43, CT45; gateway refusal rules only).
+    "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

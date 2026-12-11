@@ -283,7 +283,8 @@
       "docs/reports/ct10-source-layout/ct_stage_evidence.json",
       "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
       "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
-      "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json"
+      "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
+      "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {
@@ -365,21 +366,19 @@
         "not_applicable": 49
       },
       "proof": {
-        "executed": 24,
-        "unassessed": 26
+        "executed": 34,
+        "unassessed": 16
       }
     },
     "depth_profile": {
       "atomic_publication_check": 1,
       "elaborate": 4,
-      "epoch_bound_check": 4,
       "footprint_check": 1,
-      "legacy_c_twin": 3,
       "native_execution": 6,
-      "native_sanitized": 4,
-      "proof": 24,
+      "native_sanitized": 2,
+      "proof": 34,
       "sequential_whole_program": 1,
-      "task_ledger_check": 2
+      "task_ledger_check": 1
     },
     "observation_counts": {
       "atomic_publication_check": 1,
@@ -396,7 +395,7 @@
       "native_execution": 51,
       "native_sanitized": 32,
       "parse": 50,
-      "proof": 24,
+      "proof": 34,
       "sequential_reference_execution": 1,
       "sequential_whole_program": 2,
       "task_ledger_check": 23,
@@ -512,10 +511,10 @@
       "CT19": "proof",
       "CT20": "native_execution",
       "CT21": "elaborate",
-      "CT22": "native_sanitized",
-      "CT23": "task_ledger_check",
+      "CT22": "proof",
+      "CT23": "proof",
       "CT24": "task_ledger_check",
-      "CT25": "native_sanitized",
+      "CT25": "proof",
       "CT26": "proof",
       "CT27": "proof",
       "CT28": "proof",
@@ -525,17 +524,17 @@
       "CT32": "proof",
       "CT33": "proof",
       "CT34": "proof",
-      "CT35": "epoch_bound_check",
-      "CT36": "epoch_bound_check",
+      "CT35": "proof",
+      "CT36": "proof",
       "CT37": "proof",
-      "CT38": "epoch_bound_check",
-      "CT39": "epoch_bound_check",
-      "CT40": "legacy_c_twin",
+      "CT38": "proof",
+      "CT39": "proof",
+      "CT40": "proof",
       "CT41": "atomic_publication_check",
       "CT42": "sequential_whole_program",
-      "CT43": "legacy_c_twin",
+      "CT43": "proof",
       "CT44": "proof",
-      "CT45": "legacy_c_twin",
+      "CT45": "proof",
       "CT46": "proof",
       "CT47": "proof",
       "CT48": "proof",
@@ -599,6 +598,7 @@
         "none"
       ],
       "proof": [
+        "clang",
         "none"
       ],
       "sequential_reference_execution": [

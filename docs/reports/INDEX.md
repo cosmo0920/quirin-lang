@@ -419,6 +419,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ctp-3-mutex-guard](ctp-3-mutex-guard/README.md) | CTP-3: Case-bound Lean proofs for the `mutex_guard` route (`CT26`–`CT34`, `CT46`, `CT48`) |
 
+| [ctp-5-epoch-legacy](ctp-5-epoch-legacy/README.md) | `CTP-5` — CT case-bound proof legs for `epoch`, `composed_epoch`, and `legacy_c` routes |
+
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 
 | [current-context-new-triage](archive/language-and-tooling/current-context-new-triage/README.md) | CURRENT-CONTEXT-NEW-TRIAGE |

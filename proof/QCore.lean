@@ -164,6 +164,9 @@ import QCore.Ct07LeaseLedger
 import QCore.Ct37CompletionCapsule
 import QCore.Ct49PartialOrder
 import QCore.Ct50LifetimeIdentity
+import QCore.CtComposedEpochProofLegs
+import QCore.CtEpochProofLegs
+import QCore.CtLegacyCProofLegs
 import QCore.CtMutexGuardProofs
 import QCore.CtReasons
 import QCore.CtTaskRefusals

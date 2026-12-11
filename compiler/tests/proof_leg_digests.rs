@@ -54,8 +54,9 @@ use std::path::{Path, PathBuf};
 /// its Rust constant — the fail-closed table precedent of
 /// `ct_corpus.rs::PROOF_GATED_CASES`.
 const CASES_WITH_A_DIGEST_PIN: &[&str] = &[
-    "CT01", "CT02", "CT03", "CT04", "CT05", "CT07", "CT18", "CT19", "CT26", "CT27", "CT28", "CT29",
-    "CT30", "CT31", "CT32", "CT33", "CT34", "CT37", "CT44", "CT46", "CT47", "CT48", "CT49", "CT50",
+    "CT01", "CT02", "CT03", "CT04", "CT05", "CT07", "CT18", "CT19", "CT22", "CT23", "CT25", "CT26",
+    "CT27", "CT28", "CT29", "CT30", "CT31", "CT32", "CT33", "CT34", "CT35", "CT36", "CT37", "CT38",
+    "CT39", "CT40", "CT43", "CT44", "CT45", "CT46", "CT47", "CT48", "CT49", "CT50",
 ];
 
 #[path = "../../tests/support/tracked_files.rs"]

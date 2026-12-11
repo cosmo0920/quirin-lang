@@ -2444,7 +2444,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_composed_epoch_proof_legs.rs::ct22_artifact_is_the_lean_proved_parent_local_credit_discard_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT22/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2536,7 +2539,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_composed_epoch_proof_legs.rs::ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT23/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2736,7 +2742,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_composed_epoch_proof_legs.rs::ct25_artifact_is_the_lean_proved_post_loan_owner_cleanup_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT25/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3682,7 +3691,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct35_artifact_is_the_lean_proved_shared_union_epoch_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT35/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3767,7 +3779,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT36/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3966,7 +3981,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct38_artifact_is_the_lean_proved_credits_exceed_allocation_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT38/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4051,7 +4069,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT39/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4136,7 +4157,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT40/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4388,7 +4415,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT43/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4562,7 +4595,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT45/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
