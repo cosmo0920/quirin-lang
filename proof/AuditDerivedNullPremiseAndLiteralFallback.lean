@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.DerivedNullPremiseAndLiteralFallback
+import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 
 /-! Audited companion to R135-4 (gateway rule 120: target-free `Derived(Borrowed)` null-deref premise and read-only string-literal formal fallback). -/
 #print axioms QCore.DerivedNullPremiseAndLiteralFallback.relied_on_derived_borrowed_premise_is_listed
@@ -28,3 +29,6 @@ import QCore.DerivedNullPremiseAndLiteralFallback
 #print axioms QCore.DerivedNullPremiseAndLiteralFallback.bound_destination_keeps_old_transfer
 #print axioms QCore.DerivedNullPremiseAndLiteralFallback.unbound_admitted_fallback_leaves_unbound_and_silent
 #print axioms QCore.DerivedNullPremiseAndLiteralFallback.fallback_use_vectors_hold
+
+#print axioms QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors.premised_vectors_hold
+#print axioms QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors.fallback_use_vectors_hold

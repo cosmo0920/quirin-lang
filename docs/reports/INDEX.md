@@ -1739,6 +1739,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-2-verdict-locks](test-arch-2-verdict-locks/README.md) | TA-2: Gateway Verdict Locks and Rule-Citation Gate |
 
+| [test-arch-3-single-source-vectors](test-arch-3-single-source-vectors/README.md) | TA-3: Single-Source Decision Vectors & Lean Generator |
+
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |

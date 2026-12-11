@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ScalarGlobalAndMemberAddr
+import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 
 #print axioms QCore.ScalarGlobalAndMemberAddr.nonScalar_retires_fact
 #print axioms QCore.ScalarGlobalAndMemberAddr.shadowed_refused
@@ -23,3 +24,7 @@ import QCore.ScalarGlobalAndMemberAddr
 #print axioms QCore.ScalarGlobalAndMemberAddr.bound_base_refused
 #print axioms QCore.ScalarGlobalAndMemberAddr.borrowed_pointer_offset_preserves_custody
 #print axioms QCore.ScalarGlobalAndMemberAddr.bound_base_offset_refused
+
+#print axioms QCore.Vectors.ScalarGlobalAndMemberAddrVectors.all_file_scope_scalar_vectors_hold
+#print axioms QCore.Vectors.ScalarGlobalAndMemberAddrVectors.admitted_file_scope_scalar_vectors_hold
+#print axioms QCore.Vectors.ScalarGlobalAndMemberAddrVectors.eval_null_guarded_member_addr_vectors_hold

@@ -1,0 +1,189 @@
+{
+  "lean_audit": "AuditCustodyFreeCopy.lean",
+  "lean_module": "QCore.CustodyFreeCopy",
+  "module": "custody_free_copy",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Subject",
+          "name": "subject"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Use",
+          "name": "used"
+        }
+      ],
+      "lean_fn": "decide",
+      "lean_output_type": "Decision",
+      "name": "decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admit",
+          "id": "formal_copy_to_local",
+          "input": {
+            "subject": "formal",
+            "used": "copyToLocal"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "formal_init_local",
+          "input": {
+            "subject": "formal",
+            "used": "initLocal"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "formal_null_test",
+          "input": {
+            "subject": "formal",
+            "used": "nullTest"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "formal_dereference",
+          "input": {
+            "subject": "formal",
+            "used": "dereference"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "formal_call_argument",
+          "input": {
+            "subject": "formal",
+            "used": "callArgument"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "formal_rebind",
+          "input": {
+            "subject": "formal",
+            "used": "rebind"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "formal_return",
+          "input": {
+            "subject": "formal",
+            "used": "return"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "formal_write",
+          "input": {
+            "subject": "formal",
+            "used": "write"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "formal_address",
+          "input": {
+            "subject": "formal",
+            "used": "address"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "formal_other",
+          "input": {
+            "subject": "formal",
+            "used": "other"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "copy_copy_to_local",
+          "input": {
+            "subject": "copy",
+            "used": "copyToLocal"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "copy_init_local",
+          "input": {
+            "subject": "copy",
+            "used": "initLocal"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "copy_null_test",
+          "input": {
+            "subject": "copy",
+            "used": "nullTest"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "copy_dereference",
+          "input": {
+            "subject": "copy",
+            "used": "dereference"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "copy_call_argument",
+          "input": {
+            "subject": "copy",
+            "used": "callArgument"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "copy_rebind",
+          "input": {
+            "subject": "copy",
+            "used": "rebind"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "copy_return",
+          "input": {
+            "subject": "copy",
+            "used": "return"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "copy_write",
+          "input": {
+            "subject": "copy",
+            "used": "write"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "copy_address",
+          "input": {
+            "subject": "copy",
+            "used": "address"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "copy_other",
+          "input": {
+            "subject": "copy",
+            "used": "other"
+          }
+        }
+      ]
+    }
+  ]
+}

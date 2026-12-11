@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.BorrowedActualArrayDecayAndScalarCast
+import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 
 /-! Audited companion to R135-5: borrowed-actual scalar array decay, scalar-member casts, and `(void *)&scalar` (gateway rule 121). -/
 
@@ -30,3 +31,7 @@ import QCore.BorrowedActualArrayDecayAndScalarCast
 #print axioms QCore.BorrowedActualArrayDecayAndScalarCast.scalar_cast_element_refuses_custody
 #print axioms QCore.BorrowedActualArrayDecayAndScalarCast.scalar_cast_element_refuses_pointer_cast
 #print axioms QCore.BorrowedActualArrayDecayAndScalarCast.scalar_cast_element_vectors_hold
+
+#print axioms QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors.deferred_root_vectors_hold
+#print axioms QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors.void_cast_vectors_hold
+#print axioms QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors.scalar_cast_element_vectors_hold

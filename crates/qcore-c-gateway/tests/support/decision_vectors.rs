@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Shared Rust harness for single-source decision vectors (card TA-3, plan direction A).
+//!
+//! Reads canonical `decision-vectors/1` JSON files via `include_str!` (no runtime
+//! directory walks), rejects unknown fields (`#[serde(deny_unknown_fields)]`),
+//! validates schema invariants fail-closed, and requires every table in a vector
+//! file to be exercised before `finish()`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Debug;
+
+use serde::Deserialize;
+use serde_json::Value;
+
+const SUPPORTED_SCHEMA_VERSION: u32 = 1;
+
+fn default_call_style() -> String {
+    "struct".to_owned()
+}
+
+/// Top-level `decision-vectors/1` file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VectorFile {
+    pub schema_version: u32,
+    pub module: String,
+    pub lean_module: String,
+    pub lean_audit: String,
+    pub tables: Vec<VectorTable>,
+}
+
+/// One decision table inside a `decision-vectors/1` file.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VectorTable {
+    pub name: String,
+    pub lean_fn: String,
+    #[serde(default = "default_call_style")]
+    pub call_style: String,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub lean_input_type: Option<String>,
+    pub lean_output_type: String,
+    pub fields: Vec<VectorField>,
+    pub output_kind: String,
+    pub vectors: Vec<VectorRow>,
+}
+
+/// One input field descriptor in a decision table.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VectorField {
+    pub name: String,
+    pub lean_kind: String,
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub lean_type: Option<String>,
+}
+
+/// One test vector row inside a decision table.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VectorRow {
+    pub id: String,
+    pub input: BTreeMap<String, Value>,
+    pub expected: Value,
+}
+
+impl VectorRow {
+    /// Read a required boolean input field.
+    #[allow(dead_code)]
+    pub fn bool(&self, field: &str) -> bool {
+        self.input
+            .get(field)
+            .and_then(Value::as_bool)
+            .unwrap_or_else(|| panic!("vector `{}`: missing or non-bool field `{field}`", self.id))
+    }
+
+    /// Read a required string (enum) input field.
+    #[allow(dead_code)]
+    pub fn str(&self, field: &str) -> &str {
+        self.input
+            .get(field)
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| {
+                panic!(
+                    "vector `{}`: missing or non-string field `{field}`",
+                    self.id
+                )
+            })
+    }
+
+    /// Read a required non-negative integer (`nat`) input field.
+    #[allow(dead_code)]
+    pub fn nat(&self, field: &str) -> u64 {
+        self.input
+            .get(field)
+            .and_then(Value::as_u64)
+            .unwrap_or_else(|| panic!("vector `{}`: missing or non-u64 field `{field}`", self.id))
+    }
+
+    /// Read a required `list_enum` input field (`Vec<&str>`).
+    #[allow(dead_code)]
+    pub fn str_list(&self, field: &str) -> Vec<&str> {
+        let items = self
+            .input
+            .get(field)
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| {
+                panic!("vector `{}`: missing or non-array field `{field}`", self.id)
+            });
+        items
+            .iter()
+            .enumerate()
+            .map(|(idx, item)| {
+                item.as_str().unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}]` must be a string",
+                        self.id
+                    )
+                })
+            })
+            .collect()
+    }
+
+    /// Read a required `list_pair_bool_enum` input field (`Vec<(bool, &str)>`).
+    #[allow(dead_code)]
+    pub fn bool_str_pairs(&self, field: &str) -> Vec<(bool, &str)> {
+        let items = self
+            .input
+            .get(field)
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| {
+                panic!("vector `{}`: missing or non-array field `{field}`", self.id)
+            });
+        items
+            .iter()
+            .enumerate()
+            .map(|(idx, item)| {
+                let pair = item.as_array().unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}]` must be a 2-element array",
+                        self.id
+                    )
+                });
+                assert_eq!(
+                    pair.len(),
+                    2,
+                    "vector `{}`: field `{field}[{idx}]` must have 2 elements",
+                    self.id
+                );
+                let flag = pair[0].as_bool().unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}][0]` must be a bool",
+                        self.id
+                    )
+                });
+                let tag = pair[1].as_str().unwrap_or_else(|| {
+                    panic!(
+                        "vector `{}`: field `{field}[{idx}][1]` must be a string",
+                        self.id
+                    )
+                });
+                (flag, tag)
+            })
+            .collect()
+    }
+
+    /// Read a boolean `expected` value.
+    #[allow(dead_code)]
+    pub fn expected_bool(&self) -> bool {
+        self.expected
+            .as_bool()
+            .unwrap_or_else(|| panic!("vector `{}`: expected value must be a bool", self.id))
+    }
+
+    /// Read a string (enum) `expected` value.
+    #[allow(dead_code)]
+    pub fn expected_str(&self) -> &str {
+        self.expected
+            .as_str()
+            .unwrap_or_else(|| panic!("vector `{}`: expected value must be a string", self.id))
+    }
+}
+
+impl VectorFile {
+    /// Parse and validate a `decision-vectors/1` JSON document.
+    pub fn from_json(text: &str) -> Self {
+        let parsed: Self = serde_json::from_str(text)
+            .unwrap_or_else(|err| panic!("invalid decision-vectors JSON: {err}"));
+        assert_eq!(
+            parsed.schema_version, SUPPORTED_SCHEMA_VERSION,
+            "unsupported decision-vectors schema_version {}",
+            parsed.schema_version
+        );
+        assert!(
+            parsed.lean_module.starts_with("QCore."),
+            "lean_module `{}` must start with `QCore.`",
+            parsed.lean_module
+        );
+        assert!(
+            parsed.lean_audit.starts_with("Audit") && parsed.lean_audit.ends_with(".lean"),
+            "lean_audit `{}` must be `Audit*.lean`",
+            parsed.lean_audit
+        );
+        assert!(
+            !parsed.tables.is_empty(),
+            "decision-vectors file for `{}` must contain at least one table",
+            parsed.module
+        );
+        let mut seen_tables = BTreeSet::new();
+        for table in &parsed.tables {
+            assert!(
+                !table.lean_fn.is_empty() && !table.lean_output_type.is_empty(),
+                "table `{}` in `{}` must name lean_fn and lean_output_type",
+                table.name,
+                parsed.module
+            );
+            assert!(
+                matches!(table.call_style.as_str(), "struct" | "args"),
+                "table `{}` in `{}` has unsupported call_style `{}`",
+                table.name,
+                parsed.module,
+                table.call_style
+            );
+            assert!(
+                matches!(table.output_kind.as_str(), "bool" | "enum" | "nat"),
+                "table `{}` in `{}` has unsupported output_kind `{}`",
+                table.name,
+                parsed.module,
+                table.output_kind
+            );
+            for field in &table.fields {
+                assert!(
+                    matches!(
+                        field.lean_kind.as_str(),
+                        "bool" | "enum" | "nat" | "list_enum" | "list_pair_bool_enum"
+                    ),
+                    "table `{}` field `{}` has unsupported lean_kind `{}`",
+                    table.name,
+                    field.name,
+                    field.lean_kind
+                );
+            }
+            assert!(
+                seen_tables.insert(table.name.as_str()),
+                "duplicate table `{}` in `{}`",
+                table.name,
+                parsed.module
+            );
+            assert!(
+                !table.vectors.is_empty(),
+                "table `{}` in `{}` must contain at least one vector",
+                table.name,
+                parsed.module
+            );
+            let expected_fields: BTreeSet<&str> =
+                table.fields.iter().map(|f| f.name.as_str()).collect();
+            let mut seen_ids = BTreeSet::new();
+            for row in &table.vectors {
+                assert!(
+                    seen_ids.insert(row.id.as_str()),
+                    "duplicate vector id `{}` in table `{}`",
+                    row.id,
+                    table.name
+                );
+                let actual_fields: BTreeSet<&str> = row.input.keys().map(String::as_str).collect();
+                assert_eq!(
+                    actual_fields, expected_fields,
+                    "vector `{}` in table `{}` has field mismatch",
+                    row.id, table.name
+                );
+            }
+        }
+        parsed
+    }
+
+    /// Create an exhaustive table-checking harness for this vector file.
+    pub fn harness(&self) -> VectorHarness<'_> {
+        VectorHarness {
+            file: self,
+            exercised: BTreeSet::new(),
+        }
+    }
+}
+
+/// Stateful harness ensuring every table in a `VectorFile` is checked.
+pub struct VectorHarness<'a> {
+    file: &'a VectorFile,
+    exercised: BTreeSet<String>,
+}
+
+impl<'a> VectorHarness<'a> {
+    /// Evaluate every row of `table_name`, asserting equality against the decoded
+    /// expected value and returning the evaluated outputs in table order.
+    pub fn assert_table<T, E>(
+        &mut self,
+        table_name: &str,
+        mut eval: impl FnMut(&'a VectorRow) -> T,
+        mut decode_expected: impl FnMut(&'a VectorRow) -> E,
+    ) -> Vec<T>
+    where
+        T: PartialEq<E> + Debug,
+        E: Debug,
+    {
+        let table = self
+            .file
+            .tables
+            .iter()
+            .find(|t| t.name == table_name)
+            .unwrap_or_else(|| {
+                panic!(
+                    "table `{table_name}` not found in decision-vectors file `{}`",
+                    self.file.module
+                )
+            });
+        assert!(
+            self.exercised.insert(table_name.to_owned()),
+            "table `{table_name}` in `{}` was exercised more than once",
+            self.file.module
+        );
+        let mut results = Vec::with_capacity(table.vectors.len());
+        for row in &table.vectors {
+            let actual = eval(row);
+            let expected = decode_expected(row);
+            assert_eq!(
+                actual, expected,
+                "decision vector mismatch in `{}.{}` id `{}`",
+                self.file.module, table_name, row.id
+            );
+            results.push(actual);
+        }
+        results
+    }
+
+    /// Assert that every table in the vector file was exercised.
+    pub fn finish(self) {
+        let all_tables: BTreeSet<&str> = self.file.tables.iter().map(|t| t.name.as_str()).collect();
+        let exercised: BTreeSet<&str> = self.exercised.iter().map(String::as_str).collect();
+        let missed: Vec<&str> = all_tables.difference(&exercised).copied().collect();
+        assert!(
+            missed.is_empty(),
+            "decision-vectors file `{}` has unexercised table(s): {missed:?}",
+            self.file.module
+        );
+    }
+}
