@@ -415,6 +415,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ct47-copy-capture](ct47-copy-capture/README.md) | CT47-COPY-CAPTURE — the boundary refuses by the judgment, not the backend |
 
+| [ctp-1-task-failure-alphabet](ctp-1-task-failure-alphabet/README.md) | CTP-1 — Task-route failure-alphabet extension and CT12/CT13/CT16/CT17/CT20 proof legs (route a) |
+
 | [ctp-2-task-refusals](ctp-2-task-refusals/README.md) | `CTP-2` — task-route refusal and CT49 partial-order proof legs (route b) |
 
 | [ctp-3-mutex-guard](ctp-3-mutex-guard/README.md) | CTP-3: Case-bound Lean proofs for the `mutex_guard` route (`CT26`–`CT34`, `CT46`, `CT48`) |

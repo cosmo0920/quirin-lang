@@ -1410,7 +1410,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1520,7 +1523,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1852,7 +1858,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1967,7 +1976,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2252,7 +2264,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"

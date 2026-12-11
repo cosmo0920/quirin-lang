@@ -161,6 +161,11 @@ import QCore.CrossUnitSummary
 import QCore.Ct01OwnedTransfer
 import QCore.Ct03ReadShares
 import QCore.Ct07LeaseLedger
+import QCore.Ct12CreationFailure
+import QCore.Ct13SecondCreateFailure
+import QCore.Ct16WorkerErrorCleanup
+import QCore.Ct17ErrorPayloadTransfer
+import QCore.Ct20HandlerSiblingJoin
 import QCore.Ct37CompletionCapsule
 import QCore.Ct49PartialOrder
 import QCore.Ct50LifetimeIdentity
@@ -620,6 +625,7 @@ import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
 import QCore.TaskRecordCaptures
+import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
 import QCore.TaskTraceLeaseBoundary
 import QCore.TaskTraceRelation

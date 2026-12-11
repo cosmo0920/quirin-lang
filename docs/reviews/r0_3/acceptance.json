@@ -284,7 +284,8 @@
       "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
       "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
       "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
-      "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json"
+      "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
+      "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {
@@ -366,17 +367,17 @@
         "not_applicable": 49
       },
       "proof": {
-        "executed": 34,
-        "unassessed": 16
+        "executed": 39,
+        "unassessed": 11
       }
     },
     "depth_profile": {
       "atomic_publication_check": 1,
       "elaborate": 4,
       "footprint_check": 1,
-      "native_execution": 6,
-      "native_sanitized": 2,
-      "proof": 34,
+      "native_execution": 2,
+      "native_sanitized": 1,
+      "proof": 39,
       "sequential_whole_program": 1,
       "task_ledger_check": 1
     },
@@ -395,7 +396,7 @@
       "native_execution": 51,
       "native_sanitized": 32,
       "parse": 50,
-      "proof": 34,
+      "proof": 39,
       "sequential_reference_execution": 1,
       "sequential_whole_program": 2,
       "task_ledger_check": 23,
@@ -501,15 +502,15 @@
       "CT09": "native_sanitized",
       "CT10": "footprint_check",
       "CT11": "elaborate",
-      "CT12": "native_execution",
-      "CT13": "native_execution",
+      "CT12": "proof",
+      "CT13": "proof",
       "CT14": "native_execution",
       "CT15": "native_execution",
-      "CT16": "native_execution",
-      "CT17": "native_sanitized",
+      "CT16": "proof",
+      "CT17": "proof",
       "CT18": "proof",
       "CT19": "proof",
-      "CT20": "native_execution",
+      "CT20": "proof",
       "CT21": "elaborate",
       "CT22": "proof",
       "CT23": "proof",

@@ -416,6 +416,28 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT45",
         "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
     ),
+    // Card `CTP-1`: five task-route failure-arm proof legs over the extended
+    // F02 failure alphabet (`QCore.TaskTraceFailures`, route a).
+    (
+        "CT12",
+        "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+    ),
+    (
+        "CT13",
+        "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+    ),
+    (
+        "CT16",
+        "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+    ),
+    (
+        "CT17",
+        "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+    ),
+    (
+        "CT20",
+        "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -710,6 +732,13 @@ const RUNNER_REGISTRY: &[&str] = &[
     "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
     "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
     "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
+    // Card `CTP-1`: five task-route failure-arm proof-stage runners over the
+    // extended F02 failure alphabet (`QCore.TaskTraceFailures`).
+    "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+    "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+    "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+    "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+    "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -4150,7 +4179,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 32] = [
+const EVIDENCE_FILES: [&str; 33] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4221,6 +4250,10 @@ const EVIDENCE_FILES: [&str; 32] = [
     // composed_epoch (CT22, CT23, CT25; CT24 stays withdrawn), and legacy_c
     // (CT40, CT43, CT45; gateway refusal rules only).
     "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
+    // Card `CTP-1`: CT12, CT13, CT16, CT17, CT20 proof stages move to executed
+    // on the extended F02 failure alphabet (`QCore.TaskTraceFailures`),
+    // superseding prior archived records without editing them (constraint 21).
+    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

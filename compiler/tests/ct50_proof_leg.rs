@@ -130,6 +130,10 @@ fn encode_event(event: &ObservedEvent) -> u64 {
                 ObservedOutcome::Fixed { .. } => {
                     panic!("fixed-width outcomes are outside the declared F02 domains")
                 }
+                // Card `CTP-1`: error-payload outcomes are outside CT50's trace.
+                ObservedOutcome::ErrorWithBuffer { .. } => {
+                    panic!("error-payload outcomes are outside CT50's trace")
+                }
             };
             9 + 16 * (task + 8 * encoded)
         }

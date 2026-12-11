@@ -1,0 +1,46 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-1",
+  "base": "97501e6b8",
+  "measured_tip": "9fc0d81ec",
+  "increment_paragraph": "Card **CTP-1** takes route (a) (`CT-PROOF-F02-CANDIDATES-EXHAUSTED`, `CT-PROOF-CREATION-FAILURE-ALPHABET`) to conservatively extend the F02 observable alphabet on `CT03-PROOF-ALPHABET`'s method and bind five task-route failure-arm proof legs (**CT12, CT13, CT16, CT17, CT20**), leaving **CT14** and **CT15** `unassessed` with measured reasons. `crates/qcore-core/src/task_trace_relation.rs` attributes `ObservedEvent::CreationFailed` to `ROOT_TASK` (`0`) under P3 (flat scopes) and adds `ObservedOutcome::ErrorWithBuffer` tracked in `ObservedEvent::buffer()` for R4/R5 lifetime constraints. `proof/QCore/TaskTraceFailures.lean` (`AuditTaskTraceFailures.lean`) proves conservativity over `QCore.TaskTraceWrites` and both-direction non-vacuity for each new rule; zero pre-existing digests moved and CT07's F02 lease premise pin stays green. Five Lean modules/audits and five host-unconditional Rust legs bind CT12, CT13, CT16, CT17, and CT20 with cross-checked digests (10 Lean theorems / 11 Rust constants; 611 Lean audits; scoped gate 8/8 passed including 10,992 Rust tests and 878 Python tests; Windows-target Clippy clean).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT-PROOF-F02-CANDIDATES-EXHAUSTED",
+      "operation": "retire",
+      "why": "Discharged by card CTP-1 taking route (a): conservative F02 failure-alphabet extension (`QCore.TaskTraceFailures`) on `CT03-PROOF-ALPHABET`'s method, binding CT12, CT13, CT16, CT17, and CT20.",
+      "source": "docs/reports/ctp-1-task-failure-alphabet/README.md"
+    },
+    {
+      "id": "CT-PROOF-CREATION-FAILURE-ALPHABET",
+      "operation": "retire",
+      "why": "Discharged by card CTP-1: `ObservedEvent::CreationFailed` is attributed to `ROOT_TASK` (0) under P3 (flat scopes), `FOutcome.error` and `ObservedOutcome::ErrorWithBuffer` are added to the F02 alphabet with Lean conservativity (`QCore.TaskTraceFailures`) and both-direction non-vacuity, and CT12, CT13, CT16, CT17, and CT20 are bound.",
+      "source": "docs/reports/ctp-1-task-failure-alphabet/README.md"
+    },
+    {
+      "id": "CT14-PROOF-UNASSESSED-NO-REF-ARM",
+      "operation": "register",
+      "title": "CT14 stays unassessed: its distinguishing completed-but-unjoined arm has no reference script on CT14/case.qr",
+      "text": "Measured by card CTP-1. `compiler/tests/fixtures/ct/CT14/case.qr` is byte-identical to `CT01/case.qr` and `CT12/case.qr`; its default script derives CT01's 7-event `roundTrip` and its `spawn_outcomes: [false]` script derives CT12's 5-event creation-failure trace. CT14's distinguishing scenario ('Child finishes but parent has not joined — No restored parent authority') is realized by the native adapter `completion_before_join.h` plus Q600 refusal controls (`read_before_join.qr`, `drop_before_join.qr`), which are controls rather than the case artifact. DISCHARGE: either give CT14 a distinct artifact exhibiting its scenario or bind a dedicated theorem to the refusal/adapter property.",
+      "source": "docs/reports/ctp-1-task-failure-alphabet/README.md",
+      "recorded_by": "CTP-1"
+    },
+    {
+      "id": "CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION",
+      "operation": "register",
+      "title": "CT15 stays unassessed: backend join failure has no TaskEvent or TaskExecutionScript transition",
+      "text": "Measured by card CTP-1. `TaskEvent`, `TaskExecutionScript`, and `execute_task_module` have no join-failure transition or event; CT15's default run is the successful-join control, and backend join failure ('No quiescence, no environment reclamation') exists only in the native C test adapter `join_failure.h`, which aborts before returning. DISCHARGE: model a non-quiescent join-failure transition in `task_execution` and F02, or bind a theorem about the non-reclamation invariant directly.",
+      "source": "docs/reports/ctp-1-task-failure-alphabet/README.md",
+      "recorded_by": "CTP-1"
+    },
+    {
+      "id": "CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE",
+      "operation": "register",
+      "title": "CT16's proof leg covers worker-local buffer cleanup and typed error propagation; loans and owned error payloads stay outside CT16's semantic profile",
+      "text": "Registered by card CTP-1 with CT16's proof row. `QCore.Ct16WorkerErrorCleanup` proves worker-local buffer cleanup on partial acquisition failure (`worker_allocation_outcomes: {1: [true, false]}`) and `AllocError` propagation across join. Loans and owned error payloads remain outside CT16's semantic profile (owned error payloads are proved separately on CT17). DISCHARGE: widen CT16's profile and artifact to include a loan across the worker error path and re-bind, or keep this boundary permanent.",
+      "source": "docs/reports/ctp-1-task-failure-alphabet/README.md",
+      "recorded_by": "CTP-1"
+    }
+  ]
+}
