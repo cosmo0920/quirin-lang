@@ -21,8 +21,9 @@ USER DECISION 2026-11-02 (verbatim): "B as recommended"; its Q3: a close of a
 declared cell member is that cell's `#stale`. Abstract rule theorems, not an
 extraction of the Rust analyzer
 (`crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs`:
-`admits`, `reading`, `ADMISSION_VECTORS`, `READING_VECTORS`; the host is
-`legacy_call_argument_access.rs`'s `cell_close_actual` and
+`admits`, `reading`, `READING_VECTORS`; single-source admission vectors in
+`crates/gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json`;
+the host is `legacy_call_argument_access.rs`'s `cell_close_actual` and
 `legacy_descriptor_cells.rs`'s close step).
 
 The access gate (W44 premise 1) refused an integer member actual at `close`'s
@@ -53,8 +54,9 @@ exactly one more actual there, and its custody effect is rule 38c's close.
 * **The protocol is restored** by the two admitted closes and the sentinel's
   dead store, for both sentinel guards
   (`admitted_closes_and_the_sentinel_restore_the_protocol`).
-* **Vectors.** `admission_vectors_hold`, `reading_vectors_hold` (Rust
-  `close_actual::ADMISSION_VECTORS`, `close_actual::READING_VECTORS`).
+* **Vectors.** `QCore.Vectors.CellProtocolCloseActualVectors.admission_vectors_hold`
+  (single-source JSON `cell_protocol_close_actual.vectors.json`) and
+  `reading_vectors_hold` (Rust `close_actual::READING_VECTORS`).
 -/
 
 namespace QCore.CellProtocolCloseActual
@@ -293,24 +295,6 @@ theorem a_close_of_the_joined_identity_refuses (f : Fact) (t : Table) (k : Key)
   simp [admittedClose, h, reading, cellOf]
 
 /-! ## The shared vectors -/
-
-/-- Rust `close_actual::ADMISSION_VECTORS`, entry for entry. -/
-def admissionVectors : List (Site × Bool) := [
-  (admitted, true),
-  ({ admitted with ruleOn := false }, false),
-  ({ admitted with statement := .other }, false),
-  ({ admitted with callee := .withheld }, false),
-  ({ admitted with callee := .uncontracted }, false),
-  ({ admitted with position := .otherCustody }, false),
-  ({ admitted with position := .borrowed }, false),
-  ({ admitted with position := .beyond }, false),
-  ({ admitted with kind := .other }, false),
-  ({ admitted with actual := .other }, false)
-]
-
-theorem admission_vectors_hold :
-    admissionVectors.all (fun (s, b) => admits s == b) = true := by
-  decide
 
 /-- Rust `close_actual::READING_VECTORS`, entry for entry. -/
 def readingVectors : List (Bool × Cell × Reading) := [
