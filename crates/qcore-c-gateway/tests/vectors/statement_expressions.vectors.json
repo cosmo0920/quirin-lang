@@ -1,0 +1,169 @@
+{
+  "lean_audit": "AuditStatementExpressions.lean",
+  "lean_module": "QCore.StatementExpressions",
+  "module": "statement_expression",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "position_ok"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "hygienic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "automatic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "uses_value"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "address_taken"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "last_is_value"
+        }
+      ],
+      "lean_fn": "admit",
+      "lean_output_type": "Bool",
+      "name": "admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "discarded_clean",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": false,
+            "position_ok": true,
+            "uses_value": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "discarded_address_taken_admitted",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": false,
+            "position_ok": true,
+            "uses_value": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "used_value_clean",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": true,
+            "position_ok": true,
+            "uses_value": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "used_value_address_taken_refused",
+          "input": {
+            "address_taken": true,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": true,
+            "position_ok": true,
+            "uses_value": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "used_value_no_value_refused",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": false,
+            "position_ok": true,
+            "uses_value": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "discarded_bad_position_refused",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": true,
+            "position_ok": false,
+            "uses_value": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "discarded_unhygienic_refused",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": false,
+            "last_is_value": true,
+            "position_ok": true,
+            "uses_value": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "discarded_non_automatic_refused",
+          "input": {
+            "address_taken": false,
+            "automatic": false,
+            "hygienic": true,
+            "last_is_value": true,
+            "position_ok": true,
+            "uses_value": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "used_value_unhygienic_refused",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": false,
+            "last_is_value": true,
+            "position_ok": true,
+            "uses_value": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "used_value_bad_position_refused",
+          "input": {
+            "address_taken": false,
+            "automatic": true,
+            "hygienic": true,
+            "last_is_value": true,
+            "position_ok": false,
+            "uses_value": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -59,6 +59,7 @@ HAND_COPIED_VECTORS_RE = re.compile(r"\bconst\s+[A-Z0-9_]*_VECTORS\b")
 # and must not reappear in their original `proof/QCore/*.lean` modules.
 RETIRED_LEAN_VECTOR_TABLES: dict[str, tuple[str, ...]] = {
     "proof/QCore/ValueConnectives.lean": ("mergeVectors",),
+    "proof/QCore/StatementExpressions.lean": ("admissionVectors",),
 }
 
 # Frozen set of 105 tracked Rust modules declaring `const *_VECTORS`
@@ -164,7 +165,6 @@ LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/qcore-c-gateway/src/slot_move_forms.rs",
     "crates/qcore-c-gateway/src/slot_move_summary.rs",
     "crates/qcore-c-gateway/src/slot_pointee_stored_back.rs",
-    "crates/qcore-c-gateway/src/statement_expression.rs",
     "crates/qcore-c-gateway/src/thread_local_read.rs",
     "crates/qcore-c-gateway/src/type_query_positions.rs",
     "crates/qcore-c-gateway/src/typed_place.rs",
@@ -314,6 +314,7 @@ class DecisionVectorsTests(unittest.TestCase):
             "crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs",
             "crates/qcore-c-gateway/src/custody_free_copy.rs",
             "crates/qcore-c-gateway/src/derived_null_premise_literal.rs",
+            "crates/qcore-c-gateway/src/statement_expression.rs",
         }
         self.assertEqual(self.hand_copied & retired, set())
         self.assertEqual(LEGACY_UNMIGRATED_VECTOR_MODULES & retired, set())
@@ -526,6 +527,37 @@ class DecisionVectorsTests(unittest.TestCase):
         self.assertTrue(
             any("#print axioms QCore.Vectors." in e for e in errors),
             f"expected missing #print axioms error, got: {errors}",
+        )
+
+    def test_self_check_retired_statement_expressions_lean_table_fails_closed(self):
+        fake_text = (
+            "namespace QCore.StatementExpressions\n"
+            "def admissionVectors : List (Bool × Bool × Bool × Bool × Bool × Bool × Bool) := []\n"
+            "end QCore.StatementExpressions\n"
+        )
+        errors = check_retired_lean_tables(
+            {"proof/QCore/StatementExpressions.lean": fake_text},
+            RETIRED_LEAN_VECTOR_TABLES,
+        )
+        self.assertTrue(
+            any("admissionVectors" in e and "StatementExpressions.lean" in e for e in errors),
+            f"expected retired Lean table error naming admissionVectors, got: {errors}",
+        )
+
+    def test_self_check_retired_statement_expression_rust_constant_fails_closed(self):
+        retired_mod = "crates/qcore-c-gateway/src/statement_expression.rs"
+        self.assertIsNotNone(
+            HAND_COPIED_VECTORS_RE.search(
+                "pub(crate) const ADMISSION_VECTORS: [(bool, bool, bool, bool, bool, bool, bool); 10] = [];"
+            )
+        )
+        self.assertNotIn(retired_mod, LEGACY_UNMIGRATED_VECTOR_MODULES)
+        errors = check_enrollment(
+            self.hand_copied | {retired_mod}, LEGACY_UNMIGRATED_VECTOR_MODULES
+        )
+        self.assertTrue(
+            any(retired_mod in e and "vectors.json" in e for e in errors),
+            f"expected retired Rust constant enrollment error naming {retired_mod}, got: {errors}",
         )
 
 

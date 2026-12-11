@@ -16,6 +16,7 @@
 //! and the mechanical binding to `proof/QCore/StatementExpressions.lean`.
 
 use super::*;
+use crate::decision_vectors;
 
 const LEAN: &str = include_str!("../../../../proof/QCore/StatementExpressions.lean");
 
@@ -24,42 +25,35 @@ fn block(start: &str) -> String {
     body[..body.find("\n]").unwrap()].to_owned()
 }
 
-fn booleans(line: &str) -> Vec<bool> {
-    line.trim()
-        .trim_end_matches(',')
-        .trim_start_matches('(')
-        .trim_end_matches(')')
-        .split(", ")
-        .map(|field| field == "true")
-        .collect()
-}
-
+/// Single-source decision-vector test for `statement_expressions.vectors.json`
+/// (legacy `ADMISSION_VECTORS` retired in card TA-SEAV after side-by-side parity).
 #[test]
 fn cg07_admission_table() {
-    for (position, hygienic, automatic_, uses, taken, last, admitted) in ADMISSION_VECTORS {
-        assert_eq!(
-            admit(position, hygienic, automatic_, uses, taken, last),
-            admitted
-        );
-    }
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/statement_expressions.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let results = harness.assert_table(
+        "admission",
+        |row| {
+            admit(
+                row.bool("position_ok"),
+                row.bool("hygienic"),
+                row.bool("automatic"),
+                row.bool("uses_value"),
+                row.bool("address_taken"),
+                row.bool("last_is_value"),
+            )
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(results.len(), 10);
+    harness.finish();
 }
 
-/// The mechanical binding: `admissionVectors` = `ADMISSION_VECTORS` and
-/// `positionTable` = `POSITIONS`.
+/// The mechanical binding: `positionTable` = `POSITIONS`.
 #[test]
 fn cg07_lean_vectors_match() {
-    let rows =
-        block("def admissionVectors : List (Bool × Bool × Bool × Bool × Bool × Bool × Bool) := [")
-            .lines()
-            .map(str::trim)
-            .filter(|line| line.starts_with('('))
-            .map(booleans)
-            .collect::<Vec<_>>();
-    let rust = ADMISSION_VECTORS
-        .iter()
-        .map(|(a, b, c, d, e, f, g)| vec![*a, *b, *c, *d, *e, *f, *g])
-        .collect::<Vec<_>>();
-    assert_eq!(rows, rust);
     let positions = block("def positionTable : List (String × Bool) := [")
         .lines()
         .map(str::trim)
