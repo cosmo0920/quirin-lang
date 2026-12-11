@@ -47,6 +47,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/aws/aws_generator_locks_compress.qv"),
     ),
     (
+        "fluent_bit/blob.qv",
+        include_str!("../contracts/fluent_bit/blob.qv"),
+    ),
+    (
         "fluent_bit/busy_state.qv",
         include_str!("../contracts/fluent_bit/busy_state.qv"),
     ),
@@ -271,8 +275,8 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/pack_json_utils.qv"),
     ),
     (
-        "fluent_bit/parser_lua_sp_blob.qv",
-        include_str!("../contracts/fluent_bit/parser_lua_sp_blob.qv"),
+        "fluent_bit/parser_lua.qv",
+        include_str!("../contracts/fluent_bit/parser_lua.qv"),
     ),
     (
         "fluent_bit/pipe_event_channel.qv",
@@ -335,12 +339,12 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/storage_backlog.qv"),
     ),
     (
-        "fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv",
-        include_str!("../contracts/fluent_bit/stream_processor/parser/parser_lua_sp_blob.qv"),
+        "fluent_bit/stream_processor/parser/sp.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/parser/sp.qv"),
     ),
     (
-        "fluent_bit/stream_processor/parser_lua_sp_blob.qv",
-        include_str!("../contracts/fluent_bit/stream_processor/parser_lua_sp_blob.qv"),
+        "fluent_bit/stream_processor/sp.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/sp.qv"),
     ),
     (
         "fluent_bit/task_route_queries.qv",

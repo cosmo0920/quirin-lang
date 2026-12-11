@@ -178,3 +178,12 @@ contract {
     ensures normal resource_borrowed(now_ms);
     ensures normal resource_return_none();
 };
+
+// `flb_output_throttle_destroy` (`src/flb_output_throttle.c:92-95`): destroys
+// the embedded `throttle->lock` mutex without freeing `throttle`.
+extern fn flb_output_throttle_destroy(throttle: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_return_none();
+};

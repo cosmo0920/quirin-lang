@@ -146,3 +146,15 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_return_none();
 };
+
+// `flb_fstore_file_meta_get` (`src/flb_fstore.c:111-150`): re-reads Chunk I/O
+// metadata into `fsf->meta_buf` (internal buffer owned by `fsf`); borrows `fs`
+// and `fsf` and transfers no custody across the call boundary.
+extern fn flb_fstore_file_meta_get(fs: ptr<mut, u8>,
+                                   fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_return_none();
+};

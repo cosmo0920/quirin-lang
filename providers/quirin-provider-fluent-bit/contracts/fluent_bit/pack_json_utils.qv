@@ -186,6 +186,34 @@ contract {
     ensures normal resource_return_none();
 };
 
+// `flb_utils_read_file_offset` / `flb_utils_read_file_offset_safe`
+// (`src/flb_utils.c:2279-2290`): both delegate to `read_file_offset`
+// (`:2182-2272`), allocating `*out_buf` via `flb_calloc` on `0` and leaving
+// `out_buf` untouched on non-zero return.
+extern fn flb_utils_read_file_offset(path: ptr<mut, u8>, offset_start: i64, offset_end: i64, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_read_file_offset_safe(path: ptr<mut, u8>, offset_start: i64, offset_end: i64, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
 extern fn flb_utils_url_split(in_url: ptr<const, u8>, out_protocol: ptr<mut, ptr<mut, u8>>, out_host: ptr<mut, ptr<mut, u8>>, out_port: ptr<mut, ptr<mut, u8>>, out_uri: ptr<mut, ptr<mut, u8>>) -> i32
 contract {
     requires resource_contract_v1;
