@@ -622,3 +622,8 @@ pub mod reading_site_domain;
 
 // Source-checked collector selection and constructor-local conditional identity.
 pub mod collector_identity;
+
+// Card TA-3: shared Rust harness for single-source decision vectors.
+#[cfg(test)]
+#[path = "../tests/support/decision_vectors.rs"]
+pub(crate) mod decision_vectors;

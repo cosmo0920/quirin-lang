@@ -1,0 +1,285 @@
+{
+  "lean_audit": "AuditConstScalarCursor.lean",
+  "lean_module": "QCore.ConstScalarCursor",
+  "module": "const_scalar_cursor",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_formal"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CursorUse",
+          "name": "cursor_use"
+        }
+      ],
+      "lean_fn": "useAdmitted",
+      "lean_output_type": "Bool",
+      "name": "use_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "local_copy_to_local",
+          "input": {
+            "cursor_use": "copyToLocal",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "local_null_test",
+          "input": {
+            "cursor_use": "nullTest",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "local_deref_read",
+          "input": {
+            "cursor_use": "derefRead",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "local_borrowed_call_arg",
+          "input": {
+            "cursor_use": "borrowedCallArg",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "local_step_or_arith",
+          "input": {
+            "cursor_use": "stepOrArith",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "local_return_borrowed",
+          "input": {
+            "cursor_use": "returnBorrowed",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "local_addr_taken",
+          "input": {
+            "cursor_use": "addrTaken",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "local_store_to_memory",
+          "input": {
+            "cursor_use": "storeToMemory",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "local_custody_call_arg",
+          "input": {
+            "cursor_use": "custodyCallArg",
+            "is_formal": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "formal_copy_to_local",
+          "input": {
+            "cursor_use": "copyToLocal",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "formal_null_test",
+          "input": {
+            "cursor_use": "nullTest",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "formal_deref_read",
+          "input": {
+            "cursor_use": "derefRead",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "formal_borrowed_call_arg",
+          "input": {
+            "cursor_use": "borrowedCallArg",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "formal_step_or_arith",
+          "input": {
+            "cursor_use": "stepOrArith",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "formal_return_borrowed",
+          "input": {
+            "cursor_use": "returnBorrowed",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "formal_addr_taken",
+          "input": {
+            "cursor_use": "addrTaken",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "formal_store_to_memory",
+          "input": {
+            "cursor_use": "storeToMemory",
+            "is_formal": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "formal_custody_call_arg",
+          "input": {
+            "cursor_use": "custodyCallArg",
+            "is_formal": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "pointee"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "never_bound"
+        },
+        {
+          "lean_kind": "list_pair_bool_enum",
+          "lean_type": "List (Bool × CursorUse)",
+          "name": "uses"
+        }
+      ],
+      "lean_fn": "cursorAdmitted",
+      "lean_output_type": "Bool",
+      "name": "cursor_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "const_never_bound_readonly_uses",
+          "input": {
+            "never_bound": true,
+            "pointee": "constScalarByte",
+            "uses": [
+              [true, "copyToLocal"],
+              [false, "stepOrArith"],
+              [false, "derefRead"],
+              [false, "borrowedCallArg"],
+              [false, "returnBorrowed"]
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "mutable_pointee_refused",
+          "input": {
+            "never_bound": true,
+            "pointee": "mutableOrAggregate",
+            "uses": [
+              [true, "copyToLocal"],
+              [false, "derefRead"]
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "bound_formal_refused",
+          "input": {
+            "never_bound": false,
+            "pointee": "constScalarByte",
+            "uses": [
+              [true, "copyToLocal"],
+              [false, "derefRead"]
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "local_custody_call_refused",
+          "input": {
+            "never_bound": true,
+            "pointee": "constScalarByte",
+            "uses": [
+              [true, "copyToLocal"],
+              [false, "custodyCallArg"]
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "local_addr_taken_refused",
+          "input": {
+            "never_bound": true,
+            "pointee": "constScalarByte",
+            "uses": [
+              [true, "copyToLocal"],
+              [false, "addrTaken"]
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "local_store_to_memory_refused",
+          "input": {
+            "never_bound": true,
+            "pointee": "constScalarByte",
+            "uses": [
+              [true, "copyToLocal"],
+              [false, "storeToMemory"]
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "formal_return_borrowed_refused",
+          "input": {
+            "never_bound": true,
+            "pointee": "constScalarByte",
+            "uses": [
+              [true, "returnBorrowed"]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

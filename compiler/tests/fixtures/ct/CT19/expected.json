@@ -14,7 +14,8 @@
     "parse",
     "elaborate",
     "task_lowering",
-    "task_ledger_check"
+    "task_ledger_check",
+    "proof"
   ],
   "positive_control": {
     "source": "joined_sibling.qr",

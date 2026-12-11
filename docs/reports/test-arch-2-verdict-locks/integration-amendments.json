@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "TEST-ARCH-2-VERDICT-LOCKS",
+  "base": "97501e6b8",
+  "measured_tip": "627bb0b52",
+  "increment_paragraph": "**`TEST-ARCH-2-VERDICT-LOCKS` (2026-12-11, base `97501e6b8`).** Gateway verdict locks, fail-closed rule-citation gate, and additive side-by-side pilot locks ([report](../../reports/test-arch-2-verdict-locks/README.md)). Adds test-only Rust lock helper `crates/qcore-c-gateway/tests/support/verdict_lock.rs` (canonical LF SHA-256 over C source and contracts, `#[serde(deny_unknown_fields)]`, `QCORE_VERDICT_LOCK_EMIT` sync hook, and 10 in-memory self-checks), `scripts/gateway_verdicts.py` (`check`/`sync` enforcing canonical JSON, schema, `Unknown`/`Pending -> Safe` `rule_citation`, non-`Safe` `source_sha256` `input_rewritten_under`, deleted-case `retired_cases` reasons, frozen 303-suite `LEGACY_UNLOCKED_GATEWAY_TESTS` enrollment per user decision 3, and unlocked-suite verdict-flip detection), `scripts/tests/test_gateway_verdicts.py` (14 tests including 11 fail-closed self-tests on synthetic lock pairs and diffs), and additive `verdict_lock_matches` checks with synced `.verdicts.lock` files across all five R135-2/R135-3 pilot suites (`indirect_chain_access`, `return_position_pointer_leaf`, `cg06_value_connectives`, `return_expression_families`, `slot_move_interior_borrow`: 152 locked cases total, 0 inline assertions deleted, 0 disagreements). Documents the migration policy in `docs/agents/validation.md#gateway-verdict-locks`. Scoped card gate (`gate_scope.py --base 97501e6b8`): 9 steps passed (16 Rust test units, 161 passed / 0 failed; 892 Python tests / 0 skipped); native and `x86_64-pc-windows-msvc` Clippy exit 0; LLP64 scan `0 counted, 38 found`.",
+  "status_edits": [],
+  "ledger": []
+}

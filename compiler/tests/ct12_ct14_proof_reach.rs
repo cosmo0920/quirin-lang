@@ -61,8 +61,7 @@
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
 use qcore_core::task_execution::{TaskExecutionScript, execute_task_module};
 use qcore_core::task_trace_relation::{
-    AdmittedCausalOrder, ObservedEvent, TraceDeriveError, TraceRelationViolation,
-    parse_observed_trace,
+    AdmittedCausalOrder, ObservedEvent, TraceDeriveError, parse_observed_trace,
 };
 
 const CT01_SOURCE: &str = include_str!("fixtures/ct/CT01/case.qr");
@@ -121,6 +120,10 @@ fn encode_event(event: &ObservedEvent) -> u64 {
                 // outcome, which no declared domain of this leg carries.
                 ObservedOutcome::Fixed { .. } => {
                     panic!("fixed-width outcomes are outside the declared F02 domains")
+                }
+                // Card `CTP-1`: error-payload outcomes are outside this trace.
+                ObservedOutcome::ErrorWithBuffer { .. } => {
+                    panic!("error-payload outcomes are outside this trace")
                 }
             };
             9 + 16 * (task + 8 * encoded)
@@ -200,28 +203,27 @@ fn ct12_and_ct14_are_ct01s_artifact_under_two_more_names() {
     }
 }
 
-/// Why neither case can reach its *own* scenario through this relation today:
-/// the one scripted arm that puts a creation failure into a reference run
-/// derives a `CreationFailed` event, whose `actor()` is `None`, and the
-/// relation refuses an unattributable line rather than guessing a creator.
-/// CT12's scenario ("Create fails before any child starts") is therefore not
-/// expressible as a declared order at all, and CT14's completed-but-unjoined
-/// arm is a property of the native adapter rather than of any trace.
+/// Card `CTP-1`: tripwire 2 above was flipped deliberately. `CreationFailed`
+/// is now attributed to `ROOT_TASK` (0) under P3 (flat scopes), so the
+/// creation-failure arm derives cleanly to a 5-event trace distinct from
+/// CT01's 7-event `roundTrip`. CT12 is now bound on this arm (`ct12_proof_leg.rs`);
+/// CT14 remains unassessed because its distinguishing scenario is the
+/// completed-but-unjoined arm, not creation failure.
 #[test]
-fn the_creation_failure_arm_is_outside_the_relation() {
+fn the_creation_failure_arm_derives_distinct_from_ct01_after_ctp1() {
     let fail_create = TaskExecutionScript {
         spawn_outcomes: vec![false],
         allocation_outcomes: Vec::new(),
     };
     for (case, source) in [("CT12", CT12_SOURCE), ("CT14", CT14_SOURCE)] {
-        match reference_order(source, &fail_create) {
-            Err(TraceDeriveError::Violation(TraceRelationViolation::UnattributableEvent {
-                ..
-            })) => {}
-            other => panic!(
-                "{case}'s creation-failure arm must stay unattributable until the \
-                 alphabet is deliberately extended; got {other:?}"
-            ),
-        }
+        let order = reference_order(source, &fail_create).unwrap_or_else(|error| {
+            panic!("{case}'s creation-failure arm must derive under CTP-1's extended alphabet: {error:?}")
+        });
+        assert_eq!(order.events().len(), 5);
+        assert_ne!(
+            mix_trace(order.events()),
+            CT01_LEAN_TRACE_DIGEST,
+            "{case}'s creation-failure trace must carry a digest distinct from CT01's"
+        );
     }
 }

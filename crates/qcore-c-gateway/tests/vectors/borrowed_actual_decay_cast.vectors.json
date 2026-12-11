@@ -1,0 +1,368 @@
+{
+  "lean_audit": "AuditBorrowedActualArrayDecayAndScalarCast.lean",
+  "lean_module": "QCore.BorrowedActualArrayDecayAndScalarCast",
+  "module": "borrowed_actual_decay_cast",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointerActualKind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "roots_deferred"
+        }
+      ],
+      "lean_fn": "admitDeferredRoot",
+      "lean_input_type": "DeferredRootInput",
+      "lean_output_type": "Bool",
+      "name": "deferred_root",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "borrowed_decayed_deferred",
+          "input": {
+            "kind": "decayedScalarArray",
+            "position": "borrowed",
+            "roots_deferred": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "tail_decayed_deferred",
+          "input": {
+            "kind": "decayedScalarArray",
+            "position": "variadicDataTail",
+            "roots_deferred": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_decayed_not_deferred",
+          "input": {
+            "kind": "decayedScalarArray",
+            "position": "borrowed",
+            "roots_deferred": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_decayed_deferred",
+          "input": {
+            "kind": "decayedScalarArray",
+            "position": "custody",
+            "roots_deferred": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_other_address_deferred",
+          "input": {
+            "kind": "otherAddress",
+            "position": "borrowed",
+            "roots_deferred": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tail_other_address_deferred",
+          "input": {
+            "kind": "otherAddress",
+            "position": "variadicDataTail",
+            "roots_deferred": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "borrowed_member_read_deferred",
+          "input": {
+            "kind": "memberRead",
+            "position": "borrowed",
+            "roots_deferred": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_member_read_deferred",
+          "input": {
+            "kind": "memberRead",
+            "position": "custody",
+            "roots_deferred": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "types_readable"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "LocalObjectKind",
+          "name": "object_kind"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "holds_identity"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "protected"
+        }
+      ],
+      "lean_fn": "admitVoidCastScalarAddress",
+      "lean_input_type": "VoidCastScalarAddressInput",
+      "lean_output_type": "VoidCastScalarAddressOutcome",
+      "name": "void_cast",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitAndForgetScalar",
+          "id": "borrowed_scalar_admitted",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "scalar",
+            "position": "borrowed",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "admitAndForgetScalar",
+          "id": "tail_scalar_admitted",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "scalar",
+            "position": "variadicDataTail",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "borrowed_pointer_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "pointer",
+            "position": "borrowed",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "borrowed_record_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "record",
+            "position": "borrowed",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "tail_union_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "union_",
+            "position": "variadicDataTail",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "tail_array_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "array",
+            "position": "variadicDataTail",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "borrowed_unreadable_types_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "scalar",
+            "position": "borrowed",
+            "protected": false,
+            "types_readable": false
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "borrowed_descriptor_identity_refused",
+          "input": {
+            "holds_identity": true,
+            "object_kind": "scalar",
+            "position": "borrowed",
+            "protected": false,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "tail_protected_local_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "scalar",
+            "position": "variadicDataTail",
+            "protected": true,
+            "types_readable": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "custody_scalar_refused",
+          "input": {
+            "holds_identity": false,
+            "object_kind": "scalar",
+            "position": "custody",
+            "protected": false,
+            "types_readable": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ElementKind",
+          "name": "element_kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "IndexKind",
+          "name": "index_kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastKind",
+          "name": "cast_kind"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "root_valid"
+        }
+      ],
+      "lean_fn": "admitScalarCastOrElement",
+      "lean_input_type": "ScalarCastOrElementInput",
+      "lean_output_type": "Bool",
+      "name": "scalar_cast_element",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "tail_scalar_to_scalar_cast_admitted",
+          "input": {
+            "cast_kind": "scalarToScalar",
+            "element_kind": "scalar",
+            "index_kind": "none",
+            "position": "variadicDataTail",
+            "root_valid": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "borrowed_constant_scalar_index_admitted",
+          "input": {
+            "cast_kind": "none",
+            "element_kind": "scalar",
+            "index_kind": "constantScalar",
+            "position": "borrowed",
+            "root_valid": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_pointer_element_refused",
+          "input": {
+            "cast_kind": "none",
+            "element_kind": "pointer",
+            "index_kind": "constantScalar",
+            "position": "borrowed",
+            "root_valid": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_unmodeled_index_refused",
+          "input": {
+            "cast_kind": "none",
+            "element_kind": "scalar",
+            "index_kind": "unmodeled",
+            "position": "borrowed",
+            "root_valid": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tail_pointer_cast_refused",
+          "input": {
+            "cast_kind": "pointerOrOther",
+            "element_kind": "scalar",
+            "index_kind": "none",
+            "position": "variadicDataTail",
+            "root_valid": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_constant_scalar_index_refused",
+          "input": {
+            "cast_kind": "none",
+            "element_kind": "scalar",
+            "index_kind": "constantScalar",
+            "position": "custody",
+            "root_valid": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_invalid_root_refused",
+          "input": {
+            "cast_kind": "none",
+            "element_kind": "scalar",
+            "index_kind": "constantScalar",
+            "position": "borrowed",
+            "root_valid": false
+          }
+        }
+      ]
+    }
+  ]
+}

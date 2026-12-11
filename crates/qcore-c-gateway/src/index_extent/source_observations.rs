@@ -224,10 +224,9 @@ impl Review<'_> {
                 } else if node.get("init").is_none()
                     && matches!(shape(&ty), Shape::NotArray)
                     && (ty.contains('*') || !ty.starts_with("struct ") && !ty.starts_with("union "))
+                    && let Some(name) = node["name"].as_str()
                 {
-                    if let Some(name) = node["name"].as_str() {
-                        state.missing.insert(id.to_owned(), name.to_owned());
-                    }
+                    state.missing.insert(id.to_owned(), name.to_owned());
                 }
                 for child in children {
                     self.walk(child, state);

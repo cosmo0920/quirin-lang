@@ -101,3 +101,160 @@ fn admits_reads_each_reading_and_nothing_else() {
     assert!(CustodyFreeCopies::default().is_empty());
     assert!(!sample().is_empty());
 }
+
+use crate::decision_vectors;
+
+fn parse_subject(name: &str) -> Subject {
+    match name {
+        "formal" => Subject::Formal,
+        "copy" => Subject::Copy,
+        other => panic!("unknown Subject `{other}`"),
+    }
+}
+
+fn parse_use(name: &str) -> Use {
+    match name {
+        "copyToLocal" => Use::CopyToLocal,
+        "initLocal" => Use::InitLocal,
+        "nullTest" => Use::NullTest,
+        "dereference" => Use::Dereference,
+        "callArgument" => Use::CallArgument,
+        "rebind" => Use::Rebind,
+        "return" => Use::Return,
+        "write" => Use::Write,
+        "address" => Use::Address,
+        "other" => Use::Other,
+        other => panic!("unknown Use `{other}`"),
+    }
+}
+
+fn parse_decision(name: &str) -> Decision {
+    match name {
+        "admit" => Decision::Admit,
+        "withhold" => Decision::Withhold,
+        other => panic!("unknown Decision `{other}`"),
+    }
+}
+
+/// Additive side-by-side parity test for `custody_free_copy.vectors.json`
+/// against `DECISION_VECTORS` (card TA-3).
+#[test]
+fn decision_vectors_match_legacy_table() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/custody_free_copy.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let actuals = harness.assert_table(
+        "decision",
+        |row| {
+            let subject = parse_subject(row.str("subject"));
+            let used = parse_use(row.str("used"));
+            let decision = decide(subject, used);
+            let (s, u) = spelled(subject, used);
+            let d = match decision {
+                Decision::Admit => "admit",
+                Decision::Withhold => "withhold",
+            };
+            (s, u, d)
+        },
+        |row| {
+            let d = match parse_decision(row.expected_str()) {
+                Decision::Admit => "admit",
+                Decision::Withhold => "withhold",
+            };
+            (row.str("subject"), row.str("used"), d)
+        },
+    );
+    assert_eq!(actuals.len(), DECISION_VECTORS.len());
+    for (actual, &(es, eu, ed)) in actuals.iter().zip(DECISION_VECTORS) {
+        assert_eq!(*actual, (es, eu, ed));
+    }
+    harness.finish();
+}
+
+/// Pure mirror of `cursor_use_admitted`'s `Use` decision boundary for
+/// `QCore.ConstScalarCursor` single-source vectors (card TA-3).
+fn eval_const_scalar_cursor_use(is_formal: bool, cursor_use: &str) -> bool {
+    match cursor_use {
+        "copyToLocal" | "nullTest" | "derefRead" | "borrowedCallArg" | "stepOrArith" => true,
+        "returnBorrowed" => !is_formal,
+        "addrTaken" | "storeToMemory" | "custodyCallArg" => false,
+        other => panic!("unknown CursorUse `{other}`"),
+    }
+}
+
+/// Additive single-source decision-vector test for `QCore.ConstScalarCursor`
+/// (`const_scalar_cursor.vectors.json`, card TA-3).
+#[test]
+fn const_scalar_cursor_vectors_hold() {
+    assert!(const_scalar_byte_pointer("const char *"));
+    assert!(const_scalar_byte_pointer("const uint8_t *"));
+    assert!(!const_scalar_byte_pointer("char *"));
+    assert!(!const_scalar_byte_pointer("const struct s *"));
+
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/const_scalar_cursor.vectors.json"
+    ));
+    let mut harness = vf.harness();
+
+    let use_results = harness.assert_table(
+        "use_admitted",
+        |row| eval_const_scalar_cursor_use(row.bool("is_formal"), row.str("cursor_use")),
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(use_results.len(), 18);
+
+    let cursor_results = harness.assert_table(
+        "cursor_admitted",
+        |row| {
+            let pointee_ok = match row.str("pointee") {
+                "constScalarByte" => const_scalar_byte_pointer("const char *"),
+                "mutableOrAggregate" => const_scalar_byte_pointer("char *"),
+                other => panic!("unknown PointeeKind `{other}`"),
+            };
+            let never_bound = row.bool("never_bound");
+            let uses = row.bool_str_pairs("uses");
+            pointee_ok
+                && never_bound
+                && uses
+                    .into_iter()
+                    .all(|(is_formal, u)| eval_const_scalar_cursor_use(is_formal, u))
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(cursor_results.len(), 7);
+
+    harness.finish();
+}
+
+/// Fail-closed self-test: unknown JSON fields are rejected by `VectorFile::from_json`.
+#[test]
+#[should_panic(expected = "unknown field")]
+fn decision_vectors_harness_rejects_unknown_field() {
+    let bad = r#"{
+        "schema_version": 1,
+        "module": "x",
+        "lean_module": "QCore.X",
+        "lean_audit": "AuditX.lean",
+        "unexpected_key": true,
+        "tables": []
+    }"#;
+    let _ = decision_vectors::VectorFile::from_json(bad);
+}
+
+/// Fail-closed self-test: `VectorHarness::finish` panics if any table is unexercised.
+#[test]
+#[should_panic(expected = "unexercised table")]
+fn decision_vectors_harness_rejects_unexercised_table() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/const_scalar_cursor.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let _ = harness.assert_table(
+        "use_admitted",
+        |row| eval_const_scalar_cursor_use(row.bool("is_formal"), row.str("cursor_use")),
+        decision_vectors::VectorRow::expected_bool,
+    );
+    // Deliberately omit `cursor_admitted`: must fail closed.
+    harness.finish();
+}

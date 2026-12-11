@@ -47,6 +47,9 @@
 //!
 //! Nothing here promotes a corpus verdict. `Safe` in this family is `Safe` for
 //! a synthetic declared custody projection under the premises this file names.
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
     UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
@@ -541,4 +544,166 @@ fn the_scalar_leaf_return_is_unchanged() {
         measured.diagnostics
     );
     assert!(measured.unsupported().is_empty());
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+        (
+            "z_reach.qcore",
+            include_str!("fixtures/contracts/z_reach.qv"),
+        ),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("return_position_pointer_leaf");
+
+    let cases: &[(&str, &str)] = &[
+        (
+            "pointer_leaf_depth_1",
+            "struct z_node *subject(struct z_view *view) { return view->head; }",
+        ),
+        (
+            "pointer_leaf_depth_2",
+            "struct z_node *subject(struct z_view *view) { return view->head->next; }",
+        ),
+        (
+            "pointer_leaf_depth_3",
+            "struct z_node *subject(struct z_view *view) { return view->head->next->next; }",
+        ),
+        (
+            "admitted_return_reports_live_obligation",
+            "struct z_node *subject(struct z_view *view) { void *p; p = q_alloc(); \
+             return view->head->next; }",
+        ),
+        (
+            "admitted_return_discharged_obligation_safe",
+            "struct z_node *subject(struct z_view *view) { void *p; p = q_alloc(); \
+             q_free(p); return view->head->next; }",
+        ),
+        (
+            "bound_base_written_return",
+            "struct z_node *subject(int c, struct z_view *view, struct z_view *other) { \
+             if (c) { view = other; } return view->head->next; }",
+        ),
+        (
+            "bound_base_condition_control",
+            "void subject(struct z_view *view) { void *p; p = q_alloc(); \
+             if (view->head->next) { q_free(p); return; } q_free(p); }",
+        ),
+        (
+            "bound_base_addressed_return",
+            "struct z_node *subject(struct z_view *view) { \
+             struct z_view **alias; alias = &view; return view->head->next; }",
+        ),
+        (
+            "bound_base_call_arg_return",
+            "struct z_node *subject(struct z_view *view) { \
+             z_hold(view->head); return view->head->next->next; }",
+        ),
+        (
+            "bound_base_3hop_condition_control",
+            "void subject(struct z_view *view) { void *p; p = q_alloc(); \
+             if (view->head->next->next) { q_free(p); return; } q_free(p); }",
+        ),
+        (
+            "acquired_base_return_refused",
+            "struct z_node *subject(void) { struct z_view *view; \
+             view = q_alloc(); return view->head->next; }",
+        ),
+        (
+            "released_base_return_refused",
+            "struct z_node *subject(void) { struct z_node *n; n = q_alloc(); \
+             if (!n) { return n; } q_free(n); return n->next; }",
+        ),
+        (
+            "untracked_opaque_getter_safe",
+            "z_opaque_t *subject(const z_getter_t *getter) { return getter->value; }",
+        ),
+        (
+            "protected_opaque_getter_refused",
+            "z_opaque_t *subject(z_getter_t *getter) { q_free(getter); return getter->value; }",
+        ),
+        (
+            "bound_opaque_getter_refused",
+            "z_opaque_t *subject(void) { z_getter_t *getter; getter = q_alloc(); return getter->value; }",
+        ),
+        (
+            "conditional_opaque_pointer_result_safe",
+            "z_opaque_t *subject(const z_getter_t *getter, int flag) { \
+             return flag ? getter->value : (z_opaque_t *)0; }",
+        ),
+        (
+            "adversarial_address_of_return_refused",
+            "struct z_node **subject(struct z_view *view) { return &view->head; }",
+        ),
+        (
+            "adversarial_explicit_deref_return_refused",
+            "struct z_node *subject(struct z_view *view) { return *view->ring; }",
+        ),
+        (
+            "adversarial_subscript_return_safe",
+            "struct z_node *subject(struct z_view *view) { return view->ring[0]; }",
+        ),
+        (
+            "adversarial_void_ptr_member_return_safe",
+            "void *subject(struct z_view *view) { return view->head->leaf->opaque; }",
+        ),
+        (
+            "adversarial_past_bound_chain_return_safe",
+            "struct z_node *subject(struct z_view *view) { \
+             return view->head->next->next->next->next; }",
+        ),
+        (
+            "adversarial_uncontracted_call_return_refused",
+            "int subject(struct z_view *view) { return z_unknown(view->kind); }",
+        ),
+        (
+            "plain_canonical_place_escapes_safe",
+            "void *subject(void) { void *p; p = q_alloc(); return p; }",
+        ),
+        (
+            "plain_canonical_place_not_returned_leaks",
+            "int subject(void) { void *p; p = q_alloc(); return 0; }",
+        ),
+        (
+            "scalar_leaf_return_unchanged_safe",
+            "int subject(struct z_view *view) { return view->head->leaf->size; }",
+        ),
+    ];
+
+    for (id, body) in cases {
+        let full_source = format!("{DECLARATIONS}\n{body}\n");
+        let measured = run(body);
+        let verdict = match measured.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        let diags = measured
+            .diagnostics
+            .iter()
+            .map(|kind| match kind {
+                LegacyDiagnosticKind::Unsupported { description } => description.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        session.record(
+            *id,
+            "subject",
+            "q_base+z_reach",
+            &contracts_sha,
+            &full_source,
+            verdict,
+            diags,
+        );
+    }
+
+    assert_eq!(session.len(), 25);
+    session.verify_or_emit(include_str!(
+        "locks/return_position_pointer_leaf.verdicts.lock"
+    ));
 }

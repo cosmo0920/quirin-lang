@@ -28,6 +28,9 @@
 //! status. The fixtures use a generic `c_*` surface: `Safe` here is `Safe`
 //! over synthetic trusted test assumptions and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -497,4 +500,269 @@ fn a_tracked_descriptor_stored_through_a_chain_is_refused_by_name() {
         run("void w(struct d_pool *p, int n) { p->conn->fd = n; }"),
         ("Safe", Vec::new())
     );
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let main_sha =
+        verdict_lock::canonical_contracts_sha256(&[("indirect_chain_access.qcore", CONTRACTS)]);
+    let mut session = verdict_lock::VerdictLockSession::new("indirect_chain_access");
+
+    let main_cases: &[(&str, &str)] = &[
+        (
+            "chain_store_formal_2hop",
+            "void w(struct c_box *b) { b->item->count = 1; }",
+        ),
+        (
+            "chain_store_formal_3hop",
+            "void w(struct c_box *b) { b->item->leaf->weight = 2; }",
+        ),
+        (
+            "chain_store_formal_add_assign",
+            "void w(struct c_box *b, int n) { b->item->leaf->total += n; }",
+        ),
+        (
+            "chain_store_formal_post_inc_dec",
+            "void w(struct c_box *b) { b->item->count++; b->item->leaf->weight--; }",
+        ),
+        (
+            "chain_store_formal_4hop",
+            "void w(struct c_box *b) { b->next->next->next->flag = 0; }",
+        ),
+        (
+            "prefix_decrement_chain_bound_untracked",
+            "void w(struct c_box *b) { --b->item->leaf->weight; }",
+        ),
+        (
+            "deref_dot_arrow_store_bound_untracked",
+            "void w(struct c_box *b) { (*b).item->count = 3; }",
+        ),
+        (
+            "deref_dot_arrow_read_bound_untracked",
+            "int w(struct c_box *b) { int y; y = (*b).item->count + 1; return y; }",
+        ),
+        (
+            "chain_read_beside_member",
+            "int w(struct c_box *b) { int y; y = b->item->count + b->flag; return y; }",
+        ),
+        (
+            "chain_read_beside_deref",
+            "int w(struct c_box *b, int *p) { int y; y = b->item->leaf->weight * *p; return y; }",
+        ),
+        (
+            "chain_read_to_chain_store",
+            "void w(struct c_box *b, struct c_box *c) { b->item->count = c->item->count; }",
+        ),
+        (
+            "chain_in_if_condition",
+            "int w(struct c_box *b, int *p) { if (b->item->count > *p) { return 1; } return 0; }",
+        ),
+        (
+            "chain_in_while_condition",
+            "int w(struct c_box *b, int *p) { int n = 0; while (*p && b->item->leaf->weight) { n = 1; *p = 0; } return n; }",
+        ),
+        (
+            "record_object_root_certifies",
+            "void w(struct c_box s) { s.item->count = 1; }",
+        ),
+        (
+            "record_object_root_addressed_refuses",
+            "void w(struct c_box s, struct c_box **o) { *o = &s; s.item->count = 1; }",
+        ),
+        (
+            "extended_pointer_final_member_refuses",
+            "void w(struct c_box *b, char *s) { b->item->leaf->name = s; }",
+        ),
+        (
+            "extended_nested_aggregate_scalar_certifies",
+            "void w(struct c_box *b) { b->item->inline_leaf.weight = 1; }",
+        ),
+        (
+            "extended_void_ptr_link_view_certifies",
+            "void w(struct c_box *b) { ((struct c_leaf *)b->item->leaf->any)->weight = 1; }",
+        ),
+        (
+            "extended_union_pointee_certifies",
+            "void w(struct c_odd *o) { o->u->x = 1; }",
+        ),
+        (
+            "extended_five_selections_certifies",
+            "void w(struct c_box *b) { b->next->next->next->next->flag = 0; }",
+        ),
+        (
+            "tracked_root_mixed_path_live_certifies",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; b->item->inline_leaf.weight = 1; \
+             c_release(it); c_drop(b); }",
+        ),
+        (
+            "tracked_root_mixed_path_released_refuses",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; c_release(it); b->item->inline_leaf.weight = 1; \
+             c_drop(b); }",
+        ),
+        (
+            "tracked_root_mixed_path_unlinked_refuses",
+            "void w(int n) { struct c_box *b; \
+             b = c_make(n); if (!b) { return; } \
+             b->item->inline_leaf.weight = 1; c_drop(b); }",
+        ),
+        (
+            "tracked_root_stored_live_child_certifies",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; \
+             b->item->count = n + 1; \
+             if (b->item->count > 2) { b->flag = 1; } \
+             c_release(it); c_drop(b); }",
+        ),
+        (
+            "tracked_root_released_child_refuses",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; \
+             c_release(it); \
+             b->item->count = 1; \
+             c_drop(b); }",
+        ),
+        (
+            "tracked_root_unstored_member_refuses",
+            "void w(int n) { \
+             struct c_box *b; \
+             b = c_make(n); if (!b) { return; } \
+             b->item->count = 1; \
+             c_drop(b); }",
+        ),
+        (
+            "tracked_owner_past_first_link_refuses",
+            "void w(int n) { \
+             struct c_item *it; struct c_box *b; \
+             it = c_take(n); if (!it) { return; } \
+             b = c_make(n); if (!b) { c_release(it); return; } \
+             b->item = it; \
+             b->item->leaf->weight = 1; \
+             c_release(it); c_drop(b); }",
+        ),
+        (
+            "released_root_accused",
+            "void w(int n) { \
+             struct c_box *b; \
+             b = c_make(n); if (!b) { return; } \
+             c_drop(b); \
+             b->item->count = 1; }",
+        ),
+        (
+            "unguarded_nullable_root_refuses",
+            "void w(int n) { \
+             struct c_box *b; \
+             b = c_make(n); \
+             b->item->count = 1; \
+             if (b) { c_drop(b); } }",
+        ),
+        (
+            "leak_beside_admitted_chain_accused",
+            "void w(struct c_box *q, int n) { \
+             struct c_box *b; \
+             b = c_make(n); if (!b) { return; } \
+             q->item->count = n; }",
+        ),
+    ];
+
+    for (id, body) in main_cases {
+        let full_source = format!("{DECLARATIONS}\n{body}");
+        let (status, keys) = outcome(body);
+        session.record(
+            *id,
+            "w",
+            "indirect_chain_access",
+            &main_sha,
+            &full_source,
+            status,
+            keys,
+        );
+    }
+
+    let desc_text = include_str!("fixtures/contracts/descriptor_generic.qv");
+    let desc_sha =
+        verdict_lock::canonical_contracts_sha256(&[("descriptor_generic.qcore", desc_text)]);
+    let desc_contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "descriptor_generic.qcore".to_owned(),
+        desc_text.to_owned(),
+    )]))
+    .expect("the descriptor fixture loads");
+    let desc_decls = "int k_open(const char *path); int k_close(int fd); \
+                      struct d_conn { int fd; }; struct d_pool { struct d_conn *conn; };";
+    for (id, body) in [
+        (
+            "descriptor_stored_through_chain_refused",
+            "void w(struct d_pool *p) { int fd = k_open(\"p\"); if (fd < 0) return; \
+             p->conn->fd = fd; k_close(fd); }",
+        ),
+        (
+            "ordinary_int_stored_through_chain_certifies",
+            "void w(struct d_pool *p, int n) { p->conn->fd = n; }",
+        ),
+    ] {
+        let full_source = format!("{desc_decls}\n{body}");
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &full_source,
+                ..Default::default()
+            },
+            "w",
+            &desc_contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{full_source}"));
+        let status = match &result {
+            UnrestrictedLegacyResult::Safe(certificate) => {
+                check_legacy_safety_certificate(certificate).expect("the certificate rechecks");
+                "Safe"
+            }
+            UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
+            UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
+        };
+        let mut keys = program(&result).functions["w"]
+            .diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::UnknownAlias { variable } => {
+                    format!("unknown_alias:{variable}")
+                }
+                LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
+                LegacyDiagnosticKind::DoubleRelease { .. } => "double_release".to_owned(),
+                LegacyDiagnosticKind::UseAfterRelease { .. } => "use_after_release".to_owned(),
+                LegacyDiagnosticKind::Unsupported { description } => {
+                    format!("unsupported:{description}")
+                }
+                other => format!("{other:?}"),
+            })
+            .collect::<Vec<_>>();
+        keys.sort();
+        keys.dedup();
+        session.record(
+            id,
+            "w",
+            "descriptor_generic",
+            &desc_sha,
+            &full_source,
+            status,
+            keys,
+        );
+    }
+
+    assert_eq!(session.len(), 32);
+    session.verify_or_emit(include_str!("locks/indirect_chain_access.verdicts.lock"));
 }

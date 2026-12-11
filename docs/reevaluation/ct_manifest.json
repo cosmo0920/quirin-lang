@@ -450,7 +450,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct02_artifact_is_the_lean_proved_use_after_move_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT02/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -653,7 +656,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct04_artifact_is_the_lean_proved_write_while_shared_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT04/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -739,7 +745,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct05_artifact_is_the_lean_proved_excess_share_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT05/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -818,7 +827,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT06/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1015,7 +1027,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT08/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1126,7 +1141,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1212,7 +1230,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT10/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1291,7 +1312,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT11/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1401,7 +1425,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1511,7 +1538,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1843,7 +1873,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1958,7 +1991,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2041,7 +2077,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct18_artifact_is_the_lean_proved_borrowed_error_payload_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT18/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2127,7 +2166,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct19_artifact_is_the_lean_proved_scope_busy_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT19/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2237,7 +2279,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2316,7 +2361,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT21/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2429,7 +2477,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_composed_epoch_proof_legs.rs::ct22_artifact_is_the_lean_proved_parent_local_credit_discard_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT22/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2521,7 +2572,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_composed_epoch_proof_legs.rs::ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT23/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2721,7 +2775,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_composed_epoch_proof_legs.rs::ct25_artifact_is_the_lean_proved_post_loan_owner_cleanup_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT25/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2837,7 +2894,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct26_artifact_is_the_lean_proved_same_mutex_sections_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT26/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2923,7 +2983,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct27_artifact_is_the_lean_proved_duplicate_protector_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT27/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3009,7 +3072,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct28_artifact_is_the_lean_proved_guard_affinity_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT28/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3095,7 +3161,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct29_artifact_is_the_lean_proved_open_invariant_error_exit_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT29/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3181,7 +3250,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct30_artifact_is_the_lean_proved_guard_borrow_escape_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT30/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3267,7 +3339,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct31_artifact_is_the_lean_proved_waiter_destruction_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT31/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3353,7 +3428,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct32_artifact_is_the_lean_proved_join_while_guard_held_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT32/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3439,7 +3517,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct33_artifact_is_the_lean_proved_lock_rank_cycle_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT33/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3554,7 +3635,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct34_artifact_is_the_lean_proved_protected_growth_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT34/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3640,7 +3724,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct35_artifact_is_the_lean_proved_shared_union_epoch_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT35/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3725,7 +3812,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT36/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -3924,7 +4014,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct38_artifact_is_the_lean_proved_credits_exceed_allocation_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT38/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4009,7 +4102,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_epoch_proof_legs.rs::ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT39/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4094,7 +4190,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT40/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4181,7 +4283,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT41/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         }
       },
       "harness_verdict_mode": "no_synchronization_proof"
@@ -4260,7 +4368,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT42/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4346,7 +4457,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT43/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4430,7 +4547,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT44/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4517,7 +4637,13 @@
           ]
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT45/case.c",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4631,7 +4757,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct46_artifact_is_the_lean_proved_mutex_crossing_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT46/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4716,7 +4845,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT47/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4803,7 +4935,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_mutex_guard_proof_leg.rs::ct48_artifact_is_the_lean_proved_stale_fact_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT48/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4917,7 +5052,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct49_proof_leg.rs::ct49_artifact_is_the_lean_proved_partial_order_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT49/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"

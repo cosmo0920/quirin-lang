@@ -23,6 +23,9 @@
 //! promotes nothing. A module of `slot_move_interior_borrow.rs` (rule 13a's own
 //! target), so the suite gains no test target (GATE-SCOPE-READ-CENSUS-FLOOR).
 
+#[path = "../support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -280,4 +283,111 @@ fn the_source_name_shape_trades_its_uncontracted_call() {
     // `return chunk->st->name;` and `return flb_input_name(input_chunk->in);`
     // now trace to `input_chunk` on the derived-return CFG and certify `Safe`.
     assert!(tip.safe() && tip.kinds.is_empty(), "{tip:?}");
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let name_base = NAME.split_once(MARKER).expect("the card marker").0;
+    let base_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("fluent_bit/input_chunk_name.qv", name_base),
+        ("libc/memory.qv", MEMORY),
+        ("libc/string.qv", STRING),
+    ]);
+    let tip_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("fluent_bit/input_chunk_name.qv", NAME),
+        ("libc/memory.qv", MEMORY),
+        ("libc/string.qv", STRING),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("slot_move_interior_borrow");
+
+    let pinned_body_and_read = format!("{BODY}\n{READ}");
+    let copy_body_and_read = format!(
+        "const char *flb_input_name(struct flb_input_instance *ins)\n\
+         {{ char *copy = malloc(8); (void) ins; return copy; }}\n{READ}"
+    );
+    let cases: &[(&str, &str, &str, bool)] = &[
+        ("chunk_lifecycle_caller_read_base", READ, "caller", false),
+        ("chunk_lifecycle_caller_read_tip", READ, "caller", true),
+        (
+            "chunk_lifecycle_release_borrowed_name_refused",
+            "void caller(struct flb_input_instance *ins) { char *n = (char *) flb_input_name(ins); \
+             free(n); }",
+            "caller",
+            true,
+        ),
+        (
+            "chunk_lifecycle_use_after_instance_release_refused",
+            "size_t caller(void) { struct flb_input_instance *ins = calloc(1, sizeof *ins); \
+             const char *n; size_t len; if (!ins) { return 0; } n = flb_input_name(ins); \
+             free(ins); len = n ? strlen(n) : 0; return len; }",
+            "caller",
+            true,
+        ),
+        (
+            "chunk_lifecycle_pinned_body_keeps_declaration",
+            &pinned_body_and_read,
+            "caller",
+            true,
+        ),
+        (
+            "chunk_lifecycle_copy_body_withdraws_declaration",
+            &copy_body_and_read,
+            "caller",
+            true,
+        ),
+        (
+            "chunk_lifecycle_releasing_body_withdraws_declaration",
+            "const char *flb_input_name(struct flb_input_instance *ins)\n\
+             { free(ins); return 0; }\n\
+             void caller(void) { struct flb_input_instance *ins = calloc(1, sizeof *ins); \
+             if (!ins) { return; } (void) flb_input_name(ins); free(ins); }",
+            "caller",
+            true,
+        ),
+        (
+            "chunk_lifecycle_source_name_base",
+            SOURCE_NAME,
+            "get_input_chunk_source_name",
+            false,
+        ),
+        (
+            "chunk_lifecycle_source_name_tip",
+            SOURCE_NAME,
+            "get_input_chunk_source_name",
+            true,
+        ),
+    ];
+
+    for (id, source, entry, with_card) in cases {
+        let full_source = format!("{PRELUDE}\n{source}\n");
+        let measured = row(source, entry, *with_card);
+        let verdict = match measured.status {
+            AnalysisStatus::Safe => "Safe",
+            AnalysisStatus::Unsafe => "Unsafe",
+            AnalysisStatus::Unknown => "Unknown",
+            AnalysisStatus::Pending => "Pending",
+        };
+        let (contracts_label, contracts_sha) = if *with_card {
+            ("fb_chunk_lifecycle_tip", &tip_sha)
+        } else {
+            ("fb_chunk_lifecycle_base", &base_sha)
+        };
+        session.record(
+            *id,
+            *entry,
+            contracts_label,
+            contracts_sha,
+            &full_source,
+            verdict,
+            measured.kinds,
+        );
+    }
+
+    assert_eq!(session.len(), 9);
+    session.verify_or_emit(include_str!(
+        "../locks/slot_move_interior_borrow.verdicts.lock"
+    ));
 }

@@ -1,0 +1,212 @@
+{
+  "lean_audit": "AuditScalarGlobalAndMemberAddr.lean",
+  "lean_module": "QCore.ScalarGlobalAndMemberAddr",
+  "module": "file_scope_scalars",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List FileScopeDecl",
+          "name": "decls"
+        }
+      ],
+      "lean_fn": "allFileScopeScalar",
+      "lean_output_type": "Bool",
+      "name": "all_file_scope_scalar",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "empty_decls_refused",
+          "input": {
+            "decls": []
+          }
+        },
+        {
+          "expected": true,
+          "id": "single_scalar_admitted",
+          "input": {
+            "decls": [
+              "scalar"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "multiple_scalars_admitted",
+          "input": {
+            "decls": [
+              "scalar",
+              "scalar"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "single_non_scalar_refused",
+          "input": {
+            "decls": [
+              "nonScalar"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_then_non_scalar_absorbs_false",
+          "input": {
+            "decls": [
+              "scalar",
+              "nonScalar"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "non_scalar_then_scalar_absorbs_false",
+          "input": {
+            "decls": [
+              "nonScalar",
+              "scalar"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "local_shadowed"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_descriptor"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List FileScopeDecl",
+          "name": "decls"
+        }
+      ],
+      "lean_fn": "admittedFileScopeScalar",
+      "lean_output_type": "Bool",
+      "name": "admitted_file_scope_scalar",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "unshadowed_non_descriptor_scalar_admitted",
+          "input": {
+            "decls": [
+              "scalar"
+            ],
+            "is_descriptor": false,
+            "local_shadowed": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unshadowed_non_descriptor_multi_scalar_admitted",
+          "input": {
+            "decls": [
+              "scalar",
+              "scalar"
+            ],
+            "is_descriptor": false,
+            "local_shadowed": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "shadowed_scalar_refused",
+          "input": {
+            "decls": [
+              "scalar"
+            ],
+            "is_descriptor": false,
+            "local_shadowed": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "descriptor_scalar_refused",
+          "input": {
+            "decls": [
+              "scalar"
+            ],
+            "is_descriptor": true,
+            "local_shadowed": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "shadowed_and_descriptor_refused",
+          "input": {
+            "decls": [
+              "scalar"
+            ],
+            "is_descriptor": true,
+            "local_shadowed": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty_decls_not_admitted",
+          "input": {
+            "decls": [],
+            "is_descriptor": false,
+            "local_shadowed": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "conflicting_decls_not_admitted",
+          "input": {
+            "decls": [
+              "scalar",
+              "nonScalar"
+            ],
+            "is_descriptor": false,
+            "local_shadowed": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_non_null"
+        }
+      ],
+      "lean_fn": "evalNullGuardedMemberAddr",
+      "lean_output_type": "GuardedAddrResult",
+      "name": "eval_null_guarded_member_addr",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "nullPtr",
+          "id": "null_input_yields_null_ptr",
+          "input": {
+            "is_non_null": false
+          }
+        },
+        {
+          "expected": "borrowedInterior",
+          "id": "non_null_input_yields_borrowed_interior",
+          "input": {
+            "is_non_null": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,682 @@
+{
+ "schema_version": 1,
+ "card": "CTP-4",
+ "generated": "2026-12-11",
+ "report": "docs/reports/ctp-4-sequential-bitfield-atomic/README.md",
+ "purpose": "Flip the proof stage of CT06, CT08, CT09, CT10, CT11, CT21, CT41 and CT42 from unassessed to executed via route (b) case-bound proof legs over existing audited Lean models, superseding each case's prior lane stage-evidence record without editing any frozen archive (constraint 21). Every non-proof stage row is carried unchanged from the manifest. Proof 5 of 50 -> 13 of 50 is evidence about each case's own artifact and never language conformance (constraint 23).",
+ "derivation_rule": "A stage is executed only where a named workspace test runs it on the case's own artifact. compiler/tests/ctp4_proof_legs.rs include_str!s each case's own fixture, derives the Lean model object through the real pipeline, recomputes the kernel-decided digest pin (cross-checked against Lean source by compiler/tests/proof_leg_digests.rs), checks the transcribed Lean decision procedure against the real pipeline verdict, and runs the case's controls to prove non-vacuity.",
+ "mapped_case_stage_matrix": {
+  "CT06": {
+   "supersedes": "docs/reports/ct-wire-lane/ct_stage_evidence.json",
+   "harness_verdict_mode": "reject",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT06/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT06/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT06/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT08": {
+   "supersedes": "docs/reports/ct-wire-lane-2/ct_stage_evidence.json",
+   "harness_verdict_mode": "reject",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT08/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT08/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT08/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT09": {
+   "supersedes": "docs/reports/ct-wire-lane-2/ct_stage_evidence.json",
+   "harness_verdict_mode": "sequential_sanitized",
+   "manifest_evidence_target": "linux",
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1
+    },
+    "sequential_reference_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1,
+     "host_gate": [
+      "linux",
+      "macos"
+     ]
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1,
+     "host_gate": [
+      "linux",
+      "macos"
+     ]
+    },
+    "native_sanitized": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1,
+     "host_gate": [
+      "linux",
+      "macos"
+     ]
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT10": {
+   "supersedes": "docs/reports/ct10-source-layout/ct_stage_evidence.json",
+   "harness_verdict_mode": "bitfield_reject",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT10/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT10/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT10/case.qr",
+     "observations": 1
+    },
+    "footprint_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT10/case.qr",
+     "observations": 1
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "not_applicable"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT10/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT11": {
+   "supersedes": "docs/reports/ct-wire-lane/ct_stage_evidence.json",
+   "harness_verdict_mode": "reject",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT11/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT11/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT11/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT21": {
+   "supersedes": "docs/reports/ct-wire-lane-2/ct_stage_evidence.json",
+   "harness_verdict_mode": "reject",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT21/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT21/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT21/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT41": {
+   "supersedes": "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+   "harness_verdict_mode": "no_synchronization_proof",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::atomic_publication::run",
+     "artifact": "compiler/tests/fixtures/ct/CT41/case.c",
+     "observations": 1,
+     "tool_gate": [
+      "clang"
+     ]
+    },
+    "elaborate": {
+     "status": "not_applicable"
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "not_applicable"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "atomic_publication_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::atomic_publication::run",
+     "artifact": "compiler/tests/fixtures/ct/CT41/case.c",
+     "observations": 1,
+     "tool_gate": [
+      "clang"
+     ]
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT41/case.c",
+     "observations": 1,
+     "tool_gate": [
+      "clang"
+     ]
+    }
+   }
+  },
+  "CT42": {
+   "supersedes": "docs/reports/ct42-cell-route/ct_stage_evidence.json",
+   "harness_verdict_mode": "reject",
+   "manifest_evidence_target": null,
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT42/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT42/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "not_applicable"
+    },
+    "task_ledger_check": {
+     "status": "not_applicable"
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT42/case.qr",
+     "observations": 1
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "not_applicable"
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "not_applicable"
+    },
+    "native_execution": {
+     "status": "not_applicable"
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT42/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  }
+ },
+ "unmapped_reasons": {},
+ "retired_unmapped_reasons": {},
+ "inventory": {
+  "added_mapped_ids": [],
+  "re_mapped_ids": [],
+  "mapped_before": 50,
+  "mapped_after": 50,
+  "unmapped_after": 0,
+  "total": 50,
+  "proof_before": 5,
+  "proof_after": 13,
+  "sanitized_native_before": 10,
+  "sanitized_native_after": 10
+ }
+}

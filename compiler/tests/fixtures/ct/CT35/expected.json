@@ -5,8 +5,14 @@
   "diagnostics": [],
   "outcome": null,
   "trace": null,
-  "stages_executed": ["parse", "elaborate", "epoch_lowering", "epoch_bound_check"],
-  "notes": "One shared 4096-byte allocation read by two tasks: counted once. The figures below are the whole published certificate, not a chosen subset — the runner rebuilds the map from the certificate and compares it wholesale, so a changed union rule moves a pinned number. epoch_peak = union 4096 + summed private peaks (1024 + 1024) + overhead (512 + 2*128) = 6912. The route is check-only: no emitted C, no reference execution, no native run.",
+  "stages_executed": [
+    "parse",
+    "elaborate",
+    "epoch_lowering",
+    "epoch_bound_check",
+    "proof"
+  ],
+  "notes": "One shared 4096-byte allocation read by two tasks: counted once. The figures below are the whole published certificate, not a chosen subset \u2014 the runner rebuilds the map from the certificate and compares it wholesale, so a changed union rule moves a pinned number. epoch_peak = union 4096 + summed private peaks (1024 + 1024) + overhead (512 + 2*128) = 6912. The route is check-only: no emitted C, no reference execution, no native run.",
   "epoch_bound_figures": {
     "execution_profile": "FlatEpochBoundV1",
     "assumptions": [
@@ -53,7 +59,9 @@
       {
         "source": "repeated_entry.qr",
         "expectation": "reject",
-        "diagnostic_sequence": ["Q630"],
+        "diagnostic_sequence": [
+          "Q630"
+        ],
         "note": "One task naming the same cell twice is refused at Q630 DuplicateSharedEntry, not silently deduplicated. Without this control, counting-once could be an artifact of a lowering that collapses repeats rather than a checked rule."
       }
     ]

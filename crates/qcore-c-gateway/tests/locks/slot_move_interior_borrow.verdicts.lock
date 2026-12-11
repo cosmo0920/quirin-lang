@@ -1,0 +1,100 @@
+{
+  "cases": {
+    "chunk_lifecycle_caller_read_base": {
+      "contracts": "fb_chunk_lifecycle_base",
+      "contracts_sha256": "bf4b9035265ba0ad27c7937705032fae387bc18d4e0b9f1179401fdbea2f6c1d",
+      "diagnostics": [
+        "call to uncontracted function `flb_input_name`"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "ab29b699d88fc5a32f23103b0056a3d94bb33aceddc3f163ff7917732f5230dc",
+      "verdict": "Unknown"
+    },
+    "chunk_lifecycle_caller_read_tip": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "ab29b699d88fc5a32f23103b0056a3d94bb33aceddc3f163ff7917732f5230dc",
+      "verdict": "Safe"
+    },
+    "chunk_lifecycle_copy_body_withdraws_declaration": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "a116b4ca627ba19bf6ba0887a152414618229eff0462bb1edcebbfc742b558be",
+      "verdict": "Unsafe"
+    },
+    "chunk_lifecycle_pinned_body_keeps_declaration": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "0a29ffc0473d3f4888f6a3ae50202dfa99bd9620ffebcdb1308fdc6ef6c5f570",
+      "verdict": "Safe"
+    },
+    "chunk_lifecycle_release_borrowed_name_refused": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "80ab788912bb4cafbdfd1b8ff1bc20c63a2074b730418078ec0499d105eedf98",
+      "verdict": "Unknown"
+    },
+    "chunk_lifecycle_releasing_body_withdraws_declaration": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [
+        "call to `flb_input_name` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-parameter-contradiction)"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "bce0a5160a2f4c21c4d89bb1b68dd7462f575a38407354da6dc745fb2605ca78",
+      "verdict": "Unknown"
+    },
+    "chunk_lifecycle_source_name_base": {
+      "contracts": "fb_chunk_lifecycle_base",
+      "contracts_sha256": "bf4b9035265ba0ad27c7937705032fae387bc18d4e0b9f1179401fdbea2f6c1d",
+      "diagnostics": [
+        "call to uncontracted function `flb_input_name`",
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "get_input_chunk_source_name",
+      "rule_citation": null,
+      "source_sha256": "76ea742b32c242b884a89849e62f3771bae262d8a3c334b427cb22bd2e936426",
+      "verdict": "Unknown"
+    },
+    "chunk_lifecycle_source_name_tip": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [],
+      "entry": "get_input_chunk_source_name",
+      "rule_citation": null,
+      "source_sha256": "76ea742b32c242b884a89849e62f3771bae262d8a3c334b427cb22bd2e936426",
+      "verdict": "Safe"
+    },
+    "chunk_lifecycle_use_after_instance_release_refused": {
+      "contracts": "fb_chunk_lifecycle_tip",
+      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "diagnostics": [
+        "use of `n` after its object moved or its parent changed (interior-borrow-ended)"
+      ],
+      "entry": "caller",
+      "rule_citation": null,
+      "source_sha256": "f8489a3332684563e4e42fa130532808aa42155e3439f7fa9c4119f7d6c3424d",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "slot_move_interior_borrow"
+}

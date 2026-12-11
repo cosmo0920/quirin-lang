@@ -183,6 +183,24 @@ EVIDENCE_FILES = [
     # ledger, which this route deliberately does not execute.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    # Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
+    # CT19, CT44, CT47) and CT49 partial-order proof leg (route b).
+    "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
+    # Card `CTP-3`: eleven `mutex_guard` cases (CT26-CT34, CT46, CT48) move
+    # `proof` to executed on the checked mutex event-list binding, superseding
+    # earlier lane records by declaration (constraint 21).
+    "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
+    # Card `CTP-5`: proof-stage flips for epoch (CT35, CT36, CT38, CT39),
+    # composed_epoch (CT22, CT23, CT25; CT24 stays withdrawn), and legacy_c
+    # (CT40, CT43, CT45; gateway refusal rules only).
+    "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
+    # Card `CTP-1`: CT12, CT13, CT16, CT17, CT20 proof stages move to executed
+    # on the extended F02 failure alphabet (`QCore.TaskTraceFailures`),
+    # superseding prior archived records without editing them (constraint 21).
+    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    # Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    # route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
+    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

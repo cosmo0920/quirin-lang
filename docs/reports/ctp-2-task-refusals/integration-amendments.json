@@ -1,0 +1,30 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-2",
+  "base": "97501e6b8e9617448a4aa90efcfcc305b22af769",
+  "measured_tip": "56c627813a44e256926f4d798480dc79f90a676c",
+  "increment_paragraph": "**`CTP-2` (2026-12-11).** Bound all eight assigned `task`-route cases — seven `Reject` cases (`CT02`, `CT04`, `CT05`, `CT18`, `CT19`, `CT44`, `CT47`) and the partial-order case (`CT49`, `qcore.obs-reordering.v1`) — on route (b) without editing the F02 trace alphabet (`CTP-1` owns F02). Added `proof/QCore/CtTaskRefusals.lean` (`proof/AuditCtTaskRefusals.lean`, 22 audited theorems over `QCore.ScopedTasks`, `QCore.ReadShare`, `QCore.ErrorPayload`, `QCore.TaskExecution`, and `QCore.Transferability`) and `proof/QCore/Ct49PartialOrder.lean` (`proof/AuditCt49PartialOrder.lean`, 11 audited theorems over `QCore.ObsReordering`), regenerated `proof/QCore.lean`, and added artifact-bound Rust proof legs in `compiler/tests/ct_task_refusal_proof_legs.rs` and `compiler/tests/ct49_proof_leg.rs` with every digest pin cross-checked by `compiler/tests/proof_leg_digests.rs` (13 Lean digest theorems, 14 Rust constants). Flipped the `proof` stage to `executed` for all eight cases in `docs/reevaluation/ct_manifest.json` (5 -> 13 of 50 on this branch), wired `PROOF_GATED_CASES` and `RUNNER_REGISTRY` in `compiler/tests/ct_corpus.rs`, and published `docs/reports/ctp-2-task-refusals/ct_stage_evidence.json` superseding prior records without editing frozen archives (constraint 21). Zero verdict movements, zero changes under `crates/*/src` or `compiler/src`. Scoped card gate passed 9/9 steps on `56c627813` (607 Lean audits, 878 Python tests, 15 Rust test units / 87 passed / 0 failed, fmt, Clippy), and Windows-target Clippy (`x86_64-pc-windows-msvc`) exited 0. [Report](docs/reports/ctp-2-task-refusals/README.md).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT-PROOF-F02-CANDIDATES-EXHAUSTED",
+      "operation": "retire",
+      "why": "Discharged on route (b) by CTP-2 (8 new task-route refusal and partial-order proof legs bound directly to ScopedTasks, ReadShare, ErrorPayload, TaskExecution, Transferability, and ObsReordering without growing the F02 alphabet).",
+      "source": "CTP-2"
+    },
+    {
+      "id": "CTP2-CT44-STACK-CAPTURE-BOUNDARY",
+      "operation": "register",
+      "title": "CT44 proof leg covers frame-owned heap-buffer drop; stack capture remains a boundary",
+      "text": "Partial-coverage disclosure for CT44's proof leg (QCore.CtTaskRefusals.ct44_drop_before_join_is_refused, compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal): binds the frame-owned heap-buffer drop-before-join refusal under QCore.ReadShare. QCore has no stack-allocated capturable resource, so the word 'stack' in CT44's scenario remains an unmodeled boundary. Discharge: if QCore adds stack-allocated capturable resources, bind a stack-capture expiry theorem to that construct.",
+      "source": "CTP-2"
+    },
+    {
+      "id": "CTP2-CT47-RAW-POINTER-BOUNDARY",
+      "operation": "register",
+      "title": "CT47 proof leg covers own<Buffer> copy refusal; raw pointer remains a type-system boundary",
+      "text": "Partial-coverage disclosure for CT47's proof leg (QCore.CtTaskRefusals.ct47_copy_capture_is_refused_for_its_mode, compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal): binds the bit-copy ('copy') refusal of own<Buffer> at the spawn boundary under QCore.Transferability. QCore has no raw pointer type (DeclaredTypeTag::Pointer is Unmodeled), so 'raw pointer' in CT47's scenario remains a type-system boundary. Discharge: if QCore adds a first-class raw pointer type at task boundaries, bind a theorem to that type's transferability cell.",
+      "source": "CTP-2"
+    }
+  ]
+}

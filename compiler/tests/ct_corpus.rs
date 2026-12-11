@@ -290,6 +290,188 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT50",
         "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     ),
+    // Card `CTP-2`: task-route refusal proof legs (route b, QCore.CtTaskRefusals,
+    // AuditCtTaskRefusals.lean) and CT49 partial-order proof leg (route b,
+    // QCore.Ct49PartialOrder, AuditCt49PartialOrder.lean).
+    (
+        "CT02",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct02_artifact_is_the_lean_proved_use_after_move_refusal",
+    ),
+    (
+        "CT04",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct04_artifact_is_the_lean_proved_write_while_shared_refusal",
+    ),
+    (
+        "CT05",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct05_artifact_is_the_lean_proved_excess_share_refusal",
+    ),
+    (
+        "CT18",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct18_artifact_is_the_lean_proved_borrowed_error_payload_refusal",
+    ),
+    (
+        "CT19",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct19_artifact_is_the_lean_proved_scope_busy_refusal",
+    ),
+    (
+        "CT44",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal",
+    ),
+    (
+        "CT47",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal",
+    ),
+    (
+        "CT49",
+        "compiler/tests/ct49_proof_leg.rs::ct49_artifact_is_the_lean_proved_partial_order_shape",
+    ),
+    // Card `CTP-3`: eleven `mutex_guard` cases bound through the checked mutex
+    // event list (`source.mutex.guard.v1`) to `QCore.CtMutexGuardProofs`
+    // (`AuditCtMutexGuardProofs.lean`) over `QCore.Concurrency.MutexInvariant`
+    // and `QCore.MutexShareCross`.
+    (
+        "CT26",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct26_artifact_is_the_lean_proved_same_mutex_sections_shape",
+    ),
+    (
+        "CT27",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct27_artifact_is_the_lean_proved_duplicate_protector_refusal",
+    ),
+    (
+        "CT28",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct28_artifact_is_the_lean_proved_guard_affinity_refusal",
+    ),
+    (
+        "CT29",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct29_artifact_is_the_lean_proved_open_invariant_error_exit_refusal",
+    ),
+    (
+        "CT30",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct30_artifact_is_the_lean_proved_guard_borrow_escape_refusal",
+    ),
+    (
+        "CT31",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct31_artifact_is_the_lean_proved_waiter_destruction_refusal",
+    ),
+    (
+        "CT32",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct32_artifact_is_the_lean_proved_join_while_guard_held_refusal",
+    ),
+    (
+        "CT33",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct33_artifact_is_the_lean_proved_lock_rank_cycle_refusal",
+    ),
+    (
+        "CT34",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct34_artifact_is_the_lean_proved_protected_growth_refusal",
+    ),
+    (
+        "CT46",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct46_artifact_is_the_lean_proved_mutex_crossing_shape",
+    ),
+    (
+        "CT48",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct48_artifact_is_the_lean_proved_stale_fact_refusal",
+    ),
+    // Card `CTP-5`: epoch (`CT35`, `CT36`, `CT38`, `CT39`), composed_epoch
+    // (`CT22`, `CT23`, `CT25`; `CT24` stays withdrawn), and legacy_c (`CT40`,
+    // `CT43`, `CT45`, gateway refusal rules only, never whole-program proofs).
+    (
+        "CT35",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct35_artifact_is_the_lean_proved_shared_union_epoch_shape",
+    ),
+    (
+        "CT36",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape",
+    ),
+    (
+        "CT38",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct38_artifact_is_the_lean_proved_credits_exceed_allocation_refusal",
+    ),
+    (
+        "CT39",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal",
+    ),
+    (
+        "CT22",
+        "compiler/tests/ct_composed_epoch_proof_legs.rs::ct22_artifact_is_the_lean_proved_parent_local_credit_discard_shape",
+    ),
+    (
+        "CT23",
+        "compiler/tests/ct_composed_epoch_proof_legs.rs::ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal",
+    ),
+    (
+        "CT25",
+        "compiler/tests/ct_composed_epoch_proof_legs.rs::ct25_artifact_is_the_lean_proved_post_loan_owner_cleanup_shape",
+    ),
+    (
+        "CT40",
+        "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
+    ),
+    (
+        "CT43",
+        "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
+    ),
+    (
+        "CT45",
+        "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
+    ),
+    // Card `CTP-1`: five task-route failure-arm proof legs over the extended
+    // F02 failure alphabet (`QCore.TaskTraceFailures`, route a).
+    (
+        "CT12",
+        "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+    ),
+    (
+        "CT13",
+        "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+    ),
+    (
+        "CT16",
+        "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+    ),
+    (
+        "CT17",
+        "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+    ),
+    (
+        "CT20",
+        "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+    ),
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) case-bound proof legs.
+    (
+        "CT06",
+        "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    ),
+    (
+        "CT08",
+        "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    ),
+    (
+        "CT09",
+        "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    ),
+    (
+        "CT10",
+        "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    ),
+    (
+        "CT11",
+        "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    ),
+    (
+        "CT21",
+        "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    ),
+    (
+        "CT41",
+        "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    ),
+    (
+        "CT42",
+        "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -551,6 +733,56 @@ const RUNNER_REGISTRY: &[&str] = &[
     // shape again, bound through the F02 digest relation, with the admitted
     // set enumerated on the artifact because this run has one actor.
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+    // Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
+    // CT19, CT44, CT47) and CT49 partial-order proof leg.
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct02_artifact_is_the_lean_proved_use_after_move_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct04_artifact_is_the_lean_proved_write_while_shared_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct05_artifact_is_the_lean_proved_excess_share_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct18_artifact_is_the_lean_proved_borrowed_error_payload_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct19_artifact_is_the_lean_proved_scope_busy_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal",
+    "compiler/tests/ct49_proof_leg.rs::ct49_artifact_is_the_lean_proved_partial_order_shape",
+    // Card `CTP-3`: eleven `mutex_guard` proof-stage runners.
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct26_artifact_is_the_lean_proved_same_mutex_sections_shape",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct27_artifact_is_the_lean_proved_duplicate_protector_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct28_artifact_is_the_lean_proved_guard_affinity_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct29_artifact_is_the_lean_proved_open_invariant_error_exit_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct30_artifact_is_the_lean_proved_guard_borrow_escape_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct31_artifact_is_the_lean_proved_waiter_destruction_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct32_artifact_is_the_lean_proved_join_while_guard_held_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct33_artifact_is_the_lean_proved_lock_rank_cycle_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct34_artifact_is_the_lean_proved_protected_growth_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct46_artifact_is_the_lean_proved_mutex_crossing_shape",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct48_artifact_is_the_lean_proved_stale_fact_refusal",
+    // Card `CTP-5`: epoch, composed_epoch, and legacy_c proof-stage runners.
+    "compiler/tests/ct_epoch_proof_legs.rs::ct35_artifact_is_the_lean_proved_shared_union_epoch_shape",
+    "compiler/tests/ct_epoch_proof_legs.rs::ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape",
+    "compiler/tests/ct_epoch_proof_legs.rs::ct38_artifact_is_the_lean_proved_credits_exceed_allocation_refusal",
+    "compiler/tests/ct_epoch_proof_legs.rs::ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal",
+    "compiler/tests/ct_composed_epoch_proof_legs.rs::ct22_artifact_is_the_lean_proved_parent_local_credit_discard_shape",
+    "compiler/tests/ct_composed_epoch_proof_legs.rs::ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal",
+    "compiler/tests/ct_composed_epoch_proof_legs.rs::ct25_artifact_is_the_lean_proved_post_loan_owner_cleanup_shape",
+    "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
+    "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
+    "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
+    // Card `CTP-1`: five task-route failure-arm proof-stage runners over the
+    // extended F02 failure alphabet (`QCore.TaskTraceFailures`).
+    "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+    "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+    "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+    "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+    "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) proof-stage runners.
+    "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -1997,7 +2229,13 @@ fn derive_legacy_stage_plan(
         "legacy_c_twin",
         StagePlan::executed(runner, 1 + contract_controls, None).needing("clang"),
     );
-    plan.insert("proof", StagePlan::absent("unassessed"));
+    plan.insert(
+        "proof",
+        match PROOF_GATED_CASES.iter().find(|(case, _)| *case == case_id) {
+            Some((_, executor)) => StagePlan::executed(executor, 1, None).needing("clang"),
+            None => StagePlan::absent("unassessed"),
+        },
+    );
     plan
 }
 
@@ -3985,7 +4223,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 29] = [
+const EVIDENCE_FILES: [&str; 34] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4045,6 +4283,24 @@ const EVIDENCE_FILES: [&str; 29] = [
     // footprint checker on a property-only route, with no task-ledger claim.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    // Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
+    // CT19, CT44, CT47) and CT49 partial-order proof leg (route b).
+    "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
+    // Card `CTP-3`: eleven `mutex_guard` cases (CT26-CT34, CT46, CT48) move
+    // `proof` to executed on the checked mutex event-list binding, superseding
+    // earlier lane records by declaration (constraint 21).
+    "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
+    // Card `CTP-5`: proof-stage flips for epoch (CT35, CT36, CT38, CT39),
+    // composed_epoch (CT22, CT23, CT25; CT24 stays withdrawn), and legacy_c
+    // (CT40, CT43, CT45; gateway refusal rules only).
+    "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
+    // Card `CTP-1`: CT12, CT13, CT16, CT17, CT20 proof stages move to executed
+    // on the extended F02 failure alphabet (`QCore.TaskTraceFailures`),
+    // superseding prior archived records without editing them (constraint 21).
+    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
+    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.
@@ -8080,7 +8336,12 @@ fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
             "{id}: `{signature}` in `{file}` is ignored, so the proof stage it is credited \
              with runs nowhere: {attributes:?}"
         );
-        let fixture = format!("include_str!(\"fixtures/ct/{id}/case.qr\")");
+        let fixture_name = if fixture_root().join(id).join("case.c").is_file() {
+            "case.c"
+        } else {
+            "case.qr"
+        };
+        let fixture = format!("include_str!(\"fixtures/ct/{id}/{fixture_name}\")");
         assert!(
             text.contains(&fixture),
             "{id}: `{file}` does not read `{fixture}`, so the test it names is not lowering \

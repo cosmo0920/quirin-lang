@@ -89,6 +89,10 @@ fn encode_outcome(outcome: &ObservedOutcome) -> u64 {
         ObservedOutcome::Fixed { .. } => {
             panic!("fixed-width outcomes are outside the declared F02 domains")
         }
+        // Card `CTP-1`: error-payload outcomes are outside the declared F02 domains.
+        ObservedOutcome::ErrorWithBuffer { .. } => {
+            panic!("error-payload outcomes are outside the declared F02 domains")
+        }
     }
 }
 
@@ -502,14 +506,18 @@ fn leaked_and_unjoined_runs_cannot_become_admitted_orders() {
 }
 
 #[test]
-fn an_unattributable_or_ambiguous_observation_is_refused() {
+fn a_creation_failure_against_a_failure_free_order_and_an_ambiguous_observation_are_refused() {
+    // Card `CTP-1`: `CreationFailed` is now attributed to `ROOT_TASK` (0)
+    // under P3 (flat scopes). Conservativity's observable face: a rendering
+    // introducing `CreationFailed` against a failure-free order refuses with
+    // `EventMultisetMismatch`, never admitting it.
     let order = order(CONCURRENT);
-    let unattributable = concurrent_with(|trace| {
+    let with_failure = concurrent_with(|trace| {
         trace[3] = ObservedEvent::CreationFailed { worker: 0 };
     });
     assert_eq!(
-        relate(&order, &unattributable),
-        Err(TraceRelationViolation::UnattributableEvent { index: 3 })
+        relate(&order, &with_failure),
+        Err(TraceRelationViolation::EventMultisetMismatch)
     );
     let ambiguous = concurrent_with(|trace| trace[8] = trace[5].clone());
     assert_eq!(
@@ -558,9 +566,10 @@ fn every_alphabet_line_round_trips_through_the_observer() {
                 QCORE_BUFFER_DROP 0 1\nQCORE_BUFFER_LOAN 2 1\nQCORE_BUFFER_RETURN 2 1\n\
                 QCORE_TASK_SPAWN 1 0\nQCORE_TASK_CREATE_FAILED 4\nQCORE_TASK_JOIN 1\n\
                 QCORE_TASK_RESULT 0 UNIT\nQCORE_TASK_RESULT 0 I32 -7\nQCORE_TASK_RESULT 0 BUFFER 9\n\
-                QCORE_TASK_RESULT 0 ERROR AllocError\n";
+                QCORE_TASK_RESULT 0 ERROR AllocError\n\
+                QCORE_TASK_RESULT 1 ERROR_BUFFER Recovery::Failed 1\n";
     let parsed = parse_observed_trace(text).unwrap();
-    assert_eq!(parsed.len(), 14);
+    assert_eq!(parsed.len(), 15);
     assert_eq!(
         parsed[3],
         ObservedEvent::Written {
@@ -576,7 +585,18 @@ fn every_alphabet_line_round_trips_through_the_observer() {
             outcome: ObservedOutcome::Error("AllocError".into())
         }
     );
-    assert_eq!(parsed[8].actor(), None);
+    assert_eq!(
+        parsed[14],
+        ObservedEvent::Completed {
+            task: 1,
+            outcome: ObservedOutcome::ErrorWithBuffer {
+                tag: "Recovery::Failed".into(),
+                buffer: 1,
+            }
+        }
+    );
+    assert_eq!(parsed[8].actor(), Some(0));
+    assert_eq!(parsed[14].buffer(), Some(1));
 }
 
 /* --------------------------- the write-aware payload rule (CT03-PROOF-ALPHABET)
@@ -685,5 +705,61 @@ fn a_rendering_with_a_write_against_a_write_free_order_is_refused() {
     assert_eq!(
         relate(&order, &trace),
         Err(TraceRelationViolation::EventMultisetMismatch)
+    );
+}
+
+/* --------------------- the failure-alphabet rules (card CTP-1) */
+
+#[test]
+fn creation_failure_is_attributed_to_root_and_constrained_by_actor_order() {
+    let trace = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 42\nQCORE_TASK_CREATE_FAILED 0\n\
+         QCORE_BUFFER_READ 0 1 42\nQCORE_BUFFER_DROP 0 1\nQCORE_TASK_RESULT 0 I32 42\n",
+    )
+    .unwrap();
+    let order = AdmittedCausalOrder::declare(trace.clone()).unwrap();
+    assert!(relate(&order, &trace).unwrap().is_reference_order());
+    // Reordering `CreationFailed` across another root event violates actor 0's
+    // program order — proving attribution is non-vacuous.
+    let mut reordered = trace;
+    reordered.swap(1, 2);
+    assert_eq!(
+        relate(&order, &reordered),
+        Err(TraceRelationViolation::ActorOrder { actor: 0 })
+    );
+}
+
+#[test]
+fn error_with_buffer_outcome_tracks_buffer_lifetime_in_both_directions() {
+    let admitted = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 42\nQCORE_TASK_SPAWN 1 1\n\
+         QCORE_TASK_RESULT 1 ERROR_BUFFER Recovery::Failed 1\n\
+         QCORE_TASK_JOIN 1\nQCORE_BUFFER_READ 0 1 42\nQCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 42\n",
+    )
+    .unwrap();
+    let order = AdmittedCausalOrder::declare(admitted.clone()).unwrap();
+    assert!(relate(&order, &admitted).unwrap().is_reference_order());
+
+    // Omitting the release of the buffer carried in `ErrorWithBuffer` refuses
+    // with `UnreleasedBuffer`.
+    let mut leaked = admitted.clone();
+    leaked.remove(5);
+    assert_eq!(
+        AdmittedCausalOrder::declare(leaked),
+        Err(TraceRelationViolation::UnreleasedBuffer { buffer: 1 })
+    );
+
+    // Returning `ErrorWithBuffer` after the buffer was already released refuses
+    // with `ReleaseOrder`.
+    let after_release = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 42\nQCORE_BUFFER_DROP 0 1\nQCORE_TASK_SPAWN 1 1\n\
+         QCORE_TASK_RESULT 1 ERROR_BUFFER Recovery::Failed 1\n\
+         QCORE_TASK_JOIN 1\nQCORE_TASK_RESULT 0 I32 42\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(after_release),
+        Err(TraceRelationViolation::ReleaseOrder { buffer: 1 })
     );
 }

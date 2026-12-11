@@ -10,10 +10,18 @@
   ],
   "outcome": null,
   "trace": null,
-  "stages_executed": ["parse", "elaborate", "epoch_lowering", "epoch_bound_check"],
+  "stages_executed": [
+    "parse",
+    "elaborate",
+    "epoch_lowering",
+    "epoch_bound_check",
+    "proof"
+  ],
   "notes": "Child credits splitting a total to more than the total. Each child's own demand fits its own credit, so no per-task check refuses this; it is the granted sum 6144 + 6144 against the 8192 allocation that does, at Q637 and only there. The refusal reaches the epoch_bound_check stage, so it is a checked accounting refusal and not a grammar one.",
   "epoch_reject": {
-    "diagnostic_sequence": ["Q637"],
+    "diagnostic_sequence": [
+      "Q637"
+    ],
     "controls": [
       {
         "source": "split_within_total.qr",

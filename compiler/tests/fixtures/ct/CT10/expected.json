@@ -14,7 +14,8 @@
     "parse",
     "elaborate",
     "footprint_lowering",
-    "footprint_check"
+    "footprint_check",
+    "proof"
   ],
   "evidence_target": null,
   "notes": "Property-only check of two actual write captures on the all-spawns-and-joins-succeed path. The adjacent bit-fields share storage unit 0 and the unedited footprint checker refuses Q661. No scoped-task ledger, C emission, reference execution, native run, sanitizer run or case-bound proof is claimed.",

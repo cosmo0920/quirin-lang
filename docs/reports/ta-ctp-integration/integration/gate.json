@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ta-ctp. USER DECISIONS 2026-12-11: \"Launch TA cards 2 and 3 after landing\"; \"So, we need to fill the missing lean proofs\"; \"Go ahead, launch all seven after landing\"; \"Merge the cards and run the full gate when all finish\"; \"Land the batch\"; \"Go ahead and land it when the gate passes\". Contents: TA-2 (gateway verdict locks, 152 cases over five suites, rule-citation check), TA-3 (five single-source decision-vector files generating the Lean tables), CTP-1..CTP-5 (42 new CT case-bound proof legs: 5/50 -> 47/50; CT14 and CT15 unassessed with registered reasons, CT24 withdrawn), TA-CTP-LOCK-DMRRN and TA-CTP-LOCK-DMRRN-2 (verdict lock, 7 cases, for main's declared_member_release_and_registry_nested suite, which reached main after TA-2's enrollment rule), and an integration fix for a clippy::collapsible_if main's 1a064bfe7 left in index_extent/source_observations.rs. Every card was written by headless Antigravity; the batch was rebased with --rebase-merges onto 9ca6754fe and then onto 2ab0307fa. Full landing gate via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh on 8b97d01ee (raw record private/ta-ctp-gates/full-5/gate.json): Rust 756 units / 802 summaries, 11055 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean exit 0, 627 audits. Python (901 tests) exit 1 only on test_the_derived_facts_are_recomputed_rather_than_carried (matrix Lean count against 627 on disk), cleared by regenerating the matrix from this record; the rerun after the records commit is reported in the integration README. The gate scope did not select the provider gate; provider_tests 222 (1 ignored) is carried from the integrate/test-arch-1 landing gate. Earlier gates: full-3 on the first rebase failed gateway_verdicts check and three test_gateway_verdicts tests (the unlocked suite); full-4 on 83a5c1bea passed except the matrix count before main moved again. land.py publish is owed.",
+  "workspace_tests": 11055,
+  "provider_tests": 222,
+  "python_evidence_validator_tests": 901,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 8b97d01ee (base 2ab0307fa): every step exits 0 except the Python suite's stale matrix Lean count (627 on disk), cleared by regenerating the matrix from this record; Rust 11055 passed; Lean 627 audits; provider gate not selected (no providers/ change), provider count (222 passed / 1 ignored) carried from the integrate/test-arch-1 landing gate",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 627
+}

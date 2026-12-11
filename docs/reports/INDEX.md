@@ -415,6 +415,16 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ct47-copy-capture](ct47-copy-capture/README.md) | CT47-COPY-CAPTURE — the boundary refuses by the judgment, not the backend |
 
+| [ctp-1-task-failure-alphabet](ctp-1-task-failure-alphabet/README.md) | CTP-1 — Task-route failure-alphabet extension and CT12/CT13/CT16/CT17/CT20 proof legs (route a) |
+
+| [ctp-2-task-refusals](ctp-2-task-refusals/README.md) | `CTP-2` — task-route refusal and CT49 partial-order proof legs (route b) |
+
+| [ctp-3-mutex-guard](ctp-3-mutex-guard/README.md) | CTP-3: Case-bound Lean proofs for the `mutex_guard` route (`CT26`–`CT34`, `CT46`, `CT48`) |
+
+| [ctp-4-sequential-bitfield-atomic](ctp-4-sequential-bitfield-atomic/README.md) | CTP-4: Sequential, Bit-field Concurrency, and Atomic Publication Proof Legs |
+
+| [ctp-5-epoch-legacy](ctp-5-epoch-legacy/README.md) | `CTP-5` — CT case-bound proof legs for `epoch`, `composed_epoch`, and `legacy_c` routes |
+
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 
 | [current-context-new-triage](archive/language-and-tooling/current-context-new-triage/README.md) | CURRENT-CONTEXT-NEW-TRIAGE |
@@ -1729,6 +1739,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
+
 | [tail-file-definition-census-incomplete](archive/language-and-tooling/tail-file-definition-census-incomplete/README.md) | TAIL-FILE-DEFINITION-CENSUS-INCOMPLETE |
 
 | [task-context-contract-bundle](task-context-contract-bundle/README.md) | TASK-CONTEXT-CONTRACT-BUNDLE — task reading and pinned policy data pilot |
@@ -1736,6 +1748,10 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [task-route-tsan](task-route-tsan/README.md) | TASK-ROUTE-TSAN — ThreadSanitizer on the checked task route (wave 37) |
 
 | [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |
+
+| [test-arch-2-verdict-locks](test-arch-2-verdict-locks/README.md) | TA-2: Gateway Verdict Locks and Rule-Citation Gate |
+
+| [test-arch-3-single-source-vectors](test-arch-3-single-source-vectors/README.md) | TA-3: Single-Source Decision Vectors & Lean Generator |
 
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
