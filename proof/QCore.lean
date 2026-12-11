@@ -686,6 +686,7 @@ import QCore.VariadicNested
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors

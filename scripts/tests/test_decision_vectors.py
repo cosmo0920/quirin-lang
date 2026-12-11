@@ -59,6 +59,15 @@ HAND_COPIED_VECTORS_RE = re.compile(r"\bconst\s+[A-Z0-9_]*_VECTORS\b")
 # and must not reappear in their original `proof/QCore/*.lean` modules.
 RETIRED_LEAN_VECTOR_TABLES: dict[str, tuple[str, ...]] = {
     "proof/QCore/ValueConnectives.lean": ("mergeVectors",),
+    "proof/QCore/CellProtocolCloseActual.lean": ("admissionVectors",),
+}
+
+# Retired hand-copied Rust `const *_VECTORS` items whose enclosing module still
+# stays in `LEGACY_UNMIGRATED_VECTOR_MODULES` because another legacy table remains.
+RETIRED_RUST_VECTOR_CONSTANTS: dict[str, tuple[str, ...]] = {
+    "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs": (
+        "ADMISSION_VECTORS",
+    ),
 }
 
 # Frozen set of 105 tracked Rust modules declaring `const *_VECTORS`
@@ -223,6 +232,28 @@ def check_retired_lean_tables(
                     f"retired hand-written Lean vector table `def {def_name}` reappeared in "
                     f"`{rel_path}`; keep it in `tests/vectors/*.vectors.json` and generated "
                     "`proof/QCore/Vectors/*Vectors.lean`"
+                )
+    return errors
+
+
+def check_retired_rust_constants(
+    rust_texts: dict[str, str],
+    retired: dict[str, tuple[str, ...]] = RETIRED_RUST_VECTOR_CONSTANTS,
+) -> list[str]:
+    """Fail closed if a retired hand-copied Rust `const *_VECTORS` reappears."""
+    errors: list[str] = []
+    for rel_path, const_names in sorted(retired.items()):
+        text = rust_texts.get(rel_path)
+        if text is None:
+            errors.append(
+                f"retired Rust vector guard: expected tracked file `{rel_path}` is missing"
+            )
+            continue
+        for const_name in const_names:
+            if re.search(rf"\bconst\s+{re.escape(const_name)}\b", text):
+                errors.append(
+                    f"retired hand-copied Rust vector constant `const {const_name}` reappeared in "
+                    f"`{rel_path}`; keep it in `tests/vectors/*.vectors.json`"
                 )
     return errors
 
@@ -526,6 +557,40 @@ class DecisionVectorsTests(unittest.TestCase):
         self.assertTrue(
             any("#print axioms QCore.Vectors." in e for e in errors),
             f"expected missing #print axioms error, got: {errors}",
+        )
+
+    def test_retired_rust_constants_stay_gone(self):
+        crate_rel = {p.relative_to(REPO_ROOT).as_posix() for p in self.crate_files}
+        rust_texts: dict[str, str] = {}
+        for rel_path in RETIRED_RUST_VECTOR_CONSTANTS:
+            if rel_path in crate_rel:
+                rust_texts[rel_path] = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        errors = check_retired_rust_constants(rust_texts, RETIRED_RUST_VECTOR_CONSTANTS)
+        self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_self_check_retired_cpca_reappearance_fails_closed(self):
+        fake_lean = (
+            "namespace QCore.CellProtocolCloseActual\n"
+            "def admissionVectors : List (Site × Bool) := []\n"
+            "end QCore.CellProtocolCloseActual\n"
+        )
+        lean_errors = check_retired_lean_tables(
+            {"proof/QCore/CellProtocolCloseActual.lean": fake_lean},
+            {"proof/QCore/CellProtocolCloseActual.lean": ("admissionVectors",)},
+        )
+        self.assertTrue(
+            any("admissionVectors" in e and "CellProtocolCloseActual.lean" in e for e in lean_errors),
+            f"expected retired Lean table error naming admissionVectors, got: {lean_errors}",
+        )
+
+        fake_rust = "pub const ADMISSION_VECTORS: &[(Site, bool)] = &[];\n"
+        rust_errors = check_retired_rust_constants(
+            {"crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs": fake_rust},
+            RETIRED_RUST_VECTOR_CONSTANTS,
+        )
+        self.assertTrue(
+            any("ADMISSION_VECTORS" in e and "close_actual.rs" in e for e in rust_errors),
+            f"expected retired Rust constant error naming ADMISSION_VECTORS, got: {rust_errors}",
         )
 
 

@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.CellProtocolCloseActual
+import QCore.Vectors.CellProtocolCloseActualVectors
 
 /-! Audited companion to CELL-PROTOCOL-CLOSE-ACTUAL (gateway rule 38d; user decision 2026-11-02, "B as recommended", Q3: a close of a declared cell member is that cell's `#stale`): the access gate admits exactly one more actual at `close`'s custody position (rule 38 in force, rule 38c's close statement of a declared record's one-segment cell, a function-map callee, a descriptor-kind release position, the integer member read of the step's own cell) and every other site keeps the refusal; an admitted close feeds rule 38c's `#stale` step (a live single identity released once, its pending names staled, no live name of it left) and is never a silent release (no fact: the gate's refusal; a second close, the dead edge and the join's identity refuse); two admitted closes and the sentinel's dead store restore the protocol; the Rust admission and reading vectors hold. -/
 
@@ -28,5 +29,5 @@ import QCore.CellProtocolCloseActual
 #print axioms QCore.CellProtocolCloseActual.a_close_of_the_same_name_after_its_target_refuses
 #print axioms QCore.CellProtocolCloseActual.a_close_on_the_dead_edge_refuses
 #print axioms QCore.CellProtocolCloseActual.a_close_of_the_joined_identity_refuses
-#print axioms QCore.CellProtocolCloseActual.admission_vectors_hold
+#print axioms QCore.Vectors.CellProtocolCloseActualVectors.admission_vectors_hold
 #print axioms QCore.CellProtocolCloseActual.reading_vectors_hold
