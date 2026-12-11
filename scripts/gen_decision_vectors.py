@@ -61,6 +61,7 @@ FORBIDDEN_LEAN_435_NAMES = frozenset({
 
 ALLOWED_FIELD_KINDS = frozenset({
     "bool",
+    "option_bool",
     "enum",
     "nat",
     "string",
@@ -168,6 +169,14 @@ def format_lean_value(value: Any, kind: str, context: str) -> str:
         if not isinstance(value, bool):
             raise VectorSpecError(f"{context}: expected bool, got {value!r}")
         return "true" if value else "false"
+    if kind == "option_bool":
+        if value is None:
+            return "none"
+        if isinstance(value, bool):
+            return "some true" if value else "some false"
+        raise VectorSpecError(
+            f"{context}: expected bool or null for option_bool, got {value!r}"
+        )
     if kind == "nat":
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise VectorSpecError(f"{context}: expected non-negative int, got {value!r}")
@@ -269,6 +278,7 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
             "lean_output_type",
             "fields",
             "output_kind",
+            "expected_count",
             "vectors",
         }
         extra_table = sorted(set(table.keys()) - allowed_table_keys)
@@ -345,6 +355,22 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
         vectors = table.get("vectors")
         if not isinstance(vectors, list) or not vectors:
             raise VectorSpecError(f"{t_ctx}.vectors: must be a non-empty list")
+
+        expected_count = table.get("expected_count")
+        if expected_count is not None:
+            if (
+                isinstance(expected_count, bool)
+                or not isinstance(expected_count, int)
+                or expected_count <= 0
+            ):
+                raise VectorSpecError(
+                    f"{t_ctx}.expected_count: expected positive int, got {expected_count!r}"
+                )
+            if len(vectors) != expected_count:
+                raise VectorSpecError(
+                    f"{t_ctx}.expected_count: expected {expected_count} vector(s), "
+                    f"found {len(vectors)}"
+                )
 
         seen_vec_ids: set[str] = set()
         expected_field_names = {f["name"] for f in fields}
@@ -457,6 +483,12 @@ def render_lean_module(spec: dict[str, Any], source_rel_posix: str) -> str:
             lines.append(f"theorem {thm_name} :")
             lines.append(f"    {vec_def_name}.all (fun {binder} => {call_expr}) = true := by")
             lines.append("  decide")
+            lines.append("")
+        expected_count = table.get("expected_count")
+        if expected_count is not None:
+            lines.append(
+                f"theorem {t_name}_vectors_count : {vec_def_name}.length = {expected_count} := by decide"
+            )
             lines.append("")
 
     lines.append(f"end {ns}")

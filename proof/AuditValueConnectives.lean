@@ -40,11 +40,11 @@ import QCore.Vectors.ValueConnectivesVectors
 #print axioms QCore.ValueConnectives.branching_forms_elaborated
 #print axioms QCore.ValueConnectives.unlisted_position_refused
 #print axioms QCore.ValueConnectives.sequencing_positions_refused
-#print axioms QCore.ValueConnectives.admission_vectors_hold
+#print axioms QCore.Vectors.ValueConnectivesVectors.admission_vectors_hold
 #print axioms QCore.ValueConnectives.sibling_effect_refused
 #print axioms QCore.ValueConnectives.effectful_decision_needs_inert
 #print axioms QCore.ValueConnectives.omitted_middle_effect_refused
-#print axioms QCore.ValueConnectives.composed_vectors_hold
+#print axioms QCore.Vectors.ValueConnectivesVectors.composed_vectors_hold
 #print axioms QCore.ValueConnectives.composition_extends_admit
 #print axioms QCore.ValueConnectives.uncomposed_is_admit
 #print axioms QCore.ValueConnectives.composition_never_rereads
@@ -60,5 +60,9 @@ import QCore.Vectors.ValueConnectivesVectors
 #print axioms QCore.ValueConnectives.an_uncontracted_sibling_is_refused
 #print axioms QCore.ValueConnectives.a_non_call_sibling_is_refused
 #print axioms QCore.ValueConnectives.compose_admits
-#print axioms QCore.ValueConnectives.footprint_vectors_count
+#print axioms QCore.Vectors.ValueConnectivesVectors.footprintVectors
+#print axioms QCore.Vectors.ValueConnectivesVectors.footprint_vectors_count
 #print axioms QCore.Vectors.ValueConnectivesVectors.mergeVectors
+#print axioms QCore.Vectors.ValueConnectivesVectors.regionVectors
+#print axioms QCore.Vectors.ValueConnectivesVectors.exclusiveVectors
+#print axioms QCore.Vectors.ValueConnectivesVectors.controlVectors

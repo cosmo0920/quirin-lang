@@ -543,17 +543,19 @@ fn cg02_lean_vectors_match_the_rust_tables() {
     assert_eq!(count, 10);
 }
 
-/// Card CG06 (rule 10z): the mechanical binding of
-/// `proof/QCore/ValueConnectives.lean`'s `regionVectors`, `exclusiveVectors`
-/// and `controlVectors` to `elaborate` and `commutes`.
+/// Card CG06 (rule 10z): the single-source `region`, `exclusive` and `control`
+/// tables (`vectors/value_connectives.vectors.json`, generated to
+/// `QCore.Vectors.ValueConnectivesVectors`) checked against `elaborate` and
+/// `commutes`.
 #[test]
 fn cg06_region_vectors_match_the_elaborator() {
-    let lean = include_str!("../../../../proof/QCore/ValueConnectives.lean");
-    let block = |start: &str| {
-        let body = lean.split(start).nth(1).expect(start);
-        body[..body.find("\n]").unwrap()].to_owned()
-    };
-    // controlVectors: Branch and Merge commute with every event kind.
+    use crate::decision_vectors;
+
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/value_connectives.vectors.json"
+    ));
+
+    // control: Branch and Merge commute with every event kind.
     let place = Place::Object {
         decl: "0".into(),
         name: "v0".into(),
@@ -569,92 +571,76 @@ fn cg06_region_vectors_match_the_elaborator() {
         "call" => Event::Call { callee: "f".into() },
         other => panic!("unknown Lean event {other}"),
     };
-    let mut count = 0;
-    for line in block("def controlVectors : List (String × String × Bool) := [").lines() {
-        let fields = line.split('"').collect::<Vec<_>>();
-        if fields.len() < 5 {
-            continue;
-        }
-        let expected = fields[4].contains("true");
-        for (a, b) in [(fields[1], fields[3]), (fields[3], fields[1])] {
-            let decided = commutes(&event(a), &event(b), &|_| true) == Commutation::Commutes;
-            assert_eq!(decided, expected, "{line}");
-        }
-        count += 1;
-    }
-    assert_eq!(count, 4);
+    let control_results = vf.assert_table(
+        "control",
+        |row| {
+            let lhs = row.str("lhs");
+            let rhs = row.str("rhs");
+            let forward = commutes(&event(lhs), &event(rhs), &|_| true) == Commutation::Commutes;
+            let reverse = commutes(&event(rhs), &event(lhs), &|_| true) == Commutation::Commutes;
+            assert_eq!(
+                forward, reverse,
+                "asymmetric control commutation: {lhs} / {rhs}"
+            );
+            forward
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(control_results.len(), 4);
     if !clang_available() {
         return;
     }
-    // regionVectors: the one region's form and its event counts.
-    let mut count = 0;
-    for row in block("def regionVectors : List (String × String × Nat × Nat × Nat) := [")
-        .split("\n  (\"")
-        .skip(1)
-    {
-        let (source, rest) = row.split_once('"').unwrap();
-        let form = rest.split('"').nth(1).unwrap();
-        let numbers = rest
-            .rsplit('"')
-            .next()
-            .unwrap()
-            .split(|c: char| !c.is_ascii_digit())
-            .filter(|n| !n.is_empty())
-            .map(|n| n.parse::<usize>().unwrap())
-            .collect::<Vec<_>>();
-        let elaborated = run(source).unwrap_or_else(|e| panic!("{source}: {e:?}"));
-        let [region] = elaborated.branches.as_slice() else {
-            panic!("{source}: {:?}", elaborated.branches);
-        };
-        assert_eq!(region.form, form, "{source}");
-        assert_eq!(
-            [
-                region.condition.len(),
-                region.arms[0].len(),
-                region.arms[1].len()
-            ],
-            [numbers[0], numbers[1], numbers[2]],
-            "{source}"
-        );
-        // The branch follows the deciding operand, each arm follows the
-        // branch, and the merge follows both arms.
-        let graph = &elaborated.graph;
-        assert!(
-            region
-                .condition
-                .iter()
-                .all(|&e| graph.sequenced(e, region.branch))
-        );
-        for arm in &region.arms {
-            assert!(arm.iter().all(|&e| graph.sequenced(region.branch, e)));
-            assert!(arm.iter().all(|&e| graph.sequenced(e, region.merge)));
-        }
-        for &a in &region.arms[0] {
-            for &b in &region.arms[1] {
-                assert!(graph.excluded(a, b), "{source}");
+
+    // region: the one region's form and its event counts.
+    let region_results = vf.assert_table(
+        "region",
+        |row| {
+            let source = row.str("source");
+            let form = row.str("form");
+            let cond_expected = usize::try_from(row.nat("condition_events")).unwrap();
+            let arm0_expected = usize::try_from(row.nat("true_arm_events")).unwrap();
+            let elaborated = run(source).unwrap_or_else(|e| panic!("{source}: {e:?}"));
+            let [region] = elaborated.branches.as_slice() else {
+                panic!("{source}: {:?}", elaborated.branches);
+            };
+            assert_eq!(region.form, form, "{source}");
+            assert_eq!(
+                [region.condition.len(), region.arms[0].len()],
+                [cond_expected, arm0_expected],
+                "{source}"
+            );
+            // The branch follows the deciding operand, each arm follows the
+            // branch, and the merge follows both arms.
+            let graph = &elaborated.graph;
+            assert!(
+                region
+                    .condition
+                    .iter()
+                    .all(|&e| graph.sequenced(e, region.branch))
+            );
+            for arm in &region.arms {
+                assert!(arm.iter().all(|&e| graph.sequenced(region.branch, e)));
+                assert!(arm.iter().all(|&e| graph.sequenced(e, region.merge)));
             }
-        }
-        assert!(matches!(elaborated.result, Operand::Value { .. }));
-        count += 1;
-    }
-    assert_eq!(count, 5);
-    // exclusiveVectors: the order check's admission.
-    let mut count = 0;
-    for row in block("def exclusiveVectors : List (String × Bool) := [")
-        .split("\n  (\"")
-        .skip(1)
-    {
-        let (source, rest) = row.split_once('"').unwrap();
-        let expected = rest.contains("true");
-        assert_eq!(
-            run(source).is_ok(),
-            expected,
-            "{source}: {:?}",
-            run(source).err()
-        );
-        count += 1;
-    }
-    assert_eq!(count, 4);
+            for &a in &region.arms[0] {
+                for &b in &region.arms[1] {
+                    assert!(graph.excluded(a, b), "{source}");
+                }
+            }
+            assert!(matches!(elaborated.result, Operand::Value { .. }));
+            u64::try_from(region.arms[1].len()).unwrap()
+        },
+        decision_vectors::VectorRow::expected_nat,
+    );
+    assert_eq!(region_results.len(), 5);
+
+    // exclusive: the order check's admission.
+    let exclusive_results = vf.assert_table(
+        "exclusive",
+        |row| run(row.str("source")).is_ok(),
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(exclusive_results.len(), 4);
 }
 
 /// Card CG06 (rule 10z): the GNU omitted middle operand is evaluated once:

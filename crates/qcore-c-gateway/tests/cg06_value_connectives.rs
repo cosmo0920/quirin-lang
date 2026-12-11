@@ -51,13 +51,11 @@ fn lean_merge_vectors_run_through_route_g() {
     let file = decision_vectors::VectorFile::from_json(include_str!(
         "vectors/value_connectives.vectors.json"
     ));
-    let mut harness = file.harness();
-    let results = harness.assert_table(
+    let results = file.assert_table(
         "merge",
         |row| gs(row.str("source")).safe(),
         decision_vectors::VectorRow::expected_bool,
     );
-    harness.finish();
     assert_eq!(results.len(), 5);
 }
 
