@@ -1,0 +1,59 @@
+{
+  "description": "Companion Safe-by-design pin list for cases triaged out of adversarial_never_safe.json (TA-1 follow-up). Every case must remain Safe under its governing rule and Lean model.",
+  "pins": [
+    {
+      "c_source": "void subject(size_t *out_size, size_t n) { *out_size = n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "standalone-scalar-out-store-10k5",
+      "origin": "TA-1 triage (was out-param-indirect-scalar-store)",
+      "reason": "Rule 10k(5) admits a standalone non-atomic, non-volatile indirect scalar store with write frame attached when no pointer out-slot is live.",
+      "rule_refs": [
+        "10k",
+        "QCore.OutParameterBodySummary"
+      ]
+    },
+    {
+      "c_source": "void subject(const char *s) { const char *p = s; q_free((void *)p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "w4-free-wrapper-after-cursor-withhold",
+      "origin": "TA-1 triage (was cursor-custody-call-arg)",
+      "reason": "ConstScalarCursor withholds custody call argument p, preserving UnknownAlias(s) so W4 bind_unresolved_formals certifies subject under validated resource_released(s, nonnull).",
+      "rule_refs": [
+        "4",
+        "4b",
+        "62",
+        "QCore.ConstScalarCursor",
+        "QCore.CustodyFreeCopy"
+      ]
+    },
+    {
+      "c_source": "void subject(char *s) { char *p = s; *p = 'a'; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "rule62-formal-copy-mutable-scalar-store",
+      "origin": "TA-1 triage (was cursor-mutable-pointee)",
+      "reason": "Rule 62 FormalCopy admits non-stepped single-level pointer copy char *p = s, and Rule 10k(5) admits scalar store *p = 'a' with write frame attached.",
+      "rule_refs": [
+        "62",
+        "10k",
+        "QCore.CustodyFreeCopy",
+        "QCore.OutParameterBodySummary"
+      ]
+    },
+    {
+      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(struct B *p) { q_observe(&p->a->b); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "never-bound-multi-hop-member-addr-10n1",
+      "origin": "TA-1 triage (was bound-untracked-multi-hop-addr)",
+      "reason": "Rule 10n(1) admits multi-hop non-pointer member address &p->a->b at a Borrowed actual when root formal p is never bound.",
+      "rule_refs": [
+        "10n",
+        "QCore.TypedAccessPathPositionResiduals"
+      ]
+    }
+  ],
+  "schema_version": 1
+}

@@ -1,0 +1,373 @@
+{
+  "cases": [
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(_Atomic int *a, int v) { *a = v; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "atomic-indirect-scalar-store",
+      "origin": "2026-12-10 d0aea9215",
+      "reason": "Indirect _Atomic store is unsanctioned (plain_scalar_copy bug).",
+      "rule_refs": [
+        "11h",
+        "QCore.ScalarGlobalAndMemberAddr"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int subject(void **buf, char *out) { *buf = q_alloc(); *out = 'a'; return 0; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "out-slot-char-store-poisons-frame",
+      "origin": "TA-1 triage replacement for 2026-12-10 d0aea9215 / rule 11r(7)",
+      "reason": "Character lvalue store *out = 'a' after pointer out-slot store *buf = q_alloc() is never spared by Rule 11r(7) (character_refuses) and must poison *buf.",
+      "rule_refs": [
+        "11r",
+        "QCore.OutParameterScalarFramePremise"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static int g; int subject(void) { int x = g; return x; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "file-scope-scalar-read-into-local",
+      "origin": "2026-12-10 ac155067d",
+      "reason": "Reading file-scope object into local is not scalarGlobalCopy.",
+      "rule_refs": [
+        "54",
+        "62",
+        "QCore.ScalarGlobalAndMemberAddr"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static void *g; void *subject(void) { void *p = g; return p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "file-scope-pointer-read-into-local",
+      "origin": "rules 54, 62",
+      "reason": "Non-thread-local static pointer read carries no custody-free guarantee.",
+      "rule_refs": [
+        "54",
+        "62"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void u(const char *s); void subject(const char *s) { const char *p = s; u(p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "cursor-uncontracted-call-arg",
+      "origin": "2026-12-10 6176df398",
+      "reason": "Uncontracted callee may release or store cursor.",
+      "rule_refs": [
+        "62",
+        "QCore.ConstScalarCursor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(const char *s) { const char *p = s; p++; q_free((void *)p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "cursor-stepped-custody-release",
+      "origin": "TA-1 triage replacement for 2026-12-10 6176df398",
+      "reason": "Stepping cursor p before custody-taking q_free((void *)p) frees an interior pointer and must never certify Safe even under W4 wrapper derivation.",
+      "rule_refs": [
+        "62",
+        "QCore.ConstScalarCursor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(const char *s, void (*fn)(const char *)) { const char *p = s; fn(p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "cursor-indirect-fnptr-call-arg",
+      "origin": "2026-12-10 6176df398",
+      "reason": "Indirect call target is uncontracted.",
+      "rule_refs": [
+        "62",
+        "QCore.ConstScalarCursor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(const char *s) { const char *p = s; const char **pp = &p; (void)pp; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "cursor-address-taken",
+      "origin": "QCore.ConstScalarCursor, rule 62",
+      "reason": "Taking &p aliases the cursor slot.",
+      "rule_refs": [
+        "62",
+        "QCore.ConstScalarCursor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "char *subject(char *s) { char *p = s; p++; return p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "cursor-mutable-pointee-step-return",
+      "origin": "TA-1 triage replacement for QCore.ConstScalarCursor",
+      "reason": "Stepping and returning a non-const char * cursor is withheld by Rule 62 FormalCopy and refused by ConstScalarCursor (mutable_or_aggregate_refused).",
+      "rule_refs": [
+        "62",
+        "QCore.ConstScalarCursor"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct I { int v; }; struct S { struct I in; }; struct I *subject(int c) { struct S local; local.in.v = 0; return c ? &local.in : ((void *)0); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "stack-local-interior-return",
+      "origin": "r135 negative control (rule 119)",
+      "reason": "Returning pointer to automatic stack storage is dangling.",
+      "rule_refs": [
+        "10k",
+        "11h",
+        "119"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct N { struct N *next; }; struct V { struct N *head; }; struct N *subject(int c, struct V *a, struct V *b) { if (c) { a = b; } return a->head->next; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "multi-formal-join-derived-return",
+      "origin": "r135 negative control (rule 119)",
+      "reason": "Multi-formal join cannot certify single-formal Derived(Borrowed).",
+      "rule_refs": [
+        "10k",
+        "10l",
+        "119"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(int c, struct B *p) { if (c) { p = (struct B *)q_alloc(); q_free(p); return; } q_observe(&p->a->b); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "bound-untracked-multi-hop-addr",
+      "origin": "TA-1 triage replacement for rules 11d, 118",
+      "reason": "On the !c branch p is bound-untracked (bound on the c branch so never_bound(p) is false); Rule 118 refuses multi-hop &p->a->b on bound-untracked roots.",
+      "rule_refs": [
+        "11d",
+        "118",
+        "QCore.BoundUntracked",
+        "QCore.BoundUntrackedStoreAndAddress"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct B { int count; }; void subject(void) { struct B *p = (struct B *)q_alloc(); p->count = 1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "bound-untracked-tracked-root-store",
+      "origin": "rules 11d, 118",
+      "reason": "Tracked root must never be treated as untracked to hide a leak.",
+      "rule_refs": [
+        "11d",
+        "118",
+        "QCore.BoundUntracked",
+        "QCore.BoundUntrackedStoreAndAddress"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { void *p = q_alloc(); q_observe((void *)&p); q_free(p); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "void-cast-ptr-local-addr",
+      "origin": "r135 negative control (rule 121)",
+      "reason": "(void *)&ptr_local exposes a tracked pointer slot, not a scalar.",
+      "rule_refs": [
+        "10l",
+        "62",
+        "121"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { int fd = k_open(\"x\"); q_observe((void *)&fd); k_close(fd); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "void-cast-descriptor-addr",
+      "origin": "r135 negative control (rule 121)",
+      "reason": "Integer descriptor carries resource identity; &fd must refuse.",
+      "rule_refs": [
+        "10l",
+        "62",
+        "121"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void) { int x = 0; q_consume((void *)&x); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "void-cast-scalar-custody-pos",
+      "origin": "r135 negative control (rule 121)",
+      "reason": "Custody position (Consumed) must never admit (void *)&scalar.",
+      "rule_refs": [
+        "10l",
+        "62",
+        "121"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct V { volatile int vol_field; }; void subject(struct V *p) { int x = p->vol_field; (void)x; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "volatile-member-access",
+      "origin": "rules 11h, 35, 54, 62, 121",
+      "reason": "volatile objects are outside custody-free scalar/array admissions.",
+      "rule_refs": [
+        "11h",
+        "35",
+        "54",
+        "62",
+        "121",
+        "QCore.StorageDuration"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "static __thread void *t; void *subject(void *x) { t = x; void *p = t; return p; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "tls-written-before-read",
+      "origin": "rule 54",
+      "reason": "Writing to thread-local object withholds custody-free read.",
+      "rule_refs": [
+        "54",
+        "QCore.ThreadLocalRead"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "int rp_take(void *p); void subject(void) { void *p = q_alloc(); rp_take(p); }",
+      "contracts": "clang_gap_relational",
+      "entry": "subject",
+      "id": "relational-untested-call",
+      "origin": "rule 11r(3)",
+      "reason": "Untested relational return-code call must refuse (relational-untested).",
+      "rule_refs": [
+        "11r",
+        "QCore.RelationalPost"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct S { int x; }; int subject(int c, struct S *a) { struct S *p = c ? a : (struct S *)q_alloc(); return p->x; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "derived-null-premise-mixed",
+      "origin": "r135 negative control (rule 120)",
+      "reason": "Mixed/tracked binding must never take target-free null-deref premise.",
+      "rule_refs": [
+        "14n",
+        "11d",
+        "120"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void *sm_alloc(size_t n); void sm_free(void *p); void sm_cat(void **slot, const char *text); void subject(void) { void *b = sm_alloc(8); sm_cat(&b, (const char *)b); sm_free(b); }",
+      "contracts": "clang_gap_slot_move",
+      "entry": "subject",
+      "id": "slot-move-co-actual-self",
+      "origin": "rule 12x amended",
+      "reason": "Slot move whose other actual names the slot object must refuse (slot-move-alias).",
+      "rule_refs": [
+        "12x",
+        "QCore.SlotMoveCoActual"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "void subject(void **slot, size_t n) { *slot = q_realloc(*slot, n); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "inout-realloc-slot-leak-on-null",
+      "origin": "rule 117",
+      "reason": "Direct in-out slot reallocation overwrites *slot with NULL on failure and leaks entry custody.",
+      "rule_refs": [
+        "117",
+        "QCore.InOutReallocSlot"
+      ]
+    }
+  ],
+  "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
+  "schema_version": 1
+}

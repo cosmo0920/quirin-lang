@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "TEST-ARCH-1-ADVERSARIAL-CORPUS",
+  "base": "4cf544a12",
+  "measured_tip": "024a4ba6e",
+  "increment_paragraph": "**`TEST-ARCH-1-ADVERSARIAL-CORPUS` (2026-12-11, base `4cf544a12`).** Shared adversarial \"must-never-be-Safe\" C11/C99 corpus, Safe-by-design pin list, test-only rule entry-point registry, and mechanical enrollment meta-test ([report](../../reports/test-arch-1-adversarial-corpus/README.md)). Adds `crates/qcore-c-gateway/tests/fixtures/adversarial_never_safe.json` (22 LLP64-safe enforced adversarial cases covering the 2026-12-10 `plain_scalar_copy` and `ConstScalarCursor` soundness incidents plus core `docs/agents/rules/*.md` refusal boundaries, including post-baseline r135 rules 118–121; 0 open findings remaining), `crates/qcore-c-gateway/tests/fixtures/safe_by_design_pins.json` (the 4 triaged Safe-by-design cases moved byte-identically with renamed IDs pinning rules 10k(5), 4/4b/62, 62+10k(5), and 10n(1)), `crates/qcore-c-gateway/tests/support/rule_entry_points.rs` (mapping all 25 `crates/gateway-rules/registry.toml` rules plus 15 direct gateway rules including 118–121 and running direct unit-level boundary probes), `crates/qcore-c-gateway/tests/adversarial_never_safe.rs` (default gateway pipeline for both catalogs plus 3 synthetic fail-closed self-checks), and `scripts/tests/test_adversarial_enrollment.py` (keeping the 266 pre-r135 base gateway rules frozen in `LEGACY_BASELINE_GATEWAY_RULES` so rules 118–121 must be enrolled in both the corpus and `rule_entry_points.rs`). Probing all 22 adversarial cases on `4cf544a12` yields 19 `Unknown` and 3 `Unsafe` (0 `Safe`), and all 4 Safe-by-design pins return `Safe`. Scoped card gate (`gate_scope.py --base 4cf544a12`): 9 steps passed (12 Rust test units, 67 passed / 0 failed; 869 Python tests / 0 skipped); native and `x86_64-pc-windows-msvc` Clippy exit 0; LLP64 scan 0 hazards.",
+  "status_edits": [],
+  "ledger": []
+}
