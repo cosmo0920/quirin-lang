@@ -130,6 +130,8 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/out_opentelemetry.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/out_s3.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/processor_content_modifier.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/processor_sampling.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/processor_sql.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugin_ctx_slist_upstream.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugin_instance_throttle.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/teardown_destroy.qv",

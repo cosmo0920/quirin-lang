@@ -392,6 +392,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/processor_content_modifier.qv"),
     ),
     (
+        "fluent_bit/plugins/processor_sampling.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sampling.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sql.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sql.qv"),
+    ),
+    (
         "fluent_bit/plugins/storage_backlog.qv",
         include_str!("../contracts/fluent_bit/plugins/storage_backlog.qv"),
     ),

@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `processor_sampling` plugin external-linkage helpers
+// (`plugins/processor_sampling/{sampling_conf.c,sampling_cond_*.c,
+// sampling_conditions.c}`) — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `sampling_config_destroy` (`plugins/processor_sampling/sampling_conf.c:232-255`):
+//   returns immediately if `!ctx`, otherwise tears down plugin/conditions/
+//   properties/config_map and calls `flb_free(ctx)`. Borrows `config`,
+//   releases nullable `ctx`.
+// - `cond_attr_destroy` (`sampling_cond_attribute.c:142-167`): frees
+//   `sampling_condition->type_context` and its value list without freeing
+//   `sampling_condition` itself; borrows `sampling_condition`.
+// - `cond_attr_check` (`sampling_cond_attribute.c:117-140`),
+//   `cond_latency_check` (`sampling_cond_latency.c:28-48`),
+//   `cond_span_count_check` (`sampling_cond_span_count.c:31-45`),
+//   `cond_status_codes_check` (`sampling_cond_status_codes.c:30-51`),
+//   `cond_trace_state_check` (`sampling_cond_trace_state.c:63-100`),
+//   `sampling_conditions_check` (`sampling_conditions.c:97-143`): read-only
+//   predicates (with `cond_trace_state_check` destroying its local `flb_slist`
+//   on every path); borrow all arguments.
+// - Omitted, fail-closed: `sampling_span_registry_delete_entry`
+//   (`sampling_span_registry.c:76-121`) frees `t_entry` only when
+//   `flb_hash_table_del_ptr` succeeds (`ret == 0`), leaving it intact on `-1`.
+
+extern fn sampling_config_destroy(config: ptr<mut, u8>,
+                                  ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_attr_destroy(sampling_condition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_attr_check(sampling_condition: ptr<mut, u8>,
+                          span: ptr<mut, u8>,
+                          attribute_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(attribute_type);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_latency_check(sampling_condition: ptr<mut, u8>,
+                             span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_span_count_check(sampling_condition: ptr<mut, u8>,
+                                trace_entry: ptr<mut, u8>,
+                                span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(trace_entry);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_status_codes_check(sampling_condition: ptr<mut, u8>,
+                                  span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_trace_state_check(sampling_condition: ptr<mut, u8>,
+                                 span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_conditions_check(ctx: ptr<mut, u8>,
+                                    sampling_conditions: ptr<mut, u8>,
+                                    trace_entry: ptr<mut, u8>,
+                                    span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sampling_conditions);
+    ensures normal resource_borrowed(trace_entry);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};

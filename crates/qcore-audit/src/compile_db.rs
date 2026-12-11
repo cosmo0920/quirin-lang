@@ -652,6 +652,7 @@ fn frontend_flag(word: &str) -> Option<CFrontendFlag> {
         "-Wextra" => CFrontendFlag::ExtraWarnings,
         "-g" => CFrontendFlag::DebugInformation,
         "-fPIC" => CFrontendFlag::PositionIndependentCode,
+        "-fPIE" => CFrontendFlag::PositionIndependentExecutable,
         "-Wa,--noexecstack" => CFrontendFlag::AssemblerNoExecStack,
         "-Wstrict-aliasing" => CFrontendFlag::StrictAliasingWarnings,
         "-Wstrict-prototypes" => CFrontendFlag::StrictPrototypes,

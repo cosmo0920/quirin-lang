@@ -467,6 +467,7 @@ fn wrapper_census_harness() {
                 "ExtraWarnings" => CFrontendFlag::ExtraWarnings,
                 "DebugInformation" => CFrontendFlag::DebugInformation,
                 "PositionIndependentCode" => CFrontendFlag::PositionIndependentCode,
+                "PositionIndependentExecutable" => CFrontendFlag::PositionIndependentExecutable,
                 "AssemblerNoExecStack" => CFrontendFlag::AssemblerNoExecStack,
                 other => panic!("the harness renders no frontend flag {other}"),
             }),

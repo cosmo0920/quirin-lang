@@ -73,3 +73,39 @@ contract {
     quant live #config: flb_tail_config.ignored_file_sizes |-> #released;
     quant live #config: flb_tail_config.aged_out_file_inodes |-> #released;
 };
+
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_tail_mult_flush` (`plugins/in_tail/tail_multiline.c:486-535`): flushes
+//   multiline buffer through `file->ml_log_event_encoder` into `ctx->ins`;
+//   borrows both `file` and `ctx`.
+// - `flb_tail_scan` (`plugins/in_tail/tail_scan.c:104-123`): iterates
+//   `path_list` and scans patterns into `ctx`; borrows both arguments.
+// - `flb_tail_db_file_offset` (`plugins/in_tail/tail_db.c:526-590`): updates
+//   the SQLite offset row for `file` under `tail_db_lock(ctx)`; borrows both.
+
+extern fn flb_tail_mult_flush(file: ptr<mut, u8>,
+                              ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan(path_list: ptr<mut, u8>,
+                        ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path_list);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_db_file_offset(file: ptr<mut, u8>,
+                                  ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

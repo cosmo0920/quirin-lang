@@ -1963,6 +1963,7 @@ pub enum CFrontendFlag {
     UndefPrefix(String),
     DebugInformation,
     PositionIndependentCode,
+    PositionIndependentExecutable,
     AssemblerNoExecStack,
     /// Select one Apple Clang architecture using its two-argument `-arch` form.
     Architecture(String),
@@ -2043,6 +2044,7 @@ impl CFrontendFlag {
             Self::UndefPrefix(prefix) => command.arg(format!("-Wundef-prefix={prefix}")),
             Self::DebugInformation => command.arg("-g"),
             Self::PositionIndependentCode => command.arg("-fPIC"),
+            Self::PositionIndependentExecutable => command.arg("-fPIE"),
             Self::AssemblerNoExecStack => command.arg("-Wa,--noexecstack"),
             Self::Architecture(architecture) => command.args(["-arch", architecture]),
             Self::StrictAliasingWarnings => command.arg("-Wstrict-aliasing"),
