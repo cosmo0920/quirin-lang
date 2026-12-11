@@ -52,6 +52,26 @@
       "rule_citation": null,
       "source_sha256": "b7d914e401d910e89887e45f8a5eaebd0019c1129e9209bc30617a6064d2fabf",
       "verdict": "Unknown"
+    },
+    "scalar_implicit_cast_conv": {
+      "contracts": "scalar_implicit_cast",
+      "contracts_sha256": "9bfd694415cc70267f4b6329efc0be45aada3e9642169668fe35355f8c4aeb58",
+      "diagnostics": [],
+      "entry": "conv",
+      "rule_citation": null,
+      "source_sha256": "2e7c9fb08c608fb3c8590ecc32d3bbd6c7270f5e5492415299a249ebcf9a6b23",
+      "verdict": "Safe"
+    },
+    "scalar_implicit_cast_conv_ptr_to_bool": {
+      "contracts": "scalar_implicit_cast",
+      "contracts_sha256": "9bfd694415cc70267f4b6329efc0be45aada3e9642169668fe35355f8c4aeb58",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "conv_ptr_to_bool",
+      "rule_citation": null,
+      "source_sha256": "2e7c9fb08c608fb3c8590ecc32d3bbd6c7270f5e5492415299a249ebcf9a6b23",
+      "verdict": "Unknown"
     }
   },
   "schema_version": 1,

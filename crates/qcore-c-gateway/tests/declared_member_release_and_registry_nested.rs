@@ -290,6 +290,8 @@ struct mut_val *conv_ptr_to_bool(struct mut_doc *doc, struct my_val *val) {
         AnalysisStatus::Unknown,
         "PointerToBoolean must stay refused fail-closed: {diag}"
     );
+}
+
 fn clang_available() -> bool {
     match qcore_c_gateway::clang_command() {
         Ok(_) => true,
@@ -553,7 +555,110 @@ void pack_num_unregistered(struct packer *pck, const char *p) {
         keys,
     );
 
-    assert_eq!(session.len(), 5);
+    let scalar_cast_contract_src = r#"
+module contract;
+
+extern fn my_mut_obj(doc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn my_mut_strcpy(doc: ptr<mut, u8>, s: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn my_mut_bool(doc: ptr<mut, u8>, b: bool) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn conv(doc: ptr<mut, u8>, val: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_interior(doc, nullable);
+};
+"#;
+    let scalar_cast_sha =
+        verdict_lock::canonical_contracts_sha256(&[("test.qv", scalar_cast_contract_src)]);
+    let scalar_cast_loaded = contracts(scalar_cast_contract_src);
+    let scalar_cast_c_source = r#"
+#define NULL ((void *)0)
+typedef char *sds_t;
+struct mut_doc { int dummy; };
+struct mut_val { int dummy; };
+struct my_val {
+    int type;
+    union {
+        sds_t string;
+        int boolean;
+    } data;
+};
+extern struct mut_val *my_mut_obj(struct mut_doc *doc);
+extern struct mut_val *my_mut_strcpy(struct mut_doc *doc, const char *s);
+extern struct mut_val *my_mut_bool(struct mut_doc *doc, _Bool b);
+
+struct mut_val *conv(struct mut_doc *doc, struct my_val *val) {
+    if (val == NULL) {
+        return NULL;
+    }
+    switch (val->type) {
+    case 1:
+        return my_mut_obj(doc);
+    case 2:
+        return my_mut_strcpy(doc, val->data.string);
+    case 3:
+        return my_mut_bool(doc, val->data.boolean);
+    default:
+        return NULL;
+    }
+}
+
+struct mut_val *conv_ptr_to_bool(struct mut_doc *doc, struct my_val *val) {
+    if (val == NULL) {
+        return NULL;
+    }
+    return my_mut_bool(doc, val->data.string);
+}
+"#;
+
+    let (status, keys) = outcome_for_lock(scalar_cast_c_source, "conv", &scalar_cast_loaded);
+    session.record(
+        "scalar_implicit_cast_conv",
+        "conv",
+        "scalar_implicit_cast",
+        &scalar_cast_sha,
+        scalar_cast_c_source,
+        status,
+        keys,
+    );
+
+    let (status, keys) = outcome_for_lock(
+        scalar_cast_c_source,
+        "conv_ptr_to_bool",
+        &scalar_cast_loaded,
+    );
+    session.record(
+        "scalar_implicit_cast_conv_ptr_to_bool",
+        "conv_ptr_to_bool",
+        "scalar_implicit_cast",
+        &scalar_cast_sha,
+        scalar_cast_c_source,
+        status,
+        keys,
+    );
+
+    assert_eq!(session.len(), 7);
     session.verify_or_emit(include_str!(
         "locks/declared_member_release_and_registry_nested.verdicts.lock"
     ));
