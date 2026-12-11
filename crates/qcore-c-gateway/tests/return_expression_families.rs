@@ -618,5 +618,7 @@ fn verdict_lock_matches() {
     }
 
     assert_eq!(session.len(), 32);
-    session.verify_or_emit(include_str!("locks/return_expression_families.verdicts.lock"));
+    session.verify_or_emit(include_str!(
+        "locks/return_expression_families.verdicts.lock"
+    ));
 }

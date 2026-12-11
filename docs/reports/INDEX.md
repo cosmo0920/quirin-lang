@@ -1737,6 +1737,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |
 
+| [test-arch-2-verdict-locks](test-arch-2-verdict-locks/README.md) | TA-2: Gateway Verdict Locks and Rule-Citation Gate |
+
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
