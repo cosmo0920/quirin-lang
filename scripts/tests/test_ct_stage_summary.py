@@ -252,10 +252,13 @@ class SummaryTest(unittest.TestCase):
         )
         self.assertEqual(merged["CT34"]["supersedes"], self.SUPERSEDING)
         # An unsuperseded record is still read for every case it alone claims.
+        # CT41 was the example until card CTP-4 superseded it; CT24 is claimed
+        # by its own mapping record alone (it is withdrawn, constraint 25).
         self.assertEqual(
-            merged["CT41"]["source"],
-            "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+            merged["CT24"]["source"],
+            "docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json",
         )
+        self.assertNotIn("supersedes", merged["CT24"])
 
     def test_an_undeclared_second_claim_on_a_case_fails_closed(self):
         with MutableRoot() as scratch:

@@ -8342,12 +8342,6 @@ fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
             "case.qr"
         };
         let fixture = format!("include_str!(\"fixtures/ct/{id}/{fixture_name}\")");
-        let case_c = repo_root().join(format!("compiler/tests/fixtures/ct/{id}/case.c"));
-        let fixture = if case_c.exists() {
-            format!("include_str!(\"fixtures/ct/{id}/case.c\")")
-        } else {
-            format!("include_str!(\"fixtures/ct/{id}/case.qr\")")
-        };
         assert!(
             text.contains(&fixture),
             "{id}: `{file}` does not read `{fixture}`, so the test it names is not lowering \
