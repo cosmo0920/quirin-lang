@@ -271,32 +271,7 @@ pub(crate) fn decide(subject: Subject, used: Use) -> Decision {
     }
 }
 
-/// Every `(subject, use, decision)`, spelled as Lean's `decisionVectors`.
-#[cfg(test)]
-pub(crate) const DECISION_VECTORS: &[(&str, &str, &str)] = &[
-    ("formal", "copyToLocal", "admit"),
-    ("formal", "initLocal", "admit"),
-    ("formal", "nullTest", "admit"),
-    ("formal", "dereference", "admit"),
-    ("formal", "callArgument", "admit"),
-    ("formal", "rebind", "withhold"),
-    ("formal", "return", "admit"),
-    ("formal", "write", "withhold"),
-    ("formal", "address", "withhold"),
-    ("formal", "other", "withhold"),
-    ("copy", "copyToLocal", "admit"),
-    ("copy", "initLocal", "admit"),
-    ("copy", "nullTest", "admit"),
-    ("copy", "dereference", "admit"),
-    ("copy", "callArgument", "admit"),
-    ("copy", "rebind", "admit"),
-    ("copy", "return", "withhold"),
-    ("copy", "write", "withhold"),
-    ("copy", "address", "withhold"),
-    ("copy", "other", "withhold"),
-];
-
-/// The spelling of a subject and a use in [`DECISION_VECTORS`].
+/// The spelling of a subject and a use in `tests/vectors/custody_free_copy.vectors.json`.
 #[cfg(test)]
 pub(crate) fn spelled(subject: Subject, used: Use) -> (&'static str, &'static str) {
     let subject = match subject {

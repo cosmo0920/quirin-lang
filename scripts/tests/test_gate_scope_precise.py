@@ -303,6 +303,8 @@ class CardGateBase(unittest.TestCase):
         scope = plan(["docs/guide.md"])
         steps = {s.name: s for s in scope_mod.steps_for(scope, Path("/o"), card_base="abc")}
         self.assertEqual(steps["python"].env, {scope_mod.CARD_GATE_BASE_ENV: "abc"})
+        steps = {s.name: s for s in scope_mod.steps_for(scope, Path("/o"), landing=True)}
+        self.assertEqual(steps["python"].env, {scope_mod.LANDING_GATE_ENV: "1"})
         steps = {s.name: s for s in scope_mod.steps_for(scope, Path("/o"))}
         self.assertIsNone(steps["python"].env)
 
@@ -310,6 +312,7 @@ class CardGateBase(unittest.TestCase):
         text = (Path(__file__).resolve().parent / "test_build_matrix_sections.py").read_text(
             encoding="utf-8")
         self.assertIn(f'CARD_GATE_BASE_ENV = "{scope_mod.CARD_GATE_BASE_ENV}"', text)
+        self.assertIn(f'LANDING_GATE_ENV = "{scope_mod.LANDING_GATE_ENV}"', text)
 
     def test_the_landing_flag_is_offered(self):
         import inspect

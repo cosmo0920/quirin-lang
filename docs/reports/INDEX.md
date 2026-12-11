@@ -1739,6 +1739,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [ta-5-integration](ta-5-integration/README.md) | TA-5-INTEGRATION: integration decisions for test-architecture card 5 |
+
 | [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
 
 | [tail-file-definition-census-incomplete](archive/language-and-tooling/tail-file-definition-census-incomplete/README.md) | TAIL-FILE-DEFINITION-CENSUS-INCOMPLETE |
@@ -1755,7 +1757,11 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
+| [test-arch-5-matrix-lean-and-parity](test-arch-5-matrix-lean-and-parity/README.md) | TA-5: Matrix Lean-Count Relation & Pilot Parity Retirement |
+
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
+
+| [test-arch-pilot-parity](test-arch-pilot-parity/README.md) | TA-2 & TA-3 Pilot Side-by-Side Parity Evidence |
 
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |
 

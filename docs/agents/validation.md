@@ -218,13 +218,21 @@ test keeps building fresh end to end). `gate.json` retains schema
 order.
 
 The acceptance matrix's derived Lean-audit list is the integrator's record,
-regenerated at landing (`CARD-GATE-NEW-AUDIT-MATRIX-COUNT`). A card does not
-regenerate it: on a card gate the Python step gets the card's base in
-`QUIRIN_CARD_GATE_BASE`, and `test_build_matrix_sections.py` then accepts a
-committed list that differs from `proof/Audit*.lean` only by the audits the
-card adds or removes and by the drift its base already had. The standing gate
-and `gate_scope.py --landing` set no base and keep the exact check; a landing
-run through the scoper passes `--landing`.
+regenerated at landing (`CARD-GATE-NEW-AUDIT-MATRIX-COUNT`, updated in card
+`TA-5`, user decision 4 of 2026-12-11). A card does not regenerate it: on a
+card gate the Python step gets the card's base in `QUIRIN_CARD_GATE_BASE`, and
+`test_build_matrix_sections.py` then accepts a committed list that differs from
+`proof/Audit*.lean` only by the audits the card adds or removes and by the
+drift its base already had. On a landing gate, `gate_scope.py --landing`
+exports `QUIRIN_LANDING_GATE=1` (and sets no card base), under which
+`test_build_matrix_sections.py` enforces exact equality between the committed
+matrix's Lean-audit list/count and `proof/Audit*.lean`. Without
+`QUIRIN_LANDING_GATE=1` (e.g. an ad-hoc `unittest` run on a branch), the test
+checks the always-true relations (produced count equals files on disk,
+committed count equals its own committed list, fixed-point regeneration, and
+committed list is a subset of disk unless excused by `QUIRIN_CARD_GATE_BASE`).
+A landing run through the scoper passes `--landing`; a manual standing-gate
+landing exports `QUIRIN_LANDING_GATE=1` when running the Python suite.
 
 What the scope does not see, so the landing gate stays the arbiter: a path a
 test computes from data or a filtered walk that started after the read census

@@ -91,26 +91,12 @@ struct Row {
     kinds: Vec<String>,
 }
 
-impl Row {
-    fn safe(&self) -> bool {
-        self.status == AnalysisStatus::Safe
-    }
-    fn mentions(&self, key: &str) -> bool {
-        self.kinds.iter().any(|kind| kind.contains(key))
-    }
-}
-
 fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummary> {
     match outcome {
         UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
         UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
         UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
     }
-}
-
-/// The row of `caller` in the unit `PRELUDE + source`.
-fn caller(source: &str, with_card: bool) -> Row {
-    row(source, "caller", with_card)
 }
 
 /// The row of `name` in the unit `PRELUDE + source`, analysed from `name`.
@@ -148,8 +134,6 @@ fn row(source: &str, name: &str, with_card: bool) -> Row {
 const READ: &str = "size_t caller(struct flb_input_instance *ins) { const char *n = flb_input_name(ins); \
      return n ? strlen(n) : 0; }";
 
-const UNCONTRACTED: &str = "call to uncontracted function `flb_input_name`";
-
 #[test]
 fn the_declaration_is_a_borrowed_instance_and_a_parent_borrowed_result() {
     let loaded = contracts(true);
@@ -169,83 +153,6 @@ fn the_declaration_is_a_borrowed_instance_and_a_parent_borrowed_result() {
         contract.result
     );
     assert!(contracts(false).contract("flb_input_name").is_none());
-}
-
-#[test]
-fn a_caller_unit_reads_the_name_under_the_declaration() {
-    if !clang_available() {
-        return;
-    }
-    // Base (no declaration): the call is uncontracted.
-    let base = caller(READ, false);
-    assert!(!base.safe() && base.mentions(UNCONTRACTED), "{base:?}");
-    // Tip: the borrowed read is decided.
-    let tip = caller(READ, true);
-    assert!(tip.safe(), "{tip:?}");
-}
-
-#[test]
-fn the_name_owns_nothing_and_ends_with_its_instance() {
-    if !clang_available() {
-        return;
-    }
-    // Releasing the borrowed name is refused, never accused.
-    let released = caller(
-        "void caller(struct flb_input_instance *ins) { char *n = (char *) flb_input_name(ins); \
-         free(n); }",
-        true,
-    );
-    assert!(
-        released.status == AnalysisStatus::Unknown && !released.mentions("InvalidRelease"),
-        "{released:?}"
-    );
-    // A use after the instance's release is refused.
-    let ended = caller(
-        "size_t caller(void) { struct flb_input_instance *ins = calloc(1, sizeof *ins); \
-         const char *n; size_t len; if (!ins) { return 0; } n = flb_input_name(ins); \
-         free(ins); len = n ? strlen(n) : 0; return len; }",
-        true,
-    );
-    assert!(!ended.safe(), "{ended:?}");
-}
-
-#[test]
-fn the_pinned_body_keeps_the_declaration_in_its_defining_unit() {
-    if !clang_available() {
-        return;
-    }
-    let tip = caller(&format!("{BODY}\n{READ}"), true);
-    assert!(tip.safe() && !tip.mentions(UNCONTRACTED), "{tip:?}");
-}
-
-#[test]
-fn a_body_handing_back_anything_else_has_the_declaration_withdrawn() {
-    if !clang_available() {
-        return;
-    }
-    // A fresh copy is not a member read of `ins` (rule 13a): the declaration
-    // is withdrawn in this unit and the body's own summary governs, so the
-    // caller that drops the result is not Safe.
-    let copy = caller(
-        &format!(
-            "const char *flb_input_name(struct flb_input_instance *ins)\n\
-             {{ char *copy = malloc(8); (void) ins; return copy; }}\n{READ}"
-        ),
-        true,
-    );
-    assert!(!copy.safe(), "{copy:?}");
-    // A body that releases the instance contradicts `resource_borrowed(ins)`
-    // (constraint 8's mode gate): the declaration is withdrawn in this unit,
-    // the body's own summary governs, and the caller's release of the same
-    // instance is no longer Safe.
-    let released = caller(
-        "const char *flb_input_name(struct flb_input_instance *ins)\n\
-         { free(ins); return 0; }\n\
-         void caller(void) { struct flb_input_instance *ins = calloc(1, sizeof *ins); \
-         if (!ins) { return; } (void) flb_input_name(ins); free(ins); }",
-        true,
-    );
-    assert!(!released.safe(), "{released:?}");
 }
 
 /// `get_input_chunk_source_name` (`src/flb_input_chunk.c:525-538` at
@@ -271,19 +178,11 @@ const char *get_input_chunk_source_name(struct flb_input_chunk *input_chunk)
 }
 ";
 
-#[test]
-fn the_source_name_shape_trades_its_uncontracted_call() {
-    if !clang_available() {
-        return;
-    }
-    let base = row(SOURCE_NAME, "get_input_chunk_source_name", false);
-    assert!(base.mentions(UNCONTRACTED), "{base:?}");
-    let tip = row(SOURCE_NAME, "get_input_chunk_source_name", true);
-    // Card R135-3 (rule 119): with `flb_input_name`'s contract in force, both
-    // `return chunk->st->name;` and `return flb_input_name(input_chunk->in);`
-    // now trace to `input_chunk` on the derived-return CFG and certify `Safe`.
-    assert!(tip.safe() && tip.kinds.is_empty(), "{tip:?}");
-}
+// Inline gateway verdict assertions retired after side-by-side parity (card
+// TA-5; docs/reports/test-arch-pilot-parity/README.md). The 9 gateway cases
+// are pinned exclusively by `locks/slot_move_interior_borrow.verdicts.lock`;
+// `the_declaration_is_a_borrowed_instance_and_a_parent_borrowed_result` is
+// retained because it asserts contract-loader structure, not a gateway verdict.
 
 #[test]
 fn verdict_lock_matches() {

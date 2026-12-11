@@ -17,7 +17,6 @@ import QCore.Vectors.CustodyFreeCopyVectors
 
 /-! Audited companion to AG2-UNRESOLVED-ALIAS (gateway rule 62). -/
 
-#print axioms QCore.CustodyFreeCopy.decision_vectors_hold
 #print axioms QCore.CustodyFreeCopy.a_copy_is_admitted_exactly_on_a_read
 #print axioms QCore.CustodyFreeCopy.a_custody_use_of_a_copy_withholds
 #print axioms QCore.CustodyFreeCopy.a_write_to_the_formal_withholds

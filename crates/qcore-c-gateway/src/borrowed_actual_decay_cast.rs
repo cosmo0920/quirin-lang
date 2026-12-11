@@ -106,80 +106,6 @@ pub const fn admit_deferred_root(input: DeferredRootInput) -> bool {
     }
 }
 
-/// Shared decision table for [`admit_deferred_root`], mirrored in
-/// `QCore.BorrowedActualArrayDecayAndScalarCast.deferredRootVectors`.
-pub const DEFERRED_ROOT_VECTORS: &[(DeferredRootInput, bool)] = &[
-    // Decayed scalar array member on a bound-untracked root at Borrowed / Tail.
-    (
-        DeferredRootInput {
-            position: ActualPosition::Borrowed,
-            kind: PointerActualKind::DecayedScalarArray,
-            roots_deferred: true,
-        },
-        true,
-    ),
-    (
-        DeferredRootInput {
-            position: ActualPosition::VariadicDataTail,
-            kind: PointerActualKind::DecayedScalarArray,
-            roots_deferred: true,
-        },
-        true,
-    ),
-    // Ineligible root stays refused.
-    (
-        DeferredRootInput {
-            position: ActualPosition::Borrowed,
-            kind: PointerActualKind::DecayedScalarArray,
-            roots_deferred: false,
-        },
-        false,
-    ),
-    // Custody position is never admitted.
-    (
-        DeferredRootInput {
-            position: ActualPosition::Custody,
-            kind: PointerActualKind::DecayedScalarArray,
-            roots_deferred: true,
-        },
-        false,
-    ),
-    // Other address forms (&p->f, p + n) are not changed by rule 121.
-    (
-        DeferredRootInput {
-            position: ActualPosition::Borrowed,
-            kind: PointerActualKind::OtherAddress,
-            roots_deferred: true,
-        },
-        false,
-    ),
-    (
-        DeferredRootInput {
-            position: ActualPosition::VariadicDataTail,
-            kind: PointerActualKind::OtherAddress,
-            roots_deferred: true,
-        },
-        false,
-    ),
-    // Existing rule 11d member-read deferral preserved.
-    (
-        DeferredRootInput {
-            position: ActualPosition::Borrowed,
-            kind: PointerActualKind::MemberRead,
-            roots_deferred: true,
-        },
-        true,
-    ),
-    (
-        DeferredRootInput {
-            position: ActualPosition::Custody,
-            kind: PointerActualKind::MemberRead,
-            roots_deferred: true,
-        },
-        false,
-    ),
-];
-
 /// Declared object kind of the operand `x` in `(void *)&x` / `(const void *)&x`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalObjectKind {
@@ -237,116 +163,6 @@ pub const fn admit_void_cast_scalar_address(
     }
 }
 
-/// Shared decision table for [`admit_void_cast_scalar_address`], mirrored in
-/// `QCore.BorrowedActualArrayDecayAndScalarCast.voidCastVectors`.
-pub const VOID_CAST_VECTORS: &[(VoidCastScalarAddressInput, VoidCastScalarAddressOutcome)] = &[
-    // Positive: scalar local at Borrowed and VariadicDataTail.
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::Borrowed,
-            types_readable: true,
-            object_kind: LocalObjectKind::Scalar,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::AdmitAndForgetScalar,
-    ),
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::VariadicDataTail,
-            types_readable: true,
-            object_kind: LocalObjectKind::Scalar,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::AdmitAndForgetScalar,
-    ),
-    // Negative: pointer local (&tracked_ptr).
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::Borrowed,
-            types_readable: true,
-            object_kind: LocalObjectKind::Pointer,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    // Negative: struct/record local (&struct_with_ptr).
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::Borrowed,
-            types_readable: true,
-            object_kind: LocalObjectKind::Record,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    // Negative: union, array, unreadable.
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::VariadicDataTail,
-            types_readable: true,
-            object_kind: LocalObjectKind::Union,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::VariadicDataTail,
-            types_readable: true,
-            object_kind: LocalObjectKind::Array,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::Borrowed,
-            types_readable: false,
-            object_kind: LocalObjectKind::Scalar,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    // Negative: descriptor identity, protected formal, custody position.
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::Borrowed,
-            types_readable: true,
-            object_kind: LocalObjectKind::Scalar,
-            holds_identity: true,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::VariadicDataTail,
-            types_readable: true,
-            object_kind: LocalObjectKind::Scalar,
-            holds_identity: false,
-            protected: true,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-    (
-        VoidCastScalarAddressInput {
-            position: ActualPosition::Custody,
-            types_readable: true,
-            object_kind: LocalObjectKind::Scalar,
-            holds_identity: false,
-            protected: false,
-        },
-        VoidCastScalarAddressOutcome::Refuse,
-    ),
-];
-
 /// Element type class for scalar member casts and constant-index scalar array elements.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ElementKind {
@@ -395,88 +211,6 @@ pub const fn admit_scalar_cast_or_element(input: ScalarCastOrElementInput) -> bo
         && !matches!(input.cast_kind, CastKind::PointerOrOther)
         && input.root_valid
 }
-
-/// Shared decision table for [`admit_scalar_cast_or_element`], mirrored in
-/// `QCore.BorrowedActualArrayDecayAndScalarCast.scalarCastElementVectors`.
-pub const SCALAR_CAST_ELEMENT_VECTORS: &[(ScalarCastOrElementInput, bool)] = &[
-    // (uint64_t) tm.tm.tv_sec at variadic tail.
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::VariadicDataTail,
-            element_kind: ElementKind::Scalar,
-            index_kind: IndexKind::None,
-            cast_kind: CastKind::ScalarToScalar,
-            root_valid: true,
-        },
-        true,
-    ),
-    // p->ch_notif[1] at Borrowed position.
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::Borrowed,
-            element_kind: ElementKind::Scalar,
-            index_kind: IndexKind::ConstantScalar,
-            cast_kind: CastKind::None,
-            root_valid: true,
-        },
-        true,
-    ),
-    // Negative: array of pointers.
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::Borrowed,
-            element_kind: ElementKind::Pointer,
-            index_kind: IndexKind::ConstantScalar,
-            cast_kind: CastKind::None,
-            root_valid: true,
-        },
-        false,
-    ),
-    // Negative: non-constant unmodeled index.
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::Borrowed,
-            element_kind: ElementKind::Scalar,
-            index_kind: IndexKind::Unmodeled,
-            cast_kind: CastKind::None,
-            root_valid: true,
-        },
-        false,
-    ),
-    // Negative: pointer cast.
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::VariadicDataTail,
-            element_kind: ElementKind::Scalar,
-            index_kind: IndexKind::None,
-            cast_kind: CastKind::PointerOrOther,
-            root_valid: true,
-        },
-        false,
-    ),
-    // Negative: custody position (e.g. close(config->ch_notif[1])).
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::Custody,
-            element_kind: ElementKind::Scalar,
-            index_kind: IndexKind::ConstantScalar,
-            cast_kind: CastKind::None,
-            root_valid: true,
-        },
-        false,
-    ),
-    // Negative: invalid root.
-    (
-        ScalarCastOrElementInput {
-            position: ActualPosition::Borrowed,
-            element_kind: ElementKind::Scalar,
-            index_kind: IndexKind::ConstantScalar,
-            cast_kind: CastKind::None,
-            root_valid: false,
-        },
-        false,
-    ),
-];
 
 /// Strip balanced outer parentheses from a token slice.
 fn strip_parens<'a, 't>(mut tokens: &'a [&'t str]) -> &'a [&'t str] {
@@ -625,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn decision_vectors_match_legacy_tables() {
+    fn decision_vectors_hold() {
         let vf = decision_vectors::VectorFile::from_json(include_str!(
             "../tests/vectors/borrowed_actual_decay_cast.vectors.json"
         ));
@@ -639,18 +373,11 @@ mod tests {
                     kind: parse_pointer_actual_kind(row.str("kind")),
                     roots_deferred: row.bool("roots_deferred"),
                 };
-                (input, admit_deferred_root(input))
+                admit_deferred_root(input)
             },
-            |row| {
-                let input = DeferredRootInput {
-                    position: parse_actual_position(row.str("position")),
-                    kind: parse_pointer_actual_kind(row.str("kind")),
-                    roots_deferred: row.bool("roots_deferred"),
-                };
-                (input, row.expected_bool())
-            },
+            decision_vectors::VectorRow::expected_bool,
         );
-        assert_eq!(deferred_actuals.as_slice(), DEFERRED_ROOT_VECTORS);
+        assert_eq!(deferred_actuals.len(), 8);
 
         let void_cast_actuals = harness.assert_table(
             "void_cast",
@@ -662,20 +389,11 @@ mod tests {
                     holds_identity: row.bool("holds_identity"),
                     protected: row.bool("protected"),
                 };
-                (input, admit_void_cast_scalar_address(input))
+                admit_void_cast_scalar_address(input)
             },
-            |row| {
-                let input = VoidCastScalarAddressInput {
-                    position: parse_actual_position(row.str("position")),
-                    types_readable: row.bool("types_readable"),
-                    object_kind: parse_local_object_kind(row.str("object_kind")),
-                    holds_identity: row.bool("holds_identity"),
-                    protected: row.bool("protected"),
-                };
-                (input, parse_void_cast_outcome(row.expected_str()))
-            },
+            |row| parse_void_cast_outcome(row.expected_str()),
         );
-        assert_eq!(void_cast_actuals.as_slice(), VOID_CAST_VECTORS);
+        assert_eq!(void_cast_actuals.len(), 10);
 
         let scalar_cast_actuals = harness.assert_table(
             "scalar_cast_element",
@@ -687,43 +405,13 @@ mod tests {
                     cast_kind: parse_cast_kind(row.str("cast_kind")),
                     root_valid: row.bool("root_valid"),
                 };
-                (input, admit_scalar_cast_or_element(input))
+                admit_scalar_cast_or_element(input)
             },
-            |row| {
-                let input = ScalarCastOrElementInput {
-                    position: parse_actual_position(row.str("position")),
-                    element_kind: parse_element_kind(row.str("element_kind")),
-                    index_kind: parse_index_kind(row.str("index_kind")),
-                    cast_kind: parse_cast_kind(row.str("cast_kind")),
-                    root_valid: row.bool("root_valid"),
-                };
-                (input, row.expected_bool())
-            },
+            decision_vectors::VectorRow::expected_bool,
         );
-        assert_eq!(scalar_cast_actuals.as_slice(), SCALAR_CAST_ELEMENT_VECTORS);
+        assert_eq!(scalar_cast_actuals.len(), 7);
 
         harness.finish();
-    }
-
-    #[test]
-    fn deferred_root_vectors_hold() {
-        for &(input, expected) in DEFERRED_ROOT_VECTORS {
-            assert_eq!(admit_deferred_root(input), expected, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn void_cast_vectors_hold() {
-        for &(input, expected) in VOID_CAST_VECTORS {
-            assert_eq!(admit_void_cast_scalar_address(input), expected, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn scalar_cast_element_vectors_hold() {
-        for &(input, expected) in SCALAR_CAST_ELEMENT_VECTORS {
-            assert_eq!(admit_scalar_cast_or_element(input), expected, "{input:?}");
-        }
     }
 
     #[test]

@@ -29,7 +29,8 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
-const LEAN: &str = include_str!("../../../proof/QCore/CustodyFreeCopy.lean");
+const LEAN_VECTORS: &str = include_str!("../../../proof/QCore/Vectors/CustodyFreeCopyVectors.lean");
+const VECTORS_JSON: &str = include_str!("vectors/custody_free_copy.vectors.json");
 
 const CONTRACTS: &str = "\
 module contract;\n\
@@ -467,13 +468,24 @@ fn a_rebound_formal_and_a_loop_cursor_keep_their_answers() {
 
 #[test]
 fn the_lean_decision_vectors_match_the_shared_table() {
-    let lean = LEAN.replace("\r\n", "\n");
+    // Card TA-5: hand-copied `DECISION_VECTORS` and inline Lean `decisionVectors`
+    // were retired in favor of `tests/vectors/custody_free_copy.vectors.json`
+    // and generated `proof/QCore/Vectors/CustodyFreeCopyVectors.lean`.
+    assert!(
+        !include_str!("../src/custody_free_copy.rs").contains("const DECISION_VECTORS"),
+        "retired hand-copied DECISION_VECTORS must stay gone"
+    );
+    assert!(
+        !include_str!("../../../proof/QCore/CustodyFreeCopy.lean").contains("def decisionVectors"),
+        "retired hand-copied Lean decisionVectors must stay gone"
+    );
+    let lean = LEAN_VECTORS.replace("\r\n", "\n");
     let block = lean
         .split("def decisionVectors ")
         .nth(1)
-        .expect("decisionVectors in the Lean model");
+        .expect("decisionVectors in the generated Lean module");
     let block = &block[block.find(":=").expect("definition") + 2..];
-    let block = &block[..block.find(" ]\n").expect("end of list")];
+    let block = &block[..block.find("\n  ]\n").expect("end of list")];
     let rows = block
         .lines()
         .map(|line| line.trim().trim_start_matches(['[', ',']).trim().to_owned())
@@ -486,22 +498,17 @@ fn the_lean_decision_vectors_match_the_shared_table() {
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
-    let expected: Vec<Vec<String>> = include_str!("../src/custody_free_copy.rs")
-        .split("pub(crate) const DECISION_VECTORS: &[(&str, &str, &str)] = &[")
-        .nth(1)
-        .expect("the Rust table")
-        .split("];")
-        .next()
-        .expect("end of the Rust table")
-        .lines()
-        .map(str::trim)
-        .filter(|line| line.starts_with('('))
-        .map(|line| {
-            line.trim_start_matches('(')
-                .trim_end_matches("),")
-                .split(',')
-                .map(|field| field.trim().trim_matches('"').to_owned())
-                .collect()
+    let spec: serde_json::Value = serde_json::from_str(VECTORS_JSON).expect("valid vectors JSON");
+    let expected: Vec<Vec<String>> = spec["tables"][0]["vectors"]
+        .as_array()
+        .expect("vectors array")
+        .iter()
+        .map(|v| {
+            vec![
+                v["input"]["subject"].as_str().unwrap().to_owned(),
+                v["input"]["used"].as_str().unwrap().to_owned(),
+                v["expected"].as_str().unwrap().to_owned(),
+            ]
         })
         .collect();
     assert_eq!(rows.len(), 20);
