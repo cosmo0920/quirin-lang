@@ -252,4 +252,31 @@ Inline tests asserted only `assert_eq!(st, AnalysisStatus::...)` (no inline diag
 | `scalar_implicit_cast_conv` | `Safe` | `Safe` | *(none)* | 0 |
 | `scalar_implicit_cast_conv_ptr_to_bool` | `Unknown` | `Unknown` | `unsupported:indirect memory access is outside the resource projection` | 0 |
 
+## Part D: TA-CG06MV `mergeVectors` parity (1 table, 5 rows, 0 diffs)
+
+**Base revision:** `b58a27459`  
+**Card:** `TA-CG06MV` (TA-5 follow-up 2; Hard Invariant 3: parity archived before any deletion)
+
+### Baseline verification commands on `b58a27459` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test -p qcore-c-gateway --test cg06_value_connectives` | 0 | 3 passed, 0 failed (`verdict_lock_helper_self_checks`, `lean_merge_vectors_run_through_route_g`, `verdict_lock_matches`) | `private/gate-slot/20261211T132649Z-1477727-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 627 Lean audits passed | `private/gate-slot/20261211T132739Z-1480434-lean.json` |
+| `python3 scripts/gateway_verdicts.py check --base b58a27459` | 0 | `OK (6 lock(s), 309 top-level gateway test(s), base=b58a27459)` | stdout |
+| `python3 scripts/gen_decision_vectors.py --check` | 0 | `5 vector file(s), 5 generated Lean module(s)` | stdout |
+
+### Side-by-side `mergeVectors` inventory (5 rows, 0 diffs)
+
+Migrates `QCore.ValueConnectives.mergeVectors` (`proof/QCore/ValueConnectives.lean`) to `crates/qcore-c-gateway/tests/vectors/value_connectives.vectors.json` (`call_style: "data"`) and generated `proof/QCore/Vectors/ValueConnectivesVectors.lean`. Lock file `crates/qcore-c-gateway/tests/locks/cg06_value_connectives.verdicts.lock` (54 cases, including `lean_merge_vector_1..5`) remains byte-identical.
+
+| Row | C source | Expected `Safe` | Route-G result | Lock case ID / verdict | Diagnostics (lock) | Diffs |
+|---:|---|---:|---|---|---|---:|
+| 1 | `void subject(int c) { void *a = q_alloc(); void *b = q_alloc(); void *r = c ? a : b; q_free(r); }` | `false` | `Unknown` (`safe() == false`) | `lean_merge_vector_1` / `Unknown` | `UnknownAlias { variable: "r" }` | 0 |
+| 2 | `void subject(int c) { void *p = q_alloc(); int x = c && r_release_code(p); }` | `false` | `Unsafe` (`safe() == false`) | `lean_merge_vector_2` / `Unsafe` | `Leak { acquisition_line: 14 }` | 0 |
+| 3 | `void subject(int c) { void *p = q_alloc(); int x = c ? r_release_code(p) : r_consume_code(p); }` | `true` | `Safe` (`safe() == true`) | `lean_merge_vector_3` / `Safe` | *(none)* | 0 |
+| 4 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_release_code(p); q_free(p); }` | `false` | `Unsafe` (`safe() == false`) | `lean_merge_vector_4` / `Unsafe` | `DoubleRelease { acquisition_line: 14 }` | 0 |
+| 5 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }` | `true` | `Safe` (`safe() == true`) | `lean_merge_vector_5` / `Safe` | *(none)* | 0 |
+
+
 
