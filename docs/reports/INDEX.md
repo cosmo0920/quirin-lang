@@ -1739,6 +1739,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
+| [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
+
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |
 
 | [thread-local-custody-free-read](archive/language-and-tooling/thread-local-custody-free-read/README.md) | THREAD-LOCAL-CUSTODY-FREE-READ |
