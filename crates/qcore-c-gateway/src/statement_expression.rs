@@ -129,23 +129,6 @@ pub(crate) fn admit(
     position_ok && hygienic && automatic && (!uses_value || (!address_taken && last_is_value))
 }
 
-/// `ADMISSION_VECTORS` = `QCore.StatementExpressions.admissionVectors`:
-/// `(position_ok, hygienic, automatic, uses_value, address_taken,
-/// last_is_value, admitted)`.
-#[cfg(test)]
-pub(crate) const ADMISSION_VECTORS: [(bool, bool, bool, bool, bool, bool, bool); 10] = [
-    (true, true, true, false, false, false, true),
-    (true, true, true, false, true, false, true),
-    (true, true, true, true, false, true, true),
-    (true, true, true, true, true, true, false),
-    (true, true, true, true, false, false, false),
-    (false, true, true, false, false, true, false),
-    (true, false, true, false, false, true, false),
-    (true, true, false, false, false, true, false),
-    (true, false, true, true, false, true, false),
-    (false, true, true, true, false, true, false),
-];
-
 /// Why a statement expression is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Refusal {

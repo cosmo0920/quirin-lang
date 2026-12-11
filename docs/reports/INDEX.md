@@ -1771,6 +1771,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-pilot-parity](test-arch-pilot-parity/README.md) | TA-2 & TA-3 Pilot Side-by-Side Parity Evidence |
 
+| [test-arch-se-admission-vectors](test-arch-se-admission-vectors/README.md) | TA-SEAV: Migrate `QCore.StatementExpressions.admissionVectors` to `decision-vectors/1` |
+
 | [test-arch-vc-vectors](test-arch-vc-vectors/README.md) | TA-VCV: Migrate the remaining `QCore.ValueConnectives` vector tables to `decision-vectors/1` |
 
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |

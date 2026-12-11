@@ -20,9 +20,11 @@ import QCore.ElaborationCore
 `statement_expression.rs`, the elaborator's statement-expression arm in
 `elaboration.rs`, and the route-G lowering of `legacy_statement_expression.rs`.
 
-Bound mechanically: `statement_expression::tests::cg07_lean_vectors_match`
-reads `admissionVectors` (= `ADMISSION_VECTORS`) and `positionTable`
-(= `POSITIONS`); `elaboration::tests::cg07_lifetime_vectors_match_commutes`
+Bound mechanically: `statement_expression::tests::cg07_admission_table`
+reads `crates/qcore-c-gateway/tests/vectors/statement_expressions.vectors.json`
+(which generates `QCore.Vectors.StatementExpressionsVectors.admissionVectors`
+and `admission_vectors_hold`); `statement_expression::tests::cg07_lean_vectors_match`
+reads `positionTable` (= `POSITIONS`); `elaboration::tests::cg07_lifetime_vectors_match_commutes`
 reads `lifetimeVectors` against `commutes`; `tests/cg07_statement_expressions.rs`
 runs the route-G controls. The Clang-JSON reading and node matching stay a
 review premise (trust boundary 28).
@@ -234,26 +236,6 @@ theorem no_value_refused (p h a : Bool) : admit p h a true false false = false :
 /-- A dropped value needs neither premise of the value. -/
 theorem discarded_needs_no_value (t l : Bool) : admit true true true false t l = true := by
   cases t <;> cases l <;> rfl
-
-/-- `admissionVectors` = `ADMISSION_VECTORS`: `(position_ok, hygienic,
-automatic, uses_value, address_taken, last_is_value, admitted)`. -/
-def admissionVectors : List (Bool × Bool × Bool × Bool × Bool × Bool × Bool) := [
-  (true, true, true, false, false, false, true),
-  (true, true, true, false, true, false, true),
-  (true, true, true, true, false, true, true),
-  (true, true, true, true, true, true, false),
-  (true, true, true, true, false, false, false),
-  (false, true, true, false, false, true, false),
-  (true, false, true, false, false, true, false),
-  (true, true, false, false, false, true, false),
-  (true, false, true, true, false, true, false),
-  (false, true, true, true, false, true, false)
-]
-
-theorem admission_vectors_hold :
-    admissionVectors.all (fun v =>
-      admit v.1 v.2.1 v.2.2.1 v.2.2.2.1 v.2.2.2.2.1 v.2.2.2.2.2.1 == v.2.2.2.2.2.2) = true := by
-  decide
 
 /-! ## Positions -/
 
