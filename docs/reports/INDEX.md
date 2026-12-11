@@ -1741,6 +1741,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ta-5-integration](ta-5-integration/README.md) | TA-5-INTEGRATION: integration decisions for test-architecture card 5 |
 
+| [ta-cg06-integration](ta-cg06-integration/README.md) | TA-CG06-INTEGRATION: integration decisions for the cg06 mergeVectors migration |
+
 | [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
 
 | [ta-dmrrn-integration](ta-dmrrn-integration/README.md) | TA-DMRRN-INTEGRATION: integration decisions for the DMRRN inline-assertion retirement |
@@ -1760,6 +1762,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
 | [test-arch-5-matrix-lean-and-parity](test-arch-5-matrix-lean-and-parity/README.md) | TA-5: Matrix Lean-Count Relation & Pilot Parity Retirement |
+
+| [test-arch-cg06-merge-vectors](test-arch-cg06-merge-vectors/README.md) | TA-CG06MV: Move cg06 `mergeVectors` to `decision-vectors/1` |
 
 | [test-arch-dmrrn-inline-retire](test-arch-dmrrn-inline-retire/README.md) | TA-DMRRN: Retire Inline Verdict Assertions of `declared_member_release_and_registry_nested` |
 

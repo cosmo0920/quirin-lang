@@ -1,0 +1,58 @@
+{
+  "lean_audit": "AuditValueConnectives.lean",
+  "lean_module": "QCore.ValueConnectives",
+  "module": "value_connectives",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "data",
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "source"
+        }
+      ],
+      "lean_output_type": "Bool",
+      "name": "merge",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "lean_merge_vector_1",
+          "input": {
+            "source": "void subject(int c) { void *a = q_alloc(); void *b = q_alloc(); void *r = c ? a : b; q_free(r); }"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lean_merge_vector_2",
+          "input": {
+            "source": "void subject(int c) { void *p = q_alloc(); int x = c && r_release_code(p); }"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lean_merge_vector_3",
+          "input": {
+            "source": "void subject(int c) { void *p = q_alloc(); int x = c ? r_release_code(p) : r_consume_code(p); }"
+          }
+        },
+        {
+          "expected": false,
+          "id": "lean_merge_vector_4",
+          "input": {
+            "source": "void subject(int x) { void *p = q_alloc(); int r = x ?: r_release_code(p); q_free(p); }"
+          }
+        },
+        {
+          "expected": true,
+          "id": "lean_merge_vector_5",
+          "input": {
+            "source": "void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }"
+          }
+        }
+      ]
+    }
+  ]
+}

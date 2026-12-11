@@ -25,7 +25,9 @@ Bound mechanically: the Rust tests `value_connective::tests::cg06_lean_vectors_m
 `elaboration::tests::cg06_region_vectors_match_the_elaborator` (each
 `regionVectors` / `exclusiveVectors` C source through Clang and `elaborate`,
 `controlVectors` against `commutes`) read this file, and
-`tests/cg06_value_connectives.rs` runs each `mergeVectors` source through
+`tests/cg06_value_connectives.rs` runs each `mergeVectors` source (from
+`crates/qcore-c-gateway/tests/vectors/value_connectives.vectors.json`,
+generated to `QCore.Vectors.ValueConnectivesVectors.mergeVectors`) through
 route G. The Clang-JSON reading and node matching stay a review premise
 (trust boundary 28).
 
@@ -271,19 +273,6 @@ theorem release_single (t : Nat) : release [t] = some t := rfl
 theorem release_never_picks (t u : Nat) :
     release (join [t] [u]) ≠ some t ∧ release (join [t] [u]) ≠ some u := by
   simp [release_merged_refuses]
-
-/-- `mergeVectors`: a C source and whether route G publishes it `Safe`
-(`tests/cg06_value_connectives.rs` runs each). The first is the brief's
-`r = c ? a : b; free(r)` over two owned identities. -/
-def mergeVectors : List (String × Bool) := [
-  ("void subject(int c) { void *a = q_alloc(); void *b = q_alloc(); void *r = c ? a : b; q_free(r); }",
-    false),
-  ("void subject(int c) { void *p = q_alloc(); int x = c && r_release_code(p); }", false),
-  ("void subject(int c) { void *p = q_alloc(); int x = c ? r_release_code(p) : r_consume_code(p); }",
-    true),
-  ("void subject(int x) { void *p = q_alloc(); int r = x ?: r_release_code(p); q_free(p); }", false),
-  ("void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }", true)
-]
 
 /-! ## Forms, positions and admission -/
 

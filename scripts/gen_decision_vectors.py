@@ -63,6 +63,7 @@ ALLOWED_FIELD_KINDS = frozenset({
     "bool",
     "enum",
     "nat",
+    "string",
     "list_enum",
     "list_pair_bool_enum",
 })
@@ -76,6 +77,7 @@ ALLOWED_OUTPUT_KINDS = frozenset({
 ALLOWED_CALL_STYLES = frozenset({
     "struct",
     "args",
+    "data",
 })
 
 LEAN_HEADER = (
@@ -170,6 +172,28 @@ def format_lean_value(value: Any, kind: str, context: str) -> str:
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise VectorSpecError(f"{context}: expected non-negative int, got {value!r}")
         return str(value)
+    if kind == "string":
+        if not isinstance(value, str):
+            raise VectorSpecError(f"{context}: expected string, got {value!r}")
+        out: list[str] = []
+        for ch in value:
+            if ch == "\\":
+                out.append("\\\\")
+            elif ch == '"':
+                out.append('\\"')
+            elif ch == "\n":
+                out.append("\\n")
+            elif ch == "\r":
+                out.append("\\r")
+            elif ch == "\t":
+                out.append("\\t")
+            elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+                raise VectorSpecError(
+                    f"{context}: unsupported control character {ch!r} in Lean string literal"
+                )
+            else:
+                out.append(ch)
+        return '"' + "".join(out) + '"'
     if kind == "enum":
         check_lean_identifier(value, context)
         return f".{value}"
@@ -257,8 +281,6 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
             raise VectorSpecError(f"{source_label}: duplicate table name `{t_name}`")
         seen_table_names.add(t_name)
 
-        check_lean_identifier(table.get("lean_fn"), f"{t_ctx}.lean_fn", allow_dotted=True)
-
         call_style = table.get("call_style", "struct")
         if call_style not in ALLOWED_CALL_STYLES:
             raise VectorSpecError(
@@ -266,10 +288,22 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
                 f"(expected one of {sorted(ALLOWED_CALL_STYLES)})"
             )
 
-        if call_style == "struct":
-            check_lean_type_expr(table.get("lean_input_type"), f"{t_ctx}.lean_input_type")
-        elif "lean_input_type" in table and table["lean_input_type"] is not None:
-            check_lean_type_expr(table["lean_input_type"], f"{t_ctx}.lean_input_type")
+        if call_style == "data":
+            if table.get("lean_fn") is not None:
+                raise VectorSpecError(
+                    f"{t_ctx}.lean_fn: data-only table must not specify `lean_fn`"
+                )
+            if table.get("lean_input_type") is not None:
+                raise VectorSpecError(
+                    f"{t_ctx}.lean_input_type: data-only table must not specify `lean_input_type`"
+                )
+        else:
+            check_lean_identifier(table.get("lean_fn"), f"{t_ctx}.lean_fn", allow_dotted=True)
+
+            if call_style == "struct":
+                check_lean_type_expr(table.get("lean_input_type"), f"{t_ctx}.lean_input_type")
+            elif "lean_input_type" in table and table["lean_input_type"] is not None:
+                check_lean_type_expr(table["lean_input_type"], f"{t_ctx}.lean_input_type")
 
         check_lean_type_expr(table.get("lean_output_type"), f"{t_ctx}.lean_output_type")
 
@@ -303,7 +337,7 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
                     f"{f_ctx}.lean_kind: unsupported `{f_kind}` "
                     f"(expected one of {sorted(ALLOWED_FIELD_KINDS)})"
                 )
-            if call_style == "args":
+            if call_style in ("args", "data"):
                 check_lean_type_expr(field.get("lean_type"), f"{f_ctx}.lean_type")
             elif "lean_type" in field and field["lean_type"] is not None:
                 check_lean_type_expr(field["lean_type"], f"{f_ctx}.lean_type")
@@ -378,7 +412,7 @@ def render_lean_module(spec: dict[str, Any], source_rel_posix: str) -> str:
         camel = snake_to_camel(t_name)
         vec_def_name = f"{camel}Vectors"
         thm_name = f"{t_name}_vectors_hold"
-        lean_fn = table["lean_fn"]
+        lean_fn = table.get("lean_fn")
         call_style = table.get("call_style", "struct")
         fields = table["fields"]
         out_type = table["lean_output_type"]
@@ -419,10 +453,11 @@ def render_lean_module(spec: dict[str, Any], source_rel_posix: str) -> str:
             lines.append(f"{prefix}{row}")
         lines.append("  ]")
         lines.append("")
-        lines.append(f"theorem {thm_name} :")
-        lines.append(f"    {vec_def_name}.all (fun {binder} => {call_expr}) = true := by")
-        lines.append("  decide")
-        lines.append("")
+        if call_style != "data":
+            lines.append(f"theorem {thm_name} :")
+            lines.append(f"    {vec_def_name}.all (fun {binder} => {call_expr}) = true := by")
+            lines.append("  decide")
+            lines.append("")
 
     lines.append(f"end {ns}")
     lines.append("")

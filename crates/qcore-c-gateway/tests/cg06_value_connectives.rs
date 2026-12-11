@@ -19,6 +19,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/decision_vectors.rs"]
+mod decision_vectors;
 #[path = "support/verdict_lock.rs"]
 mod verdict_lock;
 
@@ -35,31 +37,28 @@ fn gs(source: &str) -> G {
 // docs/reports/test-arch-pilot-parity/README.md). Every case's verdict,
 // complete diagnostic vector, source digest and contract digest is pinned
 // exclusively by `locks/cg06_value_connectives.verdicts.lock`.
-// `lean_merge_vectors_run_through_route_g` is retained because it checks
-// agreement with `proof/QCore/ValueConnectives.lean`'s `mergeVectors`.
+// `lean_merge_vectors_run_through_route_g` runs the single-source `merge`
+// table from `vectors/value_connectives.vectors.json` (generated to
+// `QCore.Vectors.ValueConnectivesVectors.mergeVectors`, card TA-CG06MV).
 
-/// The mechanical binding of `mergeVectors` in
-/// `proof/QCore/ValueConnectives.lean`.
+/// The single-source `merge` vectors (`vectors/value_connectives.vectors.json`,
+/// generated to `QCore.Vectors.ValueConnectivesVectors.mergeVectors`).
 #[test]
 fn lean_merge_vectors_run_through_route_g() {
     if !clang_available() {
         return;
     }
-    let lean = include_str!("../../../proof/QCore/ValueConnectives.lean");
-    let body = lean
-        .split("def mergeVectors : List (String × Bool) := [")
-        .nth(1)
-        .unwrap();
-    let body = &body[..body.find("\n]").unwrap()];
-    let mut count = 0;
-    for row in body.split("\n  (\"").skip(1) {
-        let (source, rest) = row.split_once('"').unwrap();
-        let expected = rest.contains("true");
-        let run = gs(source);
-        assert_eq!(run.safe(), expected, "{source}: {run:?}");
-        count += 1;
-    }
-    assert_eq!(count, 5);
+    let file = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/value_connectives.vectors.json"
+    ));
+    let mut harness = file.harness();
+    let results = harness.assert_table(
+        "merge",
+        |row| gs(row.str("source")).safe(),
+        decision_vectors::VectorRow::expected_bool,
+    );
+    harness.finish();
+    assert_eq!(results.len(), 5);
 }
 
 #[test]
@@ -299,16 +298,11 @@ fn verdict_lock_matches() {
         record_case(id, source);
     }
 
-    let lean = include_str!("../../../proof/QCore/ValueConnectives.lean");
-    let body = lean
-        .split("def mergeVectors : List (String × Bool) := [")
-        .nth(1)
-        .unwrap();
-    let body = &body[..body.find("\n]").unwrap()];
-    for (idx, row) in body.split("\n  (\"").skip(1).enumerate() {
-        let (source, _) = row.split_once('"').unwrap();
-        let id = format!("lean_merge_vector_{}", idx + 1);
-        record_case(&id, source);
+    let merge_vectors = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/value_connectives.vectors.json"
+    ));
+    for row in &merge_vectors.table("merge").vectors {
+        record_case(&row.id, row.str("source"));
     }
 
     assert_eq!(session.len(), 54);

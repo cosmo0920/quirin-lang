@@ -47,7 +47,8 @@ pub struct VectorFile {
 #[serde(deny_unknown_fields)]
 pub struct VectorTable {
     pub name: String,
-    pub lean_fn: String,
+    #[serde(default)]
+    pub lean_fn: Option<String>,
     #[serde(default = "default_call_style")]
     pub call_style: String,
     #[serde(default)]
@@ -224,18 +225,39 @@ impl VectorFile {
         let mut seen_tables = BTreeSet::new();
         for table in &parsed.tables {
             assert!(
-                !table.lean_fn.is_empty() && !table.lean_output_type.is_empty(),
-                "table `{}` in `{}` must name lean_fn and lean_output_type",
-                table.name,
-                parsed.module
-            );
-            assert!(
-                matches!(table.call_style.as_str(), "struct" | "args"),
+                matches!(table.call_style.as_str(), "struct" | "args" | "data"),
                 "table `{}` in `{}` has unsupported call_style `{}`",
                 table.name,
                 parsed.module,
                 table.call_style
             );
+            assert!(
+                !table.lean_output_type.is_empty(),
+                "table `{}` in `{}` must name lean_output_type",
+                table.name,
+                parsed.module
+            );
+            if table.call_style == "data" {
+                assert!(
+                    table.lean_fn.is_none(),
+                    "data-only table `{}` in `{}` must not specify lean_fn",
+                    table.name,
+                    parsed.module
+                );
+                assert!(
+                    table.lean_input_type.is_none(),
+                    "data-only table `{}` in `{}` must not specify lean_input_type",
+                    table.name,
+                    parsed.module
+                );
+            } else {
+                assert!(
+                    table.lean_fn.as_deref().is_some_and(|s| !s.is_empty()),
+                    "table `{}` in `{}` must name lean_fn",
+                    table.name,
+                    parsed.module
+                );
+            }
             assert!(
                 matches!(table.output_kind.as_str(), "bool" | "enum" | "nat"),
                 "table `{}` in `{}` has unsupported output_kind `{}`",
@@ -247,7 +269,7 @@ impl VectorFile {
                 assert!(
                     matches!(
                         field.lean_kind.as_str(),
-                        "bool" | "enum" | "nat" | "list_enum" | "list_pair_bool_enum"
+                        "bool" | "enum" | "nat" | "string" | "list_enum" | "list_pair_bool_enum"
                     ),
                     "table `{}` field `{}` has unsupported lean_kind `{}`",
                     table.name,
@@ -286,6 +308,20 @@ impl VectorFile {
             }
         }
         parsed
+    }
+
+    /// Look up a table by name, panicking fail-closed if absent.
+    #[allow(dead_code)]
+    pub fn table(&self, table_name: &str) -> &VectorTable {
+        self.tables
+            .iter()
+            .find(|t| t.name == table_name)
+            .unwrap_or_else(|| {
+                panic!(
+                    "table `{table_name}` not found in decision-vectors file `{}`",
+                    self.module
+                )
+            })
     }
 
     /// Create an exhaustive table-checking harness for this vector file.
