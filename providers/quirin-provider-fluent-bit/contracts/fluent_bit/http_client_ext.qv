@@ -116,3 +116,39 @@ contract {
     ensures normal resource_retained_by(cb_ctx, c);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_http_retry_after_parse` (`src/flb_http_retry_after.c:294-363`):
+//   parses a Retry-After header value into `*delay_ms`; pure parser, borrows
+//   all arguments.
+extern fn flb_http_retry_after_parse(value: ptr<const, u8>,
+                                     length: usize,
+                                     received_wall_time_ms: i64,
+                                     delay_ms: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(received_wall_time_ms);
+    ensures normal resource_borrowed(delay_ms);
+    ensures normal resource_return_none();
+};
+
+// - `flb_http_strip_port_from_host` (`src/flb_http_client.c:76-110`): replaces
+//   the `Host` header SDS value in place; borrows `c`.
+// - `flb_search_bulk_retry_destroy` (`src/flb_search_bulk.c:488-499`): returns
+//   immediately when `data == NULL`, otherwise frees `retry->payload` and
+//   `retry`. Releases nullable `data`.
+extern fn flb_http_strip_port_from_host(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_search_bulk_retry_destroy(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_return_none();
+};

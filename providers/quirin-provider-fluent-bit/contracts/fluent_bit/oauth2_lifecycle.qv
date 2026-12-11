@@ -121,3 +121,36 @@ contract {
     ensures normal resource_borrowed(jwt);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_oauth2_invalidate_token` (`src/flb_oauth2.c:1453-1469`): acquires
+//   `ctx->lock`, zeroes `ctx->expires_at`, releases lock; borrows `ctx`.
+// - `flb_oauth2_jwt_context_create` (`src/flb_oauth2_jwt.c:1298-1365`):
+//   allocates a fresh `struct flb_oauth2_jwt_ctx` (freed on every failure path)
+//   or returns `NULL`; borrows `config` and copies `cfg` by value.
+// - `flb_oauth2_jwt_context_destroy` (`src/flb_oauth2_jwt.c:1367-1377`):
+//   returns immediately if `!ctx`, otherwise destroys cache/lock/cfg and calls
+//   `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_oauth2_invalidate_token(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_jwt_context_create(config: ptr<mut, u8>,
+                                        cfg: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_oauth2_jwt_context_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

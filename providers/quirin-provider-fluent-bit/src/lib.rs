@@ -364,12 +364,32 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugin_instance_throttle.qv"),
     ),
     (
+        "fluent_bit/plugins/in_elasticsearch.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_elasticsearch.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_opentelemetry.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_opentelemetry.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_tail.qv",
         include_str!("../contracts/fluent_bit/plugins/in_tail.qv"),
     ),
     (
+        "fluent_bit/plugins/out_es.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_es.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_opentelemetry.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_opentelemetry.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_s3.qv",
         include_str!("../contracts/fluent_bit/plugins/out_s3.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_content_modifier.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier.qv"),
     ),
     (
         "fluent_bit/plugins/storage_backlog.qv",

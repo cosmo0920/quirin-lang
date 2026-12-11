@@ -54,3 +54,14 @@ contract {
     ensures normal resource_released(chunk_cobj, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_mp_chunk_cobj_encode_append` (`src/flb_mp.c:2599-2690`): encodes
+//   records from `chunk_cobj` into `chunk_cobj->log_encoder`, destroying its
+//   local `msgpack_sbuffer` on every path; borrows `chunk_cobj`.
+extern fn flb_mp_chunk_cobj_encode_append(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_none();
+};
