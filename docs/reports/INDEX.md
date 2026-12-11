@@ -1739,6 +1739,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [ta-5-integration](ta-5-integration/README.md) | TA-5-INTEGRATION: integration decisions for test-architecture card 5 |
+
 | [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
 
 | [tail-file-definition-census-incomplete](archive/language-and-tooling/tail-file-definition-census-incomplete/README.md) | TAIL-FILE-DEFINITION-CENSUS-INCOMPLETE |
