@@ -574,6 +574,43 @@ without its `.so` and, by the wrapper's fallback, links it statically.
 
 <!-- generated:rules:end -->
 
+## Gateway verdict locks
+
+User decision 3 of 2026-12-11 (card `TA-2`, plan direction C): gateway
+integration tests under `crates/qcore-c-gateway/tests/` pin expected verdicts,
+diagnostics, contract digests, and C input digests in canonical JSON lock files
+(`crates/qcore-c-gateway/tests/locks/<suite>.verdicts.lock`, read via
+`include_str!` through `crates/qcore-c-gateway/tests/support/verdict_lock.rs`).
+
+- **New gateway integration test files require a lock.** Every tracked
+  top-level `crates/qcore-c-gateway/tests/<suite>.rs` not in the frozen
+  `LEGACY_UNLOCKED_GATEWAY_TESTS` allowlist in `scripts/gateway_verdicts.py`
+  must ship a matching `crates/qcore-c-gateway/tests/locks/<suite>.verdicts.lock`.
+  Never append new suites to `LEGACY_UNLOCKED_GATEWAY_TESTS`.
+- **A flipped allowlisted file must migrate.** Any card that flips a pinned
+  verdict expectation in an existing allowlisted gateway integration test file
+  (or one of its submodules) must migrate that suite to a `.verdicts.lock` and
+  remove it from `LEGACY_UNLOCKED_GATEWAY_TESTS` in the same commit.
+  `python3 scripts/gateway_verdicts.py check --base <rev>` refuses detected
+  verdict-expectation flips in allowlisted suites that have not migrated.
+- **Rule-citation, input-rewrite, and retirement gates.** Against `--base` (or
+  `QUIRIN_CARD_GATE_BASE`), `scripts/gateway_verdicts.py check` refuses:
+  1. any `Unknown -> Safe` or `Pending -> Safe` transition without a new
+     `rule_citation` resolving to a tracked `docs/agents/rules/<id>.md` or
+     tracked `proof/QCore/<Mod>.lean`;
+  2. any `source_sha256` change on a case that remains non-`Safe` without a new
+     `input_rewritten_under` citation resolving to a tracked rule or Lean
+     module;
+  3. any deleted locked case without a non-empty `reason` in `retired_cases`;
+  4. any non-canonical JSON lock file (`sort_keys=True, indent=2`, LF, trailing
+     newline).
+- **Synchronization.** Regenerate a suite's lock from live test execution with
+  `python3 scripts/gateway_verdicts.py sync --suite <suite> [--rule <id>]
+  [--retire-reason <text>]` (fails closed without Clang or on any test failure;
+  the `QCORE_VERDICT_LOCK_EMIT` hook is test-only and never lives under
+  `crates/*/src/`). Verified by `scripts/tests/test_gateway_verdicts.py` in the
+  Python suite.
+
 ## Corpus arbiter and its job count
 
 Every pinned corpus, system or slice figure belongs to one evaluation profile

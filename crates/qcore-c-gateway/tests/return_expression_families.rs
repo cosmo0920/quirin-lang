@@ -35,6 +35,9 @@
 //! `fixtures/contracts/derived_result_generic.qcore`; `Safe` here is `Safe`
 //! over those synthetic trusted test assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -437,4 +440,183 @@ fn a_derived_result_under_a_cast_keeps_the_refusal() {
          d_free(r); d_free(s); }",
     );
     assert_ne!(uncast.0, "Safe", "{uncast:?}");
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        (
+            "descriptor_generic.qcore",
+            include_str!("fixtures/contracts/descriptor_generic.qv"),
+        ),
+        (
+            "derived_result_generic.qcore",
+            include_str!("fixtures/contracts/derived_result_generic.qv"),
+        ),
+    ]);
+    let mut session = verdict_lock::VerdictLockSession::new("return_expression_families");
+
+    let cases: &[(&str, &str)] = &[
+        (
+            "scalar_read_bitmask_cmp",
+            "int w(const j_item * const item) { return (item->type & 0xFF) == (1 << 5); }",
+        ),
+        (
+            "scalar_read_enum_typedef_member",
+            "k_kind_t w(const k_acl_t *acl) { return acl->op; }",
+        ),
+        (
+            "scalar_read_and_ternary",
+            "int w(const k_acl_t *e) { return e && e->fatal ? 1 : 0; }",
+        ),
+        (
+            "scalar_read_null_guard_ternary",
+            "int w(const k_acl_t *e) { return e ? e->code : 0; }",
+        ),
+        (
+            "scalar_read_member_through_cast",
+            "unsigned short w(const void *ptr) { return ((const struct k_u16 *) ptr)->v; }",
+        ),
+        (
+            "scalar_read_sizeof_record",
+            "int w(void) { return (int) sizeof(k_state_t); }",
+        ),
+        (
+            "scalar_read_deep_chain_cmp",
+            "int w(const j_item * const item) { return item->next->next->type > 0; }",
+        ),
+        (
+            "bound_base_live_owned_leaks",
+            "long w(void) { struct k_box *b = k_alloc(1); if (!b) return 0; return b->n + 1; }",
+        ),
+        (
+            "bound_base_released_uar",
+            "long w(void) { struct k_box *b = k_alloc(1); if (!b) return 0; k_free(b); return b->n; }",
+        ),
+        (
+            "skipped_pos_conditional_deref_formal_safe",
+            "int w(const char *str) { return (*str == '+' || *str == '-'); }",
+        ),
+        (
+            "skipped_pos_conditional_bound_base_uar",
+            "long w(int f) { struct k_box *b = k_alloc(1); if (!b) return 0; k_free(b); \
+             return f ? b->n : 0; }",
+        ),
+        (
+            "pointer_result_interior_released_refused",
+            "char *w(void) { struct k_named *n = k_alloc(32); if (!n) return 0; k_free(n); \
+             return n->name; }",
+        ),
+        (
+            "pointer_result_interior_borrowed_safe",
+            "const char *w(const struct k_named * const n) { return n->name; }",
+        ),
+        (
+            "scalar_shape_call_inside_expr_refused",
+            "int w(const j_item * const item) { return z_unknown(item->type) + 1; }",
+        ),
+        (
+            "scalar_shape_address_of_member_refused",
+            "int w(const j_item * const item) { return &item->type != 0; }",
+        ),
+        (
+            "descriptor_control_plain_int_safe",
+            "int w(const struct k_box *b, int fd) { return fd >= 0 ? (int) b->n : 0; }",
+        ),
+        (
+            "descriptor_tracked_read_as_data_refused",
+            "int w(const struct k_box *b, const char *path) { int fd = k_open(path); \
+             return fd >= 0 ? (int) b->n : 0; }",
+        ),
+        (
+            "accessor_read_then_release_safe",
+            "static long acc(const struct k_box * const b) { return b->n > 0; } \
+             long w(void) { struct k_box *b = k_alloc(1); long r; if (!b) return 0; \
+             r = acc(b); k_free(b); return r; }",
+        ),
+        (
+            "accessor_release_then_read_not_safe",
+            "static long acc(const struct k_box * const b) { return b->n > 0; } \
+             long w(void) { struct k_box *b = k_alloc(1); long r; if (!b) return 0; \
+             k_free(b); r = acc(b); return r; }",
+        ),
+        (
+            "cast_owned_call_plain_safe",
+            "void *w(void) { return k_alloc(1); }",
+        ),
+        (
+            "cast_owned_call_char_ptr_safe",
+            "void *w(void) { return (char *) k_alloc(1); }",
+        ),
+        (
+            "cast_owned_call_nested_struct_ptr_safe",
+            "struct k_box *w(void) { return (struct k_box *) (void *) k_alloc(1); }",
+        ),
+        (
+            "cast_owned_call_parenthesised_safe",
+            "void *w(void) { return (k_alloc(1)); }",
+        ),
+        (
+            "cast_owned_call_caller_frees_safe",
+            "static struct k_box *make(void) { return (struct k_box *) k_alloc(1); } \
+             void w(void) { struct k_box *b = make(); k_free(b); }",
+        ),
+        (
+            "cast_owned_call_caller_drops_leaks",
+            "static struct k_box *make(void) { return (struct k_box *) k_alloc(1); } \
+             void w(void) { struct k_box *b = make(); (void) b; }",
+        ),
+        (
+            "cast_owned_call_integer_refused",
+            "long w(void) { return (long) k_alloc(1); }",
+        ),
+        (
+            "cast_scalar_call_integer_safe",
+            "long w(const char *s) { return (long) d_len(s); }",
+        ),
+        (
+            "refused_call_under_cast_blocker",
+            "long w(int n) { return (long) z_unknown(n); }",
+        ),
+        (
+            "refused_call_uncast_blocker",
+            "long w(int n) { return z_unknown(n); }",
+        ),
+        (
+            "derived_under_cast_refused",
+            "char *w(char *s) { return (char *) d_chr(s, 'x'); }",
+        ),
+        (
+            "derived_under_cast_caller_frees_not_safe",
+            "static char *find(char *s) { return (char *) d_chr(s, 'x'); } \
+             void w(void) { char *s = d_alloc(8); char *r; if (!s) return; r = find(s); \
+             d_free(r); d_free(s); }",
+        ),
+        (
+            "derived_uncast_caller_frees_not_safe",
+            "static char *find(char *s) { return d_chr(s, 'x'); } \
+             void w(void) { char *s = d_alloc(8); char *r; if (!s) return; r = find(s); \
+             d_free(r); d_free(s); }",
+        ),
+    ];
+
+    for (id, body) in cases {
+        let full_source = format!("{DECLARATIONS} {body}");
+        let (status, keys) = outcome(body);
+        session.record(
+            *id,
+            "w",
+            "descriptor_generic+derived_result_generic",
+            &contracts_sha,
+            &full_source,
+            status,
+            keys,
+        );
+    }
+
+    assert_eq!(session.len(), 32);
+    session.verify_or_emit(include_str!("locks/return_expression_families.verdicts.lock"));
 }
