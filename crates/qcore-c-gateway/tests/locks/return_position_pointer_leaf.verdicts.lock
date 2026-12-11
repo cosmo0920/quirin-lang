@@ -1,0 +1,258 @@
+{
+  "cases": {
+    "acquired_base_return_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "adb7f64f744e0f28096c24bcef691efb0530af7c91b3e4089b0e72d65e70fea9",
+      "verdict": "Unknown"
+    },
+    "admitted_return_discharged_obligation_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8700f1de08d81afe63c9a9de5de612164499422b3fca20df3e888486a86cfb2d",
+      "verdict": "Safe"
+    },
+    "admitted_return_reports_live_obligation": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c1c8f48f1326f10a79b87f27b9d6ee53c206a17fe079f6b10e279d489362384",
+      "verdict": "Unsafe"
+    },
+    "adversarial_address_of_return_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aabe5c2b061ec2662f066d62bafd8900cf07d2992169c3d964cdab6c33d0319e",
+      "verdict": "Unknown"
+    },
+    "adversarial_explicit_deref_return_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d866bafefc0162d73821c41394a76eab4d02cf2ca3fdb4e3519e822f2976cd6d",
+      "verdict": "Unknown"
+    },
+    "adversarial_past_bound_chain_return_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e6ea0c552e1657ee23e98e80af5e2375c5b2e389a1386b042699dbb6402b8679",
+      "verdict": "Safe"
+    },
+    "adversarial_subscript_return_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c5e9a16c656f8d7c2f29c0e9ece21191f76cf5bfec89d56c2ecd051d96ab2ab8",
+      "verdict": "Safe"
+    },
+    "adversarial_uncontracted_call_return_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "call to uncontracted function `z_unknown`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f9f06451e7d83dbb894ff8c2fd5dae472aec479bf594c01fef7a3eafbc79ade3",
+      "verdict": "Unknown"
+    },
+    "adversarial_void_ptr_member_return_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23f98d9f3aae44f4620100f182c2efd0251074d2945243c592422da3c3630ede",
+      "verdict": "Safe"
+    },
+    "bound_base_3hop_condition_control": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e4cf9202e898543e20aac04e673036af249088e739c8f5ed27786c98a542b9b1",
+      "verdict": "Safe"
+    },
+    "bound_base_addressed_return": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression",
+        "unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dd707d392083a55c2206dec28de25d454fb0c52c3777ad58e51dfa723cd66046",
+      "verdict": "Unknown"
+    },
+    "bound_base_call_arg_return": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c046bfc24de3bd432b0fd92f119c166f621adfe7cdc08c08ef4c09f59d9d434d",
+      "verdict": "Unknown"
+    },
+    "bound_base_condition_control": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "98f5ba7060ddec6f249d036825f85b91732b71d20a630664a312cdf8a59d6a58",
+      "verdict": "Safe"
+    },
+    "bound_base_written_return": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "UnknownAlias { variable: \"other\" }",
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ef0085b03b4b13a4c0643da4d29a703d6cbedf55b16ee1ab79e8aea3608d5792",
+      "verdict": "Unknown"
+    },
+    "bound_opaque_getter_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91ef4befff12af3966ea70d09d220c6b830527c3fcad0e4546d935bd2b9da98d",
+      "verdict": "Unknown"
+    },
+    "conditional_opaque_pointer_result_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "43df4c9a851056a7a15ed23fc972c55edda94acd182b588a25ffaeb02de06044",
+      "verdict": "Safe"
+    },
+    "plain_canonical_place_escapes_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aa4d81c0b4cb0dc4c5ce98a7492cb588c94b11d5d3bc0590fd0789435e9cfe38",
+      "verdict": "Safe"
+    },
+    "plain_canonical_place_not_returned_leaks": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5f8fbbda832bdb7fd2b4563f1b49adf9ffdf96de675d9f0c98d6de6628b62b1b",
+      "verdict": "Unsafe"
+    },
+    "pointer_leaf_depth_1": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "27b8fdb03343f0cc261ea9058c3a57c450d1990236fec8685cbb1f6a60655d1d",
+      "verdict": "Safe"
+    },
+    "pointer_leaf_depth_2": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "801ac9029e6dcba97d3d04e1f7847266ec394d27113ec29a6536c33a61986d0d",
+      "verdict": "Safe"
+    },
+    "pointer_leaf_depth_3": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0b399a0ef75568188b5ce1cbc3810eb4bf5262a6d5539ed44a9f3aa270ce9c35",
+      "verdict": "Safe"
+    },
+    "protected_opaque_getter_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "UnknownAlias { variable: \"getter\" }",
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "380393dab03eb5470ffbd8fe39ca81809da7e1d6d6c28edb8597937c287b0ac8",
+      "verdict": "Unknown"
+    },
+    "released_base_return_refused": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [
+        "unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6386717b90e304d86b401b9f5a82c5d6e85a13b5699d376662ab0980007f4b83",
+      "verdict": "Unknown"
+    },
+    "scalar_leaf_return_unchanged_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5e998eb35148882a1c655f056343dc5772fa2cf520854576452a129bd3e919fd",
+      "verdict": "Safe"
+    },
+    "untracked_opaque_getter_safe": {
+      "contracts": "q_base+z_reach",
+      "contracts_sha256": "afc4c65ca04f0635b4c384cb6f3d76f2279cf1c1950fdbbec17d572e15ba6007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ce129dc44840d94f2d029ca0d4187e48990bee1be8b8166c82fddcc822c2139",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_position_pointer_leaf"
+}
