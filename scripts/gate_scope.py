@@ -80,6 +80,7 @@ The scoped gate is a card's gate.  The full standing gate in
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import dataclasses
 import datetime
 import json
@@ -89,6 +90,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import threading
 import time
 from typing import Iterable, Optional, Sequence
 
@@ -122,6 +124,8 @@ GRANULARITIES = ("directory", "file")
 PROBE_CRATE = "qcore-compiler"
 # The card's base, given to the Python suite on a card gate (not --landing).
 CARD_GATE_BASE_ENV = "QUIRIN_CARD_GATE_BASE"
+# Prebuilt verified provider packages directory passed to provider-test (card GATE-THROUGHPUT).
+PROVIDER_PACKAGES_ENV = "QCORE_PROVIDER_PACKAGES"
 
 # The provider gate: providers/README.md "Build, verify and reproduce", with the
 # package output in this run's own directory (package.py refuses an existing
@@ -1454,7 +1458,9 @@ def steps_for(scope: dict, out: Path, python: str = sys.executable,
             slot = PROVIDER_STEP_SLOTS.get(name)
             steps.append(Step(name, argv, slot=slot,
                               slot_args=("--close-builds",) if name == "provider-test" else (),
-                              counts="libtest" if name == "provider-test" else ""))
+                              counts="libtest" if name == "provider-test" else "",
+                              env={PROVIDER_PACKAGES_ENV: packages_dir}
+                              if name == "provider-test" else None))
             if name == "provider-package-build":
                 # Verify every package the build produced, not only libevent.
                 steps.append(Step("provider-package-verify-all",
@@ -1496,40 +1502,194 @@ def read_counts(step: Step, log: Path, out: Path) -> dict:
     return {}
 
 
-def run_steps(steps: Sequence[Step], out: Path, use_slots: bool, echo=print) -> list[dict]:
-    records = []
-    for step in steps:
-        log = out / f"{step.name}.log"
-        argv = list(step.argv)
-        receipt = None
-        if step.slot and use_slots:
-            receipt = out / "slots" / f"{step.name}.json"
-            argv = [sys.executable, str(SCRIPTS / "gate_slot.py"), step.slot,
-                    *step.slot_args, "--receipt", str(receipt), "--", *argv]
-        echo(f"[{step.name}] $ {' '.join(argv)}")
-        started = time.monotonic()
-        with open(log, "wb") as handle:
-            try:
-                env = {**os.environ, **step.env} if step.env else None
-                code = subprocess.run(argv, cwd=step.cwd or REPO_ROOT, stdin=subprocess.DEVNULL,
-                                      stdout=handle, stderr=subprocess.STDOUT,
-                                      env=env).returncode
-            except OSError as error:
-                handle.write(f"cannot run: {error}\n".encode())
-                code = 127
-        seconds = round(time.monotonic() - started, 1)
-        counts = read_counts(step, log, out)
-        if step.name == "submodules" and counts.get("not_checked_out_or_moved"):
-            code = code or 1  # an uninitialised or moved submodule fails the gate
-        record = {"name": step.name, "argv": argv, "exit": code, "seconds": seconds,
-                  "log": str(log), "counts": counts}
-        if step.env:
-            record["env"] = dict(step.env)
-        if receipt is not None:
-            record["slot_receipt"] = str(receipt)
-        records.append(record)
-        echo(f"[{step.name}] exit {code} in {seconds}s {json.dumps(counts) if counts else ''}")
-    return records
+def _classify_step_lane(step: Step) -> tuple[str, Optional[str]]:
+    """Classify a gate step into `(phase_key, lane_name)` for concurrent scheduling.
+
+    Card GATE-THROUGHPUT: respects `scripts/gate_slot.py` classes and constraint 16:
+    - `rust-suite` and `provider-test` are load-sensitive (`rust-suite` slot;
+      `provider-test` uses `--close-builds`) and each runs alone in its own
+      non-concurrent phase, never overlapping with each other, builds, Lean, or Python.
+    - Independent build/lint/package/Lean/Python steps overlap in `build-and-checks`:
+      * `root-lint` (`fmt`, `clippy*`, slot `build`): root workspace check/fmt.
+      * `provider-build` (`provider-package-build` -> `provider-package-verify-all`
+        -> `provider-package-verify`, slot `build` then None): writes `<out>/provider-packages`
+        and `providers/target/packaging`, verified before `provider-test`.
+      * `provider-lint` (`provider-fmt`, `provider-clippy`, slot `build`): writes `providers/target/`.
+      * `lean` (`lean`, slot `lean`): writes `proof/.lake/`; disjoint from Cargo and `build` locks.
+      * `python` (`python`, slot None): unittest in temp dirs; disjoint from Cargo and all slot locks.
+    - `probe-*` steps run after `rust-suite` so they reuse its `test_config` build units.
+    - Any unrecognised step fails closed into a non-concurrent phase of its own.
+    """
+    name = step.name
+    if name in ("submodules", "provider-lock"):
+        return ("preflight", "preflight")
+    if name == "fmt" or name == "clippy" or name.startswith("clippy-"):
+        return ("build-and-checks", "root-lint")
+    if name in ("provider-package-build", "provider-package-verify-all", "provider-package-verify"):
+        return ("build-and-checks", "provider-build")
+    if name in ("provider-fmt", "provider-clippy"):
+        return ("build-and-checks", "provider-lint")
+    if name == "lean":
+        return ("build-and-checks", "lean")
+    if name == "python":
+        return ("build-and-checks", "python")
+    if name == "rust-suite":
+        return ("rust-suite", None)
+    if name == "provider-test":
+        return ("provider-test", None)
+    if name.startswith("probe-"):
+        return ("post-suite-probes", "probes")
+    return (f"serial:{name}", None)
+
+
+def plan_lanes(steps: Sequence[Step], *, serial: bool = False) -> list[dict]:
+    """Partition `steps` into ordered barrier phases of concurrent lanes.
+
+    Each returned phase has:
+    - `phase`: phase name
+    - `concurrent`: whether distinct lanes in this phase run concurrently
+    - `lanes`: list of `(lane_name, [(step_index, Step), ...])` in deterministic order
+
+    With `serial=True`, all steps run sequentially in one non-concurrent phase.
+    """
+    if serial:
+        if not steps:
+            return []
+        return [{"phase": "serial", "concurrent": False,
+                 "lanes": [("serial", list(enumerate(steps)))]}]
+
+    preflight: list[tuple[int, Step]] = []
+    build_lanes_order = ("root-lint", "provider-build", "provider-lint", "lean", "python")
+    build_lanes: dict[str, list[tuple[int, Step]]] = {lane: [] for lane in build_lanes_order}
+    rust_suite: list[tuple[int, Step]] = []
+    provider_test: list[tuple[int, Step]] = []
+    probes: list[tuple[int, Step]] = []
+    unknown: list[tuple[int, Step]] = []
+
+    for index, step in enumerate(steps):
+        phase_key, lane_name = _classify_step_lane(step)
+        if phase_key == "preflight":
+            preflight.append((index, step))
+        elif phase_key == "build-and-checks" and lane_name is not None:
+            build_lanes[lane_name].append((index, step))
+        elif phase_key == "rust-suite":
+            rust_suite.append((index, step))
+        elif phase_key == "provider-test":
+            provider_test.append((index, step))
+        elif phase_key == "post-suite-probes":
+            probes.append((index, step))
+        else:
+            unknown.append((index, step))
+
+    phases: list[dict] = []
+    if preflight:
+        phases.append({"phase": "preflight", "concurrent": False,
+                       "lanes": [("preflight", preflight)]})
+    active_build = [(lane, build_lanes[lane]) for lane in build_lanes_order if build_lanes[lane]]
+    if active_build:
+        phases.append({"phase": "build-and-checks", "concurrent": len(active_build) > 1,
+                       "lanes": active_build})
+    for idx, step in rust_suite:
+        phases.append({"phase": "rust-suite", "concurrent": False,
+                       "lanes": [("rust-suite", [(idx, step)])]})
+    for idx, step in provider_test:
+        phases.append({"phase": "provider-test", "concurrent": False,
+                       "lanes": [("provider-test", [(idx, step)])]})
+    if probes:
+        phases.append({"phase": "post-suite-probes", "concurrent": False,
+                       "lanes": [("probes", probes)]})
+    for idx, step in unknown:
+        phases.append({"phase": f"serial:{step.name}", "concurrent": False,
+                       "lanes": [(step.name, [(idx, step)])]})
+    return phases
+
+
+def serialize_lanes(phases: Sequence[dict]) -> list[dict]:
+    """JSON-serializable summary of planned phases and lanes."""
+    return [
+        {
+            "phase": phase["phase"],
+            "concurrent": phase["concurrent"],
+            "lanes": {lane: [step.name for _, step in items]
+                      for lane, items in phase["lanes"]},
+        }
+        for phase in phases
+    ]
+
+
+def describe_lanes(phases: Sequence[dict], echo=print) -> None:
+    echo(f"execution phases ({len(phases)}):")
+    for phase in phases:
+        mode = "concurrent" if phase["concurrent"] else "serial"
+        summary = "; ".join(
+            f"{lane}=[{', '.join(step.name for _, step in items)}]"
+            for lane, items in phase["lanes"]
+        )
+        echo(f"  {phase['phase']} ({mode}): {summary}")
+
+
+def _run_one_step(step: Step, out: Path, use_slots: bool, echo_fn) -> dict:
+    log = out / f"{step.name}.log"
+    argv = list(step.argv)
+    receipt = None
+    if step.slot and use_slots:
+        receipt = out / "slots" / f"{step.name}.json"
+        argv = [sys.executable, str(SCRIPTS / "gate_slot.py"), step.slot,
+                *step.slot_args, "--receipt", str(receipt), "--", *argv]
+    echo_fn(f"[{step.name}] $ {' '.join(argv)}")
+    started = time.monotonic()
+    with open(log, "wb") as handle:
+        try:
+            env = {**os.environ, **step.env} if step.env else None
+            code = subprocess.run(argv, cwd=step.cwd or REPO_ROOT, stdin=subprocess.DEVNULL,
+                                  stdout=handle, stderr=subprocess.STDOUT,
+                                  env=env).returncode
+        except OSError as error:
+            handle.write(f"cannot run: {error}\n".encode())
+            code = 127
+    seconds = round(time.monotonic() - started, 1)
+    counts = read_counts(step, log, out)
+    if step.name == "submodules" and counts.get("not_checked_out_or_moved"):
+        code = code or 1  # an uninitialised or moved submodule fails the gate
+    record = {"name": step.name, "argv": argv, "exit": code, "seconds": seconds,
+              "log": str(log), "counts": counts}
+    if step.env:
+        record["env"] = dict(step.env)
+    if receipt is not None:
+        record["slot_receipt"] = str(receipt)
+    echo_fn(f"[{step.name}] exit {code} in {seconds}s {json.dumps(counts) if counts else ''}")
+    return record
+
+
+def run_steps(steps: Sequence[Step], out: Path, use_slots: bool, echo=print,
+              *, serial: bool = False) -> list[dict]:
+    phases = plan_lanes(steps, serial=serial)
+    results_by_index: dict[int, dict] = {}
+    echo_lock = threading.Lock()
+
+    def safe_echo(message: str) -> None:
+        with echo_lock:
+            echo(message)
+
+    def run_lane(items: Sequence[tuple[int, Step]]) -> list[tuple[int, dict]]:
+        lane_results: list[tuple[int, dict]] = []
+        for idx, step in items:
+            lane_results.append((idx, _run_one_step(step, out, use_slots, safe_echo)))
+        return lane_results
+
+    for phase in phases:
+        if not phase["concurrent"] or len(phase["lanes"]) <= 1:
+            for _, items in phase["lanes"]:
+                for idx, record in run_lane(items):
+                    results_by_index[idx] = record
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(phase["lanes"])) as pool:
+                futures = [pool.submit(run_lane, items) for _, items in phase["lanes"]]
+                for future in futures:
+                    for idx, record in future.result():
+                        results_by_index[idx] = record
+
+    return [results_by_index[i] for i in range(len(steps))]
 
 
 def verify_packages(directory: Path) -> int:
@@ -1617,6 +1777,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--full", action="store_true", help="run the whole Rust suite regardless")
     parser.add_argument("--no-slots", action="store_true",
                         help="do not take gate_slot.py slots (the caller holds a lock)")
+    parser.add_argument("--serial", action="store_true",
+                        help="run all steps sequentially instead of overlapping safe lanes")
     parser.add_argument("--out", type=Path, help="log directory "
                         "(default private/gate-scope/<stamp>-<pid>)")
     parser.add_argument("--reader-granularity", choices=GRANULARITIES, default="file",
@@ -1663,9 +1825,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     out.mkdir(parents=True, exist_ok=False)
     describe(scope)
     steps = steps_for(scope, out, card_base=card_base)
+    phases = plan_lanes(steps, serial=args.serial)
+    describe_lanes(phases)
     document = {"schema": "quirin-gate-scope/1", **source, "scope": scope,
                 "planned_steps": [{"name": s.name, "argv": s.argv, "slot": s.slot,
                                    "slot_args": list(s.slot_args)} for s in steps],
+                "execution": "serial" if args.serial else "lanes",
+                "planned_lanes": serialize_lanes(phases),
                 "slots": not args.no_slots, "landing": args.landing,
                 "card_base": card_base, "started": stamp}
     gate_json = out / "gate.json"
@@ -1674,7 +1840,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         gate_json.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
         print(f"plan only; gate.json: {gate_json}")
         return 0
-    records = run_steps(steps, out, use_slots=not args.no_slots)
+    records = run_steps(steps, out, use_slots=not args.no_slots, serial=args.serial)
     document["ran"] = True
     document["steps"] = records
     document["ok"] = all(record["exit"] == 0 for record in records)

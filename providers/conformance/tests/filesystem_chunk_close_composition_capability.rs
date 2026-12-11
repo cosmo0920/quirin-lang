@@ -37,7 +37,6 @@ use qcore_schemas::composition_summary::{
 use qcore_schemas::{PluginId, ProposedVerdict};
 use qcore_verification::composition_source::FilesystemChunkClosePrerequisiteTasks;
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
-use std::process::Command;
 use std::sync::Arc;
 
 const COMMITTED: &str = include_str!(
@@ -49,26 +48,7 @@ fn plugin() -> PluginId {
 }
 
 fn build_packages() -> std::path::PathBuf {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let output =
-        std::env::temp_dir().join(format!("qcore-fs-close-package-{}", std::process::id()));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
-    output
+    qcore_provider_conformance::shared_packages::verified_packages_dir()
 }
 
 /// The projection the provider unit tests read is the one the live gateway
@@ -320,5 +300,4 @@ fn real_package_composes_two_derived_units_without_admitting_false_contracts() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }

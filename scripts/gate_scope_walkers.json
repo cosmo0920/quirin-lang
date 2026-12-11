@@ -895,14 +895,6 @@
    "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
   },
   {
-   "source": "providers/conformance/tests/composed_five_providers.rs",
-   "literal": "providers",
-   "reads": [
-    "providers/**"
-   ],
-   "why": "census: compiled into provider-workspace code, which the root census does not trace: the whole directory"
-  },
-  {
    "source": "providers/conformance/tests/packages.rs",
    "literal": "contract/profiles",
    "reads": [

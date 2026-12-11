@@ -715,6 +715,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [gate-slot-test-flakes](archive/language-and-tooling/gate-slot-test-flakes/README.md) | GATE-SLOT-TEST-FLAKES |
 
+| [gate-throughput](gate-throughput/README.md) | Card GATE-THROUGHPUT: provider-test package reuse and concurrent full-gate lanes |
+
 | [gateway-analysis-path-optimization](gateway-analysis-path-optimization/README.md) | GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the analysis paths mapped, made explicit and faster, verdict-identical |
 
 | [gateway-c-location](archive/language-and-tooling/gateway-c-location/README.md) | GATEWAY-C-LOCATION — a gateway diagnostic names the C a person wrote — 2026-09-12 |

@@ -24,7 +24,6 @@ use qcore_schemas::teardown_summary::{
 };
 use qcore_schemas::{PluginId, ProposedVerdict};
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
-use std::process::Command;
 use std::sync::Arc;
 
 fn plugin() -> PluginId {
@@ -32,26 +31,7 @@ fn plugin() -> PluginId {
 }
 
 fn build_packages() -> std::path::PathBuf {
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let output =
-        std::env::temp_dir().join(format!("qcore-teardown-package-{}", std::process::id()));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
-    output
+    qcore_provider_conformance::shared_packages::verified_packages_dir()
 }
 
 /// The projections the provider unit tests read are the ones the live gateway
@@ -272,5 +252,4 @@ fn real_package_proposes_teardown_readings_without_admitting_false_contracts() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }

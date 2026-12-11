@@ -127,7 +127,7 @@ and ChunkIO lock theorem remain usable. `docs/reports/archive/early-waves/w7-lea
 ## Scoped card gate
 
 ```sh
-python3 scripts/gate_scope.py --base <card base>   # --plan previews; --no-slots under the legacy flock; --landing on a landing
+python3 scripts/gate_scope.py --base <card base>   # --plan previews; --serial disables lane overlap; --no-slots under the legacy flock; --landing on a landing
 ```
 
 It maps `git diff --name-only --no-renames <base>...HEAD`, plus uncommitted and
@@ -198,6 +198,24 @@ still resolves (`GATE-SCOPE-PROVIDER-LOCK`). Every step's argv, exit, counts
 and log go into `gate.json` in the run's directory
 (`private/gate-scope/<stamp>-<pid>/`); commit it to the card's report with the
 selection it printed. Exit 0 needs every step at exit 0.
+
+By default, `gate_scope.py` schedules steps in ordered barrier phases so
+independent non-load-sensitive lanes overlap (`GATE-THROUGHPUT`; pass
+`--serial` for sequential execution): after `preflight` (`submodules`,
+`provider-lock`), the `build-and-checks` phase runs `root-lint` (`fmt`,
+`clippy*`), `provider-build` (`provider-package-build` followed by
+`provider-package-verify-all` and `provider-package-verify`), `provider-lint`
+(`provider-fmt`, `provider-clippy`), `lean`, and `python` concurrently.
+The load-sensitive suites `rust-suite` and `provider-test` (`--close-builds`)
+each run alone in their own non-concurrent phase — never beside each other, a
+build, Lean, or Python — and `probe-*` steps run afterwards so they reuse
+`rust-suite`'s test-build units. When the provider gate runs, `provider-test`
+receives the verified `<out>/provider-packages` directory through
+`QCORE_PROVIDER_PACKAGES` so conformance binaries verify and reuse it instead
+of rebuilding the five packages once per binary (while `packages.rs`'s mutation
+test keeps building fresh end to end). `gate.json` retains schema
+`quirin-gate-scope/1` and canonical step order regardless of lane completion
+order.
 
 The acceptance matrix's derived Lean-audit list is the integrator's record,
 regenerated at landing (`CARD-GATE-NEW-AUDIT-MATRIX-COUNT`). A card does not

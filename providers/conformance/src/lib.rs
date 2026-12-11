@@ -13,3 +13,5 @@
 // limitations under the License.
 
 //! Acceptance harness only; never linked into a delivered provider.
+
+pub mod shared_packages;
