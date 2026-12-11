@@ -290,6 +290,49 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT50",
         "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     ),
+    // Card `CTP-5`: epoch (`CT35`, `CT36`, `CT38`, `CT39`), composed_epoch
+    // (`CT22`, `CT23`, `CT25`; `CT24` stays withdrawn), and legacy_c (`CT40`,
+    // `CT43`, `CT45`, gateway refusal rules only, never whole-program proofs).
+    (
+        "CT35",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct35_artifact_is_the_lean_proved_shared_union_epoch_shape",
+    ),
+    (
+        "CT36",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape",
+    ),
+    (
+        "CT38",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct38_artifact_is_the_lean_proved_credits_exceed_allocation_refusal",
+    ),
+    (
+        "CT39",
+        "compiler/tests/ct_epoch_proof_legs.rs::ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal",
+    ),
+    (
+        "CT22",
+        "compiler/tests/ct_composed_epoch_proof_legs.rs::ct22_artifact_is_the_lean_proved_parent_local_credit_discard_shape",
+    ),
+    (
+        "CT23",
+        "compiler/tests/ct_composed_epoch_proof_legs.rs::ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal",
+    ),
+    (
+        "CT25",
+        "compiler/tests/ct_composed_epoch_proof_legs.rs::ct25_artifact_is_the_lean_proved_post_loan_owner_cleanup_shape",
+    ),
+    (
+        "CT40",
+        "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
+    ),
+    (
+        "CT43",
+        "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
+    ),
+    (
+        "CT45",
+        "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -551,6 +594,17 @@ const RUNNER_REGISTRY: &[&str] = &[
     // shape again, bound through the F02 digest relation, with the admitted
     // set enumerated on the artifact because this run has one actor.
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+    // Card `CTP-5`: epoch, composed_epoch, and legacy_c proof-stage runners.
+    "compiler/tests/ct_epoch_proof_legs.rs::ct35_artifact_is_the_lean_proved_shared_union_epoch_shape",
+    "compiler/tests/ct_epoch_proof_legs.rs::ct36_artifact_is_the_lean_proved_summed_peaks_epoch_shape",
+    "compiler/tests/ct_epoch_proof_legs.rs::ct38_artifact_is_the_lean_proved_credits_exceed_allocation_refusal",
+    "compiler/tests/ct_epoch_proof_legs.rs::ct39_artifact_is_the_lean_proved_wall_clock_unavailable_refusal",
+    "compiler/tests/ct_composed_epoch_proof_legs.rs::ct22_artifact_is_the_lean_proved_parent_local_credit_discard_shape",
+    "compiler/tests/ct_composed_epoch_proof_legs.rs::ct23_artifact_is_the_lean_proved_abandoned_credit_error_arm_refusal",
+    "compiler/tests/ct_composed_epoch_proof_legs.rs::ct25_artifact_is_the_lean_proved_post_loan_owner_cleanup_shape",
+    "compiler/tests/ct_legacy_c_proof_legs.rs::ct40_artifact_is_the_lean_proved_publication_gateway_refusal",
+    "compiler/tests/ct_legacy_c_proof_legs.rs::ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal",
+    "compiler/tests/ct_legacy_c_proof_legs.rs::ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -1997,7 +2051,13 @@ fn derive_legacy_stage_plan(
         "legacy_c_twin",
         StagePlan::executed(runner, 1 + contract_controls, None).needing("clang"),
     );
-    plan.insert("proof", StagePlan::absent("unassessed"));
+    plan.insert(
+        "proof",
+        match PROOF_GATED_CASES.iter().find(|(case, _)| *case == case_id) {
+            Some((_, executor)) => StagePlan::executed(executor, 1, None).needing("clang"),
+            None => StagePlan::absent("unassessed"),
+        },
+    );
     plan
 }
 
@@ -3985,7 +4045,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 29] = [
+const EVIDENCE_FILES: [&str; 30] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4045,6 +4105,10 @@ const EVIDENCE_FILES: [&str; 29] = [
     // footprint checker on a property-only route, with no task-ledger claim.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    // Card `CTP-5`: proof-stage flips for epoch (CT35, CT36, CT38, CT39),
+    // composed_epoch (CT22, CT23, CT25; CT24 stays withdrawn), and legacy_c
+    // (CT40, CT43, CT45; gateway refusal rules only).
+    "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.
@@ -8080,7 +8144,12 @@ fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
             "{id}: `{signature}` in `{file}` is ignored, so the proof stage it is credited \
              with runs nowhere: {attributes:?}"
         );
-        let fixture = format!("include_str!(\"fixtures/ct/{id}/case.qr\")");
+        let fixture_name = if fixture_root().join(id).join("case.c").is_file() {
+            "case.c"
+        } else {
+            "case.qr"
+        };
+        let fixture = format!("include_str!(\"fixtures/ct/{id}/{fixture_name}\")");
         assert!(
             text.contains(&fixture),
             "{id}: `{file}` does not read `{fixture}`, so the test it names is not lowering \

@@ -53,7 +53,10 @@ use std::path::{Path, PathBuf};
 /// leg adds its case here in the same change that adds its Lean theorem and
 /// its Rust constant — the fail-closed table precedent of
 /// `ct_corpus.rs::PROOF_GATED_CASES`.
-const CASES_WITH_A_DIGEST_PIN: &[&str] = &["CT01", "CT03", "CT07", "CT37", "CT50"];
+const CASES_WITH_A_DIGEST_PIN: &[&str] = &[
+    "CT01", "CT03", "CT07", "CT22", "CT23", "CT25", "CT35", "CT36", "CT37", "CT38", "CT39", "CT40",
+    "CT43", "CT45", "CT50",
+];
 
 #[path = "../../tests/support/tracked_files.rs"]
 mod tracked_files;
@@ -300,9 +303,8 @@ fn the_digest_inventory_is_reported() {
             pin.case, pin.symbol, pin.value, pin.site
         );
     }
-    // Measured at the card's tip: five Lean theorems, six Rust constants —
-    // CT01's is written twice (`ct01_proof_leg.rs` and `ct12_ct14_proof_reach.rs`),
-    // which the residual's own inventory named only once.
-    assert_eq!(lean.len(), 5);
-    assert_eq!(rust.len(), 6);
+    // Measured at CTP-5's tip: 5 existing + 10 CTP-5 Lean digest theorems,
+    // 6 existing + 10 CTP-5 Rust constants.
+    assert_eq!(lean.len(), 15);
+    assert_eq!(rust.len(), 16);
 }

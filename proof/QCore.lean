@@ -163,6 +163,9 @@ import QCore.Ct03ReadShares
 import QCore.Ct07LeaseLedger
 import QCore.Ct37CompletionCapsule
 import QCore.Ct50LifetimeIdentity
+import QCore.CtComposedEpochProofLegs
+import QCore.CtEpochProofLegs
+import QCore.CtLegacyCProofLegs
 import QCore.CtReasons
 import QCore.CustodyFreeCopy
 import QCore.CustodySummary
