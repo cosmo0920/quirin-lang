@@ -1737,6 +1737,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |
 
+| [test-arch-3-single-source-vectors](test-arch-3-single-source-vectors/README.md) | TA-3: Single-Source Decision Vectors & Lean Generator |
+
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
