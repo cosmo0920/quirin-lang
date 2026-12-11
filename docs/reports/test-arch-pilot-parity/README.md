@@ -278,5 +278,36 @@ Migrates `QCore.ValueConnectives.mergeVectors` (`proof/QCore/ValueConnectives.le
 | 4 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_release_code(p); q_free(p); }` | `false` | `Unsafe` (`safe() == false`) | `lean_merge_vector_4` / `Unsafe` | `DoubleRelease { acquisition_line: 14 }` | 0 |
 | 5 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }` | `true` | `Safe` (`safe() == true`) | `lean_merge_vector_5` / `Safe` | *(none)* | 0 |
 
+## TA-CPCA: `QCore.CellProtocolCloseActual.admissionVectors` parity (1 table, 10 rows, 0 diffs)
+
+**Base revision:** `0253d0df8`  
+**Card:** `TA-CPCA` (Hard Invariant 3: parity archived before any deletion)
+
+### Baseline verification commands on `0253d0df8` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test -p rule-38-descriptor-cells` | 0 | 30 passed, 0 failed (includes `close_actual::tests::admission_vectors_hold` and `close_actual::tests::the_admission_set_is_exactly_the_stated_one`) | `private/gate-slot/20261211T150618Z-2092912-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 627 Lean audits passed | `private/gate-slot/20261211T150634Z-2093887-lean.json` |
+| `python3 scripts/gen_decision_vectors.py --check` | 0 | `6 vector file(s), 6 generated Lean module(s)` | stdout |
+
+### Side-by-side `admissionVectors` inventory (10 rows, 0 diffs)
+
+Migrates `QCore.CellProtocolCloseActual.admissionVectors` (`proof/QCore/CellProtocolCloseActual.lean`) and `ADMISSION_VECTORS` (`crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs`) to single-source `crates/gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json` (`call_style: "struct"`) and generated `proof/QCore/Vectors/CellProtocolCloseActualVectors.lean`. `readingVectors` / `READING_VECTORS` stay untouched.
+
+| Row | `id` | `Site` fields (`rule_on`, `statement`, `callee`, `position`, `kind`, `actual`) | Expected | Lean row (`admissionVectors`) | Rust row (`ADMISSION_VECTORS`) | Rust `admits` | Diffs |
+|---:|---|---|---:|---|---|---:|---:|
+| 1 | `admitted` | `true, protocolClose, functionMap, release, descriptor, cellRead` | `true` | `(admitted, true)` | `(ADMITTED, true)` | `true` | 0 |
+| 2 | `departure_rule_on_false` | `false, protocolClose, functionMap, release, descriptor, cellRead` | `false` | `({ admitted with ruleOn := false }, false)` | `(Site { rule_on: false, ..ADMITTED }, false)` | `false` | 0 |
+| 3 | `departure_statement_other` | `true, other, functionMap, release, descriptor, cellRead` | `false` | `({ admitted with statement := .other }, false)` | `(Site { statement: Statement::Other, ..ADMITTED }, false)` | `false` | 0 |
+| 4 | `departure_callee_withheld` | `true, protocolClose, withheld, release, descriptor, cellRead` | `false` | `({ admitted with callee := .withheld }, false)` | `(Site { callee: Callee::Withheld, ..ADMITTED }, false)` | `false` | 0 |
+| 5 | `departure_callee_uncontracted` | `true, protocolClose, uncontracted, release, descriptor, cellRead` | `false` | `({ admitted with callee := .uncontracted }, false)` | `(Site { callee: Callee::Uncontracted, ..ADMITTED }, false)` | `false` | 0 |
+| 6 | `departure_position_other_custody` | `true, protocolClose, functionMap, otherCustody, descriptor, cellRead` | `false` | `({ admitted with position := .otherCustody }, false)` | `(Site { position: Position::OtherCustody, ..ADMITTED }, false)` | `false` | 0 |
+| 7 | `departure_position_borrowed` | `true, protocolClose, functionMap, borrowed, descriptor, cellRead` | `false` | `({ admitted with position := .borrowed }, false)` | `(Site { position: Position::Borrowed, ..ADMITTED }, false)` | `false` | 0 |
+| 8 | `departure_position_beyond` | `true, protocolClose, functionMap, beyond, descriptor, cellRead` | `false` | `({ admitted with position := .beyond }, false)` | `(Site { position: Position::Beyond, ..ADMITTED }, false)` | `false` | 0 |
+| 9 | `departure_kind_other` | `true, protocolClose, functionMap, release, other, cellRead` | `false` | `({ admitted with kind := .other }, false)` | `(Site { kind: Kind::Other, ..ADMITTED }, false)` | `false` | 0 |
+| 10 | `departure_actual_other` | `true, protocolClose, functionMap, release, descriptor, other` | `false` | `({ admitted with actual := .other }, false)` | `(Site { actual: Actual::Other, ..ADMITTED }, false)` | `false` | 0 |
+
+
 
 
