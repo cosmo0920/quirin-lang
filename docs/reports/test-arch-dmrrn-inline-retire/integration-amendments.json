@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "TA-DMRRN",
+  "base": "89fb56c5d",
+  "measured_tip": "50aa1c915",
+  "increment_paragraph": "**`TA-DMRRN` (2026-12-11, base `89fb56c5d`).** Retire redundant inline verdict assertions in `crates/qcore-c-gateway/tests/declared_member_release_and_registry_nested.rs` (TA-5 follow-up 1; [report](../../reports/test-arch-dmrrn-inline-retire/README.md); [parity archive](../../reports/test-arch-pilot-parity/README.md#part-c-ta-dmrrn-verdict-lock-parity-1-suite-7-locked-cases-0-diffs)). Archives 0-diff side-by-side baseline parity on base `89fb56c5d` in `docs/reports/test-arch-pilot-parity/README.md` (`6000aca69`, 7 locked cases: 3 `Safe`, 0 `Unsafe`, 4 `Unknown`, 0 `Pending`; 5 passed / 0 failed) before any deletion (hard invariant 3), then retires the 3 redundant inline verdict test functions and dead `status_of` helper (`50aa1c915`, **-253 net Rust lines**, -220 net lines including the 33-line parity archive). All 7 cases remain pinned by `crates/qcore-c-gateway/tests/locks/declared_member_release_and_registry_nested.verdicts.lock` via `verdict_lock_matches` (retaining `assert_eq!(session.len(), 7)`, `QCORE_CLANG` fail-closed validation, and `check_legacy_safety_certificate` recheck), with 0 remaining duplicated pins in the suite. Scoped card gate (`gate_scope.py --base 89fb56c5d`): 9 steps passed (`rust-suite`: 12 units, 12 summaries, 63 passed / 0 failed / 0 ignored; `python`: 905 tests / 0 skipped; `fmt`, 5 scoped `clippy` targets, `submodules` exit 0); `x86_64-pc-windows-msvc` Clippy exit 0; LLP64 scan `0 counted, 0 found`; `gateway_verdicts.py check --base 89fb56c5d` exit 0 (`6 lock(s), 309 top-level gateway test(s)`).",
+  "status_edits": [],
+  "ledger": []
+}
