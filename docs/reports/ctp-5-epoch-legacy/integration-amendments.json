@@ -1,0 +1,25 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-5-EPOCH-LEGACY",
+  "base": "97501e6b8",
+  "measured_tip": "2aabcfd9f",
+  "profiles": [],
+  "increment_paragraph": "**CTP-5-EPOCH-LEGACY** (CT proof legs for `epoch`, `composed_epoch`, and `legacy_c`; [report](../../reports/ctp-5-epoch-legacy/README.md)). Binds all 10 active CTP-5 cases via route (b) (three new non-F02 binding patterns) to audited Lean theorems with bidirectional digest cross-checks (`compiler/tests/proof_leg_digests.rs`, 5 -> 15 Lean digest theorems, 6 -> 16 Rust constants): `epoch` (`CT35`, `CT36`, `CT38`, `CT39`) via `proof/QCore/CtEpochProofLegs.lean` (`AuditCtEpochProofLegs.lean`) and `compiler/tests/ct_epoch_proof_legs.rs` over `QCore.EpochAccounting` carrying all four `FlatEpochBoundV1` premises explicitly in both theorem statements and digests; `composed_epoch` (`CT22`, `CT23`, `CT25`; `CT24` remains withdrawn per constraint 25 and untouched) via `proof/QCore/CtComposedEpochProofLegs.lean` (`AuditCtComposedEpochProofLegs.lean`) and `compiler/tests/ct_composed_epoch_proof_legs.rs` over `QCore.EpochSourceLowering`, `QCore.RegionCreditJoins`, and `QCore.RegionJoinsLoan`; and `legacy_c` (`CT40`, `CT43`, `CT45`, `tool_gate: [\"clang\"]`) via `proof/QCore/CtLegacyCProofLegs.lean` (`AuditCtLegacyCProofLegs.lean`) and `compiler/tests/ct_legacy_c_proof_legs.rs` over `QCore.PublicationCustody` and `QCore.LegacyCAnalyzer`, scoped strictly to the gateway refusal rule bound to each case's own verdict and diagnostic inventory (never a whole-program proof). No `crates/*/src` or `compiler/src` files changed; no case verdict, mapping, or prior digest moved. Proof stage moves `5/50 -> 15/50` on this branch (per-case artifact evidence, never language conformance, constraint 23).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT-PROOF-F02-CANDIDATES-EXHAUSTED",
+      "operation": "retire",
+      "why": "Discharged by CTP-5-EPOCH-LEGACY taking route (b) named by this entry: three new non-F02 binding patterns (epoch certificate-figures, composed-epoch credit/region, and legacy-C gateway-refusal) binding 10 cases (CT22, CT23, CT25, CT35, CT36, CT38, CT39, CT40, CT43, CT45) to audited Lean theorems.",
+      "source": "docs/reports/ctp-5-epoch-legacy/README.md"
+    },
+    {
+      "id": "CTP5-LEGACY-C-GATEWAY-PREMISE",
+      "operation": "register",
+      "title": "CT40, CT43, and CT45 proof rows cover the gateway refusal rules only, never whole-program C proofs",
+      "text": "Registered by card CTP-5-EPOCH-LEGACY with the proof rows for CT40, CT43, and CT45 so they cannot be over-read. Each leg binds the case's own published gateway verdict and ordered diagnostic inventory from analyze_unrestricted_c11 to the abstract Lean gateway refusal theorem (QCore.PublicationCustody for CT40; QCore.LegacyCAnalyzer for CT43 and CT45) under tool_gate [clang]. Faithful C token/type extraction and Lean-model-to-Rust correspondence remain constraint-28 review premises, and no whole-program proof of the C translation unit is claimed.",
+      "source": "docs/reports/ctp-5-epoch-legacy/README.md",
+      "recorded_by": "CTP-5-EPOCH-LEGACY"
+    }
+  ]
+}
