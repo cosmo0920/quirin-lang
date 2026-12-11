@@ -55,17 +55,13 @@ import tracked_files as tf  # noqa: E402
 
 HAND_COPIED_VECTORS_RE = re.compile(r"\bconst\s+[A-Z0-9_]*_VECTORS\b")
 
-# Frozen set of 108 tracked Rust modules declaring `const *_VECTORS` on TA-3's
-# base revision 97501e6b8. Produced once by scanning tracked `.rs` files under
-# `crates/qcore-c-gateway/src/` (97 files) and `crates/gateway-rules/` (11 files)
-# matching `\bconst\s+[A-Z0-9_]*_VECTORS\b`.
+# Frozen set of 105 tracked Rust modules declaring `const *_VECTORS`
+# (shrunk from 108 in card TA-5 after retiring the 3 pilot modules:
+# `borrowed_actual_decay_cast.rs`, `custody_free_copy.rs`,
+# `derived_null_premise_literal.rs`).
 #
 # Do NOT append new modules to this allowlist. New decision modules must use
 # `tests/vectors/<module>.vectors.json` + `python3 scripts/gen_decision_vectors.py`.
-# Note: the three TA-3 pilot modules that already had `*_VECTORS`
-# (`borrowed_actual_decay_cast.rs`, `custody_free_copy.rs`,
-# `derived_null_premise_literal.rs`) stay in this allowlist during Phase 1
-# additive parity and are removed when their legacy tables are retired in Card 5.
 LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/gateway-rules/rule-32a-caller-frame-hold/src/hold.rs",
     "crates/gateway-rules/rule-33-removed-selection/src/lib.rs",
@@ -83,7 +79,6 @@ LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/qcore-c-gateway/src/ampersand_runs.rs",
     "crates/qcore-c-gateway/src/bit_count_builtins.rs",
     "crates/qcore-c-gateway/src/bit_count_paths.rs",
-    "crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs",
     "crates/qcore-c-gateway/src/borrowed_path_local.rs",
     "crates/qcore-c-gateway/src/bound_untracked.rs",
     "crates/qcore-c-gateway/src/bound_untracked_store_address.rs",
@@ -100,9 +95,7 @@ LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/qcore-c-gateway/src/connective_footprints.rs",
     "crates/qcore-c-gateway/src/cross_unit_carry.rs",
     "crates/qcore-c-gateway/src/cross_unit_relational.rs",
-    "crates/qcore-c-gateway/src/custody_free_copy.rs",
     "crates/qcore-c-gateway/src/deep_unit_ast.rs",
-    "crates/qcore-c-gateway/src/derived_null_premise_literal.rs",
     "crates/qcore-c-gateway/src/detach_same_item.rs",
     "crates/qcore-c-gateway/src/field_link_join.rs",
     "crates/qcore-c-gateway/src/function_pointer_formal.rs",
@@ -279,6 +272,15 @@ class DecisionVectorsTests(unittest.TestCase):
     def test_no_unenrolled_hand_copied_vector_modules(self):
         errors = check_enrollment(self.hand_copied, LEGACY_UNMIGRATED_VECTOR_MODULES)
         self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_retired_pilots_stay_gone(self):
+        retired = {
+            "crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs",
+            "crates/qcore-c-gateway/src/custody_free_copy.rs",
+            "crates/qcore-c-gateway/src/derived_null_premise_literal.rs",
+        }
+        self.assertEqual(self.hand_copied & retired, set())
+        self.assertEqual(LEGACY_UNMIGRATED_VECTOR_MODULES & retired, set())
 
     def test_self_check_unenrolled_module_fails_closed(self):
         fake = "crates/qcore-c-gateway/src/unmigrated_new_rule.rs"
