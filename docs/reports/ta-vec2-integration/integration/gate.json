@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ta-vec2. USER DECISIONS 2026-12-11/12: \"Launch a card to migrate the remaining ValueConnectives vectors\"; \"Launch a card to migrate StatementExpressions admissionVectors\"; \"Launch a card to migrate CellProtocolCloseActual admissionVectors\"; \"Land it when the gate passes and clean up\". Contents: TA-VCV (the six remaining QCore.ValueConnectives tables, 39 rows, moved to value_connectives.vectors.json; decision-vectors/1 gains lean_kind option_bool and expected_count; ADMISSION_VECTORS, COMPOSED_VECTORS and FOOTPRINT_VECTORS retired), TA-SEAV (QCore.StatementExpressions.admissionVectors, 10 rows, and its Rust copy retired), TA-CPCA (QCore.CellProtocolCloseActual.admissionVectors, 10 rows, moved to rule-38's tests/vectors; the Rust copy retired and its test reads the JSON). Parity archived before deletion as Parts E, F and G of docs/reports/test-arch-pilot-parity (0 diffs); generated theorems restate admission_vectors_hold, composed_vectors_hold and footprint_vectors_count over the same functions; legacy vector allowlist 105 to 102. Written by headless Antigravity from base 0253d0df8; merged with --no-ff onto main 79319ed52, conflicts in the vector meta-test and parity report resolved as a union. Full landing gate via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh on 5d1c8796d (raw record private/ta-vec2-gates/full/gate.json): 8 of 8 steps exit 0. Rust 756 units / 802 summaries, 11003 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 914 tests exit 0 (with QUIRIN_LANDING_GATE=1); Lean 627 audits exit 0. The provider gate was not selected (no providers/ change); provider_tests 223 (1 ignored) is carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
+  "workspace_tests": 11003,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 914,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 5d1c8796d (base 79319ed52): 8 of 8 steps exit 0 (Rust 11003 passed, Python 914, Lean 627 audits); provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 627
+}

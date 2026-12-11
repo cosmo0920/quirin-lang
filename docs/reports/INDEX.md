@@ -1747,6 +1747,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ta-dmrrn-integration](ta-dmrrn-integration/README.md) | TA-DMRRN-INTEGRATION: integration decisions for the DMRRN inline-assertion retirement |
 
+| [ta-vec2-integration](ta-vec2-integration/README.md) | TA-VEC2-INTEGRATION: integration decisions for three vector-migration cards |
+
 | [tail-file-definition-census-incomplete](archive/language-and-tooling/tail-file-definition-census-incomplete/README.md) | TAIL-FILE-DEFINITION-CENSUS-INCOMPLETE |
 
 | [task-context-contract-bundle](task-context-contract-bundle/README.md) | TASK-CONTEXT-CONTRACT-BUNDLE — task reading and pinned policy data pilot |
