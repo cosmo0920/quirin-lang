@@ -6,3 +6,7 @@ import QCore.PlatformSymbolAlias
 #print axioms QCore.PlatformSymbolAlias.elaborated_preserves_abi_and_custody
 #print axioms QCore.PlatformSymbolAlias.abi_gate_fail_closed
 #print axioms QCore.PlatformSymbolAlias.empty_platform_applies_all
+#print axioms QCore.PlatformSymbolAlias.negated_excludes_listed
+#print axioms QCore.PlatformSymbolAlias.negated_admits_unlisted
+#print axioms QCore.PlatformSymbolAlias.lp64_excludes_llp64
+#print axioms QCore.PlatformSymbolAlias.os_data_model_partition

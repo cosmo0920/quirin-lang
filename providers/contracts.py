@@ -148,7 +148,8 @@ USER_LOAD_PATH_PACKAGES = ("quirin-provider-openssl", "quirin-provider-libcurl",
                            "quirin-provider-wamr", "quirin-provider-cprofiles",
                            "quirin-provider-cmetrics",
                            "quirin-provider-ctraces",
-                           "quirin-provider-flb-simd")
+                           "quirin-provider-flb-simd",
+                           "quirin-provider-miniz")
 USER_LOAD_PATH = "user-crates-load-path.json"
 NAMESPACE_CONST = re.compile(r'^pub const NAMESPACE: &str = "([a-z_][a-z0-9_]*)";$', re.M)
 PUBLISHED_CONST = re.compile(r'^pub const PUBLISHED: &\[&str\] = &\[([^\]]*)\];$', re.M)

@@ -1,0 +1,165 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "mz_adler32",
+        "mz_compressBound",
+        "mz_crc32",
+        "mz_deflate",
+        "mz_deflateEnd",
+        "mz_deflateInit",
+        "mz_deflateInit2",
+        "mz_inflate",
+        "mz_inflateEnd",
+        "mz_inflateInit",
+        "mz_inflateInit2"
+      ],
+      "module": "miniz/miniz.qv",
+      "package": "checkers/miniz-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "miniz/miniz.qv"
+    ],
+    "name": "quirin-provider-miniz",
+    "namespace": "miniz",
+    "published": {
+      "miniz/miniz.qv": "f4a012547c3dc71b151827b5fa1959f8b58da5ab6fb51fa026b311792a8b3cf6"
+    },
+    "resource_view": [
+      "miniz/miniz.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 3,
+      "function": "mz_adler32",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "u64",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_compressBound",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "mz_crc32",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "u64",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_deflate",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_deflateEnd",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_deflateInit",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "mz_deflateInit2",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i32",
+        "i32",
+        "i32",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_inflate",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_inflateEnd",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_inflateInit",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_inflateInit2",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

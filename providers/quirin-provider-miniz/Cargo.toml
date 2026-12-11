@@ -1,0 +1,16 @@
+[package]
+name = "quirin-provider-miniz"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Quirin resource-custody contract plugin for miniz (inflate/deflate/crc32)"
+
+[dependencies]
+qcore-schemas = { workspace = true }
+quirin-provider-plugin = { path = "../quirin-provider-plugin" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "quirin-miniz-check"
+path = "src/bin/miniz_check.rs"

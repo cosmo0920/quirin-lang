@@ -68,6 +68,57 @@ alias extern fn _nt_basename = basename;
 }
 
 #[test]
+fn parses_data_model_widths_windows_alias_and_negated_platform() {
+    let source = r#"
+module contract;
+
+[[quant #platform LP64]]
+extern fn mz_crc32(crc: u64, ptr: ptr<const, u8>, buf_len: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(crc);
+    ensures normal resource_borrowed(ptr);
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_return_none();
+};
+
+[[quant not #platform windows]]
+extern fn posix_only(x: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};
+
+[[quant not #platform nt|LLP64]]
+alias extern fn __posix_only_alias = posix_only;
+"#;
+    let program = parse_source_program(source).expect("widths & negated platform parse");
+    assert_eq!(program.declarations.len(), 3);
+    assert_eq!(
+        program.declarations[0].value.platforms,
+        vec![SourcePlatform::Lp64]
+    );
+    assert!(!program.declarations[0].value.platform_negated);
+
+    assert_eq!(
+        program.declarations[1].value.platforms,
+        vec![SourcePlatform::Nt]
+    );
+    assert!(program.declarations[1].value.platform_negated);
+
+    assert_eq!(
+        program.declarations[2].value.platforms,
+        vec![SourcePlatform::Nt, SourcePlatform::Llp64]
+    );
+    assert!(program.declarations[2].value.platform_negated);
+    assert_eq!(
+        program.declarations[2].value.alias_of.as_deref(),
+        Some("posix_only")
+    );
+}
+
+#[test]
 fn refuses_unknown_or_duplicate_platforms_and_invalid_aliases() {
     let unknown_platform = r#"
 module contract;

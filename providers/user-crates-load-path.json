@@ -4,6 +4,7 @@
   "includes": [
     "quirin-provider-libcurl/quirin-provider-settings.json",
     "quirin-provider-luajit/quirin-provider-settings.json",
+    "quirin-provider-miniz/quirin-provider-settings.json",
     "quirin-provider-onigmo/quirin-provider-settings.json",
     "quirin-provider-openssl/quirin-provider-settings.json",
     "quirin-provider-sqlite/quirin-provider-settings.json",

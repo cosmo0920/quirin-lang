@@ -1,8 +1,9 @@
 /-
   QCore.PlatformSymbolAlias — Platform-Aware Extern Function Symbol Alias Soundness
 
-  Models `[[quant #platform NT|Linux|Darwin|FreeBSD]] alias extern fn NAME = TARGET;`
-  elaboration in contract modules.
+  Models `[[quant [not] #platform NT|Windows|Linux|Darwin|FreeBSD|LP64|LLP64]]
+  alias extern fn NAME = TARGET;` elaboration in contract modules (64-bit
+  targets only; 32-bit x86/ILP32 is out of scope).
 
   Proves:
   1. Self-aliases, name collisions, and dangling targets are refused (fail-closed).
@@ -10,31 +11,53 @@
   3. The declared-ABI gate (gateway constraint 8) remains fail-closed on every
      elaborated alias: any mismatch between the translation unit's C prototype
      and the target's ABI signature withdraws the contract.
-  4. An empty platform list applies on every platform (`Linux`, `Darwin`, `NT`, `FreeBSD`),
-     while a non-empty platform list matches exactly its listed platforms.
+  4. An empty platform list applies on every platform; a negated platform scope
+     (`quant not #platform ...`) excludes every listed tag and admits unlisted tags;
+     `LP64` and `LLP64` are disjoint data-model widths.
 -/
 
 namespace QCore.PlatformSymbolAlias
 
-/-- Closed set of platform tags for `[[quant #platform ...]]`. -/
+/-- Closed set of 64-bit OS and data-model platform tags for `[[quant [not] #platform ...]]`. -/
 inductive Platform where
   | linux
   | darwin
   | nt
   | freebsd
+  | lp64
+  | llp64
   deriving DecidableEq, Repr
 
-/-- Whether a platform scope list applies on platform `p`.
-    An empty list denotes platform-independent (all platforms). -/
-def platformApplies (scope : List Platform) (p : Platform) : Bool :=
-  scope.isEmpty || scope.contains p
+/-- Data-model width tied to each 64-bit platform tag:
+    `Linux | Darwin | FreeBSD` -> `LP64`, `NT` -> `LLP64`. -/
+def dataModelOf (p : Platform) : Platform :=
+  match p with
+  | Platform.linux | Platform.darwin | Platform.freebsd | Platform.lp64 => Platform.lp64
+  | Platform.nt | Platform.llp64 => Platform.llp64
+
+/-- Polarity-aware platform scope (`[[quant #platform ...]]` vs
+    `[[quant not #platform ...]]`). -/
+structure PlatformScope where
+  negated : Bool
+  tags : List Platform
+  deriving DecidableEq, Repr
+
+/-- Whether a platform scope applies on platform/width tag `p`.
+    An empty tag list denotes platform-independent (all platforms). -/
+def platformApplies (scope : PlatformScope) (p : Platform) : Bool :=
+  if scope.tags.isEmpty then
+    true
+  else if scope.negated then
+    !scope.tags.contains p
+  else
+    scope.tags.contains p
 
 /-- Minimal representation of an elaborated `extern fn` contract entry. -/
 structure ContractEntry where
   name : String
   abiSig : Nat
   custodyHash : Nat
-  platforms : List Platform
+  scope : PlatformScope
   aliasOf : Option String
   deriving DecidableEq, Repr
 
@@ -42,7 +65,7 @@ structure ContractEntry where
 structure ExternFnAlias where
   name : String
   target : String
-  platforms : List Platform
+  scope : PlatformScope
   deriving DecidableEq, Repr
 
 /-- Lookup a non-alias `extern fn` target by name in a module's declarations. -/
@@ -67,7 +90,7 @@ def elaborateAlias (decls : List ContractEntry) (a : ExternFnAlias) : Option Con
         name := a.name
         abiSig := t.abiSig
         custodyHash := t.custodyHash
-        platforms := a.platforms
+        scope := a.scope
         aliasOf := some a.target
       }
 
@@ -131,9 +154,40 @@ theorem abi_gate_fail_closed
   have ⟨habi, _⟩ := elaborated_preserves_abi_and_custody decls a t e ht he
   simp [abiGateAdmits, habi, hmismatch]
 
-/-- Theorem 6: An empty platform scope applies on every platform. -/
-theorem empty_platform_applies_all (p : Platform) :
-    platformApplies [] p = true := by
+/-- Theorem 6: An empty platform tag list applies on every platform. -/
+theorem empty_platform_applies_all (neg : Bool) (p : Platform) :
+    platformApplies { negated := neg, tags := [] } p = true := by
   simp [platformApplies]
+
+/-- Theorem 7: A negated platform scope (`quant not #platform ...`) excludes
+    every listed tag. -/
+theorem negated_excludes_listed (tags : List Platform) (p : Platform)
+    (hne : tags.isEmpty = false) (hmem : tags.contains p = true) :
+    platformApplies { negated := true, tags := tags } p = false := by
+  unfold platformApplies
+  simp only [hne, hmem]
+  rfl
+
+/-- Theorem 8: A negated platform scope admits any unlisted tag. -/
+theorem negated_admits_unlisted (tags : List Platform) (p : Platform)
+    (hne : tags.isEmpty = false) (hmem : tags.contains p = false) :
+    platformApplies { negated := true, tags := tags } p = true := by
+  unfold platformApplies
+  simp only [hne, hmem]
+  rfl
+
+/-- Theorem 9: `LP64` and `LLP64` are disjoint data-model widths. -/
+theorem lp64_excludes_llp64 :
+    platformApplies { negated := false, tags := [Platform.lp64] } Platform.llp64 = false := by
+  rfl
+
+/-- Theorem 10: 64-bit Unix OS tags (`Linux`, `Darwin`, `FreeBSD`) map to `LP64`
+    and `NT` maps to `LLP64`. -/
+theorem os_data_model_partition :
+    dataModelOf Platform.linux = Platform.lp64 ∧
+    dataModelOf Platform.darwin = Platform.lp64 ∧
+    dataModelOf Platform.freebsd = Platform.lp64 ∧
+    dataModelOf Platform.nt = Platform.llp64 := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 end QCore.PlatformSymbolAlias

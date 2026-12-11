@@ -85,7 +85,8 @@
         "quirin-provider-luajit",
         "quirin-provider-wamr",
         "quirin-provider-cprofiles",
-        "quirin-provider-flb-simd"
+        "quirin-provider-flb-simd",
+        "quirin-provider-miniz"
       ],
       "dependent_libraries": [
         "cmetrics",

@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Resource-custody contracts for miniz (`lib/miniz/miniz.c`, `miniz.h`).
+//
+// - `mz_crc32`, `mz_adler32`, and `mz_compressBound` are pure read-only /
+//   scalar helpers taking/returning `mz_ulong` (`unsigned long`: `u64` on
+//   LP64 Linux/Darwin/FreeBSD; annotated with `[[quant #platform ...]]`).
+// - `mz_inflateInit` / `mz_inflateInit2` / `mz_inflateEnd` and
+//   `mz_deflateInit` / `mz_deflateInit2` / `mz_deflateEnd` manage the
+//   interior `pStream->state` allocation on the caller's `mz_stream` via
+//   `resource_interior_limited_init` / `resource_interior_limited_released`.
+// - `mz_inflate` and `mz_deflate` borrow `pStream` and `flush` and return a
+//   scalar status code.
+
+module contract;
+
+[[quant #platform LP64]]
+extern fn mz_crc32(crc: u64, ptr: ptr<const, u8>, buf_len: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(crc);
+    ensures normal resource_borrowed(ptr);
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform LP64]]
+extern fn mz_adler32(adler: u64, ptr: ptr<const, u8>, buf_len: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(adler);
+    ensures normal resource_borrowed(ptr);
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_return_none();
+};
+
+[[quant #platform LP64]]
+extern fn mz_compressBound(source_len: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(source_len);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_inflateInit(pStream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_interior_limited_init(pStream, state);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_inflateInit2(pStream: ptr<mut, u8>, window_bits: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_borrowed(window_bits);
+    ensures normal resource_interior_limited_init(pStream, state);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_inflate(pStream: ptr<mut, u8>, flush: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_borrowed(flush);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_inflateEnd(pStream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_interior_limited_released(pStream, state);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_deflateInit(pStream: ptr<mut, u8>, level: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_interior_limited_init(pStream, state);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_deflateInit2(pStream: ptr<mut, u8>,
+                          level: i32,
+                          method: i32,
+                          window_bits: i32,
+                          mem_level: i32,
+                          strategy: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(method);
+    ensures normal resource_borrowed(window_bits);
+    ensures normal resource_borrowed(mem_level);
+    ensures normal resource_borrowed(strategy);
+    ensures normal resource_interior_limited_init(pStream, state);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_deflate(pStream: ptr<mut, u8>, flush: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_borrowed(flush);
+    ensures normal resource_return_none();
+};
+
+extern fn mz_deflateEnd(pStream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_interior_limited_released(pStream, state);
+    ensures normal resource_return_none();
+};

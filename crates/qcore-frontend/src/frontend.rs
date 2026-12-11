@@ -115,13 +115,16 @@ pub struct SourceDeclaration {
     /// declaration still starts at its own first word — so every reader that
     /// reconstructs a declaration from its tokens reads it exactly as before.
     pub c_ffi: Option<Span>,
-    /// Platform scope metadata from `[[quant #platform NT|Linux|Darwin|FreeBSD]]`
-    /// written immediately before this declaration (or its `alias extern fn`).
-    /// Empty means platform-independent (all platforms).
+    /// Platform scope metadata from `[[quant #platform ...]]` or
+    /// `[[quant not #platform ...]]` written immediately before this
+    /// declaration (or its `alias extern fn`).
+    /// Empty `platforms` means platform-independent (all platforms).
     pub platforms: Vec<SourcePlatform>,
-    /// Span of the `[[quant #platform ...]]` attribute immediately preceding
-    /// this declaration (or its `alias extern fn`), if present.
+    /// Span of the `[[quant [not] #platform ...]]` attribute immediately
+    /// preceding this declaration (or its `alias extern fn`), if present.
     pub platform_span: Option<Span>,
+    /// Whether the `[[quant not #platform ...]]` negated polarity was written.
+    pub platform_negated: bool,
     /// When this declaration was elaborated from `alias extern fn NAME = TARGET;`,
     /// holds `Some(TARGET)`.
     pub alias_of: Option<String>,
@@ -729,24 +732,33 @@ pub struct SourceAlias {
     pub target: String,
 }
 
-/// Target platform tag for `[[quant #platform NT|Linux|Darwin|FreeBSD]]`.
+/// Target 64-bit platform or data-model width tag for `[[quant [not] #platform ...]]`.
+///
+/// 32-bit (`ILP32` / x86) targets are out of scope for Quirin custody:
+/// `LP64` corresponds to 64-bit `Linux | Darwin | FreeBSD`, and `LLP64`
+/// corresponds to 64-bit `NT` (`Windows`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SourcePlatform {
     Linux,
     Darwin,
     Nt,
     FreeBsd,
+    Lp64,
+    Llp64,
 }
 
 impl SourcePlatform {
-    /// Parse a closed platform tag name (`Linux`, `Darwin`, `NT`, `FreeBSD`).
+    /// Parse a closed 64-bit platform/data-model tag name (`Linux`, `Darwin`,
+    /// `NT`/`Windows`, `FreeBSD`, `LP64`, `LLP64`, case-insensitive).
     #[must_use]
     pub fn parse_name(name: &str) -> Option<Self> {
-        match name {
-            "Linux" => Some(Self::Linux),
-            "Darwin" => Some(Self::Darwin),
-            "NT" => Some(Self::Nt),
-            "FreeBSD" => Some(Self::FreeBsd),
+        match name.to_ascii_lowercase().as_str() {
+            "linux" => Some(Self::Linux),
+            "darwin" => Some(Self::Darwin),
+            "nt" | "windows" => Some(Self::Nt),
+            "freebsd" => Some(Self::FreeBsd),
+            "lp64" => Some(Self::Lp64),
+            "llp64" => Some(Self::Llp64),
             _ => None,
         }
     }
@@ -759,19 +771,32 @@ impl SourcePlatform {
             Self::Darwin => "Darwin",
             Self::Nt => "NT",
             Self::FreeBsd => "FreeBSD",
+            Self::Lp64 => "LP64",
+            Self::Llp64 => "LLP64",
+        }
+    }
+
+    /// Data-model width tied to this 64-bit OS tag (`Linux|Darwin|FreeBSD` ->
+    /// `LP64`, `NT` -> `LLP64`).
+    #[must_use]
+    pub const fn data_model(self) -> Self {
+        match self {
+            Self::Linux | Self::Darwin | Self::FreeBsd | Self::Lp64 => Self::Lp64,
+            Self::Nt | Self::Llp64 => Self::Llp64,
         }
     }
 }
 
-/// One `[[quant #platform ...]] alias extern fn NAME = TARGET;` declaration
-/// of a contract module, absorbing platform-specific symbol spellings
-/// (e.g. glibc `__xpg_basename` for POSIX `basename`, MSVC `_strdup` for
-/// `strdup`) while preserving the target's full contract and declared-ABI gate.
+/// One `[[quant [not] #platform ...]] alias extern fn NAME = TARGET;`
+/// declaration of a contract module, absorbing platform-specific symbol
+/// spellings (e.g. glibc `__xpg_basename` for POSIX `basename`, MSVC `_strdup`
+/// for `strdup`) while preserving the target's full contract and declared-ABI gate.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceExternFnAlias {
     pub name: String,
     pub target: String,
     pub platforms: Vec<SourcePlatform>,
+    pub platform_negated: bool,
     pub platform_span: Option<Span>,
 }
 
@@ -1105,14 +1130,22 @@ impl<'a> SourceParser<'a> {
                      resolves it, against a published contract load path",
                 ));
             }
-            // Optional `[[quant #platform NT|Linux|Darwin|FreeBSD]]` attribute
-            // immediately preceding an `alias extern fn` or `extern fn`
+            // Optional `[[quant [not] #platform NT|Windows|Linux|Darwin|FreeBSD|LP64|LLP64]]`
+            // attribute immediately preceding an `alias extern fn` or `extern fn`
             // declaration of a contract module.
-            let (platforms, platform_span) = if self.symbol(cursor, Symbol::LeftBracket)
+            let is_positive_platform = self.symbol(cursor, Symbol::LeftBracket)
                 && self.symbol(cursor + 1, Symbol::LeftBracket)
                 && self.word(cursor + 2, "quant")
                 && self.symbol(cursor + 3, Symbol::Hash)
-                && self.word(cursor + 4, "platform")
+                && self.word(cursor + 4, "platform");
+            let is_negated_platform = self.symbol(cursor, Symbol::LeftBracket)
+                && self.symbol(cursor + 1, Symbol::LeftBracket)
+                && self.word(cursor + 2, "quant")
+                && self.word(cursor + 3, "not")
+                && self.symbol(cursor + 4, Symbol::Hash)
+                && self.word(cursor + 5, "platform");
+            let (platforms, platform_negated, platform_span) = if is_positive_platform
+                || is_negated_platform
             {
                 let attr_start = cursor;
                 if mode != SourceModuleMode::Contract && mode_span.is_some() {
@@ -1121,18 +1154,18 @@ impl<'a> SourceParser<'a> {
                         "`[[quant #platform ...]]` belongs to a contract module",
                     ));
                 }
-                cursor += 5;
+                cursor += if is_negated_platform { 6 } else { 5 };
                 let mut parsed_platforms = Vec::new();
                 loop {
                     let word = self.identifier(cursor)?;
                     let Some(platform) = SourcePlatform::parse_name(word) else {
                         return Err(self.error(
-                            cursor,
-                            format!(
-                                "unknown platform `{word}` in `[[quant #platform ...]]`: \
-                                 expected one of Linux, Darwin, NT, FreeBSD"
-                            ),
-                        ));
+                                cursor,
+                                format!(
+                                    "unknown platform `{word}` in `[[quant #platform ...]]`: \
+                                     expected one of Linux, Darwin, NT, Windows, FreeBSD, LP64, LLP64"
+                                ),
+                            ));
                     };
                     if parsed_platforms.contains(&platform) {
                         return Err(self.error(
@@ -1166,13 +1199,13 @@ impl<'a> SourceParser<'a> {
                         && self.symbol(cursor + 4, Symbol::QuantClose))
                 {
                     return Err(self.error(
-                        cursor,
-                        "`[[quant #platform ...]]` marks an `extern fn` or `alias extern fn` declaration",
-                    ));
+                            cursor,
+                            "`[[quant #platform ...]]` marks an `extern fn` or `alias extern fn` declaration",
+                        ));
                 }
-                (parsed_platforms, Some(span))
+                (parsed_platforms, is_negated_platform, Some(span))
             } else {
-                (Vec::new(), None)
+                (Vec::new(), false, None)
             };
             // `alias extern fn ALIAS_NAME = TARGET_NAME;`
             if self.words(cursor, &["alias", "extern", "fn"]) {
@@ -1228,6 +1261,7 @@ impl<'a> SourceParser<'a> {
                         name,
                         target,
                         platforms,
+                        platform_negated,
                         platform_span,
                     },
                 });
@@ -1263,6 +1297,7 @@ impl<'a> SourceParser<'a> {
             declaration.value.c_ffi = c_ffi;
             declaration.value.platforms = platforms;
             declaration.value.platform_span = platform_span;
+            declaration.value.platform_negated = platform_negated;
             declarations.push(declaration);
             cursor = next;
         }
@@ -1300,6 +1335,7 @@ impl<'a> SourceParser<'a> {
             elaborated.name = alias.value.name.clone();
             elaborated.platforms = alias.value.platforms.clone();
             elaborated.platform_span = alias.value.platform_span;
+            elaborated.platform_negated = alias.value.platform_negated;
             elaborated.alias_of = Some(alias.value.target.clone());
             if elaborated.tokens.get(2) == Some(&TokenKind::Word(alias.value.target.clone())) {
                 elaborated.tokens[2] = TokenKind::Word(alias.value.name.clone());
@@ -1508,6 +1544,7 @@ impl<'a> SourceParser<'a> {
                     c_ffi: None,
                     platforms: Vec::new(),
                     platform_span: None,
+                    platform_negated: false,
                     alias_of: None,
                 },
             },
