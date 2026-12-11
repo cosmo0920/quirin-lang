@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "GATE-THROUGHPUT",
+  "base": "fe5bb676505e8de33a9ad69a7a8df0eba7c89c7b",
+  "measured_tip": "21f5c64eb721b845c44f811ec9615ef67379759c",
+  "increment_paragraph": "**Card GATE-THROUGHPUT (`21f5c64eb`, [report](../../reports/gate-throughput/README.md)).** Probed `providers/package.py build` and found that `contracts.py check` accounts for 99.6% (406.76 s of 408.48 s) of a warm build while `cargo build --release` drops to 0.04 s, explaining why `--target-dir` reuse left all 14 conformance binaries at ~405 s each. Added deterministic `inputs_sha256` fingerprinting, fail-closed `verify-dir`, and flock-guarded `ensure-shared` to `providers/package.py`, a shared `qcore_provider_conformance::shared_packages` helper (`QCORE_PROVIDER_PACKAGES` fail-closed verification with no silent fallback, or lock-guarded shared cache under `providers/target/conformance-packages`) wired into all 14 conformance binaries (keeping `packages.rs::real_packages_preserve_unknown_and_reject_mutations` building fresh end-to-end), per-shard single package build in `.github/workflows/ci.yml`, and phased concurrent lane execution in `scripts/gate_scope.py` (overlapping `root-lint`, `provider-build`, `provider-lint`, `lean`, and `python` while keeping load-sensitive `rust-suite` and `provider-test` strictly isolated; `--serial` forces sequential execution; `quirin-gate-scope/1` schema and canonical step order preserved). Scoped gate `private/gate-4` exited 0 (13/13 steps in 33m 0s): `provider-test` dropped from 5,936 s to 652.8 s (9.1x faster; 219 passed including 4 new fail-closed unit tests, 0 failed, 1 ignored, 77 summaries), `rust-suite` 899.1 s (742 units, 10,938 passed, 0 failed, 25 ignored, 788 summaries), and `python` 129.3 s (867 passed, 0 failed).",
+  "status_edits": [],
+  "ledger": []
+}
