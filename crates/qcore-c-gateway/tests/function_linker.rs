@@ -627,3 +627,117 @@ fn rule_110_gates_floor_linked_verdicts() {
     assert!(linked.inferred_summary.is_none());
     assert_eq!(report.units[0].verdict, Verdict::Unknown);
 }
+#[test]
+fn prepared_source_observations_travel_without_changing_custody() {
+    use qcore_c_gateway::function_fragment::extract_prepared_unit;
+    use qcore_c_gateway::index_extent::source_observations::ObservationKind;
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+    use qcore_contract::contract_loader::load_resource_contract_sources;
+
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let source = r#"
+void display(int value);
+int rp_open_list(const char *name, void **out);
+void show(void *value);
+void relative_write(unsigned n) { char cells[8]; cells[n] = 0; }
+void guarded_write(unsigned n) { char cells[8]; if (n < 8) cells[n] = 0; }
+void read_only(unsigned n) { char cells[8] = {0}; display(cells[n]); }
+void missing(int flag) { int shade; if (flag) shade = 4; display(shade); }
+void assigned(void) { int shade = 2; display(shade); }
+void joined(int flag) { int shade; if (flag) shade = 1; else shade = 2; display(shade); }
+void skipped(void) { int shade; if (0) display(shade); }
+void untested(void) { void *item; rp_open_list("x", &item); show(item); }
+void checked(void) { void *item; int r = rp_open_list("x", &item); if (r != 0) return; show(item); }
+void failure(void) { void *item; if (rp_open_list("x", &item) == 0) return; show(item); }
+"#;
+    let contracts = load_resource_contract_sources(&std::collections::BTreeMap::from([
+        (
+            "q_base.qcore".into(),
+            include_str!("fixtures/contracts/q_base.qv").into(),
+        ),
+        (
+            "relational.qcore".into(),
+            include_str!("fixtures/contracts/relational_post.qv").into(),
+        ),
+    ]))
+    .unwrap();
+    let unit = C11TranslationUnit {
+        source,
+        ..Default::default()
+    };
+    let receipt = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&unit),
+        "review.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    let report = link_audit(
+        &store,
+        std::slice::from_ref(&manifest),
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    let leaves = &report.units[0].functions;
+    for (function, kind) in [
+        ("relative_write", ObservationKind::FixedArrayWrite),
+        ("missing", ObservationKind::UninitializedCallArgument),
+        ("untested", ObservationKind::UninitializedCallArgument),
+        ("failure", ObservationKind::UninitializedCallArgument),
+    ] {
+        let rows = &leaves[function].source_observations;
+        assert_eq!(rows.len(), 1, "{function}: {rows:?}");
+        assert_eq!(rows[0].kind, kind, "{function}: {rows:?}");
+    }
+    for function in [
+        "guarded_write",
+        "read_only",
+        "assigned",
+        "joined",
+        "skipped",
+        "checked",
+    ] {
+        assert!(
+            leaves[function].source_observations.is_empty(),
+            "{function}: {:?}",
+            leaves[function].source_observations
+        );
+    }
+    // Warm component replay imports the same review rows from the manifest.
+    let warm = link_audit(
+        &store,
+        std::slice::from_ref(&manifest),
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(warm.units, report.units);
+    // Remove only review evidence. Every custody bucket and leaf status must agree.
+    let mut without = manifest.clone();
+    for leaf in &mut without.functions {
+        leaf.source_observations.clear();
+    }
+    let baseline = link_audit(
+        &store,
+        &[without],
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    assert_eq!(baseline.verdict_buckets, report.verdict_buckets);
+    assert_eq!(baseline.functions, report.functions);
+    assert!(
+        store
+            .find_reusable_manifest(
+                "review.c",
+                &manifest.unit_identity.raw_source_sha256,
+                "options",
+                &ResourceContracts::default()
+            )
+            .is_none()
+    );
+}

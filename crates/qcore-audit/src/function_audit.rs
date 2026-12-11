@@ -200,6 +200,16 @@ pub fn publish_step(
             unit.unsafe_count,
         );
     }
+    for unit in &report.units {
+        for (function, leaf) in &unit.functions {
+            for row in &leaf.source_observations {
+                println!(
+                    "    source review Unknown {:?} {}::{function} ({}: {})",
+                    row.kind, unit.unit_label, row.site, row.message
+                );
+            }
+        }
+    }
     if !report.verdict_buckets.unsafe_functions.is_empty() {
         println!(
             "  unsafe functions ({}):",

@@ -294,6 +294,9 @@ pub struct LinkedFunctionVerdict {
 /// Per-function leaf nested under each unit in [`LinkedUnitSummary`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkedUnitFunctionLeaf {
+    /// Unresolved source obligations, independent of the custody verdict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_observations: Vec<crate::index_extent::source_observations::SourceObservation>,
     pub verdict: Verdict,
     pub diagnostics: Vec<LinkedDiagnostic>,
     pub refutations: Vec<String>,
@@ -575,6 +578,7 @@ pub fn link_audit_verbose(
             unit_functions.insert(
                 entry.function.clone(),
                 LinkedUnitFunctionLeaf {
+                    source_observations: entry.source_observations.clone(),
                     verdict,
                     diagnostics,
                     refutations,

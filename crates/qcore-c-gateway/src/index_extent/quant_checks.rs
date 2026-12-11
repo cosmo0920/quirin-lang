@@ -263,6 +263,7 @@ impl Analysis<'_> {
             Outcome::Excluded
         };
         self.records.push(AccessRecord {
+            offset: super::offset_of(node),
             kind: record_kind,
             position: if self.loop_depth > 0 {
                 format!("loop-body {position}")
