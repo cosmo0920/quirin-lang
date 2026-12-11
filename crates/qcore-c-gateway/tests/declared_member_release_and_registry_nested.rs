@@ -22,10 +22,14 @@
 //!    certifies `Safe` when `pck` is an admitted registry holder, and fails closed
 //!    when `pck` is not.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
+    analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -286,4 +290,271 @@ struct mut_val *conv_ptr_to_bool(struct mut_doc *doc, struct my_val *val) {
         AnalysisStatus::Unknown,
         "PointerToBoolean must stay refused fail-closed: {diag}"
     );
+fn clang_available() -> bool {
+    match qcore_c_gateway::clang_command() {
+        Ok(_) => true,
+        Err(reason) => {
+            assert!(
+                std::env::var_os("QCORE_CLANG").is_none(),
+                "explicit QCORE_CLANG configuration is invalid: {reason}"
+            );
+            eprintln!(
+                "skipping Clang-dependent declared-member-release/registry-nested test: {reason}"
+            );
+            false
+        }
+    }
+}
+
+fn outcome_for_lock(
+    c_source: &str,
+    name: &str,
+    loaded: &ResourceContracts,
+) -> (&'static str, Vec<String>) {
+    let unit = C11TranslationUnit {
+        source: c_source,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, name, loaded).expect("analysis");
+    let (analysis_status, diagnostics) = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => {
+            check_legacy_safety_certificate(certificate)
+                .expect("a Safe result carries a certificate that rechecks");
+            let summary = &certificate.summary.functions[name];
+            (summary.status, Some(summary))
+        }
+        UnrestrictedLegacyResult::Unsafe(summary) => {
+            let fn_summary = &summary.functions[name];
+            (fn_summary.status, Some(fn_summary))
+        }
+        UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => {
+            let fn_summary = &summary.functions[name];
+            (fn_summary.status, Some(fn_summary))
+        }
+        UnrestrictedLegacyResult::Unknown { partial: None, .. } => (AnalysisStatus::Unknown, None),
+    };
+    let status = match analysis_status {
+        AnalysisStatus::Safe => "Safe",
+        AnalysisStatus::Unsafe => "Unsafe",
+        AnalysisStatus::Unknown => "Unknown",
+        AnalysisStatus::Pending => "Pending",
+    };
+    let mut keys = match diagnostics {
+        Some(summary) => summary
+            .diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::UnknownAlias { variable } => {
+                    format!("unknown_alias:{variable}")
+                }
+                LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
+                LegacyDiagnosticKind::DoubleRelease { .. } => "double_release".to_owned(),
+                LegacyDiagnosticKind::UseAfterRelease { .. } => "use_after_release".to_owned(),
+                LegacyDiagnosticKind::Unsupported { description } => {
+                    format!("unsupported:{description}")
+                }
+                other => format!("{other:?}"),
+            })
+            .collect::<Vec<_>>(),
+        None => match &result {
+            UnrestrictedLegacyResult::Unknown { reason, .. } => vec![format!("unknown:{reason:?}")],
+            _ => Vec::new(),
+        },
+    };
+    keys.sort();
+    keys.dedup();
+    (status, keys)
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+
+    let mut session =
+        verdict_lock::VerdictLockSession::new("declared_member_release_and_registry_nested");
+
+    let base_contracts = r#"
+module contract;
+
+extern fn my_free(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ptr, nullable);
+    ensures normal resource_return_none();
+};
+"#;
+
+    let c_cleared = r#"
+#define NULL ((void *)0)
+struct pack_state {
+    void *tokens;
+    void *buf_data;
+    int tokens_size;
+};
+extern void my_free(void *ptr);
+
+void pack_state_reset(struct pack_state *s) {
+    my_free(s->tokens);
+    s->tokens = NULL;
+    s->tokens_size = 0;
+    my_free(s->buf_data);
+    s->buf_data = NULL;
+}
+"#;
+
+    let c_stale = r#"
+struct pack_state {
+    void *tokens;
+    void *buf_data;
+};
+extern void my_free(void *ptr);
+
+void pack_state_reset(struct pack_state *s) {
+    my_free(s->tokens);
+    my_free(s->buf_data);
+}
+"#;
+
+    let covered_src = format!(
+        "{base_contracts}
+extern fn pack_state_reset(s: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    quant live #s: pack_state.tokens |-> #released;
+    quant live #s: pack_state.buf_data |-> #released;
+}};
+"
+    );
+    let covered_sha = verdict_lock::canonical_contracts_sha256(&[("test.qv", &covered_src)]);
+    let covered = contracts(&covered_src);
+
+    let (status, keys) = outcome_for_lock(c_cleared, "pack_state_reset", &covered);
+    session.record(
+        "declared_member_release_covered_reset",
+        "pack_state_reset",
+        "declared_member_release_covered",
+        &covered_sha,
+        c_cleared,
+        status,
+        keys,
+    );
+
+    let partial_src = format!(
+        "{base_contracts}
+extern fn pack_state_reset(s: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+    quant live #s: pack_state.tokens |-> #released;
+}};
+"
+    );
+    let partial_sha = verdict_lock::canonical_contracts_sha256(&[("test.qv", &partial_src)]);
+    let partial = contracts(&partial_src);
+
+    let (status, keys) = outcome_for_lock(c_cleared, "pack_state_reset", &partial);
+    session.record(
+        "declared_member_release_partial_reset",
+        "pack_state_reset",
+        "declared_member_release_partial",
+        &partial_sha,
+        c_cleared,
+        status,
+        keys,
+    );
+
+    let (status, keys) = outcome_for_lock(c_stale, "pack_state_reset", &covered);
+    session.record(
+        "declared_member_release_stale_reset",
+        "pack_state_reset",
+        "declared_member_release_covered",
+        &covered_sha,
+        c_stale,
+        status,
+        keys,
+    );
+
+    let registry_contract_src = r#"
+module contract;
+
+extern fn my_strtod(s: ptr<const, u8>, endp: ptr<mut, ptr<mut, u8>>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(endp);
+    ensures normal resource_return_none();
+};
+
+extern fn my_pack_double(pck: ptr<mut, u8>, d: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pck, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_num_forwarded(pck: ptr<mut, u8>, p: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_callback_registry_invoked(pck, _, _, _);
+    ensures normal resource_return_none();
+};
+"#;
+    let registry_sha =
+        verdict_lock::canonical_contracts_sha256(&[("test.qv", registry_contract_src)]);
+    let registry_loaded = contracts(registry_contract_src);
+    let registry_c_source = r#"
+#define NULL ((void *)0)
+struct packer { int dummy; };
+extern double my_strtod(const char *s, char **endp);
+extern int my_pack_double(struct packer *pck, double d);
+
+void pack_num_forwarded(struct packer *pck, const char *p) {
+    my_pack_double(pck, my_strtod(p, NULL));
+}
+
+void pack_num_unregistered(struct packer *pck, const char *p) {
+    my_pack_double(pck, my_strtod(p, NULL));
+}
+"#;
+
+    let (status, keys) =
+        outcome_for_lock(registry_c_source, "pack_num_forwarded", &registry_loaded);
+    session.record(
+        "nested_pure_data_call_registry_forwarded",
+        "pack_num_forwarded",
+        "nested_pure_data_call_registry",
+        &registry_sha,
+        registry_c_source,
+        status,
+        keys,
+    );
+
+    let (status, keys) =
+        outcome_for_lock(registry_c_source, "pack_num_unregistered", &registry_loaded);
+    session.record(
+        "nested_pure_data_call_registry_unregistered",
+        "pack_num_unregistered",
+        "nested_pure_data_call_registry",
+        &registry_sha,
+        registry_c_source,
+        status,
+        keys,
+    );
+
+    assert_eq!(session.len(), 5);
+    session.verify_or_emit(include_str!(
+        "locks/declared_member_release_and_registry_nested.verdicts.lock"
+    ));
 }
