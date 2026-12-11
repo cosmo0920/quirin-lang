@@ -191,4 +191,50 @@ theorem other_side_effects_refused
   unfold isPureCallbackRegistryInvocation
   simp [he]
 
+/-! ### Pure Scalar-to-Scalar `ImplicitCastExpr` Kinds -/
+
+inductive ImplicitCastKind where
+  | lvalueToRvalue
+  | noOp
+  | integralCast
+  | integralToBoolean
+  | floatingCast
+  | integralToFloating
+  | floatingToIntegral
+  | floatingToBoolean
+  | booleanToSignedIntegral
+  | pointerToBoolean
+  | pointerToIntegral
+  | integralToPointer
+  | bitCast
+  deriving DecidableEq, Repr
+
+def isScalarArithmeticCast (k : ImplicitCastKind) : Bool :=
+  match k with
+  | .integralToBoolean
+  | .floatingCast
+  | .integralToFloating
+  | .floatingToIntegral
+  | .floatingToBoolean
+  | .booleanToSignedIntegral => true
+  | _ => false
+
+def scalarImplicitCastAdmitted
+    (k : ImplicitCastKind) (outerScalar innerScalar : Bool) : Bool :=
+  isScalarArithmeticCast k && outerScalar && innerScalar
+
+/-- `PointerToBoolean` is never admitted as a scalar arithmetic implicit cast. -/
+theorem pointer_to_boolean_refused (outerScalar innerScalar : Bool) :
+    scalarImplicitCastAdmitted .pointerToBoolean outerScalar innerScalar = false := rfl
+
+/-- Any admitted scalar arithmetic implicit cast guarantees both outer and inner
+    expressions are scalar (never pointer-typed). -/
+theorem scalar_implicit_cast_preserves_scalar
+    (k : ImplicitCastKind) (outerScalar innerScalar : Bool)
+    (h : scalarImplicitCastAdmitted k outerScalar innerScalar = true) :
+    outerScalar = true ∧ innerScalar = true := by
+  unfold scalarImplicitCastAdmitted at h
+  simp only [Bool.and_eq_true] at h
+  exact ⟨h.1.2, h.2⟩
+
 end QCore.DeclaredMemberReleaseAndRegistryNested

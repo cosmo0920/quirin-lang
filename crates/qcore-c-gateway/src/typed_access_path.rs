@@ -1692,15 +1692,26 @@ impl<'a> Reader<'a> {
     pub(crate) fn expression(&mut self, node: &Value) -> Option<()> {
         match kind(node) {
             "ParenExpr" | "ImplicitCastExpr" => {
+                let inner = children(node).first()?;
                 if kind(node) == "ImplicitCastExpr"
                     && !matches!(
                         node["castKind"].as_str()?,
                         "LValueToRValue" | "NoOp" | "IntegralCast"
                     )
+                    && !(matches!(
+                        node["castKind"].as_str()?,
+                        "IntegralToBoolean"
+                            | "FloatingCast"
+                            | "IntegralToFloating"
+                            | "FloatingToIntegral"
+                            | "FloatingToBoolean"
+                            | "BooleanToSignedIntegral"
+                    ) && self.scalar(node)
+                        && self.scalar(inner))
                 {
                     return None;
                 }
-                self.expression(children(node).first()?)
+                self.expression(inner)
             }
             "CStyleCastExpr"
                 if self.scalar(node)

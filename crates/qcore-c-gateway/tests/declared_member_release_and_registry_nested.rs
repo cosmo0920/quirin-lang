@@ -198,3 +198,92 @@ void pack_num_unregistered(struct packer *pck, const char *p) {
     let (st, diag) = status_of(c_source, "pack_num_unregistered", &loaded);
     assert_eq!(st, AnalysisStatus::Unknown, "unregistered: {diag}");
 }
+
+#[test]
+fn scalar_implicit_cast_admits_return_union_actual_and_refuses_pointer_to_bool() {
+    if qcore_c_gateway::clang_command().is_err() {
+        return;
+    }
+    let contract_src = r#"
+module contract;
+
+extern fn my_mut_obj(doc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn my_mut_strcpy(doc: ptr<mut, u8>, s: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn my_mut_bool(doc: ptr<mut, u8>, b: bool) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_interior(doc, nullable);
+};
+
+extern fn conv(doc: ptr<mut, u8>, val: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_interior(doc, nullable);
+};
+"#;
+    let loaded = contracts(contract_src);
+    let c_source = r#"
+#define NULL ((void *)0)
+typedef char *sds_t;
+struct mut_doc { int dummy; };
+struct mut_val { int dummy; };
+struct my_val {
+    int type;
+    union {
+        sds_t string;
+        int boolean;
+    } data;
+};
+extern struct mut_val *my_mut_obj(struct mut_doc *doc);
+extern struct mut_val *my_mut_strcpy(struct mut_doc *doc, const char *s);
+extern struct mut_val *my_mut_bool(struct mut_doc *doc, _Bool b);
+
+struct mut_val *conv(struct mut_doc *doc, struct my_val *val) {
+    if (val == NULL) {
+        return NULL;
+    }
+    switch (val->type) {
+    case 1:
+        return my_mut_obj(doc);
+    case 2:
+        return my_mut_strcpy(doc, val->data.string);
+    case 3:
+        return my_mut_bool(doc, val->data.boolean);
+    default:
+        return NULL;
+    }
+}
+
+struct mut_val *conv_ptr_to_bool(struct mut_doc *doc, struct my_val *val) {
+    if (val == NULL) {
+        return NULL;
+    }
+    return my_mut_bool(doc, val->data.string);
+}
+"#;
+    let (st, diag) = status_of(c_source, "conv", &loaded);
+    assert_eq!(st, AnalysisStatus::Safe, "conv: {diag}");
+    let (st, diag) = status_of(c_source, "conv_ptr_to_bool", &loaded);
+    assert_eq!(
+        st,
+        AnalysisStatus::Unknown,
+        "PointerToBoolean must stay refused fail-closed: {diag}"
+    );
+}

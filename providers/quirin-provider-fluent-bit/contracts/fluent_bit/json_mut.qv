@@ -355,7 +355,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(document);
     ensures normal resource_borrowed(object);
-    ensures normal resource_return_borrowed_from(document, nullable);
+    ensures normal resource_return_interior(document, nullable);
 };
 
 extern fn mutable_value_to_yyjson(document: ptr<mut, u8>,
@@ -364,7 +364,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(document);
     ensures normal resource_borrowed(value);
-    ensures normal resource_return_borrowed_from(document, nullable);
+    ensures normal resource_return_interior(document, nullable);
 };
 
 extern fn mutable_to_yyjson_mut(document: ptr<mut, u8>,
@@ -373,5 +373,5 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(document);
     ensures normal resource_borrowed(value);
-    ensures normal resource_return_borrowed_from(document, nullable);
+    ensures normal resource_return_interior(document, nullable);
 };

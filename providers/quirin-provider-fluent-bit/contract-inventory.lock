@@ -3500,7 +3500,7 @@
             "result": {
               "derived": {
                 "const_dropped": false,
-                "extent": "borrowed",
+                "extent": "interior",
                 "nullable": true,
                 "parameter": 0
               }
@@ -3519,7 +3519,7 @@
             "result": {
               "derived": {
                 "const_dropped": false,
-                "extent": "borrowed",
+                "extent": "interior",
                 "nullable": true,
                 "parameter": 0
               }
@@ -3538,7 +3538,7 @@
             "result": {
               "derived": {
                 "const_dropped": false,
-                "extent": "borrowed",
+                "extent": "interior",
                 "nullable": true,
                 "parameter": 0
               }
@@ -3551,7 +3551,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "69808e6cd10611f5350be25915a73f2ccb0597cf8f9745de8de130bff108860f"
+      "sha256": "1bc699bd9d4faa305f699df1ed8c6e0bf79e1acd1344e7a5a90ff012ba3fe78b"
     },
     "fluent_bit/kv_fstore_lock_engine.qv": {
       "clause_count": 37,
