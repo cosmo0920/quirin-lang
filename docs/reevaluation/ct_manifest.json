@@ -450,7 +450,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct02_artifact_is_the_lean_proved_use_after_move_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT02/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -653,7 +656,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct04_artifact_is_the_lean_proved_write_while_shared_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT04/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -739,7 +745,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct05_artifact_is_the_lean_proved_excess_share_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT05/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2041,7 +2050,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct18_artifact_is_the_lean_proved_borrowed_error_payload_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT18/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2127,7 +2139,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct19_artifact_is_the_lean_proved_scope_busy_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT19/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4430,7 +4445,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT44/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4716,7 +4734,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT47/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -4917,7 +4938,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct49_proof_leg.rs::ct49_artifact_is_the_lean_proved_partial_order_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT49/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
