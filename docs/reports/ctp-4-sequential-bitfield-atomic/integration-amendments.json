@@ -1,0 +1,30 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-4",
+  "base": "97501e6b8",
+  "measured_tip": "c680cebbd",
+  "increment_paragraph": "**Card `CTP-4`** bound all eight CT cases in the `sequential` (`CT06`, `CT08`, `CT09`, `CT11`, `CT21`, `CT42`), `bitfield_concurrency` (`CT10`), and `atomic_publication` (`CT41`) routes via route (b) (new binding patterns over existing audited Lean models), adding eight Lean modules (`QCore.Ct06AliasIdentity`, `Ct08OverlapWrite`, `Ct09RecordFields`, `Ct10BitfieldWrites`, `Ct11SharedAliasWrite`, `Ct21UndischargedPack`, `Ct41VolatilePublication`, `Ct42SharedProtocolCell`) and eight audits (605 -> 613 Lean audits), eight Rust proof legs in `compiler/tests/ctp4_proof_legs.rs` cross-checked against Lean digests by `proof_leg_digests.rs` (13 Lean pins, 14 Rust constants), and `docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json` (advancing `proof` from 5/50 to 13/50 with zero changes under `crates/*/src` or `compiler/src`). `CT09`'s leg covers the access proof only (`CT09-PROOF-LAYOUT-UNPROVED`), `CT10`'s leg carries the `SuccessfulTaskWindow` premise (`CT10-TASK-FAILURE-LIFETIME`), `CT41`'s leg carries `tool_gate: [\"clang\"]` and discharges `CT41-PROOF-NOT-BOUND-TO-THE-CASE-ARTIFACT`, and taking route (b) discharges `CT-PROOF-F02-CANDIDATES-EXHAUSTED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT41-PROOF-NOT-BOUND-TO-THE-CASE-ARTIFACT",
+      "operation": "retire",
+      "why": "Discharged by card CTP-4: `compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape` binds `compiler/tests/fixtures/ct/CT41/case.c` through `validate_unrestricted_c11`, `extract_atomic_publication_source`, and `check_atomic_publication_source` to `QCore.Ct41VolatilePublication.ct41_has_no_payload_happens_before_path` (instantiating `QCore.AtomicPublication.non_atomic_completion_has_no_payload_path`) with cross-checked digest pin `ct41_program_digest = 10852862239587479622` and all four attribution controls, registered in `PROOF_GATED_CASES` with `tool_gate: [\"clang\"]`.",
+      "source": "docs/reports/ctp-4-sequential-bitfield-atomic/README.md"
+    },
+    {
+      "id": "CT-PROOF-F02-CANDIDATES-EXHAUSTED",
+      "operation": "retire",
+      "why": "Discharged by card CTP-4 taking route (b) (new binding patterns over existing audited Lean models) for CT06, CT08, CT09, CT10, CT11, CT21, CT41, and CT42, each recorded with its binding route, audited Lean module, cross-checked digest pin, and controls in `docs/reports/ctp-4-sequential-bitfield-atomic/README.md`.",
+      "source": "docs/reports/ctp-4-sequential-bitfield-atomic/README.md"
+    },
+    {
+      "id": "CT09-PROOF-LAYOUT-UNPROVED",
+      "operation": "register",
+      "title": "CT09's proof row covers the record access proof only; C struct layout stays sanitized native observation",
+      "text": "Registered by card CTP-4 beside CT09's executed proof row (`QCore.Ct09RecordFields`, `AuditCt09RecordFields.lean`). Consistent with `AGGREGATE-CT09-LAYOUT`, the bound Lean theorems prove type formation (`admitType`), total construction (`construct`), and distinct field projection (`two_distinct_fields_read_their_own_values`) on `CT09/case.qr`'s `Point` values `p` and `q`; they do not prove that a C compiler's struct layout or designated initializer preserves field separation, which stays covered by `run_sequential_sanitized`'s byte comparison only. DISCHARGE: either a target-ABI C layout proof bound to CT09's emitted C, or an explicit decision that layout stays native observation.",
+      "source": "docs/reports/ctp-4-sequential-bitfield-atomic/README.md",
+      "recorded_by": "CTP-4"
+    }
+  ]
+}
