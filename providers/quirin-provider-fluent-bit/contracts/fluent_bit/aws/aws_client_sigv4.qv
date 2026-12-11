@@ -141,3 +141,53 @@ contract {
     ensures normal resource_released(ctx, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_aws_xml_get_val` (`src/aws/flb_aws_util.c:648-680`): searches
+//   `response` for `tag`..`tag_end` and returns a fresh `flb_sds_t` or `NULL`.
+//   Borrows all arguments.
+// - `flb_get_s3_blob_key` (`src/aws/flb_aws_util.c:877-1071`) and
+//   `flb_get_s3_key` (`src/aws/flb_aws_util.c:1074-1296`): format an S3 object
+//   key into a fresh `flb_sds_t` (destroying all temporary buffers on both
+//   success and error paths) or return `NULL`. Borrow all arguments.
+
+extern fn flb_aws_xml_get_val(response: ptr<mut, u8>,
+                              response_len: usize,
+                              tag: ptr<mut, u8>,
+                              tag_end: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_end);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_get_s3_blob_key(format: ptr<const, u8>,
+                              tag: ptr<const, u8>,
+                              tag_delimiter: ptr<mut, u8>,
+                              blob_path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(format);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_delimiter);
+    ensures normal resource_borrowed(blob_path);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_get_s3_key(format: ptr<const, u8>,
+                         time: i64,
+                         tag: ptr<const, u8>,
+                         tag_delimiter: ptr<mut, u8>,
+                         seq_index: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(format);
+    ensures normal resource_borrowed(time);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_delimiter);
+    ensures normal resource_borrowed(seq_index);
+    ensures normal resource_return_owned(nullable);
+};
