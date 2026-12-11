@@ -55,6 +55,12 @@ import tracked_files as tf  # noqa: E402
 
 HAND_COPIED_VECTORS_RE = re.compile(r"\bconst\s+[A-Z0-9_]*_VECTORS\b")
 
+# Retired hand-written Lean vector tables that were migrated to `decision-vectors/1`
+# and must not reappear in their original `proof/QCore/*.lean` modules.
+RETIRED_LEAN_VECTOR_TABLES: dict[str, tuple[str, ...]] = {
+    "proof/QCore/ValueConnectives.lean": ("mergeVectors",),
+}
+
 # Frozen set of 105 tracked Rust modules declaring `const *_VECTORS`
 # (shrunk from 108 in card TA-5 after retiring the 3 pilot modules:
 # `borrowed_actual_decay_cast.rs`, `custody_free_copy.rs`,
@@ -198,13 +204,36 @@ def check_enrollment(
     return errors
 
 
+def check_retired_lean_tables(
+    lean_texts: dict[str, str],
+    retired: dict[str, tuple[str, ...]] = RETIRED_LEAN_VECTOR_TABLES,
+) -> list[str]:
+    """Fail closed if a retired hand-written Lean vector table reappears."""
+    errors: list[str] = []
+    for rel_path, def_names in sorted(retired.items()):
+        text = lean_texts.get(rel_path)
+        if text is None:
+            errors.append(
+                f"retired Lean vector guard: expected tracked file `{rel_path}` is missing"
+            )
+            continue
+        for def_name in def_names:
+            if re.search(rf"\bdef\s+{re.escape(def_name)}\b", text):
+                errors.append(
+                    f"retired hand-written Lean vector table `def {def_name}` reappeared in "
+                    f"`{rel_path}`; keep it in `tests/vectors/*.vectors.json` and generated "
+                    "`proof/QCore/Vectors/*Vectors.lean`"
+                )
+    return errors
+
+
 def validate_audit_bindings(
     spec: dict,
     source_label: str,
     tracked_proof_files: set[str],
     audit_texts: dict[str, str],
 ) -> list[str]:
-    """Verify `lean_module` and `lean_audit` exist and check every generated theorem."""
+    """Verify `lean_module` and `lean_audit` exist and check every generated theorem/def."""
     errors: list[str] = []
     stem = gdv.lean_module_stem(spec["lean_module"])
     lean_rel = f"QCore/{stem}.lean"
@@ -223,11 +252,18 @@ def validate_audit_bindings(
             f"{source_label}: `proof/{audit_name}` must `import {vectors_mod}`"
         )
     for table in spec["tables"]:
-        thm = f"{vectors_mod}.{table['name']}_vectors_hold"
-        if f"#print axioms {thm}" not in text:
-            errors.append(
-                f"{source_label}: `proof/{audit_name}` missing `#print axioms {thm}`"
-            )
+        if table.get("call_style", "struct") == "data":
+            vec_def = f"{vectors_mod}.{gdv.snake_to_camel(table['name'])}Vectors"
+            if f"#print axioms {vec_def}" not in text:
+                errors.append(
+                    f"{source_label}: `proof/{audit_name}` missing `#print axioms {vec_def}`"
+                )
+        else:
+            thm = f"{vectors_mod}.{table['name']}_vectors_hold"
+            if f"#print axioms {thm}" not in text:
+                errors.append(
+                    f"{source_label}: `proof/{audit_name}` missing `#print axioms {thm}`"
+                )
     return errors
 
 
@@ -242,7 +278,7 @@ class DecisionVectorsTests(unittest.TestCase):
         cls.hand_copied = discover_hand_copied_vector_modules(REPO_ROOT)
 
     def test_generated_lean_vectors_are_up_to_date(self):
-        self.assertGreaterEqual(len(self.vector_files), 5)
+        self.assertGreaterEqual(len(self.vector_files), 6)
         errors = gdv.check_generated(
             self.vector_files,
             self.vectors_lean_files,
@@ -281,6 +317,83 @@ class DecisionVectorsTests(unittest.TestCase):
         }
         self.assertEqual(self.hand_copied & retired, set())
         self.assertEqual(LEGACY_UNMIGRATED_VECTOR_MODULES & retired, set())
+
+    def test_retired_lean_tables_stay_gone(self):
+        lean_texts: dict[str, str] = {}
+        for rel_path in RETIRED_LEAN_VECTOR_TABLES:
+            proof_rel = rel_path.removeprefix("proof/")
+            if proof_rel in self.proof_rel_files:
+                lean_texts[rel_path] = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        errors = check_retired_lean_tables(lean_texts, RETIRED_LEAN_VECTOR_TABLES)
+        self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_self_check_retired_lean_table_reappearance_fails_closed(self):
+        fake_text = (
+            "namespace QCore.ValueConnectives\n"
+            "def mergeVectors : List (String × Bool) := []\n"
+            "end QCore.ValueConnectives\n"
+        )
+        errors = check_retired_lean_tables(
+            {"proof/QCore/ValueConnectives.lean": fake_text},
+            RETIRED_LEAN_VECTOR_TABLES,
+        )
+        self.assertTrue(
+            any("mergeVectors" in e and "ValueConnectives.lean" in e for e in errors),
+            f"expected retired Lean table error naming mergeVectors, got: {errors}",
+        )
+
+    def test_self_check_data_table_schema_and_audit_binding(self):
+        data_spec = {
+            "schema_version": 1,
+            "module": "sample_data",
+            "lean_module": "QCore.ValueConnectives",
+            "lean_audit": "AuditValueConnectives.lean",
+            "tables": [
+                {
+                    "name": "sample_rows",
+                    "call_style": "data",
+                    "lean_output_type": "Bool",
+                    "fields": [
+                        {"name": "source", "lean_kind": "string", "lean_type": "String"}
+                    ],
+                    "output_kind": "bool",
+                    "vectors": [
+                        {
+                            "id": "row_1",
+                            "input": {"source": 'int f(void) { return "a\\b"; }'},
+                            "expected": True,
+                        }
+                    ],
+                }
+            ],
+        }
+        rendered = gdv.render_lean_module(data_spec, "synthetic.vectors.json")
+        self.assertIn("def sampleRowsVectors : List (String × Bool) :=", rendered)
+        self.assertNotIn("theorem ", rendered)
+
+        # Data table with lean_fn must fail closed.
+        bad_fn = json.loads(json.dumps(data_spec))
+        bad_fn["tables"][0]["lean_fn"] = "someFn"
+        with self.assertRaises(gdv.VectorSpecError):
+            gdv.validate_spec(bad_fn, "bad_fn.vectors.json")
+
+        # Control character in string field must fail closed.
+        bad_ctrl = json.loads(json.dumps(data_spec))
+        bad_ctrl["tables"][0]["vectors"][0]["input"]["source"] = "bad\x00source"
+        with self.assertRaises(gdv.VectorSpecError):
+            gdv.validate_spec(bad_ctrl, "bad_ctrl.vectors.json")
+
+        # Audit missing `#print axioms QCore.Vectors.ValueConnectivesVectors.sampleRowsVectors` fails closed.
+        errors = validate_audit_bindings(
+            data_spec,
+            "synthetic.vectors.json",
+            self.proof_rel_files,
+            {"AuditValueConnectives.lean": "import QCore.Vectors.ValueConnectivesVectors\n"},
+        )
+        self.assertTrue(
+            any("#print axioms QCore.Vectors.ValueConnectivesVectors.sampleRowsVectors" in e for e in errors),
+            f"expected missing data-table #print axioms error, got: {errors}",
+        )
 
     def test_self_check_unenrolled_module_fails_closed(self):
         fake = "crates/qcore-c-gateway/src/unmigrated_new_rule.rs"
