@@ -65,17 +65,6 @@ impl PremisedDerivation {
     pub const fn is_admitted(self) -> bool {
         matches!(self, Self::Identity | Self::DerivedBorrowed)
     }
-
-    #[cfg(test)]
-    pub(crate) const fn lean_name(self) -> &'static str {
-        match self {
-            Self::Identity => "identity",
-            Self::DerivedBorrowed => "derivedBorrowed",
-            Self::DerivedExact => "derivedExact",
-            Self::DerivedInterior => "derivedInterior",
-            Self::Mixed => "mixed",
-        }
-    }
 }
 
 /// Rule 120a's extended null-deref premise predicate
@@ -108,25 +97,6 @@ pub enum LiteralFallbackUse {
     Write,
     Address,
     Other,
-}
-
-impl LiteralFallbackUse {
-    #[cfg(test)]
-    pub(crate) const fn lean_name(self) -> &'static str {
-        match self {
-            Self::LiteralRebind => "literalRebind",
-            Self::NonLiteralRebind => "nonLiteralRebind",
-            Self::NullTest => "nullTest",
-            Self::Dereference => "dereference",
-            Self::CallArgument => "callArgument",
-            Self::CopyToLocal => "copyToLocal",
-            Self::InitLocal => "initLocal",
-            Self::Return => "return",
-            Self::Write => "write",
-            Self::Address => "address",
-            Self::Other => "other",
-        }
-    }
 }
 
 /// Decision table for one reference to a formal candidate under rule 120b
@@ -313,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn decision_vectors_match_legacy_tables() {
+    fn decision_vectors_hold() {
         let vf = decision_vectors::VectorFile::from_json(include_str!(
             "../tests/vectors/derived_null_premise_literal.vectors.json"
         ));
@@ -328,200 +298,20 @@ mod tests {
                 let d = parse_derivation(row.str("derivation"));
                 let w = row.bool("widened");
                 let n = row.bool("null_on_path");
-                (t, u, m, d, w, n, premised_shape(t, u, m, d, w, n))
+                premised_shape(t, u, m, d, w, n)
             },
-            |row| {
-                (
-                    row.bool("targets_empty"),
-                    row.bool("unknown"),
-                    row.bool("may_be_null"),
-                    parse_derivation(row.str("derivation")),
-                    row.bool("widened"),
-                    row.bool("null_on_path"),
-                    row.expected_bool(),
-                )
-            },
+            decision_vectors::VectorRow::expected_bool,
         );
-        assert_eq!(premised_actuals.as_slice(), PREMISED_VECTORS);
+        assert_eq!(premised_actuals.len(), 10);
 
         let fallback_actuals = harness.assert_table(
             "fallback_use",
-            |row| {
-                let used = parse_fallback_use(row.str("used"));
-                (used, decide_literal_fallback(used))
-            },
-            |row| {
-                (
-                    parse_fallback_use(row.str("used")),
-                    parse_decision(row.expected_str()),
-                )
-            },
+            |row| decide_literal_fallback(parse_fallback_use(row.str("used"))),
+            |row| parse_decision(row.expected_str()),
         );
-        assert_eq!(fallback_actuals.as_slice(), FALLBACK_USE_VECTORS);
+        assert_eq!(fallback_actuals.len(), 11);
 
         harness.finish();
-    }
-
-    const LEAN: &str =
-        include_str!("../../../proof/QCore/DerivedNullPremiseAndLiteralFallback.lean");
-
-    const PREMISED_VECTORS: &[(bool, bool, bool, PremisedDerivation, bool, bool, bool)] = &[
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::Identity,
-            false,
-            false,
-            true,
-        ),
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::DerivedBorrowed,
-            false,
-            false,
-            true,
-        ),
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::DerivedExact,
-            false,
-            false,
-            false,
-        ),
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::DerivedInterior,
-            false,
-            false,
-            false,
-        ),
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::Mixed,
-            false,
-            false,
-            false,
-        ),
-        (
-            false,
-            true,
-            true,
-            PremisedDerivation::DerivedBorrowed,
-            false,
-            false,
-            false,
-        ),
-        (
-            true,
-            false,
-            true,
-            PremisedDerivation::DerivedBorrowed,
-            false,
-            false,
-            false,
-        ),
-        (
-            true,
-            true,
-            false,
-            PremisedDerivation::DerivedBorrowed,
-            false,
-            false,
-            false,
-        ),
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::DerivedBorrowed,
-            true,
-            false,
-            false,
-        ),
-        (
-            true,
-            true,
-            true,
-            PremisedDerivation::DerivedBorrowed,
-            false,
-            true,
-            false,
-        ),
-    ];
-
-    const FALLBACK_USE_VECTORS: &[(LiteralFallbackUse, Decision)] = &[
-        (LiteralFallbackUse::LiteralRebind, Decision::Admit),
-        (LiteralFallbackUse::NonLiteralRebind, Decision::Withhold),
-        (LiteralFallbackUse::NullTest, Decision::Admit),
-        (LiteralFallbackUse::Dereference, Decision::Admit),
-        (LiteralFallbackUse::CallArgument, Decision::Withhold),
-        (LiteralFallbackUse::CopyToLocal, Decision::Withhold),
-        (LiteralFallbackUse::InitLocal, Decision::Withhold),
-        (LiteralFallbackUse::Return, Decision::Withhold),
-        (LiteralFallbackUse::Write, Decision::Withhold),
-        (LiteralFallbackUse::Address, Decision::Withhold),
-        (LiteralFallbackUse::Other, Decision::Withhold),
-    ];
-
-    #[test]
-    fn premised_vectors_hold_and_match_lean() {
-        for &(t, u, m, d, w, n, expected) in PREMISED_VECTORS {
-            assert_eq!(premised_shape(t, u, m, d, w, n), expected);
-        }
-        let header = "def premisedVectors : List (Bool \u{d7} Bool \u{d7} Bool \u{d7} DerivationClass \u{d7} Bool \u{d7} Bool \u{d7} Bool) := [";
-        let start = LEAN.find(header).expect("premisedVectors in Lean") + header.len();
-        let body = &LEAN[start..];
-        let end = body.find("\n]").expect("end of premisedVectors");
-        let rows = body[..end]
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(|line| line.trim_end_matches(',').to_owned())
-            .collect::<Vec<_>>();
-        let rust = PREMISED_VECTORS
-            .iter()
-            .map(|(t, u, m, d, w, n, p)| {
-                format!("({t}, {u}, {m}, .{}, {w}, {n}, {p})", d.lean_name())
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(rows, rust);
-    }
-
-    #[test]
-    fn fallback_use_vectors_hold_and_match_lean() {
-        for &(used, expected) in FALLBACK_USE_VECTORS {
-            assert_eq!(decide_literal_fallback(used), expected);
-        }
-        let header = "def fallbackUseVectors : List (FallbackUse \u{d7} Decision) := [";
-        let start = LEAN.find(header).expect("fallbackUseVectors in Lean") + header.len();
-        let body = &LEAN[start..];
-        let end = body.find("\n]").expect("end of fallbackUseVectors");
-        let rows = body[..end]
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(|line| line.trim_end_matches(',').to_owned())
-            .collect::<Vec<_>>();
-        let rust = FALLBACK_USE_VECTORS
-            .iter()
-            .map(|(u, d)| {
-                let d = match d {
-                    Decision::Admit => "admit",
-                    Decision::Withhold => "withhold",
-                };
-                format!("(.{}, .{d})", u.lean_name())
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(rows, rust);
     }
 
     #[test]

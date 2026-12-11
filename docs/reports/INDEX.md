@@ -1755,7 +1755,11 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
 
+| [test-arch-5-matrix-lean-and-parity](test-arch-5-matrix-lean-and-parity/README.md) | TA-5: Matrix Lean-Count Relation & Pilot Parity Retirement |
+
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
+
+| [test-arch-pilot-parity](test-arch-pilot-parity/README.md) | TA-2 & TA-3 Pilot Side-by-Side Parity Evidence |
 
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |
 

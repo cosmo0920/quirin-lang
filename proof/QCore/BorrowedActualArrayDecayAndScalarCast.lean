@@ -67,22 +67,6 @@ theorem deferred_root_requires_eligible_root (input : DeferredRootInput)
       cases pos <;> cases kind <;> simp [admitDeferredRoot] at h
       all_goals exact ⟨h, by simp, by simp⟩
 
-/-- Mirrors `DEFERRED_ROOT_VECTORS` in `borrowed_actual_decay_cast.rs`. -/
-def deferredRootVectors : List (DeferredRootInput × Bool) :=
-  [ (⟨.borrowed, .decayedScalarArray, true⟩, true)
-  , (⟨.variadicDataTail, .decayedScalarArray, true⟩, true)
-  , (⟨.borrowed, .decayedScalarArray, false⟩, false)
-  , (⟨.custody, .decayedScalarArray, true⟩, false)
-  , (⟨.borrowed, .otherAddress, true⟩, false)
-  , (⟨.variadicDataTail, .otherAddress, true⟩, false)
-  , (⟨.borrowed, .memberRead, true⟩, true)
-  , (⟨.custody, .memberRead, true⟩, false)
-  ]
-
-theorem deferred_root_vectors_hold :
-    deferredRootVectors.all (fun (i, expected) => admitDeferredRoot i == expected) = true := by
-  decide
-
 inductive LocalObjectKind where
   | scalar
   | pointer
@@ -145,24 +129,6 @@ theorem void_cast_admit_requires_all_premises (input : VoidCastScalarAddressInpu
   | mk pos readable kind id prot =>
       cases pos <;> cases readable <;> cases kind <;> cases id <;> cases prot <;>
         simp [admitVoidCastScalarAddress]
-
-/-- Mirrors `VOID_CAST_VECTORS` in `borrowed_actual_decay_cast.rs`. -/
-def voidCastVectors : List (VoidCastScalarAddressInput × VoidCastScalarAddressOutcome) :=
-  [ (⟨.borrowed, true, .scalar, false, false⟩, .admitAndForgetScalar)
-  , (⟨.variadicDataTail, true, .scalar, false, false⟩, .admitAndForgetScalar)
-  , (⟨.borrowed, true, .pointer, false, false⟩, .refuse)
-  , (⟨.borrowed, true, .record, false, false⟩, .refuse)
-  , (⟨.variadicDataTail, true, .union_, false, false⟩, .refuse)
-  , (⟨.variadicDataTail, true, .array, false, false⟩, .refuse)
-  , (⟨.borrowed, false, .scalar, false, false⟩, .refuse)
-  , (⟨.borrowed, true, .scalar, true, false⟩, .refuse)
-  , (⟨.variadicDataTail, true, .scalar, false, true⟩, .refuse)
-  , (⟨.custody, true, .scalar, false, false⟩, .refuse)
-  ]
-
-theorem void_cast_vectors_hold :
-    voidCastVectors.all (fun (i, expected) => admitVoidCastScalarAddress i == expected) = true := by
-  decide
 
 inductive ElementKind where
   | scalar
@@ -240,20 +206,5 @@ theorem scalar_cast_element_refuses_pointer_cast (input : ScalarCastOrElementInp
   | mk pos ek ik ck rv =>
       subst h
       cases pos <;> cases ek <;> cases ik <;> cases rv <;> rfl
-
-/-- Mirrors `SCALAR_CAST_ELEMENT_VECTORS` in `borrowed_actual_decay_cast.rs`. -/
-def scalarCastElementVectors : List (ScalarCastOrElementInput × Bool) :=
-  [ (⟨.variadicDataTail, .scalar, .none, .scalarToScalar, true⟩, true)
-  , (⟨.borrowed, .scalar, .constantScalar, .none, true⟩, true)
-  , (⟨.borrowed, .pointer, .constantScalar, .none, true⟩, false)
-  , (⟨.borrowed, .scalar, .unmodeled, .none, true⟩, false)
-  , (⟨.variadicDataTail, .scalar, .none, .pointerOrOther, true⟩, false)
-  , (⟨.custody, .scalar, .constantScalar, .none, true⟩, false)
-  , (⟨.borrowed, .scalar, .constantScalar, .none, false⟩, false)
-  ]
-
-theorem scalar_cast_element_vectors_hold :
-    scalarCastElementVectors.all (fun (i, expected) => admitScalarCastOrElement i == expected) = true := by
-  decide
 
 end QCore.BorrowedActualArrayDecayAndScalarCast

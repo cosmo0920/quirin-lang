@@ -18,24 +18,6 @@
 use super::*;
 
 #[test]
-fn the_decision_table_is_the_vectors() {
-    let all: Vec<(Subject, Use)> = [Subject::Formal, Subject::Copy]
-        .into_iter()
-        .flat_map(|subject| ALL_USES.into_iter().map(move |used| (subject, used)))
-        .collect();
-    assert_eq!(all.len(), DECISION_VECTORS.len());
-    for ((subject, used), (s, u, d)) in all.iter().zip(DECISION_VECTORS) {
-        assert_eq!(spelled(*subject, *used), (*s, *u));
-        let expected = match *d {
-            "admit" => Decision::Admit,
-            "withhold" => Decision::Withhold,
-            other => panic!("unknown decision {other}"),
-        };
-        assert_eq!(decide(*subject, *used), expected, "{s} {u}");
-    }
-}
-
-#[test]
 fn a_copy_handed_back_or_escaping_withholds() {
     for used in [Use::Return, Use::Write, Use::Address, Use::Other] {
         assert_eq!(decide(Subject::Copy, used), Decision::Withhold);
@@ -136,10 +118,10 @@ fn parse_decision(name: &str) -> Decision {
     }
 }
 
-/// Additive side-by-side parity test for `custody_free_copy.vectors.json`
-/// against `DECISION_VECTORS` (card TA-3).
+/// Single-source decision-vector test for `custody_free_copy.vectors.json`
+/// (legacy `DECISION_VECTORS` retired in card TA-5 after side-by-side parity).
 #[test]
-fn decision_vectors_match_legacy_table() {
+fn decision_vectors_hold() {
     let vf = decision_vectors::VectorFile::from_json(include_str!(
         "../vectors/custody_free_copy.vectors.json"
     ));
@@ -165,10 +147,12 @@ fn decision_vectors_match_legacy_table() {
             (row.str("subject"), row.str("used"), d)
         },
     );
-    assert_eq!(actuals.len(), DECISION_VECTORS.len());
-    for (actual, &(es, eu, ed)) in actuals.iter().zip(DECISION_VECTORS) {
-        assert_eq!(*actual, (es, eu, ed));
-    }
+    let expected_pairs: Vec<(&str, &str)> = [Subject::Formal, Subject::Copy]
+        .into_iter()
+        .flat_map(|subject| ALL_USES.into_iter().map(move |used| spelled(subject, used)))
+        .collect();
+    let observed_pairs: Vec<(&str, &str)> = actuals.iter().map(|&(s, u, _)| (s, u)).collect();
+    assert_eq!(observed_pairs, expected_pairs);
     harness.finish();
 }
 

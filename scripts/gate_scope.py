@@ -124,6 +124,8 @@ GRANULARITIES = ("directory", "file")
 PROBE_CRATE = "qcore-compiler"
 # The card's base, given to the Python suite on a card gate (not --landing).
 CARD_GATE_BASE_ENV = "QUIRIN_CARD_GATE_BASE"
+# Exported as "1" to the Python suite on --landing (user decision 4, card TA-5).
+LANDING_GATE_ENV = "QUIRIN_LANDING_GATE"
 # Prebuilt verified provider packages directory passed to provider-test (card GATE-THROUGHPUT).
 PROVIDER_PACKAGES_ENV = "QCORE_PROVIDER_PACKAGES"
 
@@ -1368,7 +1370,7 @@ class Step:
 
 
 def steps_for(scope: dict, out: Path, python: str = sys.executable,
-              card_base: Optional[str] = None) -> list[Step]:
+              card_base: Optional[str] = None, landing: bool = False) -> list[Step]:
     steps = [Step("submodules", ["git", "-C", str(REPO_ROOT), "submodule", "status", "--recursive"],
                   counts="submodules")]
     # fmt, Clippy and every cargo build run in the `build` class (card
@@ -1437,13 +1439,18 @@ def steps_for(scope: dict, out: Path, python: str = sys.executable,
         for audit in lean["audits"]:
             argv += ["--audit", audit]
         steps.append(Step("lean", argv, slot="lean", counts="lean"))
-    # CARD-GATE-NEW-AUDIT-MATRIX-COUNT: on a card's gate the Python suite is
-    # told the card's base, so the committed matrix's derived Lean-audit list
-    # may lag the tree by exactly the audits the card adds or removes; the
-    # landing gate (the standing gate, or --landing here) keeps the exact check.
+    # CARD-GATE-NEW-AUDIT-MATRIX-COUNT & TA-5 (user decision 4): on a card's
+    # gate the Python suite is told the card's base so the committed matrix's
+    # derived Lean-audit list may lag by the card's own audits; on --landing
+    # it receives QUIRIN_LANDING_GATE=1 and enforces exact equality.
+    python_env: dict[str, str] = {}
+    if landing:
+        python_env[LANDING_GATE_ENV] = "1"
+    elif card_base:
+        python_env[CARD_GATE_BASE_ENV] = card_base
     steps.append(Step("python", [python, "-m", "unittest", "discover", "-s", "scripts/tests"],
                       counts="unittest",
-                      env={CARD_GATE_BASE_ENV: card_base} if card_base else None))
+                      env=python_env or None))
     if scope["provider_gate"]:
         packages_dir = str(out / "provider-packages")
         for index, command in enumerate(PROVIDER_COMMANDS):
@@ -1788,8 +1795,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--readers", action="store_true",
                         help="print the cross-crate compile-time readers found and exit")
     parser.add_argument("--landing", action="store_true",
-                        help="a landing run: the Python suite keeps the exact derived-matrix "
-                             "checks (no card base is passed; CARD-GATE-NEW-AUDIT-MATRIX-COUNT)")
+                        help="a landing run: exports QUIRIN_LANDING_GATE=1 to the Python suite "
+                             "so exact derived-matrix Lean-audit equality is enforced (no card "
+                             "base is passed; CARD-GATE-NEW-AUDIT-MATRIX-COUNT, TA-5)")
     parser.add_argument("--verify-packages", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.verify_packages:
@@ -1824,7 +1832,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     out = (args.out or REPO_ROOT / "private" / "gate-scope" / f"{stamp}-{os.getpid()}").resolve()
     out.mkdir(parents=True, exist_ok=False)
     describe(scope)
-    steps = steps_for(scope, out, card_base=card_base)
+    steps = steps_for(scope, out, card_base=card_base, landing=args.landing)
     phases = plan_lanes(steps, serial=args.serial)
     describe_lanes(phases)
     document = {"schema": "quirin-gate-scope/1", **source, "scope": scope,

@@ -1,0 +1,222 @@
+# TA-2 & TA-3 Pilot Side-by-Side Parity Evidence
+
+**Base revision:** `1ed54d354`  
+**Card:** `TEST-ARCH-5-MATRIX-LEAN-AND-PARITY` (Hard Invariant 3: parity archived before any deletion)
+
+## Baseline verification commands on `1ed54d354` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test -p qcore-c-gateway --test indirect_chain_access --test return_position_pointer_leaf --test cg06_value_connectives --test return_expression_families --test slot_move_interior_borrow` | 0 | 100 passed, 0 failed (9 + 17 + 13 + 14 + 47) | `private/gate-slot/20261211T091157Z-251422-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test --lib -p qcore-c-gateway -- borrowed_actual_decay_cast derived_null_premise_literal custody_free_copy file_scope_scalars` | 0 | 19 passed, 0 failed | `private/gate-slot/20261211T091207Z-252555-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 627 Lean audits passed | `private/gate-slot/20261211T091217Z-253325-lean.json` |
+
+## Part A: TA-2 verdict-lock pilot parity (5 suites, 152 locked cases, 0 diffs)
+
+`declared_member_release_and_registry_nested.rs` is not a pilot and is excluded.
+
+| Pilot suite | Test file | Locked cases | Safe | Unsafe | Unknown | Pending | Diffs | Baseline binary |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `indirect_chain_access` | `crates/qcore-c-gateway/tests/indirect_chain_access.rs` | 32 | 21 | 2 | 9 | 0 | 0 | 17 passed, 0 failed |
+| `return_position_pointer_leaf` | `crates/qcore-c-gateway/tests/return_position_pointer_leaf.rs` | 25 | 13 | 2 | 10 | 0 | 0 | 14 passed, 0 failed |
+| `cg06_value_connectives` | `crates/qcore-c-gateway/tests/cg06_value_connectives.rs` | 54 | 32 | 9 | 13 | 0 | 0 | 9 passed, 0 failed |
+| `return_expression_families` | `crates/qcore-c-gateway/tests/return_expression_families.rs` | 32 | 17 | 5 | 10 | 0 | 0 | 13 passed, 0 failed |
+| `slot_move_interior_borrow` | `crates/qcore-c-gateway/tests/slot_move_interior_borrow/chunk_lifecycle_contracts.rs` | 9 | 3 | 1 | 5 | 0 | 0 | 47 passed, 0 failed |
+| **Total** | **5 pilot suites** | **152** | **86** | **19** | **47** | **0** | **0** | **100 passed, 0 failed** |
+
+### Per-case verdict and diagnostic inventory (0 diffs between inline pins and lock)
+
+#### `indirect_chain_access` (32 cases)
+
+| Case ID | Verdict | Diagnostics |
+|---|---|---|
+| `chain_in_if_condition` | `Safe` | *(none)* |
+| `chain_in_while_condition` | `Safe` | *(none)* |
+| `chain_read_beside_deref` | `Safe` | *(none)* |
+| `chain_read_beside_member` | `Safe` | *(none)* |
+| `chain_read_to_chain_store` | `Safe` | *(none)* |
+| `chain_store_formal_2hop` | `Safe` | *(none)* |
+| `chain_store_formal_3hop` | `Safe` | *(none)* |
+| `chain_store_formal_4hop` | `Safe` | *(none)* |
+| `chain_store_formal_add_assign` | `Safe` | *(none)* |
+| `chain_store_formal_post_inc_dec` | `Safe` | *(none)* |
+| `deref_dot_arrow_read_bound_untracked` | `Safe` | *(none)* |
+| `deref_dot_arrow_store_bound_untracked` | `Safe` | *(none)* |
+| `descriptor_stored_through_chain_refused` | `Unknown` | `unknown_alias:fd`, `unsupported:tracked descriptor `fd` read by a custody-neutral scalar route is outside the resource projection` |
+| `extended_five_selections_certifies` | `Safe` | *(none)* |
+| `extended_nested_aggregate_scalar_certifies` | `Safe` | *(none)* |
+| `extended_pointer_final_member_refuses` | `Unknown` | `unsupported:indirect memory access is outside the resource projection` |
+| `extended_union_pointee_certifies` | `Safe` | *(none)* |
+| `extended_void_ptr_link_view_certifies` | `Safe` | *(none)* |
+| `leak_beside_admitted_chain_accused` | `Unsafe` | `leak` |
+| `ordinary_int_stored_through_chain_certifies` | `Safe` | *(none)* |
+| `prefix_decrement_chain_bound_untracked` | `Safe` | *(none)* |
+| `record_object_root_addressed_refuses` | `Unknown` | `unknown_alias:s`, `unsupported:unsupported assignment expression` |
+| `record_object_root_certifies` | `Safe` | *(none)* |
+| `released_root_accused` | `Unsafe` | `unknown_alias:b`, `use_after_release` |
+| `tracked_owner_past_first_link_refuses` | `Unknown` | `unknown_alias:b->item->leaf` |
+| `tracked_root_mixed_path_live_certifies` | `Safe` | *(none)* |
+| `tracked_root_mixed_path_released_refuses` | `Unknown` | `unknown_alias:b->item` |
+| `tracked_root_mixed_path_unlinked_refuses` | `Unknown` | `unknown_alias:b->item` |
+| `tracked_root_released_child_refuses` | `Unknown` | `unknown_alias:b->item` |
+| `tracked_root_stored_live_child_certifies` | `Safe` | *(none)* |
+| `tracked_root_unstored_member_refuses` | `Unknown` | `unknown_alias:b->item` |
+| `unguarded_nullable_root_refuses` | `Unknown` | `unknown_alias:b` |
+
+#### `return_position_pointer_leaf` (25 cases)
+
+| Case ID | Verdict | Diagnostics |
+|---|---|---|
+| `acquired_base_return_refused` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression` |
+| `admitted_return_discharged_obligation_safe` | `Safe` | *(none)* |
+| `admitted_return_reports_live_obligation` | `Unsafe` | `Leak { acquisition_line: 2 }` |
+| `adversarial_address_of_return_refused` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression` |
+| `adversarial_explicit_deref_return_refused` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression` |
+| `adversarial_past_bound_chain_return_safe` | `Safe` | *(none)* |
+| `adversarial_subscript_return_safe` | `Safe` | *(none)* |
+| `adversarial_uncontracted_call_return_refused` | `Unknown` | `call to uncontracted function `z_unknown`` |
+| `adversarial_void_ptr_member_return_safe` | `Safe` | *(none)* |
+| `bound_base_3hop_condition_control` | `Safe` | *(none)* |
+| `bound_base_addressed_return` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression`, `unsupported assignment expression` |
+| `bound_base_call_arg_return` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression` |
+| `bound_base_condition_control` | `Safe` | *(none)* |
+| `bound_base_written_return` | `Unknown` | `UnknownAlias { variable: "other" }`, `unmodeled call, aggregate or indirect access in return expression` |
+| `bound_opaque_getter_refused` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression` |
+| `conditional_opaque_pointer_result_safe` | `Safe` | *(none)* |
+| `plain_canonical_place_escapes_safe` | `Safe` | *(none)* |
+| `plain_canonical_place_not_returned_leaks` | `Unsafe` | `Leak { acquisition_line: 2 }` |
+| `pointer_leaf_depth_1` | `Safe` | *(none)* |
+| `pointer_leaf_depth_2` | `Safe` | *(none)* |
+| `pointer_leaf_depth_3` | `Safe` | *(none)* |
+| `protected_opaque_getter_refused` | `Unknown` | `UnknownAlias { variable: "getter" }`, `unmodeled call, aggregate or indirect access in return expression` |
+| `released_base_return_refused` | `Unknown` | `unmodeled call, aggregate or indirect access in return expression` |
+| `scalar_leaf_return_unchanged_safe` | `Safe` | *(none)* |
+| `untracked_opaque_getter_safe` | `Safe` | *(none)* |
+
+#### `cg06_value_connectives` (54 cases)
+
+| Case ID | Verdict | Diagnostics |
+|---|---|---|
+| `connective_in_if_condition_safe` | `Safe` | *(none)* |
+| `each_edge_releases_one_other_leaks` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `each_edge_releases_one_then_flipped_free_refused` | `Unknown` | `Unsupported { description: "arguments do not match resource contract for `q_free`" }` |
+| `gnu_elvis_borrow_then_free_safe` | `Safe` | *(none)* |
+| `gnu_elvis_impure_lhs_refused` | `Unknown` | `Unsupported { description: "unmodeled expression may mutate a formal resource identity" }` |
+| `gnu_elvis_release_on_zero_leaks` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `gnu_elvis_release_then_free_double_release` | `Unsafe` | `DoubleRelease { acquisition_line: 14 }` |
+| `lean_merge_vector_1` | `Unknown` | `UnknownAlias { variable: "r" }` |
+| `lean_merge_vector_2` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `lean_merge_vector_3` | `Safe` | *(none)* |
+| `lean_merge_vector_4` | `Unsafe` | `DoubleRelease { acquisition_line: 14 }` |
+| `lean_merge_vector_5` | `Safe` | *(none)* |
+| `merged_owned_identities_release_refused` | `Unknown` | `UnknownAlias { variable: "r" }` |
+| `parenthesised_comma_middle_safe` | `Safe` | *(none)* |
+| `region_inside_statement_expr_refused` | `Unknown` | `Unsupported { description: "braced initializer, expression, or declaration is not modeled" }` |
+| `release_on_nonnull_edge_safe` | `Safe` | *(none)* |
+| `release_one_edge_assigned_leaks` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `release_one_edge_discarded_leaks` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `rule114_115_realloc_wrapper_if` | `Safe` | *(none)* |
+| `rule114_115_realloc_wrapper_ternary` | `Safe` | *(none)* |
+| `rule114_119_doc_interior_if` | `Safe` | *(none)* |
+| `rule114_119_doc_interior_ternary` | `Safe` | *(none)* |
+| `rule114_flb_json_mut_obj_contracted_owned_if` | `Safe` | *(none)* |
+| `rule114_flb_json_mut_obj_contracted_owned_ternary` | `Safe` | *(none)* |
+| `rule114_flb_json_mut_obj_uncontracted_arm` | `Unknown` | `Unsupported { description: "unmodeled call, aggregate or indirect access in return expression" }` |
+| `rule114_impure_pointer_store_in_condition_refused` | `Unknown` | `Unsupported { description: "unmodeled call, aggregate or indirect access in return expression" }` |
+| `rule114_impure_uncontracted_call_in_condition_refused` | `Unknown` | `Unsupported { description: "unmodeled call, aggregate or indirect access in return expression" }` |
+| `rule114_leak_on_false_arm_if` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `rule114_leak_on_false_arm_ternary` | `Unsafe` | `Leak { acquisition_line: 14 }` |
+| `rule114_nested_ternary_return_if` | `Safe` | *(none)* |
+| `rule114_nested_ternary_return_ternary` | `Safe` | *(none)* |
+| `rule114_null_refined_nullable_consumed_if` | `Safe` | *(none)* |
+| `rule114_null_refined_nullable_consumed_ternary` | `Safe` | *(none)* |
+| `rule114_null_refined_owned_local_if` | `Safe` | *(none)* |
+| `rule114_null_refined_owned_local_ternary` | `Safe` | *(none)* |
+| `rule114_reallocated_local_call_arm_refused` | `Unknown` | `Unsupported { description: "unmodeled call, aggregate or indirect access in return expression" }` |
+| `rule114_stack_local_interior_address_arm_refused` | `Unknown` | `Unsupported { description: "unmodeled call, aggregate or indirect access in return expression" }` |
+| `sibling_effect_beside_region_refused` | `Unknown` | `Unsupported { description: "unmodeled increment or decrement expression" }` |
+| `uncontracted_call_on_one_edge_refused` | `Unknown` | `Unsupported { description: "nested call `opaque` inside a modeled call is outside the resource projection" }` |
+| `unparenthesised_comma_middle_refused` | `Unknown` | `Unsupported { description: "local declaration may shadow a formal resource identity" }` |
+| `value_region_01_decl_and` | `Safe` | *(none)* |
+| `value_region_02_assign_or` | `Safe` | *(none)* |
+| `value_region_03_member_store_cond` | `Safe` | *(none)* |
+| `value_region_04_decl_null_guard_cond` | `Safe` | *(none)* |
+| `value_region_05_compound_assign_cond` | `Safe` | *(none)* |
+| `value_region_06_call_actual_ptr_cond` | `Safe` | *(none)* |
+| `value_region_07_call_actual_nested_str_cond` | `Safe` | *(none)* |
+| `value_region_08_return_borrow_cond` | `Safe` | *(none)* |
+| `value_region_09_return_cast_member_cond` | `Safe` | *(none)* |
+| `value_region_10_return_guard_member_cond` | `Safe` | *(none)* |
+| `value_region_11_place_base_cond` | `Safe` | *(none)* |
+| `value_region_12_discarded_release_or_consume` | `Safe` | *(none)* |
+| `value_region_13_chained_assign_cond` | `Safe` | *(none)* |
+| `value_region_14_arith_borrow_cond` | `Safe` | *(none)* |
+
+#### `return_expression_families` (32 cases)
+
+| Case ID | Verdict | Diagnostics |
+|---|---|---|
+| `accessor_read_then_release_safe` | `Safe` | *(none)* |
+| `accessor_release_then_read_not_safe` | `Unknown` | `unknown_alias:b` |
+| `bound_base_live_owned_leaks` | `Unsafe` | `leak` |
+| `bound_base_released_uar` | `Unsafe` | `UseAfterRelease`, `unknown_alias:b` |
+| `cast_owned_call_caller_drops_leaks` | `Unsafe` | `leak` |
+| `cast_owned_call_caller_frees_safe` | `Safe` | *(none)* |
+| `cast_owned_call_char_ptr_safe` | `Safe` | *(none)* |
+| `cast_owned_call_integer_refused` | `Unknown` | `unsupported:unmodeled call, aggregate or indirect access in return expression` |
+| `cast_owned_call_nested_struct_ptr_safe` | `Safe` | *(none)* |
+| `cast_owned_call_parenthesised_safe` | `Safe` | *(none)* |
+| `cast_owned_call_plain_safe` | `Safe` | *(none)* |
+| `cast_scalar_call_integer_safe` | `Safe` | *(none)* |
+| `derived_uncast_caller_frees_not_safe` | `Unsafe` | `InvalidRelease` |
+| `derived_under_cast_caller_frees_not_safe` | `Unknown` | `unknown_alias:r`, `unsupported:call to uncontracted function `find`` |
+| `derived_under_cast_refused` | `Unknown` | `unsupported:unmodeled call, aggregate or indirect access in return expression` |
+| `descriptor_control_plain_int_safe` | `Safe` | *(none)* |
+| `descriptor_tracked_read_as_data_refused` | `Unknown` | `unsupported:unmodeled call, aggregate or indirect access in return expression` |
+| `pointer_result_interior_borrowed_safe` | `Safe` | *(none)* |
+| `pointer_result_interior_released_refused` | `Unknown` | `unsupported:unmodeled call, aggregate or indirect access in return expression` |
+| `refused_call_uncast_blocker` | `Unknown` | `unsupported:call to uncontracted function `z_unknown`` |
+| `refused_call_under_cast_blocker` | `Unknown` | `unsupported:call to uncontracted function `z_unknown`` |
+| `scalar_read_and_ternary` | `Safe` | *(none)* |
+| `scalar_read_bitmask_cmp` | `Safe` | *(none)* |
+| `scalar_read_deep_chain_cmp` | `Safe` | *(none)* |
+| `scalar_read_enum_typedef_member` | `Safe` | *(none)* |
+| `scalar_read_member_through_cast` | `Safe` | *(none)* |
+| `scalar_read_null_guard_ternary` | `Safe` | *(none)* |
+| `scalar_read_sizeof_record` | `Safe` | *(none)* |
+| `scalar_shape_address_of_member_refused` | `Unknown` | `unsupported:unmodeled call, aggregate or indirect access in return expression` |
+| `scalar_shape_call_inside_expr_refused` | `Unknown` | `unsupported:unmodeled call, aggregate or indirect access in return expression` |
+| `skipped_pos_conditional_bound_base_uar` | `Unsafe` | `UseAfterRelease`, `unknown_alias:b` |
+| `skipped_pos_conditional_deref_formal_safe` | `Safe` | *(none)* |
+
+#### `slot_move_interior_borrow` (9 cases)
+
+| Case ID | Verdict | Diagnostics |
+|---|---|---|
+| `chunk_lifecycle_caller_read_base` | `Unknown` | `call to uncontracted function `flb_input_name`` |
+| `chunk_lifecycle_caller_read_tip` | `Safe` | *(none)* |
+| `chunk_lifecycle_copy_body_withdraws_declaration` | `Unsafe` | `Leak { acquisition_line: 8 }` |
+| `chunk_lifecycle_pinned_body_keeps_declaration` | `Safe` | *(none)* |
+| `chunk_lifecycle_release_borrowed_name_refused` | `Unknown` | `UnknownAlias { variable: "n" }` |
+| `chunk_lifecycle_releasing_body_withdraws_declaration` | `Unknown` | `call to `flb_input_name` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-parameter-contradiction)` |
+| `chunk_lifecycle_source_name_base` | `Unknown` | `call to uncontracted function `flb_input_name``, `unmodeled call, aggregate or indirect access in return expression` |
+| `chunk_lifecycle_source_name_tip` | `Safe` | *(none)* |
+| `chunk_lifecycle_use_after_instance_release_refused` | `Unknown` | `use of `n` after its object moved or its parent changed (interior-borrow-ended)` |
+
+## Part B: TA-3 single-source decision-vector pilot parity (4 areas, 5 JSON files, 11 tables, 0 diffs)
+
+| Pilot area | JSON file | Table | Legacy Rust rows | Legacy Lean rows | Single-source JSON / Generated Lean rows | Diffs |
+|---|---|---|---:|---:|---:|---:|
+| `borrowed_actual_decay_cast` (`QCore.BorrowedActualArrayDecayAndScalarCast`) | `crates/qcore-c-gateway/tests/vectors/borrowed_actual_decay_cast.vectors.json` | `deferred_root` | 8 | 8 | 8 | 0 |
+| `borrowed_actual_decay_cast` (`QCore.BorrowedActualArrayDecayAndScalarCast`) | `crates/qcore-c-gateway/tests/vectors/borrowed_actual_decay_cast.vectors.json` | `void_cast` | 10 | 10 | 10 | 0 |
+| `borrowed_actual_decay_cast` (`QCore.BorrowedActualArrayDecayAndScalarCast`) | `crates/qcore-c-gateway/tests/vectors/borrowed_actual_decay_cast.vectors.json` | `scalar_cast_element` | 7 | 7 | 7 | 0 |
+| `derived_null_premise_literal` (`QCore.DerivedNullPremiseAndLiteralFallback`) | `crates/qcore-c-gateway/tests/vectors/derived_null_premise_literal.vectors.json` | `premised` | 10 | 10 | 10 | 0 |
+| `derived_null_premise_literal` (`QCore.DerivedNullPremiseAndLiteralFallback`) | `crates/qcore-c-gateway/tests/vectors/derived_null_premise_literal.vectors.json` | `fallback_use` | 11 | 11 | 11 | 0 |
+| `custody_free_copy` (`QCore.CustodyFreeCopy`) | `crates/qcore-c-gateway/tests/vectors/custody_free_copy.vectors.json` | `decision` | 20 | 20 | 20 | 0 |
+| `custody_free_copy` (`QCore.ConstScalarCursor`) | `crates/qcore-c-gateway/tests/vectors/const_scalar_cursor.vectors.json` | `use_admitted` | 0 | 0 | 18 | 0 |
+| `custody_free_copy` (`QCore.ConstScalarCursor`) | `crates/qcore-c-gateway/tests/vectors/const_scalar_cursor.vectors.json` | `cursor_admitted` | 0 | 0 | 7 | 0 |
+| `file_scope_scalars` (`QCore.ScalarGlobalAndMemberAddr`) | `crates/qcore-c-gateway/tests/vectors/scalar_global_and_member_addr.vectors.json` | `all_file_scope_scalar` | 0 | 0 | 6 | 0 |
+| `file_scope_scalars` (`QCore.ScalarGlobalAndMemberAddr`) | `crates/qcore-c-gateway/tests/vectors/scalar_global_and_member_addr.vectors.json` | `admitted_file_scope_scalar` | 0 | 0 | 7 | 0 |
+| `file_scope_scalars` (`QCore.ScalarGlobalAndMemberAddr`) | `crates/qcore-c-gateway/tests/vectors/scalar_global_and_member_addr.vectors.json` | `eval_null_guarded_member_addr` | 0 | 0 | 2 | 0 |
+| **Total** | **5 JSON files** | **11 tables** | **66** | **66** | **106** | **0** |
+

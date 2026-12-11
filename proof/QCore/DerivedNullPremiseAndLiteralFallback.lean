@@ -109,24 +109,6 @@ theorem identity_agrees_with_rule_14n (t u m w : Bool) :
     premised ⟨t, u, m, .identity, w, false⟩ = QCore.NullDeref.premised ⟨t, u, m, true, w⟩ := by
   cases t <;> cases u <;> cases m <;> cases w <;> rfl
 
-/-- Shared vector table bound to `derived_null_premise_literal::tests::PREMISED_VECTORS`. -/
-def premisedVectors : List (Bool × Bool × Bool × DerivationClass × Bool × Bool × Bool) := [
-  (true, true, true, .identity, false, false, true),
-  (true, true, true, .derivedBorrowed, false, false, true),
-  (true, true, true, .derivedExact, false, false, false),
-  (true, true, true, .derivedInterior, false, false, false),
-  (true, true, true, .mixed, false, false, false),
-  (false, true, true, .derivedBorrowed, false, false, false),
-  (true, false, true, .derivedBorrowed, false, false, false),
-  (true, true, false, .derivedBorrowed, false, false, false),
-  (true, true, true, .derivedBorrowed, true, false, false),
-  (true, true, true, .derivedBorrowed, false, true, false)
-]
-
-theorem premised_vectors_hold :
-    premisedVectors.all (fun (t, u, m, d, w, n, p) => premised ⟨t, u, m, d, w, n⟩ == p) = true := by
-  decide
-
 /-! ## Part 2: Read-only string-literal formal fallback -/
 
 inductive FallbackUse where
@@ -235,24 +217,5 @@ theorem unbound_admitted_fallback_leaves_unbound_and_silent
     (literalFallbackTransfer true st d src).1.bindings d = none ∧
     (literalFallbackTransfer true st d src).2 = false := by
   simp [literalFallbackTransfer, QCore.CustodyFreeCopy.unbind, hs, hd]
-
-/-- Shared vector table bound to `derived_null_premise_literal::tests::FALLBACK_USE_VECTORS`. -/
-def fallbackUseVectors : List (FallbackUse × Decision) := [
-  (.literalRebind, .admit),
-  (.nonLiteralRebind, .withhold),
-  (.nullTest, .admit),
-  (.dereference, .admit),
-  (.callArgument, .withhold),
-  (.copyToLocal, .withhold),
-  (.initLocal, .withhold),
-  (.return, .withhold),
-  (.write, .withhold),
-  (.address, .withhold),
-  (.other, .withhold)
-]
-
-theorem fallback_use_vectors_hold :
-    fallbackUseVectors.all (fun (u, d) => decideFallbackUse u == d) = true := by
-  decide
 
 end QCore.DerivedNullPremiseAndLiteralFallback

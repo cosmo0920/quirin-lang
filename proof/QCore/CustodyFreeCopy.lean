@@ -103,33 +103,6 @@ def decide : Subject → Use → Decision
   | .copy, .other => .withhold
   | .copy, _ => .admit
 
-/-- The decision vectors, spelled as `custody_free_copy::DECISION_VECTORS`. -/
-def decisionVectors : List (Subject × Use × Decision) :=
-  [ (.formal, .copyToLocal, .admit)
-  , (.formal, .initLocal, .admit)
-  , (.formal, .nullTest, .admit)
-  , (.formal, .dereference, .admit)
-  , (.formal, .callArgument, .admit)
-  , (.formal, .rebind, .withhold)
-  , (.formal, .return, .admit)
-  , (.formal, .write, .withhold)
-  , (.formal, .address, .withhold)
-  , (.formal, .other, .withhold)
-  , (.copy, .copyToLocal, .admit)
-  , (.copy, .initLocal, .admit)
-  , (.copy, .nullTest, .admit)
-  , (.copy, .dereference, .admit)
-  , (.copy, .callArgument, .admit)
-  , (.copy, .rebind, .admit)
-  , (.copy, .return, .withhold)
-  , (.copy, .write, .withhold)
-  , (.copy, .address, .withhold)
-  , (.copy, .other, .withhold) ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all (fun (s, u, d) => decide s u == d) = true := by
-  decide
-
 /-- The reading for one formal and its copies: every reference admitted, and
 the never-bound premise answered for the formal and every copy. -/
 def admits (neverBound : Bool) (refs : List (Subject × Use)) : Bool :=

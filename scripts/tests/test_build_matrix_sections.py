@@ -116,10 +116,76 @@ def lean_audits_on_disk():
     return len(list((ROOT / "proof").glob("Audit*.lean")))
 
 
-# CARD-GATE-NEW-AUDIT-MATRIX-COUNT (card GATE-SCOPE-PRECISE-SELECTION):
-# scripts/gate_scope.py gives a card's Python suite the card's base in this
-# variable; the standing gate and `gate_scope.py --landing` never set it.
+# CARD-GATE-NEW-AUDIT-MATRIX-COUNT (card GATE-SCOPE-PRECISE-SELECTION) and
+# TA-5 (user decision 4 of 2026-12-11):
+# scripts/gate_scope.py gives a card's Python suite the card's base in
+# CARD_GATE_BASE_ENV, and exports LANDING_GATE_ENV="1" on `--landing`.
 CARD_GATE_BASE_ENV = "QUIRIN_CARD_GATE_BASE"
+LANDING_GATE_ENV = "QUIRIN_LANDING_GATE"
+
+
+def check_committed_lean_audit_relation(
+    committed_validation,
+    produced_validation,
+    *,
+    landing: bool,
+    base: str | None = None,
+):
+    """Verify the committed acceptance matrix's Lean-audit fields against the
+    freshly produced matrix (card TA-5, plan §2.4 row 7, user decision 4).
+
+    Always-true relations (enforced in every mode):
+      * produced.lean_audits == len(produced.lean_audit_files)
+      * committed.lean_audits == len(committed.lean_audit_files)
+
+    Mode-specific relations:
+      * landing=True (`QUIRIN_LANDING_GATE=1`): exact equality of
+        `committed.lean_audit_files == produced.lean_audit_files` and counts.
+      * landing=False with `QUIRIN_CARD_GATE_BASE`: existing card-gate drift
+        bound (`drift <= allowed`) excusing only base drift and audits the
+        card itself added or removed.
+      * landing=False without `QUIRIN_CARD_GATE_BASE`: `set(committed) <=
+        set(produced)` so pre-existing matrix lag on ad-hoc branch runs does
+        not fail, while any dropped audit or self-inconsistency fails closed.
+    """
+    produced_files = produced_validation["lean_audit_files"]
+    if produced_validation["lean_audits"] != len(produced_files):
+        raise AssertionError(
+            f"produced lean_audits ({produced_validation['lean_audits']}) != "
+            f"len(produced lean_audit_files) ({len(produced_files)})"
+        )
+    committed_files = committed_validation["lean_audit_files"]
+    if committed_validation["lean_audits"] != len(committed_files):
+        raise AssertionError(
+            f"committed matrix is self-inconsistent: lean_audits "
+            f"({committed_validation['lean_audits']}) != "
+            f"len(lean_audit_files) ({len(committed_files)})"
+        )
+    if landing:
+        if committed_files != produced_files or committed_validation["lean_audits"] != produced_validation["lean_audits"]:
+            added = sorted(set(produced_files) - set(committed_files))
+            missing = sorted(set(committed_files) - set(produced_files))
+            raise AssertionError(
+                f"landing gate requires exact Lean-audit parity between committed "
+                f"matrix ({committed_validation['lean_audits']}) and disk "
+                f"({produced_validation['lean_audits']}); "
+                f"missing from matrix={added}, missing from disk={missing}"
+            )
+        return
+    if base:
+        drift, allowed = lean_audit_drift_allowed_on_a_card(
+            base, committed_files, produced_files
+        )
+        if not (drift <= allowed):
+            raise AssertionError(
+                f"audit names the card gate cannot excuse: {sorted(drift - allowed)}"
+            )
+        return
+    dropped = sorted(set(committed_files) - set(produced_files))
+    if dropped:
+        raise AssertionError(
+            f"committed matrix names Lean audits absent from disk (dropped audits): {dropped}"
+        )
 
 
 def git_at(*args):
@@ -176,6 +242,46 @@ class CardGateAuditDrift(unittest.TestCase):
             self.skipTest("git is not installed")
         with self.assertRaises(AssertionError):
             lean_audit_drift_allowed_on_a_card("no-such-revision-r19a", [], [])
+
+
+class MatrixLeanCountRelationSelfTests(unittest.TestCase):
+    """TA-5 (user decision 4): fail-closed self-tests for landing vs non-landing
+    matrix Lean-audit relations."""
+
+    @staticmethod
+    def _val(files, count=None):
+        return {
+            "lean_audit_files": list(files),
+            "lean_audits": len(files) if count is None else count,
+        }
+
+    def test_synthetic_stale_matrix_passes_without_landing_var_and_fails_with_it(self):
+        committed = self._val(["AuditA.lean", "AuditB.lean"])
+        produced = self._val(["AuditA.lean", "AuditB.lean", "AuditC.lean"])
+        # Non-landing: committed is a self-consistent subset of produced -> passes.
+        check_committed_lean_audit_relation(committed, produced, landing=False)
+        # Landing (QUIRIN_LANDING_GATE=1): stale matrix must fail closed.
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_lean_audit_relation(committed, produced, landing=True)
+        self.assertIn("AuditC.lean", str(ctx.exception))
+
+    def test_self_inconsistent_matrix_fails_in_both_modes(self):
+        committed = self._val(["AuditA.lean"], count=2)
+        produced = self._val(["AuditA.lean", "AuditB.lean"])
+        for landing in (False, True):
+            with self.subTest(landing=landing):
+                with self.assertRaises(AssertionError) as ctx:
+                    check_committed_lean_audit_relation(committed, produced, landing=landing)
+                self.assertIn("self-inconsistent", str(ctx.exception))
+
+    def test_dropped_audit_fails_in_both_modes(self):
+        committed = self._val(["AuditA.lean", "AuditB.lean"])
+        produced = self._val(["AuditA.lean"])
+        for landing in (False, True):
+            with self.subTest(landing=landing):
+                with self.assertRaises(AssertionError) as ctx:
+                    check_committed_lean_audit_relation(committed, produced, landing=landing)
+                self.assertIn("AuditB.lean", str(ctx.exception))
 
 
 def write_gate(scratch, lean_audits=None, clang=None, recording=CLANG_BANNER, exit_code="0",
@@ -295,30 +401,21 @@ class BuildMatrixSections(unittest.TestCase):
         )
         # Non-vacuity: the assertions above compare the produced values to the
         # live sources, never to the committed file, so they cannot be
-        # comparing a value to itself. The original form of this check
-        # asserted the committed values were stale, which was true only until
-        # the wave-9 consolidation adopted the regenerated output; the steady
-        # state after adoption is agreement, pinned here.
-        base = os.environ.get(CARD_GATE_BASE_ENV)
-        if not base:
-            self.assertEqual(
-                [committed["versions"]["qcore_schemas_rust_api"],
-                 committed["validation"]["lean_audits"]],
-                [produced["versions"]["qcore_schemas_rust_api"],
-                 produced["validation"]["lean_audits"]],
-            )
-            return
-        # A card's gate: the matrix is the integrator's record, regenerated at
-        # landing, so it may lag the tree by the card's own audits (and by the
-        # drift its base had); the landing gate keeps the exact check above.
-        self.assertEqual(committed["versions"]["qcore_schemas_rust_api"],
-                         produced["versions"]["qcore_schemas_rust_api"])
-        committed_files = committed["validation"]["lean_audit_files"]
-        self.assertEqual(committed["validation"]["lean_audits"], len(committed_files))
-        drift, allowed = lean_audit_drift_allowed_on_a_card(
-            base, committed_files, produced["validation"]["lean_audit_files"])
-        self.assertLessEqual(drift, allowed,
-                             f"audit names the card gate cannot excuse: {sorted(drift - allowed)}")
+        # comparing a value to itself. Exact committed-vs-disk Lean-audit
+        # equality is enforced on landing gates (`QUIRIN_LANDING_GATE=1`, user
+        # decision 4, card TA-5); card gates keep the `QUIRIN_CARD_GATE_BASE`
+        # drift bound; ad-hoc branch runs assert the always-true self-consistency
+        # and subset relations.
+        self.assertEqual(
+            committed["versions"]["qcore_schemas_rust_api"],
+            produced["versions"]["qcore_schemas_rust_api"],
+        )
+        check_committed_lean_audit_relation(
+            committed["validation"],
+            produced["validation"],
+            landing=os.environ.get(LANDING_GATE_ENV) == "1",
+            base=os.environ.get(CARD_GATE_BASE_ENV),
+        )
 
     def test_gate_numbers_are_supplied_or_labelled_as_carried(self):
         with tempfile.TemporaryDirectory(prefix="qcore-matrix-") as scratch:
