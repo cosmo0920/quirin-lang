@@ -29,4 +29,71 @@ def mergeVectors : List (String × Bool) :=
   , ("void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }", true)
   ]
 
+def admissionVectors : List (Bool × Bool × Bool × (Option Bool) × Bool) :=
+  [ (true, true, true, none, true)
+  , (true, true, false, none, true)
+  , (true, false, true, none, true)
+  , (true, false, false, none, false)
+  , (false, true, true, none, false)
+  , (true, true, true, some true, true)
+  , (true, true, true, some false, false)
+  , (false, false, false, some false, false)
+  ]
+
+theorem admission_vectors_hold :
+    admissionVectors.all (fun (a0, a1, a2, a3, expected) => admit a0 a1 a2 a3 == expected) = true := by
+  decide
+
+def composedVectors : List (Bool × Bool × Bool × (Option Bool) × (Option Bool) × Bool) :=
+  [ (true, true, true, none, some false, true)
+  , (false, true, true, none, none, false)
+  , (false, true, true, none, some true, true)
+  , (false, true, true, none, some false, false)
+  , (true, false, false, none, some true, true)
+  , (true, false, false, none, some false, false)
+  , (false, false, false, none, some true, true)
+  , (true, true, true, some false, some true, false)
+  , (false, true, true, some false, some true, false)
+  , (false, true, true, some true, some true, true)
+  ]
+
+theorem composed_vectors_hold :
+    composedVectors.all (fun (a0, a1, a2, a3, a4, expected) => admitComposed a0 a1 a2 a3 a4 == expected) = true := by
+  decide
+
+def footprintVectors : List (String × Bool) :=
+  [ ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(r_wrap(p)));", true)
+  , ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(p));", false)
+  , ("void *q = q_alloc(); cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(q));", false)
+  , ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_borrow_code(p));", true)
+  , ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, opaque());", false)
+  , ("int n = 0; cg_log(\"%d %d\", p ? 1 : 0, n++);", false)
+  , ("cg_log(\"%d %d\", p ? r_release_code(p) : 0, r_borrow_code(p));", false)
+  , ("int n = 0; cg_log(\"%d %d\", n ? 1 : 0, cg_count(&n));", false)
+  ]
+
+theorem footprint_vectors_count : footprintVectors.length = 8 := by decide
+
+def regionVectors : List (String × String × Nat × Nat × Nat) :=
+  [ ("int subject(int a, int b) { int x = 0; x = (a && b); return x; }", "value &&", 1, 1, 0)
+  , ("int subject(int a, int b) { int x = 0; x = (a || b); return x; }", "value ||", 1, 0, 1)
+  , ("int subject(int a, int b) { int x = 0; x = a ? b : 1; return x; }", "conditional", 1, 1, 0)
+  , ("int subject(int a, int b) { int x = 0; x = a ?: b; return x; }", "omitted-middle conditional", 1, 0, 1)
+  , ("int subject(int a, int b) { int x = 0; x = a ? b++ : b--; return x; }", "conditional", 1, 2, 2)
+  ]
+
+def exclusiveVectors : List (String × Bool) :=
+  [ ("int subject(int c, int y) { int x = 0; x = c ? y++ : y--; return x; }", true)
+  , ("int subject(int c, int y) { int x = 0; x = (c ? y++ : 0) + y; return x; }", false)
+  , ("int subject(int c, int y) { int x = 0; x = (c && y++) + y; return x; }", false)
+  , ("int subject(int c, int y, int z) { int x = 0; x = (c ? y++ : 0) + z; return x; }", true)
+  ]
+
+def controlVectors : List (String × String × Bool) :=
+  [ ("branch", "read", true)
+  , ("branch", "write", true)
+  , ("merge", "call", true)
+  , ("merge", "branch", true)
+  ]
+
 end QCore.Vectors.ValueConnectivesVectors

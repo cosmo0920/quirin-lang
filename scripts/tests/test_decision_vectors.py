@@ -58,13 +58,32 @@ HAND_COPIED_VECTORS_RE = re.compile(r"\bconst\s+[A-Z0-9_]*_VECTORS\b")
 # Retired hand-written Lean vector tables that were migrated to `decision-vectors/1`
 # and must not reappear in their original `proof/QCore/*.lean` modules.
 RETIRED_LEAN_VECTOR_TABLES: dict[str, tuple[str, ...]] = {
-    "proof/QCore/ValueConnectives.lean": ("mergeVectors",),
+    "proof/QCore/ValueConnectives.lean": (
+        "admissionVectors",
+        "composedVectors",
+        "controlVectors",
+        "exclusiveVectors",
+        "footprintVectors",
+        "mergeVectors",
+        "regionVectors",
+    ),
 }
 
-# Frozen set of 105 tracked Rust modules declaring `const *_VECTORS`
-# (shrunk from 108 in card TA-5 after retiring the 3 pilot modules:
-# `borrowed_actual_decay_cast.rs`, `custody_free_copy.rs`,
-# `derived_null_premise_literal.rs`).
+# Retired Rust modules whose hand-copied `const *_VECTORS` tables were migrated
+# to `decision-vectors/1` and must neither re-declare `const *_VECTORS` nor
+# reappear in `LEGACY_UNMIGRATED_VECTOR_MODULES`.
+RETIRED_RUST_VECTOR_MODULES = frozenset({
+    "crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs",
+    "crates/qcore-c-gateway/src/connective_footprints.rs",
+    "crates/qcore-c-gateway/src/custody_free_copy.rs",
+    "crates/qcore-c-gateway/src/derived_null_premise_literal.rs",
+    "crates/qcore-c-gateway/src/value_connective.rs",
+})
+
+# Frozen set of 103 tracked Rust modules declaring `const *_VECTORS`
+# (shrunk from 108 in card TA-5 after retiring 3 pilot modules, and from 105
+# in card TA-VCV after retiring `value_connective.rs` and
+# `connective_footprints.rs`).
 #
 # Do NOT append new modules to this allowlist. New decision modules must use
 # `tests/vectors/<module>.vectors.json` + `python3 scripts/gen_decision_vectors.py`.
@@ -98,7 +117,6 @@ LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/qcore-c-gateway/src/cast_semantics.rs",
     "crates/qcore-c-gateway/src/condition_acquisition.rs",
     "crates/qcore-c-gateway/src/condvar_census/declared_roles.rs",
-    "crates/qcore-c-gateway/src/connective_footprints.rs",
     "crates/qcore-c-gateway/src/cross_unit_carry.rs",
     "crates/qcore-c-gateway/src/cross_unit_relational.rs",
     "crates/qcore-c-gateway/src/deep_unit_ast.rs",
@@ -171,7 +189,6 @@ LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/qcore-c-gateway/src/typedef_scalar_element.rs",
     "crates/qcore-c-gateway/src/union_bitfield.rs",
     "crates/qcore-c-gateway/src/va_list_protocol.rs",
-    "crates/qcore-c-gateway/src/value_connective.rs",
     "crates/qcore-c-gateway/src/variadic_tail_actuals.rs",
     "crates/qcore-c-gateway/src/void_view.rs",
 })
@@ -200,6 +217,25 @@ def check_enrollment(
             f"unenrolled decision-vector module `{mod}` declares hand-copied `const *_VECTORS`; "
             "add a single-source `tests/vectors/<module>.vectors.json` and run "
             "`python3 scripts/gen_decision_vectors.py` instead"
+        )
+    return errors
+
+
+def check_retired_rust_modules(
+    hand_copied_modules: set[str],
+    legacy_allowlist: frozenset[str] = LEGACY_UNMIGRATED_VECTOR_MODULES,
+    retired: frozenset[str] = RETIRED_RUST_VECTOR_MODULES,
+) -> list[str]:
+    """Fail closed if a retired Rust module re-declares `const *_VECTORS` or rejoins the allowlist."""
+    errors: list[str] = []
+    for mod in sorted(hand_copied_modules & retired):
+        errors.append(
+            f"retired Rust vector module `{mod}` re-declared hand-copied `const *_VECTORS`; "
+            "keep it in `tests/vectors/*.vectors.json`"
+        )
+    for mod in sorted(legacy_allowlist & retired):
+        errors.append(
+            f"retired Rust vector module `{mod}` reappeared in LEGACY_UNMIGRATED_VECTOR_MODULES"
         )
     return errors
 
@@ -264,6 +300,12 @@ def validate_audit_bindings(
                 errors.append(
                     f"{source_label}: `proof/{audit_name}` missing `#print axioms {thm}`"
                 )
+        if table.get("expected_count") is not None:
+            count_thm = f"{vectors_mod}.{table['name']}_vectors_count"
+            if f"#print axioms {count_thm}" not in text:
+                errors.append(
+                    f"{source_label}: `proof/{audit_name}` missing `#print axioms {count_thm}`"
+                )
     return errors
 
 
@@ -310,13 +352,33 @@ class DecisionVectorsTests(unittest.TestCase):
         self.assertEqual(errors, [], "\n".join(errors))
 
     def test_retired_pilots_stay_gone(self):
-        retired = {
-            "crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs",
-            "crates/qcore-c-gateway/src/custody_free_copy.rs",
-            "crates/qcore-c-gateway/src/derived_null_premise_literal.rs",
-        }
-        self.assertEqual(self.hand_copied & retired, set())
-        self.assertEqual(LEGACY_UNMIGRATED_VECTOR_MODULES & retired, set())
+        errors = check_retired_rust_modules(
+            self.hand_copied,
+            LEGACY_UNMIGRATED_VECTOR_MODULES,
+            RETIRED_RUST_VECTOR_MODULES,
+        )
+        self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_self_check_retired_rust_module_reappearance_fails_closed(self):
+        fake_mod = "crates/qcore-c-gateway/src/value_connective.rs"
+        errors = check_retired_rust_modules(
+            self.hand_copied | {fake_mod},
+            LEGACY_UNMIGRATED_VECTOR_MODULES,
+            RETIRED_RUST_VECTOR_MODULES,
+        )
+        self.assertTrue(
+            any(fake_mod in e and "const *_VECTORS" in e for e in errors),
+            f"expected retired Rust module error naming {fake_mod}, got: {errors}",
+        )
+        allowlist_errors = check_retired_rust_modules(
+            self.hand_copied,
+            LEGACY_UNMIGRATED_VECTOR_MODULES | {fake_mod},
+            RETIRED_RUST_VECTOR_MODULES,
+        )
+        self.assertTrue(
+            any(fake_mod in e and "LEGACY_UNMIGRATED_VECTOR_MODULES" in e for e in allowlist_errors),
+            f"expected retired Rust allowlist error naming {fake_mod}, got: {allowlist_errors}",
+        )
 
     def test_retired_lean_tables_stay_gone(self):
         lean_texts: dict[str, str] = {}
@@ -328,18 +390,87 @@ class DecisionVectorsTests(unittest.TestCase):
         self.assertEqual(errors, [], "\n".join(errors))
 
     def test_self_check_retired_lean_table_reappearance_fails_closed(self):
-        fake_text = (
-            "namespace QCore.ValueConnectives\n"
-            "def mergeVectors : List (String × Bool) := []\n"
-            "end QCore.ValueConnectives\n"
-        )
-        errors = check_retired_lean_tables(
-            {"proof/QCore/ValueConnectives.lean": fake_text},
-            RETIRED_LEAN_VECTOR_TABLES,
+        for def_name in RETIRED_LEAN_VECTOR_TABLES["proof/QCore/ValueConnectives.lean"]:
+            fake_text = (
+                "namespace QCore.ValueConnectives\n"
+                f"def {def_name} : List Bool := []\n"
+                "end QCore.ValueConnectives\n"
+            )
+            errors = check_retired_lean_tables(
+                {"proof/QCore/ValueConnectives.lean": fake_text},
+                RETIRED_LEAN_VECTOR_TABLES,
+            )
+            self.assertTrue(
+                any(def_name in e and "ValueConnectives.lean" in e for e in errors),
+                f"expected retired Lean table error naming {def_name}, got: {errors}",
+            )
+
+    def test_self_check_option_bool_and_expected_count(self):
+        spec = {
+            "schema_version": 1,
+            "module": "sample_opt_count",
+            "lean_module": "QCore.ValueConnectives",
+            "lean_audit": "AuditValueConnectives.lean",
+            "tables": [
+                {
+                    "name": "sample_opt",
+                    "lean_fn": "admit",
+                    "call_style": "args",
+                    "expected_count": 3,
+                    "lean_output_type": "Bool",
+                    "fields": [
+                        {"name": "a", "lean_kind": "bool", "lean_type": "Bool"},
+                        {"name": "m", "lean_kind": "option_bool", "lean_type": "Option Bool"},
+                    ],
+                    "output_kind": "bool",
+                    "vectors": [
+                        {"id": "r1", "input": {"a": True, "m": None}, "expected": True},
+                        {"id": "r2", "input": {"a": True, "m": True}, "expected": True},
+                        {"id": "r3", "input": {"a": True, "m": False}, "expected": False},
+                    ],
+                }
+            ],
+        }
+        rendered = gdv.render_lean_module(spec, "synthetic.vectors.json")
+        self.assertIn("(true, none, true)", rendered)
+        self.assertIn("(true, some true, true)", rendered)
+        self.assertIn("(true, some false, false)", rendered)
+        self.assertIn("theorem sample_opt_vectors_count : sampleOptVectors.length = 3 := by decide", rendered)
+
+        # Invalid option_bool value fails closed.
+        bad_opt = json.loads(json.dumps(spec))
+        bad_opt["tables"][0]["vectors"][0]["input"]["m"] = "none"
+        with self.assertRaises(gdv.VectorSpecError):
+            gdv.validate_spec(bad_opt, "bad_opt.vectors.json")
+
+        # expected_count mismatch fails closed.
+        bad_count = json.loads(json.dumps(spec))
+        bad_count["tables"][0]["expected_count"] = 2
+        with self.assertRaises(gdv.VectorSpecError):
+            gdv.validate_spec(bad_count, "bad_count.vectors.json")
+
+        # Non-positive or bool expected_count fails closed.
+        for invalid_count in (0, -1, True):
+            bad_val = json.loads(json.dumps(spec))
+            bad_val["tables"][0]["expected_count"] = invalid_count
+            with self.assertRaises(gdv.VectorSpecError):
+                gdv.validate_spec(bad_val, "bad_count_val.vectors.json")
+
+        # Audit missing `#print axioms ..._vectors_count` fails closed.
+        errors = validate_audit_bindings(
+            spec,
+            "synthetic.vectors.json",
+            self.proof_rel_files,
+            {
+                "AuditValueConnectives.lean": (
+                    "import QCore.Vectors.ValueConnectivesVectors\n"
+                    "#print axioms QCore.Vectors.ValueConnectivesVectors.sample_opt_vectors_hold\n"
+                )
+            },
         )
         self.assertTrue(
-            any("mergeVectors" in e and "ValueConnectives.lean" in e for e in errors),
-            f"expected retired Lean table error naming mergeVectors, got: {errors}",
+            any("#print axioms QCore.Vectors.ValueConnectivesVectors.sample_opt_vectors_count" in e for e in errors),
+            f"expected missing count-theorem #print axioms error, got: {errors}",
         )
 
     def test_self_check_data_table_schema_and_audit_binding(self):

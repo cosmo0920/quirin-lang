@@ -278,5 +278,100 @@ Migrates `QCore.ValueConnectives.mergeVectors` (`proof/QCore/ValueConnectives.le
 | 4 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_release_code(p); q_free(p); }` | `false` | `Unsafe` (`safe() == false`) | `lean_merge_vector_4` / `Unsafe` | `DoubleRelease { acquisition_line: 14 }` | 0 |
 | 5 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }` | `true` | `Safe` (`safe() == true`) | `lean_merge_vector_5` / `Safe` | *(none)* | 0 |
 
+## Part E: TA-VCV remaining `QCore.ValueConnectives` tables parity (6 tables, 39 rows, 0 diffs)
+
+**Base revision:** `0253d0df8`  
+**Card:** `TA-VCV` (TA-CG06MV follow-ups; Hard Invariant 3: parity archived before any deletion)
+
+### Baseline verification commands on `0253d0df8` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test --lib -p qcore-c-gateway -- value_connective connective_footprints cg06_region_vectors_match_the_elaborator` | 0 | 10 passed, 0 failed (`value_connective::tests::*`, `connective_footprints::tests::*`, `elaboration::tests::cg06_region_vectors_match_the_elaborator`) | `private/gate-slot/20261211T143143Z-1569507-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 627 Lean audits passed | `private/gate-slot/20261211T143245Z-1571815-lean.json` |
+| `python3 scripts/gateway_verdicts.py check --base 0253d0df8` | 0 | `OK (6 lock(s), 309 top-level gateway test(s), base=0253d0df8)` | stdout |
+| `python3 scripts/gen_decision_vectors.py --check` | 0 | `6 vector file(s), 6 generated Lean module(s)` | stdout |
+
+### Summary across the 6 migrated tables (39 rows, 0 diffs)
+
+| Table | Lean theorem before | Lean theorem / def after (`QCore.Vectors.ValueConnectivesVectors`) | Legacy Lean rows | Legacy Rust rows | Single-source JSON rows | Diffs |
+|---|---|---|---:|---:|---:|---:|
+| `admissionVectors` | `QCore.ValueConnectives.admission_vectors_hold` | `admission_vectors_hold` (`call_style: "args"`, `admit`) | 8 | 8 (`ADMISSION_VECTORS`) | 8 | 0 |
+| `composedVectors` | `QCore.ValueConnectives.composed_vectors_hold` | `composed_vectors_hold` (`call_style: "args"`, `admitComposed`) | 10 | 10 (`COMPOSED_VECTORS`) | 10 | 0 |
+| `footprintVectors` | `QCore.ValueConnectives.footprint_vectors_count` (`= 8`) | `footprintVectors` (`call_style: "data"`) + `footprint_vectors_count` (`= 8`) | 8 | 8 (`FOOTPRINT_VECTORS`) | 8 | 0 |
+| `regionVectors` | *(none, data)* | `regionVectors` (`call_style: "data"`) | 5 | *(scraped by `elaboration.rs`)* | 5 | 0 |
+| `exclusiveVectors` | *(none, data)* | `exclusiveVectors` (`call_style: "data"`) | 4 | *(scraped by `elaboration.rs`)* | 4 | 0 |
+| `controlVectors` | *(none, data)* | `controlVectors` (`call_style: "data"`) | 4 | *(scraped by `elaboration.rs`)* | 4 | 0 |
+| **Total** | **3 theorems** | **3 theorems + 4 data defs** | **39** | **26 constants + 13 scraped** | **39** | **0** |
+
+### Side-by-side `admissionVectors` inventory (8 rows, 0 diffs)
+
+| Row | `siblings_effect_free` | `decision_effect_free` | `siblings_inert` | `omitted_middle_reads_only` | Lean `admit` | Rust `admit(...).is_ok()` | Diffs |
+|---:|---|---|---|---|---|---|---:|
+| 1 | `true` | `true` | `true` | `none` | `true` | `true` | 0 |
+| 2 | `true` | `true` | `false` | `none` | `true` | `true` | 0 |
+| 3 | `true` | `false` | `true` | `none` | `true` | `true` | 0 |
+| 4 | `true` | `false` | `false` | `none` | `false` | `false` | 0 |
+| 5 | `false` | `true` | `true` | `none` | `false` | `false` | 0 |
+| 6 | `true` | `true` | `true` | `some true` | `true` | `true` | 0 |
+| 7 | `true` | `true` | `true` | `some false` | `false` | `false` | 0 |
+| 8 | `false` | `false` | `false` | `some false` | `false` | `false` | 0 |
+
+### Side-by-side `composedVectors` inventory (10 rows, 0 diffs)
+
+| Row | `siblings_effect_free` | `decision_effect_free` | `siblings_inert` | `omitted_middle_reads_only` | `composed` | Lean `admitComposed` | Rust `admit_composed(...).is_ok()` | Diffs |
+|---:|---|---|---|---|---|---|---|---:|
+| 1 | `true` | `true` | `true` | `none` | `some false` | `true` | `true` | 0 |
+| 2 | `false` | `true` | `true` | `none` | `none` | `false` | `false` | 0 |
+| 3 | `false` | `true` | `true` | `none` | `some true` | `true` | `true` | 0 |
+| 4 | `false` | `true` | `true` | `none` | `some false` | `false` | `false` | 0 |
+| 5 | `true` | `false` | `false` | `none` | `some true` | `true` | `true` | 0 |
+| 6 | `true` | `false` | `false` | `none` | `some false` | `false` | `false` | 0 |
+| 7 | `false` | `false` | `false` | `none` | `some true` | `true` | `true` | 0 |
+| 8 | `true` | `true` | `true` | `some false` | `some true` | `false` | `false` | 0 |
+| 9 | `false` | `true` | `true` | `some false` | `some true` | `false` | `false` | 0 |
+| 10 | `false` | `true` | `true` | `some true` | `some true` | `true` | `true` | 0 |
+
+### Side-by-side `footprintVectors` inventory (8 rows, 0 diffs)
+
+| Row | C body (`subject`) | Lean expected | Rust `admitted(body)` | Diffs |
+|---:|---|---|---|---|
+| 1 | `cg_log("%d %d", p ? r_borrow_code(p) : 0, r_release_code(r_wrap(p)));` | `true` | `true` | 0 |
+| 2 | `cg_log("%d %d", p ? r_borrow_code(p) : 0, r_release_code(p));` | `false` | `false` | 0 |
+| 3 | `void *q = q_alloc(); cg_log("%d %d", p ? r_borrow_code(p) : 0, r_release_code(q));` | `false` | `false` | 0 |
+| 4 | `cg_log("%d %d", p ? r_borrow_code(p) : 0, r_borrow_code(p));` | `true` | `true` | 0 |
+| 5 | `cg_log("%d %d", p ? r_borrow_code(p) : 0, opaque());` | `false` | `false` | 0 |
+| 6 | `int n = 0; cg_log("%d %d", p ? 1 : 0, n++);` | `false` | `false` | 0 |
+| 7 | `cg_log("%d %d", p ? r_release_code(p) : 0, r_borrow_code(p));` | `false` | `false` | 0 |
+| 8 | `int n = 0; cg_log("%d %d", n ? 1 : 0, cg_count(&n));` | `false` | `false` | 0 |
+
+### Side-by-side `regionVectors` inventory (5 rows, 0 diffs)
+
+| Row | C source | Form | Lean `(cond, arm0, arm1)` | Rust `elaborate` `(cond, arm0, arm1)` | Diffs |
+|---:|---|---|---|---|---:|
+| 1 | `int subject(int a, int b) { int x = 0; x = (a && b); return x; }` | `value &&` | `(1, 1, 0)` | `(1, 1, 0)` | 0 |
+| 2 | `int subject(int a, int b) { int x = 0; x = (a || b); return x; }` | `value \|\|` | `(1, 0, 1)` | `(1, 0, 1)` | 0 |
+| 3 | `int subject(int a, int b) { int x = 0; x = a ? b : 1; return x; }` | `conditional` | `(1, 1, 0)` | `(1, 1, 0)` | 0 |
+| 4 | `int subject(int a, int b) { int x = 0; x = a ?: b; return x; }` | `omitted-middle conditional` | `(1, 0, 1)` | `(1, 0, 1)` | 0 |
+| 5 | `int subject(int a, int b) { int x = 0; x = a ? b++ : b--; return x; }` | `conditional` | `(1, 2, 2)` | `(1, 2, 2)` | 0 |
+
+### Side-by-side `exclusiveVectors` inventory (4 rows, 0 diffs)
+
+| Row | C source | Lean expected | Rust `elaborate(...).is_ok()` | Diffs |
+|---:|---|---|---|---|
+| 1 | `int subject(int c, int y) { int x = 0; x = c ? y++ : y--; return x; }` | `true` | `true` | 0 |
+| 2 | `int subject(int c, int y) { int x = 0; x = (c ? y++ : 0) + y; return x; }` | `false` | `false` | 0 |
+| 3 | `int subject(int c, int y) { int x = 0; x = (c && y++) + y; return x; }` | `false` | `false` | 0 |
+| 4 | `int subject(int c, int y, int z) { int x = 0; x = (c ? y++ : 0) + z; return x; }` | `true` | `true` | 0 |
+
+### Side-by-side `controlVectors` inventory (4 rows, 0 diffs)
+
+| Row | Event A | Event B | Lean expected | Rust `commutes(a,b)` & `commutes(b,a)` | Diffs |
+|---:|---|---|---|---|---:|
+| 1 | `branch` | `read` | `true` | `true` | 0 |
+| 2 | `branch` | `write` | `true` | `true` | 0 |
+| 3 | `merge` | `call` | `true` | `true` | 0 |
+| 4 | `merge` | `branch` | `true` | `true` | 0 |
+
 
 

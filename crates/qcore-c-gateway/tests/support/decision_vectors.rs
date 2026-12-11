@@ -57,6 +57,8 @@ pub struct VectorTable {
     pub lean_output_type: String,
     pub fields: Vec<VectorField>,
     pub output_kind: String,
+    #[serde(default)]
+    pub expected_count: Option<usize>,
     pub vectors: Vec<VectorRow>,
 }
 
@@ -88,6 +90,19 @@ impl VectorRow {
             .get(field)
             .and_then(Value::as_bool)
             .unwrap_or_else(|| panic!("vector `{}`: missing or non-bool field `{field}`", self.id))
+    }
+
+    /// Read a required `option_bool` input field (`null` -> `None`, `bool` -> `Some(b)`).
+    #[allow(dead_code)]
+    pub fn opt_bool(&self, field: &str) -> Option<bool> {
+        match self.input.get(field) {
+            Some(Value::Null) => None,
+            Some(Value::Bool(b)) => Some(*b),
+            _ => panic!(
+                "vector `{}`: missing or non-option_bool field `{field}`",
+                self.id
+            ),
+        }
     }
 
     /// Read a required string (enum) input field.
@@ -195,6 +210,14 @@ impl VectorRow {
             .as_str()
             .unwrap_or_else(|| panic!("vector `{}`: expected value must be a string", self.id))
     }
+
+    /// Read a non-negative integer (`nat`) `expected` value.
+    #[allow(dead_code)]
+    pub fn expected_nat(&self) -> u64 {
+        self.expected
+            .as_u64()
+            .unwrap_or_else(|| panic!("vector `{}`: expected value must be a u64", self.id))
+    }
 }
 
 impl VectorFile {
@@ -269,7 +292,13 @@ impl VectorFile {
                 assert!(
                     matches!(
                         field.lean_kind.as_str(),
-                        "bool" | "enum" | "nat" | "string" | "list_enum" | "list_pair_bool_enum"
+                        "bool"
+                            | "option_bool"
+                            | "enum"
+                            | "nat"
+                            | "string"
+                            | "list_enum"
+                            | "list_pair_bool_enum"
                     ),
                     "table `{}` field `{}` has unsupported lean_kind `{}`",
                     table.name,
@@ -289,6 +318,21 @@ impl VectorFile {
                 table.name,
                 parsed.module
             );
+            if let Some(expected_count) = table.expected_count {
+                assert!(
+                    expected_count > 0,
+                    "table `{}` in `{}` expected_count must be positive",
+                    table.name,
+                    parsed.module
+                );
+                assert_eq!(
+                    table.vectors.len(),
+                    expected_count,
+                    "table `{}` in `{}` expected_count mismatch",
+                    table.name,
+                    parsed.module
+                );
+            }
             let expected_fields: BTreeSet<&str> =
                 table.fields.iter().map(|f| f.name.as_str()).collect();
             let mut seen_ids = BTreeSet::new();
@@ -324,7 +368,37 @@ impl VectorFile {
             })
     }
 
+    /// Evaluate every row of a single `table_name` without requiring every other
+    /// table in the file to be exercised in the same test (for multi-consumer
+    /// vector files).
+    #[allow(dead_code)]
+    pub fn assert_table<'a, T, E>(
+        &'a self,
+        table_name: &str,
+        mut eval: impl FnMut(&'a VectorRow) -> T,
+        mut decode_expected: impl FnMut(&'a VectorRow) -> E,
+    ) -> Vec<T>
+    where
+        T: PartialEq<E> + Debug,
+        E: Debug,
+    {
+        let table = self.table(table_name);
+        let mut results = Vec::with_capacity(table.vectors.len());
+        for row in &table.vectors {
+            let actual = eval(row);
+            let expected = decode_expected(row);
+            assert_eq!(
+                actual, expected,
+                "decision vector mismatch in `{}.{}` id `{}`",
+                self.module, table_name, row.id
+            );
+            results.push(actual);
+        }
+        results
+    }
+
     /// Create an exhaustive table-checking harness for this vector file.
+    #[allow(dead_code)]
     pub fn harness(&self) -> VectorHarness<'_> {
         VectorHarness {
             file: self,
@@ -334,6 +408,7 @@ impl VectorFile {
 }
 
 /// Stateful harness ensuring every table in a `VectorFile` is checked.
+#[allow(dead_code)]
 pub struct VectorHarness<'a> {
     file: &'a VectorFile,
     exercised: BTreeSet<String>,
@@ -342,6 +417,7 @@ pub struct VectorHarness<'a> {
 impl<'a> VectorHarness<'a> {
     /// Evaluate every row of `table_name`, asserting equality against the decoded
     /// expected value and returning the evaluated outputs in table order.
+    #[allow(dead_code)]
     pub fn assert_table<T, E>(
         &mut self,
         table_name: &str,
@@ -383,6 +459,7 @@ impl<'a> VectorHarness<'a> {
     }
 
     /// Assert that every table in the vector file was exercised.
+    #[allow(dead_code)]
     pub fn finish(self) {
         let all_tables: BTreeSet<&str> = self.file.tables.iter().map(|t| t.name.as_str()).collect();
         let exercised: BTreeSet<&str> = self.exercised.iter().map(String::as_str).collect();

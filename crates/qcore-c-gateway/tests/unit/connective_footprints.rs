@@ -22,12 +22,13 @@ use std::collections::BTreeMap;
 use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
 
 use super::*;
+use crate::decision_vectors;
 use crate::legacy_c::CCompilerDialect;
 use crate::nested_call_effects::CallFacts;
 use crate::typed_access_path::{FieldFacts, StatementIndex, enter_source};
 use crate::value_connective::{Reading, Refusal, regions};
 
-const LEAN: &str = include_str!("../../../../proof/QCore/ValueConnectives.lean");
+const VECTORS_JSON: &str = include_str!("../vectors/value_connectives.vectors.json");
 
 /// The fixture contracts the vectors read, as the application point would
 /// apply them (the CG00 `q_*`, `r_*` and `cg_*` families; `cg_count` takes a
@@ -106,9 +107,13 @@ fn every_footprint_vector_is_decided_as_pinned() {
     if crate::clang_command().is_err() {
         return;
     }
-    for (body, expected) in FOOTPRINT_VECTORS {
-        assert_eq!(admitted(body), *expected, "{body}: {:?}", read(body));
-    }
+    let vf = decision_vectors::VectorFile::from_json(VECTORS_JSON);
+    let results = vf.assert_table(
+        "footprint",
+        |row| admitted(row.str("source")),
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(results.len(), 8);
 }
 
 #[test]
@@ -225,25 +230,12 @@ fn the_arms_are_composed_apart() {
     assert_eq!(operands.check(), Ok(()));
 }
 
-/// The mechanical binding: `footprintVectors` = `FOOTPRINT_VECTORS`.
+/// The single-source `footprint` table carries `expected_count: 8`, matching
+/// `QCore.Vectors.ValueConnectivesVectors.footprint_vectors_count`.
 #[test]
-fn the_lean_footprint_vectors_match() {
-    let body = LEAN
-        .split("def footprintVectors : List (String × Bool) := [")
-        .nth(1)
-        .expect("footprintVectors");
-    let body = &body[..body.find("\n]").expect("end")];
-    let rows = body
-        .split("\n  (\"")
-        .skip(1)
-        .map(|row| {
-            let (source, rest) = row.rsplit_once("\",").expect("a row");
-            (source.replace("\\\"", "\""), rest.contains("true"))
-        })
-        .collect::<Vec<_>>();
-    let rust = FOOTPRINT_VECTORS
-        .iter()
-        .map(|(source, admitted)| ((*source).to_owned(), *admitted))
-        .collect::<Vec<_>>();
-    assert_eq!(rows, rust);
+fn the_footprint_vector_count_is_pinned() {
+    let vf = decision_vectors::VectorFile::from_json(VECTORS_JSON);
+    let table = vf.table("footprint");
+    assert_eq!(table.expected_count, Some(8));
+    assert_eq!(table.vectors.len(), 8);
 }

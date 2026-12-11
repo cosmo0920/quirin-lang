@@ -290,52 +290,6 @@ pub(crate) fn compose(
     Ok(())
 }
 
-/// `(C body of subject, admitted)`: the region of `subject`'s last statement
-/// composed over the CG00 fixture contracts, shared with
-/// `QCore.ValueConnectives.footprintVectors`. `p` is a parameter.
-#[cfg(test)]
-pub(crate) const FOOTPRINT_VECTORS: &[(&str, bool)] = &[
-    // The brief's control: the sibling releases an identity provably
-    // distinct from `p` (the fresh result of `r_wrap`).
-    (
-        "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(r_wrap(p)));",
-        true,
-    ),
-    // The same with the released identity `p` itself.
-    (
-        "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(p));",
-        false,
-    ),
-    // Another name: two identities are never proved distinct.
-    (
-        "void *q = q_alloc(); cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(q));",
-        false,
-    ),
-    // A sibling that only borrows commutes with a borrowing region.
-    (
-        "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_borrow_code(p));",
-        true,
-    ),
-    // An uncontracted sibling call.
-    (
-        "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, opaque());",
-        false,
-    ),
-    // A sibling store (an effect that is not a call).
-    ("int n = 0; cg_log(\"%d %d\", p ? 1 : 0, n++);", false),
-    // A releasing arm beside a sibling reading the released identity.
-    (
-        "cg_log(\"%d %d\", p ? r_release_code(p) : 0, r_borrow_code(p));",
-        false,
-    ),
-    // A deciding operand reading an object whose address a sibling's call
-    // takes (a scalar: CG05's cells give it none).
-    (
-        "int n = 0; cg_log(\"%d %d\", n ? 1 : 0, cg_count(&n));",
-        false,
-    ),
-];
-
 #[cfg(test)]
 #[path = "../tests/unit/connective_footprints.rs"]
 mod tests;

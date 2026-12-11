@@ -53,6 +53,510 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "siblings_effect_free"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "decision_effect_free"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "siblings_inert"
+        },
+        {
+          "lean_kind": "option_bool",
+          "lean_type": "Option Bool",
+          "name": "omitted_middle_reads_only"
+        }
+      ],
+      "lean_fn": "admit",
+      "lean_output_type": "Bool",
+      "name": "admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "admission_1",
+          "input": {
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "admission_2",
+          "input": {
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "admission_3",
+          "input": {
+            "decision_effect_free": false,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "admission_4",
+          "input": {
+            "decision_effect_free": false,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "admission_5",
+          "input": {
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": false,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "admission_6",
+          "input": {
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": true,
+            "siblings_effect_free": true,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "admission_7",
+          "input": {
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": false,
+            "siblings_effect_free": true,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "admission_8",
+          "input": {
+            "decision_effect_free": false,
+            "omitted_middle_reads_only": false,
+            "siblings_effect_free": false,
+            "siblings_inert": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "siblings_effect_free"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "decision_effect_free"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "siblings_inert"
+        },
+        {
+          "lean_kind": "option_bool",
+          "lean_type": "Option Bool",
+          "name": "omitted_middle_reads_only"
+        },
+        {
+          "lean_kind": "option_bool",
+          "lean_type": "Option Bool",
+          "name": "composed"
+        }
+      ],
+      "lean_fn": "admitComposed",
+      "lean_output_type": "Bool",
+      "name": "composed",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "composed_1",
+          "input": {
+            "composed": false,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "composed_2",
+          "input": {
+            "composed": null,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": false,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "composed_3",
+          "input": {
+            "composed": true,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": false,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "composed_4",
+          "input": {
+            "composed": false,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": false,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "composed_5",
+          "input": {
+            "composed": true,
+            "decision_effect_free": false,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "composed_6",
+          "input": {
+            "composed": false,
+            "decision_effect_free": false,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": true,
+            "siblings_inert": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "composed_7",
+          "input": {
+            "composed": true,
+            "decision_effect_free": false,
+            "omitted_middle_reads_only": null,
+            "siblings_effect_free": false,
+            "siblings_inert": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "composed_8",
+          "input": {
+            "composed": true,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": false,
+            "siblings_effect_free": true,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "composed_9",
+          "input": {
+            "composed": true,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": false,
+            "siblings_effect_free": false,
+            "siblings_inert": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "composed_10",
+          "input": {
+            "composed": true,
+            "decision_effect_free": true,
+            "omitted_middle_reads_only": true,
+            "siblings_effect_free": false,
+            "siblings_inert": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "data",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "source"
+        }
+      ],
+      "lean_output_type": "Bool",
+      "name": "footprint",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "footprint_1",
+          "input": {
+            "source": "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(r_wrap(p)));"
+          }
+        },
+        {
+          "expected": false,
+          "id": "footprint_2",
+          "input": {
+            "source": "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(p));"
+          }
+        },
+        {
+          "expected": false,
+          "id": "footprint_3",
+          "input": {
+            "source": "void *q = q_alloc(); cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(q));"
+          }
+        },
+        {
+          "expected": true,
+          "id": "footprint_4",
+          "input": {
+            "source": "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_borrow_code(p));"
+          }
+        },
+        {
+          "expected": false,
+          "id": "footprint_5",
+          "input": {
+            "source": "cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, opaque());"
+          }
+        },
+        {
+          "expected": false,
+          "id": "footprint_6",
+          "input": {
+            "source": "int n = 0; cg_log(\"%d %d\", p ? 1 : 0, n++);"
+          }
+        },
+        {
+          "expected": false,
+          "id": "footprint_7",
+          "input": {
+            "source": "cg_log(\"%d %d\", p ? r_release_code(p) : 0, r_borrow_code(p));"
+          }
+        },
+        {
+          "expected": false,
+          "id": "footprint_8",
+          "input": {
+            "source": "int n = 0; cg_log(\"%d %d\", n ? 1 : 0, cg_count(&n));"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "data",
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "source"
+        },
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "form"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "condition_events"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "true_arm_events"
+        }
+      ],
+      "lean_output_type": "Nat",
+      "name": "region",
+      "output_kind": "nat",
+      "vectors": [
+        {
+          "expected": 0,
+          "id": "region_1",
+          "input": {
+            "condition_events": 1,
+            "form": "value &&",
+            "source": "int subject(int a, int b) { int x = 0; x = (a && b); return x; }",
+            "true_arm_events": 1
+          }
+        },
+        {
+          "expected": 1,
+          "id": "region_2",
+          "input": {
+            "condition_events": 1,
+            "form": "value ||",
+            "source": "int subject(int a, int b) { int x = 0; x = (a || b); return x; }",
+            "true_arm_events": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "region_3",
+          "input": {
+            "condition_events": 1,
+            "form": "conditional",
+            "source": "int subject(int a, int b) { int x = 0; x = a ? b : 1; return x; }",
+            "true_arm_events": 1
+          }
+        },
+        {
+          "expected": 1,
+          "id": "region_4",
+          "input": {
+            "condition_events": 1,
+            "form": "omitted-middle conditional",
+            "source": "int subject(int a, int b) { int x = 0; x = a ?: b; return x; }",
+            "true_arm_events": 0
+          }
+        },
+        {
+          "expected": 2,
+          "id": "region_5",
+          "input": {
+            "condition_events": 1,
+            "form": "conditional",
+            "source": "int subject(int a, int b) { int x = 0; x = a ? b++ : b--; return x; }",
+            "true_arm_events": 2
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "data",
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "source"
+        }
+      ],
+      "lean_output_type": "Bool",
+      "name": "exclusive",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "exclusive_1",
+          "input": {
+            "source": "int subject(int c, int y) { int x = 0; x = c ? y++ : y--; return x; }"
+          }
+        },
+        {
+          "expected": false,
+          "id": "exclusive_2",
+          "input": {
+            "source": "int subject(int c, int y) { int x = 0; x = (c ? y++ : 0) + y; return x; }"
+          }
+        },
+        {
+          "expected": false,
+          "id": "exclusive_3",
+          "input": {
+            "source": "int subject(int c, int y) { int x = 0; x = (c && y++) + y; return x; }"
+          }
+        },
+        {
+          "expected": true,
+          "id": "exclusive_4",
+          "input": {
+            "source": "int subject(int c, int y, int z) { int x = 0; x = (c ? y++ : 0) + z; return x; }"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "data",
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "lhs"
+        },
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "rhs"
+        }
+      ],
+      "lean_output_type": "Bool",
+      "name": "control",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "control_1",
+          "input": {
+            "lhs": "branch",
+            "rhs": "read"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_2",
+          "input": {
+            "lhs": "branch",
+            "rhs": "write"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_3",
+          "input": {
+            "lhs": "merge",
+            "rhs": "call"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_4",
+          "input": {
+            "lhs": "merge",
+            "rhs": "branch"
+          }
+        }
+      ]
     }
   ]
 }
