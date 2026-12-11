@@ -171,6 +171,7 @@ import QCore.Cycle18CallbackObligations
 import QCore.Cycle18Composition
 import QCore.DeclaredAbiAgreement
 import QCore.DeclaredEntryCheck
+import QCore.DeclaredMemberReleaseAndRegistryNested
 import QCore.DeclaredModeAgreement
 import QCore.DeepAstTransports
 import QCore.DeepUnitAst

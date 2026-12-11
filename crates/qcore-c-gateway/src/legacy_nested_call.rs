@@ -90,9 +90,58 @@ pub(super) struct GFacts<'a> {
     taken: std::collections::BTreeSet<String>,
 }
 
+/// Whether `retaining` is strictly a borrowed-only, `None`-returning
+/// `resource_callback_registry_invoked` declaration with no other retaining,
+/// slot, member-path, reference, or lifetime effects. Its outer call is still
+/// checked in full by [`Parser::instantiate_call`] (including registry holder
+/// validation); exposing its borrowed footprint here lets nested pure data
+/// calls (such as `msgpack_pack_double(pck, strtod(p, NULL))`) lower cleanly.
+fn is_pure_callback_registry_invocation(
+    retaining: &qcore_schemas::retained_by::RetainingContract,
+) -> bool {
+    !retaining.callbacks.is_empty()
+        && !retaining.callbacks_withdrawn
+        && retaining.callbacks.iter().all(|clause| {
+            matches!(
+                clause,
+                qcore_schemas::callback::CallbackClause::RegistryInvoked { .. }
+            )
+        })
+        && retaining.contract.result == qcore_schemas::contract::ResourceReturnMode::None
+        && retaining.contract.parameters.iter().all(|mode| {
+            matches!(
+                mode,
+                qcore_schemas::contract::ResourceParameterMode::Borrowed
+            )
+        })
+        && retaining.retentions.is_empty()
+        && retaining.resets.is_empty()
+        && retaining.slot_moves.is_empty()
+        && retaining.derived_outs.is_empty()
+        && retaining.references.is_empty()
+        && !retaining.references_withdrawn
+        && retaining.discriminant.is_none()
+        && retaining.arms.is_empty()
+        && !retaining.arms_withdrawn
+        && retaining.constructed.is_empty()
+        && !retaining.constructed_withdrawn
+        && retaining.handoff.is_none()
+        && retaining.member_paths.is_empty()
+        && !retaining.member_paths_withdrawn
+        && retaining.path_retentions.is_empty()
+        && retaining.removals.is_empty()
+        && retaining.overwritten_paths.is_empty()
+        && retaining.descriptor_cells.is_empty()
+        && retaining.lifetime.is_none()
+        && retaining.registration.is_none()
+}
+
 impl Facts for GFacts<'_> {
     fn contract(&self, callee: &str) -> Option<CallFacts> {
-        let contract = self.contracts.contract(callee)?;
+        let contract = self.contracts.contract(callee).or_else(|| {
+            let retaining = self.contracts.retaining_contract(callee)?;
+            is_pure_callback_registry_invocation(retaining).then_some(&retaining.contract)
+        })?;
         Some(CallFacts {
             modes: contract.parameters.clone(),
             result: contract.result,

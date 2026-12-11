@@ -296,14 +296,57 @@ impl BodyReading {
         reading.effect.released.retain(|_, paths| !paths.is_empty());
         // A declaration governs what its function does through an argument
         // (P-B08-SHALLOW): a declared body states no member effect and keeps
-        // every refusal a kept formal's event would lift.
+        // every refusal a kept formal's event would lift — unless the
+        // declaration itself explicitly covers every released `(position, path)`
+        // via unguarded `quant live #P: T.path |-> #released|#stale;` on a
+        // `Borrowed` formal, in which case the declaration governs the member
+        // release for callers and the body keeps its admitted release places.
         if !reading.effect.is_empty()
             && super::descriptor_custody::declared_callees(contracts).contains(function)
         {
-            return Self::default();
+            if declared_member_paths_cover(&reading.effect, function, contracts) {
+                reading.effect.released.clear();
+            } else {
+                return Self::default();
+            }
         }
         reading
     }
+}
+
+/// Whether `function`'s declared retaining contract explicitly covers every
+/// kept-formal member release in `effect` via unguarded `quant live` member
+/// path states (`#released` requires `MemberFate::Cleared`; `#stale` covers
+/// both `Cleared` and `Stale`).
+fn declared_member_paths_cover(
+    effect: &MemberEffect,
+    function: &str,
+    contracts: &ResourceContracts,
+) -> bool {
+    let Some(declared) = contracts.retaining_contract(function) else {
+        return false;
+    };
+    effect.released.iter().all(|(position, paths)| {
+        matches!(
+            declared.contract.parameters.get(*position),
+            Some(ResourceParameterMode::Borrowed)
+        ) && paths.iter().all(|(path, body_fate)| {
+            declared.member_paths.iter().any(|state| {
+                state.parameter == *position
+                    && state.member.path == *path
+                    && state.guard.is_none()
+                    && state.parameter_guard.is_none()
+                    && matches!(
+                        (body_fate, state.state.fate),
+                        (
+                            MemberFate::Cleared,
+                            qcore_schemas::member_path::Fate::Released
+                                | qcore_schemas::member_path::Fate::Stale
+                        ) | (MemberFate::Stale, qcore_schemas::member_path::Fate::Stale)
+                    )
+            })
+        })
+    })
 }
 
 /// The admitted events of one base, and whether the body keeps it.

@@ -16584,8 +16584,8 @@
     {
       "function": "json_find_escapable_simd",
       "module": "fluent_bit/pack_json_utils.qv",
-      "contract_sha256": "586b395606fa137180ca3751c493082350f82941bb89cc46468f68909bf9f94e",
-      "pinned_at": "2026-12-10T05:06:16Z",
+      "contract_sha256": "12014e792e9307da3603068ee11cbee2f6366947079d3da4ce22a86b7b9e574b",
+      "pinned_at": "2026-12-11T04:54:12Z",
       "identities": [
         {
           "reviewed_at": [

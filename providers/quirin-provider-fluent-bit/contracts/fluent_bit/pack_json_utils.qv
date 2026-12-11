@@ -353,7 +353,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(s);
     ensures normal resource_borrowed(n);
-    ensures normal resource_return_borrowed_from(s, nullable);
+    ensures normal resource_return_none();
 };
 
 extern fn pack_numeric_token(pck: ptr<mut, u8>, p: ptr<const, u8>, flen: i32) -> unit

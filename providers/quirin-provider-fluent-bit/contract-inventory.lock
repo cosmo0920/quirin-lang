@@ -5422,14 +5422,7 @@
               "borrowed",
               "borrowed"
             ],
-            "result": {
-              "derived": {
-                "const_dropped": false,
-                "extent": "borrowed",
-                "nullable": true,
-                "parameter": 0
-              }
-            }
+            "result": "none"
           },
           "resource_table": "functions"
         },
@@ -5589,7 +5582,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4db0a2e608887c4809caa985719bf7ba9f890fb293bd05a0c17a9415d41629b4"
+      "sha256": "26cfa830f01f9424bf84e654cef4e476daf6f78f1af823e0f24414f8d80980be"
     },
     "fluent_bit/parser_lua_sp_blob.qv": {
       "clause_count": 30,
