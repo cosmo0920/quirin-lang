@@ -183,6 +183,10 @@ EVIDENCE_FILES = [
     # ledger, which this route deliberately does not execute.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    # Card `CTP-1`: CT12, CT13, CT16, CT17, CT20 proof stages move to executed
+    # on the extended F02 failure alphabet (`QCore.TaskTraceFailures`),
+    # superseding prior archived records without editing them (constraint 21).
+    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

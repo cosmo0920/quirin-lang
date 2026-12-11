@@ -281,7 +281,8 @@
       "docs/reports/ct-proof-leg-3/ct_stage_evidence.json",
       "docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json",
       "docs/reports/ct10-source-layout/ct_stage_evidence.json",
-      "docs/reports/ct41-publication-mapping/ct_stage_evidence.json"
+      "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+      "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {
@@ -363,8 +364,8 @@
         "not_applicable": 49
       },
       "proof": {
-        "executed": 5,
-        "unassessed": 45
+        "executed": 10,
+        "unassessed": 40
       }
     },
     "depth_profile": {
@@ -374,9 +375,9 @@
       "footprint_check": 1,
       "legacy_c_twin": 3,
       "mutex_invariant_check": 8,
-      "native_execution": 6,
-      "native_sanitized": 8,
-      "proof": 5,
+      "native_execution": 2,
+      "native_sanitized": 7,
+      "proof": 10,
       "sequential_whole_program": 1,
       "task_ledger_check": 8,
       "task_lowering": 1
@@ -396,7 +397,7 @@
       "native_execution": 51,
       "native_sanitized": 32,
       "parse": 50,
-      "proof": 5,
+      "proof": 10,
       "sequential_reference_execution": 1,
       "sequential_whole_program": 2,
       "task_ledger_check": 23,
@@ -502,15 +503,15 @@
       "CT09": "native_sanitized",
       "CT10": "footprint_check",
       "CT11": "elaborate",
-      "CT12": "native_execution",
-      "CT13": "native_execution",
+      "CT12": "proof",
+      "CT13": "proof",
       "CT14": "native_execution",
       "CT15": "native_execution",
-      "CT16": "native_execution",
-      "CT17": "native_sanitized",
+      "CT16": "proof",
+      "CT17": "proof",
       "CT18": "task_lowering",
       "CT19": "task_ledger_check",
-      "CT20": "native_execution",
+      "CT20": "proof",
       "CT21": "elaborate",
       "CT22": "native_sanitized",
       "CT23": "task_ledger_check",

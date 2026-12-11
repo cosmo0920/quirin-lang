@@ -1,0 +1,560 @@
+{
+ "schema_version": 1,
+ "card": "CTP-1",
+ "generated": "2026-12-11",
+ "report": "docs/reports/ctp-1-task-failure-alphabet/README.md",
+ "purpose": "Card CTP-1: bind five task-route failure-arm proof legs (CT12, CT13, CT16, CT17, CT20) over the conservative F02 failure-alphabet extension (QCore.TaskTraceFailures, route a), superseding prior archived records for those five cases without editing them (constraint 21). CT14 and CT15 stay unassessed with measured reasons.",
+ "mapped_case_stage_matrix": {
+  "CT12": {
+   "supersedes": "docs/reports/remaining-t00/coverage.json",
+   "harness_verdict_mode": "native_owned_transfer",
+   "manifest_evidence_target": "linux",
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 1
+    },
+    "task_ledger_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 1
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 2,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 2,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_owned_transfer",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 2,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT12/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT13": {
+   "supersedes": "docs/reports/remaining-t00/coverage.json",
+   "harness_verdict_mode": "native_create_recovery",
+   "manifest_evidence_target": "linux",
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 1
+    },
+    "task_ledger_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 1
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_create_recovery",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 3,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_create_recovery",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 3,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_create_recovery",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 3,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_sanitized": {
+     "status": "unassessed"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT13/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT16": {
+   "supersedes": "docs/reports/remaining-t00/coverage.json",
+   "harness_verdict_mode": "native_task_scenarios",
+   "manifest_evidence_target": "linux",
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 1
+    },
+    "task_ledger_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 1
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 4,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 4,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 4,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_sanitized": {
+     "status": "recorded_not_gated",
+     "record": "docs/reports/w6-worker-allocation/README.md"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT16/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT17": {
+   "supersedes": "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
+   "harness_verdict_mode": "native_heap_scenarios",
+   "manifest_evidence_target": "linux",
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 1
+    },
+    "task_ledger_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 1
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_heap_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 5,
+     "host_gate": [
+      "linux",
+      "macos"
+     ]
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_heap_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 5,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_heap_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 5,
+     "host_gate": [
+      "linux",
+      "macos"
+     ]
+    },
+    "native_sanitized": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_heap_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 5,
+     "host_gate": [
+      "linux",
+      "macos"
+     ]
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT17/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  },
+  "CT20": {
+   "supersedes": "docs/reports/remaining-t00/coverage.json",
+   "harness_verdict_mode": "native_task_scenarios",
+   "manifest_evidence_target": "linux",
+   "verified_stages": {
+    "parse": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 1
+    },
+    "elaborate": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 1
+    },
+    "footprint_lowering": {
+     "status": "not_applicable"
+    },
+    "footprint_check": {
+     "status": "not_applicable"
+    },
+    "task_lowering": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 1
+    },
+    "task_ledger_check": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 1
+    },
+    "mutex_lowering": {
+     "status": "not_applicable"
+    },
+    "mutex_invariant_check": {
+     "status": "not_applicable"
+    },
+    "epoch_lowering": {
+     "status": "not_applicable"
+    },
+    "epoch_bound_check": {
+     "status": "not_applicable"
+    },
+    "sequential_whole_program": {
+     "status": "not_applicable"
+    },
+    "sequential_reference_execution": {
+     "status": "not_applicable"
+    },
+    "task_reference_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 4,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "mutex_reference_execution": {
+     "status": "not_applicable"
+    },
+    "c_emission": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 4,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_execution": {
+     "status": "executed",
+     "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 4,
+     "host_gate": [
+      "linux",
+      "macos",
+      "windows"
+     ]
+    },
+    "native_sanitized": {
+     "status": "recorded_not_gated",
+     "record": "docs/reports/w6-handler-rethrow/README.md"
+    },
+    "legacy_c_twin": {
+     "status": "not_applicable"
+    },
+    "proof": {
+     "status": "executed",
+     "executor": "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+     "artifact": "compiler/tests/fixtures/ct/CT20/case.qr",
+     "observations": 1
+    },
+    "atomic_publication_check": {
+     "status": "not_applicable"
+    }
+   }
+  }
+ },
+ "unmapped_reasons": {},
+ "retired_unmapped_reasons": {},
+ "inventory": {
+  "added_mapped_ids": [],
+  "re_mapped_ids": [],
+  "mapped_before": 50,
+  "mapped_after": 50,
+  "unmapped_after": 0,
+  "total": 50,
+  "proof_before": 5,
+  "proof_after": 10,
+  "sanitized_native_before": 10,
+  "sanitized_native_after": 10
+ }
+}
