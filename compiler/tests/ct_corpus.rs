@@ -4045,7 +4045,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 29] = [
+const EVIDENCE_FILES: [&str; 30] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4105,6 +4105,10 @@ const EVIDENCE_FILES: [&str; 29] = [
     // footprint checker on a property-only route, with no task-ledger claim.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    // Card `CTP-3`: eleven `mutex_guard` cases (CT26-CT34, CT46, CT48) move
+    // `proof` to executed on the checked mutex event-list binding, superseding
+    // earlier lane records by declaration (constraint 21).
+    "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

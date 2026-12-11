@@ -183,6 +183,10 @@ EVIDENCE_FILES = [
     # ledger, which this route deliberately does not execute.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    # Card `CTP-3`: eleven `mutex_guard` cases (CT26-CT34, CT46, CT48) move
+    # `proof` to executed on the checked mutex event-list binding, superseding
+    # earlier lane records by declaration (constraint 21).
+    "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"
