@@ -1,0 +1,59 @@
+{
+  "cases": {
+    "declared_member_release_covered_reset": {
+      "contracts": "declared_member_release_covered",
+      "contracts_sha256": "9fb1a58e72275c36e1062806fa769fd053d7db811a1a03a12a950e836ca5fd34",
+      "diagnostics": [],
+      "entry": "pack_state_reset",
+      "rule_citation": null,
+      "source_sha256": "f9a30695be598742b935e298bd8eff3cc2ebed5b8e56d592a91acc6d32c6faf8",
+      "verdict": "Safe"
+    },
+    "declared_member_release_partial_reset": {
+      "contracts": "declared_member_release_partial",
+      "contracts_sha256": "8a1f52a158541ca855d630a2e9926c424dfaedd04568d5a922a584cb8ab47f27",
+      "diagnostics": [
+        "unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)",
+        "unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)"
+      ],
+      "entry": "pack_state_reset",
+      "rule_citation": null,
+      "source_sha256": "f9a30695be598742b935e298bd8eff3cc2ebed5b8e56d592a91acc6d32c6faf8",
+      "verdict": "Unknown"
+    },
+    "declared_member_release_stale_reset": {
+      "contracts": "declared_member_release_covered",
+      "contracts_sha256": "9fb1a58e72275c36e1062806fa769fd053d7db811a1a03a12a950e836ca5fd34",
+      "diagnostics": [
+        "unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)",
+        "unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)"
+      ],
+      "entry": "pack_state_reset",
+      "rule_citation": null,
+      "source_sha256": "63d13347184225840ea2b2c92d16bc5ad5b99e4bd15f7500789c43276031336b",
+      "verdict": "Unknown"
+    },
+    "nested_pure_data_call_registry_forwarded": {
+      "contracts": "nested_pure_data_call_registry",
+      "contracts_sha256": "8069a50b817f6496a4448df527f02628fb4599d88d7bc606dfde507b65fbecf6",
+      "diagnostics": [],
+      "entry": "pack_num_forwarded",
+      "rule_citation": null,
+      "source_sha256": "b7d914e401d910e89887e45f8a5eaebd0019c1129e9209bc30617a6064d2fabf",
+      "verdict": "Safe"
+    },
+    "nested_pure_data_call_registry_unregistered": {
+      "contracts": "nested_pure_data_call_registry",
+      "contracts_sha256": "8069a50b817f6496a4448df527f02628fb4599d88d7bc606dfde507b65fbecf6",
+      "diagnostics": [
+        "unsupported:call to `my_pack_double`: the registry holder `pck` is not one this body tracks (callback-registry-undecided)"
+      ],
+      "entry": "pack_num_unregistered",
+      "rule_citation": null,
+      "source_sha256": "b7d914e401d910e89887e45f8a5eaebd0019c1129e9209bc30617a6064d2fabf",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "declared_member_release_and_registry_nested"
+}
