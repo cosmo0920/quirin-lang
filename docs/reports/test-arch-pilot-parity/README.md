@@ -220,3 +220,36 @@
 | `file_scope_scalars` (`QCore.ScalarGlobalAndMemberAddr`) | `crates/qcore-c-gateway/tests/vectors/scalar_global_and_member_addr.vectors.json` | `eval_null_guarded_member_addr` | 0 | 0 | 2 | 0 |
 | **Total** | **5 JSON files** | **11 tables** | **66** | **66** | **106** | **0** |
 
+## Part C: TA-DMRRN verdict-lock parity (1 suite, 7 locked cases, 0 diffs)
+
+**Base revision:** `89fb56c5d`  
+**Card:** `TA-DMRRN` (TA-5 follow-up 1; Hard Invariant 3: parity archived before any deletion)
+
+### Baseline verification commands on `89fb56c5d` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test -p qcore-c-gateway --test declared_member_release_and_registry_nested` | 0 | 5 passed, 0 failed | `private/gate-slot/20261211T115329Z-1226297-build.json` |
+| `sh .../env.sh python3 scripts/gateway_verdicts.py check --base 89fb56c5d` | 0 | `OK (6 lock(s), 309 top-level gateway test(s), base=89fb56c5d)` | stdout |
+
+| Suite | Test file | Locked cases | Safe | Unsafe | Unknown | Pending | Diffs | Baseline binary |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `declared_member_release_and_registry_nested` | `crates/qcore-c-gateway/tests/declared_member_release_and_registry_nested.rs` | 7 | 3 | 0 | 4 | 0 | 0 | 5 passed, 0 failed |
+
+### Per-case verdict and diagnostic inventory (0 diffs between inline pins and lock)
+
+Inline tests asserted only `assert_eq!(st, AnalysisStatus::...)` (no inline diagnostic text or count assertions); the lock additionally pins `source_sha256`, `contracts_sha256`, complete sorted/deduped diagnostics, and `Safe` certificate recheck (`check_legacy_safety_certificate`).
+
+#### `declared_member_release_and_registry_nested` (7 cases)
+
+| Case ID | Inline verdict | Lock verdict | Diagnostics (lock) | Diffs |
+|---|---|---|---|---:|
+| `declared_member_release_covered_reset` | `Safe` | `Safe` | *(none)* | 0 |
+| `declared_member_release_partial_reset` | `Unknown` | `Unknown` | `unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)`, `unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)` | 0 |
+| `declared_member_release_stale_reset` | `Unknown` | `Unknown` | `unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)`, `unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)` | 0 |
+| `nested_pure_data_call_registry_forwarded` | `Safe` | `Safe` | *(none)* | 0 |
+| `nested_pure_data_call_registry_unregistered` | `Unknown` | `Unknown` | `unsupported:call to `my_pack_double`: the registry holder `pck` is not one this body tracks (callback-registry-undecided)` | 0 |
+| `scalar_implicit_cast_conv` | `Safe` | `Safe` | *(none)* | 0 |
+| `scalar_implicit_cast_conv_ptr_to_bool` | `Unknown` | `Unknown` | `unsupported:indirect memory access is outside the resource projection` | 0 |
+
+
