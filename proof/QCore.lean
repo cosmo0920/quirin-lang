@@ -162,8 +162,10 @@ import QCore.Ct01OwnedTransfer
 import QCore.Ct03ReadShares
 import QCore.Ct07LeaseLedger
 import QCore.Ct37CompletionCapsule
+import QCore.Ct49PartialOrder
 import QCore.Ct50LifetimeIdentity
 import QCore.CtReasons
+import QCore.CtTaskRefusals
 import QCore.CustodyFreeCopy
 import QCore.CustodySummary
 import QCore.CustodyTrait

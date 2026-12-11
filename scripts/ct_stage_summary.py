@@ -183,6 +183,9 @@ EVIDENCE_FILES = [
     # ledger, which this route deliberately does not execute.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    # Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
+    # CT19, CT44, CT47) and CT49 partial-order proof leg (route b).
+    "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

@@ -290,6 +290,41 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT50",
         "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     ),
+    // Card `CTP-2`: task-route refusal proof legs (route b, QCore.CtTaskRefusals,
+    // AuditCtTaskRefusals.lean) and CT49 partial-order proof leg (route b,
+    // QCore.Ct49PartialOrder, AuditCt49PartialOrder.lean).
+    (
+        "CT02",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct02_artifact_is_the_lean_proved_use_after_move_refusal",
+    ),
+    (
+        "CT04",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct04_artifact_is_the_lean_proved_write_while_shared_refusal",
+    ),
+    (
+        "CT05",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct05_artifact_is_the_lean_proved_excess_share_refusal",
+    ),
+    (
+        "CT18",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct18_artifact_is_the_lean_proved_borrowed_error_payload_refusal",
+    ),
+    (
+        "CT19",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct19_artifact_is_the_lean_proved_scope_busy_refusal",
+    ),
+    (
+        "CT44",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal",
+    ),
+    (
+        "CT47",
+        "compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal",
+    ),
+    (
+        "CT49",
+        "compiler/tests/ct49_proof_leg.rs::ct49_artifact_is_the_lean_proved_partial_order_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -551,6 +586,16 @@ const RUNNER_REGISTRY: &[&str] = &[
     // shape again, bound through the F02 digest relation, with the admitted
     // set enumerated on the artifact because this run has one actor.
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+    // Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
+    // CT19, CT44, CT47) and CT49 partial-order proof leg.
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct02_artifact_is_the_lean_proved_use_after_move_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct04_artifact_is_the_lean_proved_write_while_shared_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct05_artifact_is_the_lean_proved_excess_share_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct18_artifact_is_the_lean_proved_borrowed_error_payload_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct19_artifact_is_the_lean_proved_scope_busy_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal",
+    "compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal",
+    "compiler/tests/ct49_proof_leg.rs::ct49_artifact_is_the_lean_proved_partial_order_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -3985,7 +4030,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 29] = [
+const EVIDENCE_FILES: [&str; 30] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4045,6 +4090,9 @@ const EVIDENCE_FILES: [&str; 29] = [
     // footprint checker on a property-only route, with no task-ledger claim.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    // Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
+    // CT19, CT44, CT47) and CT49 partial-order proof leg (route b).
+    "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.
