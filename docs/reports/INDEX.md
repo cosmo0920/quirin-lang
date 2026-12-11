@@ -417,6 +417,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ctp-2-task-refusals](ctp-2-task-refusals/README.md) | `CTP-2` — task-route refusal and CT49 partial-order proof legs (route b) |
 
+| [ctp-3-mutex-guard](ctp-3-mutex-guard/README.md) | CTP-3: Case-bound Lean proofs for the `mutex_guard` route (`CT26`–`CT34`, `CT46`, `CT48`) |
+
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 
 | [current-context-new-triage](archive/language-and-tooling/current-context-new-triage/README.md) | CURRENT-CONTEXT-NEW-TRIAGE |

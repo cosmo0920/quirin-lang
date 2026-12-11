@@ -246,10 +246,16 @@ class SummaryTest(unittest.TestCase):
 
     def test_a_declared_supersession_replaces_exactly_the_record_it_names(self):
         merged = summary.merge_evidence(ROOT)
-        self.assertEqual(merged["CT34"]["source"], self.SUPERSEDING)
-        self.assertEqual(merged["CT34"]["supersedes"], self.SUPERSEDED)
-        # The superseded file is still read for every case it alone claims.
-        self.assertEqual(merged["CT33"]["source"], "docs/reports/wave11-ct33/ct_stage_evidence.json")
+        self.assertEqual(
+            merged["CT34"]["source"],
+            "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
+        )
+        self.assertEqual(merged["CT34"]["supersedes"], self.SUPERSEDING)
+        # An unsuperseded record is still read for every case it alone claims.
+        self.assertEqual(
+            merged["CT41"]["source"],
+            "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+        )
 
     def test_an_undeclared_second_claim_on_a_case_fails_closed(self):
         with MutableRoot() as scratch:

@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-3",
+  "base": "97501e6b8e9617448a4aa90efcfcc305b22af769",
+  "measured_tip": "e58b528f4d826289da9bc0ac3836b26ea7744275",
+  "increment_paragraph": "Card CTP-3 (base 97501e6b8, measured tip e58b528f4, route (b) checked mutex event-list binding) binds all eleven mutex_guard CT cases (CT26-CT34, CT46, CT48) from their own case.qr fixtures to 66 audited Lean theorems in QCore.CtMutexGuardProofs (proof/AuditCtMutexGuardProofs.lean, 606 total audits) over the unedited QCore.Concurrency.MutexInvariant and QCore.MutexShareCross models, with 11 named live runners in compiler/tests/ct_mutex_guard_proof_leg.rs, bidirectional digest cross-checks in compiler/tests/proof_leg_digests.rs, superseding stage evidence in docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json, zero crate src changes, and all mapping-only boundaries (CT33, CT34, CT46) preserved.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT-PROOF-F02-CANDIDATES-EXHAUSTED",
+      "operation": "retire",
+      "why": "Discharged by CTP-3 taking route (b) (new binding pattern through the checked mutex event list source.mutex.guard.v1 -> QCore.CtMutexGuardProofs) for all eleven mutex_guard CT cases (CT26-CT34, CT46, CT48); note sibling CTP cards may also discharge this entry.",
+      "source": "docs/reports/ctp-3-mutex-guard/README.md"
+    }
+  ]
+}

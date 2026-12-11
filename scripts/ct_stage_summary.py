@@ -186,6 +186,10 @@ EVIDENCE_FILES = [
     # Card `CTP-2`: task-route refusal proof legs (CT02, CT04, CT05, CT18,
     # CT19, CT44, CT47) and CT49 partial-order proof leg (route b).
     "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
+    # Card `CTP-3`: eleven `mutex_guard` cases (CT26-CT34, CT46, CT48) move
+    # `proof` to executed on the checked mutex event-list binding, superseding
+    # earlier lane records by declaration (constraint 21).
+    "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

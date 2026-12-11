@@ -164,6 +164,7 @@ import QCore.Ct07LeaseLedger
 import QCore.Ct37CompletionCapsule
 import QCore.Ct49PartialOrder
 import QCore.Ct50LifetimeIdentity
+import QCore.CtMutexGuardProofs
 import QCore.CtReasons
 import QCore.CtTaskRefusals
 import QCore.CustodyFreeCopy
