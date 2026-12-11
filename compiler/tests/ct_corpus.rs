@@ -4151,7 +4151,6 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
 const EVIDENCE_FILES: [&str; 32] = [
-const EVIDENCE_FILES: [&str; 30] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
