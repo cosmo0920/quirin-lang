@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ta-dmrrn. USER DECISIONS 2026-12-11: \"Launch a card to retire the DMRRN inline assertions\"; \"Land it when the gate passes and clean up\". Contents: TA-DMRRN (TA-5 follow-up 1: 0-diff side-by-side parity of the 7 locked cases of declared_member_release_and_registry_nested archived in docs/reports/test-arch-pilot-parity before deletion, then the 3 inline verdict-only test functions and the status_of helper retired; the verdict lock, its 7-case count check and the Safe certificate recheck remain; net -253 Rust lines). Written by headless Antigravity from base 89fb56c5d; merged with --no-ff onto main 89fb56c5d (main did not move). Full landing gate via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh on 8602754ac (raw record private/ta-dmrrn-gates/full/gate.json): 7 of 7 steps exit 0. Rust 756 units / 802 summaries, 10997 passed (11000 at the TA-5 landing minus the 3 retired tests), 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 905 tests exit 0 (with QUIRIN_LANDING_GATE=1). The gate scope selected no Lean step (no proof/ change); lean_audits 627 is carried from the TA-5 landing's full check_lean_audits.py run. The provider gate was not selected (no providers/ change); provider_tests 222 (1 ignored) is carried from the integrate/test-arch-1 landing gate. land.py publish is owed.",
+  "workspace_tests": 10997,
+  "provider_tests": 222,
+  "python_evidence_validator_tests": 905,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 8602754ac (base 89fb56c5d): 7 of 7 steps exit 0 (Rust 10997 passed, Python 905); no Lean step selected (no proof/ change), Lean 627 audits carried from the TA-5 landing; provider gate not selected (no providers/ change), provider count (222 passed / 1 ignored) carried from the integrate/test-arch-1 landing gate",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 627
+}
