@@ -181,8 +181,7 @@ mod ct06 {
         (loans, release.expect("fixture must contain a buffer drop"))
     }
 
-    #[test]
-    fn ct06_artifact_is_the_lean_proved_alias_identity_shape() {
+    pub fn run() {
         // 1. Derive loans and release directly from CT06's own fixture.
         let (loans, (buffer, release_at)) = derive_loans_and_release(CT06_SOURCE);
         assert_eq!(loans.len(), 2, "CT06 derives exactly `view` and `same`");
@@ -410,8 +409,7 @@ mod ct08 {
         (loans, stores_after_borrow)
     }
 
-    #[test]
-    fn ct08_artifact_is_the_lean_proved_overlap_write_shape() {
+    pub fn run() {
         // 1. Derive loans and the post-borrow store from CT08's own fixture.
         let (loans, stores) = derive_loans_and_post_borrow_stores(CT08_SOURCE);
         assert_eq!(loans.len(), 2, "CT08 derives exactly `head` and `tail`");
@@ -543,8 +541,7 @@ mod ct09 {
         ])
     }
 
-    #[test]
-    fn ct09_artifact_is_the_lean_proved_record_access_shape() {
+    pub fn run() {
         // 1. Compile CT09's own fixture through the real pipeline.
         let module = compile_files(
             &[SourceFile::new("CT09/case.qr", CT09_SOURCE)],
@@ -873,8 +870,7 @@ mod ct10 {
         )
     }
 
-    #[test]
-    fn ct10_artifact_is_the_lean_proved_bitfield_conflict_shape() {
+    pub fn run() {
         // 1. Derive CT10's two worker writes directly from `CT10/case.qr`.
         let (left, right) = derive_worker_writes(CT10_SOURCE);
         let digest = mix_ct10(left, right);
@@ -1099,8 +1095,7 @@ mod ct11 {
         (loans, stores)
     }
 
-    #[test]
-    fn ct11_artifact_is_the_lean_proved_shared_alias_write_shape() {
+    pub fn run() {
         // 1. Derive loans and stores directly from CT11's own fixture.
         let (loans, stores) = derive_loans_and_stores(CT11_SOURCE);
         assert_eq!(loans.len(), 1, "CT11 derives one whole-extent loan `view`");
@@ -1358,8 +1353,7 @@ mod ct21 {
         (model, ops, error_names)
     }
 
-    #[test]
-    fn ct21_artifact_is_the_lean_proved_undischarged_pack_shape() {
+    pub fn run() {
         // 1. Derive the error-region model directly from CT21's own fixture.
         let (model, ops, error_names) = derive_region_model(CT21_SOURCE);
         assert_eq!(model.acquisition_log, [1]);
@@ -1592,8 +1586,7 @@ mod ct41 {
         }
     }
 
-    #[test]
-    fn ct41_artifact_is_the_lean_proved_volatile_publication_shape() {
+    pub fn run() {
         // 1. Check the Clang-free Lean decision model and digest pin unconditionally.
         let ct41_model = Program {
             flag_kind: FlagKind::Volatile,
@@ -1882,8 +1875,7 @@ mod ct42 {
         (stmts, questions)
     }
 
-    #[test]
-    fn ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape() {
+    pub fn run() {
         // 1. Derive the cell program and disjoint question directly from `CT42/case.qr`.
         let (program, questions) = derive_cell_program(CT42_SOURCE);
         assert_eq!(questions, vec![("client".to_owned(), "server".to_owned())]);
@@ -1978,4 +1970,44 @@ mod ct42 {
             .unwrap_or_else(|e| panic!("CT42 control {name} must compile: {e:?}"));
         }
     }
+}
+
+#[test]
+fn ct06_artifact_is_the_lean_proved_alias_identity_shape() {
+    ct06::run();
+}
+
+#[test]
+fn ct08_artifact_is_the_lean_proved_overlap_write_shape() {
+    ct08::run();
+}
+
+#[test]
+fn ct09_artifact_is_the_lean_proved_record_access_shape() {
+    ct09::run();
+}
+
+#[test]
+fn ct10_artifact_is_the_lean_proved_bitfield_conflict_shape() {
+    ct10::run();
+}
+
+#[test]
+fn ct11_artifact_is_the_lean_proved_shared_alias_write_shape() {
+    ct11::run();
+}
+
+#[test]
+fn ct21_artifact_is_the_lean_proved_undischarged_pack_shape() {
+    ct21::run();
+}
+
+#[test]
+fn ct41_artifact_is_the_lean_proved_volatile_publication_shape() {
+    ct41::run();
+}
+
+#[test]
+fn ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape() {
+    ct42::run();
 }
