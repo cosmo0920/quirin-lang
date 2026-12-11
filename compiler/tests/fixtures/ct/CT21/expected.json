@@ -12,7 +12,8 @@
   "trace": null,
   "stages_executed": [
     "parse",
-    "elaborate"
+    "elaborate",
+    "proof"
   ],
   "evidence_target": null,
   "notes": "source.region.v1 (card QUANT-REGION-SOURCE), the first source path to RegionOp::QuantOpen. The region acquires one resource and raises, so the error edge seals a cleanup pack holding one live duty - positive access permission. `quant open R as pack` binds the pack as a linear capability which `discharge pack;` must consume exactly once, and this handler leaves without doing so: the opening discards the permission, and the unedited qcore_core::error_region model refuses at Q305, exactly the class CT21 expects. The attribution control adds the one discharge and is admitted (and emits), so the refusal is about discarding rather than about the region or the opening; the boundary control never opens the pack and is refused by the neighbouring rule at Q306, so neither way of walking away from live custody is writable. Archived reason retired: card T00's `no source path emits RegionOp::QuantOpen` was true when written and is not true on this tree.",

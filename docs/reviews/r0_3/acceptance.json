@@ -285,7 +285,8 @@
       "docs/reports/ctp-2-task-refusals/ct_stage_evidence.json",
       "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
       "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
-      "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json"
+      "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+      "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {
@@ -367,18 +368,13 @@
         "not_applicable": 49
       },
       "proof": {
-        "executed": 39,
-        "unassessed": 11
+        "executed": 47,
+        "unassessed": 3
       }
     },
     "depth_profile": {
-      "atomic_publication_check": 1,
-      "elaborate": 4,
-      "footprint_check": 1,
       "native_execution": 2,
-      "native_sanitized": 1,
-      "proof": 39,
-      "sequential_whole_program": 1,
+      "proof": 47,
       "task_ledger_check": 1
     },
     "observation_counts": {
@@ -396,7 +392,7 @@
       "native_execution": 51,
       "native_sanitized": 32,
       "parse": 50,
-      "proof": 39,
+      "proof": 47,
       "sequential_reference_execution": 1,
       "sequential_whole_program": 2,
       "task_ledger_check": 23,
@@ -496,12 +492,12 @@
       "CT03": "proof",
       "CT04": "proof",
       "CT05": "proof",
-      "CT06": "elaborate",
+      "CT06": "proof",
       "CT07": "proof",
-      "CT08": "elaborate",
-      "CT09": "native_sanitized",
-      "CT10": "footprint_check",
-      "CT11": "elaborate",
+      "CT08": "proof",
+      "CT09": "proof",
+      "CT10": "proof",
+      "CT11": "proof",
       "CT12": "proof",
       "CT13": "proof",
       "CT14": "native_execution",
@@ -511,7 +507,7 @@
       "CT18": "proof",
       "CT19": "proof",
       "CT20": "proof",
-      "CT21": "elaborate",
+      "CT21": "proof",
       "CT22": "proof",
       "CT23": "proof",
       "CT24": "task_ledger_check",
@@ -531,8 +527,8 @@
       "CT38": "proof",
       "CT39": "proof",
       "CT40": "proof",
-      "CT41": "atomic_publication_check",
-      "CT42": "sequential_whole_program",
+      "CT41": "proof",
+      "CT42": "proof",
       "CT43": "proof",
       "CT44": "proof",
       "CT45": "proof",

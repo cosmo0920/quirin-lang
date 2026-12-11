@@ -198,6 +198,9 @@ EVIDENCE_FILES = [
     # on the extended F02 failure alphabet (`QCore.TaskTraceFailures`),
     # superseding prior archived records without editing them (constraint 21).
     "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    # Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    # route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
+    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

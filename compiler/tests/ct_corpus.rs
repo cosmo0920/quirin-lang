@@ -438,6 +438,40 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT20",
         "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
     ),
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) case-bound proof legs.
+    (
+        "CT06",
+        "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    ),
+    (
+        "CT08",
+        "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    ),
+    (
+        "CT09",
+        "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    ),
+    (
+        "CT10",
+        "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    ),
+    (
+        "CT11",
+        "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    ),
+    (
+        "CT21",
+        "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    ),
+    (
+        "CT41",
+        "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    ),
+    (
+        "CT42",
+        "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -739,6 +773,16 @@ const RUNNER_REGISTRY: &[&str] = &[
     "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
     "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
     "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) proof-stage runners.
+    "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -4179,7 +4223,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 33] = [
+const EVIDENCE_FILES: [&str; 34] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4254,6 +4298,9 @@ const EVIDENCE_FILES: [&str; 33] = [
     // on the extended F02 failure alphabet (`QCore.TaskTraceFailures`),
     // superseding prior archived records without editing them (constraint 21).
     "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
+    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.
@@ -8295,6 +8342,12 @@ fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
             "case.qr"
         };
         let fixture = format!("include_str!(\"fixtures/ct/{id}/{fixture_name}\")");
+        let case_c = repo_root().join(format!("compiler/tests/fixtures/ct/{id}/case.c"));
+        let fixture = if case_c.exists() {
+            format!("include_str!(\"fixtures/ct/{id}/case.c\")")
+        } else {
+            format!("include_str!(\"fixtures/ct/{id}/case.qr\")")
+        };
         assert!(
             text.contains(&fixture),
             "{id}: `{file}` does not read `{fixture}`, so the test it names is not lowering \

@@ -78,14 +78,33 @@ pub(super) fn run(case: &ManifestCase) {
                 host_gate: None,
                 record: None,
             }
+        } else if *stage == "proof" {
+            match PROOF_GATED_CASES.iter().find(|(id, _)| *id == "CT41") {
+                Some((_, proof_runner)) => {
+                    assert!(RUNNER_REGISTRY.contains(proof_runner));
+                    StageRecord {
+                        status: "executed".into(),
+                        executor: Some((*proof_runner).into()),
+                        artifact: Some(artifact.into()),
+                        observations: Some(1),
+                        tool_gate: Some(vec!["clang".into()]),
+                        host_gate: None,
+                        record: None,
+                    }
+                }
+                None => StageRecord {
+                    status: "unassessed".into(),
+                    executor: None,
+                    artifact: None,
+                    observations: None,
+                    tool_gate: None,
+                    host_gate: None,
+                    record: None,
+                },
+            }
         } else {
             StageRecord {
-                status: if *stage == "proof" {
-                    "unassessed"
-                } else {
-                    "not_applicable"
-                }
-                .into(),
+                status: "not_applicable".into(),
                 executor: None,
                 artifact: None,
                 observations: None,
