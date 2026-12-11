@@ -53,7 +53,7 @@ type LeanStream = Vec<LeanWindow>;
 fn encode_emitter(emitter: Emitter) -> u64 {
     match emitter {
         Emitter::Parent => 0,
-        Emitter::Worker(k) => 1 + u64::from(k),
+        Emitter::Worker(k) => 1 + k,
     }
 }
 
