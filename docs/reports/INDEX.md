@@ -415,6 +415,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ct47-copy-capture](ct47-copy-capture/README.md) | CT47-COPY-CAPTURE — the boundary refuses by the judgment, not the backend |
 
+| [ctp-1-task-failure-alphabet](ctp-1-task-failure-alphabet/README.md) | CTP-1 — Task-route failure-alphabet extension and CT12/CT13/CT16/CT17/CT20 proof legs (route a) |
+
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 
 | [current-context-new-triage](archive/language-and-tooling/current-context-new-triage/README.md) | CURRENT-CONTEXT-NEW-TRIAGE |
