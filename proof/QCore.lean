@@ -690,6 +690,7 @@ import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
+import QCore.Vectors.ValueConnectivesVectors
 import QCore.VerdictSemigroup
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin

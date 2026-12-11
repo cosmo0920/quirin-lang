@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ValueConnectives
+import QCore.Vectors.ValueConnectivesVectors
 
 /-! Audited companion to CG06-VALUE-CONNECTIVES-AND-CONDITIONAL (gateway rule 10z). -/
 #print axioms QCore.ValueConnectives.and_skips
@@ -60,3 +61,4 @@ import QCore.ValueConnectives
 #print axioms QCore.ValueConnectives.a_non_call_sibling_is_refused
 #print axioms QCore.ValueConnectives.compose_admits
 #print axioms QCore.ValueConnectives.footprint_vectors_count
+#print axioms QCore.Vectors.ValueConnectivesVectors.mergeVectors
