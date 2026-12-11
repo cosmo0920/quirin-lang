@@ -12,7 +12,8 @@
   "trace": null,
   "stages_executed": [
     "parse",
-    "elaborate"
+    "elaborate",
+    "proof"
   ],
   "evidence_target": null,
   "notes": "source.string.v1 (cards STRING-SLICE and STRING-CONCAT). CT06 asks whether the same pointer under a second name is still the same permission identity. `borrow_utf8(store)` is a { ptr, len } view of the buffer's own bytes and `view[0:2]` over its whole extent is { ptr = p + 0, len = 2 - 0 } - the same pointer and the same length under a different name. The measurement is that the obligation follows the copy: the release is refused, and the refusal names `same`, the copy, rather than `view`. The attribution control removes exactly the copy and its read, leaving the release where the case refuses it, and is admitted; the boundary control keeps the copy and moves the release past the copy's own last read, and is admitted too, so the obligation the copy carries is the original's obligation and not a new one. Boundary: what is measured is an immutable shared view of an owned buffer inside one entry. Nothing here measures an owning copy, a mutable alias, an alias crossing a function or a thread, or a pointer value the language has no type for; and CT06's expectation is a modelling property rather than an accept/reject verdict, so the mapping rests on the refusal naming the copy plus the two controls that bound it.",

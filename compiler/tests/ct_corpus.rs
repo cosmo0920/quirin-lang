@@ -294,35 +294,35 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
     // route (b) case-bound proof legs.
     (
         "CT06",
-        "compiler/tests/ct06_proof_leg.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
     ),
     (
         "CT08",
-        "compiler/tests/ct08_proof_leg.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
     ),
     (
         "CT09",
-        "compiler/tests/ct09_proof_leg.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
     ),
     (
         "CT10",
-        "compiler/tests/ct10_proof_leg.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
     ),
     (
         "CT11",
-        "compiler/tests/ct11_proof_leg.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
     ),
     (
         "CT21",
-        "compiler/tests/ct21_proof_leg.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
     ),
     (
         "CT41",
-        "compiler/tests/ct41_proof_leg.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
     ),
     (
         "CT42",
-        "compiler/tests/ct42_proof_leg.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+        "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
     ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
@@ -587,14 +587,14 @@ const RUNNER_REGISTRY: &[&str] = &[
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
     // route (b) proof-stage runners.
-    "compiler/tests/ct06_proof_leg.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
-    "compiler/tests/ct08_proof_leg.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
-    "compiler/tests/ct09_proof_leg.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
-    "compiler/tests/ct10_proof_leg.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
-    "compiler/tests/ct11_proof_leg.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
-    "compiler/tests/ct21_proof_leg.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
-    "compiler/tests/ct41_proof_leg.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
-    "compiler/tests/ct42_proof_leg.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -4089,6 +4089,9 @@ const EVIDENCE_FILES: [&str; 29] = [
     // footprint checker on a property-only route, with no task-ledger claim.
     "docs/reports/ct10-source-layout/ct_stage_evidence.json",
     "docs/reports/ct41-publication-mapping/ct_stage_evidence.json",
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
+    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

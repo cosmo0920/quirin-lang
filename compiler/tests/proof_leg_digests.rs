@@ -303,9 +303,9 @@ fn the_digest_inventory_is_reported() {
             pin.case, pin.symbol, pin.value, pin.site
         );
     }
-    // Measured at the card's tip: five Lean theorems, six Rust constants —
+    // Measured at CTP-4's tip: 13 Lean theorems, 14 Rust constants —
     // CT01's is written twice (`ct01_proof_leg.rs` and `ct12_ct14_proof_reach.rs`),
-    // which the residual's own inventory named only once.
-    assert_eq!(lean.len(), 5);
-    assert_eq!(rust.len(), 6);
+    // plus the 8 route-(b) legs in `ctp4_proof_legs.rs`.
+    assert_eq!(lean.len(), 13);
+    assert_eq!(rust.len(), 14);
 }
