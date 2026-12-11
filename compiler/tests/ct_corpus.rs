@@ -290,6 +290,28 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT50",
         "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     ),
+    // Card `CTP-1`: five task-route failure-arm proof legs over the extended
+    // F02 failure alphabet (`QCore.TaskTraceFailures`, route a).
+    (
+        "CT12",
+        "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+    ),
+    (
+        "CT13",
+        "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+    ),
+    (
+        "CT16",
+        "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+    ),
+    (
+        "CT17",
+        "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+    ),
+    (
+        "CT20",
+        "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -551,6 +573,13 @@ const RUNNER_REGISTRY: &[&str] = &[
     // shape again, bound through the F02 digest relation, with the admitted
     // set enumerated on the artifact because this run has one actor.
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+    // Card `CTP-1`: five task-route failure-arm proof-stage runners over the
+    // extended F02 failure alphabet (`QCore.TaskTraceFailures`).
+    "compiler/tests/ct12_proof_leg.rs::ct12_artifact_is_the_lean_proved_creation_failure_shape",
+    "compiler/tests/ct13_proof_leg.rs::ct13_artifact_is_the_lean_proved_second_create_failure_shape",
+    "compiler/tests/ct16_proof_leg.rs::ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape",
+    "compiler/tests/ct17_proof_leg.rs::ct17_artifact_is_the_lean_proved_error_payload_transfer_shape",
+    "compiler/tests/ct20_proof_leg.rs::ct20_artifact_is_the_lean_proved_handler_sibling_join_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the

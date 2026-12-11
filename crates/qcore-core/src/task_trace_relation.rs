@@ -72,6 +72,16 @@ pub enum ObservedOutcome {
         ty: crate::scalar_types::ScalarType,
         value: i128,
     },
+    /// Card `CTP-1`: the T06 typed error carrying an owned `Buffer` generation,
+    /// previously refused by [`reference_trace`] as `UnsupportedOutcome`.
+    /// Rendered `QCORE_TASK_RESULT TASK ERROR_BUFFER TAG BUFFER`. Unlike
+    /// payload-free `Error`, this outcome mentions `buffer`, so R4 and R5
+    /// constrain the carried generation's lifetime. Conservative on traces
+    /// without it (`QCore.TaskTraceFailures.extension_free_traces_relate_exactly_as_before`).
+    ErrorWithBuffer {
+        tag: String,
+        buffer: ResourceId,
+    },
 }
 
 /// The observable alphabet shared by the reference run and the native run.
@@ -89,8 +99,11 @@ pub enum ObservedEvent {
         child: TaskId,
         worker: u64,
     },
-    /// The one line in the alphabet that names no task. It is *unattributable*
-    /// and therefore refused; this profile does not guess a creator.
+    /// Card `CTP-1`: under P3 (flat scopes), every creation attempt —
+    /// successful or refused — is performed by the root task (`ROOT_TASK`),
+    /// matching `Spawned`, `Joined`, `Loaned`, and `Returned`. Previously
+    /// unattributable (`actor() == None`); attributing it is conservative on
+    /// every `CreationFailed`-free trace (`QCore.TaskTraceFailures`).
     CreationFailed {
         worker: u64,
     },
@@ -140,12 +153,13 @@ impl ObservedEvent {
             | Self::Written { task, .. }
             | Self::Dropped { task, .. }
             | Self::Completed { task, .. } => Some(*task),
-            // P3: the creator, lender and joiner is the root task.
+            // P3: the creator (whether creation succeeds or fails), lender and
+            // joiner is the root task.
             Self::Spawned { .. }
+            | Self::CreationFailed { .. }
             | Self::Joined { .. }
             | Self::Loaned { .. }
             | Self::Returned { .. } => Some(ROOT_TASK),
-            Self::CreationFailed { .. } => None,
         }
     }
 
@@ -159,7 +173,8 @@ impl ObservedEvent {
             | Self::Loaned { buffer, .. }
             | Self::Returned { buffer, .. } => Some(*buffer),
             Self::Completed {
-                outcome: ObservedOutcome::Buffer(buffer),
+                outcome:
+                    ObservedOutcome::Buffer(buffer) | ObservedOutcome::ErrorWithBuffer { buffer, .. },
                 ..
             } => Some(*buffer),
             _ => None,
@@ -437,6 +452,18 @@ pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParse
                             outcome: ObservedOutcome::Error(tag.to_owned()),
                         })
                     }
+                    (Some(task), Some("ERROR_BUFFER")) => {
+                        match (rest.next(), number(rest.next())) {
+                            (Some(tag), Some(buffer)) => Some(ObservedEvent::Completed {
+                                task,
+                                outcome: ObservedOutcome::ErrorWithBuffer {
+                                    tag: tag.to_owned(),
+                                    buffer,
+                                },
+                            }),
+                            _ => None,
+                        }
+                    }
                     (Some(task), Some(kind)) => fixed_outcome(kind, rest.next())
                         .map(|outcome| ObservedEvent::Completed { task, outcome }),
                     _ => None,
@@ -497,9 +524,12 @@ fn outcome(value: &TaskOutcome, index: usize) -> Result<ObservedOutcome, Referen
             // Card `W48-QR-FLOATING-POINT`: every NaN is one observation.
             value: crate::scalar_floats::canonical(*ty, *value),
         }),
-        TaskOutcome::ErrorWithBuffer { .. } => {
-            Err(ReferenceTraceError::UnsupportedOutcome { index })
-        }
+        // Card `CTP-1`: T06 typed error carrying an owned `Buffer` generation
+        // is now inside the F02 observable alphabet.
+        TaskOutcome::ErrorWithBuffer { tag, buffer } => Ok(ObservedOutcome::ErrorWithBuffer {
+            tag: tag.clone(),
+            buffer: *buffer,
+        }),
         // Card `W48-QR-TASK-RECORD-CAPTURES`: the observable alphabet has no
         // record outcome, so a run returning one is refused rather than encoded
         // — never flattened into its leaves' outcomes, which would read as
