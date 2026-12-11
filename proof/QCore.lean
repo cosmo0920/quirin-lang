@@ -160,8 +160,16 @@ import QCore.CrossUnitReplayBudget
 import QCore.CrossUnitSummary
 import QCore.Ct01OwnedTransfer
 import QCore.Ct03ReadShares
+import QCore.Ct06AliasIdentity
 import QCore.Ct07LeaseLedger
+import QCore.Ct08OverlapWrite
+import QCore.Ct09RecordFields
+import QCore.Ct10BitfieldWrites
+import QCore.Ct11SharedAliasWrite
+import QCore.Ct21UndischargedPack
 import QCore.Ct37CompletionCapsule
+import QCore.Ct41VolatilePublication
+import QCore.Ct42SharedProtocolCell
 import QCore.Ct50LifetimeIdentity
 import QCore.CtReasons
 import QCore.CustodyFreeCopy

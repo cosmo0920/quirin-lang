@@ -53,7 +53,10 @@ use std::path::{Path, PathBuf};
 /// leg adds its case here in the same change that adds its Lean theorem and
 /// its Rust constant — the fail-closed table precedent of
 /// `ct_corpus.rs::PROOF_GATED_CASES`.
-const CASES_WITH_A_DIGEST_PIN: &[&str] = &["CT01", "CT03", "CT07", "CT37", "CT50"];
+const CASES_WITH_A_DIGEST_PIN: &[&str] = &[
+    "CT01", "CT03", "CT06", "CT07", "CT08", "CT09", "CT10", "CT11", "CT21", "CT37", "CT41", "CT42",
+    "CT50",
+];
 
 #[path = "../../tests/support/tracked_files.rs"]
 mod tracked_files;

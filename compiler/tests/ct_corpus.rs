@@ -290,6 +290,40 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT50",
         "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     ),
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) case-bound proof legs.
+    (
+        "CT06",
+        "compiler/tests/ct06_proof_leg.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    ),
+    (
+        "CT08",
+        "compiler/tests/ct08_proof_leg.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    ),
+    (
+        "CT09",
+        "compiler/tests/ct09_proof_leg.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    ),
+    (
+        "CT10",
+        "compiler/tests/ct10_proof_leg.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    ),
+    (
+        "CT11",
+        "compiler/tests/ct11_proof_leg.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    ),
+    (
+        "CT21",
+        "compiler/tests/ct21_proof_leg.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    ),
+    (
+        "CT41",
+        "compiler/tests/ct41_proof_leg.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    ),
+    (
+        "CT42",
+        "compiler/tests/ct42_proof_leg.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -551,6 +585,16 @@ const RUNNER_REGISTRY: &[&str] = &[
     // shape again, bound through the F02 digest relation, with the admitted
     // set enumerated on the artifact because this run has one actor.
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+    // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
+    // route (b) proof-stage runners.
+    "compiler/tests/ct06_proof_leg.rs::ct06_artifact_is_the_lean_proved_alias_identity_shape",
+    "compiler/tests/ct08_proof_leg.rs::ct08_artifact_is_the_lean_proved_overlap_write_shape",
+    "compiler/tests/ct09_proof_leg.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+    "compiler/tests/ct10_proof_leg.rs::ct10_artifact_is_the_lean_proved_bitfield_conflict_shape",
+    "compiler/tests/ct11_proof_leg.rs::ct11_artifact_is_the_lean_proved_shared_alias_write_shape",
+    "compiler/tests/ct21_proof_leg.rs::ct21_artifact_is_the_lean_proved_undischarged_pack_shape",
+    "compiler/tests/ct41_proof_leg.rs::ct41_artifact_is_the_lean_proved_volatile_publication_shape",
+    "compiler/tests/ct42_proof_leg.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
@@ -8080,7 +8124,12 @@ fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
             "{id}: `{signature}` in `{file}` is ignored, so the proof stage it is credited \
              with runs nowhere: {attributes:?}"
         );
-        let fixture = format!("include_str!(\"fixtures/ct/{id}/case.qr\")");
+        let case_c = repo_root().join(format!("compiler/tests/fixtures/ct/{id}/case.c"));
+        let fixture = if case_c.exists() {
+            format!("include_str!(\"fixtures/ct/{id}/case.c\")")
+        } else {
+            format!("include_str!(\"fixtures/ct/{id}/case.qr\")")
+        };
         assert!(
             text.contains(&fixture),
             "{id}: `{file}` does not read `{fixture}`, so the test it names is not lowering \
