@@ -77,8 +77,9 @@
 //! `sizeof` is unevaluated and is not a region. A connective in a region's
 //! deciding operand is the condition CFG's, not a region of its own.
 //!
-//! The Lean model is `QCore.ValueConnectives`, bound to [`ADMISSION_VECTORS`]
-//! and [`TRANSPARENT`] by the shared-vector test in
+//! The Lean model is `QCore.ValueConnectives`, bound to
+//! `tests/vectors/value_connectives.vectors.json` (generated to
+//! `QCore.Vectors.ValueConnectivesVectors`) and [`TRANSPARENT`] by
 //! `tests/unit/value_connective.rs`.
 
 use serde_json::Value;
@@ -91,10 +92,6 @@ pub(crate) type Span = (usize, usize);
 
 /// Rule 11m: the composition of a region (its node) with its siblings.
 pub(crate) type Composer<'a> = dyn Fn(&Value, &[&Value]) -> Result<(), Composed> + 'a;
-
-/// One row of [`COMPOSED_VECTORS`].
-#[cfg(test)]
-pub(crate) type ComposedVector = (bool, bool, bool, Option<bool>, Option<bool>, bool);
 
 /// One value region.
 #[derive(Clone, Debug, PartialEq)]
@@ -476,38 +473,6 @@ pub(crate) fn admit_composed(
         other => other,
     }
 }
-
-/// `(siblings effect-free, decision effect-free, siblings inert, omitted
-/// middle reads only, composition (`None`: none asked), admitted)`, the
-/// shared vectors of `QCore.ValueConnectives.composedVectors`.
-#[cfg(test)]
-pub(crate) const COMPOSED_VECTORS: [ComposedVector; 10] = [
-    (true, true, true, None, Some(false), true),
-    (false, true, true, None, None, false),
-    (false, true, true, None, Some(true), true),
-    (false, true, true, None, Some(false), false),
-    (true, false, false, None, Some(true), true),
-    (true, false, false, None, Some(false), false),
-    (false, false, false, None, Some(true), true),
-    (true, true, true, Some(false), Some(true), false),
-    (false, true, true, Some(false), Some(true), false),
-    (false, true, true, Some(true), Some(true), true),
-];
-
-/// `(siblings effect-free, decision effect-free, siblings inert, omitted
-/// middle reads only, admitted)`, the shared vectors of
-/// `QCore.ValueConnectives.admissionVectors`.
-#[cfg(test)]
-pub(crate) const ADMISSION_VECTORS: [(bool, bool, bool, Option<bool>, bool); 8] = [
-    (true, true, true, None, true),
-    (true, true, false, None, true),
-    (true, false, true, None, true),
-    (true, false, false, None, false),
-    (false, true, true, None, false),
-    (true, true, true, Some(true), true),
-    (true, true, true, Some(false), false),
-    (false, false, false, Some(false), false),
-];
 
 fn is_connective(node: &Value) -> bool {
     match kind(node) {

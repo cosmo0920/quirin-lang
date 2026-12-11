@@ -686,10 +686,12 @@ import QCore.VariadicNested
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
+import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.VerdictSemigroup
 import QCore.VerifierEvidenceV2

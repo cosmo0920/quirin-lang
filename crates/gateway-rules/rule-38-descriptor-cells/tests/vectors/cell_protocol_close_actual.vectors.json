@@ -1,0 +1,170 @@
+{
+  "lean_audit": "AuditCellProtocolCloseActual.lean",
+  "lean_module": "QCore.CellProtocolCloseActual",
+  "module": "cell_protocol_close_actual",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "rule_on"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Statement",
+          "name": "statement"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Callee",
+          "name": "callee"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Position",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Kind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Actual",
+          "name": "actual"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_input_type": "Site",
+      "lean_output_type": "Bool",
+      "name": "admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "admitted",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "release",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_rule_on_false",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "release",
+            "rule_on": false,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_statement_other",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "release",
+            "rule_on": true,
+            "statement": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_callee_withheld",
+          "input": {
+            "actual": "cellRead",
+            "callee": "withheld",
+            "kind": "descriptor",
+            "position": "release",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_callee_uncontracted",
+          "input": {
+            "actual": "cellRead",
+            "callee": "uncontracted",
+            "kind": "descriptor",
+            "position": "release",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_position_other_custody",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "otherCustody",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_position_borrowed",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "borrowed",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_position_beyond",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "beyond",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_kind_other",
+          "input": {
+            "actual": "cellRead",
+            "callee": "functionMap",
+            "kind": "other",
+            "position": "release",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        },
+        {
+          "expected": false,
+          "id": "departure_actual_other",
+          "input": {
+            "actual": "other",
+            "callee": "functionMap",
+            "kind": "descriptor",
+            "position": "release",
+            "rule_on": true,
+            "statement": "protocolClose"
+          }
+        }
+      ]
+    }
+  ]
+}

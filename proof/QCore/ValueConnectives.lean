@@ -20,16 +20,19 @@ gateway rule 10z): a model of the branch regions of
 `crates/qcore-c-gateway/src/elaboration.rs` and of the route-G branching
 lowering of `legacy_value_connective.rs` / `value_connective.rs`.
 
-Bound mechanically: the Rust tests `value_connective::tests::cg06_lean_vectors_match`
-(`admissionVectors` = `ADMISSION_VECTORS`, `transparent` = `TRANSPARENT`) and
-`elaboration::tests::cg06_region_vectors_match_the_elaborator` (each
-`regionVectors` / `exclusiveVectors` C source through Clang and `elaborate`,
-`controlVectors` against `commutes`) read this file, and
-`tests/cg06_value_connectives.rs` runs each `mergeVectors` source (from
+Bound mechanically: the single-source tables live in
 `crates/qcore-c-gateway/tests/vectors/value_connectives.vectors.json`,
-generated to `QCore.Vectors.ValueConnectivesVectors.mergeVectors`) through
-route G. The Clang-JSON reading and node matching stay a review premise
-(trust boundary 28).
+generated to `QCore.Vectors.ValueConnectivesVectors` (`admissionVectors` /
+`admission_vectors_hold`, `composedVectors` / `composed_vectors_hold`,
+`footprintVectors` / `footprint_vectors_count`, `regionVectors`,
+`exclusiveVectors`, `controlVectors`, and `mergeVectors`). The Rust tests
+`value_connective::tests::cg06_admission_table`,
+`value_connective::tests::cg06_composed_admission_table`,
+`value_connective::tests::cg06_lean_transparent_matches` (`transparent` =
+`TRANSPARENT`), `connective_footprints::tests::every_footprint_vector_is_decided_as_pinned`,
+`elaboration::tests::cg06_region_vectors_match_the_elaborator`, and
+`tests/cg06_value_connectives.rs` consume that JSON directly. The Clang-JSON
+reading and node matching stay a review premise (trust boundary 28).
 
 Stated here:
 * **Short circuit.** `A && B` / `A || B`: the operand C does not evaluate
@@ -54,8 +57,10 @@ Stated here:
   (deciding operand first) included; the deciding operand reads one value
   whichever sibling events C runs before it, so C takes the lowering's edge;
   an overlapping, uncontracted or non-call sibling is refused. Bound by
-  `composedVectors` = `COMPOSED_VECTORS` and `footprintVectors` =
-  `FOOTPRINT_VECTORS` (`tests/unit/value_connective.rs`,
+  `QCore.Vectors.ValueConnectivesVectors.composedVectors` and
+  `QCore.Vectors.ValueConnectivesVectors.footprintVectors` (from
+  `crates/qcore-c-gateway/tests/vectors/value_connectives.vectors.json`,
+  consumed by `tests/unit/value_connective.rs` and
   `tests/unit/connective_footprints.rs`). -/
 namespace QCore.ValueConnectives
 
@@ -320,22 +325,6 @@ def admit (siblingsEffectFree decisionEffectFree siblingsInert : Bool)
   omittedMiddleReadsOnly != some false && siblingsEffectFree &&
     (decisionEffectFree || siblingsInert)
 
-/-- `admissionVectors` = `ADMISSION_VECTORS`. -/
-def admissionVectors : List (Bool × Bool × Bool × Option Bool × Bool) := [
-  (true, true, true, none, true),
-  (true, true, false, none, true),
-  (true, false, true, none, true),
-  (true, false, false, none, false),
-  (false, true, true, none, false),
-  (true, true, true, some true, true),
-  (true, true, true, some false, false),
-  (false, false, false, some false, false)
-]
-
-theorem admission_vectors_hold :
-    admissionVectors.all (fun v => admit v.1 v.2.1 v.2.2.1 v.2.2.2.1 == v.2.2.2.2) = true := by
-  decide
-
 theorem sibling_effect_refused (d i : Bool) (m : Option Bool) : admit false d i m = false := by
   cases d <;> cases i <;> simp [admit]
 
@@ -345,38 +334,6 @@ theorem effectful_decision_needs_inert (m : Option Bool) :
 
 theorem omitted_middle_effect_refused (s d i : Bool) : admit s d i (some false) = false := by
   simp [admit]
-
-/-! ## The elaborator's regions -/
-
-/-- `regionVectors`: a C source, the region's form, and the number of events
-of its deciding operand and of its non-zero and zero arms, as `elaborate`
-gives them. -/
-def regionVectors : List (String × String × Nat × Nat × Nat) := [
-  ("int subject(int a, int b) { int x = 0; x = (a && b); return x; }", "value &&", 1, 1, 0),
-  ("int subject(int a, int b) { int x = 0; x = (a || b); return x; }", "value ||", 1, 0, 1),
-  ("int subject(int a, int b) { int x = 0; x = a ? b : 1; return x; }", "conditional", 1, 1, 0),
-  ("int subject(int a, int b) { int x = 0; x = a ?: b; return x; }",
-    "omitted-middle conditional", 1, 0, 1),
-  ("int subject(int a, int b) { int x = 0; x = a ? b++ : b--; return x; }", "conditional", 1, 2, 2)
-]
-
-/-- `exclusiveVectors`: a C source and whether the order check admits it: the
-two arms of one region never pair; an arm is still checked against the rest. -/
-def exclusiveVectors : List (String × Bool) := [
-  ("int subject(int c, int y) { int x = 0; x = c ? y++ : y--; return x; }", true),
-  ("int subject(int c, int y) { int x = 0; x = (c ? y++ : 0) + y; return x; }", false),
-  ("int subject(int c, int y) { int x = 0; x = (c && y++) + y; return x; }", false),
-  ("int subject(int c, int y, int z) { int x = 0; x = (c ? y++ : 0) + z; return x; }", true)
-]
-
-/-- `controlVectors`: `Branch`/`Merge` against each event kind, all commuting
-(`commutes` in Rust). -/
-def controlVectors : List (String × String × Bool) := [
-  ("branch", "read", true),
-  ("branch", "write", true),
-  ("merge", "call", true),
-  ("merge", "branch", true)
-]
 
 /-! ## Siblings with calls: composition with CG05's footprints (rule 11m)
 
@@ -389,25 +346,6 @@ composition (`c`: `none` when none is asked); an omitted-middle operand with
 an effect is never composed. -/
 def admitComposed (s d i : Bool) (m : Option Bool) (c : Option Bool) : Bool :=
   admit s d i m || (m != some false && c == some true)
-
-/-- `composedVectors` = `COMPOSED_VECTORS`. -/
-def composedVectors : List (Bool × Bool × Bool × Option Bool × Option Bool × Bool) := [
-  (true, true, true, none, some false, true),
-  (false, true, true, none, none, false),
-  (false, true, true, none, some true, true),
-  (false, true, true, none, some false, false),
-  (true, false, false, none, some true, true),
-  (true, false, false, none, some false, false),
-  (false, false, false, none, some true, true),
-  (true, true, true, some false, some true, false),
-  (false, true, true, some false, some true, false),
-  (false, true, true, some true, some true, true)
-]
-
-theorem composed_vectors_hold :
-    composedVectors.all (fun v =>
-      admitComposed v.1 v.2.1 v.2.2.1 v.2.2.2.1 v.2.2.2.2.1 == v.2.2.2.2.2) = true := by
-  decide
 
 /-- The composition only adds admissions: rule 10z's admissions stand. -/
 theorem composition_extends_admit (s d i : Bool) (m c : Option Bool) (h : admit s d i m = true) :
@@ -613,20 +551,5 @@ theorem compose_admits {L V : Type} (u : Nat → Bool) (d a₀ a₁ : List (Nest
   · rename_i t ht
     simp only [Bool.and_eq_true] at h
     exact ⟨t, ht, h.1, h.2⟩
-
-/-- `footprintVectors` = `FOOTPRINT_VECTORS` (`connective_footprints.rs`): the
-region of `subject`'s last statement composed over the fixture contracts. -/
-def footprintVectors : List (String × Bool) := [
-  ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(r_wrap(p)));", true),
-  ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(p));", false),
-  ("void *q = q_alloc(); cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_release_code(q));", false),
-  ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, r_borrow_code(p));", true),
-  ("cg_log(\"%d %d\", p ? r_borrow_code(p) : 0, opaque());", false),
-  ("int n = 0; cg_log(\"%d %d\", p ? 1 : 0, n++);", false),
-  ("cg_log(\"%d %d\", p ? r_release_code(p) : 0, r_borrow_code(p));", false),
-  ("int n = 0; cg_log(\"%d %d\", n ? 1 : 0, cg_count(&n));", false)
-]
-
-theorem footprint_vectors_count : footprintVectors.length = 8 := by decide
 
 end QCore.ValueConnectives

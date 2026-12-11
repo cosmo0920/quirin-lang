@@ -1747,6 +1747,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ta-dmrrn-integration](ta-dmrrn-integration/README.md) | TA-DMRRN-INTEGRATION: integration decisions for the DMRRN inline-assertion retirement |
 
+| [ta-vec2-integration](ta-vec2-integration/README.md) | TA-VEC2-INTEGRATION: integration decisions for three vector-migration cards |
+
 | [tail-file-definition-census-incomplete](archive/language-and-tooling/tail-file-definition-census-incomplete/README.md) | TAIL-FILE-DEFINITION-CENSUS-INCOMPLETE |
 
 | [task-context-contract-bundle](task-context-contract-bundle/README.md) | TASK-CONTEXT-CONTRACT-BUNDLE — task reading and pinned policy data pilot |
@@ -1765,11 +1767,17 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-cg06-merge-vectors](test-arch-cg06-merge-vectors/README.md) | TA-CG06MV: Move cg06 `mergeVectors` to `decision-vectors/1` |
 
+| [test-arch-cpca-admission-vectors](test-arch-cpca-admission-vectors/README.md) | TA-CPCA: Migrate `QCore.CellProtocolCloseActual.admissionVectors` to `decision-vectors/1` |
+
 | [test-arch-dmrrn-inline-retire](test-arch-dmrrn-inline-retire/README.md) | TA-DMRRN: Retire Inline Verdict Assertions of `declared_member_release_and_registry_nested` |
 
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
 
 | [test-arch-pilot-parity](test-arch-pilot-parity/README.md) | TA-2 & TA-3 Pilot Side-by-Side Parity Evidence |
+
+| [test-arch-se-admission-vectors](test-arch-se-admission-vectors/README.md) | TA-SEAV: Migrate `QCore.StatementExpressions.admissionVectors` to `decision-vectors/1` |
+
+| [test-arch-vc-vectors](test-arch-vc-vectors/README.md) | TA-VCV: Migrate the remaining `QCore.ValueConnectives` vector tables to `decision-vectors/1` |
 
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |
 
