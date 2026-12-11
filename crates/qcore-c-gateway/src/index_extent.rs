@@ -114,6 +114,7 @@ mod quant_checks;
 // Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (rules 14f-14g): body
 // evidence for declarations, never a verdict.
 mod body_evidence;
+pub mod source_observations;
 pub use body_evidence::DeclarationBodyEvidence;
 /// The standing decisions the audit folds body evidence with.
 pub use qcore_core::bounds_body_standing;
@@ -132,6 +133,9 @@ fn kids(node: &Value) -> std::slice::Iter<'_, Value> {
 /// One judged obligation.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct AccessRecord {
+    /// Join key for a source observation within the same typed AST.
+    #[serde(skip)]
+    offset: Option<usize>,
     /// `element-access`, `formation`, `dereference`, `member-access`,
     /// `same-object`, `call-precondition`.
     pub kind: &'static str,
@@ -1128,6 +1132,7 @@ impl<'a> Analysis<'a> {
             self.assumptions.insert(format!("held: {clause}"));
         }
         self.records.push(AccessRecord {
+            offset: offset_of(node),
             kind,
             position: if self.loop_depth > 0 {
                 format!("loop-body {position}")
@@ -3938,7 +3943,6 @@ fn analyze_on_stack(
     functions: &[String],
     contracts: &BoundsContracts,
 ) -> Result<BoundsUnitReport, String> {
-    use serde::de::DeserializeSeed;
     let target = target_facts(unit)?;
     let mut wanted = functions.iter().cloned().collect::<BTreeSet<_>>();
     for (name, contract) in &contracts.functions {
@@ -3946,17 +3950,7 @@ fn analyze_on_stack(
             wanted.insert(name.clone());
         }
     }
-    let mut kept = Vec::new();
-    crate::typed_c_ast::translation_unit_ast_with(preprocessed, unit, |bytes| {
-        let mut deserializer = serde_json::Deserializer::from_slice(bytes);
-        deserializer.disable_recursion_limit();
-        TopSeed {
-            wanted: &wanted,
-            kept: &mut kept,
-        }
-        .deserialize(&mut deserializer)
-    })?;
-    let ast = serde_json::json!({ "kind": "TranslationUnitDecl", "inner": kept });
+    let ast = selected_ast(preprocessed, unit, &wanted)?;
     let index = index_unit(&ast);
     // Phase one: every body in the unit that declares a return extent is
     // checked against it; a refuted declaration is withdrawn from every
@@ -4022,6 +4016,25 @@ fn analyze_on_stack(
         functions: rows,
         declaration_bodies,
     })
+}
+
+fn selected_ast(
+    source: &str,
+    unit: &C11TranslationUnit<'_>,
+    wanted: &BTreeSet<String>,
+) -> Result<Value, String> {
+    use serde::de::DeserializeSeed;
+    let mut kept = Vec::new();
+    crate::typed_c_ast::translation_unit_ast_with(source, unit, |bytes| {
+        let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+        deserializer.disable_recursion_limit();
+        TopSeed {
+            wanted,
+            kept: &mut kept,
+        }
+        .deserialize(&mut deserializer)
+    })?;
+    Ok(serde_json::json!({ "kind": "TranslationUnitDecl", "inner": kept }))
 }
 
 /// [`analyze_bounds_preprocessed`] after the gateway's own validation and

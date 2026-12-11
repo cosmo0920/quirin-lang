@@ -1,0 +1,9 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+import QCore.SourceReviewObservations
+
+#print axioms QCore.SourceReviewObservations.live_missing_survives_join
+#print axioms QCore.SourceReviewObservations.dead_predecessor_adds_no_obligation
+#print axioms QCore.SourceReviewObservations.an_unselected_out_preserves_missing
+#print axioms QCore.SourceReviewObservations.a_selected_out_discharges
+#print axioms QCore.SourceReviewObservations.observations_preserve_custody

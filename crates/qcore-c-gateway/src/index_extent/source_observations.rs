@@ -1,0 +1,417 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Source review on the prepared function-linker route. These observations identify
+//! unresolved obligations for review. They are never an input to a custody verdict.
+
+use super::{
+    ANALYSIS_STACK, BoundsContracts, C11TranslationUnit, Shape, address_actual, analyze_function,
+    callee_name, decl_ref, index_unit, kids, kind, offset_of, qual, selected_ast, shape, strip,
+    target_facts,
+};
+use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
+use qcore_schemas::contract::ResourceParameterMode;
+use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ObservationKind {
+    FixedArrayWrite,
+    UninitializedCallArgument,
+    SourceReviewUnavailable,
+}
+
+/// A reason the local source check cannot establish a write bound or an argument's
+/// initialization. Absence of observations carries no clearance for either property.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SourceObservation {
+    pub status: qcore_schemas::verdict::Verdict,
+    pub kind: ObservationKind,
+    pub site: String,
+    pub message: String,
+}
+
+pub(crate) fn collect(
+    prepared: &PreparedTranslationUnit,
+    contracts: &ResourceContracts,
+    primary: &str,
+) -> Result<BTreeMap<String, Vec<SourceObservation>>, String> {
+    let source = prepared
+        .preprocessed_source()
+        .map_err(ToString::to_string)?;
+    let names = prepared.inventory().definitions();
+    if names.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let unit = C11TranslationUnit {
+        source,
+        preprocessor_options: prepared.preprocessor_options().to_vec(),
+        dialect: prepared.dialect(),
+        ..Default::default()
+    };
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(ANALYSIS_STACK)
+            .spawn_scoped(scope, || {
+                let ast = selected_ast(source, &unit, &names.iter().cloned().collect())?;
+                let index = index_unit(&ast);
+                let mut target = None;
+                let mut by_function = BTreeMap::new();
+                let lines = std::iter::once(0)
+                    .chain(source.match_indices('\n').map(|(offset, _)| offset + 1))
+                    .collect::<Vec<_>>();
+                for name in names {
+                    let mut review = Review {
+                        contracts,
+                        arrays: BTreeSet::new(),
+                        writes: BTreeMap::new(),
+                        observations: BTreeSet::new(),
+                    };
+                    let Some(body) = index
+                        .functions
+                        .get(name)
+                        .and_then(|decl| kids(decl).find(|n| kind(n) == "CompoundStmt"))
+                    else {
+                        by_function.insert(
+                            name.clone(),
+                            vec![SourceObservation {
+                                status: qcore_schemas::verdict::Verdict::Unknown,
+                                kind: ObservationKind::SourceReviewUnavailable,
+                                site: primary.to_owned(),
+                                message: format!("missing typed definition for {name}"),
+                            }],
+                        );
+                        continue;
+                    };
+                    review.walk(body, &mut State::default());
+                    if !review.writes.is_empty() {
+                        if target.is_none() {
+                            target = Some(target_facts(&unit)?);
+                        }
+                        let bounds = analyze_function(
+                            &index,
+                            target.as_ref().expect("loaded target"),
+                            &BoundsContracts::default(),
+                            source,
+                            name,
+                        );
+                        for access in bounds.accesses {
+                            if access.kind != "element-access"
+                                || access.actual == "in-bounds"
+                                || access.actual.starts_with("excluded:")
+                            {
+                                continue;
+                            }
+                            if let Some(offset) = access.offset
+                                && let Some(array) = review.writes.get(&offset)
+                            {
+                                review.observations.insert((
+                                    offset,
+                                    ObservationKind::FixedArrayWrite,
+                                    format!("write to automatic array {array}: {}", access.actual),
+                                ));
+                            }
+                        }
+                    }
+                    if !review.observations.is_empty() {
+                        by_function.insert(
+                            name.clone(),
+                            review
+                                .observations
+                                .into_iter()
+                                .map(|(offset, kind, message)| {
+                                    let line = lines.partition_point(|start| *start <= offset);
+                                    SourceObservation {
+                                        status: qcore_schemas::verdict::Verdict::Unknown,
+                                        kind,
+                                        site: prepared.locations().site(line, primary),
+                                        message,
+                                    }
+                                })
+                                .collect(),
+                        );
+                    }
+                }
+                Ok(by_function)
+            })
+            .map_err(|error| format!("cannot start the source review: {error}"))?
+            .join()
+            .map_err(|_| "source review worker panicked".to_owned())?
+    })
+}
+
+#[derive(Default, Clone)]
+struct State {
+    missing: BTreeMap<String, String>,
+    /// A named call result and the slots that call received directly by address.
+    statuses: BTreeMap<String, (String, Vec<(usize, String)>)>,
+    returned: bool,
+}
+
+impl State {
+    fn join(&mut self, other: Self) {
+        if self.returned {
+            *self = other;
+        } else if !other.returned {
+            self.missing.extend(other.missing);
+            self.statuses
+                .retain(|id, sites| other.statuses.get(id) == Some(sites));
+        }
+    }
+
+    fn forget_status(&mut self, id: &str) {
+        self.statuses.remove(id);
+        for (_, outputs) in self.statuses.values_mut() {
+            outputs.retain(|(_, output)| output != id);
+        }
+    }
+}
+
+struct Review<'a> {
+    contracts: &'a ResourceContracts,
+    arrays: BTreeSet<String>,
+    writes: BTreeMap<usize, String>,
+    observations: BTreeSet<(usize, ObservationKind, String)>,
+}
+
+fn operand(node: &Value) -> &Value {
+    let mut value = strip(node);
+    while matches!(kind(value), "ImplicitCastExpr" | "CStyleCastExpr") {
+        let Some(inner) = kids(value).next() else {
+            break;
+        };
+        value = strip(inner);
+    }
+    value
+}
+
+fn out_mode(mode: Option<&ResourceParameterMode>) -> bool {
+    matches!(mode, Some(ResourceParameterMode::Out { .. }))
+}
+
+// Result classes compare the actual returned integer. A narrowing or sign-changing
+// cast does not identify the same set of values.
+fn status_operand(node: &Value) -> &Value {
+    let node = strip(node);
+    if kind(node) == "ImplicitCastExpr"
+        && node["castKind"] == "LValueToRValue"
+        && let Some(inner) = kids(node).next()
+    {
+        return strip(inner);
+    }
+    node
+}
+
+impl Review<'_> {
+    fn walk(&mut self, node: &Value, state: &mut State) {
+        if state.returned {
+            return;
+        }
+        let children = crate::typed_c_ast::children(node);
+        match (kind(node), children) {
+            ("UnaryExprOrTypeTraitExpr" | "OffsetOfExpr", _) => {}
+            ("VarDecl", _) => {
+                let Some(id) = node["id"].as_str() else {
+                    return;
+                };
+                if matches!(node["storageClass"].as_str(), Some("static" | "extern")) {
+                    return;
+                }
+                let ty = qual(node);
+                if matches!(shape(&ty), Shape::Fixed { .. }) {
+                    self.arrays.insert(id.to_owned());
+                } else if node.get("init").is_none()
+                    && matches!(shape(&ty), Shape::NotArray)
+                    && (ty.contains('*') || !ty.starts_with("struct ") && !ty.starts_with("union "))
+                {
+                    if let Some(name) = node["name"].as_str() {
+                        state.missing.insert(id.to_owned(), name.to_owned());
+                    }
+                }
+                for child in children {
+                    self.walk(child, state);
+                    self.save_status(id, status_operand(child), state);
+                }
+            }
+            ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
+                self.walk(right, state);
+                self.walk(left, state);
+                if let Some((id, _, _)) = decl_ref(left) {
+                    state.missing.remove(id);
+                    state.forget_status(id);
+                    self.save_status(id, status_operand(right), state);
+                }
+                let lhs = strip(left);
+                if kind(lhs) == "ArraySubscriptExpr"
+                    && let [base, index] = crate::typed_c_ast::children(lhs)
+                    && kind(operand(index)) != "IntegerLiteral"
+                    && let Some((id, _, name)) = decl_ref(operand(base))
+                    && self.arrays.contains(id)
+                    && let Some(offset) = offset_of(lhs)
+                {
+                    self.writes.insert(offset, name.to_owned());
+                }
+            }
+            ("IfStmt", [condition, yes, rest @ ..]) => {
+                self.walk(condition, state);
+                let mut other = state.clone();
+                let known = strip(condition)["value"]
+                    .as_str()
+                    .and_then(|v| v.parse::<i64>().ok());
+                state.returned = known == Some(0);
+                other.returned = known.is_some_and(|v| v != 0);
+                self.on_edge(condition, true, state);
+                self.on_edge(condition, false, &mut other);
+                self.walk(yes, state);
+                if let [no] = rest {
+                    self.walk(no, &mut other);
+                }
+                state.join(other);
+            }
+            ("ReturnStmt", _) => {
+                for child in children {
+                    self.walk(child, state);
+                }
+                state.returned = true;
+            }
+            ("ConditionalOperator", [test, yes, no]) => {
+                self.walk(test, state);
+                let mut other = state.clone();
+                self.on_edge(test, true, state);
+                self.on_edge(test, false, &mut other);
+                self.walk(yes, state);
+                self.walk(no, &mut other);
+                state.join(other);
+            }
+            ("BinaryOperator", [left, right])
+                if matches!(node["opcode"].as_str(), Some("&&" | "||")) =>
+            {
+                self.walk(left, state);
+                let skipped = state.clone();
+                self.on_edge(left, node["opcode"] == "&&", state);
+                self.walk(right, state);
+                state.join(skipped);
+            }
+            ("UnaryOperator", [left]) | ("CompoundAssignOperator", [left, _])
+                if kind(node) == "CompoundAssignOperator"
+                    || matches!(node["opcode"].as_str(), Some("++" | "--")) =>
+            {
+                for child in children {
+                    self.walk(child, state);
+                }
+                if let Some((id, _, _)) = decl_ref(left) {
+                    state.forget_status(id);
+                }
+            }
+            ("ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt", _) => {
+                // Preserve the incoming possibility around a possibly skipped assignment.
+                let incoming = state.clone();
+                for child in children {
+                    self.walk(child, state);
+                }
+                state.join(incoming);
+            }
+            ("CallExpr", [_, args @ ..]) => {
+                let callee = callee_name(node);
+                for (i, arg) in args.iter().enumerate() {
+                    self.walk(arg, state);
+                    if let Some((id, _, _)) = decl_ref(operand(arg))
+                        && let Some(name) = state.missing.get(id)
+                        && let Some(offset) = offset_of(arg)
+                    {
+                        let target = callee.as_deref().unwrap_or("indirect call");
+                        self.observations.insert((offset, ObservationKind::UninitializedCallArgument,
+                            format!("argument {} of {target}: initialization of automatic {name} is unproved", i + 1)));
+                    }
+                }
+                for (i, arg) in args.iter().enumerate() {
+                    if let Some(id) = address_actual(arg) {
+                        state.forget_status(id);
+                        if let Some(name) = &callee
+                            && self.contracts.relational_contract(name).is_none()
+                            && let Some(contract) = self.contracts.functions().get(name)
+                            && contract.parameters.len() == args.len()
+                            && out_mode(contract.parameters.get(i))
+                        {
+                            state.missing.remove(id);
+                        }
+                    }
+                }
+            }
+            _ => {
+                for child in children {
+                    self.walk(child, state);
+                }
+            }
+        }
+    }
+
+    fn call_outputs(&self, node: &Value) -> Option<(String, Vec<(usize, String)>)> {
+        if kind(node) != "CallExpr" {
+            return None;
+        }
+        let name = callee_name(node)?;
+        let relational = self.contracts.relational_contract(&name)?;
+        let arguments = &crate::typed_c_ast::children(node)[1..];
+        if relational.withdrawn.is_some()
+            || relational
+                .classes
+                .iter()
+                .any(|class| class.contract.parameters.len() != arguments.len())
+        {
+            return None;
+        }
+        Some((
+            name,
+            arguments
+                .iter()
+                .enumerate()
+                .filter_map(|(i, arg)| address_actual(arg).map(|id| (i, id.to_owned())))
+                .collect(),
+        ))
+    }
+
+    fn save_status(&self, id: &str, value: &Value, state: &mut State) {
+        if let Some(outputs) = self.call_outputs(value) {
+            state.statuses.insert(id.to_owned(), outputs);
+        }
+    }
+
+    fn on_edge(&self, condition: &Value, truth: bool, state: &mut State) {
+        let value = status_operand(condition);
+        if kind(value) == "UnaryOperator" && value["opcode"] == "!" {
+            if let Some(inner) = kids(value).next() {
+                self.on_edge(inner, !truth, state);
+            }
+            return;
+        }
+        let (status, relation) = match crate::typed_c_ast::children(value) {
+            [left, right] if kind(value) == "BinaryOperator" => {
+                let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c) else {
+                    return;
+                };
+                let Some(constant) = strip(right)["value"].as_str().and_then(|v| v.parse().ok())
+                else {
+                    return;
+                };
+                (status_operand(left), ReturnRelation::new(op, constant))
+            }
+            _ => (value, ReturnRelation::new(RelationOp::Ne, 0)),
+        };
+        let result = self
+            .call_outputs(status)
+            .or_else(|| decl_ref(status).and_then(|(id, _, _)| state.statuses.get(id).cloned()));
+        if let Some((callee, outputs)) = result
+            && let Some(relational) = self.contracts.relational_contract(&callee)
+            && let Some(contract) =
+                relational.select(if truth { relation } else { relation.negated() })
+        {
+            for (i, id) in outputs {
+                if out_mode(contract.parameters.get(i)) {
+                    state.missing.remove(&id);
+                }
+            }
+        }
+    }
+}
