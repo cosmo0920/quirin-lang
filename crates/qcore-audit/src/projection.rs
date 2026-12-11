@@ -19,6 +19,7 @@ use crate::certificate_context::{
 };
 use crate::compile_db::CompileTaskIdentity;
 use crate::report::AuditReport;
+use qcore_c_gateway::diagnostic_presentation::DiagnosticSources;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyCError, LegacyProgramSummary,
     PreparedTranslationUnit, SourceDefinitionInventory, SourceLineMap, UnrestrictedLegacyResult,
@@ -29,6 +30,7 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::verdict::Verdict;
+use std::collections::BTreeMap;
 
 /// Card CG16-INDEX-AND-OFFSET-EXTENTS (gateway rule 11s): the environment
 /// variable that selects the bounds property and names its JSON-lines output.
@@ -629,7 +631,7 @@ fn summary_of(
 fn origin_coordinates(
     unit: &C11TranslationUnit<'_>,
     result: &Result<UnrestrictedLegacyResult, LegacyCError>,
-) -> Option<SourceLineMap> {
+) -> Option<(SourceLineMap, BTreeMap<usize, String>)> {
     let summary = summary_of(result)?;
     if summary
         .functions
@@ -651,7 +653,29 @@ fn origin_coordinates(
         }
         Err(_) => return None,
     };
-    Some(map_preprocessed_lines(unit, preprocessed))
+    let map = map_preprocessed_lines(unit, preprocessed);
+    let snippets = diagnostic_snippets(&map, unit.source, preprocessed, summary);
+    Some((map, snippets))
+}
+
+fn diagnostic_snippets(
+    map: &SourceLineMap,
+    raw: &str,
+    preprocessed: &str,
+    summary: &LegacyProgramSummary,
+) -> BTreeMap<usize, String> {
+    let mut lines = summary
+        .functions
+        .values()
+        .flat_map(|f| &f.diagnostics)
+        .peekable();
+    if lines.peek().is_none() {
+        return BTreeMap::new();
+    }
+    let sources = DiagnosticSources::new(map, raw, preprocessed);
+    lines
+        .filter_map(|d| Some((d.line, sources.snippet(d.line)?)))
+        .collect()
 }
 
 pub fn project_unit(
@@ -803,7 +827,7 @@ pub fn project_unit_into_with_cross_unit(
     // analyzer's own line numbers index — so a coordinate can only ever
     // describe the text it was built against. This publishes no verdict and is
     // never read by the analysis: `result` above is already settled.
-    let locations = origin_coordinates(unit, &result);
+    let (locations, snippets) = origin_coordinates(unit, &result).unzip();
     let preprocessed = match &result {
         Ok(UnrestrictedLegacyResult::Safe(certificate)) => {
             Some(certificate.preprocessed_source.as_str())
@@ -852,6 +876,7 @@ pub fn project_unit_into_with_cross_unit(
             source_functions,
             contracts,
             dependencies: &dependencies,
+            snippets: snippets.unwrap_or_default(),
             hypothesis_context: hypothesis_context(
                 library,
                 file,
@@ -1236,6 +1261,14 @@ pub(crate) fn project_prepared_unit_observed(
             source_functions,
             contracts,
             dependencies: &dependencies,
+            snippets: prepared
+                .preprocessed_source()
+                .ok()
+                .zip(summary_of(&result))
+                .map(|(text, summary)| {
+                    diagnostic_snippets(prepared.locations(), prepared.raw_source(), text, summary)
+                })
+                .unwrap_or_default(),
             hypothesis_context: hypothesis_context(
                 library,
                 file,
@@ -1331,6 +1364,7 @@ struct ProjectionContext<'a> {
     contracts: &'a ResourceContracts,
     /// Card VERDICT-CONTRACT-DEPENDENCIES: what the unit's analysis recorded.
     dependencies: &'a qcore_c_gateway::contract_dependencies::UnitRecord,
+    snippets: BTreeMap<usize, String>,
     hypothesis_context: qcore_schemas::hypothesis::Context,
 }
 
@@ -1356,6 +1390,7 @@ fn record_projection(
         source_functions,
         contracts,
         dependencies,
+        snippets,
         hypothesis_context,
     } = context;
     let result = match result {
@@ -1399,7 +1434,14 @@ fn record_projection(
                 .any(|function| !function.diagnostics.is_empty())
         })
     });
-    let detail = report.record(library, file, source_functions, &result, locations);
+    let detail = report.record_with_snippets(
+        library,
+        file,
+        source_functions,
+        &result,
+        locations,
+        &snippets,
+    );
     // Card W47-REVIEW-HOLD-CONCRETE-REASON: every row holding a call names
     // each held declaration's review reasons; additive, and fail-closed on a
     // hold whose reason the environment cannot name.

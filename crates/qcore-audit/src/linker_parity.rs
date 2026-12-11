@@ -213,7 +213,7 @@ pub fn extract_gated(
                 &mut report,
                 &mut counts,
                 &mut out,
-                &mut |result| typed = typed_results_from(result, &unit_label, contracts),
+                &mut |result| typed = typed_results_from(result, &unit_label, contracts, &prepared),
             )
         })?;
         let row = report

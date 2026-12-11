@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audit_ir::{AuditPlan, FunctionId};
 use crate::audit_ir_store::ObjectId;
+use crate::diagnostic_presentation::{DiagnosticPresentation, LineSpace, diagnostic_description};
 use crate::function_fragment::{
     BinaryFragmentStore, FragmentToken, FunctionFragment, FunctionLinkage, UnitFragmentManifest,
     UnitIdentity,
@@ -237,6 +238,46 @@ impl LinkPlan {
 pub struct LinkedDiagnostic {
     pub line: usize,
     pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<DiagnosticPresentation>,
+}
+
+impl LinkedDiagnostic {
+    fn typed(
+        audit: &crate::function_fragment::TypedFunctionAudit,
+    ) -> impl Iterator<Item = Self> + '_ {
+        audit
+            .diagnostics
+            .iter()
+            .enumerate()
+            .map(|(index, (line, message))| Self {
+                line: *line,
+                message: message.clone(),
+                presentation: Some(audit.presentations.get(index).cloned().unwrap_or_else(|| {
+                    DiagnosticPresentation {
+                        line_space: LineSpace::Preprocessed,
+                        site: crate::legacy_c::unlocated_site(*line),
+                        description: message.clone(),
+                        snippet: None,
+                    }
+                })),
+            })
+    }
+
+    pub fn display(&self) -> String {
+        match &self.presentation {
+            Some(p) => {
+                let mut text = format!("{}: {}", p.site, p.description);
+                if let Some(snippet) = &p.snippet {
+                    text.push_str(&format!(" | {snippet}"));
+                }
+                text
+            }
+            // A component cached before display coordinates were persisted may have been
+            // reconstructed from tokens or analysed from a complete translation unit.
+            None => format!("internal line {}: {}", self.line, self.message),
+        }
+    }
 }
 
 /// Compact per-function audit result.
@@ -253,6 +294,9 @@ pub struct LinkedFunctionVerdict {
 /// Per-function leaf nested under each unit in [`LinkedUnitSummary`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkedUnitFunctionLeaf {
+    /// Unresolved source obligations, independent of the custody verdict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_observations: Vec<crate::index_extent::source_observations::SourceObservation>,
     pub verdict: Verdict,
     pub diagnostics: Vec<LinkedDiagnostic>,
     pub refutations: Vec<String>,
@@ -534,6 +578,7 @@ pub fn link_audit_verbose(
             unit_functions.insert(
                 entry.function.clone(),
                 LinkedUnitFunctionLeaf {
+                    source_observations: entry.source_observations.clone(),
                     verdict,
                     diagnostics,
                     refutations,
@@ -742,14 +787,7 @@ fn audit_single_component(
                 .typed_audit
                 .as_ref()
                 .expect("verified typed_audit present");
-            let diagnostics = typed
-                .diagnostics
-                .iter()
-                .map(|(line, message)| LinkedDiagnostic {
-                    line: *line,
-                    message: message.clone(),
-                })
-                .collect();
+            let diagnostics = LinkedDiagnostic::typed(typed).collect();
             if let Some(contract) = &typed.inferred_summary {
                 validated_summaries.push((planned.qualified_name.clone(), contract.clone()));
             }
@@ -838,17 +876,22 @@ fn audit_single_component(
                         .map(|d| LinkedDiagnostic {
                             line: d.line,
                             message: format!("{:?}", d.kind),
+                            presentation: Some({
+                                let site = |n| format!("reconstructed line {n}");
+                                let (category, detail) = diagnostic_description(d, &site);
+                                DiagnosticPresentation {
+                                    line_space: LineSpace::Reconstructed,
+                                    site: site(d.line),
+                                    description: format!("{category}: {detail}"),
+                                    snippet: None,
+                                }
+                            }),
                         })
                         .collect();
                     if verdict != status_to_verdict(summary.status)
                         && let Some(typed) = &fragment.typed_audit
                     {
-                        diagnostics.extend(typed.diagnostics.iter().map(|(line, message)| {
-                            LinkedDiagnostic {
-                                line: *line,
-                                message: message.clone(),
-                            }
-                        }));
+                        diagnostics.extend(LinkedDiagnostic::typed(typed));
                     }
                     let inferred = inferred_by_name
                         .get(&planned.function)
@@ -899,6 +942,7 @@ fn audit_single_component(
                             verdict: Verdict::Unknown,
                             diagnostics: vec![LinkedDiagnostic {
                                 line: planned.definition_line,
+                                presentation: None,
                                 message: "function not projected by component analyzer".into(),
                             }],
                             inferred_summary: None,
@@ -921,6 +965,7 @@ fn audit_single_component(
                         verdict: Verdict::Unknown,
                         diagnostics: vec![LinkedDiagnostic {
                             line: planned.definition_line,
+                            presentation: None,
                             message: message.clone(),
                         }],
                         inferred_summary: None,

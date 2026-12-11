@@ -76,7 +76,7 @@ pub fn publish_step(
                     eprintln!("[function-audit]   Safe {}::{fn_name}", unit.unit_label);
                 } else {
                     let detail = primary_diagnostic(leaf.verdict, &leaf.diagnostics)
-                        .map(|d| format!(" (line {}: {})", d.line, d.message))
+                        .map(|d| format!(" ({})", d.display()))
                         .unwrap_or_default();
                     eprintln!(
                         "[function-audit]   {:?} {}::{fn_name}{detail}",
@@ -200,6 +200,16 @@ pub fn publish_step(
             unit.unsafe_count,
         );
     }
+    for unit in &report.units {
+        for (function, leaf) in &unit.functions {
+            for row in &leaf.source_observations {
+                println!(
+                    "    source review Unknown {:?} {}::{function} ({}: {})",
+                    row.kind, unit.unit_label, row.site, row.message
+                );
+            }
+        }
+    }
     if !report.verdict_buckets.unsafe_functions.is_empty() {
         println!(
             "  unsafe functions ({}):",
@@ -208,7 +218,7 @@ pub fn publish_step(
         for qname in &report.verdict_buckets.unsafe_functions {
             if let Some(entry) = report.functions.get(qname) {
                 let first_diag = primary_diagnostic(entry.verdict, &entry.diagnostics)
-                    .map(|d| format!("line {}: {}", d.line, d.message))
+                    .map(|d| d.display())
                     .unwrap_or_else(|| "no diagnostic".into());
                 println!("    Unsafe {qname} ({first_diag})");
             }

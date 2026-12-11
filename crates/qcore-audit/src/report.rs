@@ -19,9 +19,10 @@ use std::fs;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
+use qcore_c_gateway::diagnostic_presentation::diagnostic_description;
 use qcore_c_gateway::legacy_c::{
-    LegacyCError, LegacyDiagnostic, LegacyDiagnosticKind, SourceDefinitionInventory, SourceLineMap,
-    UnrestrictedLegacyResult, unlocated_site,
+    LegacyCError, SourceDefinitionInventory, SourceLineMap, UnrestrictedLegacyResult,
+    unlocated_site,
 };
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::reason::ReasonCategory;
@@ -1075,6 +1076,25 @@ impl AuditReport {
         result: &Result<UnrestrictedLegacyResult, LegacyCError>,
         locations: Option<&SourceLineMap>,
     ) -> Vec<String> {
+        self.record_with_snippets(
+            library,
+            file,
+            source_functions,
+            result,
+            locations,
+            &BTreeMap::new(),
+        )
+    }
+
+    pub(crate) fn record_with_snippets(
+        &mut self,
+        library: &str,
+        file: &str,
+        source_functions: &[String],
+        result: &Result<UnrestrictedLegacyResult, LegacyCError>,
+        locations: Option<&SourceLineMap>,
+        snippets: &BTreeMap<usize, String>,
+    ) -> Vec<String> {
         // Card W45-USER-CONTRACT-PLUGINS: the unit's status is its four-value
         // verdict; a `Pending` unit is published through the `Unknown` variant.
         let (status, summary, reason) = match result {
@@ -1107,19 +1127,23 @@ impl AuditReport {
                     });
                     *counts.entry(category.into()).or_default() += 1;
                     *self.diagnostic_counts.entry(category.into()).or_default() += 1;
-                    if examples.len() < 3 {
-                        examples.push(format!(
-                            "{}: {}: {category}: {description}",
-                            diagnostic.function,
-                            Self::site(locations, file, diagnostic.line),
-                        ));
-                    }
-                    diagnostics.push(json!({
+                    let mut row = json!({
                         "line": diagnostic.line,
                         "origin": Self::origin(locations, file, diagnostic.line),
                         "category": category,
                         "description": description,
-                    }));
+                    });
+                    if let Some(snippet) = snippets.get(&diagnostic.line) {
+                        row["snippet"] = json!(snippet);
+                    }
+                    if examples.len() < 3 {
+                        examples.push(format!(
+                            "{}: {}",
+                            diagnostic.function,
+                            unit_diagnostic_text(&row)
+                        ));
+                    }
+                    diagnostics.push(row);
                 }
                 let mut row = json!({
                     "function": function.function,
@@ -1548,106 +1572,24 @@ fn primary_unit_diagnostic(diagnostics: Option<&Vec<Value>>) -> String {
     let Some(diag) = chosen else {
         return "no diagnostic".to_owned();
     };
+    unit_diagnostic_text(diag)
+}
+
+fn unit_diagnostic_text(diag: &Value) -> String {
     let location = diag["origin"]
         .as_str()
         .map(str::to_owned)
-        .unwrap_or_else(|| format!("line {}", diag["line"].as_u64().unwrap_or(0)));
+        .unwrap_or_else(|| format!("preprocessed line {}", diag["line"].as_u64().unwrap_or(0)));
     let category = diag["category"].as_str().unwrap_or("diagnostic");
     let description = diag["description"].as_str().unwrap_or("");
+    let snippet = diag["snippet"]
+        .as_str()
+        .map(|s| format!(" | {s}"))
+        .unwrap_or_default();
     if description.is_empty() {
-        format!("{location}: {category}")
+        format!("{location}: {category}{snippet}")
     } else {
-        format!("{location}: {category}: {description}")
-    }
-}
-
-fn diagnostic_description(
-    diagnostic: &LegacyDiagnostic,
-    site: &impl Fn(usize) -> String,
-) -> (&'static str, String) {
-    match &diagnostic.kind {
-        LegacyDiagnosticKind::Unsupported { description } => ("unsupported", description.clone()),
-        LegacyDiagnosticKind::UnknownAlias { variable } => (
-            "unknown_alias",
-            format!("unresolved resource identity `{variable}`"),
-        ),
-        LegacyDiagnosticKind::Leak { acquisition_line } => (
-            "leak",
-            format!("live obligation acquired at {}", site(*acquisition_line)),
-        ),
-        LegacyDiagnosticKind::DoubleRelease { acquisition_line } => (
-            "double_release",
-            format!(
-                "repeated release of acquisition at {}",
-                site(*acquisition_line)
-            ),
-        ),
-        LegacyDiagnosticKind::ReleaseAfterEscape { acquisition_line } => (
-            "release_after_escape",
-            format!(
-                "release after transfer of acquisition at {}",
-                site(*acquisition_line)
-            ),
-        ),
-        LegacyDiagnosticKind::CustodyConflict { acquisition_line } => (
-            "custody_conflict",
-            format!(
-                "conflicting custody of acquisition at {}",
-                site(*acquisition_line)
-            ),
-        ),
-        // Card W43-LIBC-RESULT-ALIAS: the two derived-pointer violation
-        // candidates. Provisional, like every other defect category here.
-        LegacyDiagnosticKind::InvalidRelease { acquisition_line } => (
-            "invalid_release",
-            format!(
-                "release of a pointer into, not the identity of, the acquisition at {}",
-                site(*acquisition_line)
-            ),
-        ),
-        LegacyDiagnosticKind::UseAfterRelease { acquisition_line } => (
-            "use_after_release",
-            format!(
-                "use of a pointer derived from the acquisition at {} after its release",
-                site(*acquisition_line)
-            ),
-        ),
-        // Card W43-DESCRIPTOR-RESOURCE-TRACKING: the kind candidates, in the
-        // same two categories, with their own wording.
-        LegacyDiagnosticKind::KindMismatchedRelease {
-            acquisition_line,
-            acquired,
-            released,
-        } => (
-            "invalid_release",
-            format!(
-                "{} release of the {} acquired at {}",
-                released.spelling(),
-                acquired.spelling(),
-                site(*acquisition_line)
-            ),
-        ),
-        LegacyDiagnosticKind::UseAfterClose {
-            acquisition_line,
-            kind,
-        } => (
-            "use_after_release",
-            format!(
-                "use of the {} acquired at {} after its release",
-                kind.spelling(),
-                site(*acquisition_line)
-            ),
-        ),
-        // Card W45-FB-RETRY-LIFETIME: a refuted counted-user obligation.
-        // Provisional, like every other defect category here.
-        LegacyDiagnosticKind::CountedUser { description } => ("counted_user", description.clone()),
-        LegacyDiagnosticKind::SummaryConflict { inferred, declared } => (
-            "summary_conflict",
-            format!(
-                "inferred custody summary {inferred:?} contradicts the declared contract \
-                 {declared:?}; the declared contract governs every call site"
-            ),
-        ),
+        format!("{location}: {category}: {description}{snippet}")
     }
 }
 

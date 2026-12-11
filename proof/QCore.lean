@@ -587,6 +587,7 @@ import QCore.SourceExtensions
 import QCore.SourceLoop
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
+import QCore.SourceReviewObservations
 import QCore.SourceRootAdmission
 import QCore.SourceValidation
 import QCore.Sr5Soundness

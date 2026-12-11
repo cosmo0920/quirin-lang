@@ -42,6 +42,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
+use crate::diagnostic_presentation::{DiagnosticPresentation, DiagnosticSources};
+use crate::index_extent::source_observations::{self, ObservationKind, SourceObservation};
 use crate::legacy_c::{
     AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
     ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
@@ -59,7 +61,8 @@ pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// reuse unchanged units while still preserving full Stage 1 Clang-typed parity.
 /// Version 4 (card FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT, rule 110) adds the unit
 /// gate a manifest carries; every older object is refused, never reused.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 4;
+/// Version 5 adds source review observations to the per-function manifest index.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 5;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -132,6 +135,10 @@ impl From<&Token> for FragmentToken {
 pub struct TypedFunctionAudit {
     pub verdict: Verdict,
     pub diagnostics: Vec<(usize, String)>,
+    /// Drawn from the same diagnostic sequence; older fragments and appended gate rows
+    /// may have no stored presentation. The raw rows remain stable for existing readers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presentations: Vec<DiagnosticPresentation>,
     pub inferred_summary: Option<ResourceFunctionContract>,
     pub refutations: Vec<ContractRefutation>,
     /// SHA-256 of the contract set in force when this typed audit ran.
@@ -161,6 +168,8 @@ pub struct FunctionFragment {
 /// corpus in minimal memory.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FunctionManifestEntry {
+    /// Non-verdict evidence from the full typed translation unit.
+    pub source_observations: Vec<SourceObservation>,
     pub function: String,
     pub linkage: FunctionLinkage,
     pub definition_line: usize,
@@ -852,6 +861,7 @@ pub fn extract_prepared_unit_gated(
             let defs = prepared.inventory().definitions();
             let selected: BTreeSet<&str> = defs.iter().map(String::as_str).collect();
             let unit_gate = gate.as_ref().and_then(|gate| gate.unit.clone());
+            let observations = source_observations::collect(&prepared, contracts, &unit_label);
             let typed_results = match &gate {
                 Some(gate) => apply_gate(typed_results, gate, defs),
                 None => typed_results,
@@ -864,6 +874,7 @@ pub fn extract_prepared_unit_gated(
                 contracts,
                 &typed_results,
                 unit_gate,
+                observations,
             )?
         }
         Err(error) => {
@@ -910,6 +921,7 @@ fn apply_gate(
             .or_insert_with(|| TypedFunctionAudit {
                 verdict: Verdict::Unknown,
                 diagnostics: Vec::new(),
+                presentations: Vec::new(),
                 inferred_summary: None,
                 refutations: Vec::new(),
                 contracts_digest: String::new(),
@@ -955,6 +967,7 @@ pub fn extract_source_unit(
         contracts,
         &BTreeMap::new(),
         None,
+        Ok(BTreeMap::new()),
     )
 }
 
@@ -1006,7 +1019,19 @@ pub fn unit_contracts_digest(
             symbols.insert(callee.as_str());
         }
     }
-    symbols_contracts_digest(&symbols, contracts)
+    // Stage 1's initialization observations consult both the ordinary and the
+    // return-code-specific out modes. Neither kind may survive a changed callee.
+    let selected: Vec<_> = symbols
+        .into_iter()
+        .map(|symbol| {
+            (
+                symbol,
+                contracts.functions().get(symbol),
+                contracts.relational_contract(symbol),
+            )
+        })
+        .collect();
+    qcore_schemas::sha256_hex(&serde_json::to_vec(&selected).expect("serializable contracts"))
 }
 
 fn run_typed_unit_analysis(
@@ -1021,6 +1046,7 @@ fn run_typed_unit_analysis(
         &analyze_prepared_translation_unit(prepared, entry, contracts),
         unit_label,
         contracts,
+        prepared,
     )
 }
 
@@ -1030,6 +1056,7 @@ pub fn typed_results_from(
     outcome: &Result<UnrestrictedLegacyResult, crate::legacy_c::LegacyCError>,
     unit_label: &str,
     contracts: &ResourceContracts,
+    prepared: &PreparedTranslationUnit,
 ) -> BTreeMap<String, TypedFunctionAudit> {
     let digest = contracts_digest(contracts);
     let Ok(outcome) = outcome else {
@@ -1051,6 +1078,24 @@ pub fn typed_results_from(
         } => (summary, BTreeMap::new()),
         UnrestrictedLegacyResult::Unknown { partial: None, .. } => return BTreeMap::new(),
     };
+    // A task label can include a target suffix. Use the declared spelling unless the
+    // label is the actual filename (e.g. a project-relative suffix of an absolute path).
+    let primary = match prepared.input() {
+        CSourceInput::DeclaredFile { spelled, .. } if !Path::new(spelled).ends_with(unit_label) => {
+            spelled
+        }
+        _ => unit_label,
+    };
+    let sources = prepared
+        .preprocessed_source()
+        .ok()
+        .filter(|_| {
+            summary
+                .functions
+                .values()
+                .any(|f| !f.diagnostics.is_empty())
+        })
+        .map(|text| DiagnosticSources::new(prepared.locations(), prepared.raw_source(), text));
     let mut out = BTreeMap::new();
     for (name, fn_summary) in &summary.functions {
         let verdict = match fn_summary.status {
@@ -1081,6 +1126,13 @@ pub fn typed_results_from(
             TypedFunctionAudit {
                 verdict,
                 diagnostics,
+                presentations: sources.as_ref().map_or_else(Vec::new, |sources| {
+                    fn_summary
+                        .diagnostics
+                        .iter()
+                        .map(|d| sources.describe(d, primary))
+                        .collect()
+                }),
                 inferred_summary,
                 refutations,
                 contracts_digest: digest.clone(),
@@ -1090,6 +1142,7 @@ pub fn typed_results_from(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn extract_source_with_identity(
     store: &BinaryFragmentStore,
     unit_identity: UnitIdentity,
@@ -1098,6 +1151,7 @@ fn extract_source_with_identity(
     contracts: &ResourceContracts,
     typed_results: &BTreeMap<String, TypedFunctionAudit>,
     unit_gate: Option<UnitGateRecord>,
+    mut observations: Result<BTreeMap<String, Vec<SourceObservation>>, String>,
 ) -> Result<ExtractionReceipt, String> {
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     let mut definitions: Vec<String> = function_names(&tokens, &conditionals)
@@ -1160,6 +1214,15 @@ fn extract_source_with_identity(
         drop(fragment);
         total_fragment_bytes = total_fragment_bytes.saturating_add(bytes_written);
         entries.push(FunctionManifestEntry {
+            source_observations: match &mut observations {
+                Ok(rows) => rows.remove(&function).unwrap_or_default(),
+                Err(reason) => vec![SourceObservation {
+                    status: Verdict::Unknown,
+                    kind: ObservationKind::SourceReviewUnavailable,
+                    site: unit_identity.unit_label.clone(),
+                    message: reason.clone(),
+                }],
+            },
             function,
             linkage,
             definition_line,
@@ -1306,6 +1369,7 @@ mod gate_tests {
         TypedFunctionAudit {
             verdict,
             diagnostics: Vec::new(),
+            presentations: Vec::new(),
             inferred_summary: Some(ResourceFunctionContract::default()),
             refutations: Vec::new(),
             contracts_digest: String::new(),

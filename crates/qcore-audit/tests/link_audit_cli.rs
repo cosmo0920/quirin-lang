@@ -203,3 +203,103 @@ fn isolated_unit_request_worker_emits_binary_qc_and_json_receipt() {
     .unwrap();
     assert_eq!(&manifest_bytes[0..2], &BINARY_MAGIC);
 }
+
+#[test]
+fn source_diagnostic_survives_extraction_and_cached_publication() {
+    let scratch = Scratch::new();
+    let file = scratch.0.join("sample.c");
+    let header = scratch.0.join("declarations.h");
+    let db = scratch.0.join("compile_commands.json");
+    let contracts = scratch.0.join("contracts.json");
+    let fragments = scratch.0.join("fragments");
+    let report = scratch.0.join("report.json");
+
+    fs::write(
+        &header,
+        (0..30)
+            .map(|i| format!("extern int value_{i};\n"))
+            .collect::<String>(),
+    )
+    .unwrap();
+    fs::write(&file, "#include \"declarations.h\"\nvoid *acquire(void);\nvoid sample(void) {\n    void *p = acquire();\n    return;\n}\n").unwrap();
+    fs::write(scratch.0.join("acquire.qv"), "module contract;\nextern fn acquire() -> ptr<mut, u8> contract { requires resource_contract_v1; requires resource_revision(flexible); ensures normal resource_return_owned(nonnull); };\n").unwrap();
+    fs::write(
+        &contracts,
+        r#"{"schema_version":1,"modules":["acquire.qv"]}"#,
+    )
+    .unwrap();
+    fs::write(
+        &db,
+        serde_json::to_vec(&serde_json::json!([{
+            "file":file, "directory":scratch.0, "command":"clang -std=c11 -c sample.c"
+        }]))
+        .unwrap(),
+    )
+    .unwrap();
+    let bin = env!("CARGO_BIN_EXE_quirin-audit");
+    let extract = Command::new(bin)
+        .current_dir(&scratch.0)
+        .arg("extract")
+        .arg("--compile-db")
+        .arg(&db)
+        .arg("--contracts")
+        .arg("contracts.json")
+        .arg("--out-dir")
+        .arg(&fragments)
+        .output()
+        .unwrap();
+    assert!(
+        extract.status.success(),
+        "{}",
+        String::from_utf8_lossy(&extract.stderr)
+    );
+
+    // Both a fresh link and a component-cache hit must use the snapshot captured at extraction.
+    fs::write(&file, "changed since extraction\n").unwrap();
+    for cached in [false, true] {
+        let link = Command::new(bin)
+            .current_dir(&scratch.0)
+            .args(["link-audit", "--verbose", "--fragments-dir"])
+            .arg(&fragments)
+            .arg("--report")
+            .arg(&report)
+            .arg("--contracts")
+            .arg("contracts.json")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&link.stdout);
+        let stderr = String::from_utf8_lossy(&link.stderr);
+        assert!(report.exists(), "{stdout}\n{stderr}");
+        let result: LinkAuditReport = serde_json::from_slice(&fs::read(&report).unwrap()).unwrap();
+        let leaf = result
+            .functions
+            .values()
+            .find(|leaf| leaf.function == "sample")
+            .unwrap();
+        assert_eq!(result.stats.cached_components > 0, cached);
+        assert_eq!(leaf.verdict, Verdict::Unsafe, "{stdout}\n{stderr}");
+        let d = leaf
+            .diagnostics
+            .iter()
+            .find(|d| d.message.starts_with("Leak"))
+            .unwrap();
+        assert!(d.line > 30);
+        let presentation = d.presentation.as_ref().unwrap();
+        assert!(
+            presentation.description.ends_with("sample.c:4"),
+            "{presentation:?}"
+        );
+        assert!(
+            presentation.site.ends_with("sample.c:5"),
+            "{presentation:?}"
+        );
+        assert_eq!(
+            presentation.line_space,
+            qcore_c_gateway::diagnostic_presentation::LineSpace::Preprocessed
+        );
+        assert_eq!(presentation.snippet.as_deref(), Some("return;"));
+        for output in [&stdout, &stderr] {
+            assert!(output.contains(&d.display()), "{output}");
+        }
+    }
+}
