@@ -28,11 +28,11 @@
 //!   selection's; path entries load exactly as in schema 1.
 //! * Negative controls: every new refusal is reachable and fails closed.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use qcore_contract::contract_inclusion::elaborate_contract_module;
+use qcore_contract::contract_inclusion::{derive_contract_namespace, elaborate_contract_module};
 use qcore_contract::contract_loader::{
     check_source_assumptions, declared_abi_signatures, inclusion_provenance,
     literal_argument_premises, load_resource_contract_manifest, load_resource_contract_sources,
@@ -70,30 +70,83 @@ fn real_load_path() -> qcore_contract::load_path_manifest::LoadPathManifest {
         .unwrap_or_else(|e| panic!("{e}"))
 }
 
+fn manifest_crate_names(path: &Path) -> BTreeSet<String> {
+    let doc: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let mut names = BTreeSet::new();
+    if let Some(crates) = doc.get("crates").and_then(|v| v.as_array()) {
+        for record in crates {
+            names.insert(record["name"].as_str().unwrap().to_owned());
+        }
+    }
+    if let Some(includes) = doc.get("includes").and_then(|v| v.as_array()) {
+        let base_dir = path.parent().unwrap();
+        for inc in includes {
+            let inc_path = base_dir.join(inc.as_str().unwrap());
+            let settings: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&inc_path).unwrap()).unwrap();
+            names.insert(settings["crate"]["name"].as_str().unwrap().to_owned());
+        }
+    }
+    names
+}
+
+fn check_shipped_load_path_relations(
+    manifest: &qcore_contract::load_path_manifest::LoadPathManifest,
+    expected_shipped: &BTreeSet<String>,
+    user_crates: &BTreeSet<String>,
+) -> Result<(), String> {
+    if expected_shipped.is_empty() {
+        return Err("contract-load-path.json lists no crates".to_owned());
+    }
+    let loaded: BTreeSet<String> = manifest.contract_roots.keys().cloned().collect();
+    if loaded != *expected_shipped {
+        let missing: Vec<&str> = expected_shipped
+            .difference(&loaded)
+            .map(String::as_str)
+            .collect();
+        let extra: Vec<&str> = loaded
+            .difference(expected_shipped)
+            .map(String::as_str)
+            .collect();
+        return Err(format!(
+            "loaded crates disagree with contract-load-path.json: missing={missing:?}, extra={extra:?}"
+        ));
+    }
+    let overlap: Vec<&str> = loaded
+        .intersection(user_crates)
+        .map(String::as_str)
+        .collect();
+    if !overlap.is_empty() {
+        return Err(format!(
+            "shipped contract-load-path.json overlaps user-crates-load-path.json: {overlap:?}"
+        ));
+    }
+    for name in &loaded {
+        let krate = manifest
+            .load_path
+            .crate_named(name)
+            .ok_or_else(|| format!("crate `{name}` missing from loaded ContractLoadPath"))?;
+        let derived = derive_contract_namespace(name)
+            .ok_or_else(|| format!("crate `{name}` derives no valid namespace"))?;
+        if krate.namespace != derived {
+            return Err(format!(
+                "crate `{name}` records namespace `{}` instead of derived `{derived}`",
+                krate.namespace
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn the_real_load_path_reads_and_records_what_the_crates_declare() {
     let manifest = real_load_path();
-    let crates: Vec<_> = manifest.contract_roots.keys().cloned().collect();
-    // Card CONTRACT-INHERIT-QCORE-PROVIDER-NAMING (deliberate update): the
-    // five executable `qcore-provider-*` crates joined the load path; their
-    // records are pinned in `contract_inherit_qcore_provider.rs`. Card
-    // OTEL-PROTO-PHASE-B1 (deliberate update) adds the data crate
-    // `quirin-provider-fluent-otel-proto`.
-    assert_eq!(
-        crates,
-        [
-            "qcore-provider-chunkio",
-            "qcore-provider-libevent",
-            "qcore-provider-librdkafka",
-            "quirin-provider-cfl",
-            "quirin-provider-fluent-bit",
-            "quirin-provider-fluent-otel-proto",
-            "quirin-provider-libc",
-            "quirin-provider-mpack",
-            "quirin-provider-msgpack",
-            "quirin-provider-shared",
-        ]
-    );
+    let shipped_crates =
+        manifest_crate_names(&repository().join("providers/contract-load-path.json"));
+    let user_crates =
+        manifest_crate_names(&repository().join("providers/user-crates-load-path.json"));
+    check_shipped_load_path_relations(&manifest, &shipped_crates, &user_crates)
+        .expect("shipped load-path relations must hold");
     let flb = manifest.load_path.crate_named(FLB).unwrap();
     assert_eq!(flb.namespace, "fluent_bit");
     assert_eq!(
@@ -123,6 +176,30 @@ fn the_real_load_path_reads_and_records_what_the_crates_declare() {
     for (name, root) in &corpus.contract_roots {
         assert_eq!(manifest.crate_for_root(root), Some(name.as_str()));
     }
+}
+
+#[test]
+fn shipped_load_path_relation_refuses_overlap_or_mismatch() {
+    let manifest = real_load_path();
+    let shipped_crates =
+        manifest_crate_names(&repository().join("providers/contract-load-path.json"));
+    let user_crates =
+        manifest_crate_names(&repository().join("providers/user-crates-load-path.json"));
+    // Drift 1: a shipped crate also appears in user-crates-load-path.json.
+    let mut overlapping_user = user_crates.clone();
+    overlapping_user.insert(FLB.to_owned());
+    let err = check_shipped_load_path_relations(&manifest, &shipped_crates, &overlapping_user)
+        .expect_err("overlap with user-crates-load-path.json must fail closed");
+    assert!(
+        err.contains(FLB) && err.contains("overlaps"),
+        "unexpected error: {err}"
+    );
+    // Drift 2: manifest crate set differs from loaded crate set.
+    let mut shrunk_shipped = shipped_crates.clone();
+    shrunk_shipped.remove(LIBC);
+    let err = check_shipped_load_path_relations(&manifest, &shrunk_shipped, &user_crates)
+        .expect_err("crate set mismatch must fail closed");
+    assert!(err.contains(LIBC), "unexpected error: {err}");
 }
 
 /// The brief's parity requirement: the elaboration of every converted

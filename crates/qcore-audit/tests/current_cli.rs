@@ -1332,6 +1332,105 @@ fn a_selection_is_declared_once_and_refuses_when_malformed() {
     assert!(!fixture.0.join("escape").exists());
 }
 
+fn read_load_path_crate_names(path: &Path) -> std::collections::BTreeSet<String> {
+    let doc: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    let mut names = std::collections::BTreeSet::new();
+    if let Some(crates) = doc.get("crates").and_then(|v| v.as_array()) {
+        for record in crates {
+            names.insert(record["name"].as_str().unwrap().to_owned());
+        }
+    }
+    if let Some(includes) = doc.get("includes").and_then(|v| v.as_array()) {
+        let base_dir = path.parent().unwrap();
+        for inc in includes {
+            let inc_path = base_dir.join(inc.as_str().unwrap());
+            let settings: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&inc_path).unwrap()).unwrap();
+            names.insert(settings["crate"]["name"].as_str().unwrap().to_owned());
+        }
+    }
+    names
+}
+
+fn partition_shipped_and_user_scopes(
+    libraries: &std::collections::BTreeMap<String, qcore_audit::providers::LibraryProviderScope>,
+    shipped_crates: &std::collections::BTreeSet<String>,
+    user_crates: &std::collections::BTreeSet<String>,
+) -> Result<
+    (
+        std::collections::BTreeMap<String, qcore_audit::providers::LibraryProviderScope>,
+        Vec<String>,
+    ),
+    String,
+> {
+    let mut shipped_names = std::collections::BTreeSet::new();
+    let mut user_only_scopes = Vec::new();
+    for (lib, scope) in libraries {
+        let mut uses_user = false;
+        for entry in &scope.providers {
+            let crate_name = entry.split(':').next().unwrap_or(entry);
+            if shipped_crates.contains(crate_name) {
+                continue;
+            }
+            if user_crates.contains(crate_name) {
+                uses_user = true;
+            } else {
+                return Err(format!(
+                    "library `{lib}` references unknown provider crate `{crate_name}` \
+                     present in neither contract-load-path.json nor user-crates-load-path.json"
+                ));
+            }
+        }
+        if uses_user {
+            user_only_scopes.push(lib.clone());
+        } else {
+            shipped_names.insert(lib.clone());
+        }
+    }
+    let mut shipped_scopes = std::collections::BTreeMap::new();
+    for lib in &shipped_names {
+        let mut scope = libraries[lib].clone();
+        for dep in &scope.dependent_libraries {
+            if !libraries.contains_key(dep) {
+                return Err(format!(
+                    "library `{lib}` lists undeclared dependent library `{dep}`"
+                ));
+            }
+        }
+        scope
+            .dependent_libraries
+            .retain(|dep| shipped_names.contains(dep));
+        shipped_scopes.insert(lib.clone(), scope);
+    }
+    Ok((shipped_scopes, user_only_scopes))
+}
+
+fn expected_transitive_closure(
+    scopes: &std::collections::BTreeMap<String, qcore_audit::providers::LibraryProviderScope>,
+    root: &str,
+) -> Vec<String> {
+    let mut visited = std::collections::BTreeSet::new();
+    let mut order = Vec::new();
+    fn visit(
+        scopes: &std::collections::BTreeMap<String, qcore_audit::providers::LibraryProviderScope>,
+        current: &str,
+        visited: &mut std::collections::BTreeSet<String>,
+        order: &mut Vec<String>,
+    ) {
+        if !visited.insert(current.to_owned()) {
+            return;
+        }
+        order.push(current.to_owned());
+        if let Some(scope) = scopes.get(current) {
+            for dep in &scope.dependent_libraries {
+                visit(scopes, dep, visited, order);
+            }
+        }
+    }
+    visit(scopes, root, &mut visited, &mut order);
+    order
+}
+
 #[test]
 fn library_providers_resolve_dependent_library_closure_and_refuse_cycles_or_missing_libraries() {
     use qcore_audit::providers::{
@@ -1345,44 +1444,74 @@ fn library_providers_resolve_dependent_library_closure_and_refuse_cycles_or_miss
         &repo_root.join("contract/profiles/fluent-bit/library-providers.json"),
     )
     .expect("fluent-bit library-providers.json must parse");
-    // Commit 03b139acc moved `quirin-provider-cmetrics` and
-    // `quirin-provider-ctraces` out of the shipped `contract-load-path.json`
-    // into `user-crates-load-path.json`, whose checker packages are build
-    // products of `providers/package.py checkers` (enforced fail-closed by
-    // QI014). Exercise closure, slice-size, cycle and missing-dependency
-    // resolution against the shipped load path using the shipped scopes from
-    // `library-providers.json` with `cmetrics` and `ctraces` trimmed.
-    let mut shipped_scopes = fb_file.libraries.clone();
-    shipped_scopes.remove("cmetrics");
-    shipped_scopes.remove("ctraces");
-    if let Some(fb_scope) = shipped_scopes.get_mut("fluent_bit") {
-        fb_scope
-            .dependent_libraries
-            .retain(|dep| dep != "cmetrics" && dep != "ctraces");
-    }
     let load_path = repo_root.join("providers/contract-load-path.json");
+    let user_load_path = repo_root.join("providers/user-crates-load-path.json");
+    let shipped_crates = read_load_path_crate_names(&load_path);
+    let user_crates = read_load_path_crate_names(&user_load_path);
+    let (shipped_scopes, user_only_scopes) =
+        partition_shipped_and_user_scopes(&fb_file.libraries, &shipped_crates, &user_crates)
+            .expect("library-providers.json scopes must partition cleanly into shipped and user");
+    let shipped_keys: Vec<String> = shipped_scopes.keys().cloned().collect();
+    assert!(!shipped_keys.is_empty());
+    assert!(!user_only_scopes.is_empty());
+
     let table = resolve_library_providers_table(
         &load_path,
         &shipped_scopes,
-        &[
-            "chunkio".into(),
-            "librdkafka".into(),
-            "fluent_bit".into(),
-            "monkey-libevent".into(),
-        ],
+        &shipped_keys,
         false,
         SelectionSource::Configuration,
         None,
     )
     .expect("shipped fluent-bit library provider scopes must resolve");
-    // `chunkio` loads only libc + chunkio (much smaller than `fluent_bit`).
+    // (a) Every shipped scope's closure equals the transitive dependency closure
+    // computed from library-providers.json restricted to shipped scopes.
+    for lib in &shipped_keys {
+        let slice = table.slice_for(lib).unwrap();
+        assert_eq!(
+            slice.library_closure,
+            expected_transitive_closure(&shipped_scopes, lib),
+            "closure mismatch for `{lib}`"
+        );
+    }
+    // (b) `chunkio` loads only libc + chunkio (much smaller than `fluent_bit`).
     let chunkio_slice = table.slice_for("chunkio").unwrap();
     let fb_slice = table.slice_for("fluent_bit").unwrap();
-    assert_eq!(chunkio_slice.library_closure, vec!["chunkio"]);
     assert!(chunkio_slice.resolved.modules().len() < fb_slice.resolved.modules().len());
-    assert_eq!(
-        fb_slice.library_closure,
-        vec!["fluent_bit", "chunkio", "librdkafka", "monkey-libevent",]
+
+    // (c) Requesting any user-crates-load-path.json scope against
+    // contract-load-path.json alone fails closed.
+    for user_scope in &user_only_scopes {
+        let err = resolve_library_providers(
+            &load_path,
+            &fb_file.libraries,
+            user_scope,
+            false,
+            SelectionSource::Configuration,
+            None,
+        )
+        .expect_err("user-crate scope must fail closed against contract-load-path.json alone");
+        assert!(
+            err.contains("not on the contract load path") || err.contains("QI014"),
+            "unexpected error for user scope `{user_scope}`: {err}"
+        );
+    }
+
+    // Fail-closed self-test: a scope referencing a crate absent from both
+    // manifests is refused with the offending crate named.
+    let mut drifted = fb_file.libraries.clone();
+    drifted.insert(
+        "phantom".to_owned(),
+        LibraryProviderScope {
+            providers: vec!["quirin-provider-nonexistent".into()],
+            dependent_libraries: vec![],
+        },
+    );
+    let err = partition_shipped_and_user_scopes(&drifted, &shipped_crates, &user_crates)
+        .expect_err("unknown provider crate must fail closed");
+    assert!(
+        err.contains("quirin-provider-nonexistent"),
+        "unexpected error: {err}"
     );
 
     // Cycle refusal.
