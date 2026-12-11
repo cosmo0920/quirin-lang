@@ -1741,6 +1741,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ta-5-integration](ta-5-integration/README.md) | TA-5-INTEGRATION: integration decisions for test-architecture card 5 |
 
+| [ta-cg06-integration](ta-cg06-integration/README.md) | TA-CG06-INTEGRATION: integration decisions for the cg06 mergeVectors migration |
+
 | [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
 
 | [ta-dmrrn-integration](ta-dmrrn-integration/README.md) | TA-DMRRN-INTEGRATION: integration decisions for the DMRRN inline-assertion retirement |

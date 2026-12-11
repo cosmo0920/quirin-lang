@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ta-cg06. USER DECISIONS 2026-12-11: \"Launch a card to move cg06 mergeVectors to decision-vectors/1\"; \"Land it when the gate passes and clean up\". Contents: TA-CG06MV (TA-5 follow-up 2: 0-diff parity of the 5 mergeVectors rows archived in docs/reports/test-arch-pilot-parity before deletion; the rows moved to crates/qcore-c-gateway/tests/vectors/value_connectives.vectors.json and the generated proof/QCore/Vectors/ValueConnectivesVectors.lean; decision-vectors/1 extended backward-compatibly with call_style data and lean_kind string; the hand-written Lean table deleted; both cg06_value_connectives tests read the JSON; the cg06 verdict lock is byte-identical). Written by headless Antigravity from base b58a27459; main moved to 83982c4ef (three provider-contract commits, no file in common) and the card merged onto it with --no-ff. Full landing gate via scripts/gate_scope.py --base b58a27459 --full --landing through private/toolchain/env.sh on 0253d0df8 (raw record private/ta-cg06-gates/full/gate.json); the base was the card's base so that the gate also selected the provider gate for main's provider-contract commits. 14 of 14 steps exit 0. Rust 756 units / 802 summaries, 10997 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 908 tests exit 0 (with QUIRIN_LANDING_GATE=1); Lean 627 audits exit 0; provider fmt, Clippy, package build and verify exit 0; provider tests 223 passed, 1 ignored, 0 failed. land.py publish is owed.",
+  "workspace_tests": 10997,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 908,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 0253d0df8 (scope base b58a27459, main 83982c4ef): 14 of 14 steps exit 0 (Rust 10997 passed, Python 908, Lean 627 audits, provider tests 223 passed / 1 ignored, provider package build and verify)",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 627
+}
