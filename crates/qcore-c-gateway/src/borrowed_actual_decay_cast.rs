@@ -555,6 +555,156 @@ pub(crate) fn admitted_void_cast_scalar_address(
 mod tests {
     use super::*;
 
+    use crate::decision_vectors;
+
+    fn parse_actual_position(name: &str) -> ActualPosition {
+        match name {
+            "borrowed" => ActualPosition::Borrowed,
+            "variadicDataTail" => ActualPosition::VariadicDataTail,
+            "custody" => ActualPosition::Custody,
+            other => panic!("unknown ActualPosition `{other}`"),
+        }
+    }
+
+    fn parse_pointer_actual_kind(name: &str) -> PointerActualKind {
+        match name {
+            "memberRead" => PointerActualKind::MemberRead,
+            "decayedScalarArray" => PointerActualKind::DecayedScalarArray,
+            "otherAddress" => PointerActualKind::OtherAddress,
+            other => panic!("unknown PointerActualKind `{other}`"),
+        }
+    }
+
+    fn parse_local_object_kind(name: &str) -> LocalObjectKind {
+        match name {
+            "scalar" => LocalObjectKind::Scalar,
+            "pointer" => LocalObjectKind::Pointer,
+            "record" => LocalObjectKind::Record,
+            "union_" => LocalObjectKind::Union,
+            "array" => LocalObjectKind::Array,
+            "other" => LocalObjectKind::Other,
+            other => panic!("unknown LocalObjectKind `{other}`"),
+        }
+    }
+
+    fn parse_void_cast_outcome(name: &str) -> VoidCastScalarAddressOutcome {
+        match name {
+            "admitAndForgetScalar" => VoidCastScalarAddressOutcome::AdmitAndForgetScalar,
+            "refuse" => VoidCastScalarAddressOutcome::Refuse,
+            other => panic!("unknown VoidCastScalarAddressOutcome `{other}`"),
+        }
+    }
+
+    fn parse_element_kind(name: &str) -> ElementKind {
+        match name {
+            "scalar" => ElementKind::Scalar,
+            "pointer" => ElementKind::Pointer,
+            "record" => ElementKind::Record,
+            "other" => ElementKind::Other,
+            other => panic!("unknown ElementKind `{other}`"),
+        }
+    }
+
+    fn parse_index_kind(name: &str) -> IndexKind {
+        match name {
+            "none" => IndexKind::None,
+            "constantScalar" => IndexKind::ConstantScalar,
+            "modeledScalar" => IndexKind::ModeledScalar,
+            "unmodeled" => IndexKind::Unmodeled,
+            other => panic!("unknown IndexKind `{other}`"),
+        }
+    }
+
+    fn parse_cast_kind(name: &str) -> CastKind {
+        match name {
+            "none" => CastKind::None,
+            "scalarToScalar" => CastKind::ScalarToScalar,
+            "pointerOrOther" => CastKind::PointerOrOther,
+            other => panic!("unknown CastKind `{other}`"),
+        }
+    }
+
+    #[test]
+    fn decision_vectors_match_legacy_tables() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/borrowed_actual_decay_cast.vectors.json"
+        ));
+        let mut harness = vf.harness();
+
+        let deferred_actuals = harness.assert_table(
+            "deferred_root",
+            |row| {
+                let input = DeferredRootInput {
+                    position: parse_actual_position(row.str("position")),
+                    kind: parse_pointer_actual_kind(row.str("kind")),
+                    roots_deferred: row.bool("roots_deferred"),
+                };
+                (input, admit_deferred_root(input))
+            },
+            |row| {
+                let input = DeferredRootInput {
+                    position: parse_actual_position(row.str("position")),
+                    kind: parse_pointer_actual_kind(row.str("kind")),
+                    roots_deferred: row.bool("roots_deferred"),
+                };
+                (input, row.expected_bool())
+            },
+        );
+        assert_eq!(deferred_actuals.as_slice(), DEFERRED_ROOT_VECTORS);
+
+        let void_cast_actuals = harness.assert_table(
+            "void_cast",
+            |row| {
+                let input = VoidCastScalarAddressInput {
+                    position: parse_actual_position(row.str("position")),
+                    types_readable: row.bool("types_readable"),
+                    object_kind: parse_local_object_kind(row.str("object_kind")),
+                    holds_identity: row.bool("holds_identity"),
+                    protected: row.bool("protected"),
+                };
+                (input, admit_void_cast_scalar_address(input))
+            },
+            |row| {
+                let input = VoidCastScalarAddressInput {
+                    position: parse_actual_position(row.str("position")),
+                    types_readable: row.bool("types_readable"),
+                    object_kind: parse_local_object_kind(row.str("object_kind")),
+                    holds_identity: row.bool("holds_identity"),
+                    protected: row.bool("protected"),
+                };
+                (input, parse_void_cast_outcome(row.expected_str()))
+            },
+        );
+        assert_eq!(void_cast_actuals.as_slice(), VOID_CAST_VECTORS);
+
+        let scalar_cast_actuals = harness.assert_table(
+            "scalar_cast_element",
+            |row| {
+                let input = ScalarCastOrElementInput {
+                    position: parse_actual_position(row.str("position")),
+                    element_kind: parse_element_kind(row.str("element_kind")),
+                    index_kind: parse_index_kind(row.str("index_kind")),
+                    cast_kind: parse_cast_kind(row.str("cast_kind")),
+                    root_valid: row.bool("root_valid"),
+                };
+                (input, admit_scalar_cast_or_element(input))
+            },
+            |row| {
+                let input = ScalarCastOrElementInput {
+                    position: parse_actual_position(row.str("position")),
+                    element_kind: parse_element_kind(row.str("element_kind")),
+                    index_kind: parse_index_kind(row.str("index_kind")),
+                    cast_kind: parse_cast_kind(row.str("cast_kind")),
+                    root_valid: row.bool("root_valid"),
+                };
+                (input, row.expected_bool())
+            },
+        );
+        assert_eq!(scalar_cast_actuals.as_slice(), SCALAR_CAST_ELEMENT_VECTORS);
+
+        harness.finish();
+    }
+
     #[test]
     fn deferred_root_vectors_hold() {
         for &(input, expected) in DEFERRED_ROOT_VECTORS {

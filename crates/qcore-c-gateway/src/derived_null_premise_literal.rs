@@ -274,6 +274,94 @@ pub(crate) const fn admits_transfer(
 mod tests {
     use super::*;
 
+    use crate::decision_vectors;
+
+    fn parse_derivation(name: &str) -> PremisedDerivation {
+        match name {
+            "identity" => PremisedDerivation::Identity,
+            "derivedBorrowed" => PremisedDerivation::DerivedBorrowed,
+            "derivedExact" => PremisedDerivation::DerivedExact,
+            "derivedInterior" => PremisedDerivation::DerivedInterior,
+            "mixed" => PremisedDerivation::Mixed,
+            other => panic!("unknown PremisedDerivation `{other}`"),
+        }
+    }
+
+    fn parse_fallback_use(name: &str) -> LiteralFallbackUse {
+        match name {
+            "literalRebind" => LiteralFallbackUse::LiteralRebind,
+            "nonLiteralRebind" => LiteralFallbackUse::NonLiteralRebind,
+            "nullTest" => LiteralFallbackUse::NullTest,
+            "dereference" => LiteralFallbackUse::Dereference,
+            "callArgument" => LiteralFallbackUse::CallArgument,
+            "copyToLocal" => LiteralFallbackUse::CopyToLocal,
+            "initLocal" => LiteralFallbackUse::InitLocal,
+            "return" => LiteralFallbackUse::Return,
+            "write" => LiteralFallbackUse::Write,
+            "address" => LiteralFallbackUse::Address,
+            "other" => LiteralFallbackUse::Other,
+            other => panic!("unknown LiteralFallbackUse `{other}`"),
+        }
+    }
+
+    fn parse_decision(name: &str) -> Decision {
+        match name {
+            "admit" => Decision::Admit,
+            "withhold" => Decision::Withhold,
+            other => panic!("unknown Decision `{other}`"),
+        }
+    }
+
+    #[test]
+    fn decision_vectors_match_legacy_tables() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/derived_null_premise_literal.vectors.json"
+        ));
+        let mut harness = vf.harness();
+
+        let premised_actuals = harness.assert_table(
+            "premised",
+            |row| {
+                let t = row.bool("targets_empty");
+                let u = row.bool("unknown");
+                let m = row.bool("may_be_null");
+                let d = parse_derivation(row.str("derivation"));
+                let w = row.bool("widened");
+                let n = row.bool("null_on_path");
+                (t, u, m, d, w, n, premised_shape(t, u, m, d, w, n))
+            },
+            |row| {
+                (
+                    row.bool("targets_empty"),
+                    row.bool("unknown"),
+                    row.bool("may_be_null"),
+                    parse_derivation(row.str("derivation")),
+                    row.bool("widened"),
+                    row.bool("null_on_path"),
+                    row.expected_bool(),
+                )
+            },
+        );
+        assert_eq!(premised_actuals.as_slice(), PREMISED_VECTORS);
+
+        let fallback_actuals = harness.assert_table(
+            "fallback_use",
+            |row| {
+                let used = parse_fallback_use(row.str("used"));
+                (used, decide_literal_fallback(used))
+            },
+            |row| {
+                (
+                    parse_fallback_use(row.str("used")),
+                    parse_decision(row.expected_str()),
+                )
+            },
+        );
+        assert_eq!(fallback_actuals.as_slice(), FALLBACK_USE_VECTORS);
+
+        harness.finish();
+    }
+
     const LEAN: &str =
         include_str!("../../../proof/QCore/DerivedNullPremiseAndLiteralFallback.lean");
 

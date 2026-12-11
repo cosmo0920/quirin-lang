@@ -1,0 +1,263 @@
+{
+  "lean_audit": "AuditDerivedNullPremiseAndLiteralFallback.lean",
+  "lean_module": "QCore.DerivedNullPremiseAndLiteralFallback",
+  "module": "derived_null_premise_literal",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "targets_empty"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unknown"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "may_be_null"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "DerivationClass",
+          "name": "derivation"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "widened"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "null_on_path"
+        }
+      ],
+      "lean_fn": "premised",
+      "lean_input_type": "PremiseBinding",
+      "lean_output_type": "Bool",
+      "name": "premised",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "identity_admitted",
+          "input": {
+            "derivation": "identity",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "derived_borrowed_admitted",
+          "input": {
+            "derivation": "derivedBorrowed",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "derived_exact_refused",
+          "input": {
+            "derivation": "derivedExact",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "derived_interior_refused",
+          "input": {
+            "derivation": "derivedInterior",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "mixed_refused",
+          "input": {
+            "derivation": "mixed",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "tracked_targets_refused",
+          "input": {
+            "derivation": "derivedBorrowed",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": false,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "known_binding_refused",
+          "input": {
+            "derivation": "derivedBorrowed",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": false,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "non_nullable_refused",
+          "input": {
+            "derivation": "derivedBorrowed",
+            "may_be_null": false,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "widened_refused",
+          "input": {
+            "derivation": "derivedBorrowed",
+            "may_be_null": true,
+            "null_on_path": false,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "null_on_path_refused",
+          "input": {
+            "derivation": "derivedBorrowed",
+            "may_be_null": true,
+            "null_on_path": true,
+            "targets_empty": true,
+            "unknown": true,
+            "widened": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "FallbackUse",
+          "name": "used"
+        }
+      ],
+      "lean_fn": "decideFallbackUse",
+      "lean_output_type": "Decision",
+      "name": "fallback_use",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admit",
+          "id": "literal_rebind_admitted",
+          "input": {
+            "used": "literalRebind"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "non_literal_rebind_withheld",
+          "input": {
+            "used": "nonLiteralRebind"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "null_test_admitted",
+          "input": {
+            "used": "nullTest"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "dereference_admitted",
+          "input": {
+            "used": "dereference"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "call_argument_withheld",
+          "input": {
+            "used": "callArgument"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "copy_to_local_withheld",
+          "input": {
+            "used": "copyToLocal"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "init_local_withheld",
+          "input": {
+            "used": "initLocal"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "return_withheld",
+          "input": {
+            "used": "return"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "write_withheld",
+          "input": {
+            "used": "write"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "address_withheld",
+          "input": {
+            "used": "address"
+          }
+        },
+        {
+          "expected": "withhold",
+          "id": "other_withheld",
+          "input": {
+            "used": "other"
+          }
+        }
+      ]
+    }
+  ]
+}

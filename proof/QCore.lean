@@ -665,6 +665,11 @@ import QCore.VariadicConditions
 import QCore.VariadicNested
 import QCore.VariadicTailActuals
 import QCore.Variadics
+import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.ConstScalarCursorVectors
+import QCore.Vectors.CustodyFreeCopyVectors
+import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.VerdictSemigroup
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin

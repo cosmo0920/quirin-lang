@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.CustodyFreeCopy
+import QCore.Vectors.CustodyFreeCopyVectors
 
 /-! Audited companion to AG2-UNRESOLVED-ALIAS (gateway rule 62). -/
 
@@ -33,3 +34,5 @@ import QCore.CustodyFreeCopy
 #print axioms QCore.CustodyFreeCopy.handing_the_copy_out_escapes_nothing
 #print axioms QCore.CustodyFreeCopy.step_keeps_other_bindings
 #print axioms QCore.CustodyFreeCopy.a_never_written_name_stays_unbound
+
+#print axioms QCore.Vectors.CustodyFreeCopyVectors.decision_vectors_hold
