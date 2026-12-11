@@ -290,6 +290,54 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT50",
         "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
     ),
+    // Card `CTP-3`: eleven `mutex_guard` cases bound through the checked mutex
+    // event list (`source.mutex.guard.v1`) to `QCore.CtMutexGuardProofs`
+    // (`AuditCtMutexGuardProofs.lean`) over `QCore.Concurrency.MutexInvariant`
+    // and `QCore.MutexShareCross`.
+    (
+        "CT26",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct26_artifact_is_the_lean_proved_same_mutex_sections_shape",
+    ),
+    (
+        "CT27",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct27_artifact_is_the_lean_proved_duplicate_protector_refusal",
+    ),
+    (
+        "CT28",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct28_artifact_is_the_lean_proved_guard_affinity_refusal",
+    ),
+    (
+        "CT29",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct29_artifact_is_the_lean_proved_open_invariant_error_exit_refusal",
+    ),
+    (
+        "CT30",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct30_artifact_is_the_lean_proved_guard_borrow_escape_refusal",
+    ),
+    (
+        "CT31",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct31_artifact_is_the_lean_proved_waiter_destruction_refusal",
+    ),
+    (
+        "CT32",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct32_artifact_is_the_lean_proved_join_while_guard_held_refusal",
+    ),
+    (
+        "CT33",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct33_artifact_is_the_lean_proved_lock_rank_cycle_refusal",
+    ),
+    (
+        "CT34",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct34_artifact_is_the_lean_proved_protected_growth_refusal",
+    ),
+    (
+        "CT46",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct46_artifact_is_the_lean_proved_mutex_crossing_shape",
+    ),
+    (
+        "CT48",
+        "compiler/tests/ct_mutex_guard_proof_leg.rs::ct48_artifact_is_the_lean_proved_stale_fact_refusal",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -551,6 +599,18 @@ const RUNNER_REGISTRY: &[&str] = &[
     // shape again, bound through the F02 digest relation, with the admitted
     // set enumerated on the artifact because this run has one actor.
     "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+    // Card `CTP-3`: eleven `mutex_guard` proof-stage runners.
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct26_artifact_is_the_lean_proved_same_mutex_sections_shape",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct27_artifact_is_the_lean_proved_duplicate_protector_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct28_artifact_is_the_lean_proved_guard_affinity_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct29_artifact_is_the_lean_proved_open_invariant_error_exit_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct30_artifact_is_the_lean_proved_guard_borrow_escape_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct31_artifact_is_the_lean_proved_waiter_destruction_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct32_artifact_is_the_lean_proved_join_while_guard_held_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct33_artifact_is_the_lean_proved_lock_rank_cycle_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct34_artifact_is_the_lean_proved_protected_growth_refusal",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct46_artifact_is_the_lean_proved_mutex_crossing_shape",
+    "compiler/tests/ct_mutex_guard_proof_leg.rs::ct48_artifact_is_the_lean_proved_stale_fact_refusal",
     // Card `CT-COMPOSED-NATIVE` (wave 32): the composed-epoch accept runner —
     // one sanitized compile-and-run of the case's own emitted C, its standard
     // output compared byte for byte with the reference observation of the
