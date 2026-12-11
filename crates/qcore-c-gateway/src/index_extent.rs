@@ -352,6 +352,19 @@ fn element_size(target: &BoundsTarget, ty: &str) -> Option<u128> {
     }
 }
 
+/// The byte size of a complete non-VLA object type when the target states its
+/// element size. Fixed arrays multiply their declared element count by the
+/// element type's size; incomplete, variable-length, and aggregate types return
+/// `None`.
+fn object_size(target: &BoundsTarget, ty: &str) -> Option<u128> {
+    let ty = strip_qualifiers(ty);
+    match shape(&ty) {
+        Shape::Fixed { count, element } => count.checked_mul(object_size(target, &element)?),
+        Shape::NotArray => element_size(target, &ty),
+        Shape::Incomplete | Shape::Variable => None,
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -1174,6 +1187,17 @@ impl<'a> Analysis<'a> {
                     },
                     Val::constant,
                 ),
+            "UnaryExprOrTypeTraitExpr" if node["name"] == "sizeof" => {
+                let arg_ty = node["argType"]["desugaredQualType"]
+                    .as_str()
+                    .or_else(|| node["argType"]["qualType"].as_str())
+                    .map(str::to_owned)
+                    .or_else(|| kids(node).next().map(qual));
+                arg_ty
+                    .and_then(|t| object_size(self.target, &t))
+                    .and_then(|sz| i128::try_from(sz).ok())
+                    .map_or_else(Val::unknown, Val::constant)
+            }
             "DeclRefExpr" => match decl_ref(node) {
                 Some((id, "EnumConstantDecl", _)) => self
                     .unit

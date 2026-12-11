@@ -317,7 +317,7 @@ fn tie_of(root: &Path) -> String {
 }
 
 #[test]
-fn the_window_keeps_at_most_three_lock_sets_on_disk() {
+fn the_window_keeps_at_most_five_lock_sets_on_disk() {
     let root = provider_tree(&revision(1));
     assert!(
         pin_window::create(&root, &revision(2)).is_err(),
@@ -328,7 +328,9 @@ fn the_window_keeps_at_most_three_lock_sets_on_disk() {
     assert!(pin_window::retire(&root).is_err(), "the live set stays");
     pin_window::add(&root, &revision(2), false).unwrap();
     pin_window::add(&root, &revision(3), false).unwrap();
-    assert_eq!(tie_of(&root), revision(3));
+    pin_window::add(&root, &revision(4), false).unwrap();
+    pin_window::add(&root, &revision(5), false).unwrap();
+    assert_eq!(tie_of(&root), revision(5));
     assert!(pin_window::check(&root).unwrap().is_empty());
     assert!(
         root.join(format!(
@@ -337,16 +339,16 @@ fn the_window_keeps_at_most_three_lock_sets_on_disk() {
         ))
         .is_file()
     );
-    // A fourth set is refused, and nothing is written.
+    // A sixth set is refused, and nothing is written.
     let before = fs::read(pin_window::manifest_path(&root)).unwrap();
-    let error = pin_window::add(&root, &revision(4), false).unwrap_err();
+    let error = pin_window::add(&root, &revision(6), false).unwrap_err();
     assert!(error.contains("retire the oldest"), "{error}");
     assert_eq!(fs::read(pin_window::manifest_path(&root)).unwrap(), before);
-    assert_eq!(tie_of(&root), revision(3));
+    assert_eq!(tie_of(&root), revision(5));
     // The re-base step retires the oldest and adds the new set.
-    let (window, retired) = pin_window::add(&root, &revision(4), true).unwrap();
+    let (window, retired) = pin_window::add(&root, &revision(6), true).unwrap();
     assert_eq!(retired.unwrap().fluent_bit_revision, revision(1));
-    assert_eq!(window.latest(), revision(4));
+    assert_eq!(window.latest(), revision(6));
     assert!(!root.join(format!("pin-lock-sets/{}", revision(1))).exists());
     assert!(pin_window::check(&root).unwrap().is_empty());
     let read = PinLockWindow::read(&pin_window::manifest_path(&root)).unwrap();
@@ -355,7 +357,13 @@ fn the_window_keeps_at_most_three_lock_sets_on_disk() {
             .iter()
             .map(|set| set.fluent_bit_revision.clone())
             .collect::<Vec<_>>(),
-        vec![revision(2), revision(3), revision(4)]
+        vec![
+            revision(2),
+            revision(3),
+            revision(4),
+            revision(5),
+            revision(6),
+        ]
     );
     // An edited archive, a stray archive and a live lock tied elsewhere are
     // reported.

@@ -650,6 +650,62 @@ void skipped(void) { int shade; if (0) display(shade); }
 void untested(void) { void *item; rp_open_list("x", &item); show(item); }
 void checked(void) { void *item; int r = rp_open_list("x", &item); if (r != 0) return; show(item); }
 void failure(void) { void *item; if (rp_open_list("x", &item) == 0) return; show(item); }
+void continue_branch(int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        int val;
+        if (i == 0) val = 1; else continue;
+        display(val);
+    }
+}
+void goto_branch(int flag) {
+    int val;
+    if (flag) val = 1; else goto done;
+    display(val);
+done:
+    return;
+}
+void goto_missing_at_label(int flag) {
+    int val;
+    if (flag) goto use_it;
+    val = 1;
+use_it:
+    display(val);
+}
+void compound_and_checked(int flag) {
+    void *item;
+    int r = rp_open_list("x", &item);
+    if (r == 0 && flag) show(item);
+}
+void compound_or_unproved(int flag) {
+    void *item;
+    int r = rp_open_list("x", &item);
+    if (r == 0 || flag) show(item);
+}
+void while_checked(void) {
+    void *item;
+    int r;
+    while ((r = rp_open_list("x", &item)) == 0) {
+        show(item);
+    }
+}
+void while_after_loop_unproved(void) {
+    void *item;
+    int r;
+    while ((r = rp_open_list("x", &item)) == 0) {
+    }
+    show(item);
+}
+void sizeof_guarded_write(__SIZE_TYPE__ len) {
+    char tmp[32];
+    if (len > sizeof(tmp) - 1) return;
+    tmp[len] = 0;
+}
+void sizeof_off_by_one_write(__SIZE_TYPE__ len) {
+    char tmp[32];
+    if (len > sizeof(tmp)) return;
+    tmp[len] = 0;
+}
 "#;
     let contracts = load_resource_contract_sources(&std::collections::BTreeMap::from([
         (
@@ -688,6 +744,19 @@ void failure(void) { void *item; if (rp_open_list("x", &item) == 0) return; show
         ("missing", ObservationKind::UninitializedCallArgument),
         ("untested", ObservationKind::UninitializedCallArgument),
         ("failure", ObservationKind::UninitializedCallArgument),
+        (
+            "goto_missing_at_label",
+            ObservationKind::UninitializedCallArgument,
+        ),
+        (
+            "compound_or_unproved",
+            ObservationKind::UninitializedCallArgument,
+        ),
+        (
+            "while_after_loop_unproved",
+            ObservationKind::UninitializedCallArgument,
+        ),
+        ("sizeof_off_by_one_write", ObservationKind::FixedArrayWrite),
     ] {
         let rows = &leaves[function].source_observations;
         assert_eq!(rows.len(), 1, "{function}: {rows:?}");
@@ -700,6 +769,11 @@ void failure(void) { void *item; if (rp_open_list("x", &item) == 0) return; show
         "joined",
         "skipped",
         "checked",
+        "continue_branch",
+        "goto_branch",
+        "compound_and_checked",
+        "while_checked",
+        "sizeof_guarded_write",
     ] {
         assert!(
             leaves[function].source_observations.is_empty(),

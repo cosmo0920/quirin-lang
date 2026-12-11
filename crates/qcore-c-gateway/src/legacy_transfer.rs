@@ -1202,12 +1202,15 @@ impl EntryCustody {
                 sites.extend(pointer.targets.iter().copied());
             }
         }
-        // Card R134-5 (rule 117): an in-out reallocated slot discharges only
-        // its single live non-null identity at exit.
+        // Card R134-5 (rule 117): an in-out reallocated slot discharges its
+        // live non-null identity on `Discharge`, leaks on `NoDischarge`, and
+        // stays `Unknown` (`inout-realloc-slot-undecided`) on `Refuse`.
         for (slot_var, _) in &self.inout_realloc_slots {
-            if let Some(site) = super::inout_realloc_slot::exempt_site(state, slot_var) {
-                sites.insert(site);
-            }
+            sites.extend(super::inout_realloc_slot::exempt_sites(
+                state,
+                slot_var,
+                &self.inout_slot_entry_lines,
+            ));
         }
         sites
     }

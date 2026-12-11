@@ -6,4 +6,9 @@ import QCore.SourceReviewObservations
 #print axioms QCore.SourceReviewObservations.dead_predecessor_adds_no_obligation
 #print axioms QCore.SourceReviewObservations.an_unselected_out_preserves_missing
 #print axioms QCore.SourceReviewObservations.a_selected_out_discharges
+#print axioms QCore.SourceReviewObservations.and_true_edge_discharges_either
+#print axioms QCore.SourceReviewObservations.or_false_edge_discharges_either
+#print axioms QCore.SourceReviewObservations.and_false_edge_fail_closed
+#print axioms QCore.SourceReviewObservations.or_true_edge_fail_closed
+#print axioms QCore.SourceReviewObservations.goto_label_join_preserves_missing
 #print axioms QCore.SourceReviewObservations.observations_preserve_custody

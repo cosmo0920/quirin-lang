@@ -570,12 +570,29 @@ pub(super) fn classify_exit_slot(
     (SlotExitState::Other, None)
 }
 
-/// Return the single live site discharged by `slot_var` at an exit, if any.
-pub(super) fn exempt_site(state: &AbstractState, slot_var: &str) -> Option<usize> {
+/// Return the sites exempted from exit-leak reporting for `slot_var`.
+///
+/// * `Discharge`: exempts the slot's single live non-null identity.
+/// * `NoDischarge` (`NullOrEmpty`): exempts nothing, so a leaked pre-call
+///   buffer is reported as `Leak` (`Unsafe`).
+/// * `Refuse`: `report_exit` emits `Unsupported (inout-realloc-slot-undecided)`
+///   (`Unknown`); exempting the slot's own entry/target site prevents
+///   `report_leaks` from promoting an undecided `Unknown` into a false-positive
+///   `Unsafe` leak.
+pub(super) fn exempt_sites(
+    state: &AbstractState,
+    slot_var: &str,
+    entry_lines: &BTreeMap<usize, usize>,
+) -> Vec<usize> {
     let (exit_state, site) = classify_exit_slot(state, slot_var);
     match decide_exit(exit_state) {
-        SlotExitOutcome::Discharge => site,
-        SlotExitOutcome::NoDischarge | SlotExitOutcome::Refuse => None,
+        SlotExitOutcome::Discharge => site.into_iter().collect(),
+        SlotExitOutcome::NoDischarge => Vec::new(),
+        SlotExitOutcome::Refuse => {
+            let mut exempted: Vec<usize> = site.into_iter().collect();
+            exempted.extend(entry_lines.keys().copied());
+            exempted
+        }
     }
 }
 

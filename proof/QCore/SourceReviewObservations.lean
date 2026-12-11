@@ -35,6 +35,35 @@ theorem an_unselected_out_preserves_missing (m : Bool) : afterOut m false = m :=
 
 theorem a_selected_out_discharges : afterOut true true = false := by decide
 
+/-- On a compound boolean edge, only `&&` on the true edge and `||` on the
+false edge establish both sub-conditions; the opposite edges stay fail-closed. -/
+def compoundDischarge (isAnd truth leftSelected rightSelected : Bool) : Bool :=
+  if isAnd == truth then leftSelected || rightSelected else false
+
+theorem and_true_edge_discharges_either (l r : Bool) :
+    compoundDischarge true true l r = (l || r) := by
+  simp [compoundDischarge]
+
+theorem or_false_edge_discharges_either (l r : Bool) :
+    compoundDischarge false false l r = (l || r) := by
+  simp [compoundDischarge]
+
+theorem and_false_edge_fail_closed (l r : Bool) :
+    compoundDischarge true false l r = false := by
+  simp [compoundDischarge]
+
+theorem or_true_edge_fail_closed (l r : Bool) :
+    compoundDischarge false true l r = false := by
+  simp [compoundDischarge]
+
+/-- Jumping via `goto` eliminates fallthrough while delivering its state to the
+target label; joining at the label preserves any missing initialization from
+either the fallthrough edge or the `goto` edge. -/
+theorem goto_label_join_preserves_missing (fallthrough gotoEdge : Incoming)
+    (hg : gotoEdge.live = true) (hm : gotoEdge.missing = true) :
+    joinMissing fallthrough gotoEdge = true := by
+  simp [joinMissing, hg, hm]
+
 /-- Review evidence is a separate field alongside the existing custody result. -/
 structure Leaf where
   custody : Verdict

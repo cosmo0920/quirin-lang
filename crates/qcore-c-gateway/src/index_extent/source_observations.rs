@@ -67,6 +67,7 @@ pub(crate) fn collect(
                         arrays: BTreeSet::new(),
                         writes: BTreeMap::new(),
                         observations: BTreeSet::new(),
+                        goto_targets: BTreeMap::new(),
                     };
                     let Some(body) = index
                         .functions
@@ -173,6 +174,7 @@ struct Review<'a> {
     arrays: BTreeSet<String>,
     writes: BTreeMap<usize, String>,
     observations: BTreeSet<(usize, ObservationKind, String)>,
+    goto_targets: BTreeMap<String, State>,
 }
 
 fn operand(node: &Value) -> &Value {
@@ -205,11 +207,29 @@ fn status_operand(node: &Value) -> &Value {
 
 impl Review<'_> {
     fn walk(&mut self, node: &Value, state: &mut State) {
+        let node_kind = kind(node);
+        let children = crate::typed_c_ast::children(node);
+        if node_kind == "LabelStmt" {
+            if let Some(id) = node["declId"].as_str()
+                && let Some(incoming) = self.goto_targets.remove(id)
+            {
+                state.join(incoming);
+            }
+            if state.returned {
+                return;
+            }
+            // A label may be reached from another path or backward jump; drop
+            // prior call-status correlations conservatively.
+            state.statuses.clear();
+            for child in children {
+                self.walk(child, state);
+            }
+            return;
+        }
         if state.returned {
             return;
         }
-        let children = crate::typed_c_ast::children(node);
-        match (kind(node), children) {
+        match (node_kind, children) {
             ("UnaryExprOrTypeTraitExpr" | "OffsetOfExpr", _) => {}
             ("VarDecl", _) => {
                 let Some(id) = node["id"].as_str() else {
@@ -274,6 +294,19 @@ impl Review<'_> {
                 }
                 state.returned = true;
             }
+            ("ContinueStmt" | "BreakStmt", _) => {
+                state.returned = true;
+            }
+            ("GotoStmt", _) => {
+                if let Some(id) = node["targetLabelDeclId"].as_str() {
+                    let snapshot = state.clone();
+                    self.goto_targets
+                        .entry(id.to_owned())
+                        .and_modify(|existing| existing.join(snapshot.clone()))
+                        .or_insert(snapshot);
+                }
+                state.returned = true;
+            }
             ("ConditionalOperator", [test, yes, no]) => {
                 self.walk(test, state);
                 let mut other = state.clone();
@@ -302,6 +335,13 @@ impl Review<'_> {
                 if let Some((id, _, _)) = decl_ref(left) {
                     state.forget_status(id);
                 }
+            }
+            ("WhileStmt", [condition, body]) => {
+                self.walk(condition, state);
+                let incoming = state.clone();
+                self.on_edge(condition, true, state);
+                self.walk(body, state);
+                state.join(incoming);
             }
             ("ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt", _) => {
                 // Preserve the incoming possibility around a possibly skipped assignment.
@@ -385,6 +425,24 @@ impl Review<'_> {
             }
             return;
         }
+        if kind(value) == "BinaryOperator"
+            && let [left, right] = crate::typed_c_ast::children(value)
+        {
+            match value["opcode"].as_str() {
+                Some("&&") if truth => {
+                    self.on_edge(left, true, state);
+                    self.on_edge(right, true, state);
+                    return;
+                }
+                Some("||") if !truth => {
+                    self.on_edge(left, false, state);
+                    self.on_edge(right, false, state);
+                    return;
+                }
+                Some("&&" | "||") => return,
+                _ => {}
+            }
+        }
         let (status, relation) = match crate::typed_c_ast::children(value) {
             [left, right] if kind(value) == "BinaryOperator" => {
                 let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c) else {
@@ -398,9 +456,17 @@ impl Review<'_> {
             }
             _ => (value, ReturnRelation::new(RelationOp::Ne, 0)),
         };
-        let result = self
-            .call_outputs(status)
-            .or_else(|| decl_ref(status).and_then(|(id, _, _)| state.statuses.get(id).cloned()));
+        let status_node = if kind(status) == "BinaryOperator" && status["opcode"] == "=" {
+            crate::typed_c_ast::children(status)
+                .get(1)
+                .map(status_operand)
+                .unwrap_or(status)
+        } else {
+            status
+        };
+        let result = self.call_outputs(status_node).or_else(|| {
+            decl_ref(status_node).and_then(|(id, _, _)| state.statuses.get(id).cloned())
+        });
         if let Some((callee, outputs)) = result
             && let Some(relational) = self.contracts.relational_contract(&callee)
             && let Some(contract) =
