@@ -1038,3 +1038,113 @@ contract {
         );
     }
 }
+
+fn load_path_module_owners(path: &std::path::Path) -> BTreeMap<String, String> {
+    let doc: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut owners = BTreeMap::new();
+    if let Some(crates) = doc.get("crates").and_then(|v| v.as_array()) {
+        for record in crates {
+            let crate_name = record["name"].as_str().unwrap();
+            for module in record["modules"].as_array().unwrap() {
+                owners.insert(module.as_str().unwrap().to_owned(), crate_name.to_owned());
+            }
+        }
+    }
+    if let Some(includes) = doc.get("includes").and_then(|v| v.as_array()) {
+        let base_dir = path.parent().unwrap();
+        for inc in includes {
+            let inc_path = base_dir.join(inc.as_str().unwrap());
+            let settings: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&inc_path).unwrap()).unwrap();
+            let record = &settings["crate"];
+            let crate_name = record["name"].as_str().unwrap();
+            for module in record["modules"].as_array().unwrap() {
+                owners.insert(module.as_str().unwrap().to_owned(), crate_name.to_owned());
+            }
+        }
+    }
+    owners
+}
+
+fn check_registered_relations_on_active_load_path(
+    relations: &[RegisteredRelation],
+    active_modules: &BTreeMap<String, String>,
+    user_modules: &BTreeMap<String, String>,
+) -> Result<(), Vec<String>> {
+    let mut errors = Vec::new();
+    for rel in relations {
+        for (role, module) in [("detailed", rel.detailed), ("view", rel.view)] {
+            if !active_modules.contains_key(module) {
+                if let Some(user_crate) = user_modules.get(module) {
+                    errors.push(format!(
+                        "stale relation `{}` ({role} `{module}`): module belongs to \
+                         retired/user-load-path crate `{user_crate}`, not on active \
+                         providers/contract-load-path.json",
+                        rel.function
+                    ));
+                } else {
+                    errors.push(format!(
+                        "stale relation `{}` ({role} `{module}`): module does not belong to \
+                         any crate on active providers/contract-load-path.json",
+                        rel.function
+                    ));
+                }
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+#[test]
+fn every_registered_relation_module_belongs_to_an_active_load_path_crate() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let active_modules = load_path_module_owners(&root.join("providers/contract-load-path.json"));
+    let user_modules = load_path_module_owners(&root.join("providers/user-crates-load-path.json"));
+    check_registered_relations_on_active_load_path(
+        REGISTERED_RELATIONS,
+        &active_modules,
+        &user_modules,
+    )
+    .unwrap_or_else(|errors| panic!("stale REGISTERED_RELATIONS entries:\n{}", errors.join("\n")));
+}
+
+#[test]
+fn registered_relation_active_load_path_check_refuses_retired_or_missing_module() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let active_modules = load_path_module_owners(&root.join("providers/contract-load-path.json"));
+    let user_modules = load_path_module_owners(&root.join("providers/user-crates-load-path.json"));
+    // Drift 1: a relation whose detailed module lives in a retired user-load-path crate.
+    let mut retired = REGISTERED_RELATIONS[0];
+    retired.function = "cmt_metric_set";
+    retired.detailed = "cmetrics/metric_setters.qv";
+    retired.view = "cmetrics/resource_metrics.qv";
+    let errors =
+        check_registered_relations_on_active_load_path(&[retired], &active_modules, &user_modules)
+            .expect_err("retired user-crate relation must fail closed");
+    assert!(
+        errors.iter().any(|e| {
+            e.contains("cmt_metric_set")
+                && e.contains("cmetrics/metric_setters.qv")
+                && e.contains("quirin-provider-cmetrics")
+        }),
+        "expected stale relation and retired crate in errors, got: {errors:#?}"
+    );
+    // Drift 2: a relation referencing a nonexistent module.
+    let mut missing = REGISTERED_RELATIONS[0];
+    missing.function = "ghost_fn";
+    missing.detailed = "ghost/missing.qv";
+    let errors =
+        check_registered_relations_on_active_load_path(&[missing], &active_modules, &user_modules)
+            .expect_err("missing module relation must fail closed");
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("ghost_fn") && e.contains("ghost/missing.qv")),
+        "expected stale relation and missing module in errors, got: {errors:#?}"
+    );
+}

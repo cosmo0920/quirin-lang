@@ -880,28 +880,7 @@ fn real_packages_answer_identically_under_the_enforced_profile() {
     use qcore_verifier_host::{
         LimitSource, ProcessExecutionProfile, ProcessOutcome, enforceable_limit_kinds,
     };
-    let root = root();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-provider-enforced-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
     let mut checked = 0;
@@ -972,7 +951,6 @@ fn real_packages_answer_identically_under_the_enforced_profile() {
     // Five packages, eleven declared capabilities between them.
     assert_eq!(index["artifacts"].as_array().unwrap().len(), 5);
     assert_eq!(checked, 11);
-    std::fs::remove_dir_all(&output).unwrap();
 }
 
 /// Every shipped package answers identically under the target-qualified
@@ -989,28 +967,7 @@ fn real_packages_answer_identically_under_the_confined_profile() {
     use qcore_verifier_host::{
         ConfinementPolicy, PathAccess, PathState, ProcessExecutionProfile, ProcessOutcome,
     };
-    let root = root();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-provider-confined-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
     let mut checked = 0;
@@ -1086,7 +1043,6 @@ fn real_packages_answer_identically_under_the_confined_profile() {
     // Five packages, eleven declared capabilities between them.
     assert_eq!(index["artifacts"].as_array().unwrap().len(), 5);
     assert_eq!(checked, 11);
-    std::fs::remove_dir_all(&output).unwrap();
 }
 
 /// Card `P01-F3`: the spawn-time package-identity re-check, measured on the
@@ -1104,11 +1060,46 @@ fn real_packages_answer_identically_under_the_confined_profile() {
 /// The assertions are loose on purpose: this case exists to publish measured
 /// numbers and to pin that every verified dispatch records one, not to pin a
 /// machine's timing.
+fn copy_verified_package(src: &Path, dst: &Path) {
+    std::fs::create_dir_all(dst).unwrap();
+    std::fs::copy(
+        src.join("verifier-plugin.json"),
+        dst.join("verifier-plugin.json"),
+    )
+    .unwrap();
+    process_fixture::copy_executable(&src.join("provider"), &dst.join("provider"), 0o755);
+    let contracts_json = src.join("contracts.json");
+    if contracts_json.is_file() {
+        std::fs::copy(&contracts_json, dst.join("contracts.json")).unwrap();
+        let inventory: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&contracts_json).unwrap()).unwrap();
+        if let Some(contracts) = inventory.get("contracts").and_then(|v| v.as_object()) {
+            for rel in contracts.keys() {
+                let target = dst.join(rel);
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::copy(src.join(rel), target).unwrap();
+            }
+        }
+        if let Some(includes) = inventory.get("includes").and_then(|v| v.as_object()) {
+            for pin in includes.values() {
+                let rel = format!(
+                    "includes/{}/{}",
+                    pin["crate"].as_str().unwrap(),
+                    pin["module"].as_str().unwrap()
+                );
+                let target = dst.join(&rel);
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::copy(src.join(&rel), target).unwrap();
+            }
+        }
+    }
+}
+
 #[test]
 #[cfg(unix)]
 fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
     use qcore_verifier_host::ProcessOutcome;
-    let root = root();
+    let shared = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let output = std::env::temp_dir().join(format!(
         "qcore-provider-identity-{}-{}",
         std::process::id(),
@@ -1117,21 +1108,14 @@ fn the_spawn_time_identity_recheck_is_measured_on_the_shipped_packages() {
             .unwrap()
             .as_nanos()
     ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    std::fs::create_dir_all(&output).unwrap();
+    std::fs::copy(shared.join("packages.json"), output.join("packages.json")).unwrap();
     let index: serde_json::Value =
         serde_json::from_slice(&std::fs::read(output.join("packages.json")).unwrap()).unwrap();
+    for artifact in index["artifacts"].as_array().unwrap() {
+        let id = artifact["plugin_id"].as_str().unwrap();
+        copy_verified_package(&shared.join(id), &output.join(id));
+    }
     let mut measured = 0;
     for artifact in index["artifacts"].as_array().unwrap() {
         let id = artifact["plugin_id"].as_str().unwrap();

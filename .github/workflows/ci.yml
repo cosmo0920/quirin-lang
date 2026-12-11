@@ -233,9 +233,20 @@ jobs:
           cargo fetch --locked
           cargo fetch --locked --manifest-path providers/Cargo.toml
 
+      # Card GATE-THROUGHPUT: build the five provider packages once per shard
+      # and pass the verified directory to every conformance binary through
+      # QCORE_PROVIDER_PACKAGES, avoiding per-binary `package.py build` (~405 s
+      # each). Keeping providers-test independent of providers-package avoids
+      # serializing the shards behind `package.py reproduce` and `checkers`,
+      # and avoids artifact upload/download permission stripping.
+      - name: Build and verify the five provider packages once for this shard
+        run: python3 providers/package.py build --output "$RUNNER_TEMP/provider-packages"
+
       # Each shard runs its disjoint slice of provider workspace targets
       # serially so process-provider timeout conformance tests stay isolated.
       - name: Run the provider workspace tests (shard ${{ matrix.shard }}/3)
+        env:
+          QCORE_PROVIDER_PACKAGES: ${{ runner.temp }}/provider-packages
         run: python3 -u scripts/run_provider_tests.py --shard "${{ matrix.shard }}/3"
 
   lean:

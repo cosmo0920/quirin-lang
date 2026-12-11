@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/test-arch-1. USER DECISIONS 2026-12-11: \"Launch cards 1 and 4 now\"; \"launch this optimization card for CI and the full gate\"; \"Land the test-arch batch\". Contents: TA-1 (adversarial must-never-be-Safe corpus, Safe-by-design pins, rule entry-point registry, enrollment meta-test), TA-4 (manifest relations instead of literals, plan rows 1-6), GATE-THROUGHPUT (shared provider packages for conformance tests, concurrent gate lanes, CI per-shard package build). Every card was written by headless Antigravity; the batch was rebased with --rebase-merges onto 8c4562cec (quirin-provider-miniz), report indexes regenerated. Full landing gate via scripts/gate_scope.py --base 8c4562cec --full --landing through private/toolchain/env.sh on e4a3ae7c6: 13 of 13 steps exit 0. Rust: 743 units / 789 summaries, 10980 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Python 878 tests pass. Provider package build/verify exit 0. Provider: 222 passed, 1 ignored. Provider fmt and Clippy exit 0. Lean (run separately, no proof change): 605 audits exit 0. package.py reproduce exit 0. Docs: STATUS.md CT case-bound proof row reworded (45 unassessed, not failed). Pinned-route parity was not run, and land.py publish is still owed on this host.",
+  "workspace_tests": 10980,
+  "provider_tests": 222,
+  "python_evidence_validator_tests": 878,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on e4a3ae7c6 (base 8c4562cec): 13 of 13 steps exit 0 (Rust 10980 passed, provider 222 passed / 1 ignored, Python 878); Lean 605 audits exit 0; package reproduce exit 0",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 605
+}

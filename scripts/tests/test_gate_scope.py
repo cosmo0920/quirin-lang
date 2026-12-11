@@ -296,6 +296,10 @@ class Steps(unittest.TestCase):
         steps = {s.name: s for s in scope_mod.steps_for(scope, Path("/o"))}
         self.assertEqual(steps["provider-test"].slot, "rust-suite")
         self.assertIn("/o/provider-packages", steps["provider-package-build"].argv)
+        self.assertEqual(
+            steps["provider-test"].env,
+            {scope_mod.PROVIDER_PACKAGES_ENV: "/o/provider-packages"},
+        )
 
     def test_provider_commands_equal_the_provider_readme_block(self):
         text = (REPO_ROOT / "providers" / "README.md").read_text(encoding="utf-8")
@@ -440,6 +444,89 @@ class DefaultGranularityTests(unittest.TestCase):
     def test_the_cli_default_is_file(self):
         import inspect
         self.assertIn('default="file"', inspect.getsource(scope_mod.main))
+
+
+class ConcurrentLaneSchedulingTests(unittest.TestCase):
+    """Card GATE-THROUGHPUT: safe overlap of independent gate steps."""
+
+    def full_all_steps(self):
+        scope = plan(
+            ["crates/qcore-core/src/lib.rs", "proof/QCore.lean", "providers/package.py"],
+            force_full=True,
+        )
+        return scope_mod.steps_for(scope, Path("/o"))
+
+    def test_load_sensitive_suites_never_coschedule_with_each_other_or_builds(self):
+        steps = self.full_all_steps()
+        phases = scope_mod.plan_lanes(steps)
+        # Exact partition of all steps.
+        seen_indices = [idx for phase in phases for _, items in phase["lanes"] for idx, _ in items]
+        self.assertEqual(sorted(seen_indices), list(range(len(steps))))
+
+        phase_of = {}
+        for pos, phase in enumerate(phases):
+            phase_steps = [step for _, items in phase["lanes"] for _, step in items]
+            for step in phase_steps:
+                phase_of[step.name] = (pos, phase)
+            suite_steps = [s for s in phase_steps if s.slot == "rust-suite"]
+            if suite_steps:
+                self.assertEqual(len(suite_steps), 1, "two rust-suite steps must never share a phase")
+                self.assertEqual(len(phase_steps), 1, "rust-suite step must run alone in its phase")
+                self.assertFalse(phase["concurrent"])
+
+        # rust-suite and provider-test are in distinct non-concurrent phases.
+        self.assertNotEqual(phase_of["rust-suite"][0], phase_of["provider-test"][0])
+
+        # Independent build/lint/lean/python lanes overlap in build-and-checks.
+        build_phase = [p for p in phases if p["phase"] == "build-and-checks"][0]
+        self.assertTrue(build_phase["concurrent"])
+        lane_map = {lane: [s.name for _, s in items] for lane, items in build_phase["lanes"]}
+        self.assertEqual(
+            set(lane_map),
+            {"root-lint", "provider-build", "provider-lint", "lean", "python"},
+        )
+        self.assertEqual(
+            lane_map["provider-build"],
+            ["provider-package-build", "provider-package-verify-all", "provider-package-verify"],
+        )
+        # Package build and verification finish before provider-test starts.
+        self.assertLess(phase_of["provider-package-build"][0], phase_of["provider-test"][0])
+        # Probes run after rust-suite so they reuse its test_config units.
+        self.assertGreater(phase_of["probe-reevaluation_probe"][0], phase_of["rust-suite"][0])
+
+    def test_serial_mode_places_all_steps_in_one_sequential_phase(self):
+        steps = self.full_all_steps()
+        phases = scope_mod.plan_lanes(steps, serial=True)
+        self.assertEqual(len(phases), 1)
+        self.assertFalse(phases[0]["concurrent"])
+        ordered = [step.name for _, items in phases[0]["lanes"] for _, step in items]
+        self.assertEqual(ordered, [step.name for step in steps])
+
+    def test_unknown_step_fails_closed_into_its_own_serial_phase(self):
+        steps = [
+            scope_mod.Step("fmt", ["true"], slot="build"),
+            scope_mod.Step("python", ["true"]),
+            scope_mod.Step("custom-future-step", ["true"]),
+        ]
+        phases = scope_mod.plan_lanes(steps)
+        custom = [p for p in phases if p["phase"] == "serial:custom-future-step"]
+        self.assertEqual(len(custom), 1)
+        self.assertFalse(custom[0]["concurrent"])
+
+    def test_run_steps_preserves_canonical_order_and_logs_under_concurrent_lanes(self):
+        steps = [
+            scope_mod.Step("fmt", [sys.executable, "-c", "import time; time.sleep(0.08); print('fmt')"]),
+            scope_mod.Step("python", [sys.executable, "-c", "print('py')"]),
+            scope_mod.Step("provider-fmt", [sys.executable, "-c", "import sys; sys.exit(3)"]),
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            out = Path(temporary)
+            lines = []
+            records = scope_mod.run_steps(steps, out, use_slots=False, echo=lines.append, serial=False)
+            self.assertEqual([r["name"] for r in records], ["fmt", "python", "provider-fmt"])
+            self.assertEqual([r["exit"] for r in records], [0, 0, 3])
+            self.assertEqual((out / "fmt.log").read_text().strip(), "fmt")
+            self.assertEqual((out / "python.log").read_text().strip(), "py")
 
 
 if __name__ == "__main__":

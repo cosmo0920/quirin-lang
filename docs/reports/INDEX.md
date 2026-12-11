@@ -715,6 +715,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [gate-slot-test-flakes](archive/language-and-tooling/gate-slot-test-flakes/README.md) | GATE-SLOT-TEST-FLAKES |
 
+| [gate-throughput](gate-throughput/README.md) | Card GATE-THROUGHPUT: provider-test package reuse and concurrent full-gate lanes |
+
 | [gateway-analysis-path-optimization](gateway-analysis-path-optimization/README.md) | GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the analysis paths mapped, made explicit and faster, verdict-identical |
 
 | [gateway-c-location](archive/language-and-tooling/gateway-c-location/README.md) | GATEWAY-C-LOCATION — a gateway diagnostic names the C a person wrote — 2026-09-12 |
@@ -1732,6 +1734,12 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [task-context-contract-bundle](task-context-contract-bundle/README.md) | TASK-CONTEXT-CONTRACT-BUNDLE — task reading and pinned policy data pilot |
 
 | [task-route-tsan](task-route-tsan/README.md) | TASK-ROUTE-TSAN — ThreadSanitizer on the checked task route (wave 37) |
+
+| [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |
+
+| [test-arch-4-manifest-relations](test-arch-4-manifest-relations/README.md) | Card TEST-ARCH-4-MANIFEST-RELATIONS: Relations Instead of Literals (Plan §2.4 Rows 1–6) |
+
+| [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |
 
 | [test-storage-budget](archive/language-and-tooling/test-storage-budget/README.md) | TEST-STORAGE-BUDGET: the test suites in about 4 GB of disk instead of 86 |
 

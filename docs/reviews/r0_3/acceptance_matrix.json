@@ -6899,7 +6899,7 @@
    "crates/quirin-audit-plugin-openssl",
    "crates/quirin-source-analysis"
   ],
-  "provider_workspace_members": 23,
+  "provider_workspace_members": 24,
   "provider_workspace_member_paths": [
    "conformance",
    "qcore-provider-chunkio",
@@ -6915,6 +6915,7 @@
    "quirin-provider-libc",
    "quirin-provider-libcurl",
    "quirin-provider-luajit",
+   "quirin-provider-miniz",
    "quirin-provider-mpack",
    "quirin-provider-msgpack",
    "quirin-provider-onigmo",
@@ -6928,10 +6929,10 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/r135. USER DECISIONS 2026-12-10: \"Merge the cards and run the full gate on integrate/r135\"; \"Then rebase integrate/r135 onto the fixed main and rerun the gate\". 2026-12-11: \"Land r135 and run the TA-1 triage\". Contents: R135-1 (cio_stats_get, cio_stream_get, getpid contracts), R135-2 (rule 118), R135-3 (rule 119), R135-4 (rule 120), R135-5 (rule 121). Every card was written by headless Antigravity from base 6ac9abc02. The batch was rebased with --rebase-merges onto the main CI fix and last onto fe5bb6765; the integrator resolved custody_free_copy.rs as the union of main's const_cursors (with the contracted Borrowed call-argument check) and R135-4's literal_fallback_formals. Full landing gate via scripts/gate_scope.py --base fe5bb6765 --full --landing through private/toolchain/env.sh on 2b2fdf807: 13 of 14 steps exit 0. Rust: 742 units / 788 summaries, 10968 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Lean: 605 audits exit 0. Provider package build/verify exit 0. Provider: 215 passed, 1 ignored. Provider fmt and Clippy exit 0. Python: 861 tests, 1 failure (matrix lean_audits 601 vs 605), which the landing regeneration fixes, and the suite is rerun after the records commit. Pinned-route parity was not run, and land.py publish is still owed on this host.",
-  "workspace_tests": 10968,
-  "provider_tests": 215,
-  "python_evidence_validator_tests": 861,
+  "note": "Landing integrate/test-arch-1. USER DECISIONS 2026-12-11: \"Launch cards 1 and 4 now\"; \"launch this optimization card for CI and the full gate\"; \"Land the test-arch batch\". Contents: TA-1 (adversarial must-never-be-Safe corpus, Safe-by-design pins, rule entry-point registry, enrollment meta-test), TA-4 (manifest relations instead of literals, plan rows 1-6), GATE-THROUGHPUT (shared provider packages for conformance tests, concurrent gate lanes, CI per-shard package build). Every card was written by headless Antigravity; the batch was rebased with --rebase-merges onto 8c4562cec (quirin-provider-miniz), report indexes regenerated. Full landing gate via scripts/gate_scope.py --base 8c4562cec --full --landing through private/toolchain/env.sh on e4a3ae7c6: 13 of 13 steps exit 0. Rust: 743 units / 789 summaries, 10980 passed, 0 failed, 25 ignored. fmt, Clippy and both reevaluation examples exit 0. Python 878 tests pass. Provider package build/verify exit 0. Provider: 222 passed, 1 ignored. Provider fmt and Clippy exit 0. Lean (run separately, no proof change): 605 audits exit 0. package.py reproduce exit 0. Docs: STATUS.md CT case-bound proof row reworded (45 unassessed, not failed). Pinned-route parity was not run, and land.py publish is still owed on this host.",
+  "workspace_tests": 10980,
+  "provider_tests": 222,
+  "python_evidence_validator_tests": 878,
   "lean_audits": 605,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
@@ -7544,9 +7545,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 2b2fdf807 (base fe5bb6765): 13 of 14 steps exit 0 (Rust 10968 passed, provider 215 passed / 1 ignored); Python 860/861 before the matrix regeneration; Lean 605 audits exit 0",
+  "standing_gate": "full landing gate on e4a3ae7c6 (base 8c4562cec): 13 of 13 steps exit 0 (Rust 10980 passed, provider 222 passed / 1 ignored, Python 878); Lean 605 audits exit 0; package reproduce exit 0",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/r135-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/test-arch-integration/integration/gate.json)"
  },
  "named_followups": [
   {

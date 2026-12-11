@@ -21,7 +21,6 @@ use fixture::*;
 use qcore_schemas::counter_summary::COUNTER_SOURCE_INPUT_KEY;
 use qcore_schemas::{PluginId, ProposedVerdict, SemanticWitness};
 use qcore_verifier_host::{ProcessProvider, VerifierRegistry};
-use std::process::Command;
 use std::sync::Arc;
 
 fn plugin() -> PluginId {
@@ -33,27 +32,7 @@ fn real_package_proposes_counter_updates_without_admitting_false_contracts() {
     if !clang_available() {
         return;
     }
-    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let output = std::env::temp_dir().join(format!(
-        "qcore-counter-effect-package-{}",
-        std::process::id()
-    ));
-    let built = Command::new("python3")
-        .arg(root.join("package.py"))
-        .args(["build", "--output"])
-        .arg(&output)
-        .arg("--target-dir")
-        .arg(root.join("target/conformance-artifacts"))
-        .output()
-        .unwrap();
-    assert!(
-        built.status.success(),
-        "{}",
-        String::from_utf8_lossy(&built.stderr)
-    );
+    let output = qcore_provider_conformance::shared_packages::verified_packages_dir();
     let mut registry = VerifierRegistry::default();
     registry
         .register(Arc::new(
@@ -227,5 +206,4 @@ fn real_package_proposes_counter_updates_without_admitting_false_contracts() {
             .verdict,
         ProposedVerdict::Unknown
     );
-    std::fs::remove_dir_all(output).unwrap();
 }

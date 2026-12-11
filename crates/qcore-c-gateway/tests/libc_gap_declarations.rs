@@ -38,7 +38,7 @@
 //! the target is GNU/Linux; elsewhere the headers do not exist.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
@@ -484,18 +484,95 @@ void base_released(void) {
 /// The section marker of card W43-LIBC-ABI-READER-SHAPES in `socket.qv`.
 const READER_SHAPES_SECTION: &str = "// ## Card W43-LIBC-ABI-READER-SHAPES";
 
-/// The names that section declares (seven transparent-union socket calls plus
-/// `inet_pton`, added and audited in `27f2d252b`).
-const READER_SHAPES_DECLARED: [&str; 8] = [
-    "accept",
-    "accept4",
-    "bind",
-    "connect",
-    "getsockname",
-    "inet_pton",
-    "recvfrom",
-    "sendto",
-];
+/// The generated inventory lock for `quirin-provider-libc`, read as a
+/// compile-time include so every name in `READER_SHAPES_SECTION` is related
+/// to its locked declaration entry.
+const LIBC_INVENTORY_LOCK: &str =
+    include_str!("../../../providers/quirin-provider-libc/contract-inventory.lock");
+
+/// Parse all `extern fn <name>` declarations under `READER_SHAPES_SECTION` in
+/// `socket_text`, returning them sorted and deduplicated.
+fn reader_shapes_section_names(socket_text: &str) -> Result<Vec<String>, String> {
+    let at = socket_text
+        .find(READER_SHAPES_SECTION)
+        .ok_or_else(|| format!("missing section marker `{READER_SHAPES_SECTION}` in socket.qv"))?;
+    let section = &socket_text[at..];
+    let mut names: Vec<String> = section
+        .lines()
+        .filter_map(|line| line.strip_prefix("extern fn "))
+        .map(|rest| rest.split('(').next().unwrap_or_default().trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect();
+    if names.is_empty() {
+        return Err(format!(
+            "section `{READER_SHAPES_SECTION}` in socket.qv declares no `extern fn` names"
+        ));
+    }
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
+/// Extract all locked declaration names for `libc/socket.qv` from
+/// `quirin-provider-libc/contract-inventory.lock`.
+fn socket_inventory_lock_names(lock_json: &str) -> Result<BTreeSet<String>, String> {
+    let doc: serde_json::Value = serde_json::from_str(lock_json)
+        .map_err(|e| format!("invalid contract-inventory.lock JSON: {e}"))?;
+    let decls = doc["files"]["libc/socket.qv"]["declarations"]
+        .as_array()
+        .ok_or_else(|| {
+            "contract-inventory.lock missing files[\"libc/socket.qv\"][\"declarations\"]".to_owned()
+        })?;
+    let mut names = BTreeSet::new();
+    for decl in decls {
+        let name = decl["name"].as_str().ok_or_else(|| {
+            "declaration entry in contract-inventory.lock missing `name`".to_owned()
+        })?;
+        names.insert(name.to_owned());
+    }
+    Ok(names)
+}
+
+/// Verify the structural relations for `READER_SHAPES_SECTION`:
+/// (a) every parsed `extern fn` name exists in `contract-inventory.lock`, and
+/// (b) every parsed name has a corresponding `c_<name>` caller in `callers_source`.
+fn check_reader_shapes_relations(
+    socket_text: &str,
+    lock_json: &str,
+    callers_source: &str,
+) -> Result<Vec<String>, String> {
+    let names = reader_shapes_section_names(socket_text)?;
+    let locked = socket_inventory_lock_names(lock_json)?;
+    let missing_in_lock: Vec<&str> = names
+        .iter()
+        .filter(|name| !locked.contains(name.as_str()))
+        .map(String::as_str)
+        .collect();
+    if !missing_in_lock.is_empty() {
+        return Err(format!(
+            "READER_SHAPES_SECTION declarations absent from contract-inventory.lock: {missing_in_lock:?}"
+        ));
+    }
+    let missing_callers: Vec<String> = names
+        .iter()
+        .filter(|name| !callers_source.contains(&format!("{}(", caller_of(name))))
+        .map(|name| caller_of(name))
+        .collect();
+    if !missing_callers.is_empty() {
+        return Err(format!(
+            "READER_SHAPES_SECTION declarations missing pass-through callers in READER_SHAPES_CALLERS: {missing_callers:?}"
+        ));
+    }
+    Ok(names)
+}
+
+fn socket_module_text() -> &'static str {
+    MODULES
+        .iter()
+        .find(|(name, _)| *name == "libc/socket.qv")
+        .map(|(_, text)| *text)
+        .expect("socket module")
+}
 
 /// One caller per newly readable or newly declared call. `getpeername` was
 /// declared before the card and withdrawn in every `_GNU_SOURCE` unit;
@@ -523,20 +600,55 @@ unsigned long long c_strtoull(const char *s) { return strtoull(s, NULL, 10); }
 ";
 
 #[test]
-fn the_reader_shapes_section_declares_exactly_its_eight_names() {
-    let socket = MODULES
-        .iter()
-        .find(|(name, _)| *name == "libc/socket.qv")
-        .map(|(_, text)| *text)
-        .expect("socket module");
-    let section = &socket[socket.find(READER_SHAPES_SECTION).expect("the section")..];
-    let mut names = section
-        .lines()
-        .filter_map(|line| line.strip_prefix("extern fn "))
-        .map(|rest| rest.split('(').next().unwrap_or_default())
-        .collect::<Vec<_>>();
-    names.sort_unstable();
-    assert_eq!(names, READER_SHAPES_DECLARED);
+fn the_reader_shapes_section_agrees_with_inventory_lock_and_callers() {
+    let names = check_reader_shapes_relations(
+        socket_module_text(),
+        LIBC_INVENTORY_LOCK,
+        READER_SHAPES_CALLERS,
+    )
+    .expect("READER_SHAPES_SECTION must match contract-inventory.lock and READER_SHAPES_CALLERS");
+    assert!(!names.is_empty());
+}
+
+#[test]
+fn reader_shapes_relation_refuses_missing_caller_or_unlocked_declaration() {
+    let base_socket = socket_module_text();
+    let with_extra = format!(
+        "{base_socket}\nextern fn fake_sock_op(fd: i32) -> i32\ncontract {{\n    requires resource_contract_v1;\n}};\n"
+    );
+    // Drift 1: declaration present in socket.qv but absent from contract-inventory.lock.
+    let err =
+        check_reader_shapes_relations(&with_extra, LIBC_INVENTORY_LOCK, READER_SHAPES_CALLERS)
+            .expect_err("unlocked declaration must fail closed");
+    assert!(
+        err.contains("fake_sock_op") && err.contains("contract-inventory.lock"),
+        "unexpected error: {err}"
+    );
+    // Drift 2: declaration present in socket.qv and in contract-inventory.lock,
+    // but missing its `c_fake_sock_op` caller in READER_SHAPES_CALLERS.
+    let mut lock_doc: serde_json::Value = serde_json::from_str(LIBC_INVENTORY_LOCK).unwrap();
+    lock_doc["files"]["libc/socket.qv"]["declarations"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({ "name": "fake_sock_op", "clauses": 1 }));
+    let updated_lock = serde_json::to_string(&lock_doc).unwrap();
+    let err = check_reader_shapes_relations(&with_extra, &updated_lock, READER_SHAPES_CALLERS)
+        .expect_err("missing caller must fail closed");
+    assert!(
+        err.contains("c_fake_sock_op"),
+        "expected missing caller name in error, got: {err}"
+    );
+    // Drift 3: missing section marker.
+    let err = check_reader_shapes_relations(
+        "module contract;\n",
+        LIBC_INVENTORY_LOCK,
+        READER_SHAPES_CALLERS,
+    )
+    .expect_err("missing section marker must fail closed");
+    assert!(
+        err.contains(READER_SHAPES_SECTION),
+        "unexpected error: {err}"
+    );
 }
 
 #[test]
@@ -544,11 +656,18 @@ fn every_address_taking_call_agrees_under_gnu_source_and_admits_its_caller() {
     if !clang_available() {
         return;
     }
+    let section_names = check_reader_shapes_relations(
+        socket_module_text(),
+        LIBC_INVENTORY_LOCK,
+        READER_SHAPES_CALLERS,
+    )
+    .expect("reader-shapes section relation must hold");
     let rows = rows(READER_SHAPES_CALLERS, &contracts(true));
-    for name in READER_SHAPES_DECLARED
-        .iter()
-        .copied()
-        .chain(["getpeername", "strtoll", "strtoull"])
+    for name in
+        section_names
+            .iter()
+            .map(String::as_str)
+            .chain(["getpeername", "strtoll", "strtoull"])
     {
         let row = &rows[&caller_of(name)];
         assert!(row.safe(), "{name}: {row:?}");
@@ -560,10 +679,12 @@ fn without_the_section_the_new_calls_stay_uncontracted() {
     if !clang_available() {
         return;
     }
+    let section_names = reader_shapes_section_names(socket_module_text())
+        .expect("reader-shapes section names must parse");
     // `contracts(false)` cuts `socket.qv` at the earlier card's section,
     // which this card's follows.
     let rows = rows(READER_SHAPES_CALLERS, &contracts(false));
-    for name in READER_SHAPES_DECLARED {
+    for name in &section_names {
         let row = &rows[&caller_of(name)];
         assert_eq!(row.status, AnalysisStatus::Unknown, "{name}: {row:?}");
         assert!(

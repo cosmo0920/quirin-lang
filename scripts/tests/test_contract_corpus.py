@@ -288,3 +288,124 @@ class CanonicalCorpus(unittest.TestCase):
                 return
             with self.assertRaisesRegex(ValueError, "symbolic link"):
                 contract_corpus.sources(root)
+
+    def test_corpus_index_roots_equal_contract_load_path(self):
+        root = Path(__file__).resolve().parents[2]
+        corpus = json.loads((root / "contract/corpus.json").read_text(encoding="utf-8"))
+        load_path = json.loads(
+            (root / "providers/contract-load-path.json").read_text(encoding="utf-8")
+        )
+        expected_roots = sorted(
+            f"../providers/{record['contracts']}" for record in load_path["crates"]
+        )
+        self.assertEqual(corpus["schema_version"], 2)
+        self.assertEqual(corpus["load_path"], "../providers/contract-load-path.json")
+        self.assertEqual(corpus["roots"], expected_roots)
+
+    def test_maintain_corpus_index_syncs_and_refuses_drift(self):
+        import importlib.util
+
+        repo = Path(__file__).resolve().parents[2]
+        spec = importlib.util.spec_from_file_location(
+            "provider_contracts_under_test", repo / "providers/contracts.py"
+        )
+        contracts_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(contracts_mod)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            providers_dir = root / "providers"
+            providers_dir.mkdir()
+            load_path = {
+                "schema_version": 1,
+                "crates": [
+                    {"name": "qcore-provider-alpha", "contracts": "qcore-provider-alpha/contracts",
+                     "modules": ["alpha/a.qv"]},
+                    {"name": "quirin-provider-beta", "contracts": "quirin-provider-beta/contracts",
+                     "modules": ["beta/b.qv"]},
+                ],
+            }
+            (providers_dir / "contract-load-path.json").write_text(
+                json.dumps(load_path, indent=2) + "\n", encoding="utf-8"
+            )
+            # Sync writes corpus.json; check passes.
+            contracts_mod.maintain_corpus_index(providers_dir, load_path=load_path, sync=True)
+            contracts_mod.maintain_corpus_index(providers_dir, load_path=load_path, sync=False)
+            corpus_path = root / "contract/corpus.json"
+            corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+            self.assertEqual(corpus["roots"], [
+                "../providers/qcore-provider-alpha/contracts",
+                "../providers/quirin-provider-beta/contracts",
+            ])
+            # Drift 1: drop a root.
+            corpus_path.write_text(json.dumps({
+                **corpus, "roots": ["../providers/qcore-provider-alpha/contracts"],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing roots"):
+                contracts_mod.maintain_corpus_index(providers_dir, load_path=load_path, sync=False)
+            # Drift 2: extra root.
+            corpus_path.write_text(json.dumps({
+                **corpus, "roots": corpus["roots"] + ["../providers/quirin-provider-retired/contracts"],
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "extra roots"):
+                contracts_mod.maintain_corpus_index(providers_dir, load_path=load_path, sync=False)
+            # Drift 3: non-canonical order.
+            corpus_path.write_text(json.dumps({
+                **corpus, "roots": list(reversed(corpus["roots"])),
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "canonical contract-load-path.json order"):
+                contracts_mod.maintain_corpus_index(providers_dir, load_path=load_path, sync=False)
+
+    def test_check_views_lock_on_active_load_path_refuses_retired_crate(self):
+        import importlib.util
+
+        repo = Path(__file__).resolve().parents[2]
+        spec = importlib.util.spec_from_file_location(
+            "provider_contracts_views_test", repo / "providers/contracts.py"
+        )
+        contracts_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(contracts_mod)
+
+        # Real repository passes.
+        count = contracts_mod.check_views_lock_on_active_load_path(repo / "providers")
+        self.assertGreater(count, 0)
+
+        # Simulated drift: a relation pointing to a retired user-load-path crate fails closed.
+        with tempfile.TemporaryDirectory() as temporary:
+            providers_dir = Path(temporary) / "providers"
+            providers_dir.mkdir()
+            load_path = {
+                "schema_version": 1,
+                "crates": [
+                    {"name": "quirin-provider-fluent-bit", "modules": ["fluent_bit/memory.qv"]},
+                ],
+            }
+            (providers_dir / "contract-load-path.json").write_text(
+                json.dumps(load_path), encoding="utf-8"
+            )
+            (providers_dir / "user-crates-load-path.json").write_text(
+                json.dumps({
+                    "schema_version": 1,
+                    "crates": [
+                        {"name": "quirin-provider-cmetrics",
+                         "modules": ["cmetrics/metric_setters.qv"]},
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            (providers_dir / "contract-views.lock").write_text(
+                json.dumps({
+                    "schema_version": 1,
+                    "relations": [{
+                        "function": "cmt_metric_set",
+                        "detailed": "cmetrics/metric_setters.qv",
+                        "view": "fluent_bit/memory.qv",
+                    }],
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                r"stale relation `cmt_metric_set`.*quirin-provider-cmetrics",
+            ):
+                contracts_mod.check_views_lock_on_active_load_path(providers_dir, load_path=load_path)
