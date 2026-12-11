@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `out_s3` plugin external-linkage helpers (`plugins/out_s3/s3.c`,
+// `s3_store.c`, `s3_uploader.c`) — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `multipart_upload_destroy` (`plugins/out_s3/s3.c:1107-1135`): returns
+//   immediately when `m_upload == NULL`, otherwise destroys interior SDS
+//   fields (`pending_etag`, `s3_key`, `tag`, `upload_id`, `etags[0..part_number)`)
+//   and calls `flb_free(m_upload)` on every non-NULL path. Releases nullable `m_upload`.
+// - `flb_s3_test_env_get` / `flb_s3_test_env_set` / `flb_s3_test_env_unset` /
+//   `s3_plugin_under_test` (`plugins/out_s3/s3.c:71-140,692-699`): test-env
+//   helpers reading/updating the module-global `s3_test_env` list (same
+//   non-owning return convention as `getenv`); borrow all arguments.
+// - `s3_store_file_lock` / `s3_store_file_unlock` / `s3_store_file_size_get` /
+//   `s3_store_has_data` / `s3_store_has_uploads` (`plugins/out_s3/s3_store.c`):
+//   scalar field accesses / list-size checks; borrow all arguments.
+// - `s3_store_file_upload_delete` (`plugins/out_s3/s3_store.c:1048-1053`):
+//   delegates directly to `flb_fstore_file_delete(ctx->fs, fsf)` (`released`,
+//   nonnull on `fsf`, borrowed `ctx`).
+// - `s3_uploader_storage_status` / `s3_uploader_admit` /
+//   `s3_uploader_state_write` / `s3_uploader_state_delete`
+//   (`plugins/out_s3/s3_uploader.c`): update uploader state / SQLite retry
+//   table (internal `sqlite3_mprintf` freed inside `persist_checkpoint`);
+//   borrow all arguments.
+
+extern fn multipart_upload_destroy(m_upload: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(m_upload, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_s3_test_env_get(name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_s3_test_env_set(name: ptr<const, u8>,
+                              value: ptr<const, u8>,
+                              overwrite: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(overwrite);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_s3_test_env_unset(name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_plugin_under_test() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_lock(s3_file: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_unlock(s3_file: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_size_get(s3_file: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_upload_delete(ctx: ptr<mut, u8>,
+                                      fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_has_data(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_has_uploads(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_storage_status(ctx: ptr<mut, u8>,
+                                     failed: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(failed);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_admit(ctx: ptr<mut, u8>,
+                            generation: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_state_write(ctx: ptr<mut, u8>,
+                                  kind: ptr<const, u8>,
+                                  key: ptr<const, u8>,
+                                  state: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_state_delete(ctx: ptr<mut, u8>,
+                                   kind: ptr<const, u8>,
+                                   key: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};

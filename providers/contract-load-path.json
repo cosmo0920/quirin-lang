@@ -422,6 +422,9 @@
         "fluent_bit/pipe_event_channel.qv",
         "fluent_bit/plugin_ctx_slist_upstream.qv",
         "fluent_bit/plugin_instance_throttle.qv",
+        "fluent_bit/plugins/in_tail.qv",
+        "fluent_bit/plugins/out_s3.qv",
+        "fluent_bit/plugins/storage_backlog.qv",
         "fluent_bit/ra_decoder_regex.qv",
         "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
         "fluent_bit/resource_busy_state.qv",
@@ -433,7 +436,6 @@
         "fluent_bit/scalar_helpers.qv",
         "fluent_bit/sched_proxy_hs.qv",
         "fluent_bit/sds_lifetime.qv",
-        "fluent_bit/storage_backlog.qv",
         "fluent_bit/stream_processor/parser/sp.qv",
         "fluent_bit/stream_processor/sp.qv",
         "fluent_bit/task_route_queries.qv",
@@ -450,6 +452,262 @@
         "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
       },
       "contract_dependencies": [
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_allocate_backlogs",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-libevent",
+          "target_namespace": "libevent",
+          "target_function": "mk_list_add",
+          "since": {
+            "major": 0,
+            "minor": 1,
+            "patch": 0
+          },
+          "sha256": "748bf3d90bd350fe94aeb48d10bcd5efab02f4cbbec9c2093d113352288bf493",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_destroy_backlogs",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-libevent",
+          "target_namespace": "libevent",
+          "target_function": "mk_list_del",
+          "since": {
+            "major": 0,
+            "minor": 1,
+            "patch": 0
+          },
+          "sha256": "507931da3352aced60a7f9f6956c920fbde74253949416a2eb473f52304c48a1",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_remove_chunk_from_segregated_backlog",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-libevent",
+          "target_namespace": "libevent",
+          "target_function": "mk_list_del",
+          "since": {
+            "major": 0,
+            "minor": 1,
+            "patch": 0
+          },
+          "sha256": "507931da3352aced60a7f9f6956c920fbde74253949416a2eb473f52304c48a1",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_append_chunk_to_segregated_backlog",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-libevent",
+          "target_namespace": "libevent",
+          "target_function": "mk_list_add",
+          "since": {
+            "major": 0,
+            "minor": 1,
+            "patch": 0
+          },
+          "sha256": "748bf3d90bd350fe94aeb48d10bcd5efab02f4cbbec9c2093d113352288bf493",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_append_chunk_to_segregated_backlogs",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "quirin-provider-libc",
+          "target_namespace": "libc",
+          "target_function": "memset",
+          "since": {
+            "major": 0,
+            "minor": 1,
+            "patch": 0
+          },
+          "sha256": "05ca1acccd0a9a43f068f546434b67bf47c4e984a041fb900518835cb13e2233",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_segregate_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_close",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_segregate_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_down",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "77bd6f3c09d8eb104d87d0941f009ec0b94d855eb42455dd019c8663caa8a894",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_segregate_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_get_content_size",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "72654b936718cfdc4da1bf83f5b6ef0e9be6b25da1f6d4817baa27d5e8d350d9",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_segregate_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_is_up",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "cb3491ca510c7fff7f42e40c911e9e93ad583d96d96427e3c704f430840432c6",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_segregate_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_up_force",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "8a41ff1e6197d860db669df055aee823a956111e0dd943da5824eaa5dd3c0fee",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "sb_release_output_queue_space",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_close",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "cb_queue_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_close",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "cb_queue_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_down",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "77bd6f3c09d8eb104d87d0941f009ec0b94d855eb42455dd019c8663caa8a894",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "cb_queue_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_get_content_size",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "72654b936718cfdc4da1bf83f5b6ef0e9be6b25da1f6d4817baa27d5e8d350d9",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "cb_queue_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_is_up",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "cb3491ca510c7fff7f42e40c911e9e93ad583d96d96427e3c704f430840432c6",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
+        {
+          "dependent_crate": "quirin-provider-fluent-bit",
+          "dependent": "cb_queue_chunks",
+          "module": "fluent_bit/plugins/storage_backlog.qv",
+          "target_crate": "qcore-provider-chunkio",
+          "target_namespace": "chunkio",
+          "target_function": "cio_chunk_up_force",
+          "since": {
+            "major": 0,
+            "minor": 5,
+            "patch": 0
+          },
+          "sha256": "8a41ff1e6197d860db669df055aee823a956111e0dd943da5824eaa5dd3c0fee",
+          "form": "link",
+          "vocabulary": "linkage_contract_v1"
+        },
         {
           "dependent_crate": "quirin-provider-fluent-bit",
           "dependent": "flb_malloc",
@@ -532,262 +790,6 @@
         },
         {
           "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_allocate_backlogs",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-libevent",
-          "target_namespace": "libevent",
-          "target_function": "mk_list_add",
-          "since": {
-            "major": 0,
-            "minor": 1,
-            "patch": 0
-          },
-          "sha256": "748bf3d90bd350fe94aeb48d10bcd5efab02f4cbbec9c2093d113352288bf493",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_destroy_backlogs",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-libevent",
-          "target_namespace": "libevent",
-          "target_function": "mk_list_del",
-          "since": {
-            "major": 0,
-            "minor": 1,
-            "patch": 0
-          },
-          "sha256": "507931da3352aced60a7f9f6956c920fbde74253949416a2eb473f52304c48a1",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_remove_chunk_from_segregated_backlog",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-libevent",
-          "target_namespace": "libevent",
-          "target_function": "mk_list_del",
-          "since": {
-            "major": 0,
-            "minor": 1,
-            "patch": 0
-          },
-          "sha256": "507931da3352aced60a7f9f6956c920fbde74253949416a2eb473f52304c48a1",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_append_chunk_to_segregated_backlog",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-libevent",
-          "target_namespace": "libevent",
-          "target_function": "mk_list_add",
-          "since": {
-            "major": 0,
-            "minor": 1,
-            "patch": 0
-          },
-          "sha256": "748bf3d90bd350fe94aeb48d10bcd5efab02f4cbbec9c2093d113352288bf493",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_append_chunk_to_segregated_backlogs",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "quirin-provider-libc",
-          "target_namespace": "libc",
-          "target_function": "memset",
-          "since": {
-            "major": 0,
-            "minor": 1,
-            "patch": 0
-          },
-          "sha256": "05ca1acccd0a9a43f068f546434b67bf47c4e984a041fb900518835cb13e2233",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_segregate_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_close",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_segregate_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_down",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "77bd6f3c09d8eb104d87d0941f009ec0b94d855eb42455dd019c8663caa8a894",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_segregate_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_get_content_size",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "72654b936718cfdc4da1bf83f5b6ef0e9be6b25da1f6d4817baa27d5e8d350d9",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_segregate_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_is_up",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "cb3491ca510c7fff7f42e40c911e9e93ad583d96d96427e3c704f430840432c6",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_segregate_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_up_force",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "8a41ff1e6197d860db669df055aee823a956111e0dd943da5824eaa5dd3c0fee",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "sb_release_output_queue_space",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_close",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "cb_queue_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_close",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "4e05d5ca414bbb75d3dbbec8d81e23e030162acd061112f1ed0587cab39b59d8",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "cb_queue_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_down",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "77bd6f3c09d8eb104d87d0941f009ec0b94d855eb42455dd019c8663caa8a894",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "cb_queue_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_get_content_size",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "72654b936718cfdc4da1bf83f5b6ef0e9be6b25da1f6d4817baa27d5e8d350d9",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "cb_queue_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_is_up",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "cb3491ca510c7fff7f42e40c911e9e93ad583d96d96427e3c704f430840432c6",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
-          "dependent": "cb_queue_chunks",
-          "module": "fluent_bit/storage_backlog.qv",
-          "target_crate": "qcore-provider-chunkio",
-          "target_namespace": "chunkio",
-          "target_function": "cio_chunk_up_force",
-          "since": {
-            "major": 0,
-            "minor": 5,
-            "patch": 0
-          },
-          "sha256": "8a41ff1e6197d860db669df055aee823a956111e0dd943da5824eaa5dd3c0fee",
-          "form": "link",
-          "vocabulary": "linkage_contract_v1"
-        },
-        {
-          "dependent_crate": "quirin-provider-fluent-bit",
           "dependent": "flb_config_set_program_name",
           "module": "fluent_bit/teardown_destroy.qv",
           "target_crate": "qcore-provider-libevent",
@@ -863,6 +865,9 @@
         "fluent_bit/pipe_event_channel.qv",
         "fluent_bit/plugin_ctx_slist_upstream.qv",
         "fluent_bit/plugin_instance_throttle.qv",
+        "fluent_bit/plugins/in_tail.qv",
+        "fluent_bit/plugins/out_s3.qv",
+        "fluent_bit/plugins/storage_backlog.qv",
         "fluent_bit/ra_decoder_regex.qv",
         "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
         "fluent_bit/resource_busy_state.qv",
@@ -873,7 +878,6 @@
         "fluent_bit/scalar_helpers.qv",
         "fluent_bit/sched_proxy_hs.qv",
         "fluent_bit/sds_lifetime.qv",
-        "fluent_bit/storage_backlog.qv",
         "fluent_bit/stream_processor/parser/sp.qv",
         "fluent_bit/stream_processor/sp.qv",
         "fluent_bit/task_route_queries.qv",

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `in_tail` plugin teardown contracts (`plugins/in_tail/tail_file.c`,
+// `plugins/in_tail/tail_config.c`) — resource-projection vocabulary version 1
+// (`resource_view`).
+
+// plugins/in_tail/tail_file.c:1994-2076 at the 90978ac6 export (which adds
+// `flb_tail_file_budget_release` to the 046accf6 body): pinned at 26af7778.
+// Each named member is destroyed (when set, where the body tests it);
+// `msgpack_sbuffer_destroy(&file->mult_sbuf)` frees `mult_sbuf.data`. Not
+// member paths: the multiline stream (`ctx->ml_ctx`), the hash-table entries
+// (`ctx->static_hash`, `ctx->event_hash`), the file descriptor.
+extern fn flb_tail_file_remove(file: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(file, _head);
+    ensures normal resource_released(file, nonnull);
+    ensures normal resource_return_none();
+    quant live #file: flb_tail_file.decompression_context |-> #released;
+    quant live #file: flb_tail_file.sl_log_event_encoder |-> #released;
+    quant live #file: flb_tail_file.ml_log_event_encoder |-> #released;
+    quant live #file: flb_tail_file.mult_sbuf.data |-> #released;
+    quant live #file: flb_tail_file.dmode_buf |-> #released;
+    quant live #file: flb_tail_file.dmode_lastline |-> #released;
+    quant live #file: flb_tail_file.tag_buf |-> #released;
+    quant live #file: flb_tail_file.buf_data |-> #released;
+    quant live #file: flb_tail_file.name |-> #released;
+    quant live #file: flb_tail_file.orig_name |-> #released;
+    quant live #file: flb_tail_file.real_name |-> #released;
+    quant live #file: flb_tail_file.hash_key |-> #released;
+};
+
+// plugins/in_tail/tail_config.c:584-654 at the 90978ac6 export (which adds
+// the file budget, the dormant tables and the aged-out table to the
+// 046accf6 body): pinned at 26af7778. Each named member is destroyed when set;
+// the five SQLite statements are finalized only when `db` is set. Not member
+// paths: the file lists (`flb_tail_file_remove_all`, under `file_budget`),
+// the multiline parsers (`flb_tail_mult_destroy`), the pipes, `parser`
+// (`flb_parser_get`, not owned) and the cmetrics counters (owned by the
+// instance's context).
+extern fn flb_tail_config_destroy(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(config, nonnull);
+    ensures normal resource_return_none();
+    quant live #config: flb_tail_config.file_budget |-> #released;
+    quant live #config: flb_tail_config.ml_ctx |-> #released;
+    quant live #config: flb_tail_config.tag_regex |-> #released;
+    quant live #config: flb_tail_config.stmt_get_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_insert_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_delete_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_rotate_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_offset |-> {#released, #kept};
+    quant live #config: flb_tail_config.db |-> #released;
+    quant live #config: flb_tail_config.static_hash |-> #released;
+    quant live #config: flb_tail_config.event_hash |-> #released;
+    quant live #config: flb_tail_config.dormant_inodes |-> #released;
+    quant live #config: flb_tail_config.dormant_files |-> #released;
+    quant live #config: flb_tail_config.ignored_file_sizes |-> #released;
+    quant live #config: flb_tail_config.aged_out_file_inodes |-> #released;
+};

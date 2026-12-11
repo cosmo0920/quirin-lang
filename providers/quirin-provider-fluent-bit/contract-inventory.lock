@@ -1499,8 +1499,8 @@
       "sha256": "aaf2dd7a3e9bc5b3095c64a93aa2662ae95c817e0f59ce0e0eaf5244d9c7db8b"
     },
     "fluent_bit/fstore_storage.qv": {
-      "clause_count": 32,
-      "declaration_count": 6,
+      "clause_count": 36,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 4,
@@ -1586,13 +1586,29 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_fstore_stream_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              },
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e2d1e794404cc37873a62d7f34ec399aa9796f3f5e83322259e7db8135825463"
+      "sha256": "4a5ff1005929f00464b404fdeb13e98209b6a4e2bbd129ffd46ca5e7511e41c3"
     },
     "fluent_bit/hash_table_publication.qv": {
       "clause_count": 12,
@@ -6169,6 +6185,386 @@
       "premises": {},
       "sha256": "b645c011d37eb3f0057054dbc74c4026f785d35bd441670bd91304ff898f60d9"
     },
+    "fluent_bit/plugins/in_tail.qv": {
+      "clause_count": 34,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 16,
+          "name": "flb_tail_file_remove",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 18,
+          "name": "flb_tail_config_destroy",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "18a344085b93e205d5e0d9020df1ed2ed2e4d701990bbfa8dfa52074accd02a6"
+    },
+    "fluent_bit/plugins/out_s3.qv": {
+      "clause_count": 54,
+      "declaration_count": 15,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "multipart_upload_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_s3_test_env_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_s3_test_env_set",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_s3_test_env_unset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "s3_plugin_under_test",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "s3_store_file_lock",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "s3_store_file_unlock",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "s3_store_file_size_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "s3_store_file_upload_delete",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "s3_store_has_data",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "s3_store_has_uploads",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "s3_uploader_storage_status",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "s3_uploader_admit",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "s3_uploader_state_write",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "s3_uploader_state_delete",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "22c9a81869673b08931193798f99ed224d23bfa26ef446149874ada85896a1f7"
+    },
+    "fluent_bit/plugins/storage_backlog.qv": {
+      "clause_count": 86,
+      "declaration_count": 12,
+      "declarations": [
+        {
+          "clauses": 6,
+          "name": "sb_allocate_chunk",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "sb_destroy_chunk",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "sb_destroy_backlog",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "sb_allocate_backlogs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "sb_destroy_backlogs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "sb_remove_chunk_from_segregated_backlog",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "sb_remove_chunk_from_segregated_backlogs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 9,
+          "name": "sb_append_chunk_to_segregated_backlog",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "sb_append_chunk_to_segregated_backlogs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 10,
+          "name": "sb_segregate_chunks",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "sb_release_output_queue_space",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 12,
+          "name": "cb_queue_chunks",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "bc803c24cdaf2e98e1676b0b9f90c71f687cc52678489497c176d7e455e1f9aa"
+    },
     "fluent_bit/ra_decoder_regex.qv": {
       "clause_count": 59,
       "declaration_count": 15,
@@ -7327,171 +7723,6 @@
       "premises": {},
       "sha256": "6936ea0c78855908f19459eb695f791f2f8ca1c19e74783f5f7571becf561a50"
     },
-    "fluent_bit/storage_backlog.qv": {
-      "clause_count": 86,
-      "declaration_count": 12,
-      "declarations": [
-        {
-          "clauses": 6,
-          "name": "sb_allocate_chunk",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": {
-              "owned": {
-                "nullable": true
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "sb_destroy_chunk",
-          "resource_mode": {
-            "parameters": [
-              {
-                "released": {
-                  "nullable": false
-                }
-              }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 5,
-          "name": "sb_destroy_backlog",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 6,
-          "name": "sb_allocate_backlogs",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 6,
-          "name": "sb_destroy_backlogs",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 8,
-          "name": "sb_remove_chunk_from_segregated_backlog",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 5,
-          "name": "sb_remove_chunk_from_segregated_backlogs",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 9,
-          "name": "sb_append_chunk_to_segregated_backlog",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 8,
-          "name": "sb_append_chunk_to_segregated_backlogs",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 10,
-          "name": "sb_segregate_chunks",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 7,
-          "name": "sb_release_output_queue_space",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 12,
-          "name": "cb_queue_chunks",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        }
-      ],
-      "inherits": [],
-      "other_declarations": [],
-      "premise_bindings": [],
-      "premises": {},
-      "sha256": "bc803c24cdaf2e98e1676b0b9f90c71f687cc52678489497c176d7e455e1f9aa"
-    },
     "fluent_bit/stream_processor/parser/sp.qv": {
       "clause_count": 7,
       "declaration_count": 2,
@@ -7826,8 +8057,8 @@
       "sha256": "d81db996c42989f29414ceacce6f64b4ae87940b3bb2c1ffdb9debb0fadc6266"
     },
     "fluent_bit/teardown_destroy.qv": {
-      "clause_count": 174,
-      "declaration_count": 15,
+      "clause_count": 140,
+      "declaration_count": 13,
       "declarations": [
         {
           "clauses": 4,
@@ -7943,18 +8174,6 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 16,
-          "name": "flb_tail_file_remove",
-          "resource_mode": null,
-          "resource_table": "retaining"
-        },
-        {
-          "clauses": 18,
-          "name": "flb_tail_config_destroy",
-          "resource_mode": null,
-          "resource_table": "retaining"
-        },
-        {
           "clauses": 26,
           "name": "flb_config_set_program_name",
           "resource_mode": null,
@@ -7965,7 +8184,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "2e8f644446ea81881d177969ad457378963dd39f4c5b3ea11f11987028debe2e"
+      "sha256": "bf9fa82c7d12272c254933b29f77caba8f60c57bac62f2064da13a07a35feaec"
     },
     "fluent_bit/teardown_oauth_pipe_net.qv": {
       "clause_count": 44,
@@ -8414,6 +8633,9 @@
     "fluent_bit/pipe_event_channel.qv",
     "fluent_bit/plugin_ctx_slist_upstream.qv",
     "fluent_bit/plugin_instance_throttle.qv",
+    "fluent_bit/plugins/in_tail.qv",
+    "fluent_bit/plugins/out_s3.qv",
+    "fluent_bit/plugins/storage_backlog.qv",
     "fluent_bit/ra_decoder_regex.qv",
     "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
     "fluent_bit/resource_busy_state.qv",
@@ -8424,7 +8646,6 @@
     "fluent_bit/scalar_helpers.qv",
     "fluent_bit/sched_proxy_hs.qv",
     "fluent_bit/sds_lifetime.qv",
-    "fluent_bit/storage_backlog.qv",
     "fluent_bit/stream_processor/parser/sp.qv",
     "fluent_bit/stream_processor/sp.qv",
     "fluent_bit/task_route_queries.qv",

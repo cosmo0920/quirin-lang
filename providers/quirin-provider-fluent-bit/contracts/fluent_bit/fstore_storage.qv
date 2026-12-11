@@ -158,3 +158,15 @@ contract {
     ensures normal resource_borrowed(fsf);
     ensures normal resource_return_none();
 };
+
+// `flb_fstore_stream_destroy` (`src/flb_fstore.c:404-417`): unlinks
+// `stream->_head`, destroys `stream->path`, and calls `flb_free(stream)` on
+// every path (no NULL guard). Releases non-NULL `stream`; `delete` is a flag.
+extern fn flb_fstore_stream_destroy(stream: ptr<mut, u8>,
+                                    delete: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(stream, nonnull);
+    ensures normal resource_borrowed(delete);
+    ensures normal resource_return_none();
+};

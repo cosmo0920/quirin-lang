@@ -26,6 +26,79 @@
 /// `providers/contract-load-path.json`, where the load path checks it again.
 pub const NAMESPACE: &str = "fluent_bit";
 
+use std::path::{Path, PathBuf};
+
+/// Path segments under `contracts/` for Fluent Bit core (`src/`) custody
+/// modules.
+pub const CORE_CUSTODY_ROOT: &[&str] = &["fluent_bit"];
+
+/// Path segments under `contracts/` for Fluent Bit plugin (`plugins/`) custody
+/// modules.
+pub const PLUGINS_CUSTODY_ROOT: &[&str] = &["fluent_bit", "plugins"];
+
+/// Join [`CORE_CUSTODY_ROOT`] with one or more relative path segments using
+/// platform-native path separators.
+#[must_use]
+pub fn core_custody_path(segments: &[&str]) -> PathBuf {
+    CORE_CUSTODY_ROOT
+        .iter()
+        .chain(segments.iter())
+        .collect::<PathBuf>()
+}
+
+/// Join [`PLUGINS_CUSTODY_ROOT`] with one or more relative path segments using
+/// platform-native path separators.
+#[must_use]
+pub fn plugin_custody_path(segments: &[&str]) -> PathBuf {
+    PLUGINS_CUSTODY_ROOT
+        .iter()
+        .chain(segments.iter())
+        .collect::<PathBuf>()
+}
+
+/// Resolve a relative segment slice under `contracts_dir` into a
+/// platform-native [`PathBuf`].
+#[must_use]
+pub fn contract_disk_path(contracts_dir: &Path, segments: &[&str]) -> PathBuf {
+    let mut path = contracts_dir.to_path_buf();
+    for segment in segments {
+        path.push(segment);
+    }
+    path
+}
+
+/// Whether a logical contract path belongs to Fluent Bit plugin (`plugins/`)
+/// custody modules under [`PLUGINS_CUSTODY_ROOT`].
+#[must_use]
+pub fn is_plugin_contract(logical_path: &str) -> bool {
+    let mut parts = Path::new(logical_path).components();
+    for &expected in PLUGINS_CUSTODY_ROOT {
+        match parts.next() {
+            Some(std::path::Component::Normal(seg)) if seg == expected => {}
+            _ => return false,
+        }
+    }
+    parts.next().is_some()
+}
+
+/// Whether a logical contract path belongs to Fluent Bit core (`src/`)
+/// custody modules under [`CORE_CUSTODY_ROOT`] (excluding
+/// [`PLUGINS_CUSTODY_ROOT`]).
+#[must_use]
+pub fn is_core_contract(logical_path: &str) -> bool {
+    if is_plugin_contract(logical_path) {
+        return false;
+    }
+    let mut parts = Path::new(logical_path).components();
+    for &expected in CORE_CUSTODY_ROOT {
+        match parts.next() {
+            Some(std::path::Component::Normal(seg)) if seg == expected => {}
+            _ => return false,
+        }
+    }
+    parts.next().is_some()
+}
+
 /// The owned modules another contract module may `#include`, sorted: a
 /// subset of [`CONTRACTS`]' logical paths. Publishing a module is a
 /// deliberate, reviewed act (card CONTRACT-INHERIT-ADOPTION). Card
@@ -291,6 +364,18 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugin_instance_throttle.qv"),
     ),
     (
+        "fluent_bit/plugins/in_tail.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_s3.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_s3.qv"),
+    ),
+    (
+        "fluent_bit/plugins/storage_backlog.qv",
+        include_str!("../contracts/fluent_bit/plugins/storage_backlog.qv"),
+    ),
+    (
         "fluent_bit/ra_decoder_regex.qv",
         include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
     ),
@@ -333,10 +418,6 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/sds_lifetime.qv",
         include_str!("../contracts/fluent_bit/sds_lifetime.qv"),
-    ),
-    (
-        "fluent_bit/storage_backlog.qv",
-        include_str!("../contracts/fluent_bit/storage_backlog.qv"),
     ),
     (
         "fluent_bit/stream_processor/parser/sp.qv",
@@ -547,5 +628,39 @@ mod tests {
         assert_eq!(indexed, on_disk);
         assert_eq!(contract(CONTRACTS[0].0), Some(CONTRACTS[0].1));
         assert_eq!(contract("absent.qcore"), None);
+    }
+
+    #[test]
+    fn core_and_plugin_custody_roots_partition_contracts() {
+        let mut core_count = 0usize;
+        let mut plugin_count = 0usize;
+        for (name, _) in CONTRACTS {
+            let core = is_core_contract(name);
+            let plugin = is_plugin_contract(name);
+            assert_ne!(
+                core, plugin,
+                "{name}: must belong to exactly one of core or plugin custody"
+            );
+            if core {
+                core_count += 1;
+            } else {
+                plugin_count += 1;
+            }
+        }
+        assert!(core_count > 0);
+        assert!(plugin_count >= 3);
+        assert!(is_plugin_contract("fluent_bit/plugins/out_s3.qv"));
+        assert!(is_core_contract("fluent_bit/fstore_storage.qv"));
+        assert_eq!(
+            core_custody_path(&["fstore_storage.qv"]),
+            Path::new("fluent_bit").join("fstore_storage.qv")
+        );
+        assert_eq!(
+            plugin_custody_path(&["out_s3.qv"]),
+            Path::new("fluent_bit").join("plugins").join("out_s3.qv")
+        );
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("contracts");
+        assert!(contract_disk_path(&root, &["fluent_bit", "plugins", "out_s3.qv"]).is_file());
+        assert!(contract_disk_path(&root, &["fluent_bit", "fstore_storage.qv"]).is_file());
     }
 }
