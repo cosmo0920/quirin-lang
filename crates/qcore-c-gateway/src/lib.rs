@@ -37,6 +37,7 @@ pub mod atomic_publication_source;
 pub mod audit_ir;
 pub mod audit_ir_capture;
 pub mod audit_ir_store;
+pub mod diagnostic_presentation;
 pub mod function_fragment;
 pub mod function_linker;
 // Card CG19-ATOMIC-SOURCE-ROUTE (gateway rule 11i): C atomics routed to the

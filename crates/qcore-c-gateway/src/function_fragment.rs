@@ -42,6 +42,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
+use crate::diagnostic_presentation::{DiagnosticPresentation, DiagnosticSources};
 use crate::legacy_c::{
     AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
     ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
@@ -132,6 +133,10 @@ impl From<&Token> for FragmentToken {
 pub struct TypedFunctionAudit {
     pub verdict: Verdict,
     pub diagnostics: Vec<(usize, String)>,
+    /// Drawn from the same diagnostic sequence; older fragments and appended gate rows
+    /// may have no stored presentation. The raw rows remain stable for existing readers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presentations: Vec<DiagnosticPresentation>,
     pub inferred_summary: Option<ResourceFunctionContract>,
     pub refutations: Vec<ContractRefutation>,
     /// SHA-256 of the contract set in force when this typed audit ran.
@@ -910,6 +915,7 @@ fn apply_gate(
             .or_insert_with(|| TypedFunctionAudit {
                 verdict: Verdict::Unknown,
                 diagnostics: Vec::new(),
+                presentations: Vec::new(),
                 inferred_summary: None,
                 refutations: Vec::new(),
                 contracts_digest: String::new(),
@@ -1021,6 +1027,7 @@ fn run_typed_unit_analysis(
         &analyze_prepared_translation_unit(prepared, entry, contracts),
         unit_label,
         contracts,
+        prepared,
     )
 }
 
@@ -1030,6 +1037,7 @@ pub fn typed_results_from(
     outcome: &Result<UnrestrictedLegacyResult, crate::legacy_c::LegacyCError>,
     unit_label: &str,
     contracts: &ResourceContracts,
+    prepared: &PreparedTranslationUnit,
 ) -> BTreeMap<String, TypedFunctionAudit> {
     let digest = contracts_digest(contracts);
     let Ok(outcome) = outcome else {
@@ -1051,6 +1059,24 @@ pub fn typed_results_from(
         } => (summary, BTreeMap::new()),
         UnrestrictedLegacyResult::Unknown { partial: None, .. } => return BTreeMap::new(),
     };
+    // A task label can include a target suffix. Use the declared spelling unless the
+    // label is the actual filename (e.g. a project-relative suffix of an absolute path).
+    let primary = match prepared.input() {
+        CSourceInput::DeclaredFile { spelled, .. } if !Path::new(spelled).ends_with(unit_label) => {
+            spelled
+        }
+        _ => unit_label,
+    };
+    let sources = prepared
+        .preprocessed_source()
+        .ok()
+        .filter(|_| {
+            summary
+                .functions
+                .values()
+                .any(|f| !f.diagnostics.is_empty())
+        })
+        .map(|text| DiagnosticSources::new(prepared.locations(), prepared.raw_source(), text));
     let mut out = BTreeMap::new();
     for (name, fn_summary) in &summary.functions {
         let verdict = match fn_summary.status {
@@ -1081,6 +1107,13 @@ pub fn typed_results_from(
             TypedFunctionAudit {
                 verdict,
                 diagnostics,
+                presentations: sources.as_ref().map_or_else(Vec::new, |sources| {
+                    fn_summary
+                        .diagnostics
+                        .iter()
+                        .map(|d| sources.describe(d, primary))
+                        .collect()
+                }),
                 inferred_summary,
                 refutations,
                 contracts_digest: digest.clone(),
@@ -1306,6 +1339,7 @@ mod gate_tests {
         TypedFunctionAudit {
             verdict,
             diagnostics: Vec::new(),
+            presentations: Vec::new(),
             inferred_summary: Some(ResourceFunctionContract::default()),
             refutations: Vec::new(),
             contracts_digest: String::new(),

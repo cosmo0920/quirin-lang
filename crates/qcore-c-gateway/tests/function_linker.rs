@@ -607,6 +607,7 @@ fn rule_110_gates_floor_linked_verdicts() {
     fragment.typed_audit = Some(TypedFunctionAudit {
         verdict: Verdict::Unknown,
         diagnostics: vec![(0, "standard per-unit row: Unknown".into())],
+        presentations: Vec::new(),
         inferred_summary: None,
         refutations: Vec::new(),
         contracts_digest: "does-not-match".into(),
