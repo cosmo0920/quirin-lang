@@ -278,5 +278,37 @@ Migrates `QCore.ValueConnectives.mergeVectors` (`proof/QCore/ValueConnectives.le
 | 4 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_release_code(p); q_free(p); }` | `false` | `Unsafe` (`safe() == false`) | `lean_merge_vector_4` / `Unsafe` | `DoubleRelease { acquisition_line: 14 }` | 0 |
 | 5 | `void subject(int x) { void *p = q_alloc(); int r = x ?: r_borrow_code(p); q_free(p); }` | `true` | `Safe` (`safe() == true`) | `lean_merge_vector_5` / `Safe` | *(none)* | 0 |
 
+## Part E: TA-SEAV `StatementExpressions.admissionVectors` parity (1 table, 10 rows, 0 diffs)
+
+**Base revision:** `0253d0df8`  
+**Card:** `TA-SEAV` (Hard Invariant 3: parity archived before any deletion)
+
+### Baseline verification commands on `0253d0df8` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test --lib -p qcore-c-gateway -- statement_expression` | 0 | 6 passed, 0 failed (`cg07_admission_table`, `cg07_lean_vectors_match`, `escape_and_value_premises`, `hygiene_premises`, plus 2 `legacy_c` tests) | `private/gate-slot/20261211T143724Z-1595381-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 627 Lean audits passed | `private/gate-slot/20261211T143839Z-1633063-lean.json` |
+| `python3 scripts/gen_decision_vectors.py --check` | 0 | `6 vector file(s), 6 generated Lean module(s)` | stdout |
+| `python3 scripts/gateway_verdicts.py check --base 0253d0df8` | 0 | `OK (6 lock(s), 309 top-level gateway test(s), base=0253d0df8)` | stdout |
+
+### Side-by-side `admissionVectors` inventory (10 rows, 0 diffs)
+
+Migrates `QCore.StatementExpressions.admissionVectors` (`proof/QCore/StatementExpressions.lean`) and `ADMISSION_VECTORS` (`crates/qcore-c-gateway/src/statement_expression.rs`) to `crates/qcore-c-gateway/tests/vectors/statement_expressions.vectors.json` (`call_style: "args"`, `lean_fn: "admit"`) and generated `proof/QCore/Vectors/StatementExpressionsVectors.lean`.
+
+| Row | Vector ID | Inputs (`position_ok, hygienic, automatic, uses_value, address_taken, last_is_value`) | Expected | Lean row (`admissionVectors`) | Rust row (`ADMISSION_VECTORS`) | Rust `admit(...)` | Diffs |
+|---:|---|---|---:|---|---|---:|---:|
+| 1 | `discarded_clean` | `(true, true, true, false, false, false)` | `true` | `(true, true, true, false, false, false, true)` | `(true, true, true, false, false, false, true)` | `true` | 0 |
+| 2 | `discarded_address_taken_admitted` | `(true, true, true, false, true, false)` | `true` | `(true, true, true, false, true, false, true)` | `(true, true, true, false, true, false, true)` | `true` | 0 |
+| 3 | `used_value_clean` | `(true, true, true, true, false, true)` | `true` | `(true, true, true, true, false, true, true)` | `(true, true, true, true, false, true, true)` | `true` | 0 |
+| 4 | `used_value_address_taken_refused` | `(true, true, true, true, true, true)` | `false` | `(true, true, true, true, true, true, false)` | `(true, true, true, true, true, true, false)` | `false` | 0 |
+| 5 | `used_value_no_value_refused` | `(true, true, true, true, false, false)` | `false` | `(true, true, true, true, false, false, false)` | `(true, true, true, true, false, false, false)` | `false` | 0 |
+| 6 | `discarded_bad_position_refused` | `(false, true, true, false, false, true)` | `false` | `(false, true, true, false, false, true, false)` | `(false, true, true, false, false, true, false)` | `false` | 0 |
+| 7 | `discarded_unhygienic_refused` | `(true, false, true, false, false, true)` | `false` | `(true, false, true, false, false, true, false)` | `(true, false, true, false, false, true, false)` | `false` | 0 |
+| 8 | `discarded_non_automatic_refused` | `(true, true, false, false, false, true)` | `false` | `(true, true, false, false, false, true, false)` | `(true, true, false, false, false, true, false)` | `false` | 0 |
+| 9 | `used_value_unhygienic_refused` | `(true, false, true, true, false, true)` | `false` | `(true, false, true, true, false, true, false)` | `(true, false, true, true, false, true, false)` | `false` | 0 |
+| 10 | `used_value_bad_position_refused` | `(false, true, true, true, false, true)` | `false` | `(false, true, true, true, false, true, false)` | `(false, true, true, true, false, true, false)` | `false` | 0 |
+
+
 
 
