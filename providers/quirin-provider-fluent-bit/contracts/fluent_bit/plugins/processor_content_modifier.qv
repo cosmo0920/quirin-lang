@@ -92,3 +92,19 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// - `cm_utils_variant_convert` (`plugins/processor_content_modifier/cm_utils.c:160-447`):
+//   on `FLB_TRUE` (`ne 0`), writes a fresh (nullable) `struct cfl_variant *`
+//   into `*output_value`; on `FLB_FALSE` (`eq 0`), leaves `*output_value`
+//   unwritten. Borrows `input_value` and `output_type`.
+extern fn cm_utils_variant_convert(input_value: ptr<mut, u8>,
+                                   output_value: ptr<mut, ptr<mut, u8>>,
+                                   output_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_value);
+    ensures normal resource_on_return(ne, 0, resource_out(output_value, nullable));
+    ensures normal resource_on_return(eq, 0, resource_borrowed(output_value));
+    ensures normal resource_borrowed(output_type);
+    ensures normal resource_return_none();
+};

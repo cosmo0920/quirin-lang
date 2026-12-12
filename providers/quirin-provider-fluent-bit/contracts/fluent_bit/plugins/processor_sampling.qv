@@ -116,3 +116,70 @@ contract {
     ensures normal resource_borrowed(span);
     ensures normal resource_return_none();
 };
+
+// Pass 2 additions (audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7):
+// - `sampling_span_registry_create` (`sampling_span_registry.c:25-47`): returns
+//   a fresh `struct sampling_span_registry *` (freed on `ht` failure) or `NULL`.
+// - `sampling_span_registry_destroy` (`:62-74`): returns immediately if `!reg`,
+//   otherwise deletes traces/hash table and calls `flb_free(reg)`. Releases
+//   nullable `reg`.
+// - `sampling_span_registry_remove_trace` (`:237-281`),
+//   `sampling_span_registry_add_trace` (`:283-304`),
+//   `sampling_span_registry_print` (`:306-341`): borrow all arguments.
+// - `sampling_conditions_destroy` (`sampling_conditions.c:56-95`): returns
+//   immediately if `!sampling_conditions`, otherwise frees every condition and
+//   `sampling_conditions`. Releases nullable `sampling_conditions`.
+
+extern fn sampling_span_registry_create(max_traces: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(max_traces);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn sampling_span_registry_destroy(reg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(reg, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_span_registry_remove_trace(ctx: ptr<mut, u8>,
+                                              reg: ptr<mut, u8>,
+                                              ctr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(reg);
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_span_registry_add_trace(ctx: ptr<mut, u8>,
+                                           reg: ptr<mut, u8>,
+                                           ctr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(reg);
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_span_registry_print(ctx: ptr<mut, u8>,
+                                       reg: ptr<mut, u8>,
+                                       title: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(reg);
+    ensures normal resource_borrowed(title);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_conditions_destroy(sampling_conditions: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sampling_conditions, nullable);
+    ensures normal resource_return_none();
+};

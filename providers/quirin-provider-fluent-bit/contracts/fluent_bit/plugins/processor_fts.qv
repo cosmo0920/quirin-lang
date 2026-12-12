@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `processor_fts` plugin external-linkage helpers
+// (`plugins/processor_fts/{fts_proto.c,fts_runtime.c,fts_values.c}`) —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `fts_copy_value` (`plugins/processor_fts/fts_values.c:288-291`): delegates
+//   to `fts_copy_value_in(value, depth, NULL)`; borrows `value` and returns a
+//   fresh `struct cfl_variant *` or `NULL`.
+// - `fts_value_cost` (`:294-338`): read-only recursive size calculation;
+//   borrows `v` and `depth`.
+// - `fts_charge_value` (`:340-366`): updates memory budget accounting on
+//   `owner->ctx` (or raises a Lua error); borrows all arguments.
+// - `fts_find_pair` (`:406-423`): read-only kvlist lookup returning a borrowed
+//   `struct cfl_kvpair *` inside `v` or `NULL`.
+// - `fts_resolve_value` (`:427-480`): resolves a Lua userdata view to a
+//   borrowed `struct cfl_variant *`; borrows all arguments.
+// - `fts_push_owned` (`:514-517`): wraps `v` in a Lua userdata whose `__gc`
+//   finalizer (`value_gc`) destroys `v`; consumes nullable `v`, borrows `l`
+//   and `readonly`, returns Lua-GC-owned userdata pointer.
+// - `fts_load_helpers` (`plugins/processor_fts/fts_runtime.c:223-246`): loads
+//   and executes helper Lua chunk in `l`; borrows all arguments.
+// - `fts_proto_build` (`plugins/processor_fts/fts_proto.c:501-622`): builds a
+//   fresh `ProtobufCMessage *` (freed via `protobuf_c_message_free_unpacked`)
+//   or returns `NULL`; borrows all arguments.
+
+extern fn fts_copy_value(value: ptr<mut, u8>,
+                         depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fts_value_cost(v: ptr<mut, u8>,
+                         depth: i32) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_charge_value(l: ptr<mut, u8>,
+                           owner: ptr<mut, u8>,
+                           bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_find_pair(v: ptr<mut, u8>,
+                        key: ptr<const, u8>,
+                        length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_resolve_value(l: ptr<mut, u8>,
+                            index: i32,
+                            depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_push_owned(l: ptr<mut, u8>,
+                         v: ptr<mut, u8>,
+                         readonly: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_consumed(v, nullable);
+    ensures normal resource_borrowed(readonly);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_load_helpers(l: ptr<mut, u8>,
+                           code: ptr<const, u8>,
+                           size: usize,
+                           name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(code);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_proto_build(descriptor: ptr<const, u8>,
+                          value: ptr<mut, u8>,
+                          budget: ptr<mut, u8>,
+                          depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(descriptor);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Pass 2 additions (audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7):
+// - `fts_window_count` (`fts_window_runtime.c:11-25`),
+//   `fts_state_finish` (`fts_state.c:107-135`),
+//   `fts_state_metrics_update` (`fts_state.c:466-492`),
+//   `fts_report_policy_error` (`fts_runtime.c:519-566`),
+//   `fts_recipe_report_error` (`fts_recipe.c:478-494`),
+//   `fts_getfield` / `fts_setfield` (`fts_values.c:88-107`),
+//   `fts_push_borrowed` (`fts_values.c:380-389`, borrowed Lua userdata with
+//   finalizer-free metatable), `fts_undo_commit` (`fts_values.c:872-889`),
+//   `fts_window_finish` (`fts_window.c:380-445`),
+//   `fts_window_classify_work` (`fts_window.c:262-289`),
+//   `fts_snapshot_window_item` (`fts_snapshot_window.c:361-391`),
+//   `fts_snapshot_window_finish` (`fts_snapshot_window.c:393-429`): borrow all
+//   arguments and return no owned handle.
+// - `fts_proto_read` (`fts_proto.c:209-310`): borrows all arguments and
+//   returns a fresh `struct cfl_variant *` or `NULL`.
+
+extern fn fts_window_count(ctx: ptr<mut, u8>,
+                           outcome: ptr<const, u8>,
+                           count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(outcome);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_finish(state: ptr<mut, u8>,
+                           commit: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_metrics_update(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_report_policy_error(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_recipe_report_error(ins: ptr<mut, u8>,
+                                  ctx: ptr<mut, u8>,
+                                  error_class: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(error_class);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_proto_read(message: ptr<const, u8>,
+                         budget: ptr<mut, u8>,
+                         depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(message);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fts_getfield(l: ptr<mut, u8>,
+                       index: i32,
+                       key: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_setfield(l: ptr<mut, u8>,
+                       index: i32,
+                       key: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_push_borrowed(l: ptr<mut, u8>,
+                            source: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_undo_commit(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_finish(window: ptr<mut, u8>,
+                            commit: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_classify_work(window: ptr<mut, u8>,
+                                   key: ptr<const, u8>,
+                                   length: usize,
+                                   work: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(work);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_snapshot_window_item(window: ptr<mut, u8>,
+                                   accept: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(accept);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_snapshot_window_finish(window: ptr<mut, u8>,
+                                     commit: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};

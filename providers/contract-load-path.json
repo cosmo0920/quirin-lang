@@ -429,6 +429,7 @@
         "fluent_bit/plugins/out_opentelemetry.qv",
         "fluent_bit/plugins/out_s3.qv",
         "fluent_bit/plugins/processor_content_modifier.qv",
+        "fluent_bit/plugins/processor_fts.qv",
         "fluent_bit/plugins/processor_sampling.qv",
         "fluent_bit/plugins/processor_sql.qv",
         "fluent_bit/plugins/storage_backlog.qv",
@@ -451,6 +452,7 @@
         "fluent_bit/teardown_oauth_pipe_net.qv",
         "fluent_bit/time.qv",
         "fluent_bit/tls/sched_proxy_hs.qv",
+        "fluent_bit/unicode/unicode_conv.qv",
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
         "fluent_bit/unicode_file_fstore_ha.qv",
         "fluent_bit/wasm.qv"
@@ -879,6 +881,7 @@
         "fluent_bit/plugins/out_opentelemetry.qv",
         "fluent_bit/plugins/out_s3.qv",
         "fluent_bit/plugins/processor_content_modifier.qv",
+        "fluent_bit/plugins/processor_fts.qv",
         "fluent_bit/plugins/processor_sampling.qv",
         "fluent_bit/plugins/processor_sql.qv",
         "fluent_bit/plugins/storage_backlog.qv",
@@ -900,6 +903,7 @@
         "fluent_bit/teardown_oauth_pipe_net.qv",
         "fluent_bit/time.qv",
         "fluent_bit/tls/sched_proxy_hs.qv",
+        "fluent_bit/unicode/unicode_conv.qv",
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
         "fluent_bit/unicode_file_fstore_ha.qv",
         "fluent_bit/wasm.qv"

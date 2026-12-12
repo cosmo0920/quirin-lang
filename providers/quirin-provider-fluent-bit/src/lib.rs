@@ -392,6 +392,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/processor_content_modifier.qv"),
     ),
     (
+        "fluent_bit/plugins/processor_fts.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts.qv"),
+    ),
+    (
         "fluent_bit/plugins/processor_sampling.qv",
         include_str!("../contracts/fluent_bit/plugins/processor_sampling.qv"),
     ),
@@ -478,6 +482,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/tls/sched_proxy_hs.qv",
         include_str!("../contracts/fluent_bit/tls/sched_proxy_hs.qv"),
+    ),
+    (
+        "fluent_bit/unicode/unicode_conv.qv",
+        include_str!("../contracts/fluent_bit/unicode/unicode_conv.qv"),
     ),
     (
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",

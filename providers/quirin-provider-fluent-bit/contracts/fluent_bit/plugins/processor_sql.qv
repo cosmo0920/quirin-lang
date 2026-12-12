@@ -51,3 +51,25 @@ contract {
     ensures normal resource_return_none();
     quant live #ctx: sql_ctx.query |-> #released;
 };
+
+// Pass 2 additions (audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7):
+// - `sql_parser_query_create` (`plugins/processor_sql/parser/sql_parser.c:109-138`):
+//   borrows `query_str`, frees `query` on parse failure, and returns a fresh
+//   `struct sql_query *` or `NULL`.
+// - `sql_expression_val_free` (`plugins/processor_sql/sql.c:60-71`): returns
+//   immediately if `!v`, otherwise destroys string payload and calls
+//   `flb_free(v)`. Releases nullable `v`.
+
+extern fn sql_parser_query_create(query_str: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query_str);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn sql_expression_val_free(v: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(v, nullable);
+    ensures normal resource_return_none();
+};

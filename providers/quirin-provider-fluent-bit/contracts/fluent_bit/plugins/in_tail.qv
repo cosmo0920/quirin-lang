@@ -109,3 +109,90 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// - `flb_tail_db_file_delete` (`plugins/in_tail/tail_db.c:612-640`): deletes
+//   the SQLite row for `file->db_id` under `tail_db_lock(ctx)`; borrows both.
+// - `flb_tail_file_update_offset_marker` (`plugins/in_tail/tail_file.c:178-197`),
+//   `flb_tail_file_offset_marker_matches` (`:199-226`),
+//   `flb_tail_file_read_offset_is_valid` (`:228-251`),
+//   `flb_tail_file_reset_on_truncate` (`:265-289`): update or validate
+//   in-place offset marker/truncate state on `file`; borrow all arguments.
+
+extern fn flb_tail_db_file_delete(file: ptr<mut, u8>,
+                                  ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_update_offset_marker(file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_offset_marker_matches(file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_read_offset_is_valid(file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_reset_on_truncate(file: ptr<mut, u8>,
+                                          size_delta: i64,
+                                          caller: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(size_delta);
+    ensures normal resource_borrowed(caller);
+    ensures normal resource_return_none();
+};
+
+// - `flb_tail_file_name` (`plugins/in_tail/tail_file.c:2338-2451`): borrows
+//   `file`, frees `buf` on error paths, and returns a fresh `char *` or `NULL`.
+// - `flb_tail_file_name_dup` (`:2453-2475`), `flb_tail_file_rotated`
+//   (`:2478-2530`), `flb_tail_dmode_flush` (`tail_dockermode.c:333-400`):
+//   borrow all arguments.
+
+extern fn flb_tail_file_name(file: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_tail_file_name_dup(path: ptr<mut, u8>,
+                                 file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_rotated(file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_dmode_flush(file: ptr<mut, u8>,
+                               ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
