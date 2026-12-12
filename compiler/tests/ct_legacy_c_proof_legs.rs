@@ -12,18 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! CTP-5 — Legacy-C gateway proof legs (`CT40`, `CT43`, `CT45`).
+//! CTP-5 + PR-BOUNDARY — Legacy-C gateway proof legs (`CT40`, `CT43`, `CT45`).
 //!
-//! Route (b) binding: binds each legacy-C twin's published gateway verdict and
-//! ordered diagnostic inventory from `analyze_unrestricted_c11` to the Lean
-//! theorems in `proof/QCore/CtLegacyCProofLegs.lean` (audited by
-//! `proof/AuditCtLegacyCProofLegs.lean`) about the **gateway refusal rule**
-//! that withdraws certification for the case's construct.
+//! Route (b) binding: binds each legacy-C twin's published gateway verdict,
+//! complete per-function status map (joined under §L21.2's four-value lattice
+//! `Safe < Pending < Unknown < Unsafe`), and ordered diagnostic inventory from
+//! `analyze_unrestricted_c11` to `proof/QCore/CtLegacyCProofLegs.lean`
+//! (`proof/AuditCtLegacyCProofLegs.lean`) and
+//! `proof/QCore/CtLegacyCRefusalCompleteness.lean`
+//! (`proof/AuditCtLegacyCRefusalCompleteness.lean`).
 //!
-//! **Scope boundary (constraint 28):** these proof legs are about the gateway
-//! refusal rules in `QCore.PublicationCustody` and `QCore.LegacyCAnalyzer`,
-//! bound to each case's own verdict and diagnostic inventory. They are
-//! **never** a whole-program proof of the C translation unit.
+//! **Trust boundary (constraint 28):** faithful C token/type extraction,
+//! Lean-model-to-Rust correspondence, and the fact that a supplied access
+//! contract (`destructor_contract.qv`) is a declared premise remain standing
+//! review premises. No whole-program C proof is claimed or required by these
+//! cases' expected outcomes.
 
 use std::collections::BTreeMap;
 
@@ -37,15 +40,18 @@ use qcore_compiler::{
 const CT40_SOURCE: &str = include_str!("fixtures/ct/CT40/case.c");
 const CT40_CONTRACTS: &str = include_str!("fixtures/ct/CT40/contracts.qv");
 const CT40_NO_PUBLICATION: &str = include_str!("fixtures/ct/CT40/no_publication.c");
+const CT40_PLAIN_POINTER: &str = include_str!("fixtures/ct/CT40/plain_pointer.c");
 const CT40_NO_RELEASE: &str = include_str!("fixtures/ct/CT40/no_release.c");
 
 const CT43_SOURCE: &str = include_str!("fixtures/ct/CT43/case.c");
 const CT43_CONTRACTS: &str = include_str!("fixtures/ct/CT43/contracts.qv");
 const CT43_DIRECT_CALL: &str = include_str!("fixtures/ct/CT43/direct_call.c");
+const CT43_OWNED_LOCAL: &str = include_str!("fixtures/ct/CT43/owned_local.c");
 
 const CT45_SOURCE: &str = include_str!("fixtures/ct/CT45/case.c");
 const CT45_CONTRACTS: &str = include_str!("fixtures/ct/CT45/contracts.qv");
 const CT45_DESTRUCTOR_CONTRACT: &str = include_str!("fixtures/ct/CT45/destructor_contract.qv");
+const CT45_KNOWN_DESTRUCTOR: &str = include_str!("fixtures/ct/CT45/known_destructor.c");
 
 /// `QCore.CtLegacyCProofLegs.ct40_verdict_digest`.
 const CT40_LEAN_VERDICT_DIGEST: u64 = 17638150617029616420;
@@ -83,6 +89,58 @@ fn load_contracts(entries: &[(&str, &str)]) -> ResourceContracts {
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
         .collect();
     load_resource_contract_sources(&sources).expect("fixture contracts load")
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum UnitVerdict {
+    Safe,
+    Pending,
+    Unknown,
+    Unsafe,
+}
+
+fn status_to_unit_verdict(status: &AnalysisStatus) -> UnitVerdict {
+    match status {
+        AnalysisStatus::Safe => UnitVerdict::Safe,
+        AnalysisStatus::Pending => UnitVerdict::Pending,
+        AnalysisStatus::Unknown => UnitVerdict::Unknown,
+        AnalysisStatus::Unsafe => UnitVerdict::Unsafe,
+    }
+}
+
+fn result_to_unit_verdict(result: &UnrestrictedLegacyResult) -> UnitVerdict {
+    match result {
+        UnrestrictedLegacyResult::Safe(_) => UnitVerdict::Safe,
+        UnrestrictedLegacyResult::Unknown { .. } => UnitVerdict::Unknown,
+        UnrestrictedLegacyResult::Unsafe(_) => UnitVerdict::Unsafe,
+    }
+}
+
+/// Clause-for-clause transcription of `QCore.CtLegacyCRefusalCompleteness.joinAll`
+/// over the §L21.2 lattice `Safe < Pending < Unknown < Unsafe`.
+fn join_all(statuses: impl IntoIterator<Item = UnitVerdict>) -> UnitVerdict {
+    statuses.into_iter().fold(UnitVerdict::Safe, std::cmp::max)
+}
+
+fn assert_unit_join_matches(result: &UnrestrictedLegacyResult, expected: UnitVerdict) {
+    let summary = match result {
+        UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
+        UnrestrictedLegacyResult::Unsafe(summary) => summary,
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            partial.as_ref().expect("partial summary published")
+        }
+    };
+    let joined = join_all(
+        summary
+            .functions
+            .values()
+            .map(|f| status_to_unit_verdict(&f.status)),
+    );
+    assert_eq!(result_to_unit_verdict(result), expected);
+    assert_eq!(
+        joined, expected,
+        "unit verdict must equal the §L21.2 join over all per-function statuses"
+    );
 }
 
 fn verdict_code(result: &UnrestrictedLegacyResult) -> u64 {
@@ -187,6 +245,8 @@ fn ct40_artifact_is_the_lean_proved_publication_gateway_refusal() {
         CT40_LEAN_VERDICT_DIGEST,
         "CT40 gateway verdict and diagnostic inventory must match the Lean-proved digest"
     );
+    assert_eq!(summary.functions.len(), 1);
+    assert_unit_join_matches(&result, UnitVerdict::Unknown);
 
     // Control 1 (no_publication.c): removing the publication checks Safe.
     let no_pub = analyze_unrestricted_c11(
@@ -198,9 +258,27 @@ fn ct40_artifact_is_the_lean_proved_publication_gateway_refusal() {
         &contracts,
     )
     .expect("CT40::no_publication completes");
-    assert!(matches!(no_pub, UnrestrictedLegacyResult::Safe(_)));
+    assert_unit_join_matches(&no_pub, UnitVerdict::Safe);
 
-    // Control 2 (no_release.c): publishing without releasing is still Unknown (never Safe or Unsafe).
+    // Control 2 (plain_pointer.c): removing `_Atomic` changes nothing — binds
+    // `QCore.CtLegacyCRefusalCompleteness.ct40_qualifier_invariance`.
+    let plain_ptr = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: CT40_PLAIN_POINTER,
+            ..Default::default()
+        },
+        "subject",
+        &contracts,
+    )
+    .expect("CT40::plain_pointer completes");
+    assert_unit_join_matches(&plain_ptr, UnitVerdict::Unknown);
+    assert_eq!(
+        count_diagnostic_classes(&plain_ptr),
+        (unsupported, unknown_alias, safety_violations),
+        "CT40::plain_pointer must have identical diagnostic classes to case.c"
+    );
+
+    // Control 3 (no_release.c): publishing without releasing is still Unknown (never Safe or Unsafe).
     let no_rel = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: CT40_NO_RELEASE,
@@ -210,7 +288,7 @@ fn ct40_artifact_is_the_lean_proved_publication_gateway_refusal() {
         &contracts,
     )
     .expect("CT40::no_release completes");
-    assert!(matches!(no_rel, UnrestrictedLegacyResult::Unknown { .. }));
+    assert_unit_join_matches(&no_rel, UnitVerdict::Unknown);
 }
 
 /// CT43 proof leg (gateway refusal rule, never a whole-program proof): binds
@@ -267,8 +345,21 @@ fn ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal() {
         CT43_LEAN_VERDICT_DIGEST,
         "CT43 gateway verdict and diagnostic inventory must match the Lean-proved digest"
     );
+    // Binds `QCore.CtLegacyCRefusalCompleteness.ct43_unit_joins_to_unknown` and
+    // `ct43_safe_sibling_never_rescues_unit`: `on_complete` is Safe, `subject`
+    // is Unknown, and the §L21.2 unit join is Unknown.
+    assert_eq!(summary.functions.len(), 2);
+    assert_eq!(
+        status_to_unit_verdict(&on_complete.status),
+        UnitVerdict::Safe
+    );
+    assert_eq!(
+        status_to_unit_verdict(&subject.status),
+        UnitVerdict::Unknown
+    );
+    assert_unit_join_matches(&result, UnitVerdict::Unknown);
 
-    // Control (direct_call.c): direct call instead of registration checks Safe.
+    // Control 1 (direct_call.c): direct call instead of registration checks Safe.
     let direct = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: CT43_DIRECT_CALL,
@@ -278,7 +369,20 @@ fn ct43_artifact_is_the_lean_proved_uncontracted_callback_gateway_refusal() {
         &contracts,
     )
     .expect("CT43::direct_call completes");
-    assert!(matches!(direct, UnrestrictedLegacyResult::Safe(_)));
+    assert_unit_join_matches(&direct, UnitVerdict::Safe);
+
+    // Control 2 (owned_local.c): registering an owned local still joins to Unknown
+    // (`ct43_owned_local_control_never_certifies`).
+    let owned_local = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: CT43_OWNED_LOCAL,
+            ..Default::default()
+        },
+        "subject",
+        &contracts,
+    )
+    .expect("CT43::owned_local completes");
+    assert_unit_join_matches(&owned_local, UnitVerdict::Unknown);
 }
 
 /// CT45 proof leg (gateway refusal rule, never a whole-program proof): binds
@@ -353,4 +457,23 @@ fn ct45_artifact_is_the_lean_proved_uncontracted_destructor_gateway_refusal() {
         CT45_LEAN_VERDICT_DIGEST,
         "CT45 gateway verdict and diagnostic inventory must match the Lean-proved digest"
     );
+    // Binds `QCore.CtLegacyCRefusalCompleteness.ct45_contract_required_or_unknown`:
+    // without `destructor_contract.qv` the unit joins to Unknown; with it over
+    // the exact same `case.c` bytes the unit joins to Safe.
+    assert_eq!(summary.functions.len(), 1);
+    assert_unit_join_matches(&result, UnitVerdict::Unknown);
+    assert_unit_join_matches(&contracted, UnitVerdict::Safe);
+
+    // Control 2 (known_destructor.c): calling a contracted destructor with the
+    // same file-scope registry and parameter checks Safe.
+    let known = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: CT45_KNOWN_DESTRUCTOR,
+            ..Default::default()
+        },
+        "subject",
+        &contracts,
+    )
+    .expect("CT45::known_destructor completes");
+    assert_unit_join_matches(&known, UnitVerdict::Safe);
 }

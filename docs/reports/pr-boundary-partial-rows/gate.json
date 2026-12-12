@@ -1,0 +1,616 @@
+{
+ "schema": "quirin-gate-scope/1",
+ "source": "git diff",
+ "base": "6eb6191b39e512234c087c4de1974e60036f5a6e",
+ "head": "dae294d182d0de91c86ebe66fc11b02fccada35c",
+ "committed": [
+  "compiler/tests/ct24_proof_leg.rs",
+  "compiler/tests/ct_legacy_c_proof_legs.rs",
+  "docs/reevaluation/ct_manifest.json",
+  "docs/reports/INDEX.md",
+  "docs/reports/README.md",
+  "docs/reports/pr-boundary-partial-rows/README.md",
+  "proof/AuditCt24RefusalCompleteness.lean",
+  "proof/AuditCtLegacyCRefusalCompleteness.lean",
+  "proof/QCore.lean",
+  "proof/QCore/Ct24RefusalCompleteness.lean",
+  "proof/QCore/CtLegacyCRefusalCompleteness.lean"
+ ],
+ "uncommitted": [
+  "docs/reports/pr-boundary-partial-rows/integration-amendments.json"
+ ],
+ "scope": {
+  "paths": [
+   "compiler/tests/ct24_proof_leg.rs",
+   "compiler/tests/ct_legacy_c_proof_legs.rs",
+   "docs/reevaluation/ct_manifest.json",
+   "docs/reports/INDEX.md",
+   "docs/reports/README.md",
+   "docs/reports/pr-boundary-partial-rows/README.md",
+   "docs/reports/pr-boundary-partial-rows/integration-amendments.json",
+   "proof/AuditCt24RefusalCompleteness.lean",
+   "proof/AuditCtLegacyCRefusalCompleteness.lean",
+   "proof/QCore.lean",
+   "proof/QCore/Ct24RefusalCompleteness.lean",
+   "proof/QCore/CtLegacyCRefusalCompleteness.lean"
+  ],
+  "attribution": {
+   "compiler/tests/ct24_proof_leg.rs": [
+    "owned by qcore-compiler (test targets qcore-compiler::test::ct24_proof_leg, qcore-compiler::test::ct_corpus, qcore-compiler::test::proof_leg_digests)",
+    "read by qcore-audit (walker, crates/qcore-audit/tests/rule_switch_entry_points.rs:0) in qcore-audit::test::rule_switch_entry_points"
+   ],
+   "compiler/tests/ct_legacy_c_proof_legs.rs": [
+    "owned by qcore-compiler (test targets qcore-compiler::test::ct_corpus, qcore-compiler::test::ct_legacy_c_proof_legs, qcore-compiler::test::proof_leg_digests)",
+    "read by qcore-audit (walker, crates/qcore-audit/tests/rule_switch_entry_points.rs:0) in qcore-audit::test::rule_switch_entry_points"
+   ],
+   "docs/reevaluation/ct_manifest.json": [
+    "read by qcore-compiler (runtime, compiler/tests/ct_corpus.rs:1722) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4639) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4252) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4266) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4303) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4265) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4325) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4313) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4332) in qcore-compiler::test::ct_corpus",
+    "class prose"
+   ],
+   "docs/reports/INDEX.md": [
+    "class prose"
+   ],
+   "docs/reports/README.md": [
+    "class prose"
+   ],
+   "docs/reports/pr-boundary-partial-rows/README.md": [
+    "class prose"
+   ],
+   "docs/reports/pr-boundary-partial-rows/integration-amendments.json": [
+    "class prose"
+   ],
+   "proof/AuditCt24RefusalCompleteness.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "proof/AuditCtLegacyCRefusalCompleteness.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "proof/QCore.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "proof/QCore/Ct24RefusalCompleteness.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "proof/QCore/CtLegacyCRefusalCompleteness.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ]
+  },
+  "affected": {},
+  "targets": {
+   "qcore-audit": {
+    "qcore-audit::test::rule_switch_entry_points": [
+     "walks **/tests/**/*.rs (declared reads of crates/qcore-audit/tests/rule_switch_entry_points.rs): compiler/tests/ct24_proof_leg.rs (crates/qcore-audit/tests/rule_switch_entry_points.rs:0)",
+     "walks **/tests/**/*.rs (declared reads of crates/qcore-audit/tests/rule_switch_entry_points.rs): compiler/tests/ct_legacy_c_proof_legs.rs (crates/qcore-audit/tests/rule_switch_entry_points.rs:0)"
+    ]
+   },
+   "qcore-compiler": {
+    "qcore-compiler::test::ct24_proof_leg": [
+     "owns compiler/tests/ct24_proof_leg.rs"
+    ],
+    "qcore-compiler::test::ct_corpus": [
+     "owns compiler/tests/ct24_proof_leg.rs",
+     "owns compiler/tests/ct_legacy_c_proof_legs.rs",
+     "names docs/reevaluation/ct_manifest.json in a string literal: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:1722)",
+     "reads docs/reviews/r0_3/acceptance.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4639)",
+     "reads docs/reports/remaining-t00/coverage.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4252)",
+     "reads docs/reports/ct-proof-leg-2/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4266)",
+     "reads docs/reports/ct-proof-leg-3/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4303)",
+     "reads docs/reports/ct01-proof-leg/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4265)",
+     "reads docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4325)",
+     "reads docs/reports/ctp-2-task-refusals/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4313)",
+     "reads docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4332)"
+    ],
+    "qcore-compiler::test::ct_legacy_c_proof_legs": [
+     "owns compiler/tests/ct_legacy_c_proof_legs.rs"
+    ],
+    "qcore-compiler::test::float_ieee_vectors": [
+     "walks proof/** (walker of proof): proof/AuditCt24RefusalCompleteness.lean (compiler/tests/float_ieee_vectors.rs:541)",
+     "walks proof/** (walker of proof): proof/AuditCtLegacyCRefusalCompleteness.lean (compiler/tests/float_ieee_vectors.rs:541)",
+     "walks proof/** (walker of proof): proof/QCore.lean (compiler/tests/float_ieee_vectors.rs:541)",
+     "walks proof/** (walker of proof): proof/QCore/Ct24RefusalCompleteness.lean (compiler/tests/float_ieee_vectors.rs:541)",
+     "walks proof/** (walker of proof): proof/QCore/CtLegacyCRefusalCompleteness.lean (compiler/tests/float_ieee_vectors.rs:541)"
+    ],
+    "qcore-compiler::test::proof_leg_digests": [
+     "owns compiler/tests/ct24_proof_leg.rs",
+     "owns compiler/tests/ct_legacy_c_proof_legs.rs",
+     "walks proof/** (walker of proof): proof/AuditCt24RefusalCompleteness.lean (compiler/tests/proof_leg_digests.rs:126)",
+     "walks proof/** (walker of proof): proof/AuditCtLegacyCRefusalCompleteness.lean (compiler/tests/proof_leg_digests.rs:126)",
+     "walks proof/** (walker of proof): proof/QCore.lean (compiler/tests/proof_leg_digests.rs:126)",
+     "walks proof/** (walker of proof): proof/QCore/Ct24RefusalCompleteness.lean (compiler/tests/proof_leg_digests.rs:126)",
+     "walks proof/** (walker of proof): proof/QCore/CtLegacyCRefusalCompleteness.lean (compiler/tests/proof_leg_digests.rs:126)"
+    ]
+   }
+  },
+  "mode": "scoped",
+  "full_reasons": [],
+  "rust_packages": [],
+  "rust_targets": [
+   "qcore-audit::test::rule_switch_entry_points",
+   "qcore-compiler::test::ct24_proof_leg",
+   "qcore-compiler::test::ct_corpus",
+   "qcore-compiler::test::ct_legacy_c_proof_legs",
+   "qcore-compiler::test::float_ieee_vectors",
+   "qcore-compiler::test::proof_leg_digests"
+  ],
+  "probes": false,
+  "lean": {
+   "mode": "all",
+   "reasons": [
+    "proof/QCore.lean: a proof root changed"
+   ],
+   "modules": [],
+   "audits": []
+  },
+  "python_reasons": [],
+  "provider_gate": false,
+  "provider_reasons": [],
+  "provider_lock_check": false,
+  "provider_lock_reasons": [],
+  "provider_members_reached_without_providers_change": [],
+  "unresolved_includes": [
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:629",
+    "literal": "include_str!(PATH)\").is_err());",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:634",
+    "literal": "include_str!(concat!(\"a\", \"b\"))\"#",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:651",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:652",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */ still include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH) \\\\\\\" include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH) \\\" include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:656",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH) \\\"# include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:677",
+    "literal": "include_str!(PATH);\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:682",
+    "literal": "include_str!(\\\"../data/x.qv\\\");\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:753",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/embedded.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:757",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/a.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:835",
+    "literal": "include_str!(PATH);\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8382",
+    "literal": "include_str!(\\\"fixtures/ct/{id}/{fixture_name}\\\")\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   }
+  ],
+  "undeclared_directory_literals": [],
+  "stale_walkers": []
+ },
+ "planned_steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "slot": null,
+   "slot_args": []
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "clippy-qcore-audit",
+   "argv": [
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-audit",
+    "--test",
+    "rule_switch_entry_points",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "clippy-qcore-compiler",
+   "argv": [
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-compiler",
+    "--test",
+    "ct24_proof_leg",
+    "--test",
+    "ct_corpus",
+    "--test",
+    "ct_legacy_c_proof_legs",
+    "--test",
+    "float_ieee_vectors",
+    "--test",
+    "proof_leg_digests",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "rust-suite",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/run_test_binaries.py",
+    "--targets",
+    "qcore-audit::test::rule_switch_entry_points,qcore-compiler::test::ct24_proof_leg,qcore-compiler::test::ct_corpus,qcore-compiler::test::ct_legacy_c_proof_legs,qcore-compiler::test::float_ieee_vectors,qcore-compiler::test::proof_leg_digests",
+    "--log-dir",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/rust-suite"
+   ],
+   "slot": "rust-suite",
+   "slot_args": []
+  },
+  {
+   "name": "lean",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/check_lean_audits.py"
+   ],
+   "slot": "lean",
+   "slot_args": []
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "slot": null,
+   "slot_args": []
+  }
+ ],
+ "execution": "lanes",
+ "planned_lanes": [
+  {
+   "phase": "preflight",
+   "concurrent": false,
+   "lanes": {
+    "preflight": [
+     "submodules"
+    ]
+   }
+  },
+  {
+   "phase": "build-and-checks",
+   "concurrent": true,
+   "lanes": {
+    "root-lint": [
+     "fmt",
+     "clippy-qcore-audit",
+     "clippy-qcore-compiler"
+    ],
+    "lean": [
+     "lean"
+    ],
+    "python": [
+     "python"
+    ]
+   }
+  },
+  {
+   "phase": "rust-suite",
+   "concurrent": false,
+   "lanes": {
+    "rust-suite": [
+     "rust-suite"
+    ]
+   }
+  }
+ ],
+ "slots": true,
+ "landing": false,
+ "card_base": "6eb6191b39e512234c087c4de1974e60036f5a6e",
+ "started": "20261212T071953Z",
+ "ran": true,
+ "steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/submodules.log",
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/fmt.json",
+    "--",
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "exit": 0,
+   "seconds": 9.3,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/fmt.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/fmt.json"
+  },
+  {
+   "name": "clippy-qcore-audit",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/clippy-qcore-audit.json",
+    "--",
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-audit",
+    "--test",
+    "rule_switch_entry_points",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "exit": 0,
+   "seconds": 62.0,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/clippy-qcore-audit.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/clippy-qcore-audit.json"
+  },
+  {
+   "name": "clippy-qcore-compiler",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/clippy-qcore-compiler.json",
+    "--",
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-compiler",
+    "--test",
+    "ct24_proof_leg",
+    "--test",
+    "ct_corpus",
+    "--test",
+    "ct_legacy_c_proof_legs",
+    "--test",
+    "float_ieee_vectors",
+    "--test",
+    "proof_leg_digests",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "exit": 0,
+   "seconds": 1.3,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/clippy-qcore-compiler.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/clippy-qcore-compiler.json"
+  },
+  {
+   "name": "rust-suite",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/gate_slot.py",
+    "rust-suite",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/rust-suite.json",
+    "--",
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/run_test_binaries.py",
+    "--targets",
+    "qcore-audit::test::rule_switch_entry_points,qcore-compiler::test::ct24_proof_leg,qcore-compiler::test::ct_corpus,qcore-compiler::test::ct_legacy_c_proof_legs,qcore-compiler::test::float_ieee_vectors,qcore-compiler::test::proof_leg_digests",
+    "--log-dir",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/rust-suite"
+   ],
+   "exit": 0,
+   "seconds": 148.7,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/rust-suite.log",
+   "counts": {
+    "units": 6,
+    "passed": 23,
+    "failed": 0,
+    "ignored": 0,
+    "measured": 0,
+    "filtered": 0,
+    "summaries": 6,
+    "packages": [],
+    "targets": [
+     "qcore-audit::test::rule_switch_entry_points",
+     "qcore-compiler::test::ct24_proof_leg",
+     "qcore-compiler::test::ct_corpus",
+     "qcore-compiler::test::ct_legacy_c_proof_legs",
+     "qcore-compiler::test::float_ieee_vectors",
+     "qcore-compiler::test::proof_leg_digests"
+    ],
+    "summary": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/rust-suite/summary.json",
+    "ok": true
+   },
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/rust-suite.json"
+  },
+  {
+   "name": "lean",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/gate_slot.py",
+    "lean",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/lean.json",
+    "--",
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/scripts/check_lean_audits.py"
+   ],
+   "exit": 0,
+   "seconds": 107.0,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/lean.log",
+   "counts": {
+    "audits": 634
+   },
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/slots/lean.json"
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "exit": 0,
+   "seconds": 156.2,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/pr-boundary/private/gate/python.log",
+   "counts": {
+    "tests": 918,
+    "skipped": 0,
+    "ok": true
+   },
+   "env": {
+    "QUIRIN_CARD_GATE_BASE": "6eb6191b39e512234c087c4de1974e60036f5a6e"
+   }
+  }
+ ],
+ "ok": true,
+ "finished": "20261212T072458Z"
+}
