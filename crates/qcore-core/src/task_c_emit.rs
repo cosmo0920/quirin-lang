@@ -553,7 +553,10 @@ pub fn emit_task_c11_with_source_lines(
                         slots.insert(*slot);
                     }
                     InstructionKind::UnwrapInfallible { value_slot, .. }
-                    | InstructionKind::ReadBufferByte { value_slot, .. } => {
+                    | InstructionKind::ReadBufferByte { value_slot, .. }
+                    | InstructionKind::InitStackLocal { value_slot, .. }
+                    | InstructionKind::ReadStackLocal { value_slot, .. }
+                    | InstructionKind::TakeRawPtr { value_slot, .. } => {
                         slots.insert(*value_slot);
                     }
                     InstructionKind::TakeErrorPayload { buffer_slot, .. } => {
@@ -606,8 +609,30 @@ pub fn emit_task_c11_with_source_lines(
             )
             .unwrap();
         }
-        for (index, (slot, _)) in function.parameters.iter().enumerate() {
+        for (index, (slot, kind)) in function.parameters.iter().enumerate() {
             writeln!(source, "    s_{slot}.value = args[{index}];").unwrap();
+            if matches!(kind, ScalarType::StackLocal(_)) {
+                writeln!(
+                    source,
+                    "    s_{slot}.value.buffer = (struct qcore_buffer *)(void *)&s_{slot}.value;"
+                )
+                .unwrap();
+            }
+        }
+        // Card `PR2-LANG`: stack-local slots hold a pointer to their own
+        // `struct qcore_task_value` rather than a heap `struct qcore_buffer`.
+        let mut stack_local_slots: BTreeSet<usize> = function
+            .parameters
+            .iter()
+            .filter(|(_, kind)| matches!(kind, ScalarType::StackLocal(_)))
+            .map(|(slot, _)| *slot)
+            .collect();
+        for block in function.blocks.values() {
+            for instruction in &block.instructions {
+                if let InstructionKind::InitStackLocal { value_slot, .. } = &instruction.kind {
+                    stack_local_slots.insert(*value_slot);
+                }
+            }
         }
         // A byte access counts from its authority's base: a lease's own `low`,
         // which the creator wrote into the task value's scalar field, or 0 for
@@ -821,6 +846,64 @@ pub fn emit_task_c11_with_source_lines(
                     InstructionKind::DropBuffer { buffer } => {
                         writeln!(source, "    qcore_buffer_drop(s_{buffer}.value.buffer, context); s_{buffer}.value.buffer = NULL;").unwrap();
                     }
+                    InstructionKind::InitStackLocal {
+                        value_slot,
+                        payload,
+                        value,
+                    } => {
+                        if *payload == st::ScalarType::I32 {
+                            writeln!(
+                                source,
+                                "    s_{value_slot}.value.scalar = {};",
+                                scalar(value)
+                            )
+                            .unwrap();
+                        } else {
+                            writeln!(
+                                source,
+                                "    s_{value_slot}.value.typed.{} = {};",
+                                member(*payload),
+                                typed_operand(value, &types)
+                            )
+                            .unwrap();
+                        }
+                        writeln!(
+                            source,
+                            "    s_{value_slot}.value.buffer = (struct qcore_buffer *)(void *)&s_{value_slot}.value;"
+                        )
+                        .unwrap();
+                    }
+                    InstructionKind::ReadStackLocal { local, value_slot } => {
+                        if let Some(payload) = typed_payload(*local) {
+                            writeln!(
+                                source,
+                                "    {} = ((const struct qcore_task_value *)(const void *)s_{local}.value.buffer)->typed.{};",
+                                slot_expression(*value_slot, &types),
+                                member(payload)
+                            )
+                            .unwrap();
+                        } else {
+                            writeln!(
+                                source,
+                                "    s_{value_slot}.value.scalar = ((const struct qcore_task_value *)(const void *)s_{local}.value.buffer)->scalar;"
+                            )
+                            .unwrap();
+                        }
+                    }
+                    InstructionKind::DropStackLocal { local } => {
+                        writeln!(source, "    s_{local}.value.buffer = NULL;").unwrap();
+                    }
+                    InstructionKind::TakeRawPtr {
+                        source: src_slot,
+                        value_slot,
+                        ..
+                    } => {
+                        writeln!(
+                            source,
+                            "    s_{value_slot}.value.buffer = (struct qcore_buffer *)(void *)&s_{src_slot}.value;"
+                        )
+                        .unwrap();
+                    }
                     // Card `W48-QR-TASK-RECORD-CAPTURES`: each leaf leaves the
                     // collected Result in the statement it enters its slot, so
                     // no live C state names an owned leaf twice.
@@ -887,6 +970,9 @@ pub fn emit_task_c11_with_source_lines(
                         }
                         writeln!(source, "        s_{handle}.handle = NULL;").unwrap();
                         for lent_slot in lent {
+                            if stack_local_slots.contains(&lent_slot) {
+                                continue;
+                            }
                             let generation = format!("s_{lent_slot}.value.buffer->generation");
                             writeln!(
                                 source,
@@ -953,7 +1039,9 @@ pub fn emit_task_c11_with_source_lines(
                     // A creation that failed jumped away above, so no loan is
                     // ever announced for a child that does not exist.
                     for argument in arguments {
-                        if let ScalarOperand::Loan { slot, .. } = argument {
+                        if let ScalarOperand::Loan { slot, .. } = argument
+                            && !stack_local_slots.contains(slot)
+                        {
                             let borrower = format!("s_{handle_slot}.handle->identity");
                             let generation = format!("s_{slot}.value.buffer->generation");
                             writeln!(
@@ -1084,6 +1172,13 @@ pub fn emit_task_c11_with_source_lines(
                         }
                         ScalarType::Record(_) => {
                             unreachable!("a checked record result returns a whole record")
+                        }
+                        ScalarType::StackLocal(_)
+                        | ScalarType::StackBorrow(_)
+                        | ScalarType::RawPointer { .. } => {
+                            unreachable!(
+                                "a checked result is never a stack local, stack borrow, or raw pointer"
+                            )
                         }
                     };
                     writeln!(

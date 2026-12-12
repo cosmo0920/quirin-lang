@@ -1,0 +1,29 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PR2-LANG",
+  "base": "55ed2ccf3",
+  "measured_tip": "1ad0c2eec",
+  "profiles": [],
+  "increment_paragraph": "**PR2-LANG** (stack-capturable locals for CT44 and raw pointers for CT47; [report](../../reports/pr2-lang-stack-and-raw-pointer/README.md)). Implements both missing language features on the scoped-task route (`source.tasks.copy.v1` / `ScopedOwnedTasksV1` / `ScopedReadLoansV1`), allocates zero new `Q` diagnostic codes (documented condition widenings on `Q020` and `Q600` in §L21), and binds **CT44** and **CT47** directly to them. For **CT44**, adds frame-local stack cells (`stack<T>`, `borrow<stack<T>>`, `qcore_stack_local`, `qcore_stack_read`) classified as `TransferKind::StackLocal` / `StackBorrow` with automatic frame-exit reclamation once all borrows are joined, refusing frame exit (`Q600 ScopeBusy` / `cleanup preempted`), environment move (`Q600 LoanOutstanding`), and explicit drop (`Q600 LoanOutstanding`) before join, proved sound in `QCore.StackCapture` (`AuditStackCapture.lean`, 16 audited theorems) and bound to widened `CT44/case.qr` (re-pinned `CT44_LEAN_REFUSAL_DIGEST = 10223856989970973659`, prior heap-buffer controls preserved). For **CT47**, adds first-class raw pointers (`ptr<const, T>`, `ptr<mut, T>`, `qcore_raw_ptr`) that are locally `Copy` within one thread (`let q = p;`) and classified as `TransferKind::RawPointer` (`Never(NoTransferOrShareContract)`), refusing every cross-thread capture mode at `Q600` (proved in `QCore.Transferability` with conservativity over all prior 17 kinds and 15 tags, and bound to widened `CT47/case.qr`, re-pinned `CT47_LEAN_REFUSAL_DIGEST = 223272952942867573`, prior `own<Buffer>` controls preserved plus `write_capture.qr`). Retires `CTP2-CT44-STACK-CAPTURE-BOUNDARY`, `CTP2-CT47-RAW-POINTER-BOUNDARY`, and `CT47-WRITE-CAPTURE-UNEXERCISED`, and moves CT44 and CT47 from partial to full on the CT case-bound proof row.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CTP2-CT44-STACK-CAPTURE-BOUNDARY",
+      "operation": "retire",
+      "why": "Discharged by card PR2-LANG: implemented frame-local stack-capturable locals (`stack<T>`, `borrow<stack<T>>`, `qcore_stack_local`, `qcore_stack_read`) in `qcore-core`, `qcore-frontend`, `qcore-verification`, and `QCore.StackCapture` (`AuditStackCapture.lean`), and widened `CT44/case.qr` (with stack-capture controls alongside preserved heap-buffer controls) to bind CT44's full scenario.",
+      "source": "docs/reports/pr2-lang-stack-and-raw-pointer/README.md"
+    },
+    {
+      "id": "CTP2-CT47-RAW-POINTER-BOUNDARY",
+      "operation": "retire",
+      "why": "Discharged by card PR2-LANG: implemented first-class raw pointers (`ptr<const, T>`, `ptr<mut, T>`, `qcore_raw_ptr`, locally `Copy`) classified as `TransferKind::RawPointer` (`Never(NoTransferOrShareContract)`) in `qcore-core`, `qcore-frontend`, `QCore.Transferability`, and `QCore.StackCapture`, and widened `CT47/case.qr` (with local-Copy and preserved `own<Buffer>` controls) to bind CT47's full scenario.",
+      "source": "docs/reports/pr2-lang-stack-and-raw-pointer/README.md"
+    },
+    {
+      "id": "CT47-WRITE-CAPTURE-UNEXERCISED",
+      "operation": "retire",
+      "why": "Discharged by card PR2-LANG: added `compiler/tests/fixtures/ct/CT47/write_capture.qr` as a rejecting control in `CT47/expected.json`, driving the `TransferRefusal::WriteCaptureUnimplemented` (`Q600`) arm through `compiler/tests/ct_corpus.rs` and `compiler/tests/ct_task_refusal_proof_legs.rs`.",
+      "source": "docs/reports/pr2-lang-stack-and-raw-pointer/README.md"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "diagnostics": [
     {
       "code": "Q600",
-      "message_contains": "no transfer or share contract admits `copy` of `own<Buffer>` across a spawn boundary"
+      "message_contains": "carries no declared cross-thread transfer or share contract"
     }
   ],
   "outcome": null,
@@ -18,7 +18,7 @@
     "proof"
   ],
   "evidence_target": "linux",
-  "notes": "The transferability judgment (qcore_core::transfer, cards CT46-SENDSYNC and CT47-COPY-CAPTURE), mapped by CT-WIRE-LANE-4 (wave 32) on that card's own readiness statement. The capture asks for exactly the bit-copy the scenario's premise names, and the judgment refuses it AT THE CROSSING CONSTRUCT with a message naming the missing transfer or share contract plus the three contracts this kind does carry. The refusal is for the MODE, not the kind: `own<Buffer>` is classified sendable, which is what the audited Lean theorem QCore.Transferability.copyOfTheOwnedBufferIsRefusedForItsMode pins as CT47's own cell, so this is not a vacuous `the profile cannot express this at all`. Before card CT47-COPY-CAPTURE the same shape fell through to the C backend's Q500 executable-subset catch-all, which is why the wave-26 CT lane measured it and refused to map on it. Three accepted controls supply the three named contracts - `move` (ScopedOwnedTasksV1), `read PLACE share N` (ScopedReadSharesV1) and `lend PLACE LOW..HIGH` (ScopedWriteLeasesV1) - and every one of them admits the program, so the Q600 is the absence of a contract for `copy` rather than an inability of this value to cross. A fourth control pins the AUTOMATIC half of the expectation: the same capture with no mode at all does not parse (Q000, the grammar, untouched), so this route spells no automatic cross-thread acceptance for the checker to grant. BOUNDARY: this language has no raw pointer type (DeclaredTypeTag::Pointer is Unmodeled and a declared pointer parameter refuses long before a capture is considered), so `raw pointer` has no referent and the bit-copy of an owned handle is the nearest expressible shape; and no QCore type is both freely duplicable and resource-bearing, so the combination the scenario names is prevented by the type system, with this fixture demonstrating the rule at the boundary rather than the combination itself (docs/reports/ct-wire-lane-4/README.md section 3). No native, sanitizer or proof evidence is claimed for this fixture: it is a refusal that reaches no backend, and the Lean theorem proves the model's judgment rather than this case's artifact.",
+  "notes": "The transferability judgment (qcore_core::transfer, QCore.Transferability) with first-class raw pointers (`ptr<const, T>`, `ptr<mut, T>`, card PR2-LANG). CT47's widened `case.qr` binds `p: ptr<const, i32> = qcore_raw_ptr(local);`, duplicates it locally (`let q = p;`, demonstrating local `Copy`), and attempts `spawn s reader(copy p)`, refused at Q600 by `TransferKind::RawPointer` naming `NoTransferOrShareContract`. Controls pin local Copy admission (raw_ptr_local_copy.qr), the preserved `own<Buffer>` copy/move/read/lease controls, modeless grammar refusal (modeless.qr), and the `write` capture arm (write_capture.qr, discharging CT47-WRITE-CAPTURE-UNEXERCISED). Fully bound to QCore.StackCapture and QCore.Transferability.",
   "source_reject": {
     "diagnostic_sequence": [
       "Q600"
@@ -52,6 +52,29 @@
           "Q000"
         ],
         "note": "The AUTOMATIC half of `reject automatic cross-thread acceptance`: the same capture with its mode omitted does not parse, so there is no automatic acceptance to withdraw. Q000, the grammar, byte-identical to the wave-26 measurement and untouched by card CT47-COPY-CAPTURE. Pinned as a control and not as the case, because a parse failure is a statement about the surface and the case's evidence is the semantic judgment one layer in."
+      },
+      {
+        "source": "owned_buffer_copy.qr",
+        "expectation": "reject",
+        "diagnostic_sequence": [
+          "Q600"
+        ],
+        "note": "Prior CT47 `own<Buffer>` copy-capture fixture preserved as a control when PR2-LANG widened CT47/case.qr to `ptr<const, i32>`."
+      },
+      {
+        "source": "raw_ptr_local_copy.qr",
+        "expectation": "accept",
+        "diagnostic_sequence": [],
+        "execution_profile": "ScopedCopyTasksV1",
+        "note": "Card PR2-LANG positive control: `ptr<const, i32>` is locally `Copy` (`let q = p;`) within a single thread when it does not cross a spawn boundary."
+      },
+      {
+        "source": "write_capture.qr",
+        "expectation": "reject",
+        "diagnostic_sequence": [
+          "Q600"
+        ],
+        "note": "Card PR2-LANG control discharging `CT47-WRITE-CAPTURE-UNEXERCISED`: drives the `write` capture refusal arm (`WriteCaptureUnimplemented`) through the CT corpus."
       }
     ]
   }

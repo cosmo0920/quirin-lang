@@ -196,6 +196,21 @@ pub enum TransferKind {
     Guard,
     /// A guard-scoped refinement fact.
     ProtectedFact,
+    /// A frame-local stack-allocated value `stack<T>` (card `PR2-LANG`, CT44).
+    /// Moves custody when no borrow is live, and shares for reading under
+    /// [`ShareProtocol::CountedReadShares`] (delivering
+    /// [`TransferKind::StackBorrow`]) only while the owning frame outlives the
+    /// child.
+    StackLocal,
+    /// A scoped read-only borrow `borrow<stack<T>>` of a parent frame's
+    /// [`TransferKind::StackLocal`] (card `PR2-LANG`, CT44). Product of a
+    /// crossing, never a source of one.
+    StackBorrow,
+    /// A raw, unowned pointer `ptr<const, T>` or `ptr<mut, T>` (card
+    /// `PR2-LANG`, CT47). `Copy` as a bit pattern within one thread, but
+    /// carries no declared cross-thread transfer or share contract, so every
+    /// capture mode across a task boundary is refused by name.
+    RawPointer,
     /// A declared type form this profile does not elaborate.
     Unmodeled,
 }
@@ -206,7 +221,7 @@ impl TransferKind {
     /// Exhaustiveness of the judgment is checked against this list, so an
     /// added constructor that no arm handles is a compile error here and a
     /// test failure in the totality tests.
-    pub const ALL: [TransferKind; 17] = [
+    pub const ALL: [TransferKind; 20] = [
         TransferKind::Unit,
         TransferKind::I32,
         TransferKind::FixedScalar,
@@ -223,6 +238,9 @@ impl TransferKind {
         TransferKind::MutexGeneration,
         TransferKind::Guard,
         TransferKind::ProtectedFact,
+        TransferKind::StackLocal,
+        TransferKind::StackBorrow,
+        TransferKind::RawPointer,
         TransferKind::Unmodeled,
     ];
 }
@@ -387,6 +405,11 @@ pub enum NotTransferable {
     UnmodeledType,
     /// It is a result-only kind and never occupies a capture position.
     ResultPositionOnly,
+    /// The value is `Copy` as a bit pattern within one thread (e.g. a raw
+    /// pointer `ptr<const, T>` / `ptr<mut, T>`), but carries no declared
+    /// cross-thread transfer or share contract, so automatic cross-thread
+    /// acceptance is refused (card `PR2-LANG`, CT47).
+    NoTransferOrShareContract,
 }
 
 /// The transfer class of a kind: the whole of what the judgment says about it.
@@ -517,6 +540,22 @@ pub const fn transferable(kind: TransferKind) -> TransferClass {
         // No denotation in the value grammar at all.
         TransferKind::MutexGeneration | TransferKind::Guard | TransferKind::ProtectedFact => {
             TransferClass::Never(NotTransferable::NotAValue)
+        }
+
+        // Card `PR2-LANG` (CT44): a frame-local stack cell `stack<T>`. Moves
+        // custody when no borrow is live, and lends a scoped read borrow under
+        // `CountedReadShares` (reclaimed before frame exit).
+        TransferKind::StackLocal => TransferClass::MovedOnly {
+            shareable_under: Some(ShareProtocol::CountedReadShares),
+            mutably_shareable_under: None,
+        },
+        // Product of lending a `StackLocal`; never a source of a crossing.
+        TransferKind::StackBorrow => TransferClass::Never(NotTransferable::NotAValue),
+        // Card `PR2-LANG` (CT47): a raw pointer `ptr<const, T>` / `ptr<mut, T>`
+        // is `Copy` locally as a bit pattern, but carries no declared
+        // cross-thread transfer or share contract.
+        TransferKind::RawPointer => {
+            TransferClass::Never(NotTransferable::NoTransferOrShareContract)
         }
 
         TransferKind::Unmodeled => TransferClass::Never(NotTransferable::UnmodeledType),
@@ -704,8 +743,12 @@ pub const fn received_kind(source: TransferKind, admitted: AdmittedTransfer) -> 
         AdmittedTransfer::Duplicate => source,
         // Custody arrives intact.
         AdmittedTransfer::MoveCustody => source,
-        // Read authority arrives as a loan, whatever it was lent from.
-        AdmittedTransfer::LendShare(_) => TransferKind::ReadLoan,
+        // Read authority arrives as a loan (or a stack borrow when lent from a
+        // frame-local `StackLocal`).
+        AdmittedTransfer::LendShare(_) => match source {
+            TransferKind::StackLocal => TransferKind::StackBorrow,
+            _ => TransferKind::ReadLoan,
+        },
         // Range write authority arrives as a lease, whatever it was leased
         // from — the second place where the parent's kind and the worker's
         // declared parameter kind differ on purpose.

@@ -44,12 +44,12 @@ import QCore.CtTaskRefusals
 #print axioms QCore.CtTaskRefusals.ct19_exit_with_live_sibling_is_scope_busy
 #print axioms QCore.CtTaskRefusals.ct19_control_joined_sibling_is_admitted
 
--- CT44 (frame-owned buffer drop before join)
-#print axioms QCore.CtTaskRefusals.ct44_refusal_digest
+-- CT44 (frame-owned buffer drop before join control)
+#print axioms QCore.CtTaskRefusals.heap_buffer_drop_control_digest_ct44
 #print axioms QCore.CtTaskRefusals.ct44_drop_before_join_is_refused
 #print axioms QCore.CtTaskRefusals.ct44_control_drop_after_join_is_admitted
 
--- CT47 (copy capture of own<Buffer> at spawn boundary)
-#print axioms QCore.CtTaskRefusals.ct47_refusal_digest
+-- CT47 (copy capture of own<Buffer> at spawn boundary control)
+#print axioms QCore.CtTaskRefusals.owned_buffer_copy_control_digest_ct47
 #print axioms QCore.CtTaskRefusals.ct47_copy_capture_is_refused_for_its_mode
 #print axioms QCore.CtTaskRefusals.ct47_all_three_named_contracts_are_admitted

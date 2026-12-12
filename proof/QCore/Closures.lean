@@ -85,7 +85,10 @@ def closureModes : List Mode := [.copy, .move, .lend, .lendWrite, .write]
 kind, except that a read share and a range lease of an owned Buffer deliver its
 loan and its lease. -/
 def closureKind (place : Kind) : Mode → Kind
-  | .lend => if place = .ownedBuffer then .readLoan else place
+  | .lend => match place with
+    | .ownedBuffer => .readLoan
+    | .stackLocal => .stackBorrow
+    | _ => place
   | .lendWrite => if place = .ownedBuffer then .writeLease else place
   | _ => place
 
@@ -95,7 +98,7 @@ def closureParameter : Crossing → Mode → Crossing
   | .kind k, m => .kind (closureKind k m)
   | .record id leaves, _ => .record id leaves
 
-set_option maxRecDepth 16000 in
+set_option maxRecDepth 32000 in
 /-- The flat cells, decided: a parameter the judgment admits is the closure's. -/
 theorem flatAdmissionNamesTheClosureKind :
     ∀ k ∈ allKinds, ∀ m ∈ closureModes, ∀ q ∈ allKinds,

@@ -108,6 +108,21 @@ pub enum ScalarType {
     /// which crosses `join` as a single outcome naming every owned leaf and is
     /// unpacked into leaf slots by [`TaskInstructionKind::UnpackRecord`].
     Record(usize),
+    /// A frame-local stack-allocated cell `stack<T>` (card `PR2-LANG`, CT44).
+    /// Requires no heap allocation and is reclaimed automatically at frame exit
+    /// once every child borrow has been joined.
+    StackLocal(st::ScalarType),
+    /// A scoped read-only borrow `borrow<stack<T>>` of a parent frame's
+    /// [`ScalarType::StackLocal`] (card `PR2-LANG`, CT44). Not a value type:
+    /// cannot be a function result, entry parameter, copy/move/re-loan source.
+    StackBorrow(st::ScalarType),
+    /// A raw, unowned pointer `ptr<const, T>` or `ptr<mut, T>` (card
+    /// `PR2-LANG`, CT47). `Copy` as a local bit pattern within one thread, but
+    /// carries no declared cross-thread transfer or share contract.
+    RawPointer {
+        mutable: bool,
+        pointee: st::ScalarType,
+    },
 }
 impl ScalarType {
     /// The owned Buffer of an `i32` payload: `own<Buffer>`, every Buffer
@@ -117,11 +132,16 @@ impl ScalarType {
     pub const READ_LOAN: Self = Self::ReadLoan(st::ScalarType::I32);
     /// `lend<Buffer>` of an `i32` payload.
     pub const WRITE_LEASE: Self = Self::WriteLease(st::ScalarType::I32);
-    /// The payload type of a Buffer, a loan or a lease; `None` for a copy
-    /// scalar or `unit`.
+    /// The payload type of a Buffer, loan, lease, stack local, stack borrow,
+    /// or raw pointer; `None` for a copy scalar, `unit`, or record.
     pub fn payload(self) -> Option<st::ScalarType> {
         match self {
-            Self::OwnedBuffer(ty) | Self::ReadLoan(ty) | Self::WriteLease(ty) => Some(ty),
+            Self::OwnedBuffer(ty)
+            | Self::ReadLoan(ty)
+            | Self::WriteLease(ty)
+            | Self::StackLocal(ty)
+            | Self::StackBorrow(ty)
+            | Self::RawPointer { pointee: ty, .. } => Some(ty),
             Self::Unit | Self::I32 | Self::Fixed(_) | Self::Record(_) => None,
         }
     }
@@ -390,6 +410,34 @@ pub enum TaskInstructionKind {
         hole: SlotId,
         slot: SlotId,
         value: ScalarOperand,
+    },
+    /// Initialize an infallible frame-local stack cell `stack<T>` (card
+    /// `PR2-LANG`, CT44). No heap allocation; reclaimed automatically at frame
+    /// exit once all borrows are joined.
+    InitStackLocal {
+        value_slot: SlotId,
+        payload: st::ScalarType,
+        value: ScalarOperand,
+    },
+    /// Read the scalar payload from a live `stack<T>` or `borrow<stack<T>>`
+    /// (card `PR2-LANG`, CT44).
+    ReadStackLocal {
+        local: SlotId,
+        value_slot: SlotId,
+    },
+    /// Explicitly expire a frame-local `stack<T>` before frame exit (card
+    /// `PR2-LANG`, CT44). Refuses with `LoanOutstanding` if a borrow is live.
+    DropStackLocal {
+        local: SlotId,
+    },
+    /// Derive a raw, unowned pointer `ptr<const, T>` or `ptr<mut, T>` from a
+    /// live local binding (card `PR2-LANG`, CT47). Locally `Copy`, never
+    /// transferable across a task boundary.
+    TakeRawPtr {
+        source: SlotId,
+        value_slot: SlotId,
+        mutable: bool,
+        pointee: st::ScalarType,
     },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -693,6 +741,19 @@ enum AbstractValue {
     /// that splits it: no operand reads it, and an exit that finds one live is
     /// refused, so its owned leaves are never discarded unseen.
     Record(usize, Vec<AbstractValue>),
+    /// A frame-local stack cell `stack<T>` (card `PR2-LANG`, CT44). Tracked in
+    /// the ledger for borrow/move/drop checks and reclaimed automatically at
+    /// frame exit once no borrow is outstanding.
+    StackLocal(ResourceId, st::ScalarType),
+    /// A scoped read borrow `borrow<stack<T>>` of a parent's stack local
+    /// (card `PR2-LANG`, CT44).
+    StackBorrow(ResourceId, st::ScalarType),
+    /// A raw, unowned pointer `ptr<const, T>` / `ptr<mut, T>` (card
+    /// `PR2-LANG`, CT47). `Copy` locally, never transferable across `TrySpawn`.
+    RawPointer {
+        mutable: bool,
+        pointee: st::ScalarType,
+    },
 }
 impl AbstractValue {
     fn ty(&self) -> ScalarType {
@@ -702,13 +763,19 @@ impl AbstractValue {
             Self::Loan(_, payload) => ScalarType::ReadLoan(*payload),
             Self::Lease(_, payload) => ScalarType::WriteLease(*payload),
             Self::Record(record, _) => ScalarType::Record(*record),
+            Self::StackLocal(_, payload) => ScalarType::StackLocal(*payload),
+            Self::StackBorrow(_, payload) => ScalarType::StackBorrow(*payload),
+            Self::RawPointer { mutable, pointee } => ScalarType::RawPointer {
+                mutable: *mutable,
+                pointee: *pointee,
+            },
         }
     }
     /// The owned identities this value carries, in leaf order: one for an
     /// owned Buffer, each owned leaf's for a record, none otherwise.
     fn resources(&self) -> Vec<ResourceId> {
         match self {
-            Self::Owned(id, _) => vec![*id],
+            Self::Owned(id, _) | Self::StackLocal(id, _) => vec![*id],
             Self::Record(_, leaves) => leaves.iter().flat_map(Self::resources).collect(),
             _ => vec![],
         }
@@ -721,7 +788,7 @@ impl AbstractValue {
     /// be returned, dropped or accounted for as one.
     fn resource(&self) -> Option<ResourceId> {
         match self {
-            Self::Owned(id, _) => Some(*id),
+            Self::Owned(id, _) | Self::StackLocal(id, _) => Some(*id),
             _ => None,
         }
     }
@@ -732,7 +799,12 @@ impl AbstractValue {
     fn readable(&self) -> Option<ResourceId> {
         match self {
             Self::Owned(id, _) | Self::Loan(id, _) => Some(*id),
-            Self::Scalar(_) | Self::Lease(..) | Self::Record(..) => None,
+            Self::Scalar(_)
+            | Self::Lease(..)
+            | Self::Record(..)
+            | Self::StackLocal(..)
+            | Self::StackBorrow(..)
+            | Self::RawPointer { .. } => None,
         }
     }
 }
@@ -883,10 +955,16 @@ impl State {
             ScalarOperand::Fixed { ty, .. } => Ok(AbstractValue::Scalar(ScalarType::Fixed(*ty))),
             ScalarOperand::Slot(id) => match self.slots.get(id) {
                 Some(AbstractSlot::Value(value @ AbstractValue::Scalar(_))) => Ok(value.clone()),
+                Some(AbstractSlot::Value(value @ AbstractValue::RawPointer { .. })) => {
+                    Ok(value.clone())
+                }
                 _ => Err(format!("slot {id} is not an initialized copy scalar")),
             },
             ScalarOperand::Move(id) => match self.slots.get(id) {
-                Some(AbstractSlot::Value(value @ AbstractValue::Owned(resource, _))) => {
+                Some(AbstractSlot::Value(
+                    value @ (AbstractValue::Owned(resource, _)
+                    | AbstractValue::StackLocal(resource, _)),
+                )) => {
                     self.ledger
                         .use_resource(0, *resource)
                         .map_err(|e| format!("{e:?}"))?;
@@ -907,6 +985,14 @@ impl State {
                         ));
                     }
                     Ok(AbstractValue::Loan(*resource, *payload))
+                }
+                Some(AbstractSlot::Value(AbstractValue::StackLocal(resource, payload))) => {
+                    if *share == 0 || *share > FULL_READ_AUTHORITY {
+                        return Err(format!(
+                            "a read share must be positive and at most {FULL_READ_AUTHORITY}"
+                        ));
+                    }
+                    Ok(AbstractValue::StackBorrow(*resource, *payload))
                 }
                 _ => Err(format!(
                     "slot {slot} is not an owned buffer this task may lend"
@@ -1044,7 +1130,7 @@ impl State {
         self.slots.insert(id, value);
         Ok(())
     }
-    fn exit(&self, returned: &[ResourceId]) -> Result<(), String> {
+    fn exit(&mut self, returned: &[ResourceId]) -> Result<(), String> {
         if !self.scopes.is_empty() {
             return Err("return/error leaves an open thread scope".into());
         }
@@ -1089,6 +1175,27 @@ impl State {
             return Err(format!(
                 "return/error leaves resource {resource} write-leased to an unjoined child"
             ));
+        }
+        // Card `PR2-LANG` (CT44): live frame-local `stack<T>` cells are
+        // reclaimed automatically at frame exit once every child borrow has
+        // been joined. Heap `OwnedBuffer`s still require explicit `drop`.
+        let stack_locals: Vec<(SlotId, ResourceId)> = self
+            .slots
+            .iter()
+            .filter_map(|(&slot, value)| match value {
+                AbstractSlot::Value(AbstractValue::StackLocal(resource, _))
+                    if !returned.contains(resource) =>
+                {
+                    Some((slot, *resource))
+                }
+                _ => None,
+            })
+            .collect();
+        for (slot, resource) in stack_locals {
+            self.ledger
+                .drop_resource(0, resource)
+                .map_err(|e| format!("{e:?}"))?;
+            self.slots.insert(slot, AbstractSlot::Consumed);
         }
         for &resource in &self.resources {
             if !returned.contains(&resource)
@@ -1250,6 +1357,9 @@ fn check_function(
                 // Card `W48-QR-TASK-RECORD-CAPTURES`.
                 TaskInstructionKind::UnpackRecord { leaves, .. } => leaves.clone(),
                 TaskInstructionKind::RefillField { slot, .. } => vec![*slot],
+                TaskInstructionKind::InitStackLocal { value_slot, .. } => vec![*value_slot],
+                TaskInstructionKind::ReadStackLocal { value_slot, .. } => vec![*value_slot],
+                TaskInstructionKind::TakeRawPtr { value_slot, .. } => vec![*value_slot],
                 TaskInstructionKind::Join { outcome_slot, .. } => {
                     effects.join = true;
                     effects.may_block = true;
@@ -1330,6 +1440,16 @@ fn check_function(
         return Err(fail(
             function.span,
             "owned task entry results have no external custodian in this profile".into(),
+        ));
+    }
+    if matches!(
+        function.result,
+        ScalarType::StackLocal(_) | ScalarType::StackBorrow(_) | ScalarType::RawPointer { .. }
+    ) {
+        return Err(fail(
+            function.span,
+            "a stack-local cell, stack borrow, or raw pointer cannot be returned from a task function"
+                .into(),
         ));
     }
     // Card `W48-QR-TASK-RECORD-CAPTURES`: a record result names a declared
@@ -1473,6 +1593,25 @@ fn check_function(
                 let resource = state.next_id;
                 state.next_id += 1;
                 AbstractValue::Lease(resource, payload)
+            }
+            ScalarType::StackLocal(payload) => {
+                let resource = state.next_id;
+                state.next_id += 1;
+                state
+                    .ledger
+                    .acquire(0, resource)
+                    .map_err(|e| fail(function.span, format!("{e:?}")))?;
+                state.resources.insert(resource);
+                inputs.insert(resource, index);
+                AbstractValue::StackLocal(resource, payload)
+            }
+            ScalarType::StackBorrow(payload) => {
+                let resource = state.next_id;
+                state.next_id += 1;
+                AbstractValue::StackBorrow(resource, payload)
+            }
+            ScalarType::RawPointer { mutable, pointee } => {
+                AbstractValue::RawPointer { mutable, pointee }
             }
             ScalarType::I32 | ScalarType::Unit | ScalarType::Fixed(_) => AbstractValue::Scalar(ty),
             // Refused above, before any path: a record parameter is its leaves.
@@ -1736,6 +1875,131 @@ fn check_function(
                             .drop_resource(0, resource)
                             .map_err(|e| format!("{e:?}"))?;
                         state.slots.insert(*buffer, AbstractSlot::Consumed);
+                    }
+                    TaskInstructionKind::InitStackLocal {
+                        value_slot,
+                        payload,
+                        value,
+                    } => {
+                        let init = state.value(value)?;
+                        if init.ty() != task_type(*payload) {
+                            return Err(format!(
+                                "stack local of type `stack<{payload}>` requires an initializer of type `{payload}`"
+                            ));
+                        }
+                        let resource = state.next_id;
+                        state.next_id += 1;
+                        state
+                            .ledger
+                            .acquire(0, resource)
+                            .map_err(|e| format!("{e:?}"))?;
+                        state.resources.insert(resource);
+                        state.bind(
+                            *value_slot,
+                            AbstractSlot::Value(AbstractValue::StackLocal(resource, *payload)),
+                        )?;
+                    }
+                    TaskInstructionKind::ReadStackLocal { local, value_slot } => {
+                        let payload = match state.slots.get(local) {
+                            Some(AbstractSlot::Value(AbstractValue::StackLocal(
+                                resource,
+                                payload,
+                            ))) => {
+                                state
+                                    .ledger
+                                    .read_resource(0, *resource)
+                                    .map_err(|e| format!("{e:?}"))?;
+                                *payload
+                            }
+                            Some(AbstractSlot::Value(AbstractValue::StackBorrow(_, payload))) => {
+                                *payload
+                            }
+                            _ => {
+                                return Err(format!(
+                                    "slot {local} is not an initialized stack local or stack borrow"
+                                ));
+                            }
+                        };
+                        state.bind(
+                            *value_slot,
+                            AbstractSlot::Value(AbstractValue::Scalar(task_type(payload))),
+                        )?;
+                    }
+                    TaskInstructionKind::DropStackLocal { local } => {
+                        let resource = match state.slots.get(local) {
+                            Some(AbstractSlot::Value(AbstractValue::StackLocal(resource, _))) => {
+                                *resource
+                            }
+                            _ => {
+                                return Err(format!(
+                                    "slot {local} is not an initialized stack local"
+                                ));
+                            }
+                        };
+                        state
+                            .ledger
+                            .drop_resource(0, resource)
+                            .map_err(|e| format!("{e:?}"))?;
+                        state.slots.insert(*local, AbstractSlot::Consumed);
+                    }
+                    TaskInstructionKind::TakeRawPtr {
+                        source,
+                        value_slot,
+                        mutable,
+                        pointee,
+                    } => {
+                        let (src_payload, can_mut) = match state.slots.get(source) {
+                            Some(AbstractSlot::Value(AbstractValue::Owned(resource, payload))) => {
+                                state
+                                    .ledger
+                                    .read_resource(0, *resource)
+                                    .map_err(|e| format!("{e:?}"))?;
+                                (*payload, true)
+                            }
+                            Some(AbstractSlot::Value(AbstractValue::StackLocal(
+                                resource,
+                                payload,
+                            ))) => {
+                                state
+                                    .ledger
+                                    .read_resource(0, *resource)
+                                    .map_err(|e| format!("{e:?}"))?;
+                                (*payload, true)
+                            }
+                            Some(AbstractSlot::Value(AbstractValue::Loan(_, payload)))
+                            | Some(AbstractSlot::Value(AbstractValue::StackBorrow(_, payload))) => {
+                                (*payload, false)
+                            }
+                            Some(AbstractSlot::Value(AbstractValue::Scalar(ScalarType::I32))) => {
+                                (st::ScalarType::I32, false)
+                            }
+                            Some(AbstractSlot::Value(AbstractValue::Scalar(
+                                ScalarType::Fixed(ty),
+                            ))) => (*ty, false),
+                            _ => {
+                                return Err(format!(
+                                    "slot {source} is not a live binding a raw pointer can point to"
+                                ));
+                            }
+                        };
+                        if src_payload != *pointee {
+                            return Err(format!(
+                                "raw pointer pointee type `{pointee}` does not match source type `{src_payload}`"
+                            ));
+                        }
+                        if *mutable && !can_mut {
+                            return Err(
+                                "cannot derive `ptr<mut, ...>` from an immutable scalar or read-only borrow"
+                                    .into(),
+                            );
+                        }
+                        state.bind(
+                            *value_slot,
+                            AbstractSlot::Value(AbstractValue::RawPointer {
+                                mutable: *mutable,
+                                pointee: *pointee,
+                            }),
+                        )?;
                     }
                     TaskInstructionKind::UnwrapInfallible {
                         result_slot,
@@ -2054,6 +2318,12 @@ fn check_function(
                         arguments.iter().zip(&callee.parameters).enumerate()
                     {
                         let value = state.value(argument)?;
+                        if matches!(value, AbstractValue::RawPointer { .. }) {
+                            return Err(
+                                "raw pointer carries no declared cross-thread transfer or share contract"
+                                    .into(),
+                            );
+                        }
                         if value.ty() != *expected {
                             return Err("worker copy/move/loan capture type mismatch".into());
                         }
@@ -2067,7 +2337,9 @@ fn check_function(
                             resources.push(resource);
                             captured.insert(index, resource);
                         }
-                        if let AbstractValue::Loan(resource, _) = &value {
+                        if let AbstractValue::Loan(resource, _)
+                        | AbstractValue::StackBorrow(resource, _) = &value
+                        {
                             let ScalarOperand::Loan { slot, share } = argument else {
                                 unreachable!()
                             };
@@ -2298,6 +2570,14 @@ fn check_function(
                                 }
                                 ScalarType::WriteLease(_) => {
                                     return Err("a write lease is not a worker outcome".into());
+                                }
+                                ScalarType::StackLocal(_)
+                                | ScalarType::StackBorrow(_)
+                                | ScalarType::RawPointer { .. } => {
+                                    return Err(
+                                        "a stack local, stack borrow, or raw pointer is not a worker outcome"
+                                            .into(),
+                                    );
                                 }
                                 // Card `W48-QR-TASK-RECORD-CAPTURES`: placeholder
                                 // scalars, as for `I32(0)`, and every owned leaf's
@@ -2784,9 +3064,12 @@ fn validate_fixed_width(module: &TaskModule, function: &TaskFunction) -> Result<
             ScalarType::Fixed(ty) => check_type(*ty),
             // Card `W48-QR-SCALAR-TYPES-R6`: a typed payload's width is its
             // type's, so an `isize`/`usize` payload needs the record too.
-            ScalarType::OwnedBuffer(ty) | ScalarType::ReadLoan(ty) | ScalarType::WriteLease(ty) => {
-                check_type(*ty)
-            }
+            ScalarType::OwnedBuffer(ty)
+            | ScalarType::ReadLoan(ty)
+            | ScalarType::WriteLease(ty)
+            | ScalarType::StackLocal(ty)
+            | ScalarType::StackBorrow(ty)
+            | ScalarType::RawPointer { pointee: ty, .. } => check_type(*ty),
             _ => Ok(()),
         }
     };
@@ -2843,7 +3126,8 @@ fn validate_fixed_width(module: &TaskModule, function: &TaskFunction) -> Result<
         for instruction in &block.instructions {
             match &instruction.kind {
                 TaskInstructionKind::BindScalar { value, .. }
-                | TaskInstructionKind::WriteBuffer { value, .. } => check_operand(value)?,
+                | TaskInstructionKind::WriteBuffer { value, .. }
+                | TaskInstructionKind::InitStackLocal { value, .. } => check_operand(value)?,
                 TaskInstructionKind::WriteBufferByte { index, value, .. } => {
                     check_operand(index)?;
                     check_operand(value)?;

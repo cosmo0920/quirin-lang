@@ -645,9 +645,9 @@ fn every_tracked_selector_word_stands_where_pinned() {
     assert_eq!(
         header,
         [
-            ("join", 154),
+            ("join", 161),
             ("mutex <", 1),
-            ("spawn", 154),
+            ("spawn", 161),
             ("task <", 1),
             ("throws < ArithmeticError", 4)
         ]
