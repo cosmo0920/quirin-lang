@@ -31,6 +31,9 @@
 
 use std::collections::BTreeMap;
 
+#[path = "support/decision_vectors.rs"]
+mod decision_vectors;
+
 use qcore_c_gateway::legacy_c::{
     AbiOutcome, AbiRefusal, AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind,
     LegacyFunctionSummary, LegacyProgramSummary, ResourceContracts, ResourceFunctionContract,
@@ -1502,4 +1505,111 @@ fn msvc_cdecl_pointer_result_keeps_the_acquisition() {
             vec![withdrawal("k_alloc", AbiRefusal::ReturnTypeDisagreement)]
         );
     }
+}
+
+/// Single-source decision-vector binding for `QCore.FunctionTypedefAbi`
+/// (gateway rule 12p, `tests/vectors/function_typedef_abi.vectors.json`).
+#[test]
+fn function_typedef_abi_decision_vectors_hold() {
+    let fnptr_contract = load(
+        "\
+extern fn k_use(p: ptr<mut, u8>, cb: fnptr) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(cb);
+    ensures normal resource_return_none();
+};
+",
+    );
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/function_typedef_abi.vectors.json"
+    ));
+    let mut harness = vf.harness();
+
+    let is_fnptr_agreed = |c_source: &str| -> bool {
+        let census = declared_abi_census(c_source, &fnptr_contract);
+        census
+            .iter()
+            .any(|row| row.function == "k_use" && row.outcome == AbiOutcome::Agreed)
+    };
+
+    // Table 1: param_abi (`projectParamAbi`)
+    harness.assert_table(
+        "param_abi",
+        |row| {
+            let target = row.str("target");
+            let stars = row.nat("stars") as usize;
+            let typedef_decl = match target {
+                "function" => "typedef int(k_cb_t)(void *, int);",
+                "functionPointer" => "typedef int(*k_cb_t)(void *, int);",
+                other => panic!("unknown FnTypedefKind `{other}`"),
+            };
+            let star_str = "*".repeat(stars);
+            let source = format!("{typedef_decl}\nvoid k_use(void *p, k_cb_t {star_str}cb);");
+            if is_fnptr_agreed(&source) {
+                "fnptr"
+            } else {
+                "unread"
+            }
+        },
+        |row| row.expected_str(),
+    );
+
+    // Table 2: alias_resolution (`resolveAlias`)
+    harness.assert_table(
+        "alias_resolution",
+        |row| {
+            let target = row.str("target");
+            let stars = row.nat("stars") as usize;
+            let typedef_decl = match target {
+                "function" => "typedef int(k_cb_t)(void *, int);",
+                "functionPointer" => "typedef int(*k_cb_t)(void *, int);",
+                other => panic!("unknown FnTypedefKind `{other}`"),
+            };
+            let star_str = "*".repeat(stars);
+            let alias_decl = format!("{typedef_decl}\ntypedef k_cb_t {star_str}k_alias_t;");
+            let bare_source = format!("{alias_decl}\nvoid k_use(void *p, k_alias_t cb);");
+            let ptr_source = format!("{alias_decl}\nvoid k_use(void *p, k_alias_t *cb);");
+            if is_fnptr_agreed(&bare_source) {
+                "functionPointer"
+            } else if is_fnptr_agreed(&ptr_source) {
+                "function"
+            } else {
+                "refused"
+            }
+        },
+        |row| row.expected_str(),
+    );
+
+    // Table 3: function_typedef_syntax (`read_function_typedef`)
+    harness.assert_table(
+        "function_typedef_syntax",
+        |row| {
+            let ends_with_param_list = row.bool("ends_with_param_list");
+            let valid_ident_name = row.bool("valid_ident_name");
+            let head_non_empty = row.bool("head_non_empty");
+            let head_has_punct = row.bool("head_has_declarator_punct");
+
+            let typedef_decl = match (
+                ends_with_param_list,
+                valid_ident_name,
+                head_non_empty,
+                head_has_punct,
+            ) {
+                (true, true, true, false) => {
+                    "typedef int(k_cb_t)(void *, int) __attribute__((warn_unused_result));"
+                }
+                (false, _, _, _) => "typedef int k_cb_t;",
+                (true, false, _, _) => "typedef int (123)(void *, int);",
+                (true, true, false, _) => "typedef (k_cb_t)(void *, int);",
+                (true, true, true, true) => "typedef int[2] (k_cb_t)(void *, int);",
+            };
+            let source = format!("{typedef_decl}\nvoid k_use(void *p, k_cb_t *cb);");
+            is_fnptr_agreed(&source)
+        },
+        |row| row.expected_bool(),
+    );
+
+    harness.finish();
 }

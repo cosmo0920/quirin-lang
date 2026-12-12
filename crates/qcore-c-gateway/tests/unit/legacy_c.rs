@@ -2126,6 +2126,7 @@ fn the_protected_alias_closure_keeps_the_suffix_reader() {
     assert!(protected.contains("q"), "{protected:?}");
 }
 
+<<<<<<< HEAD
 /// Card GLP-1: single-source `decision-vectors/1` bindings for gateway rules
 /// 5, 5a, 5d, 5e and 5f, exercising the real Rust gateway functions on every
 /// admitted and refused arm.
@@ -2770,4 +2771,106 @@ mod glp1_decision_vectors {
         assert_eq!(s_results.len(), 3);
         harness.finish();
     }
+=======
+/// Single-source decision-vector binding for `QCore.RefusedBindingPoison`
+/// (gateway rule 10a, `tests/vectors/refused_binding_poison.vectors.json`).
+#[test]
+fn refused_binding_poison_decision_vectors_hold() {
+    let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/refused_binding_poison.vectors.json"
+    ));
+    let mut harness = vf.harness();
+
+    // Table 1: frame_protected (`is_plain_name_place` + `frame_protected_locals`)
+    harness.assert_table(
+        "frame_protected",
+        |row| {
+            let is_plain = row.bool("is_plain_name");
+            let declared_or_formal = row.bool("declared_or_formal");
+            let is_static = row.bool("is_static_duration");
+            let is_file_scope = row.bool("is_file_scope");
+            let address_taken = row.bool("address_taken");
+
+            let place = if is_plain { "p" } else { "p->f" };
+            if !is_plain_name_place(place) {
+                return false;
+            }
+            let unit_tokens: Vec<&str> = if is_file_scope {
+                vec!["int", "*", "p", ";"]
+            } else {
+                vec![]
+            };
+            let mut body_tokens: Vec<&str> = Vec::new();
+            if declared_or_formal {
+                if is_static {
+                    body_tokens.extend(["static", "int", "*", "p", ";"]);
+                } else {
+                    body_tokens.extend(["int", "*", "p", ";"]);
+                }
+            }
+            if address_taken {
+                body_tokens.extend(["sink", "(", "&", "(", "p", ")", ")", ";"]);
+            }
+            let formals = BTreeSet::new();
+            let protected = frame_protected_locals(&unit_tokens, &body_tokens, &formals);
+            protected.contains(place)
+        },
+        |row| row.expected_bool(),
+    );
+
+    // Table 2: write_position (`may_write_names`)
+    harness.assert_table(
+        "write_position",
+        |row| {
+            let prefix_inc_dec = row.bool("prefix_inc_dec");
+            let dot_follows = row.bool("dot_follows");
+            let after_op = row.str("after_op");
+
+            let mut tokens: Vec<&str> = Vec::new();
+            if prefix_inc_dec {
+                tokens.extend(["+", "+", "("]);
+            }
+            tokens.push("p");
+            if prefix_inc_dec {
+                tokens.push(")");
+            }
+            if dot_follows {
+                tokens.extend([".", "f"]);
+            }
+            match after_op {
+                "incDec" => tokens.extend(["+", "+"]),
+                "comparison" => tokens.extend(["=", "=", "0"]),
+                "otherWithEq" => tokens.extend(["+", "=", "1"]),
+                "otherNoEq" => tokens.extend(["-", ">", "f"]),
+                other => panic!("unknown AfterOp `{other}`"),
+            }
+            may_write_names(&tokens).contains("p")
+        },
+        |row| row.expected_bool(),
+    );
+
+    // Table 3: poison_decision (`RefusedWrites::poisons`)
+    harness.assert_table(
+        "poison_decision",
+        |row| {
+            let bounded = row.bool("bounded");
+            let frame_protected = row.bool("frame_protected");
+            let written_in_refused = row.bool("written_in_refused");
+
+            let rw = if !bounded {
+                RefusedWrites::Unbounded
+            } else {
+                let mut spared = BTreeSet::new();
+                if frame_protected && !written_in_refused {
+                    spared.insert("p".to_owned());
+                }
+                RefusedWrites::Sparing(spared)
+            };
+            rw.poisons("p")
+        },
+        |row| row.expected_bool(),
+    );
+
+    harness.finish();
+>>>>>>> card/glp-2
 }

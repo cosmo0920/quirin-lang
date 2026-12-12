@@ -1,0 +1,328 @@
+{
+  "lean_audit": "AuditOutlivingStoreRefusal.lean",
+  "lean_module": "QCore.OutlivingStoreRefusal",
+  "module": "outliving_store_refusal",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_static_local"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_file_scope"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_formal"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_body_declared"
+        }
+      ],
+      "lean_fn": "isDestination",
+      "lean_output_type": "Bool",
+      "name": "destination_classification",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "dest_plain_local",
+          "input": {
+            "is_body_declared": true,
+            "is_file_scope": false,
+            "is_formal": false,
+            "is_static_local": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "dest_plain_formal",
+          "input": {
+            "is_body_declared": false,
+            "is_file_scope": false,
+            "is_formal": true,
+            "is_static_local": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "dest_file_scope_unshadowed",
+          "input": {
+            "is_body_declared": false,
+            "is_file_scope": true,
+            "is_formal": false,
+            "is_static_local": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "dest_file_scope_shadowed_by_local",
+          "input": {
+            "is_body_declared": true,
+            "is_file_scope": true,
+            "is_formal": false,
+            "is_static_local": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "dest_file_scope_shadowed_by_formal",
+          "input": {
+            "is_body_declared": false,
+            "is_file_scope": true,
+            "is_formal": true,
+            "is_static_local": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "dest_static_local",
+          "input": {
+            "is_body_declared": true,
+            "is_file_scope": false,
+            "is_formal": false,
+            "is_static_local": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "dest_static_local_shadowing_file_scope",
+          "input": {
+            "is_body_declared": true,
+            "is_file_scope": true,
+            "is_formal": false,
+            "is_static_local": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "dest_undeclared_non_global",
+          "input": {
+            "is_body_declared": false,
+            "is_file_scope": false,
+            "is_formal": false,
+            "is_static_local": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "dest_outlives"
+        },
+        {
+          "ctor_arities": {
+            "acquire": 0,
+            "aliasOrStep": 3,
+            "clearNull": 0,
+            "contractCall": 1,
+            "opaqueValue": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "StoreKind",
+          "name": "kind"
+        }
+      ],
+      "lean_fn": "decideDirectStore",
+      "lean_output_type": "StoreDecision",
+      "name": "direct_store_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admit",
+          "id": "store_local_tracked_alias",
+          "input": {
+            "dest_outlives": false,
+            "kind": {
+              "args": [
+                true,
+                false,
+                false
+              ],
+              "ctor": "aliasOrStep"
+            }
+          }
+        },
+        {
+          "expected": "refuseWithdraw",
+          "id": "store_global_tracked_alias",
+          "input": {
+            "dest_outlives": true,
+            "kind": {
+              "args": [
+                true,
+                false,
+                false
+              ],
+              "ctor": "aliasOrStep"
+            }
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "store_global_untracked_alias",
+          "input": {
+            "dest_outlives": true,
+            "kind": {
+              "args": [
+                false,
+                false,
+                false
+              ],
+              "ctor": "aliasOrStep"
+            }
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "store_global_declared_scalar",
+          "input": {
+            "dest_outlives": true,
+            "kind": {
+              "args": [
+                true,
+                true,
+                false
+              ],
+              "ctor": "aliasOrStep"
+            }
+          }
+        },
+        {
+          "expected": "refuseWithdraw",
+          "id": "store_global_tracked_descriptor_scalar",
+          "input": {
+            "dest_outlives": true,
+            "kind": {
+              "args": [
+                true,
+                true,
+                true
+              ],
+              "ctor": "aliasOrStep"
+            }
+          }
+        },
+        {
+          "expected": "refuseWithdraw",
+          "id": "store_global_direct_acquire",
+          "input": {
+            "dest_outlives": true,
+            "kind": "acquire"
+          }
+        },
+        {
+          "expected": "refuseWithdraw",
+          "id": "store_global_custody_call",
+          "input": {
+            "dest_outlives": true,
+            "kind": {
+              "args": [
+                true
+              ],
+              "ctor": "contractCall"
+            }
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "store_global_non_custody_call",
+          "input": {
+            "dest_outlives": true,
+            "kind": {
+              "args": [
+                false
+              ],
+              "ctor": "contractCall"
+            }
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "store_global_clear_null",
+          "input": {
+            "dest_outlives": true,
+            "kind": "clearNull"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "store_global_opaque_value",
+          "input": {
+            "dest_outlives": true,
+            "kind": "opaqueValue"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_out_param"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "arg_outlives"
+        }
+      ],
+      "lean_fn": "decideOutParam",
+      "lean_output_type": "StoreDecision",
+      "name": "out_param_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "refuseWithdraw",
+          "id": "out_into_global_refused",
+          "input": {
+            "arg_outlives": true,
+            "is_out_param": true
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "out_into_local_admitted",
+          "input": {
+            "arg_outlives": false,
+            "is_out_param": true
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "non_out_with_global_admitted",
+          "input": {
+            "arg_outlives": true,
+            "is_out_param": false
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "non_out_with_local_admitted",
+          "input": {
+            "arg_outlives": false,
+            "is_out_param": false
+          }
+        }
+      ]
+    }
+  ]
+}

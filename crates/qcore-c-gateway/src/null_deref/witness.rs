@@ -632,11 +632,9 @@ impl<'a, 'e> Run<'a, 'e> {
     /// assigned: a cached memory value whose spelling names it no longer
     /// designates the same object.
     fn forget_mentions(&mut self, id: &str) {
-        let Some(name) = self.tracked.get(id).cloned() else {
-            self.forget_memory();
-            return;
-        };
-        self.memory.retain(|text, _| !mentions(text, &name));
+        let tracked_name = self.tracked.get(id).map(String::as_str);
+        self.memory
+            .retain(|text, _| retain_memory_entry(tracked_name, text));
     }
 
     /// The next decision, or the request for one (`prefer` first).
@@ -3234,3 +3232,17 @@ fn mentions(text: &str, name: &str) -> bool {
             .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
             .any(|token| token == name)
 }
+
+/// Card NULL-TRIAGE-UNRESOLVED-PATHS (rule 15u): whether a cached memory
+/// spelling survives an assignment to a variable whose tracked name is
+/// `tracked_name` (`None` fails closed by forgetting every entry).
+fn retain_memory_entry(tracked_name: Option<&str>, spelling: &str) -> bool {
+    match tracked_name {
+        None => false,
+        Some(name) => !mentions(spelling, name),
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/null_deref_witness_vectors.rs"]
+mod witness_vectors_tests;

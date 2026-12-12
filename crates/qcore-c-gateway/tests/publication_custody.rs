@@ -43,6 +43,9 @@
 
 use std::collections::BTreeMap;
 
+#[path = "support/decision_vectors.rs"]
+mod decision_vectors;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
     LegacyProgramSummary, UnrestrictedLegacyResult, analyze_unrestricted_c11,
@@ -1101,4 +1104,201 @@ fn a_tracked_source_into_the_same_shape_still_refuses() {
             "unsupported:unrecognized assignment destination",
         ],
     );
+}
+
+/// Single-source decision-vector binding for `QCore.OutlivingStoreRefusal`
+/// (gateway rule 10, `tests/vectors/outliving_store_refusal.vectors.json`).
+#[test]
+fn outliving_store_refusal_decision_vectors_hold() {
+    if !clang_available() {
+        return;
+    }
+    let descriptor_contracts: &str = include_str!("fixtures/contracts/descriptor_generic.qv");
+    let full_contracts = load_resource_contract_sources(&BTreeMap::from([
+        ("c02p_generic.qv".to_owned(), CONTRACTS.to_owned()),
+        ("borrow_residuals.qv".to_owned(), OUT_CONTRACTS.to_owned()),
+        (
+            "descriptor_generic.qv".to_owned(),
+            descriptor_contracts.to_owned(),
+        ),
+    ]))
+    .expect("contracts load");
+    let full_decls = format!(
+        "{DECLARATIONS} \
+         int k_open(const char *path); \
+         int k_close(int fd);"
+    );
+    let has_publication_refusal = |body: &str| -> bool {
+        let source = format!("{full_decls} {body}");
+        let result = analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "w",
+            &full_contracts,
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+        let summary = program(&result);
+        summary
+            .functions
+            .values()
+            .flat_map(|func| &func.diagnostics)
+            .any(|diag| match &diag.kind {
+                LegacyDiagnosticKind::Unsupported { description } => {
+                    description.starts_with("publication of a tracked resource into the ")
+                }
+                _ => false,
+            })
+    };
+
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/outliving_store_refusal.vectors.json"
+    ));
+    let mut harness = vf.harness();
+
+    // Table 1: destination_classification (`publication::destinations_of`)
+    harness.assert_table(
+        "destination_classification",
+        |row| {
+            let is_static_local = row.bool("is_static_local");
+            let is_file_scope = row.bool("is_file_scope");
+            let is_formal = row.bool("is_formal");
+            let is_body_declared = row.bool("is_body_declared");
+            // Drive through the real C analyzer: store a tracked handle into `x`.
+            // If `x` is a publication destination, `x = h;` emits a publication refusal.
+            let global_decl = if is_file_scope {
+                "struct b_handle *x; "
+            } else {
+                ""
+            };
+            let param = if is_formal {
+                "struct b_handle *x, int n"
+            } else {
+                "int n"
+            };
+            let local_decl = if is_static_local {
+                "static struct b_handle *x; "
+            } else if is_body_declared {
+                "struct b_handle *x; "
+            } else if !is_file_scope && !is_formal {
+                // Undeclared non-global cannot compile in C unless we declare a
+                // different variable and do not write into an outliving object.
+                "struct b_handle *other_local; "
+            } else {
+                ""
+            };
+            let store = if !is_static_local && !is_file_scope && !is_formal && !is_body_declared {
+                "other_local = h;"
+            } else {
+                "x = h;"
+            };
+            let body = format!(
+                "{global_decl}void w({param}) {{ {local_decl}struct b_handle *h; \
+                 h = b_open(0, 0, n); if (!h) {{ return; }} {store} b_close(h); }}"
+            );
+            has_publication_refusal(&body)
+        },
+        |row| row.expected_bool(),
+    );
+
+    // Table 2: direct_store_decision (`legacy_transfer.rs`)
+    harness.assert_table(
+        "direct_store_decision",
+        |row| {
+            let dest_outlives = row.bool("dest_outlives");
+            let kind = row.ctor("kind");
+            let dest_decl = if dest_outlives {
+                "struct b_handle *g_dest; int g_int; "
+            } else {
+                ""
+            };
+            let local_dest = if dest_outlives {
+                ""
+            } else {
+                "struct b_handle *g_dest; int g_int; "
+            };
+            let body = match kind.ctor {
+                "aliasOrStep" => {
+                    kind.expect_arity(3, &row.id);
+                    let tracked = kind.arg_bool(0, &row.id);
+                    let declared_scalar = kind.arg_bool(1, &row.id);
+                    let carries_int = kind.arg_bool(2, &row.id);
+                    if declared_scalar && carries_int {
+                        format!(
+                            "{dest_decl}void w(const char *p) {{ {local_dest}int fd; \
+                             fd = k_open(p); if (fd < 0) {{ return; }} g_int = fd; k_close(fd); }}"
+                        )
+                    } else if declared_scalar {
+                        format!(
+                            "{dest_decl}void w(int n) {{ {local_dest}g_int = n; }}"
+                        )
+                    } else if tracked {
+                        format!(
+                            "{dest_decl}void w(int n) {{ {local_dest}struct b_handle *h; \
+                             h = b_open(0, 0, n); if (!h) {{ return; }} g_dest = h; b_close(h); }}"
+                        )
+                    } else {
+                        format!(
+                            "{dest_decl}void w(struct b_handle *u) {{ {local_dest}g_dest = u; }}"
+                        )
+                    }
+                }
+                "acquire" => format!(
+                    "{dest_decl}void w(int n) {{ {local_dest}g_dest = b_open(0, 0, n); }}"
+                ),
+                "contractCall" => {
+                    kind.expect_arity(1, &row.id);
+                    let returns_custody = kind.arg_bool(0, &row.id);
+                    if returns_custody {
+                        format!(
+                            "{dest_decl}void w(int n) {{ {local_dest}g_dest = b_open(0, 0, n); }}"
+                        )
+                    } else {
+                        format!(
+                            "{dest_decl}void w(struct b_handle *h, int n) {{ {local_dest}g_int = b_write(h, n); }}"
+                        )
+                    }
+                }
+                "clearNull" => format!(
+                    "{dest_decl}void w(void) {{ {local_dest}g_dest = 0; }}"
+                ),
+                "opaqueValue" => format!(
+                    "{dest_decl}void w(int n) {{ {local_dest}g_int = n + 1; }}"
+                ),
+                other => panic!("unknown StoreKind `{other}`"),
+            };
+            if has_publication_refusal(&body) {
+                "refuseWithdraw"
+            } else {
+                "admit"
+            }
+        },
+        |row| row.expected_str(),
+    );
+
+    // Table 3: out_param_decision (`legacy_transfer.rs`)
+    harness.assert_table(
+        "out_param_decision",
+        |row| {
+            let is_out = row.bool("is_out_param");
+            let arg_outlives = row.bool("arg_outlives");
+            let body = match (is_out, arg_outlives) {
+                (true, true) => "void *g_out; void w(void) { y_fill(&g_out); y_release(g_out); }",
+                (true, false) => {
+                    "void w(void) { void *local_out; y_fill(&local_out); y_release(local_out); }"
+                }
+                (false, true) => "void *g_in; void w(void) { b_probe(g_in); }",
+                (false, false) => "void w(void *local_in) { b_probe(local_in); }",
+            };
+            if has_publication_refusal(body) {
+                "refuseWithdraw"
+            } else {
+                "admit"
+            }
+        },
+        |row| row.expected_str(),
+    );
+
+    harness.finish();
 }

@@ -1197,6 +1197,15 @@ settled-leak and monotone-forget decisions amending it are audited in
     `remaining-ctwin-residuals`.
 <!-- preserved:constraint-10:end -->
 
+**Lean parity.** `QCore.OutlivingStoreRefusal` (`AuditOutlivingStoreRefusal.lean`):
+`static_local_is_destination`, `unshadowed_file_scope_is_destination`,
+`shadowed_nonstatic_is_not_destination`, `acquire_into_outliving_refused`,
+`custody_call_into_outliving_refused`, `tracked_nonscalar_into_outliving_refused`,
+`tracked_descriptor_scalar_into_outliving_refused`, `clear_null_admitted`,
+`opaque_value_admitted`, `out_param_into_outliving_refused`,
+`refusal_never_safe`, and `refusal_retires_leak`, bound to `publication.rs` and
+`legacy_transfer.rs` via `tests/vectors/outliving_store_refusal.vectors.json`.
+
 <a id="constraint-10a"></a>
 
 <!-- preserved:constraint-10a:start -->
@@ -1236,6 +1245,15 @@ as rule 12e's tie names do.
 Rule 10a is amended by [rule 74d](#constraint-74d): the frame reads an even
 run of `&` tokens (the lexer's `&&`) as taking no address; only an odd run
 ends in the address operator.
+
+**Lean parity.** `QCore.RefusedBindingPoison` (`AuditRefusedBindingPoison.lean`):
+`non_plain_not_protected`, `undeclared_not_protected`,
+`static_local_not_protected`, `file_scope_unconditionally_not_protected`,
+`address_taken_not_protected`, `prefix_inc_dec_is_write`,
+`dot_member_is_write`, `postfix_inc_dec_is_write`, `assign_op_is_write`,
+`unbounded_always_poisons`, `unprotected_always_poisons`,
+`written_always_poisons`, and `spared_iff_all_three_premises`, bound to
+`legacy_c.rs` via `tests/vectors/refused_binding_poison.vectors.json`.
 
 <a id="constraint-10b"></a>
 
@@ -7268,6 +7286,14 @@ own anchor here.
     served-queue premise (C04.18) on `rd_kafka_q_wait_result` and
     `rd_kafka_q_purge0` is unchanged. Measured (corpus `66910c10` on main `579c2e6e2`, binary `21989e3e…`): **935 / 9 / 3,890 → 935 / 9 / 3,890** (`bdf5f1c8…` → `527a4cad…`), no status move, 102 Unknown rows trade leaves (`call to uncontracted function` 155 → `callback-member-open` 119, `callback-uncontracted` 16, `callback-withdrawn` 5 in `rdkafka_queue.c` by rule 13y, `callback-undecided` 1, access-gate refusals at member actuals 14); rule 12o validates `rd_kafka_op_destroy`'s arms in `rdkafka_op.c`; both op members close over the recorded units (27 and 4 candidates) and the fold reads them open for four data-only units (`CALLBACK-MEMBER-DATA-ONLY-UNITS`), demoting nothing; system 93 / 4 / 351 and slice 52 / 1 / 347 / 4 Pending, no row moves; the null property byte-identical on all three;
     [report](../reports/archive/gateway-and-clang/cg22-op-callbacks-served-queues/README.md).
+    **Lean parity.** `QCore.FunctionTypedefAbi` (`AuditFunctionTypedefAbi.lean`):
+    `one_ptr_to_function_is_fnptr`, `bare_function_type_is_unread`,
+    `deep_ptr_to_function_is_unread`, `bare_function_pointer_is_fnptr`,
+    `ptr_to_function_pointer_is_unread`, `alias_deep_ptr_refused`,
+    `alias_ptr_to_fnptr_refused`, `alias_then_project_matches_direct`,
+    `function_typedef_refuses_dirty_head`, `function_typedef_refuses_bad_name`,
+    and `function_typedef_refuses_empty_head`, bound to `legacy_declared_abi.rs`
+    via `tests/vectors/function_typedef_abi.vectors.json`.
 
 <a id="constraint-12q"></a>
 
@@ -10344,6 +10370,13 @@ that only when every arriving edge has it.
     direction). **Do not** reuse a cached memory value after a variable it
     names was assigned. Premise (trust boundary 28): the search's memory
     facts, so forgotten, hold for the C program.
+    **Lean parity.** `QCore.CachedMemoryInvalidation`
+    (`AuditCachedMemoryInvalidation.lean`): `mentions_empty_false`,
+    `untracked_forgets_entry`, `untracked_clears_cache`,
+    `mentioned_entry_forgotten`, `mentioned_entry_not_in_cache`,
+    `disjoint_entry_retained`, and `forget_mentions_subset`, bound to
+    `null_deref/witness.rs` via
+    `tests/vectors/cached_memory_invalidation.vectors.json`.
 
 <a id="constraint-15w"></a>
 
@@ -17159,6 +17192,14 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     computes anything new, so no Lean definition changes; the verdict join
     is `QCore`'s existing lattice join. Report:
     [FB plugin and chunk lifecycle audit](../reports/fb-plugin-chunk-lifecycle-audit/README.md).
+    **Lean parity.** `QCore.FunctionLinkerParity` (`AuditFunctionLinkerParity.lean`):
+    `run_fold_never_promotes`, `run_fold_demotes_sensitive_to_at_least_unknown`,
+    `non_verdict_row_is_unknown`, `demoted_safe_or_pending_unit_is_unknown`,
+    `unit_floor_ge_row`, `floored_ge_row`, `floored_ge_typed`,
+    `unprojected_is_at_least_unknown`, `non_safe_exports_no_summary`,
+    `relink_never_promotes`, `relink_ge_row`, and `linked_unit_ge_unit_gate`,
+    bound to `linker_parity.rs` and `Verdict::join` via
+    `crates/qcore-audit/tests/vectors/function_linker_parity.vectors.json`.
 
 <a id="constraint-111"></a>
 

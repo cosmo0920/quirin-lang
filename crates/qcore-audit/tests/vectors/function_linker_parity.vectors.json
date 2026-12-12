@@ -1,0 +1,297 @@
+{
+  "lean_audit": "AuditFunctionLinkerParity.lean",
+  "lean_module": "QCore.FunctionLinkerParity",
+  "module": "function_linker_parity",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.VerdictSemigroup.V",
+          "name": "status"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "relies_on_sensitive"
+        }
+      ],
+      "lean_fn": "applyRunFold",
+      "lean_output_type": "QCore.VerdictSemigroup.V",
+      "name": "run_fold",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "rf_safe_nonsensitive",
+          "input": {
+            "relies_on_sensitive": false,
+            "status": "safe"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "rf_safe_sensitive_demoted",
+          "input": {
+            "relies_on_sensitive": true,
+            "status": "safe"
+          }
+        },
+        {
+          "expected": "pending",
+          "id": "rf_pending_nonsensitive",
+          "input": {
+            "relies_on_sensitive": false,
+            "status": "pending"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "rf_pending_sensitive_demoted",
+          "input": {
+            "relies_on_sensitive": true,
+            "status": "pending"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "rf_unknown_nonsensitive",
+          "input": {
+            "relies_on_sensitive": false,
+            "status": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "rf_unknown_sensitive",
+          "input": {
+            "relies_on_sensitive": true,
+            "status": "unknown"
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "rf_unsafe_nonsensitive",
+          "input": {
+            "relies_on_sensitive": false,
+            "status": "provisionalUnsafe"
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "rf_unsafe_sensitive_stays_unsafe",
+          "input": {
+            "relies_on_sensitive": true,
+            "status": "provisionalUnsafe"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 7,
+      "fields": [
+        {
+          "ctor_arities": {
+            "dataOnly": 0,
+            "gatewayFailure": 0,
+            "otherUnrecognized": 0,
+            "verdict": 1
+          },
+          "lean_kind": "ctor",
+          "lean_type": "RowStatus",
+          "name": "status"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "any_demoted"
+        }
+      ],
+      "lean_fn": "unitFloor",
+      "lean_output_type": "QCore.VerdictSemigroup.V",
+      "name": "unit_floor",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "uf_safe_clean",
+          "input": {
+            "any_demoted": false,
+            "status": {
+              "args": [
+                "safe"
+              ],
+              "ctor": "verdict"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "uf_safe_demoted",
+          "input": {
+            "any_demoted": true,
+            "status": {
+              "args": [
+                "safe"
+              ],
+              "ctor": "verdict"
+            }
+          }
+        },
+        {
+          "expected": "pending",
+          "id": "uf_pending_clean",
+          "input": {
+            "any_demoted": false,
+            "status": {
+              "args": [
+                "pending"
+              ],
+              "ctor": "verdict"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "uf_pending_demoted",
+          "input": {
+            "any_demoted": true,
+            "status": {
+              "args": [
+                "pending"
+              ],
+              "ctor": "verdict"
+            }
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "uf_unsafe_demoted",
+          "input": {
+            "any_demoted": true,
+            "status": {
+              "args": [
+                "provisionalUnsafe"
+              ],
+              "ctor": "verdict"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "uf_gateway_failure",
+          "input": {
+            "any_demoted": false,
+            "status": "gatewayFailure"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "uf_data_only",
+          "input": {
+            "any_demoted": false,
+            "status": "dataOnly"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.VerdictSemigroup.V",
+          "name": "typed"
+        },
+        {
+          "ctor_arities": {
+            "listed": 1,
+            "unprojected": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "RowFloor",
+          "name": "floor"
+        }
+      ],
+      "lean_fn": "flooredVerdict",
+      "lean_output_type": "QCore.VerdictSemigroup.V",
+      "name": "floored_verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "fv_safe_and_safe",
+          "input": {
+            "floor": {
+              "args": [
+                "safe"
+              ],
+              "ctor": "listed"
+            },
+            "typed": "safe"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "fv_safe_floored_by_unknown",
+          "input": {
+            "floor": {
+              "args": [
+                "unknown"
+              ],
+              "ctor": "listed"
+            },
+            "typed": "safe"
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "fv_pending_floored_by_unsafe",
+          "input": {
+            "floor": {
+              "args": [
+                "provisionalUnsafe"
+              ],
+              "ctor": "listed"
+            },
+            "typed": "pending"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "fv_unknown_with_safe_floor",
+          "input": {
+            "floor": {
+              "args": [
+                "safe"
+              ],
+              "ctor": "listed"
+            },
+            "typed": "unknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "fv_safe_unprojected_becomes_unknown",
+          "input": {
+            "floor": "unprojected",
+            "typed": "safe"
+          }
+        },
+        {
+          "expected": "provisionalUnsafe",
+          "id": "fv_unsafe_unprojected_stays_unsafe",
+          "input": {
+            "floor": "unprojected",
+            "typed": "provisionalUnsafe"
+          }
+        }
+      ]
+    }
+  ]
+}
