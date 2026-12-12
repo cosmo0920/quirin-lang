@@ -1,0 +1,95 @@
+# Launch safeguards for external contract providers
+
+Base `9b36d51bb`. The [operator guide](../../../providers/quirin-provider-plugin/README.md#admit-external-providers)
+walks through staging, signing, composing, revoking and checking a release.
+The [admission rules](../provider-admission/README.md) still apply. This
+landing changes the requirements on external includes and adds a way to
+certify a specific resource claim. Adding another compatible provider
+requires no host rebuild or edit to the shipped catalog.
+
+## From publication to verdict
+
+1. The SDK packages a checker. The publisher signs the release payload.
+   The operator obtains the public key independently, verifies the signature
+   and approves that exact release. The [reader](../../../crates/qcore-contract/src/load_path_manifest/publisher.rs)
+   verifies the signature on every load against the operator's key for that
+   crate. Earlier unsigned approvals require a fresh review. Repository
+   paths and inline entries continue to designate operator-trusted code.
+2. Before execution the audit matches the approved identity to the verified
+   package. The [host](../../../crates/qcore-verifier-host/src/admitted_isolation.rs)
+   applies the fixed `linux-admitted-v1` policy. Failure to isolate a checker
+   gives Unknown. The [audit adapter](../../../crates/qcore-audit/src/user_plugins.rs)
+   requires an enforcement receipt for any answer. It records the publisher,
+   profile, enforcement outcome and limits alongside the binding.
+3. For each admitted module the operator may pin an independently obtained
+   [implementation](../../../crates/qcore-contract/src/load_path_manifest/replay.rs)
+   and state how the audited build resolves the symbols to it. The reader
+   captures the file outside all release trees. The exact catalog, including
+   this premise, the implementation and the signed declarations determine
+   the task. A checker cannot select the source or the obligations.
+4. The [SDK](../../../providers/quirin-provider-plugin/src/checker.rs)
+   can propose parameter and result modes for each symbol. The
+   [trusted checker](../../../crates/qcore-verification/src/user_contract_replay.rs)
+   requires the exact sorted inventory, task and source digests. It derives
+   a whole-unit certificate using the C gateway with no provider contracts,
+   rechecks it against an independently derived context and compares each
+   function's ABI and validated inferred modes with both the declaration
+   and the proposal. No provider implementation is linked into the host.
+5. The binding records the replay task, input identity and accepted witness.
+   A caller or unit retains its own obligations, joined verdict, contributor
+   records and taint. A certified contribution cannot lower a host verdict.
+
+## What the result establishes
+
+| Input or event | Effect |
+|---|---|
+| Missing or invalid authorization, stale source or ambiguous catalog | Selection refused (`QI014`) |
+| Failed package, policy, process or evidence check | Unknown |
+| Matching v1 user witness without semantic replay | Pending (`QP016`) |
+| Body modes without matching independent inference | Unknown (`QP009`) |
+| All v2 body obligations discharged | Safe contribution for the specified modes and implementation only |
+
+`quirin.user-contract-body.v2` covers plain resource modes with one
+`user_contract_body_modes` obligation per bound symbol, on an anonymous,
+self-contained C11 unit with a single path per function. A missing definition,
+unsupported preprocessing, an open premise, additional effects or a mismatched
+ABI prevents certification. Link resolution in the deployed build is an
+explicit operator premise. The checker does not establish compiler
+equivalence, arbitrary contract clauses or an Unsafe counterexample.
+
+The [Lean model](../../../proof/QCore/UserContractBodyReplay.lean) proves
+scope and identity, exact nonempty coverage, independent agreement for each
+obligation, rejection of missing summaries and preservation of non-Safe
+contributions. It takes gateway validity, linkage, authentication, kernel
+enforcement and implementation correspondence as premises.
+[Publisher authentication](../provider-launch-auth/README.md) and
+[isolation](../provider-launch-isolation/README.md) record the supporting
+models, tests and limits. Require a protected installation and trusted host
+runtime. The executable digest covers the executable and its embedded
+template. Keep auxiliary files under operator control. The policy does not
+hide metadata or timing, and build tools need their own isolation.
+
+## Development evidence
+
+Private logs in this checkout are under `private/provider-launch/`. The
+focused SDK proposal test passed (1), as did the initial body replay tests
+(3) before integration. Cargo check, the CLI build and development Clippy
+checks exited 0 (`first-check.log`, `sdk-dev.log`, `replay-dev.log`,
+`launch-build.log`, `*-clippy.log`). The initial Lean build exited 1 on
+tuple arguments and a theorem binder. The corrected model built successfully
+(`lean-dev.log`, `lean-dev-2.log`). The first residual sweep used comma-separated
+names and exited 1. Passing separate card names corrected the invocation.
+The [CLI fixture](../../../crates/qcore-audit/tests/user_contract_plugins/body_replay.rs)
+covers matching declarations and incorrect inference, changed linkage,
+missing and reordered modes, stale bytes, linked files, missing definitions,
+ABI drift, opaque calls, unsupported preprocessing and caller propagation.
+
+## Follow-ons
+
+`W45-PLUGIN-CERTIFICATE-CHECKER` is discharged for this precisely scoped
+profile. `W45-PLUGIN-OBLIGATION-PROPERTY` remains relevant to generic v1
+claims. Counterexample validation, general linkage evidence, configurable
+trusted execution profiles and the separate audit subcommand launcher
+remain outside this admission route. Other platforms need independently
+tested isolation policies. Existing providers and shipped inventory locks
+are unchanged. This cycle makes no registry release or corpus coverage claim.

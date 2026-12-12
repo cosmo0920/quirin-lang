@@ -1,0 +1,34 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PROVIDER-LAUNCH",
+  "base": "9b36d51bb",
+  "measured_tip": "7babcfe5f",
+  "increment_paragraph": "**Independent provider replay (2026-12-12, base `9b36d51bb`).** [The audit](../../reports/provider-launch/README.md) executes each signed external binding under the mandatory host policy. An operator can pin an independent C11 implementation and its linkage premise per module. The core checks a complete custody certificate, ABI and inferred parameter and result modes against the signed declarations and the checker proposal. Only this scoped contribution can certify a user claim. V1 echoes stay Pending and failed checks remain Unknown.",
+  "status_edits": [
+    {
+      "section": "## Evidence boundaries",
+      "old": "- **Plugins.** A matching user-contract v1 witness or subcommand v1 check\n  record establishes identity and coverage only. A valid self-assertion stays\n  Pending for independent review. A mismatch is Unknown. The\n  [admission report](reports/provider-admission/README.md) documents the\n  operator approval, taint and replay boundaries.",
+      "new": "- **Plugins.** [Admitted checkers](reports/provider-launch/README.md)\n  require publisher authentication and a fixed Linux isolation policy.\n  Independent replay can certify plain resource modes under an explicit\n  implementation linkage premise. A v1 user witness or subcommand check\n  record establishes identity and coverage only. A valid self-assertion\n  stays Pending. A mismatch is Unknown."
+    },
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| Registered follow-ups | **1,170**",
+      "new": "| Registered follow-ups | **1,169**"
+    }
+  ],
+  "ledger": [
+    {
+      "operation": "retire",
+      "id": "W45-PLUGIN-CERTIFICATE-CHECKER",
+      "why": "The CLI registers AdmittedReplay for the quirin.user-contract-body.v2 profile. The operator-held C11 fixture certifies a caller and rejects changed tasks, modes, ABI and implementation. A matching claim and declaration cannot substitute for independently inferred modes.",
+      "source": "docs/reports/provider-launch/README.md"
+    },
+    {
+      "operation": "amend",
+      "id": "W45-PLUGIN-OBLIGATION-PROPERTY",
+      "text": "PROVIDER-LAUNCH derives the dedicated user_contract_body_modes property for the independently checked v2 profile. Generic v1 binding claims still use parameter_mode_respected and cannot certify a caller.",
+      "source": "docs/reports/provider-launch/README.md"
+    }
+  ],
+  "profiles": []
+}
