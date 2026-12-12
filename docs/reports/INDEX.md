@@ -1181,6 +1181,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [pr2-ct16-loans](pr2-ct16-loans/README.md) | PR2-CT16 — CT16 returns loans across the worker error path |
 
+| [pr2-lang-stack-and-raw-pointer](pr2-lang-stack-and-raw-pointer/README.md) | PR2-LANG — Stack-Capturable Locals (CT44) and Raw Pointers (CT47) |
+
 | [premise-contracts-integration](archive/contracts-and-premises/premise-contracts-integration/README.md) | Concrete premise contract integration |
 
 | [premise-decomposition-cycle1](premise-decomposition-cycle1/README.md) | cJSON representation premise decomposition, cycle 1 |

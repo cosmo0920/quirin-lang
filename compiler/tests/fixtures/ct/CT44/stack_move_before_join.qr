@@ -1,0 +1,36 @@
+#import std.concurrency;
+concurrency checked;
+
+// CT44 second disjunct on stack-capturable local: the environment moves
+// (`move local`) to a second worker while the first worker holds a stack borrow.
+fn reader(payload: borrow<stack<i32>>) -> i32 {
+  let seen = qcore_stack_read(payload);
+  return seen;
+}
+fn consumer(payload: stack<i32> use one) -> i32 {
+  let seen = qcore_stack_read(payload);
+  return seen;
+}
+fn main() -> i32 effects { spawn, join, may_block } {
+  let local = qcore_stack_local(7);
+  thread scope s {
+    match spawn s reader(read local share FULL) {
+      Result::Ok { value: h1 } => {
+        match spawn s consumer(move local) {
+          Result::Ok { value: h2 } => {
+            let a = join move h1?;
+            let b = join move h2?;
+            return a;
+          }
+          Result::Err { error: e2 } => {
+            let a = join move h1?;
+            return a;
+          }
+        }
+      }
+      Result::Err { error: e1 } => {
+        return 1;
+      }
+    }
+  }
+}

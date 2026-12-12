@@ -421,6 +421,18 @@ fn instruction_slots(kind: &TaskInstructionKind) -> Vec<SlotId> {
             slots
         }
         TaskInstructionKind::DropBuffer { buffer } => vec![*buffer],
+        TaskInstructionKind::InitStackLocal {
+            value_slot, value, ..
+        } => {
+            let mut slots = vec![*value_slot];
+            slots.extend(operand_slots(value));
+            slots
+        }
+        TaskInstructionKind::ReadStackLocal { local, value_slot } => vec![*local, *value_slot],
+        TaskInstructionKind::DropStackLocal { local } => vec![*local],
+        TaskInstructionKind::TakeRawPtr {
+            source, value_slot, ..
+        } => vec![*source, *value_slot],
         TaskInstructionKind::BindScalar { slot, value } => {
             let mut slots = vec![*slot];
             slots.extend(operand_slots(value));

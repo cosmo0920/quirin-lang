@@ -194,6 +194,20 @@ enum Scalar {
     /// contextual: it is recognised only immediately before `<Buffer>` in a
     /// task parameter type, a spelling that refused before this card.
     WriteLease(FixedType),
+    /// `stack<T>`: a frame-local stack-allocated cell (card `PR2-LANG`, CT44).
+    /// Requires no `alloc` effect; reclaimed automatically at frame exit once
+    /// all borrows are joined.
+    StackLocal(FixedType),
+    /// `borrow<stack<T>>`: a scoped read-only borrow of a parent frame's
+    /// `stack<T>` (card `PR2-LANG`, CT44).
+    StackBorrow(FixedType),
+    /// `ptr<const, T>` or `ptr<mut, T>`: a raw, unowned pointer value type
+    /// (card `PR2-LANG`, CT47). Locally `Copy`, never transferable across a
+    /// task boundary.
+    RawPointer {
+        mutable: bool,
+        pointee: FixedType,
+    },
     I32,
     /// Every other type of the §G02t fixed-width table (card
     /// `W48-QR-SCALAR-TYPES-R4`); `i32` keeps its own variant.
@@ -237,11 +251,49 @@ fn buffer_payload(tokens: &[Token]) -> Option<FixedType> {
     }
 }
 
+/// Parse `stack<T>` (card `PR2-LANG`, CT44), where `T` is any §G02t type.
+fn stack_payload(tokens: &[Token]) -> Option<FixedType> {
+    match tokens {
+        [head, lt, ty, gt]
+            if word(Some(head), "stack")
+                && symbol(Some(lt), Symbol::Less)
+                && symbol(Some(gt), Symbol::Greater) =>
+        {
+            name(Some(ty)).and_then(FixedType::parse_admitting_floats)
+        }
+        _ => None,
+    }
+}
+
 fn scalar(tokens: &[Token]) -> Option<Scalar> {
     match tokens {
+        [kind, lt, qual, comma, ty, gt]
+            if word(Some(kind), "ptr")
+                && symbol(Some(lt), Symbol::Less)
+                && symbol(Some(comma), Symbol::Comma)
+                && symbol(Some(gt), Symbol::Greater) =>
+        {
+            let mutable = if word(Some(qual), "mut") {
+                true
+            } else if word(Some(qual), "const") {
+                false
+            } else {
+                return None;
+            };
+            let pointee = name(Some(ty)).and_then(FixedType::parse_admitting_floats)?;
+            Some(Scalar::RawPointer { mutable, pointee })
+        }
         [kind, lt, inner @ .., gt]
             if symbol(Some(lt), Symbol::Less) && symbol(Some(gt), Symbol::Greater) =>
         {
+            if word(Some(kind), "stack") {
+                return stack_payload(tokens).map(Scalar::StackLocal);
+            }
+            if word(Some(kind), "borrow")
+                && let Some(payload) = stack_payload(inner)
+            {
+                return Some(Scalar::StackBorrow(payload));
+            }
             let payload = buffer_payload(inner)?;
             if word(Some(kind), "own") {
                 Some(Scalar::OwnedBuffer(payload))
@@ -262,10 +314,16 @@ fn scalar(tokens: &[Token]) -> Option<Scalar> {
 impl Scalar {
     /// The `i32`-payload Buffer, `own<Buffer>`.
     const OWNED_BUFFER: Self = Self::OwnedBuffer(FixedType::I32);
-    /// The payload type of a Buffer, a loan or a lease.
+    /// The payload type of a Buffer, loan, lease, stack local, stack borrow,
+    /// or raw pointer.
     fn payload(self) -> Option<FixedType> {
         match self {
-            Self::OwnedBuffer(ty) | Self::ReadLoan(ty) | Self::WriteLease(ty) => Some(ty),
+            Self::OwnedBuffer(ty)
+            | Self::ReadLoan(ty)
+            | Self::WriteLease(ty)
+            | Self::StackLocal(ty)
+            | Self::StackBorrow(ty)
+            | Self::RawPointer { pointee: ty, .. } => Some(ty),
             _ => None,
         }
     }
@@ -461,9 +519,24 @@ fn signature(
     let groups = if close == 3 {
         Vec::new()
     } else {
-        tokens[3..close]
-            .split(|token| symbol(Some(token), Symbol::Comma))
-            .collect::<Vec<_>>()
+        // Split parameter list on top-level commas only, preserving commas
+        // inside angle-bracketed type arguments such as `ptr<const, i32>`.
+        let slice = &tokens[3..close];
+        let mut groups = Vec::new();
+        let mut depth = 0usize;
+        let mut start = 0usize;
+        for (i, token) in slice.iter().enumerate() {
+            if symbol(Some(token), Symbol::Less) {
+                depth += 1;
+            } else if symbol(Some(token), Symbol::Greater) {
+                depth = depth.saturating_sub(1);
+            } else if depth == 0 && symbol(Some(token), Symbol::Comma) {
+                groups.push(&slice[start..i]);
+                start = i + 1;
+            }
+        }
+        groups.push(&slice[start..]);
+        groups
     };
     if groups.len() != typed.parameters.len() {
         return Err(bad("task parameter metadata disagrees with the source"));
@@ -538,6 +611,33 @@ fn signature(
             // worker-side range write is the named residual
             // `WRITE-LEND-TASKS-EXERCISE`.
             Scalar::WriteLease(payload)
+        } else if group.len() >= 8
+            && let Some(Scalar::StackLocal(payload)) = scalar(&group[2..group.len() - 2])
+            && word(group.get(group.len() - 2), "use")
+            && word(group.last(), "one")
+            && parameter
+                .usage
+                .as_ref()
+                .is_some_and(|usage| usage.value == qcore_core::usage::Usage::ONE)
+        {
+            // Card `PR2-LANG` (CT44): `stack<T> use one` receives a moved
+            // frame-local stack cell.
+            Scalar::StackLocal(payload)
+        } else if group.len() >= 9
+            && let Some(Scalar::StackBorrow(payload)) = scalar(&group[2..])
+            && parameter.usage.is_none()
+        {
+            // Card `PR2-LANG` (CT44): `borrow<stack<T>>` receives a scoped
+            // read-only borrow of a parent frame's `stack<T>`.
+            Scalar::StackBorrow(payload)
+        } else if group.len() >= 8
+            && let Some(raw @ Scalar::RawPointer { .. }) = scalar(&group[2..])
+            && parameter.usage.is_none()
+        {
+            // Card `PR2-LANG` (CT47): `ptr<const, T>` / `ptr<mut, T>` parameter
+            // parses here so that any spawn capture reaches the transferability
+            // judgment at the crossing boundary (`Q600`).
+            raw
         } else {
             return Err(bad(
                 "task parameters require i32, own<Buffer> use one, an ungraded borrow<Buffer>, \
@@ -640,7 +740,16 @@ fn result_and_effects(
         }
         spelled => Shape::Scalar(
             scalar(spelled)
-                .filter(|kind| !matches!(kind, Scalar::ReadLoan(_) | Scalar::WriteLease(_)))
+                .filter(|kind| {
+                    !matches!(
+                        kind,
+                        Scalar::ReadLoan(_)
+                            | Scalar::WriteLease(_)
+                            | Scalar::StackLocal(_)
+                            | Scalar::StackBorrow(_)
+                            | Scalar::RawPointer { .. }
+                    )
+                })
                 .ok_or_else(|| bad("task functions support i32, unit and own<Buffer> results"))?,
         ),
     };
@@ -772,6 +881,9 @@ impl Scalar {
             Self::OwnedBuffer(payload) => ScalarType::OwnedBuffer(payload),
             Self::ReadLoan(payload) => ScalarType::ReadLoan(payload),
             Self::WriteLease(payload) => ScalarType::WriteLease(payload),
+            Self::StackLocal(payload) => ScalarType::StackLocal(payload),
+            Self::StackBorrow(payload) => ScalarType::StackBorrow(payload),
+            Self::RawPointer { mutable, pointee } => ScalarType::RawPointer { mutable, pointee },
             Self::I32 => ScalarType::I32,
             Self::Fixed(ty) => ScalarType::Fixed(ty),
             Self::Unit => ScalarType::Unit,
@@ -892,6 +1004,9 @@ fn transfer_kind(scalar: Scalar) -> qcore_core::transfer::TransferKind {
         Scalar::OwnedBuffer(_) => TransferKind::OwnedBuffer,
         Scalar::ReadLoan(_) => TransferKind::ReadLoan,
         Scalar::WriteLease(_) => TransferKind::WriteLease,
+        Scalar::StackLocal(_) => TransferKind::StackLocal,
+        Scalar::StackBorrow(_) => TransferKind::StackBorrow,
+        Scalar::RawPointer { .. } => TransferKind::RawPointer,
     }
 }
 
@@ -969,6 +1084,12 @@ fn scalar_spelling(scalar: Scalar) -> String {
         Scalar::OwnedBuffer(payload) => buffer("own", payload),
         Scalar::ReadLoan(payload) => buffer("borrow", payload),
         Scalar::WriteLease(payload) => buffer("lend", payload),
+        Scalar::StackLocal(payload) => format!("`stack<{payload}>`"),
+        Scalar::StackBorrow(payload) => format!("`borrow<stack<{payload}>>`"),
+        Scalar::RawPointer { mutable, pointee } => {
+            let qual = if mutable { "mut" } else { "const" };
+            format!("`ptr<{qual}, {pointee}>`")
+        }
     }
 }
 
@@ -1067,6 +1188,7 @@ fn transfer_refusal_message(
                         match qcore_core::transfer::received_kind(transfer_kind(place), admitted) {
                             TransferKind::ReadLoan => "`borrow<Buffer>`".to_owned(),
                             TransferKind::WriteLease => "`lend<Buffer>`".to_owned(),
+                            TransferKind::StackBorrow => "`borrow<stack<...>>`".to_owned(),
                             _ => kind.clone(),
                         }
                     }
@@ -1078,6 +1200,13 @@ fn transfer_refusal_message(
                  declares it receives {declared}"
             )
         }
+        TransferRefusal::KindNotTransferable(
+            qcore_core::transfer::NotTransferable::NoTransferOrShareContract,
+        ) => format!(
+            "the transferability judgment refuses this capture: {kind} is Copy locally as a \
+             bit pattern, but carries no declared cross-thread transfer or share contract, so \
+             automatic cross-thread acceptance is refused in every capture mode"
+        ),
         TransferRefusal::KindNotTransferable(_) => format!(
             "the transferability judgment refuses this capture: {kind} carries no \
              transfer or share contract, so it does not cross a spawn boundary in any \
@@ -1268,6 +1397,9 @@ fn lower(
             "qcore_buffer_new"
                 | "qcore_buffer_read"
                 | "qcore_buffer_write"
+                | "qcore_stack_local"
+                | "qcore_stack_read"
+                | "qcore_raw_ptr"
                 | "qcore_error_payload"
                 | "AllocError"
                 // Card `W48-QR-SCALAR-TYPES-R4`: the builtin §G02t error type.
@@ -2223,6 +2355,156 @@ impl<'a> Builder<'a> {
         Ok(Some((initial, payload)))
     }
 
+    /// Card `PR2-LANG` (CT44, CT47): lower `qcore_stack_local(VAL)`,
+    /// `qcore_stack_read(NAME)`, and `qcore_raw_ptr(NAME)`.
+    fn stack_or_raw_ptr_initializer(
+        &mut self,
+        tokens: &[Token],
+        annotation: Option<Scalar>,
+        span: Span,
+        slot: usize,
+    ) -> Result<Option<ValueType>, SourceDiagnostic> {
+        if word(tokens.first(), "qcore_stack_local") {
+            if !symbol(tokens.get(1), Symbol::LeftParen)
+                || matching(tokens, 1, Symbol::LeftParen, Symbol::RightParen)
+                    != Some(tokens.len().saturating_sub(1))
+            {
+                return Err(failure(
+                    span,
+                    SemanticPass::OrdinaryTypes,
+                    "qcore_stack_local requires one complete scalar argument",
+                ));
+            }
+            let arg = &tokens[2..tokens.len() - 1];
+            let (initial, payload) = if let Some(Scalar::StackLocal(ty)) = annotation
+                && ty != FixedType::I32
+                && let Some(lit) = self.fixed_literal(arg, ty, span)
+            {
+                (lit?, ty)
+            } else {
+                let (val, kind) = self.scalar_operand(arg, span)?;
+                let payload = match kind {
+                    Scalar::I32 => FixedType::I32,
+                    Scalar::Fixed(ty) => ty,
+                    _ => {
+                        return Err(failure(
+                            span,
+                            SemanticPass::OrdinaryTypes,
+                            "qcore_stack_local requires a scalar initializer",
+                        ));
+                    }
+                };
+                (val, payload)
+            };
+            self.instruction(
+                span,
+                TaskInstructionKind::InitStackLocal {
+                    value_slot: slot,
+                    payload,
+                    value: initial,
+                },
+            );
+            return Ok(Some(ValueType::Scalar(Scalar::StackLocal(payload))));
+        }
+        if word(tokens.first(), "qcore_stack_read") {
+            if tokens.len() != 4
+                || !symbol(tokens.get(1), Symbol::LeftParen)
+                || !symbol(tokens.get(3), Symbol::RightParen)
+            {
+                return Err(failure(
+                    span,
+                    SemanticPass::OrdinaryTypes,
+                    "qcore_stack_read requires one exact stack-local or stack-borrow name",
+                ));
+            }
+            let target_name = name(tokens.get(2)).ok_or_else(|| {
+                failure(
+                    span,
+                    SemanticPass::OrdinaryTypes,
+                    "qcore_stack_read requires a name",
+                )
+            })?;
+            let (id, kind) = self.lookup(target_name, span)?;
+            let ValueType::Scalar(Scalar::StackLocal(payload) | Scalar::StackBorrow(payload)) =
+                kind
+            else {
+                return Err(failure(
+                    span,
+                    SemanticPass::OrdinaryTypes,
+                    "qcore_stack_read requires stack<T> or borrow<stack<T>>",
+                ));
+            };
+            self.instruction(
+                span,
+                TaskInstructionKind::ReadStackLocal {
+                    local: id.0 as usize,
+                    value_slot: slot,
+                },
+            );
+            return Ok(Some(ValueType::Scalar(Scalar::of(payload))));
+        }
+        if word(tokens.first(), "qcore_raw_ptr") {
+            if tokens.len() != 4
+                || !symbol(tokens.get(1), Symbol::LeftParen)
+                || !symbol(tokens.get(3), Symbol::RightParen)
+            {
+                return Err(failure(
+                    span,
+                    SemanticPass::OrdinaryTypes,
+                    "qcore_raw_ptr requires one exact local binding name",
+                ));
+            }
+            let target_name = name(tokens.get(2)).ok_or_else(|| {
+                failure(
+                    span,
+                    SemanticPass::OrdinaryTypes,
+                    "qcore_raw_ptr requires a name",
+                )
+            })?;
+            let (id, kind) = self.lookup(target_name, span)?;
+            let (pointee, can_mut) = match kind {
+                ValueType::Scalar(Scalar::OwnedBuffer(ty) | Scalar::StackLocal(ty)) => (ty, true),
+                ValueType::Scalar(Scalar::ReadLoan(ty) | Scalar::StackBorrow(ty)) => (ty, false),
+                ValueType::Scalar(Scalar::I32) => (FixedType::I32, false),
+                ValueType::Scalar(Scalar::Fixed(ty)) => (ty, false),
+                _ => {
+                    return Err(failure(
+                        span,
+                        SemanticPass::OrdinaryTypes,
+                        "qcore_raw_ptr requires a scalar, stack local, owned buffer, or borrow",
+                    ));
+                }
+            };
+            let mutable = match annotation {
+                Some(Scalar::RawPointer { mutable: true, .. }) => {
+                    if !can_mut {
+                        return Err(failure(
+                            span,
+                            SemanticPass::OrdinaryTypes,
+                            "cannot derive `ptr<mut, ...>` from an immutable scalar or read-only borrow",
+                        ));
+                    }
+                    true
+                }
+                _ => false,
+            };
+            self.instruction(
+                span,
+                TaskInstructionKind::TakeRawPtr {
+                    source: id.0 as usize,
+                    value_slot: slot,
+                    mutable,
+                    pointee,
+                },
+            );
+            return Ok(Some(ValueType::Scalar(Scalar::RawPointer {
+                mutable,
+                pointee,
+            })));
+        }
+        Ok(None)
+    }
+
     fn buffer_initializer(
         &mut self,
         tokens: &[Token],
@@ -2745,6 +3027,21 @@ impl<'a> Builder<'a> {
                         "a read loan cannot be copied; it admits only a checked buffer read",
                     ));
                 }
+                if matches!(scalar, Scalar::StackLocal(_)) {
+                    return Err(self.bad(
+                        span,
+                        "stack locals require explicit move, read share, or qcore_stack_read",
+                    ));
+                }
+                if matches!(scalar, Scalar::StackBorrow(_)) {
+                    return Err(self.bad(
+                        span,
+                        "a stack borrow cannot be copied; it admits only qcore_stack_read",
+                    ));
+                }
+                if matches!(scalar, Scalar::WriteLease(_)) {
+                    return Err(self.bad(span, "a write lease cannot be copied"));
+                }
                 Ok((ScalarOperand::Slot(symbol.0 as usize), scalar))
             }
             _ => Err(self.bad(
@@ -2942,6 +3239,7 @@ impl<'a> Builder<'a> {
                 Scalar::ReadLoan(payload) | Scalar::WriteLease(payload) => {
                     Scalar::OwnedBuffer(payload)
                 }
+                Scalar::StackBorrow(payload) => Scalar::StackLocal(payload),
                 other => other,
             };
             // Card CT46-SENDSYNC. A non-scalar binding has no transferable
@@ -2979,8 +3277,10 @@ impl<'a> Builder<'a> {
                 (SourceCaptureMode::Copy, Scalar::I32 | Scalar::Fixed(_)) => {
                     Some(EnumeratedCapture::Copy)
                 }
-                (SourceCaptureMode::Move, Scalar::OwnedBuffer(_)) => Some(EnumeratedCapture::Move),
-                (SourceCaptureMode::Read { .. }, Scalar::ReadLoan(_)) => {
+                (SourceCaptureMode::Move, Scalar::OwnedBuffer(_) | Scalar::StackLocal(_)) => {
+                    Some(EnumeratedCapture::Move)
+                }
+                (SourceCaptureMode::Read { .. }, Scalar::ReadLoan(_) | Scalar::StackBorrow(_)) => {
                     Some(EnumeratedCapture::Lend)
                 }
                 (SourceCaptureMode::LendWrite { .. }, Scalar::WriteLease(_)) => {
@@ -3155,6 +3455,9 @@ impl<'a> Builder<'a> {
                 return Ok(Shape::Scalar(match (&capture.mode, scalar) {
                     (SourceCaptureMode::Read { .. }, Scalar::OwnedBuffer(payload)) => {
                         Scalar::ReadLoan(payload)
+                    }
+                    (SourceCaptureMode::Read { .. }, Scalar::StackLocal(payload)) => {
+                        Scalar::StackBorrow(payload)
                     }
                     (SourceCaptureMode::LendWrite { .. }, Scalar::OwnedBuffer(payload)) => {
                         Scalar::WriteLease(payload)
@@ -3758,6 +4061,13 @@ impl<'a> Builder<'a> {
                         self.buffer_initializer(rhs, statement.span, id.0 as usize)?
                     {
                         kind
+                    } else if let Some(kind) = self.stack_or_raw_ptr_initializer(
+                        rhs,
+                        annotation,
+                        statement.span,
+                        id.0 as usize,
+                    )? {
+                        kind
                     } else if let Some(kind) = self.record_initializer(rhs, statement.span, id)? {
                         // Card `W48-QR-TASK-RECORD-CAPTURES`: a construction, a
                         // field read, or a copy of a record of scalars.
@@ -3901,15 +4211,27 @@ impl<'a> Builder<'a> {
                         return Err(self.bad(statement.span, "buffer drop requires one exact name"));
                     }
                     let (id, kind) = self.lookup(place, statement.span)?;
-                    if !matches!(kind, ValueType::Scalar(Scalar::OwnedBuffer(_))) {
-                        return Err(self.bad(statement.span, "drop requires an owned buffer"));
+                    match kind {
+                        ValueType::Scalar(Scalar::OwnedBuffer(_)) => {
+                            self.instruction(
+                                statement.span,
+                                TaskInstructionKind::DropBuffer {
+                                    buffer: id.0 as usize,
+                                },
+                            );
+                        }
+                        ValueType::Scalar(Scalar::StackLocal(_)) => {
+                            self.instruction(
+                                statement.span,
+                                TaskInstructionKind::DropStackLocal {
+                                    local: id.0 as usize,
+                                },
+                            );
+                        }
+                        _ => {
+                            return Err(self.bad(statement.span, "drop requires an owned buffer"));
+                        }
                     }
-                    self.instruction(
-                        statement.span,
-                        TaskInstructionKind::DropBuffer {
-                            buffer: id.0 as usize,
-                        },
-                    );
                 }
                 StatementKind::Assignment { .. }
                     if records::token_path(&tokens, 0).is_some_and(|(root, path, after)| {

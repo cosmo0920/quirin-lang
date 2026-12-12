@@ -109,11 +109,11 @@ theorem no_duplicated_kind_is_shareable :
           QCore.Transferability.mutablyShareableUnder (QCore.Transferability.transferable k) = none := by
   decide
 
-theorem only_owned_buffer_and_protected_resource_are_shareable :
+theorem only_owned_buffer_protected_resource_and_stack_local_are_shareable :
     ∀ k ∈ QCore.Transferability.allKinds,
       (QCore.Transferability.shareableUnder (QCore.Transferability.transferable k) ≠ none ∨
         QCore.Transferability.mutablyShareableUnder (QCore.Transferability.transferable k) ≠ none) →
-        k = .ownedBuffer ∨ k = .protectedResource := by
+        k = .ownedBuffer ∨ k = .protectedResource ∨ k = .stackLocal := by
   decide
 
 /-! ## CT47: measured raw-pointer boundary and `write` capture arm -/

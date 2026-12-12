@@ -32,7 +32,7 @@ import QCore.Transferability
 -- statements range over really are complete.
 #print axioms QCore.Transferability.kindInventoryIsComplete
 #print axioms QCore.Transferability.kindInventoryHasNoDuplicates
-#print axioms QCore.Transferability.kindInventoryHasSeventeenEntries
+#print axioms QCore.Transferability.kindInventoryHasTwentyEntries
 #print axioms QCore.Transferability.tagInventoryIsComplete
 #print axioms QCore.Transferability.tagInventoryHasNoDuplicates
 #print axioms QCore.Transferability.tagInventoryHasFifteenEntries
@@ -118,6 +118,14 @@ import QCore.Transferability
 -- at any point of the interleaving.
 #print axioms QCore.Transferability.mutablyShareableUnder
 #print axioms QCore.Transferability.exactlyOneKindIsMutablyShareable
+
+-- Card `PR2-LANG`: raw pointers (CT47), stack locals (CT44), and conservativity.
+#print axioms QCore.Transferability.rawPointerIsNeverTransferable
+#print axioms QCore.Transferability.rawPointerNeverAdmitsAnyCapture
+#print axioms QCore.Transferability.rawPointerRefusalNamesMissingContract
+#print axioms QCore.Transferability.stackLocalOnlyMovesOrLendsReadShare
+#print axioms QCore.Transferability.stackBorrowIsNeverTransferable
+#print axioms QCore.Transferability.conservativity_over_prior_seventeen_kinds
 #print axioms QCore.Transferability.leaseObligationHolds
 
 -- Card `W48-QR-TASK-RECORD-CAPTURES`: the aggregate kind, decided from its

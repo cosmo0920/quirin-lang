@@ -1,0 +1,24 @@
+#import std.concurrency;
+concurrency checked;
+
+// CT44 explicit stack-local expiry before join: `drop local;` while a child
+// still holds `borrow<stack<i32>>`. Refused at Q600 (`LoanOutstanding`).
+fn reader(payload: borrow<stack<i32>>) -> i32 {
+  let seen = qcore_stack_read(payload);
+  return seen;
+}
+fn main() -> i32 effects { spawn, join, may_block } {
+  let local = qcore_stack_local(7);
+  thread scope s {
+    match spawn s reader(read local share FULL) {
+      Result::Ok { value: handle } => {
+        drop local;
+        let seen = join move handle?;
+        return seen;
+      }
+      Result::Err { error: failure } => {
+        return 1;
+      }
+    }
+  }
+}
