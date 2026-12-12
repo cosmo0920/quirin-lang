@@ -70,6 +70,7 @@ inductive CertReplay where
   | unrecognizedSchema
   | digestMismatch
   | unboundOrRefuted
+  | boundRecord
   | accepted (fullCover : Bool)
   deriving DecidableEq, Repr
 
@@ -80,6 +81,7 @@ def classifySafeClaim (replay : CertReplay) : Verdict :=
   | .unrecognizedSchema => .pending
   | .digestMismatch => .unknown
   | .unboundOrRefuted => .unknown
+  | .boundRecord => .pending
   | .accepted true => .safe
   | .accepted false => .unknown
 
@@ -104,7 +106,8 @@ theorem unbound_or_refuted_cert_is_unknown :
 
 theorem uncertified_stays_pending :
     classifySafeClaim .noCertificate = .pending ∧
-    classifySafeClaim .unrecognizedSchema = .pending := by
+    classifySafeClaim .unrecognizedSchema = .pending ∧
+    classifySafeClaim .boundRecord = .pending := by
   decide
 
 theorem certified_safe_requires_accepted_full_cover
@@ -116,6 +119,7 @@ theorem certified_safe_requires_accepted_full_cover
   | unrecognizedSchema => simp [classifySafeClaim] at hSafe
   | digestMismatch => simp [classifySafeClaim] at hSafe
   | unboundOrRefuted => simp [classifySafeClaim] at hSafe
+  | boundRecord => cases hSafe
   | accepted full =>
     cases full with
     | false => simp [classifySafeClaim] at hSafe

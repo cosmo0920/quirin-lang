@@ -52,6 +52,73 @@ user contract for a function a shipped crate also declares is **refused**
 unless `quirin-plugin.json` overrides it explicitly, with a reason; every
 applied override is recorded in the audit's `user_load_path` record.
 
+## Admit external providers
+
+Use this workflow for code from another publisher. Keep the extending JSON
+file under operator control. A bare string in `includes` means you trust that
+path as repository content. Inline SDK entries above are also operator-owned.
+Never put an external release in either position or use its own catalog as
+your policy.
+
+1. Stage each reviewed release in its own directory under `work/`. Verify the
+   publisher and target independently. Review the contract assumptions, the
+   revision lock where applicable and **the executable you will run**.
+   A package digest identifies bytes. The default execution profile has no
+   OS sandbox. Keep release trees read-only to publishers and checkers during
+   audits. Build untrusted code in an isolated environment.
+2. Package the checker as above. Bind every resource declaration in
+   `quirin-plugin.json`. Use a distinct plugin ID for each package. Use
+   `plugin sync` to generate the release settings. Its default class is now
+   `third_party_user`. The repository generator passes
+   `--provider-class repository_provider` explicitly.
+3. From the directory that will hold your own load path, generate a candidate
+   without running the checker or writing approval.
+
+   ```sh
+   cd work
+   quirin-audit plugin sync --crate-dir quirin-provider-acme
+   quirin-audit plugin admission \
+     --settings quirin-provider-acme/quirin-provider-settings.json \
+     --reason "Reviewed Acme pool 0.1.0 for this build" > acme.review.json
+   ```
+
+4. Compare the emitted owner, version, settings and module digests, lock
+   digest (or explicit absence) and checker identities with the reviewed
+   release. After approval, put the **object** in the `includes` array of an
+   extending user catalog. For example, from `work/` use the following for
+   two reviewed objects, adjusting the base and file names to your releases.
+
+   ```sh
+   set -e
+   jq -n --arg base /opt/quirin/providers/contract-load-path.json \
+     --slurpfile acme acme.review.json --slurpfile beta beta.review.json \
+     '{schema_version: 1, extends: $base, includes: [$acme[0], $beta[0]]}' > candidate.json
+   quirin-audit plugin views --load-path candidate.json
+   mv candidate.json user-load-path.json
+   quirin-audit contracts --load-path user-load-path.json \
+     --provider quirin-provider-acme --provider quirin-provider-beta \
+     --source-root SOURCE --report out/r.json
+   ```
+
+Use only reviewed, relative, slash-separated paths beneath the catalog.
+No symlinks, traversal, nested extensions, standalone admission or
+provider-authored overrides are allowed. This route handles resource modules
+with complete checker coverage. Resolve each collision with a shipped
+function in the operator catalog's `overrides` array using `function`,
+`crate`, `shipped_crate` and a nonblank `reason`. The CLI reports the
+approval and overrides in `provider_selection.user_load_path` and the actual
+answers in `plugin_checks`. An out-of-tree provider always contributes
+`out_of_tree_provider` taint. Without a lock it also contributes
+`unpinned_contract`. The existing revision checks still apply.
+
+For an upgrade, stage a separate directory, review a fresh object and check
+a candidate catalog before switching. Revoke a provider by removing its
+object and any dependent selections and overrides. Remove executable
+permission separately if needed. Every checker in the selected catalog runs,
+including those outside a module subset. Keep a previous reviewed catalog and
+its matching directories for rollback. Neither `sync` nor `views --write`
+replaces an approval. See the [admission boundary](../../docs/reports/provider-admission/README.md).
+
 ## Checker plugins
 
 `quirin-plugin.json` may bind an out-of-process checker to a module's

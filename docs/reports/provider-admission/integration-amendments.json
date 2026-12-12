@@ -1,0 +1,57 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PROVIDER-ADMISSION",
+  "base": "d7f3f5f1c",
+  "measured_tip": "d904d60d6",
+  "increment_paragraph": "**External provider admission (2026-12-12, base `d7f3f5f1c`).** [Operator-reviewed includes](../../reports/provider-admission/README.md) pin each external resource provider and its checker identities. Selection and manifest routes enforce the same collision and binding policy. Bare loads refuse unhandled obligations. The default user and subcommand validators keep a bound self-assertion Pending and mismatched evidence Unknown. The admission and firewall models cover this distinction. No production contract changed.",
+  "status_edits": [
+    {
+      "section": "## Evidence boundaries",
+      "old": "- **Plugins.** The default host checks the task, module, profile and function\n  coverage of a user-contract witness. The audit subcommand checker recognizes\n  a bound check record. These checks do not independently establish a C\n  implementation’s behavior. Uncertified claims remain Pending and failures\n  Unknown. The [architecture review](reports/provider-architecture/README.md)\n  records the gap with C11.1 and C11.2 and the prerequisite for expansion.",
+      "new": "- **Plugins.** A matching user-contract v1 witness or subcommand v1 check\n  record establishes identity and coverage only. A valid self-assertion stays\n  Pending for independent review. A mismatch is Unknown. The\n  [admission report](reports/provider-admission/README.md) documents the\n  operator approval, taint and replay boundaries."
+    },
+    {
+      "section": "## Coverage by area",
+      "old": "| Contract plugins | 345 checker bindings in the repository catalog. An extending load path carries them to the audit. A standalone root refuses them. No application coverage is inferred from registration. | [Composition and limitations](reports/provider-architecture/README.md), [checker execution](../crates/qcore-audit/src/user_plugins.rs) |",
+      "new": "| Contract plugins | The repository catalog has 345 checker bindings. External resource providers can join an extending catalog through operator-reviewed includes. Standalone roots refuse checker bindings. Registration gives no application coverage. | [Admission](reports/provider-admission/README.md), [operator guide](../providers/quirin-provider-plugin/README.md#admit-external-providers) |"
+    },
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| Registered follow-ups | **1,173**",
+      "new": "| Registered follow-ups | **1,170**"
+    }
+  ],
+  "ledger": [
+    {
+      "operation": "retire",
+      "id": "PLUGIN-UNSAFE-MISBOUND-EVIDENCE-PENDING",
+      "why": "Host tests cover a misbound Unsafe without a checker and an empty inventory. Both are Unknown at the claim boundary.",
+      "source": "docs/reports/provider-admission/README.md"
+    },
+    {
+      "operation": "retire",
+      "id": "GATEWAY-API-USER-LOAD-PATH-BINDINGS",
+      "why": "The direct schema-2 loaders and bare published-selection API refuse extending paths. ContractInput::load refuses bindings. The audit adapter requires the resolved obligations.",
+      "source": "docs/reports/provider-admission/README.md"
+    },
+    {
+      "operation": "retire",
+      "id": "MANIFEST-ROUTE-USER-OVERRIDE-CHECK",
+      "why": "ContractInput::manifest checks qualified selections for collisions and records the applied overrides. The same fixture exercises both routes.",
+      "source": "docs/reports/provider-admission/README.md"
+    },
+    {
+      "operation": "amend",
+      "id": "W45-PLUGIN-CERTIFICATE-CHECKER",
+      "source": "docs/reports/provider-admission/README.md",
+      "text": "PROVIDER-ADMISSION confines the installed v1 binding validator to Pending for a valid self-assertion and Unknown for a mismatch. Independent semantic replay remains open."
+    },
+    {
+      "operation": "amend",
+      "id": "W45-SUBCOMMAND-CERTIFICATE-ROUTE",
+      "source": "docs/reports/provider-admission/README.md",
+      "text": "PROVIDER-ADMISSION confines the installed v1 binding validator to Pending for a valid self-assertion and Unknown for a mismatch. Independent semantic replay remains open."
+    }
+  ],
+  "profiles": []
+}

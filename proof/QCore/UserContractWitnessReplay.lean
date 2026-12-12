@@ -1,7 +1,7 @@
 /-
 SPDX-License-Identifier: Apache-2.0
 
-Trusted-core witness replay for user-contract checker plugins
+Binding validation for user-contract checker plugins
 (`quirin.user-contract-check.v1`, `UserContractWitnessChecker`).
 
 Proves fail-closed classification:
@@ -9,8 +9,8 @@ Proves fail-closed classification:
 - Unrecognized witness variant -> `Pending` (`QP016`)
 - Bound `UserContractCheck` witness with digest/profile mismatch, extra unknown
   symbol, or incomplete obligation cover -> `Unknown` (`QP009`)
-- Certified `Safe` requires exact task digest, profile, module digest, and exact
-  obligation cover over a non-empty obligation inventory.
+- A complete echo of the core task is still only a claim. This witness
+  format provides no premise from which a body property can be proved.
 -/
 
 namespace QCore.UserContractWitnessReplay
@@ -41,7 +41,7 @@ def classifySafeProposal : WitnessProposal → Verdict
   | .userContractCheck
       taskOk profileOk modOk srcOk nonEmptyOk noUnknownOk exactOk =>
       if taskOk && profileOk && modOk && srcOk && nonEmptyOk && noUnknownOk && exactOk then
-        .safe
+        .pending
       else
         .unknown
 
@@ -77,17 +77,34 @@ theorem unknown_function_is_unknown
   cases taskOk <;> cases profileOk <;> cases modOk <;> cases srcOk <;> cases nonEmptyOk <;>
     cases exactOk <;> rfl
 
-theorem certified_safe_requires_full_binding (p : WitnessProposal)
-    (h : classifySafeProposal p = .safe) :
-    p = .userContractCheck true true true true true true true := by
-  cases p with
-  | none => cases h
-  | unrecognizedKind => cases h
-  | userContractCheck taskOk profileOk modOk srcOk nonEmptyOk noUnknownOk exactOk =>
-      cases taskOk <;> cases profileOk <;> cases modOk <;> cases srcOk <;> cases nonEmptyOk <;>
-        cases noUnknownOk <;> cases exactOk <;> first | rfl | cases h
+theorem echo_cannot_certify (p : WitnessProposal) :
+    classifySafeProposal p ≠ .safe := by
+  cases p <;> simp [classifySafeProposal]
+  split <;> decide
 
-theorem accepted_case_reachable :
-    classifySafeProposal (.userContractCheck true true true true true true true) = .safe := rfl
+theorem exact_echo_needs_review :
+    classifySafeProposal (.userContractCheck true true true true true true true) = .pending := rfl
+
+/-- An invalid envelope fails before looking for a counterexample checker. -/
+def unsafeWithEvidence (bound : Bool) (replay : Option Bool) : Verdict :=
+  if bound then
+    match replay with
+    | none => .pending
+    | some false => .unknown
+    | some true => .violation
+  else .unknown
+
+theorem stale_counterexample_is_unknown (replay : Option Bool) :
+    unsafeWithEvidence false replay = .unknown := rfl
+
+theorem violation_requires_replay (bound : Bool) (replay : Option Bool)
+    (h : unsafeWithEvidence bound replay = .violation) :
+    bound = true ∧ replay = some true := by
+  cases bound with
+  | false => cases h
+  | true =>
+    cases replay with
+    | none => cases h
+    | some ok => cases ok <;> first | exact ⟨rfl, rfl⟩ | cases h
 
 end QCore.UserContractWitnessReplay

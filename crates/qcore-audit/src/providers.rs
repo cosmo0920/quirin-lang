@@ -73,6 +73,9 @@ use std::path::{Path, PathBuf};
 use qcore_contract::contract_inclusion::{
     CONTRACT_CRATE_PREFIX, EXECUTABLE_CONTRACT_CRATE_PREFIX, uses_contract_inclusion,
 };
+use qcore_contract::contract_loader::{
+    PublishedModuleRef, load_user_selection_for_audit, user_module_references,
+};
 use qcore_contract::load_path_manifest::{
     LoadPathExtension, LoadPathManifest, load_contract_load_path_manifest,
 };
@@ -714,6 +717,32 @@ pub struct ContractInput {
     extension_refusal: Option<String>,
 }
 
+// Derive the override record from the actual catalog and qualified module
+// names on both routes. No caller-supplied digest or path establishes owner.
+fn user_record(
+    catalog: &LoadPathManifest,
+    extension: &LoadPathExtension,
+    selection: &[PublishedModuleRef],
+) -> Result<Value, String> {
+    let modules = selection
+        .iter()
+        .map(|r| {
+            let text = catalog
+                .load_path
+                .crate_named(&r.crate_name)
+                .and_then(|krate| krate.modules.get(&r.module))
+                .ok_or_else(|| format!("unknown user selection `{}:{}`", r.crate_name, r.module))?;
+            Ok(SelectedModule {
+                crate_name: r.crate_name.clone(),
+                module: r.module.clone(),
+                sha256: sha256_hex(text.as_bytes()),
+                uses_inclusion: uses_contract_inclusion(text),
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    crate::user_plugins::check_overrides(catalog, extension, &modules)
+}
+
 impl ContractInput {
     /// A manifest file, read once. Card **CONFIGURED-ROUTE-PLUGIN-BINDINGS**:
     /// a schema-2 manifest naming a user load path carries that load path's
@@ -721,18 +750,27 @@ impl ContractInput {
     /// selection's do; the shipped load path has none.
     pub fn manifest(path: &Path) -> Result<Self, String> {
         let manifest_text = fs::read_to_string(path).map_err(|error| error.to_string())?;
+        let mut providers = None;
         let (extension, extension_refusal) =
             match qcore_contract::contract_loader::resource_contract_manifest_load_path(
                 path,
                 &manifest_text,
             ) {
-                Ok(load_path) => (load_path.and_then(|load_path| load_path.extension), None),
+                Ok(Some(catalog)) => {
+                    if let Some(ext) = &catalog.extension {
+                        let selection = user_module_references(path, &manifest_text)?;
+                        let record = user_record(&catalog, ext, &selection)?;
+                        providers = Some(json!({"selection":"manifest","user_load_path":record}));
+                    }
+                    (catalog.extension, None)
+                }
+                Ok(None) => (None, None),
                 Err(error) => (None, Some(error)),
             };
         Ok(Self {
             manifest_path: path.to_path_buf(),
             manifest_text,
-            providers: None,
+            providers,
             extension,
             extension_refusal,
         })
@@ -774,13 +812,33 @@ impl ContractInput {
         self.extension.as_ref()
     }
 
-    /// Load the environment with the unchanged manifest loader. Card
+    pub(crate) fn bind_admissions(&self, dependencies: &mut BTreeMap<String, String>) {
+        if let Some(extension) = self.extension().filter(|ext| !ext.admissions.is_empty()) {
+            dependencies.insert(
+                "user_contract_admissions".into(),
+                extension.catalog_sha256.clone(),
+            );
+        }
+    }
+
+    /// Load an environment that has no checker obligations. Card
     /// CONTRACT-SUPERSESSION (contract spec §C06.6): a function more than one
     /// selected module declares is decided by the pin stamps of the locks
     /// covering them ([`crate::contract_revision::LockStamps`]); with no
     /// duplicate no stamp is read and the environment is the one loaded
     /// before.
     pub fn load(&self) -> Result<qcore_schemas::contract::ResourceContracts, String> {
+        if self.extension().is_some_and(|ext| !ext.checkers.is_empty()) {
+            return Err(crate::user_plugins::UNRUN_BINDINGS.into());
+        }
+        self.load_for_audit()
+    }
+
+    // Internal consumers run all checkers or only prepare locks. Never
+    // expose a bound environment through the bare library load method.
+    pub(crate) fn load_for_audit(
+        &self,
+    ) -> Result<qcore_schemas::contract::ResourceContracts, String> {
         if let Some(refusal) = &self.extension_refusal {
             return Err(refusal.clone());
         }
@@ -788,10 +846,24 @@ impl ContractInput {
             &self.manifest_path,
             &self.manifest_text,
         )?;
+        let stamps = crate::contract_revision::LockStamps::new(&owners);
+        if let Some(expected) = &self.extension {
+            let catalog = owners.catalog().ok_or("user load path disappeared")?;
+            let selection = user_module_references(&self.manifest_path, &self.manifest_text)?;
+            let ext = catalog
+                .extension
+                .as_ref()
+                .ok_or("user extension disappeared")?;
+            let current = user_record(catalog, ext, &selection)?;
+            if self.provider_record().and_then(|p| p.get("user_load_path")) != Some(&current) {
+                return Err("user load path changed after selection".into());
+            }
+            return load_user_selection_for_audit(catalog, expected, &selection, &stamps);
+        }
         qcore_contract::contract_loader::load_resource_contract_manifest_text_stamped(
             &self.manifest_path,
             &self.manifest_text,
-            &crate::contract_revision::LockStamps::new(&owners),
+            &stamps,
         )
     }
 }

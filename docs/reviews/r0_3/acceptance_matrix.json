@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1173
+  "named_followups": 1170
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6833,7 +6833,7 @@
   "workspace_tests": 11047,
   "provider_tests": 223,
   "python_evidence_validator_tests": 922,
-  "lean_audits": 649,
+  "lean_audits": 650,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7271,6 +7271,7 @@
    "AuditPrintRouteSelection.lean",
    "AuditProcessQuotaPlan.lean",
    "AuditProtectionGrowthEmission.lean",
+   "AuditProviderAdmission.lean",
    "AuditProviderSelection.lean",
    "AuditPublicationCustody.lean",
    "AuditQrlibLinkage.lean",
@@ -7491,7 +7492,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on a498cd87a (base ffdbb3ca4): Rust 11047 passed, Lean 649 audits, provider 223 passed / 1 ignored, fmt/Clippy/probes exit 0; Python 922 rerun with QUIRIN_LANDING_GATE=1 after the records commit",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/glp-integration/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -10219,8 +10220,8 @@
   {
    "id": "W45-PLUGIN-CERTIFICATE-CHECKER",
    "title": "No trusted-core certificate checker exists for a user-contract checker plugin's Safe claim",
-   "why": "The firewall counts a plugin's `Safe` only with a certificate the registry issues from a trusted-core `WitnessChecker` replay. `quirin-audit` registers none for the `quirin.user-contract-check.v1` task, so every plugin `Safe` it sees is `Pending` (`plugin-claim-uncertified`, QP008 or QP016); the certified row is exercised only through the library route with a test double of a checker. DISCHARGE: a versioned trusted-core checker for a precisely scoped user-contract claim, with independently replayable evidence, positive, negative and mutation tests, and the command line registering it. AMENDED (ONIGMO-PROVIDER-PLUGIN): the nine onigmo.contract_check bindings are claims without certificates too, so every row applying them is at most Pending.",
-   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md",
+   "why": "The firewall counts a plugin's `Safe` only with a certificate the registry issues from a trusted-core `WitnessChecker` replay. `quirin-audit` registers none for the `quirin.user-contract-check.v1` task, so every plugin `Safe` it sees is `Pending` (`plugin-claim-uncertified`, QP008 or QP016); the certified row is exercised only through the library route with a test double of a checker. DISCHARGE: a versioned trusted-core checker for a precisely scoped user-contract claim, with independently replayable evidence, positive, negative and mutation tests, and the command line registering it. AMENDED (ONIGMO-PROVIDER-PLUGIN): the nine onigmo.contract_check bindings are claims without certificates too, so every row applying them is at most Pending. PROVIDER-ADMISSION confines the installed v1 binding validator to Pending for a valid self-assertion and Unknown for a mismatch. Independent semantic replay remains open.",
+   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md, docs/reports/provider-admission/README.md",
    "recorded_by": "W45-USER-CONTRACT-PLUGINS"
   },
   {
@@ -10381,8 +10382,8 @@
   {
    "id": "W45-SUBCOMMAND-CERTIFICATE-ROUTE",
    "title": "No trusted-core checker accepts a quirin-audit subcommand plugin's certificate or witness",
-   "why": "Card W45-AUDIT-SUBCOMMAND-PLUGINS classifies every subcommand verdict claim with the checker-plugin firewall (`qcore_audit::subcommand_plugins::classify_claim`). A claim's `certificates` are references only: no verification task binds them and no `WitnessChecker` or `CounterexampleChecker` reads them, so every `Safe` claim is `Pending` (QP008 without references, QP016 with them) and every `Unsafe` claim `Pending` (QP010); the certified and validated rows are unreachable on this route (0 claims from the shipped plugins today: the libevent plugin claims nothing). Related to, and not discharged by, W45-PLUGIN-CERTIFICATE-CHECKER, whose task is the user-contract checker's. DISCHARGE: a versioned trusted-core checker for a precisely scoped subcommand claim (a task derived from the claim tuple, evidence bound to the plugin's SHA-256 and the request digest), wired so a certified claim is `Safe` only through a registry-issued `CoreCertificate`, with a test that an unbound or refuted certificate stays `Unknown` and the Lean model's `accepted` case reached. Since W48-OPENSSL-CONTRACT-PLUGIN a shipped plugin makes claims: quirin-audit openssl check proposes Safe for 16 OpenSSL bindings on the pinned release, each offering its check record (openssl-check.json, by SHA-256) as a certificate reference, so each is Pending (QP016); a checker for that record (obligations re-derived from the pinned tree and Clang's AST) would be the first subcommand certificate this route could accept. AMENDED (W48-LIBCURL-CONTRACT-PLUGIN): `quirin-audit libcurl check` is the first shipped subcommand that claims: 12 claims per run, 6 Safe offering libcurl-check.json as a certificate reference (published Pending, QP016) and 6 Unknown.",
-   "source": "docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md, docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md, docs/reports/archive/wave-48/w48-libcurl-contract-plugin/README.md",
+   "why": "Card W45-AUDIT-SUBCOMMAND-PLUGINS classifies every subcommand verdict claim with the checker-plugin firewall (`qcore_audit::subcommand_plugins::classify_claim`). A claim's `certificates` are references only: no verification task binds them and no `WitnessChecker` or `CounterexampleChecker` reads them, so every `Safe` claim is `Pending` (QP008 without references, QP016 with them) and every `Unsafe` claim `Pending` (QP010); the certified and validated rows are unreachable on this route (0 claims from the shipped plugins today: the libevent plugin claims nothing). Related to, and not discharged by, W45-PLUGIN-CERTIFICATE-CHECKER, whose task is the user-contract checker's. DISCHARGE: a versioned trusted-core checker for a precisely scoped subcommand claim (a task derived from the claim tuple, evidence bound to the plugin's SHA-256 and the request digest), wired so a certified claim is `Safe` only through a registry-issued `CoreCertificate`, with a test that an unbound or refuted certificate stays `Unknown` and the Lean model's `accepted` case reached. Since W48-OPENSSL-CONTRACT-PLUGIN a shipped plugin makes claims: quirin-audit openssl check proposes Safe for 16 OpenSSL bindings on the pinned release, each offering its check record (openssl-check.json, by SHA-256) as a certificate reference, so each is Pending (QP016); a checker for that record (obligations re-derived from the pinned tree and Clang's AST) would be the first subcommand certificate this route could accept. AMENDED (W48-LIBCURL-CONTRACT-PLUGIN): `quirin-audit libcurl check` is the first shipped subcommand that claims: 12 claims per run, 6 Safe offering libcurl-check.json as a certificate reference (published Pending, QP016) and 6 Unknown. PROVIDER-ADMISSION confines the installed v1 binding validator to Pending for a valid self-assertion and Unknown for a mismatch. Independent semantic replay remains open.",
+   "source": "docs/reports/archive/waves-40-47/w45-audit-subcommand-plugins/README.md, docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md, docs/reports/archive/wave-48/w48-libcurl-contract-plugin/README.md, docs/reports/provider-admission/README.md",
    "recorded_by": "W45-AUDIT-SUBCOMMAND-PLUGINS"
   },
   {
@@ -10417,13 +10418,6 @@
    "id": "GATEWAY-W45-REFUSAL-ARMS-UNREACHED",
    "title": "Wave-45 gateway refusal arms that no fixture drives (10d, 10e, 5l) and one test whose premise drifted",
    "why": "Arm table in STABILITY-REEVAL-5's report section 2.3, attributed to its gateway sub-audit and spot-checked (PATH_BOUND at legacy_counted_users.rs:1003-1004 has no test naming it). Undriven by message: 10e 'unattributed counted-user operation' (:1311, :1418), 'an exit no clause covers' (:1692, :1703), clauses 'this position does not apply' (:654), 'recursive call' (:669), 'verified through itself' (:507), PATH_BOUND (:1004), 'a direct counter write' (:1187), the jump/label/switch/unbalanced arms (:877-949, only `for` unit-tested); 10d 'projection cannot name' (legacy_container_publication.rs:487-498) and the four container-effect guards on borrowed-identity routes (neutral_position.rs:376, variadic_nested.rs:213, legacy_condition_desugar.rs:430,443, legacy_c.rs:6411); 5l checked-spec Unreadable (legacy_checked_spec.rs:56). All fail closed by reading; deleting any turns no test red. tests/refused_call_hand_on.rs:113 is named a local-container case but its refusal comes from nullability. DISCHARGE: one fixture per arm asserting its reason text, and the :113 test renamed or re-aimed.",
-   "source": "docs/reports/archive/language-and-tooling/stability-reeval-5/README.md",
-   "recorded_by": "STABILITY-REEVAL-5"
-  },
-  {
-   "id": "PLUGIN-UNSAFE-MISBOUND-EVIDENCE-PENDING",
-   "title": "An Unsafe plugin claim whose evidence does not bind is Pending, not Unknown, when no counterexample checker exists",
-   "why": "MEASURED by card STABILITY-REEVAL-5 (wave-45 close, base 8c1f15eb) by reading crates/qcore-verifier-host/src/plugin_firewall.rs:218-241: the no-witness and no-checker returns (UnvalidatedUnsafe, Pending) come before check_envelope (:236), against the module's own table row 'evidence that does not bind ... Unknown' (:18) and the Safe path, where binding (QP009) precedes QP016. No production counterexample checker exists, so every misbound Unsafe is Pending today. Related: QP016 'core derived no obligations' is classified uncertified (Pending) though no certificate can resolve an empty inventory. Never Safe. DISCHARGE: check_envelope before the checker-absence test for Unsafe and empty-inventory QP016 to Unknown, with a firewall test that a misbound Unsafe without a checker is Unknown.",
    "source": "docs/reports/archive/language-and-tooling/stability-reeval-5/README.md",
    "recorded_by": "STABILITY-REEVAL-5"
   },
@@ -14271,20 +14265,6 @@
    "why": "Registered by REFERENCE-DROP-NULL-ACCEPTING. Read at Fluent Bit 046accf6, none of librdkafka's six declared drops accepts NULL (rd_kafka_toppar_destroy0 rdkafka_partition.h:549, rd_kafka_q_destroy0 rdkafka_queue.h:232 and its owner wrapper, rd_kafka_topic_destroy0 rdkafka_topic.h:249 dereference their argument unconditionally; rd_kafka_enq_once_trigger and ut_destroy_mock_queue likewise), so none takes the form. Candidates elsewhere: the OpenSSL reference-counted frees the census lists but OPENSSL-PROVIDER-PLUGIN did not declare (X509_STORE_free in rd_kafka_cert_destroy, the stack frees over X509 elements) should use resource_reference_dropped(p, nullable) wherever their official page states the NULL behaviour, from the oldest series stating it (OPENSSL-PROVIDER-REMAINING-CALLEES). DISCHARGE: each candidate's body or official documentation read and declared with or without the form, measured.",
    "source": "docs/reports/archive/language-and-tooling/reference-drop-null-accepting/README.md",
    "recorded_by": "REFERENCE-DROP-NULL-ACCEPTING"
-  },
-  {
-   "id": "GATEWAY-API-USER-LOAD-PATH-BINDINGS",
-   "title": "Library callers of the manifest loader load a user load path's contracts without running or refusing its checker bindings",
-   "why": "Every quirin-audit route runs or refuses a user load path's checker bindings (CONFIGURED-ROUTE-PLUGIN-BINDINGS). But qcore_contract::contract_loader::load_resource_contract_manifest* loads a schema-2 manifest's user modules for any caller, and nothing runs their bindings. The callers are the qcore-audit examples member_prepass_run, premise_environment and libc_local_source_domains, the qcore-c-gateway examples declared_abi_census and declared_mode_census, and any library user of the gateway API. None of these is a quirin-audit verdict route, but a caller that publishes verdicts from such an environment would publish a bound contract's callers without the binding's verdict. DISCHARGE: each such caller refuses a manifest whose load path carries a checker binding (user_plugins::refuse_unrun_bindings or a loader-level equivalent) or runs the bindings, with a test; or a recorded argument that it publishes no verdict.",
-   "source": "docs/reports/archive/language-and-tooling/configured-route-plugin-bindings/README.md",
-   "recorded_by": "CONFIGURED-ROUTE-PLUGIN-BINDINGS"
-  },
-  {
-   "id": "MANIFEST-ROUTE-USER-OVERRIDE-CHECK",
-   "title": "A schema-2 manifest naming a user load path skips the user-contract collision check",
-   "why": "A provider selection on a user load path refuses a selected user module that declares a shipped function unless an explicit override names it, and records the overrides applied (user_plugins::check_overrides, W45-USER-CONTRACT-PLUGINS). Since CONFIGURED-ROUTE-PLUGIN-BINDINGS, a hand-written schema-2 manifest naming the same user load path runs its checker bindings on current, contracts and the configured route, but it does not run that check. Its duplicate declarations are decided by contract supersession (C06.6, lock stamps) instead. DISCHARGE: ContractInput::manifest applies check_overrides to the user modules its manifest references (and records user_load_path), with a test of a colliding manifest; or the manifest route refuses user module references.",
-   "source": "docs/reports/archive/language-and-tooling/configured-route-plugin-bindings/README.md",
-   "recorded_by": "CONFIGURED-ROUTE-PLUGIN-BINDINGS"
   },
   {
    "id": "CG22-COMPARATOR-CALLER-RESIDUALS",

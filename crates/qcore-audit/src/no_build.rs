@@ -688,7 +688,7 @@ impl NoBuildAudit {
         checkers: PluginCheckers<'_>,
     ) -> Result<Self, String> {
         let root = root.canonicalize().map_err(|error| error.to_string())?;
-        let mut contracts = input.load()?;
+        let mut contracts = input.load_for_audit()?;
         // Card W45-CONTRACT-REVISION-MODE: every pinned contract is compared
         // with its lock over the source root before any unit is analysed.
         let pins = crate::contract_revision::apply_pins(
@@ -735,7 +735,7 @@ impl NoBuildAudit {
                 .map_err(|error| error.to_string())?
                 .as_slice(),
         );
-        let dependencies = BTreeMap::from([
+        let mut dependencies = BTreeMap::from([
             ("build_settings".into(), sha256_hex(EVIDENCE.as_bytes())),
             ("source_profile".into(), profile_sha256.clone()),
             (
@@ -751,6 +751,7 @@ impl NoBuildAudit {
                 ),
             ),
         ]);
+        input.bind_admissions(&mut dependencies);
         let mut evidence = crate::evidence::contracts_only_record(&contracts);
         evidence["evidence"] = json!(EVIDENCE);
         evidence["build"] = json!("none");

@@ -148,6 +148,7 @@ enum Answer {
     Bare,
     /// `Safe` with evidence bound to another unit.
     Misbound,
+    MisboundUnsafe,
     /// `Unsafe` with a witness observing `pool_get`.
     Witnessed,
     /// `Unsafe` with no witness.
@@ -260,11 +261,15 @@ impl VerifierProvider for Plugin {
                 Some(evidence(&["pool_get"], request.unit.clone())),
             ),
             Answer::Bare => (ProposedVerdict::Safe, None),
-            Answer::Misbound => {
+            Answer::Misbound | Answer::MisboundUnsafe => {
                 let mut unit = request.unit.clone();
                 unit.source_digest = "d".repeat(64);
                 (
-                    ProposedVerdict::Safe,
+                    if self.answer == Answer::Misbound {
+                        ProposedVerdict::Safe
+                    } else {
+                        ProposedVerdict::Unsafe
+                    },
                     Some(evidence(&["pool_get", "pool_put"], unit)),
                 )
             }
@@ -416,6 +421,9 @@ fn an_unsafe_claim_is_pending_unless_a_counterexample_checker_validates_it() {
         );
         assert_eq!(verdict(&claim), Verdict::Pending);
     }
+    let stale = claim(Answer::MisboundUnsafe, None, None);
+    assert_eq!(stale.code(), Some("QP009"));
+    assert_eq!(verdict(&stale), Verdict::Unknown);
     let validated = claim(Answer::Witnessed, None, Some(&Counterexample));
     assert!(
         matches!(&validated, PluginClaim::ValidatedUnsafe { violated } if violated.len() == 1),
@@ -527,6 +535,8 @@ fn g1_vp02_empty_core_inventory_cannot_obtain_a_v2_certificate() {
             .contains("no independently checked no-obligations argument"),
         "{outcome:?}"
     );
+    let claim = registry.verify_plugin_claim(&request(&empty), &empty, Some(&Replay), None);
+    assert_eq!(verdict(&claim), Verdict::Unknown);
     // The positive control on the same registry and checker survives.
     let task = task();
     let certified = registry.verify_v2(&request(&task), &task, Some(&Replay));

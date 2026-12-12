@@ -59,7 +59,9 @@ use std::sync::Arc;
 use qcore_c_gateway::legacy_c::{
     LegacyCError, LegacyFunctionSummary, LegacyInstruction, UnrestrictedLegacyResult,
 };
-use qcore_contract::load_path_manifest::{CheckerBinding, LoadPathExtension, LoadPathManifest};
+use qcore_contract::load_path_manifest::{
+    CheckerBinding, CheckerIdentity, LoadPathExtension, LoadPathManifest,
+};
 use qcore_schemas::sha256_hex;
 use qcore_schemas::taint::TaintMask;
 use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
@@ -81,34 +83,7 @@ pub const SEMANTIC_PROFILE: &str = "quirin.user-contract-check.v1";
 /// What the `plugin_checks` sidecar section means, carried in it.
 pub const MEANING: &str = "checker plugins attached to user contracts (card W45-USER-CONTRACT-PLUGINS, contract spec C11.1): each binding runs once, out of process, as a verified package, on an evidence-v2 task the core derives (one parameter_mode_respected obligation per bound function, bound to the module's text digest); a plugin's Safe counts only with a certificate the registry issued from a trusted-core witness replay, and without one it is Pending (plugin-claim-uncertified); its Unsafe counts, provisionally, only with a witness a trusted-core counterexample checker validated, and without one it is Pending; a crash, timeout, quota breach, protocol error, mismatch or refuted evidence is Unknown; every function that applies a bound contract publishes the join of its own status and the binding's verdict (Safe < Pending < Unknown < Unsafe), and every unit the join of its functions'; nothing is erased (card W48-PLUGIN-VERDICT-PRESERVATION): each binding keeps the plugin's own answer (its proposal and diagnostics), each linked function its own status (host_status) and each link's answer, and each linked unit its own verdict and reason (host_verdict), so qcore_audit::plugin_verdicts recovers every contributor's verdict and reasons from a published row";
 
-/// The declared function names of a contract module, read lexically: every
-/// `extern fn NAME` outside a comment. Over-reports rather than misses.
-#[must_use]
-pub fn declared_functions(text: &str) -> BTreeSet<String> {
-    let mut stripped = String::with_capacity(text.len());
-    let mut rest = text;
-    while !rest.is_empty() {
-        if let Some(after) = rest.strip_prefix("//") {
-            rest = after.find('\n').map_or("", |end| &after[end..]);
-        } else if let Some(after) = rest.strip_prefix("/*") {
-            rest = after.find("*/").map_or("", |end| &after[end + 2..]);
-            stripped.push(' ');
-        } else {
-            let character = rest.chars().next().expect("non-empty");
-            stripped.push(character);
-            rest = &rest[character.len_utf8()..];
-        }
-    }
-    let words: Vec<&str> = stripped
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|word| !word.is_empty())
-        .collect();
-    words
-        .windows(3)
-        .filter(|window| window[0] == "extern" && window[1] == "fn")
-        .map(|window| window[2].to_owned())
-        .collect()
-}
+pub use qcore_contract::load_path_manifest::declared_functions;
 
 /// Refuse a selected user module that declares a shipped function without an
 /// explicit override, and record the overrides applied (the selection's
@@ -147,7 +122,17 @@ pub fn check_overrides(
             .crate_named(&module.crate_name)
             .ok_or_else(|| format!("user crate `{}` is not on the load path", module.crate_name))?
             .modules[&module.module];
-        for function in declared_functions(text) {
+        let mut declared = declared_functions(text);
+        // Included settings also carry the loader's exact parsed ABI table.
+        if let Some(signatures) = manifest.provider_functions.get(&module.crate_name) {
+            declared.extend(
+                signatures
+                    .iter()
+                    .filter(|sig| sig.module == module.module)
+                    .map(|sig| sig.function.clone()),
+            );
+        }
+        for function in declared {
             let Some(owners) = shipped.get(&function) else {
                 continue;
             };
@@ -195,6 +180,9 @@ pub fn check_overrides(
     Ok(json!({
         "extends": extension.base,
         "extends_sha256": extension.base_sha256,
+        "catalog_sha256": extension.catalog_sha256,
+        "admissions": extension.admissions,
+        "taint": manifest.taint,
         "user_crates": extension.user_crates,
         "overrides_applied": applied,
         "overrides_unused": unused,
@@ -210,12 +198,9 @@ static USER_CONTRACT_WITNESS_CHECKER: UserContractWitnessChecker = UserContractW
 
 /// The trusted-core checkers a run may certify with.
 ///
-/// [`Default`] installs the trusted-core [`UserContractWitnessChecker`] for
-/// `quirin.user-contract-check.v1` witnesses (`SemanticWitness::UserContractCheck`),
-/// so user-crate checkers (OpenSSL, libcurl, onigmo) that return bound
-/// witnesses can certify `Safe`, while claims-only or unrecognized witnesses
-/// remain `Pending` (`QP008`/`QP016`). Use [`Self::none`] to disable witness
-/// replay explicitly.
+/// The default validator checks the binding of a user-contract v1 response.
+/// It cannot certify a provider's assertion about a C body. A complete,
+/// bound assertion stays Pending and mismatched evidence is Unknown.
 #[derive(Clone, Copy)]
 pub struct PluginCheckers<'a> {
     pub witness: Option<&'a (dyn WitnessChecker + Sync)>,
@@ -408,6 +393,21 @@ pub fn run(
                     reason: format!("the checker package does not verify: {error}"),
                 }),
             ),
+            Ok(provider)
+                if binding
+                    .approved
+                    .as_ref()
+                    .is_some_and(|pin| pin != &CheckerIdentity::of(provider.manifest())) =>
+            {
+                (
+                    binding.package_spelling.clone(),
+                    unanswered(PluginClaim::Failure {
+                        code: "package".into(),
+                        reason: "verified package differs from the approved checker identity"
+                            .into(),
+                    }),
+                )
+            }
             Ok(provider) => {
                 let manifest = provider.manifest().clone();
                 row["plugin_id"] = json!(manifest.plugin_id);
@@ -443,7 +443,7 @@ pub fn run(
             }
         };
         let verdict = answer.claim.verdict(&plugin);
-        let taint = answer.taint.clone();
+        let taint = answer.taint.join(&binding.taint);
         let answer = Answer::of_checker(&answer);
         *counts.entry(verdict.verdict().as_str()).or_default() += 1;
         row["claim"] = json!(answer.claim);
@@ -468,14 +468,20 @@ pub fn run(
             });
         }
     }
+    let mut section = json!({
+        "schema_version": 1,
+        "meaning": MEANING,
+        "bindings": rows,
+        "counts": counts,
+    });
+    if !extension.admissions.is_empty() {
+        // This section is hashed into checkpoint identity. A new approval
+        // must invalidate a cached result even for the same plugin answer.
+        section["catalog_sha256"] = json!(extension.catalog_sha256);
+    }
     Some(PluginRun {
         links: Arc::new(links),
-        section: json!({
-            "schema_version": 1,
-            "meaning": MEANING,
-            "bindings": rows,
-            "counts": counts,
-        }),
+        section,
     })
 }
 

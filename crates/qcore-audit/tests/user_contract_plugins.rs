@@ -328,6 +328,8 @@ fn settings_preview_preserves_dependencies_and_extension_metadata_without_instal
         "sync",
         "--crate-dir",
         "user/quirin-provider-acme",
+        "--provider-class",
+        "repository_provider",
         "--stdout",
     ];
     let output = tree.quirin(&args);
@@ -696,6 +698,19 @@ fn a_user_contract_colliding_with_a_shipped_one_is_refused_unless_overridden() {
     assert_eq!(applied[0]["function"], "malloc");
     assert_eq!(applied[0]["shipped_crate"], "quirin-provider-libc");
     assert_eq!(applied[0]["shipped_module"], "libc/memory.qv");
+    let manifest = tree.0.join("user/collision.json");
+    fs::write(
+        &manifest,
+        json!({"schema_version":2,"load_path":"user-load-path.json",
+        "modules":["quirin-provider-acme:acme/alloc.qcore"]})
+        .to_string(),
+    )
+    .unwrap();
+    let input = ContractInput::manifest(&manifest).unwrap();
+    assert_eq!(
+        &input.provider_record().unwrap()["user_load_path"]["overrides_applied"],
+        applied
+    );
     // Without the override the audit refuses, whatever the view says.
     let text = fs::read_to_string(tree.load_path()).unwrap();
     let mut without: Value = serde_json::from_str(&text).unwrap();
@@ -705,6 +720,12 @@ fn a_user_contract_colliding_with_a_shipped_one_is_refused_unless_overridden() {
         serde_json::to_vec_pretty(&without).unwrap(),
     )
     .unwrap();
+    assert!(
+        ContractInput::manifest(&manifest)
+            .unwrap_err()
+            .contains(collision)
+    );
+    assert!(input.load().is_err());
     let refused = tree.audit("r1.json");
     assert!(!refused.status.success());
     assert!(String::from_utf8_lossy(&refused.stderr).contains(collision));
@@ -847,4 +868,333 @@ fn a_bound_contract_applied_in_a_return_expression_joins_its_binding() {
     assert_eq!(unit["reason_code"], "plugin-claim-uncertified");
     assert_eq!(unit["host_verdict"]["status"], "Safe");
     assert_rollup(&report);
+}
+
+const SETTINGS: &str = "quirin-provider-acme/quirin-provider-settings.json";
+
+fn preview_admission(tree: &Tree) -> Output {
+    preview_settings(tree, SETTINGS)
+}
+
+fn preview_settings(tree: &Tree, settings: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+        .current_dir(tree.0.join("user"))
+        .args([
+            "plugin",
+            "admission",
+            "--settings",
+            settings,
+            "--reason",
+            "reviewed pool release",
+        ])
+        .output()
+        .unwrap()
+}
+
+fn reviewed_tree() -> (Tree, Value) {
+    let tree = Tree::new(true);
+    tree.install(&Checker::Answer(ProposedVerdict::Safe, true));
+    succeeded(&tree.quirin(&[
+        "plugin",
+        "sync",
+        "--crate-dir",
+        "user/quirin-provider-acme",
+        "--provider-class",
+        "third_party_user",
+    ]));
+    let before = fs::read(tree.load_path()).unwrap();
+    let output = preview_admission(&tree);
+    succeeded(&output);
+    assert_eq!(before, fs::read(tree.load_path()).unwrap());
+    let admission: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let catalog = json!({
+        "schema_version": 1,
+        "extends": repository().join("providers/contract-load-path.json"),
+        "includes": [admission],
+    });
+    fs::write(tree.load_path(), catalog.to_string()).unwrap();
+    (tree, catalog)
+}
+
+#[test]
+fn reviewed_external_provider_runs_through_selection_and_manifest_only_with_its_checker() {
+    use qcore_contract::contract_loader::{
+        PublishedModuleRef, load_published_resource_contracts, load_resource_contract_manifest,
+    };
+    if !clang_available() {
+        return;
+    }
+    let (tree, catalog) = reviewed_tree();
+    let manifest = tree.0.join("user/manifest.json");
+    let reference = "quirin-provider-acme:acme/pool.qv";
+    fs::write(
+        &manifest,
+        json!({"schema_version":2,"load_path":"user-load-path.json",
+        "modules":[reference]})
+        .to_string(),
+    )
+    .unwrap();
+    let loaded = load_contract_load_path_manifest(&tree.load_path()).unwrap();
+    let extension = loaded.extension.as_ref().unwrap();
+    assert_eq!(extension.admissions.len(), 1);
+    assert_eq!(
+        extension.checkers[0].approved.as_ref().unwrap().plugin_id,
+        PLUGIN
+    );
+    assert_eq!(loaded.taint.codes(), "OU");
+    assert!(
+        load_resource_contract_manifest(&manifest)
+            .unwrap_err()
+            .contains("checker-bindings-not-run")
+    );
+    assert!(
+        load_published_resource_contracts(
+            &loaded.load_path,
+            &[PublishedModuleRef::new(
+                "quirin-provider-acme",
+                "acme/pool.qv"
+            )]
+        )
+        .is_err()
+    );
+    assert!(ContractInput::manifest(&manifest).unwrap().load().is_err());
+    succeeded(&tree.quirin(&["plugin", "views", "--load-path", "user/user-load-path.json"]));
+    succeeded(&tree.audit("provider.json"));
+    succeeded(&tree.quirin(&[
+        "contracts",
+        "--source-root",
+        "src",
+        "--contract-manifest",
+        "user/manifest.json",
+        "--report",
+        "manifest.json",
+    ]));
+    for name in ["provider", "manifest"] {
+        let sidecar = tree.read(&format!("{name}.contracts.json"));
+        assert_eq!(
+            sidecar["provider_selection"]["user_load_path"]["admissions"]["quirin-provider-acme"],
+            catalog["includes"][0]
+        );
+        let binding = &sidecar["plugin_checks"]["bindings"][0];
+        assert_eq!(binding["verdict"], "Pending", "{binding}");
+        assert_eq!(
+            binding["taint"],
+            json!(["out_of_tree_provider", "unpinned_contract"])
+        );
+        let report = tree.read(&format!("{name}.json"));
+        let unit = Tree::unit(&report, "pool_user.c");
+        assert_eq!(unit["taint"], binding["taint"]);
+        assert_eq!(Tree::status(unit, "use_pool"), "Pending");
+        assert_rollup(&report);
+    }
+    // Even a valid replacement package must not run against old approval.
+    tree.install(&Checker::Crash);
+    let run = qcore_audit::user_plugins::run(Some(extension), PluginCheckers::default()).unwrap();
+    let binding = &run.section["bindings"][0];
+    assert_eq!(binding["code"], "package", "{binding}");
+    assert_eq!(binding["verdict"], "Unknown");
+    assert!(load_contract_load_path_manifest(&tree.load_path()).is_err());
+}
+
+#[test]
+fn admission_refuses_revoked_stale_aliased_or_incomplete_inputs() {
+    let (tree, catalog) = reviewed_tree();
+    let path = tree.load_path();
+    let dir = tree.0.join("user");
+    let settings = dir.join(SETTINGS);
+    let pin = &catalog["includes"][0];
+    let mut tampered = pin.clone();
+    tampered["reason"] = json!(" ");
+    let mut traversal = pin.clone();
+    traversal["settings"] = json!(format!("../user/{SETTINGS}"));
+    let mut wrong = pin.clone();
+    wrong["packages"]["checkers/pool-check"]["package_digest"] = json!("0".repeat(64));
+    for includes in [
+        json!([SETTINGS]),
+        json!([pin, pin]),
+        json!([tampered]),
+        json!([traversal]),
+        json!([wrong]),
+    ] {
+        let mut invalid = catalog.clone();
+        invalid["includes"] = includes;
+        fs::write(&path, invalid.to_string()).unwrap();
+        assert!(
+            load_contract_load_path_manifest(&path).is_err(),
+            "{invalid}"
+        );
+    }
+    fs::write(&path, catalog.to_string()).unwrap();
+    let module = dir.join("quirin-provider-acme/contracts/acme/pool.qv");
+    let original = fs::read(&module).unwrap();
+    fs::write(&module, [&original[..], b"\n"].concat()).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_err());
+    fs::write(&module, &original).unwrap();
+    assert_eq!(fs::read(&module).unwrap(), original);
+    let original = fs::read(&settings).unwrap();
+    for change in ["class", "coverage", "override", "other-view"] {
+        let mut value: Value = serde_json::from_slice(&original).unwrap();
+        match change {
+            "class" => value["provider_class"] = json!("repository_provider"),
+            "coverage" => value["checkers"][0]["functions"] = json!(["acme_pool_get"]),
+            "override" => {
+                value["overrides"] = json!([{"function":"malloc","shipped_crate":"quirin-provider-libc","reason":"self-authorized"}])
+            }
+            _ => value["crate"]["resource_view"] = json!([]),
+        }
+        fs::write(&settings, value.to_string()).unwrap();
+        assert!(load_contract_load_path_manifest(&path).is_err());
+        assert!(!preview_admission(&tree).status.success(), "{change}");
+    }
+    fs::write(&settings, &original).unwrap();
+    assert_eq!(fs::read(&settings).unwrap(), original);
+    std::os::unix::fs::symlink("quirin-provider-acme", dir.join("alias")).unwrap();
+    let mut alias = catalog.clone();
+    alias["includes"][0]["settings"] = json!("alias/quirin-provider-settings.json");
+    fs::write(&path, alias.to_string()).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_err());
+    fs::write(&path, catalog.to_string()).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_ok());
+}
+
+#[test]
+fn two_external_providers_compose_and_one_can_be_removed_independently() {
+    if !clang_available() {
+        return;
+    }
+    let (tree, mut catalog) = reviewed_tree();
+    let user = tree.0.join("user");
+    let beta = user.join("quirin-provider-beta");
+    let source = user.join("quirin-provider-acme");
+    for path in [
+        "src/lib.rs",
+        "Cargo.toml",
+        "quirin-plugin.json",
+        "contracts/acme/pool.qv",
+    ] {
+        let dst = beta.join(path.replace("acme", "beta"));
+        fs::create_dir_all(dst.parent().unwrap()).unwrap();
+        fs::write(
+            dst,
+            fs::read_to_string(source.join(path))
+                .unwrap()
+                .replace("acme", "beta"),
+        )
+        .unwrap();
+    }
+    let package = beta.join("checkers/pool-check");
+    fs::create_dir_all(&package).unwrap();
+    let mut template = manifest();
+    template.plugin_id = PluginId::new("beta.pool_check").unwrap();
+    template.targets[0].library = "beta".into();
+    let script = format!(
+        "#!/bin/sh\n/bin/cat >/dev/null\nprintf malformed\nexit 0\n{}\n",
+        envelope(&serde_json::to_string(&template).unwrap())
+    );
+    write_executable(&package.join("check.sh"), script.as_bytes());
+    template.package_digest = sha256_hex(script.as_bytes());
+    fs::write(
+        package.join("verifier-plugin.json"),
+        serde_json::to_vec(&template).unwrap(),
+    )
+    .unwrap();
+    // External is the default. A fresh sync cannot opt a provider into
+    // the repository's bare-path trust convention.
+    succeeded(&tree.quirin(&["plugin", "sync", "--crate-dir", "user/quirin-provider-beta"]));
+    let preview = preview_settings(&tree, &SETTINGS.replace("acme", "beta"));
+    succeeded(&preview);
+    let second: Value = serde_json::from_slice(&preview.stdout).unwrap();
+    catalog["includes"].as_array_mut().unwrap().push(second);
+    fs::write(tree.load_path(), catalog.to_string()).unwrap();
+    succeeded(&tree.quirin(&[
+        "contracts",
+        "--source-root",
+        "src",
+        "--load-path",
+        "user/user-load-path.json",
+        "--provider",
+        "quirin-provider-acme",
+        "--provider",
+        "quirin-provider-beta",
+        "--report",
+        "both.json",
+    ]));
+    let sidecar = tree.read("both.contracts.json");
+    let rows = &sidecar["plugin_checks"]["bindings"];
+    assert_eq!(rows.as_array().unwrap().len(), 2);
+    assert_eq!(rows[0]["verdict"], "Pending");
+    assert_eq!(rows[1]["verdict"], "Unknown");
+    assert_eq!(rows[1]["code"], "QP006");
+    assert_eq!(
+        Tree::status(
+            Tree::unit(&tree.read("both.json"), "pool_user.c"),
+            "use_pool"
+        ),
+        "Pending"
+    );
+    catalog["includes"].as_array_mut().unwrap().pop();
+    fs::write(tree.load_path(), catalog.to_string()).unwrap();
+    let after = load_contract_load_path_manifest(&tree.load_path()).unwrap();
+    assert!(
+        after
+            .load_path
+            .crate_named("quirin-provider-beta")
+            .is_none()
+    );
+    assert_eq!(after.extension.unwrap().checkers.len(), 1);
+}
+
+#[test]
+fn only_the_operator_can_override_an_actual_shipped_collision() {
+    let (tree, mut catalog) = reviewed_tree();
+    let user = tree.0.join("user");
+    fs::create_dir_all(user.join("base/contracts/base")).unwrap();
+    fs::write(
+        user.join("base/contracts/base/api.qv"),
+        fs::read_to_string(user.join("quirin-provider-acme/contracts/acme/pool.qv"))
+            .unwrap()
+            .replace("acme_pool_put", "base_pool_put"),
+    )
+    .unwrap();
+    fs::write(
+        user.join("base.json"),
+        json!({
+            "schema_version":1,"crates":[{"name":"quirin-provider-base","namespace":"base",
+                "version":"0.1.0","contracts":"base/contracts","modules":["base/api.qv"],
+                "dependencies":[],"published":{}}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    catalog["extends"] = json!("base.json");
+    let path = tree.load_path();
+    fs::write(&path, catalog.to_string()).unwrap();
+    assert!(
+        load_contract_load_path_manifest(&path)
+            .unwrap_err()
+            .to_string()
+            .contains("without an operator override")
+    );
+    let record = json!({"function":"acme_pool_get","crate":"quirin-provider-acme",
+        "shipped_crate":"quirin-provider-base","reason":"use the reviewed implementation"});
+    catalog["overrides"] = json!([record, record]);
+    fs::write(&path, catalog.to_string()).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_err());
+    catalog["overrides"] = json!([record]);
+    fs::write(&path, catalog.to_string()).unwrap();
+    let selection = resolve_providers(
+        &path,
+        &["quirin-provider-acme".into()],
+        false,
+        SelectionSource::CommandLine,
+    )
+    .unwrap();
+    let applied = &selection.record(None)["user_load_path"]["overrides_applied"];
+    assert_eq!(applied[0]["function"], "acme_pool_get");
+    // A new lock, even one that purports to match, must be reviewed.
+    let lock = user.join("quirin-provider-acme/contracts.lock");
+    fs::write(&lock, b"{}").unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_err());
+    fs::remove_file(lock).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_ok());
 }

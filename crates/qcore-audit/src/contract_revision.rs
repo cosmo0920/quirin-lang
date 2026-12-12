@@ -792,6 +792,10 @@ pub struct ModuleOwners {
 }
 
 impl ModuleOwners {
+    pub(crate) fn catalog(&self) -> Option<&LoadPathManifest> {
+        self.load_path.as_ref()
+    }
+
     pub(crate) fn for_probe(probe: &qcore_contract::contract_loader::ResourceViewProbe) -> Self {
         Self {
             load_path: Some(probe.catalog().clone()),

@@ -853,7 +853,7 @@ fn crate_targets(load_path: &Path, crates: &[String]) -> Result<Vec<Target>, Str
             false,
             SelectionSource::CommandLine,
         )?;
-        let contracts = ContractInput::providers(&resolved, None).load()?;
+        let contracts = ContractInput::providers(&resolved, None).load_for_audit()?;
         targets.push(Target::resource(
             name.clone(),
             root.join(LOCK_FILE),

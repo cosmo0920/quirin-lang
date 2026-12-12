@@ -965,16 +965,14 @@ fn load_stamped_manifest(
         loaded = crate::load_path_manifest::load_contract_load_path_manifest(&load_path)?;
         &loaded
     };
+    if probe.is_none() && load_path.load_path.requires_audit {
+        return Err(USER_AUDIT_REQUIRED.into());
+    }
     let path_sources = read_resource_contract_files(&paths)?;
     if references.is_empty() {
         return load_resource_contract_sources_stamped(&path_sources, stamps);
     }
-    load_resource_contract_selection_stamped(
-        &load_path.load_path,
-        path_sources,
-        &references,
-        stamps,
-    )
+    load_selection(&load_path.load_path, path_sources, &references, stamps)
 }
 
 /// A resource-contract manifest as [`load_resource_contract_manifest_text`]
@@ -1854,6 +1852,58 @@ pub fn load_resource_contract_selection(
 /// the module's inclusion evidence replays the elaborated text byte for byte,
 /// and a cut text would no longer replay.
 pub fn load_resource_contract_selection_stamped(
+    load_path: &ContractLoadPath,
+    path_sources: BTreeMap<String, String>,
+    selection: &[PublishedModuleRef],
+    stamps: &dyn crate::contract_supersession::DeclarationStamps,
+) -> Result<ResourceContracts, String> {
+    if load_path.requires_audit {
+        return Err(USER_AUDIT_REQUIRED.into());
+    }
+    load_selection(load_path, path_sources, selection, stamps)
+}
+
+const USER_AUDIT_REQUIRED: &str = "checker-bindings-not-run: user load paths require an audit consumer for collision checks and checker verdicts";
+
+/// Recover an extending selection without allowing a raw path to bypass
+/// ownership and override checks.
+///
+/// # Errors
+/// Every entry must be a qualified reference in a schema-2 manifest.
+pub fn user_module_references(
+    path: &Path,
+    source: &str,
+) -> Result<Vec<PublishedModuleRef>, String> {
+    let manifest = parse_resource_contract_manifest(path, source)?;
+    if manifest.schema_version != 2 {
+        return Err("a user selection requires a schema-2 manifest".into());
+    }
+    manifest
+        .modules
+        .iter()
+        .map(|entry| published_module_reference(entry))
+        .collect()
+}
+
+/// Explicit audit adapter. The caller must check collisions on the named
+/// selection and run all bindings in `expected` before publishing a verdict.
+/// The ordinary manifest and selection loaders refuse this catalog.
+///
+/// # Errors
+/// Refuses stale or missing obligations and any invalid selection.
+pub fn load_user_selection_for_audit(
+    catalog: &crate::load_path_manifest::LoadPathManifest,
+    expected: &crate::load_path_manifest::LoadPathExtension,
+    selection: &[PublishedModuleRef],
+    stamps: &dyn crate::contract_supersession::DeclarationStamps,
+) -> Result<ResourceContracts, String> {
+    if catalog.extension.as_ref() != Some(expected) {
+        return Err("user catalog changed after resolving its checker obligations".into());
+    }
+    load_selection(&catalog.load_path, BTreeMap::new(), selection, stamps)
+}
+
+fn load_selection(
     load_path: &ContractLoadPath,
     path_sources: BTreeMap<String, String>,
     selection: &[PublishedModuleRef],

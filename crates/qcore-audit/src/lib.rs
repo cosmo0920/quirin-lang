@@ -495,7 +495,7 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
             )?
         }
     };
-    let mut contracts = contract_input.load()?;
+    let mut contracts = contract_input.load_for_audit()?;
     // Card W45-CONTRACT-REVISION-MODE: every pinned contract is compared with
     // its lock over the checkout before any unit is analysed. Card
     // LIBRARY-VERSION-PROBE-ROUTE-DATABASE: a library version range is probed
@@ -584,6 +584,7 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
                 .ok_or("source profile reports no digest")?,
         ),
     ]);
+    contract_input.bind_admissions(&mut task_dependencies);
     let source_profile_sha256 = task_dependencies
         .get("source_profile")
         .cloned()
@@ -645,7 +646,10 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
         for (library, entries) in work {
             contract_dependencies::clear_premises_cache();
             let slice_providers = library_table.slice_for(library)?;
-            let mut slice_contracts = slice_providers.input.load()?;
+            if slice_providers.input.extension() != contract_input.extension() {
+                return Err("library slice has different user checker obligations".into());
+            }
+            let mut slice_contracts = slice_providers.input.load_for_audit()?;
             let _ = contract_revision::apply_pins_probing(
                 &mut slice_contracts,
                 &contract_revision::ModuleOwners::for_manifest(
