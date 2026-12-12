@@ -8286,6 +8286,19 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     stays a declared assumption pinned to the body. Unit tests in
     `legacy_reference_count.rs`, the withdrawal control in
     `tests/refcount_resource_kind.rs`; [report](../reports/archive/contracts-and-premises/refcount-resource-kind/README.md).
+    **Lean parity.** `QCore.ReferenceBodyValidation` (`AuditReferenceBodyValidation.lean`,
+    alongside `QCore.ReferenceCount`): `a_missing_name_is_refused`,
+    `a_goto_is_refused`, `an_assigned_formal_is_refused`,
+    `a_stored_formal_is_refused`, `an_address_taken_formal_is_refused`,
+    `an_other_mention_is_refused`, `an_untouched_body_is_refused`,
+    `a_drop_never_returns_a_value`, `an_alias_keep_returns_only_the_formal`,
+    `a_non_alias_keep_never_returns_a_value`,
+    `an_unguarded_nullable_drop_never_dereferences`,
+    `an_unguarded_nullable_drop_needs_nullable_forward`,
+    `validated_body_has_no_goto_and_touches_object`,
+    `withdrawn_declaration_refuses_in_replay`; bound to `legacy_reference_count::validated`
+    by `reference_body_validation.vectors.json`
+    (`QCore.Vectors.ReferenceBodyValidationVectors`).
 
 <a id="constraint-13d"></a>
 
@@ -8738,6 +8751,12 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     count a clause covered on evidence from another unit, or read a text
     the loader refuses as declaring no text clause (`Unreadable`, never
     covered).
+    **Lean parity.** `QCore.BodyClauseStanding` (`AuditBodyClauseStanding.lean`):
+    `a_structural_check_covers_only_what_it_reads`,
+    `a_structural_check_never_covers_a_formal`, `nothing_covers_these_clauses`,
+    `legacy_evidence_never_validates_a_lifetime_protocol`, `coverage_vectors_hold`
+    (bound to `contract_clause_standing::covers` in
+    `crates/qcore-c-gateway/tests/contract_clause_standing.rs`).
 
 <a id="constraint-13j"></a>
 
@@ -9320,6 +9339,20 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     position of a callee whose declaration is in force (an exact forward)
     lets the invocation stand, without `13y` evidence; every other hand-on
     still withdraws.
+    **Lean parity.** `QCore.CallbackBodyValidation` (`AuditCallbackBodyValidation.lean`,
+    alongside `QCore.CallbackForward` for the rule 15w amendment):
+    `invocation_missing_name_refused`, `invocation_rebound_formal_refused`,
+    `invocation_null_default_refused`, `invocation_hand_on_refused`,
+    `invocation_stored_refused`, `invocation_wrong_arity_refused`,
+    `invocation_bad_actual_refused`, `invocation_other_mention_refused`,
+    `invocation_non_admitted_actual_refused`,
+    `validated_invocation_calls_only_directly`,
+    `registration_missing_name_refused`, `registration_rebound_refused`,
+    `registration_zero_stores_refused`, `registration_non_store_mention_refused`,
+    `validated_registration_stores_only_in_holder`; bound to
+    `legacy_callback_route::{invocation_validates, registration_validates}` by
+    `callback_body_validation.vectors.json`
+    (`QCore.Vectors.CallbackBodyValidationVectors`).
 
 <a id="constraint-13z"></a>
 
@@ -9616,6 +9649,22 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `a_byte_view_reads_only_byte_types_of_quant_objects` (an index through the
     view outside the check refutes; a four-byte view and a byte view of a
     local array keep their refusal), `controls_refute_or_leave_clauses_uncovered`.
+    **Lean parity.** `QCore.BoundsFrameAndByteView` (`AuditBoundsFrameAndByteView.lean`,
+    alongside `QCore.BoundsBodyStanding` and `QCore.IndexExtentFrames`):
+    `reads_frame_refuses_write_through`, `reads_frame_refuses_stronger_callee`,
+    `writes_frame_refuses_move_callee`, `copy_assign_address_asm_always_refused`,
+    `return_param_needs_relation`,
+    `frame_confirmed_missing_param_or_body_refused`,
+    `frame_confirmed_refuses_inline_asm`,
+    `frame_confirmed_refuses_copy_assign_or_address`,
+    `frame_confirmed_reads_never_writes_or_escalates`,
+    `frame_use_admitted_monotone`, `frame_confirmed_monotone_in_mode`,
+    `byte_view_refuses_non_quant_object`, `byte_view_refuses_wider_type`,
+    `byte_view_admitted_iff_quant_and_both_bytes`; bound to
+    `index_extent::body_evidence::frame_confirmed` and
+    `index_extent::quant_checks::{byte_types, Analysis::byte_view_of_quant_object}`
+    by `bounds_frame_and_byte_view.vectors.json`
+    (`QCore.Vectors.BoundsFrameAndByteViewVectors`).
 
 <a id="constraint-14h"></a>
 

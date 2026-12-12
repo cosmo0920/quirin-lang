@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "module": "reference_body_validation",
+  "lean_module": "QCore.ReferenceBodyValidation",
+  "lean_audit": "AuditReferenceBodyValidation.lean",
+  "tables": [
+    {
+      "name": "return_admitted",
+      "lean_fn": "returnAdmitted",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 12,
+      "fields": [
+        { "name": "op", "lean_kind": "enum", "lean_type": "Operation" },
+        { "name": "alias", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "shape", "lean_kind": "enum", "lean_type": "ReturnShape" }
+      ],
+      "vectors": [
+        { "id": "kept_alias_empty", "input": { "op": "kept", "alias": true, "shape": "empty" }, "expected": false },
+        { "id": "kept_alias_formal", "input": { "op": "kept", "alias": true, "shape": "formal" }, "expected": true },
+        { "id": "kept_alias_other", "input": { "op": "kept", "alias": true, "shape": "other" }, "expected": false },
+        { "id": "kept_non_alias_empty", "input": { "op": "kept", "alias": false, "shape": "empty" }, "expected": true },
+        { "id": "kept_non_alias_formal", "input": { "op": "kept", "alias": false, "shape": "formal" }, "expected": false },
+        { "id": "kept_non_alias_other", "input": { "op": "kept", "alias": false, "shape": "other" }, "expected": false },
+        { "id": "dropped_alias_empty", "input": { "op": "dropped", "alias": true, "shape": "empty" }, "expected": true },
+        { "id": "dropped_alias_formal", "input": { "op": "dropped", "alias": true, "shape": "formal" }, "expected": false },
+        { "id": "dropped_alias_other", "input": { "op": "dropped", "alias": true, "shape": "other" }, "expected": false },
+        { "id": "dropped_non_alias_empty", "input": { "op": "dropped", "alias": false, "shape": "empty" }, "expected": true },
+        { "id": "dropped_non_alias_formal", "input": { "op": "dropped", "alias": false, "shape": "formal" }, "expected": false },
+        { "id": "dropped_non_alias_other", "input": { "op": "dropped", "alias": false, "shape": "other" }, "expected": false }
+      ]
+    },
+    {
+      "name": "body_validated",
+      "lean_fn": "bodyValidated",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 20,
+      "fields": [
+        { "name": "has_name", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "has_goto", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "op", "lean_kind": "enum", "lean_type": "Operation" },
+        { "name": "nullable", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "null_guarded", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "alias", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "returns", "lean_kind": "list_enum", "lean_type": "List ReturnShape" },
+        { "name": "mentions", "lean_kind": "list_enum", "lean_type": "List Mention" }
+      ],
+      "vectors": [
+        {
+          "id": "keep_alias_member_access",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["formal"], "mentions": ["memberAccess", "returnFormal"] },
+          "expected": true
+        },
+        {
+          "id": "keep_non_alias_member_access",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": false, "returns": [], "mentions": ["memberAccess"] },
+          "expected": true
+        },
+        {
+          "id": "drop_member_access_and_final_call",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": false, "null_guarded": false, "alias": false, "returns": [], "mentions": ["memberAccess", "callActual"] },
+          "expected": true
+        },
+        {
+          "id": "drop_forward_non_nullable",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": false, "null_guarded": false, "alias": false, "returns": [], "mentions": ["forwardNonNullable"] },
+          "expected": true
+        },
+        {
+          "id": "nullable_drop_guarded_member_access",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": true, "null_guarded": true, "alias": false, "returns": ["empty"], "mentions": ["nullTest", "memberAccess", "callActual"] },
+          "expected": true
+        },
+        {
+          "id": "nullable_drop_unguarded_forward_nullable",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": true, "null_guarded": false, "alias": false, "returns": [], "mentions": ["forwardNullable"] },
+          "expected": true
+        },
+        {
+          "id": "refuse_missing_name",
+          "input": { "has_name": false, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["formal"], "mentions": ["memberAccess", "returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_goto",
+          "input": { "has_name": true, "has_goto": true, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["formal"], "mentions": ["memberAccess", "returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_assigned_formal",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["formal"], "mentions": ["assigned", "memberAccess", "returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_stored_formal",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["formal"], "mentions": ["stored", "memberAccess", "returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_address_taken",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": false, "null_guarded": false, "alias": false, "returns": [], "mentions": ["addressTaken", "memberAccess"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_other_mention",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": false, "null_guarded": false, "alias": false, "returns": [], "mentions": ["memberAccess", "other"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_untouched_return_only",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["formal"], "mentions": ["returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_untouched_null_test_and_plain_call",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": false, "null_guarded": false, "alias": false, "returns": [], "mentions": ["nullTest", "callActual"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_drop_returning_formal",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": false, "null_guarded": false, "alias": false, "returns": ["formal"], "mentions": ["memberAccess", "returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_alias_keep_returning_other",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["other"], "mentions": ["memberAccess"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_alias_keep_returning_empty",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": true, "returns": ["empty"], "mentions": ["memberAccess"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_non_alias_keep_returning_formal",
+          "input": { "has_name": true, "has_goto": false, "op": "kept", "nullable": false, "null_guarded": false, "alias": false, "returns": ["formal"], "mentions": ["memberAccess", "returnFormal"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_unguarded_nullable_drop_deref",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": true, "null_guarded": false, "alias": false, "returns": [], "mentions": ["memberAccess"] },
+          "expected": false
+        },
+        {
+          "id": "refuse_unguarded_nullable_drop_non_nullable_forward",
+          "input": { "has_name": true, "has_goto": false, "op": "dropped", "nullable": true, "null_guarded": false, "alias": false, "returns": [], "mentions": ["forwardNonNullable"] },
+          "expected": false
+        }
+      ]
+    }
+  ]
+}
