@@ -757,6 +757,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [glp-3-gateway-lean-parity](glp-3-gateway-lean-parity/README.md) | GLP-3: Gateway Lean parity for rules 13c, 13i, 13y, 13z, 14g |
 
+| [glp-integration](glp-integration/README.md) | GLP-INTEGRATION: integration decisions for the gateway Lean-parity batch |
+
 | [guarded-contract-adoption](guarded-contract-adoption/README.md) | Guarded production contract adoption |
 
 ## H
