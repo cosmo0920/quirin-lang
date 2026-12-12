@@ -611,13 +611,13 @@ fn signing_payload(settings: &str) -> Result<(), String> {
 // the trusted key for this owner and the decision to accept the release.
 fn admission(args: &[String]) -> Result<(), String> {
     let mut flags = BTreeMap::new();
-    let mut pairs = args.chunks_exact(2);
-    for pair in &mut pairs {
-        if flags.insert(pair[0].as_str(), pair[1].as_str()).is_some() {
+    let (pairs, remainder) = args.as_chunks::<2>();
+    for [name, value] in pairs {
+        if flags.insert(name.as_str(), value.as_str()).is_some() {
             return Err(USAGE.into());
         }
     }
-    if !pairs.remainder().is_empty() || flags.len() != 4 {
+    if !remainder.is_empty() || flags.len() != 4 {
         return Err(USAGE.into());
     }
     let flag = |name: &str| flags.get(name).copied().ok_or_else(|| USAGE.to_string());
