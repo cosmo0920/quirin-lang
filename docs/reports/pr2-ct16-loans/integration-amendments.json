@@ -1,0 +1,28 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PR2-CT16",
+  "base": "55ed2ccf3",
+  "measured_tip": "def93ea36",
+  "profiles": [],
+  "increment_paragraph": "**PR2-CT16** (CT16 parent loan return across worker error paths; [report](../../reports/pr2-ct16-loans/README.md)). Widens `compiler/tests/fixtures/ct/CT16/case.qr` (route c) with zero changes under `crates/*/src` or `compiler/src` so the parent allocates `shared` (`parentBuffer = 1`), lends a read share (`read shared share 512`) into the worker, and regains exclusive write authority (`qcore_buffer_write`, `qcore_buffer_read`, `drop`) after `join` on every worker error path before propagating the declared error (`WorkerError::Failed` or `AllocError`), and drops `shared` on `SpawnError`. Updated `CT16/worker_allocation.h` (Windows-type clean) and `CT16/expected.json` (preserving CT16's expected text, verdict class, and 4 native scenarios), updated CT16's `semantic_profile` in `docs/reevaluation/ct_manifest.json` (`artifact_identity` unchanged: 49 distinct source digests, 9 shared groups), extended `QCore.Ct16WorkerErrorCleanup` (`AuditCt16WorkerErrorCleanup.lean`, 18 audited theorems, +6 new) and `QCore.Ct16AllScenarios` (`AuditCt16AllScenarios.lean`, 26 audited theorems, +9 new) with loan-return proofs, F02 admitted-rendering closure over every error path, and refusal mutants (loan not returned, loan used after worker error, double return, parent write before loan return), and updated `compiler/tests/ct16_proof_leg.rs` with the re-pinned `CT16_LEAN_TRACE_DIGEST` (`438119212658426400` -> `11011875861669219910`, verified against Lean by `proof_leg_digests.rs`) and a live `Q600` pre-join write compiler refusal control. Retires `CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE` and removes CT16 from the partial proof rows (owned `own<Buffer>` error payloads remain proved on CT17).",
+  "status_edits": [
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "Partial rows state their scope: CT16 (all four worker-error and cleanup scenarios of its artifact; returning loans across the error path is outside its profile, `CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE`), CT44",
+      "new": "Partial rows state their scope: CT44"
+    },
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "[PR-BOUNDARY](reports/pr-boundary-partial-rows/README.md), [integration](reports/pr-integration/README.md)",
+      "new": "[PR-BOUNDARY](reports/pr-boundary-partial-rows/README.md), [integration](reports/pr-integration/README.md), [PR2-CT16](reports/pr2-ct16-loans/README.md)"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE",
+      "operation": "retire",
+      "why": "Discharged by card PR2-CT16: widened CT16/case.qr (route c) to lend a parent-owned buffer (read shared share 512) into the worker and regain exclusive write authority (write/read/drop) after join on every worker error path; extended QCore.Ct16WorkerErrorCleanup (18 audited theorems) and QCore.Ct16AllScenarios (26 audited theorems) with loan-return proofs, F02 admitted-rendering closure, and loan refusal mutants; re-pinned CT16_LEAN_TRACE_DIGEST (11011875861669219910) bound in compiler/tests/ct16_proof_leg.rs with native scenarios passing in ct_corpus.rs. Owned error payloads remain proved separately on CT17.",
+      "source": "docs/reports/pr2-ct16-loans/README.md"
+    }
+  ]
+}

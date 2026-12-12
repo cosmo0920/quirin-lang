@@ -1179,6 +1179,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [pr-task-partial-rows](pr-task-partial-rows/README.md) | PR-TASK — Partial CT proof rows on the task route (CT16, CT44, CT47) |
 
+| [pr2-ct16-loans](pr2-ct16-loans/README.md) | PR2-CT16 — CT16 returns loans across the worker error path |
+
 | [premise-contracts-integration](archive/contracts-and-premises/premise-contracts-integration/README.md) | Concrete premise contract integration |
 
 | [premise-decomposition-cycle1](premise-decomposition-cycle1/README.md) | cJSON representation premise decomposition, cycle 1 |
