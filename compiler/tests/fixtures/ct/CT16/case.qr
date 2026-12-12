@@ -1,7 +1,8 @@
 #import std.concurrency;
 concurrency checked;
 error WorkerError { Failed; }
-fn worker(value: i32) -> i32 effects {alloc, throws<AllocError>, throws<WorkerError>} {
+fn worker(shared: borrow<Buffer>) -> i32 effects {alloc, throws<AllocError>, throws<WorkerError>} {
+    let value = qcore_buffer_read(shared);
     let first = qcore_buffer_new(value)?;
     match qcore_buffer_new(9) {
         Result::Ok {value:second} => {
@@ -15,11 +16,28 @@ fn worker(value: i32) -> i32 effects {alloc, throws<AllocError>, throws<WorkerEr
         }
     }
 }
-fn main() -> i32 effects {throws<AllocError>, throws<WorkerError>, throws<SpawnError>, spawn, join, may_block} {
-    let value = 7;
+fn main() -> i32 effects {alloc, throws<AllocError>, throws<WorkerError>, throws<SpawnError>, spawn, join, may_block} {
+    let shared = qcore_buffer_new(7)?;
     thread scope s {
-        let handle = spawn s worker(copy value)?;
-        let result = join move handle?;
-        return result;
+        match spawn s worker(read shared share 512) {
+            Result::Ok {value:handle} => {
+                match join move handle {
+                    Result::Ok {value:result} => {
+                        drop shared;
+                        return result;
+                    }
+                    Result::Err {error:failure} => {
+                        let restored = qcore_buffer_write(shared, 11);
+                        let check = qcore_buffer_read(shared);
+                        drop shared;
+                        raise failure;
+                    }
+                }
+            }
+            Result::Err {error:refused} => {
+                drop shared;
+                raise refused;
+            }
+        }
     }
 }

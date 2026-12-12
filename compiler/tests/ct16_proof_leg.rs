@@ -12,13 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! CTP-1 — CT16 proof leg ("Worker typed error after partial local
-//! acquisition"), bound over `QCore.TaskTraceFailures` and
-//! `QCore.Ct16WorkerErrorCleanup`.
+//! CTP-1 / PR-TASK / PR2-CT16 — CT16 proof leg ("Worker typed error after
+//! partial local acquisition — Clean locals, return loans, carry declared
+//! payload"), bound over `QCore.TaskTraceFailures`,
+//! `QCore.Ct16WorkerErrorCleanup`, and `QCore.Ct16AllScenarios`.
 //!
-//! Scope: covers worker-local buffer cleanup on partial acquisition failure
-//! (`allocation_outcomes: [true, false]`) and typed error propagation across
-//! join. Loans and owned error payloads remain outside CT16's semantic profile.
+//! Scope: covers worker-local buffer cleanup on partial and full acquisition
+//! error paths, parent read-loan issuance and post-join return with exclusive
+//! write/read/drop recovery on every worker error path, creation failure,
+//! parent allocation failure, and verbatim declared error propagation across
+//! join. Owned `own<Buffer>` error payloads are proved on CT17.
 
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
 use qcore_core::task_execution::{
@@ -32,8 +35,12 @@ use std::collections::BTreeMap;
 const CT16_SOURCE: &str = include_str!("fixtures/ct/CT16/case.qr");
 
 /// `QCore.Ct16WorkerErrorCleanup.ct16_trace_digest`, proved by the Lean kernel.
-const CT16_LEAN_TRACE_DIGEST: u64 = 438119212658426400;
+/// Re-pinned by card `PR2-CT16` after widening `CT16/case.qr` (route c) to
+/// carry a parent read loan across the worker error path and regain exclusive
+/// authority after join.
+const CT16_LEAN_TRACE_DIGEST: u64 = 11011875861669219910;
 
+const PARENT_BUFFER: u64 = 1;
 const LOCAL_BUFFER: u64 = 4_294_967_297;
 const TRACE_SEED: u64 = 1469598103934665603;
 const TRACE_MUL: u64 = 1000003;
@@ -105,10 +112,33 @@ fn mix_trace(trace: &[ObservedEvent]) -> u64 {
     })
 }
 
+fn parent_alloc() -> ObservedEvent {
+    ObservedEvent::Allocated {
+        task: 0,
+        buffer: PARENT_BUFFER,
+        payload: 7,
+    }
+}
+
 fn spawn_worker() -> ObservedEvent {
     ObservedEvent::Spawned {
         child: 1,
         worker: 1,
+    }
+}
+
+fn loan_to_worker() -> ObservedEvent {
+    ObservedEvent::Loaned {
+        borrower: 1,
+        buffer: PARENT_BUFFER,
+    }
+}
+
+fn worker_read_loan() -> ObservedEvent {
+    ObservedEvent::Read {
+        task: 1,
+        buffer: PARENT_BUFFER,
+        value: 7,
     }
 }
 
@@ -142,6 +172,36 @@ fn join_worker() -> ObservedEvent {
     ObservedEvent::Joined { child: 1 }
 }
 
+fn return_loan() -> ObservedEvent {
+    ObservedEvent::Returned {
+        borrower: 1,
+        buffer: PARENT_BUFFER,
+    }
+}
+
+fn parent_write_after_return() -> ObservedEvent {
+    ObservedEvent::Written {
+        task: 0,
+        buffer: PARENT_BUFFER,
+        value: 11,
+    }
+}
+
+fn parent_read_after_write() -> ObservedEvent {
+    ObservedEvent::Read {
+        task: 0,
+        buffer: PARENT_BUFFER,
+        value: 11,
+    }
+}
+
+fn parent_drop() -> ObservedEvent {
+    ObservedEvent::Dropped {
+        task: 0,
+        buffer: PARENT_BUFFER,
+    }
+}
+
 fn root_error() -> ObservedEvent {
     ObservedEvent::Completed {
         task: 0,
@@ -151,22 +211,40 @@ fn root_error() -> ObservedEvent {
 
 fn reference_run() -> Vec<ObservedEvent> {
     vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         local_drop(),
         worker_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ]
 }
 
 fn parent_order() -> Vec<ObservedEvent> {
-    vec![spawn_worker(), join_worker(), root_error()]
+    vec![
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_error(),
+    ]
 }
 
 fn worker_order() -> Vec<ObservedEvent> {
     vec![
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         local_drop(),
@@ -184,6 +262,22 @@ fn projection(trace: &[ObservedEvent], actor: u64) -> Vec<ObservedEvent> {
 
 /// Transcribes `QCore.Ct16WorkerErrorCleanup.dischargesWorkerErrorCleanup`.
 fn discharges_worker_error_cleanup(trace: &[ObservedEvent]) -> bool {
+    let parent_allocs = trace
+        .iter()
+        .filter(|event| matches!(event, ObservedEvent::Allocated { buffer, .. } if *buffer == PARENT_BUFFER))
+        .count();
+    let parent_drops = trace
+        .iter()
+        .filter(|event| matches!(event, ObservedEvent::Dropped { buffer, .. } if *buffer == PARENT_BUFFER))
+        .count();
+    let loans = trace
+        .iter()
+        .filter(|event| *event == &loan_to_worker())
+        .count();
+    let returns = trace
+        .iter()
+        .filter(|event| *event == &return_loan())
+        .count();
     let allocations = trace
         .iter()
         .filter(|event| matches!(event, ObservedEvent::Allocated { buffer, .. } if *buffer == LOCAL_BUFFER))
@@ -200,9 +294,13 @@ fn discharges_worker_error_cleanup(trace: &[ObservedEvent]) -> bool {
         .iter()
         .filter(|event| matches!(event, ObservedEvent::Joined { child: 1 }))
         .count();
-    trace.len() == 7
+    trace.len() == 14
         && projection(trace, 0) == parent_order()
         && projection(trace, 1) == worker_order()
+        && parent_allocs == 1
+        && parent_drops == 1
+        && loans == 1
+        && returns == 1
         && allocations == 1
         && releases == 1
         && completions == 1
@@ -232,7 +330,7 @@ fn ct16_events(
 fn ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape() {
     let script = TaskExecutionScript {
         spawn_outcomes: vec![true],
-        allocation_outcomes: Vec::new(),
+        allocation_outcomes: vec![true],
         join_outcomes: vec![],
     };
     let worker_allocations = BTreeMap::from([(1u64, vec![true, false])]);
@@ -242,7 +340,7 @@ fn ct16_artifact_is_the_lean_proved_worker_error_cleanup_shape() {
     assert!(discharges_worker_error_cleanup(&events));
     let order = AdmittedCausalOrder::declare(events.clone()).unwrap();
     assert!(relate(&order, &events).is_ok());
-    let admitted = admitted_linearizations(&order, 10_000).unwrap();
+    let admitted = admitted_linearizations(&order, 200_000).unwrap();
     assert_eq!(admitted, vec![reference_run()]);
 }
 
@@ -254,53 +352,172 @@ fn the_procedure_refuses_the_lean_named_mutations_and_full_alloc_arm() {
     let default_events = ct16_events(&TaskExecutionScript::default(), &BTreeMap::new());
     assert!(!discharges_worker_error_cleanup(&default_events));
 
+    // Compiler control: attempting to write `shared` before `join` on CT16's
+    // own source is refused at Q600 (LoanOutstanding), confirming that the
+    // post-join write in `CT16/case.qr` is only admitted because the loan
+    // returned on the error path.
+    let write_before_join = CT16_SOURCE.replacen(
+        "match join move handle {",
+        "let premature = qcore_buffer_write(shared, 11);\n                match join move handle {",
+        1,
+    );
+    assert_ne!(write_before_join, CT16_SOURCE);
+    let errors = compile_files(
+        &[SourceFile::new("write_before_join.qr", &write_before_join)],
+        &CompileOptions::default(),
+    )
+    .expect_err("writing a loaned parent buffer before join must be refused");
+    assert!(
+        errors.iter().any(|error| error.code == "Q600"),
+        "expected Q600 refusal for pre-join write, got: {errors:?}"
+    );
+
     let leaked_local = vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         worker_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ];
     let drop_after_error = vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         worker_error(),
         local_drop(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ];
     let wrong_propagated_tag = vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         local_drop(),
         worker_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         ObservedEvent::Completed {
             task: 0,
             outcome: ObservedOutcome::Error("SpawnError".into()),
         },
     ];
     let missing_join = vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         local_drop(),
         worker_error(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ];
     let parent_releases_local = vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_failed(),
         worker_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         ObservedEvent::Dropped {
             task: 0,
             buffer: LOCAL_BUFFER,
         },
+        root_error(),
+    ];
+    let loan_not_returned = vec![
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
+        local_alloc(),
+        local_alloc_failed(),
+        local_drop(),
+        worker_error(),
+        join_worker(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_error(),
+    ];
+    let loan_used_after_error = vec![
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        local_alloc(),
+        local_alloc_failed(),
+        local_drop(),
+        worker_error(),
+        worker_read_loan(),
+        join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_error(),
+    ];
+    let double_return = vec![
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
+        local_alloc(),
+        local_alloc_failed(),
+        local_drop(),
+        worker_error(),
+        join_worker(),
+        return_loan(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_error(),
+    ];
+    let write_before_return = vec![
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
+        local_alloc(),
+        local_alloc_failed(),
+        local_drop(),
+        worker_error(),
+        join_worker(),
+        parent_write_after_return(),
+        return_loan(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ];
     for (name, mutant) in [
@@ -309,6 +526,10 @@ fn the_procedure_refuses_the_lean_named_mutations_and_full_alloc_arm() {
         ("a wrong propagated error tag", wrong_propagated_tag),
         ("a missing join", missing_join),
         ("a parent releasing worker local", parent_releases_local),
+        ("a loan not returned", loan_not_returned),
+        ("a loan used after worker error", loan_used_after_error),
+        ("a double return of loan", double_return),
+        ("a parent write before loan return", write_before_return),
     ] {
         assert!(
             !discharges_worker_error_cleanup(&mutant),
@@ -318,7 +539,7 @@ fn the_procedure_refuses_the_lean_named_mutations_and_full_alloc_arm() {
 }
 
 /* =========================================================================
- * PR-TASK — remaining three executed scenarios on CT16/case.qr
+ * PR-TASK / PR2-CT16 — remaining executed scenarios on widened CT16/case.qr
  * (`QCore.Ct16AllScenarios`)
  * ========================================================================= */
 
@@ -364,25 +585,47 @@ fn root_spawn_error() -> ObservedEvent {
     }
 }
 
+fn parent_alloc_failed() -> ObservedEvent {
+    ObservedEvent::AllocationFailed { task: 0 }
+}
+
 fn typed_error_run() -> Vec<ObservedEvent> {
     vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_2(),
         local_drop_2(),
         local_drop(),
         worker_typed_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_typed_error(),
     ]
 }
 
 fn typed_error_parent_order() -> Vec<ObservedEvent> {
-    vec![spawn_worker(), join_worker(), root_typed_error()]
+    vec![
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_typed_error(),
+    ]
 }
 
 fn typed_error_worker_order() -> Vec<ObservedEvent> {
     vec![
+        worker_read_loan(),
         local_alloc(),
         local_alloc_2(),
         local_drop_2(),
@@ -393,6 +636,18 @@ fn typed_error_worker_order() -> Vec<ObservedEvent> {
 
 /// Transcribes `QCore.Ct16AllScenarios.dischargesTypedErrorCleanup`.
 fn discharges_typed_error_cleanup(trace: &[ObservedEvent]) -> bool {
+    let pa = trace
+        .iter()
+        .filter(
+            |e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == PARENT_BUFFER),
+        )
+        .count();
+    let pd = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == PARENT_BUFFER))
+        .count();
+    let loans = trace.iter().filter(|e| *e == &loan_to_worker()).count();
+    let returns = trace.iter().filter(|e| *e == &return_loan()).count();
     let a1 = trace
         .iter()
         .filter(|e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == LOCAL_BUFFER))
@@ -419,9 +674,13 @@ fn discharges_typed_error_cleanup(trace: &[ObservedEvent]) -> bool {
         .iter()
         .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
         .count();
-    trace.len() == 8
+    trace.len() == 15
         && projection(trace, 0) == typed_error_parent_order()
         && projection(trace, 1) == typed_error_worker_order()
+        && pa == 1
+        && pd == 1
+        && loans == 1
+        && returns == 1
         && a1 == 1
         && r1 == 1
         && a2 == 1
@@ -432,16 +691,35 @@ fn discharges_typed_error_cleanup(trace: &[ObservedEvent]) -> bool {
 
 fn first_alloc_fail_run() -> Vec<ObservedEvent> {
     vec![
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc_failed(),
         worker_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ]
 }
 
 /// Transcribes `QCore.Ct16AllScenarios.dischargesFirstAllocFailure`.
 fn discharges_first_alloc_failure(trace: &[ObservedEvent]) -> bool {
+    let pa = trace
+        .iter()
+        .filter(
+            |e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == PARENT_BUFFER),
+        )
+        .count();
+    let pd = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == PARENT_BUFFER))
+        .count();
+    let loans = trace.iter().filter(|e| *e == &loan_to_worker()).count();
+    let returns = trace.iter().filter(|e| *e == &return_loan()).count();
     let a1 = trace
         .iter()
         .filter(|e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == LOCAL_BUFFER))
@@ -458,9 +736,13 @@ fn discharges_first_alloc_failure(trace: &[ObservedEvent]) -> bool {
         .iter()
         .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
         .count();
-    trace.len() == 5
+    trace.len() == 12
         && projection(trace, 0) == parent_order()
-        && projection(trace, 1) == vec![local_alloc_failed(), worker_error()]
+        && projection(trace, 1) == vec![worker_read_loan(), local_alloc_failed(), worker_error()]
+        && pa == 1
+        && pd == 1
+        && loans == 1
+        && returns == 1
         && a1 == 0
         && r1 == 0
         && completions == 1
@@ -468,11 +750,28 @@ fn discharges_first_alloc_failure(trace: &[ObservedEvent]) -> bool {
 }
 
 fn creation_fail_run() -> Vec<ObservedEvent> {
-    vec![creation_failed(), root_spawn_error()]
+    vec![
+        parent_alloc(),
+        creation_failed(),
+        parent_drop(),
+        root_spawn_error(),
+    ]
 }
 
 /// Transcribes `QCore.Ct16AllScenarios.dischargesCreationFailure`.
 fn discharges_creation_failure(trace: &[ObservedEvent]) -> bool {
+    let pa = trace
+        .iter()
+        .filter(
+            |e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == PARENT_BUFFER),
+        )
+        .count();
+    let pd = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == PARENT_BUFFER))
+        .count();
+    let loans = trace.iter().filter(|e| *e == &loan_to_worker()).count();
+    let returns = trace.iter().filter(|e| *e == &return_loan()).count();
     let completions = trace
         .iter()
         .filter(|e| matches!(e, ObservedEvent::Completed { task: 1, .. }))
@@ -481,11 +780,42 @@ fn discharges_creation_failure(trace: &[ObservedEvent]) -> bool {
         .iter()
         .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
         .count();
-    trace.len() == 2
+    trace.len() == 4
         && projection(trace, 0) == creation_fail_run()
         && projection(trace, 1).is_empty()
+        && pa == 1
+        && pd == 1
+        && loans == 0
+        && returns == 0
         && completions == 0
         && joins == 0
+}
+
+fn parent_alloc_fail_run() -> Vec<ObservedEvent> {
+    vec![parent_alloc_failed(), root_error()]
+}
+
+/// Transcribes `QCore.Ct16AllScenarios.dischargesParentAllocFailure`.
+fn discharges_parent_alloc_failure(trace: &[ObservedEvent]) -> bool {
+    let pa = trace
+        .iter()
+        .filter(
+            |e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == PARENT_BUFFER),
+        )
+        .count();
+    let pd = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == PARENT_BUFFER))
+        .count();
+    let loans = trace.iter().filter(|e| *e == &loan_to_worker()).count();
+    let returns = trace.iter().filter(|e| *e == &return_loan()).count();
+    trace.len() == 2
+        && projection(trace, 0) == parent_alloc_fail_run()
+        && projection(trace, 1).is_empty()
+        && pa == 0
+        && pd == 0
+        && loans == 0
+        && returns == 0
 }
 
 #[test]
@@ -493,7 +823,7 @@ fn ct16_artifact_remaining_three_scenarios_are_lean_proved() {
     // Scenario 1: `worker_typed_error` (`{1: [true, true]}` -> WorkerError::Failed).
     let spawn_ok = TaskExecutionScript {
         spawn_outcomes: vec![true],
-        allocation_outcomes: Vec::new(),
+        allocation_outcomes: vec![true],
         join_outcomes: vec![],
     };
     let typed_events = ct16_events(&spawn_ok, &BTreeMap::from([(1u64, vec![true, true])]));
@@ -502,37 +832,109 @@ fn ct16_artifact_remaining_three_scenarios_are_lean_proved() {
     let typed_order = AdmittedCausalOrder::declare(typed_events.clone()).unwrap();
     assert!(relate(&typed_order, &typed_events).is_ok());
     assert_eq!(
-        admitted_linearizations(&typed_order, 10_000).unwrap(),
+        admitted_linearizations(&typed_order, 200_000).unwrap(),
         vec![typed_error_run()]
     );
     // Refusal mutants matching `QCore.Ct16AllScenarios`.
     assert!(!discharges_typed_error_cleanup(&[
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_2(),
         local_drop(),
         worker_typed_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_typed_error(),
     ]));
     assert!(!discharges_typed_error_cleanup(&[
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_2(),
         local_drop_2(),
         worker_typed_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_typed_error(),
     ]));
     assert!(!discharges_typed_error_cleanup(&[
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc(),
         local_alloc_2(),
         local_drop_2(),
         local_drop(),
         worker_typed_error(),
         join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
+    ]));
+    assert!(!discharges_typed_error_cleanup(&[
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        local_drop(),
+        worker_typed_error(),
+        join_worker(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_typed_error(),
+    ]));
+    assert!(!discharges_typed_error_cleanup(&[
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        local_drop(),
+        worker_typed_error(),
+        worker_read_loan(),
+        join_worker(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_typed_error(),
+    ]));
+    assert!(!discharges_typed_error_cleanup(&[
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        local_drop(),
+        worker_typed_error(),
+        join_worker(),
+        return_loan(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_typed_error(),
     ]));
 
     // Scenario 2: `worker_first_allocation_failure` (`{1: [false]}` -> AllocError).
@@ -542,20 +944,40 @@ fn ct16_artifact_remaining_three_scenarios_are_lean_proved() {
     let first_fail_order = AdmittedCausalOrder::declare(first_fail_events.clone()).unwrap();
     assert!(relate(&first_fail_order, &first_fail_events).is_ok());
     assert_eq!(
-        admitted_linearizations(&first_fail_order, 10_000).unwrap(),
+        admitted_linearizations(&first_fail_order, 200_000).unwrap(),
         vec![first_alloc_fail_run()]
     );
     assert!(!discharges_first_alloc_failure(&[
+        parent_alloc(),
         spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
         local_alloc_failed(),
         worker_error(),
+        return_loan(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
+        root_error(),
+    ]));
+    assert!(!discharges_first_alloc_failure(&[
+        parent_alloc(),
+        spawn_worker(),
+        loan_to_worker(),
+        worker_read_loan(),
+        local_alloc_failed(),
+        worker_error(),
+        join_worker(),
+        parent_write_after_return(),
+        parent_read_after_write(),
+        parent_drop(),
         root_error(),
     ]));
 
     // Scenario 4: `creation_failure` (`spawn_outcomes: [false]` -> SpawnError).
     let spawn_fail = TaskExecutionScript {
         spawn_outcomes: vec![false],
-        allocation_outcomes: Vec::new(),
+        allocation_outcomes: vec![true],
         join_outcomes: vec![],
     };
     let creation_fail_events = ct16_events(&spawn_fail, &BTreeMap::new());
@@ -568,8 +990,31 @@ fn ct16_artifact_remaining_three_scenarios_are_lean_proved() {
         vec![creation_fail_run()]
     );
     assert!(!discharges_creation_failure(&[
+        parent_alloc(),
         creation_failed(),
         join_worker(),
+        parent_drop(),
         root_spawn_error(),
     ]));
+    assert!(!discharges_creation_failure(&[
+        parent_alloc(),
+        creation_failed(),
+        root_spawn_error(),
+    ]));
+
+    // Edge scenario 5: `parent_allocation_failure` (`allocation_outcomes: [false]` -> AllocError).
+    let parent_alloc_fail = TaskExecutionScript {
+        spawn_outcomes: vec![],
+        allocation_outcomes: vec![false],
+        join_outcomes: vec![],
+    };
+    let parent_fail_events = ct16_events(&parent_alloc_fail, &BTreeMap::new());
+    assert_eq!(parent_fail_events, parent_alloc_fail_run());
+    assert!(discharges_parent_alloc_failure(&parent_fail_events));
+    let parent_fail_order = AdmittedCausalOrder::declare(parent_fail_events.clone()).unwrap();
+    assert!(relate(&parent_fail_order, &parent_fail_events).is_ok());
+    assert_eq!(
+        admitted_linearizations(&parent_fail_order, 10_000).unwrap(),
+        vec![parent_alloc_fail_run()]
+    );
 }
