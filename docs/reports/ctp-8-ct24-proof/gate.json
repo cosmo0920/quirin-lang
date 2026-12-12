@@ -1,0 +1,882 @@
+{
+ "schema": "quirin-gate-scope/1",
+ "source": "git diff",
+ "base": "48dd16c47c52a1855c335af96c7b5a2f01d7f6e4",
+ "head": "9c1da9ceb3380713775b24632b1c6eb4029ce688",
+ "committed": [
+  "compiler/tests/ct24_proof_leg.rs",
+  "compiler/tests/ct_corpus.rs",
+  "compiler/tests/fixtures/ct/CT24/expected.json",
+  "compiler/tests/proof_leg_digests.rs",
+  "docs/reevaluation/ct_manifest.json",
+  "docs/reports/INDEX.md",
+  "docs/reports/ctp-8-ct24-proof/README.md",
+  "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+  "docs/reports/ctp-8-ct24-proof/integration-amendments.json",
+  "docs/reviews/r0_3/acceptance.json",
+  "proof/AuditCt24CleanupBeforeJoin.lean",
+  "proof/QCore.lean",
+  "proof/QCore/Ct24CleanupBeforeJoin.lean",
+  "scripts/ct_stage_summary.py",
+  "scripts/tests/test_ct_stage_summary.py"
+ ],
+ "uncommitted": [
+  "docs/reports/README.md"
+ ],
+ "scope": {
+  "paths": [
+   "compiler/tests/ct24_proof_leg.rs",
+   "compiler/tests/ct_corpus.rs",
+   "compiler/tests/fixtures/ct/CT24/expected.json",
+   "compiler/tests/proof_leg_digests.rs",
+   "docs/reevaluation/ct_manifest.json",
+   "docs/reports/INDEX.md",
+   "docs/reports/README.md",
+   "docs/reports/ctp-8-ct24-proof/README.md",
+   "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+   "docs/reports/ctp-8-ct24-proof/integration-amendments.json",
+   "docs/reviews/r0_3/acceptance.json",
+   "proof/AuditCt24CleanupBeforeJoin.lean",
+   "proof/QCore.lean",
+   "proof/QCore/Ct24CleanupBeforeJoin.lean",
+   "scripts/ct_stage_summary.py",
+   "scripts/tests/test_ct_stage_summary.py"
+  ],
+  "attribution": {
+   "compiler/tests/ct24_proof_leg.rs": [
+    "owned by qcore-compiler (test targets qcore-compiler::test::ct24_proof_leg, qcore-compiler::test::ct_corpus, qcore-compiler::test::proof_leg_digests)",
+    "read by qcore-audit (walker, crates/qcore-audit/tests/rule_switch_entry_points.rs:0) in qcore-audit::test::rule_switch_entry_points"
+   ],
+   "compiler/tests/ct_corpus.rs": [
+    "owned by qcore-compiler (test targets qcore-compiler::test::ct_corpus, qcore-compiler::test::proof_leg_digests)",
+    "read by qcore-audit (walker, crates/qcore-audit/tests/rule_switch_entry_points.rs:0) in qcore-audit::test::rule_switch_entry_points"
+   ],
+   "compiler/tests/fixtures/ct/CT24/expected.json": [
+    "owned by qcore-compiler (test targets qcore-compiler::test::ct_corpus, qcore-compiler::test::epoch_source, qcore-compiler::test::proof_leg_digests)",
+    "read by qcorec (walker, crates/qcorec/tests/cli.rs:389) in qcorec::test::cli",
+    "read by quirin-audit-plugin-measure (expansion, crates/quirin-audit-plugin-measure/tests/support/mod.rs:211) in quirin-audit-plugin-measure::test::chain, quirin-audit-plugin-measure::test::compose, quirin-audit-plugin-measure::test::host, quirin-audit-plugin-measure::test::link_resolution, quirin-audit-plugin-measure::test::measure, quirin-audit-plugin-measure::test::slot_wait, quirin-audit-plugin-measure::test::units"
+   ],
+   "compiler/tests/proof_leg_digests.rs": [
+    "owned by qcore-compiler (test targets qcore-compiler::test::proof_leg_digests)",
+    "read by qcore-audit (walker, crates/qcore-audit/tests/rule_switch_entry_points.rs:0) in qcore-audit::test::rule_switch_entry_points",
+    "read by quirin-audit-plugin-measure (expansion, crates/quirin-audit-plugin-measure/tests/support/mod.rs:211) in quirin-audit-plugin-measure::test::chain, quirin-audit-plugin-measure::test::compose, quirin-audit-plugin-measure::test::host, quirin-audit-plugin-measure::test::link_resolution, quirin-audit-plugin-measure::test::measure, quirin-audit-plugin-measure::test::slot_wait, quirin-audit-plugin-measure::test::units"
+   ],
+   "docs/reevaluation/ct_manifest.json": [
+    "read by qcore-compiler (runtime, compiler/tests/ct_corpus.rs:1722) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4639) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4252) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4266) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4303) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4265) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4325) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4313) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4332) in qcore-compiler::test::ct_corpus",
+    "class prose"
+   ],
+   "docs/reports/INDEX.md": [
+    "class prose"
+   ],
+   "docs/reports/README.md": [
+    "class prose"
+   ],
+   "docs/reports/ctp-8-ct24-proof/README.md": [
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4337) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4639) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4252) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4266) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4303) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4265) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4325) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4313) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4332) in qcore-compiler::test::ct_corpus",
+    "class prose"
+   ],
+   "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json": [
+    "read by qcore-compiler (runtime, compiler/tests/ct_corpus.rs:4337) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4639) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4252) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4266) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4303) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4265) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4325) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4313) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4332) in qcore-compiler::test::ct_corpus",
+    "class prose"
+   ],
+   "docs/reports/ctp-8-ct24-proof/integration-amendments.json": [
+    "class prose"
+   ],
+   "docs/reviews/r0_3/acceptance.json": [
+    "read by qcore-compiler (runtime, compiler/tests/ct_corpus.rs:4639) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4252) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4266) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4303) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4265) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4325) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4313) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4332) in qcore-compiler::test::ct_corpus",
+    "class prose"
+   ],
+   "proof/AuditCt24CleanupBeforeJoin.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "proof/QCore.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "proof/QCore/Ct24CleanupBeforeJoin.lean": [
+    "read by qcore-compiler (walker, compiler/tests/float_ieee_vectors.rs:541) in qcore-compiler::test::float_ieee_vectors",
+    "read by qcore-compiler (walker, compiler/tests/proof_leg_digests.rs:126) in qcore-compiler::test::proof_leg_digests",
+    "class lean"
+   ],
+   "scripts/ct_stage_summary.py": [
+    "read by quirin-audit-plugin-measure (walker, crates/quirin-audit-plugin-measure/tests/support/mod.rs:211) in quirin-audit-plugin-measure::test::chain, quirin-audit-plugin-measure::test::compose, quirin-audit-plugin-measure::test::host, quirin-audit-plugin-measure::test::link_resolution, quirin-audit-plugin-measure::test::measure, quirin-audit-plugin-measure::test::slot_wait, quirin-audit-plugin-measure::test::units",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4639) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4252) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4266) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4303) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4265) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4325) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4313) in qcore-compiler::test::ct_corpus",
+    "read by qcore-compiler (expansion, compiler/tests/ct_corpus.rs:4332) in qcore-compiler::test::ct_corpus",
+    "class python"
+   ],
+   "scripts/tests/test_ct_stage_summary.py": [
+    "read by quirin-audit-plugin-measure (walker, crates/quirin-audit-plugin-measure/tests/support/mod.rs:211) in quirin-audit-plugin-measure::test::chain, quirin-audit-plugin-measure::test::compose, quirin-audit-plugin-measure::test::host, quirin-audit-plugin-measure::test::link_resolution, quirin-audit-plugin-measure::test::measure, quirin-audit-plugin-measure::test::slot_wait, quirin-audit-plugin-measure::test::units",
+    "class python"
+   ]
+  },
+  "affected": {},
+  "targets": {
+   "qcore-audit": {
+    "qcore-audit::test::rule_switch_entry_points": [
+     "walks **/tests/**/*.rs (declared reads of crates/qcore-audit/tests/rule_switch_entry_points.rs): compiler/tests/ct24_proof_leg.rs (crates/qcore-audit/tests/rule_switch_entry_points.rs:0)",
+     "walks **/tests/**/*.rs (declared reads of crates/qcore-audit/tests/rule_switch_entry_points.rs): compiler/tests/ct_corpus.rs (crates/qcore-audit/tests/rule_switch_entry_points.rs:0)",
+     "walks **/tests/**/*.rs (declared reads of crates/qcore-audit/tests/rule_switch_entry_points.rs): compiler/tests/proof_leg_digests.rs (crates/qcore-audit/tests/rule_switch_entry_points.rs:0)"
+    ]
+   },
+   "qcore-compiler": {
+    "qcore-compiler::test::ct24_proof_leg": [
+     "owns compiler/tests/ct24_proof_leg.rs"
+    ],
+    "qcore-compiler::test::ct_corpus": [
+     "owns compiler/tests/ct24_proof_leg.rs",
+     "owns compiler/tests/ct_corpus.rs",
+     "owns compiler/tests/fixtures/ct/CT24/expected.json",
+     "names docs/reevaluation/ct_manifest.json in a string literal: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:1722)",
+     "reads docs/reviews/r0_3/acceptance.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4639)",
+     "reads docs/reports/remaining-t00/coverage.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4252)",
+     "reads docs/reports/ct-proof-leg-2/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4266)",
+     "reads docs/reports/ct-proof-leg-3/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4303)",
+     "reads docs/reports/ct01-proof-leg/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4265)",
+     "reads docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4325)",
+     "reads docs/reports/ctp-2-task-refusals/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4313)",
+     "reads docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json, which lists docs/reevaluation/ct_manifest.json: docs/reevaluation/ct_manifest.json (compiler/tests/ct_corpus.rs:4332)",
+     "reads docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4337)",
+     "reads docs/reviews/r0_3/acceptance.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4639)",
+     "reads docs/reports/remaining-t00/coverage.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4252)",
+     "reads docs/reports/ct-proof-leg-2/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4266)",
+     "reads docs/reports/ct-proof-leg-3/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4303)",
+     "reads docs/reports/ct01-proof-leg/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4265)",
+     "reads docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4325)",
+     "reads docs/reports/ctp-2-task-refusals/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4313)",
+     "reads docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/README.md: docs/reports/ctp-8-ct24-proof/README.md (compiler/tests/ct_corpus.rs:4332)",
+     "names docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json in a string literal: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4337)",
+     "reads docs/reviews/r0_3/acceptance.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4639)",
+     "reads docs/reports/remaining-t00/coverage.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4252)",
+     "reads docs/reports/ct-proof-leg-2/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4266)",
+     "reads docs/reports/ct-proof-leg-3/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4303)",
+     "reads docs/reports/ct01-proof-leg/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4265)",
+     "reads docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4325)",
+     "reads docs/reports/ctp-2-task-refusals/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4313)",
+     "reads docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json, which lists docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json: docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json (compiler/tests/ct_corpus.rs:4332)",
+     "names docs/reviews/r0_3/acceptance.json in a string literal: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4639)",
+     "reads docs/reports/remaining-t00/coverage.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4252)",
+     "reads docs/reports/ct-proof-leg-2/ct_stage_evidence.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4266)",
+     "reads docs/reports/ct-proof-leg-3/ct_stage_evidence.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4303)",
+     "reads docs/reports/ct01-proof-leg/ct_stage_evidence.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4265)",
+     "reads docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4325)",
+     "reads docs/reports/ctp-2-task-refusals/ct_stage_evidence.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4313)",
+     "reads docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json, which lists docs/reviews/r0_3/acceptance.json: docs/reviews/r0_3/acceptance.json (compiler/tests/ct_corpus.rs:4332)",
+     "reads docs/reviews/r0_3/acceptance.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4639)",
+     "reads docs/reports/remaining-t00/coverage.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4252)",
+     "reads docs/reports/ct-proof-leg-2/ct_stage_evidence.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4266)",
+     "reads docs/reports/ct-proof-leg-3/ct_stage_evidence.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4303)",
+     "reads docs/reports/ct01-proof-leg/ct_stage_evidence.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4265)",
+     "reads docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4325)",
+     "reads docs/reports/ctp-2-task-refusals/ct_stage_evidence.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4313)",
+     "reads docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json, which lists scripts/ct_stage_summary.py: scripts/ct_stage_summary.py (compiler/tests/ct_corpus.rs:4332)"
+    ],
+    "qcore-compiler::test::epoch_source": [
+     "owns compiler/tests/fixtures/ct/CT24/expected.json"
+    ],
+    "qcore-compiler::test::float_ieee_vectors": [
+     "walks proof/** (walker of proof): proof/AuditCt24CleanupBeforeJoin.lean (compiler/tests/float_ieee_vectors.rs:541)",
+     "walks proof/** (walker of proof): proof/QCore.lean (compiler/tests/float_ieee_vectors.rs:541)",
+     "walks proof/** (walker of proof): proof/QCore/Ct24CleanupBeforeJoin.lean (compiler/tests/float_ieee_vectors.rs:541)"
+    ],
+    "qcore-compiler::test::proof_leg_digests": [
+     "owns compiler/tests/ct24_proof_leg.rs",
+     "owns compiler/tests/ct_corpus.rs",
+     "owns compiler/tests/fixtures/ct/CT24/expected.json",
+     "owns compiler/tests/proof_leg_digests.rs",
+     "walks proof/** (walker of proof): proof/AuditCt24CleanupBeforeJoin.lean (compiler/tests/proof_leg_digests.rs:126)",
+     "walks proof/** (walker of proof): proof/QCore.lean (compiler/tests/proof_leg_digests.rs:126)",
+     "walks proof/** (walker of proof): proof/QCore/Ct24CleanupBeforeJoin.lean (compiler/tests/proof_leg_digests.rs:126)"
+    ]
+   },
+   "qcorec": {
+    "qcorec::test::cli": [
+     "walks compiler/tests/fixtures/** (walker of compiler/tests/fixtures): compiler/tests/fixtures/ct/CT24/expected.json (crates/qcorec/tests/cli.rs:389)"
+    ]
+   },
+   "quirin-audit-plugin-measure": {
+    "quirin-audit-plugin-measure::test::chain": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ],
+    "quirin-audit-plugin-measure::test::compose": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ],
+    "quirin-audit-plugin-measure::test::host": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ],
+    "quirin-audit-plugin-measure::test::link_resolution": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ],
+    "quirin-audit-plugin-measure::test::measure": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ],
+    "quirin-audit-plugin-measure::test::slot_wait": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ],
+    "quirin-audit-plugin-measure::test::units": [
+     "reads scripts/** (walker of scripts), which lists compiler/tests/fixtures/ct/CT24/expected.json: compiler/tests/fixtures/ct/CT24/expected.json (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "reads scripts/** (walker of scripts), which lists compiler/tests/proof_leg_digests.rs: compiler/tests/proof_leg_digests.rs (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)",
+     "walks scripts/** (walker of scripts): scripts/tests/test_ct_stage_summary.py (crates/quirin-audit-plugin-measure/tests/support/mod.rs:211)"
+    ]
+   }
+  },
+  "mode": "scoped",
+  "full_reasons": [],
+  "rust_packages": [],
+  "rust_targets": [
+   "qcore-audit::test::rule_switch_entry_points",
+   "qcore-compiler::test::ct24_proof_leg",
+   "qcore-compiler::test::ct_corpus",
+   "qcore-compiler::test::epoch_source",
+   "qcore-compiler::test::float_ieee_vectors",
+   "qcore-compiler::test::proof_leg_digests",
+   "qcorec::test::cli",
+   "quirin-audit-plugin-measure::test::chain",
+   "quirin-audit-plugin-measure::test::compose",
+   "quirin-audit-plugin-measure::test::host",
+   "quirin-audit-plugin-measure::test::link_resolution",
+   "quirin-audit-plugin-measure::test::measure",
+   "quirin-audit-plugin-measure::test::slot_wait",
+   "quirin-audit-plugin-measure::test::units"
+  ],
+  "probes": false,
+  "lean": {
+   "mode": "all",
+   "reasons": [
+    "proof/QCore.lean: a proof root changed"
+   ],
+   "modules": [],
+   "audits": []
+  },
+  "python_reasons": [
+   "scripts/ct_stage_summary.py: Python",
+   "scripts/tests/test_ct_stage_summary.py: Python"
+  ],
+  "provider_gate": false,
+  "provider_reasons": [],
+  "provider_lock_check": false,
+  "provider_lock_reasons": [],
+  "provider_members_reached_without_providers_change": [],
+  "unresolved_includes": [
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:629",
+    "literal": "include_str!(PATH)\").is_err());",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:634",
+    "literal": "include_str!(concat!(\"a\", \"b\"))\"#",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:651",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:652",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */ still include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH) \\\\\\\" include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH) \\\" include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:656",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH) \\\"# include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:677",
+    "literal": "include_str!(PATH);\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:682",
+    "literal": "include_str!(\\\"../data/x.qv\\\");\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:753",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/embedded.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:757",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/a.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:835",
+    "literal": "include_str!(PATH);\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8382",
+    "literal": "include_str!(\\\"fixtures/ct/{id}/{fixture_name}\\\")\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   }
+  ],
+  "undeclared_directory_literals": [],
+  "stale_walkers": []
+ },
+ "planned_steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "slot": null,
+   "slot_args": []
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "clippy-qcore-audit",
+   "argv": [
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-audit",
+    "--test",
+    "rule_switch_entry_points",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "clippy-qcore-compiler",
+   "argv": [
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-compiler",
+    "--test",
+    "ct24_proof_leg",
+    "--test",
+    "ct_corpus",
+    "--test",
+    "epoch_source",
+    "--test",
+    "float_ieee_vectors",
+    "--test",
+    "proof_leg_digests",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "clippy-qcorec",
+   "argv": [
+    "cargo",
+    "clippy",
+    "-p",
+    "qcorec",
+    "--test",
+    "cli",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "clippy-quirin-audit-plugin-measure",
+   "argv": [
+    "cargo",
+    "clippy",
+    "-p",
+    "quirin-audit-plugin-measure",
+    "--test",
+    "chain",
+    "--test",
+    "compose",
+    "--test",
+    "host",
+    "--test",
+    "link_resolution",
+    "--test",
+    "measure",
+    "--test",
+    "slot_wait",
+    "--test",
+    "units",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "rust-suite",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/run_test_binaries.py",
+    "--targets",
+    "qcore-audit::test::rule_switch_entry_points,qcore-compiler::test::ct24_proof_leg,qcore-compiler::test::ct_corpus,qcore-compiler::test::epoch_source,qcore-compiler::test::float_ieee_vectors,qcore-compiler::test::proof_leg_digests,qcorec::test::cli,quirin-audit-plugin-measure::test::chain,quirin-audit-plugin-measure::test::compose,quirin-audit-plugin-measure::test::host,quirin-audit-plugin-measure::test::link_resolution,quirin-audit-plugin-measure::test::measure,quirin-audit-plugin-measure::test::slot_wait,quirin-audit-plugin-measure::test::units",
+    "--log-dir",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/rust-suite"
+   ],
+   "slot": "rust-suite",
+   "slot_args": []
+  },
+  {
+   "name": "lean",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/check_lean_audits.py"
+   ],
+   "slot": "lean",
+   "slot_args": []
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "slot": null,
+   "slot_args": []
+  }
+ ],
+ "execution": "lanes",
+ "planned_lanes": [
+  {
+   "phase": "preflight",
+   "concurrent": false,
+   "lanes": {
+    "preflight": [
+     "submodules"
+    ]
+   }
+  },
+  {
+   "phase": "build-and-checks",
+   "concurrent": true,
+   "lanes": {
+    "root-lint": [
+     "fmt",
+     "clippy-qcore-audit",
+     "clippy-qcore-compiler",
+     "clippy-qcorec",
+     "clippy-quirin-audit-plugin-measure"
+    ],
+    "lean": [
+     "lean"
+    ],
+    "python": [
+     "python"
+    ]
+   }
+  },
+  {
+   "phase": "rust-suite",
+   "concurrent": false,
+   "lanes": {
+    "rust-suite": [
+     "rust-suite"
+    ]
+   }
+  }
+ ],
+ "slots": true,
+ "landing": false,
+ "card_base": "48dd16c47c52a1855c335af96c7b5a2f01d7f6e4",
+ "started": "20261212T060800Z",
+ "ran": true,
+ "steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/submodules.log",
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/fmt.json",
+    "--",
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "exit": 0,
+   "seconds": 693.2,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/fmt.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/fmt.json"
+  },
+  {
+   "name": "clippy-qcore-audit",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-qcore-audit.json",
+    "--",
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-audit",
+    "--test",
+    "rule_switch_entry_points",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "exit": 0,
+   "seconds": 1.8,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/clippy-qcore-audit.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-qcore-audit.json"
+  },
+  {
+   "name": "clippy-qcore-compiler",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-qcore-compiler.json",
+    "--",
+    "cargo",
+    "clippy",
+    "-p",
+    "qcore-compiler",
+    "--test",
+    "ct24_proof_leg",
+    "--test",
+    "ct_corpus",
+    "--test",
+    "epoch_source",
+    "--test",
+    "float_ieee_vectors",
+    "--test",
+    "proof_leg_digests",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "exit": 0,
+   "seconds": 0.3,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/clippy-qcore-compiler.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-qcore-compiler.json"
+  },
+  {
+   "name": "clippy-qcorec",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-qcorec.json",
+    "--",
+    "cargo",
+    "clippy",
+    "-p",
+    "qcorec",
+    "--test",
+    "cli",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "exit": 0,
+   "seconds": 0.1,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/clippy-qcorec.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-qcorec.json"
+  },
+  {
+   "name": "clippy-quirin-audit-plugin-measure",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-quirin-audit-plugin-measure.json",
+    "--",
+    "cargo",
+    "clippy",
+    "-p",
+    "quirin-audit-plugin-measure",
+    "--test",
+    "chain",
+    "--test",
+    "compose",
+    "--test",
+    "host",
+    "--test",
+    "link_resolution",
+    "--test",
+    "measure",
+    "--test",
+    "slot_wait",
+    "--test",
+    "units",
+    "--",
+    "-D",
+    "warnings"
+   ],
+   "exit": 0,
+   "seconds": 0.1,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/clippy-quirin-audit-plugin-measure.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/clippy-quirin-audit-plugin-measure.json"
+  },
+  {
+   "name": "rust-suite",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "rust-suite",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/rust-suite.json",
+    "--",
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/run_test_binaries.py",
+    "--targets",
+    "qcore-audit::test::rule_switch_entry_points,qcore-compiler::test::ct24_proof_leg,qcore-compiler::test::ct_corpus,qcore-compiler::test::epoch_source,qcore-compiler::test::float_ieee_vectors,qcore-compiler::test::proof_leg_digests,qcorec::test::cli,quirin-audit-plugin-measure::test::chain,quirin-audit-plugin-measure::test::compose,quirin-audit-plugin-measure::test::host,quirin-audit-plugin-measure::test::link_resolution,quirin-audit-plugin-measure::test::measure,quirin-audit-plugin-measure::test::slot_wait,quirin-audit-plugin-measure::test::units",
+    "--log-dir",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/rust-suite"
+   ],
+   "exit": 0,
+   "seconds": 24.8,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/rust-suite.log",
+   "counts": {
+    "units": 14,
+    "passed": 81,
+    "failed": 0,
+    "ignored": 0,
+    "measured": 0,
+    "filtered": 0,
+    "summaries": 14,
+    "packages": [],
+    "targets": [
+     "qcore-audit::test::rule_switch_entry_points",
+     "qcore-compiler::test::ct24_proof_leg",
+     "qcore-compiler::test::ct_corpus",
+     "qcore-compiler::test::epoch_source",
+     "qcore-compiler::test::float_ieee_vectors",
+     "qcore-compiler::test::proof_leg_digests",
+     "qcorec::test::cli",
+     "quirin-audit-plugin-measure::test::chain",
+     "quirin-audit-plugin-measure::test::compose",
+     "quirin-audit-plugin-measure::test::host",
+     "quirin-audit-plugin-measure::test::link_resolution",
+     "quirin-audit-plugin-measure::test::measure",
+     "quirin-audit-plugin-measure::test::slot_wait",
+     "quirin-audit-plugin-measure::test::units"
+    ],
+    "summary": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/rust-suite/summary.json",
+    "ok": true
+   },
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/rust-suite.json"
+  },
+  {
+   "name": "lean",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/gate_slot.py",
+    "lean",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/lean.json",
+    "--",
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/scripts/check_lean_audits.py"
+   ],
+   "exit": 0,
+   "seconds": 16.9,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/lean.log",
+   "counts": {
+    "audits": 632
+   },
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/slots/lean.json"
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "exit": 0,
+   "seconds": 132.4,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/ctp-8/private/gate-2/python.log",
+   "counts": {
+    "tests": 917,
+    "skipped": 0,
+    "ok": true
+   },
+   "env": {
+    "QUIRIN_CARD_GATE_BASE": "48dd16c47c52a1855c335af96c7b5a2f01d7f6e4"
+   }
+  }
+ ],
+ "ok": true,
+ "finished": "20261212T062001Z"
+}

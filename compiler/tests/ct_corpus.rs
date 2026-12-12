@@ -484,6 +484,13 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT15",
         "compiler/tests/ct15_proof_leg.rs::ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape",
     ),
+    // Card `CTP-8`: CT24 composed cleanup-before-join refusal proof leg
+    // (route b, QCore.Ct24CleanupBeforeJoin over QCore.ReadShare,
+    // QCore.ErrorRegion, and QCore.CleanupTaskComposition).
+    (
+        "CT24",
+        "compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -807,6 +814,8 @@ const RUNNER_REGISTRY: &[&str] = &[
     // non-reclamation proof-stage runners.
     "compiler/tests/ct14_proof_leg.rs::ct14_artifact_is_the_lean_proved_completed_unjoined_custody_shape",
     "compiler/tests/ct15_proof_leg.rs::ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape",
+    // Card `CTP-8`: CT24 composed cleanup-before-join refusal proof-stage runner.
+    "compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal",
 ];
 /// The only external tools a stage entry may be gated on. A `tool_gate` is not
 /// a `host_gate`: the C-twin stages run on every target this workspace builds
@@ -4239,7 +4248,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 35] = [
+const EVIDENCE_FILES: [&str; 36] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4321,6 +4330,11 @@ const EVIDENCE_FILES: [&str; 35] = [
     // direct non-reclamation binding) proof-stage flips, superseding T00's
     // frozen archive by declaration without editing it (constraint 21).
     "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
+    // Card `CTP-8`: CT24 composed cleanup-before-join refusal proof-stage flip
+    // (route b, QCore.Ct24CleanupBeforeJoin), superseding
+    // `ct24-cleanup-task-composition/ct_stage_evidence.json` by declaration
+    // without editing it (constraint 21).
+    "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

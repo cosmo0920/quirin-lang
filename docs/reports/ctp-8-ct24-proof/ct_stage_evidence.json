@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "card": "CTP-8",
+  "generated": "2026-12-12",
+  "report": "docs/reports/ctp-8-ct24-proof/README.md",
+  "purpose": "Card CTP-8: bind CT24's composed cleanup-before-join refusal proof stage to executed (route b, QCore.Ct24CleanupBeforeJoin over QCore.ReadShare, QCore.ErrorRegion, and QCore.CleanupTaskComposition), superseding docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json for CT24 by declaration without editing it (constraint 21). Proof numerator moves 49/50 -> 50/50.",
+  "mapped_case_stage_matrix": {
+    "CT24": {
+      "supersedes": "docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json",
+      "harness_verdict_mode": "epoch_credit_split",
+      "manifest_evidence_target": "linux",
+      "verified_stages": {
+        "parse": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT24/case.qr",
+          "observations": 1
+        },
+        "elaborate": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT24/case.qr",
+          "observations": 1
+        },
+        "footprint_lowering": {
+          "status": "not_applicable"
+        },
+        "footprint_check": {
+          "status": "not_applicable"
+        },
+        "task_lowering": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT24/case.qr",
+          "observations": 1
+        },
+        "task_ledger_check": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT24/case.qr",
+          "observations": 1
+        },
+        "mutex_lowering": {
+          "status": "not_applicable"
+        },
+        "mutex_invariant_check": {
+          "status": "not_applicable"
+        },
+        "epoch_lowering": {
+          "status": "not_applicable"
+        },
+        "epoch_bound_check": {
+          "status": "not_applicable"
+        },
+        "sequential_whole_program": {
+          "status": "not_applicable"
+        },
+        "sequential_reference_execution": {
+          "status": "not_applicable"
+        },
+        "task_reference_execution": {
+          "status": "not_applicable"
+        },
+        "mutex_reference_execution": {
+          "status": "not_applicable"
+        },
+        "c_emission": {
+          "status": "not_applicable"
+        },
+        "native_execution": {
+          "status": "not_applicable"
+        },
+        "native_sanitized": {
+          "status": "unassessed"
+        },
+        "legacy_c_twin": {
+          "status": "not_applicable"
+        },
+        "proof": {
+          "status": "executed",
+          "executor": "compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal",
+          "artifact": "compiler/tests/fixtures/ct/CT24/case.qr",
+          "observations": 1
+        },
+        "atomic_publication_check": {
+          "status": "not_applicable"
+        }
+      }
+    }
+  },
+  "unmapped_reasons": {},
+  "retired_unmapped_reasons": {},
+  "inventory": {
+    "added_mapped_ids": [],
+    "mapped_before": 50,
+    "mapped_after": 50,
+    "unmapped_after": 0,
+    "total": 50,
+    "proof_before": 49,
+    "proof_after": 50,
+    "sanitized_native_before": 10,
+    "sanitized_native_after": 10
+  }
+}

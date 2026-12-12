@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1179
+  "named_followups": 1180
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -1059,7 +1059,8 @@
    "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
-   "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json"
+   "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
+   "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json"
   ],
   "derivation_rule": "a stage is 'executed' only where a named workspace test runs it on the case's own artifact (T00's rule), and the manifest entry must name that executor, that artifact, its invocation count, its exact target_os gate and the external tools its runner cannot start without. compiler/tests/ct_corpus.rs rederives all of it from its own dispatch and refuses any drift, so no row can claim a stage its executed evidence does not carry. Schema 2 makes the manifest entry and the stage-derived status one object; the schema-1 columns `cfg` and `type_checker`, which conflated four passes and read differently per route, are gone.",
   "totals": {
@@ -1290,13 +1291,11 @@
     "not_applicable": 49
    },
    "proof": {
-    "executed": 49,
-    "unassessed": 1
+    "executed": 50
    }
   },
   "depth_profile": {
-   "proof": 49,
-   "task_ledger_check": 1
+   "proof": 50
   },
   "case_depth": {
    "CT01": "proof",
@@ -1322,7 +1321,7 @@
    "CT21": "proof",
    "CT22": "proof",
    "CT23": "proof",
-   "CT24": "task_ledger_check",
+   "CT24": "proof",
    "CT25": "proof",
    "CT26": "proof",
    "CT27": "proof",
@@ -1365,7 +1364,7 @@
    "native_execution": 51,
    "native_sanitized": 32,
    "parse": 50,
-   "proof": 49,
+   "proof": 50,
    "sequential_reference_execution": 1,
    "sequential_whole_program": 2,
    "task_ledger_check": 23,
@@ -3875,13 +3874,16 @@
       "status": "not_applicable"
      },
      "proof": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal",
+      "artifact": "compiler/tests/fixtures/ct/CT24/case.qr",
+      "observations": 1
      }
     },
     "auxiliary_executed_stages": {},
-    "deepest_executed_stage": "task_ledger_check",
-    "stage_evidence_record": "docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json",
-    "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. No proof stage: QCore.CleanupTaskComposition is audited abstract Lean parity, but no runner binds this fixture to it and faithful Rust/Lean correspondence remains a review premise."
+    "deepest_executed_stage": "proof",
+    "stage_evidence_record": "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+    "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (card CTP-8): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (over QCore.ReadShare, QCore.ErrorRegion and QCore.CleanupTaskComposition) with a cross-checked refusal digest and both admitting controls verified distinct; scope is the composed cleanup-release refusal rule on CT24's artifact (no epoch-bound or native-execution refinement, and faithful Rust/Lean correspondence remains evidence rule 28's review premise)."
    },
    {
     "id": "CT25",
@@ -6822,11 +6824,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/ta-cpcard. USER DECISIONS 2026-12-12: \"Launch a card to migrate CellProtocolCloseActual readingVectors\"; \"Land it when the gate passes and clean up\". Contents: TA-CPCA-READING (decision-vectors/1 gains a ctor kind for enum constructors with arguments; QCore.CellProtocolCloseActual.readingVectors, 10 rows, moved to cell_protocol_close_actual.vectors.json; hand-copied Lean readingVectors/reading_vectors_hold and Rust READING_VECTORS retired after parity Part I, 0 diffs; legacy allowlist 102 to 101; TA-CPCA-READING-VECTORS retired). Written by headless Antigravity from base 05c74f310 (first session ended on a refused command, second resumed from its staged work); merged with --no-ff onto main 48dd16c47 without conflicts. Full landing gate via scripts/gate_scope.py --base 05c74f310 --full --landing through private/toolchain/env.sh on b919ffa45 (raw record private/ta-cpcard-gates/full/gate.json): 14 of 14 steps exit 0. Rust 758 units / 804 summaries, 11017 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 918 tests exit 0, rerun with QUIRIN_LANDING_GATE=1 on the records commit; Lean scoped audit exit 0, total 631 from the card's full check_lean_audits.py run; provider gate 223 passed, 0 failed, 1 ignored. land.py publish is owed.",
-  "workspace_tests": 11017,
+  "note": "Landing integrate/ctp8. USER DECISIONS 2026-12-12: \"We must persue to fill the gap of unproven custody.\"; \"Land it when the gate passes and clean up\". Contents: CTP-8 (CT24 proof stage unassessed to executed by route b: QCore.Ct24CleanupBeforeJoin, 10 theorems, bound to CT24's own Q600 LoanOutstanding refusal with admitted controls; CT case-bound proof 49/50 to 50/50; CT24 partial, CTP8-CT24-CLEANUP-REFUSAL-SCOPE registered; stale 'withdrawn (constraint 25)' wording removed). No change under crates/*/src or compiler/src. Written by headless Antigravity from base 48dd16c47; merged with --no-ff onto main 679b1e9b1, the generated docs/reports/README.md regenerated. Full landing gate via scripts/gate_scope.py --base 679b1e9b1 --full --landing through private/toolchain/env.sh on 4716c2eee (raw record private/ctp8-gates/full/gate.json): Rust 759 units / 805 summaries, 11019 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 632 audits exit 0; Python 918 tests with 1 expected pre-records failure (matrix Lean count 631 vs 632), rerun with QUIRIN_LANDING_GATE=1 on the records commit. Provider gate not selected (no providers/ change): provider_tests 223 (1 ignored) carried from the integrate/ta-cpcard landing gate. land.py publish is owed.",
+  "workspace_tests": 11019,
   "provider_tests": 223,
   "python_evidence_validator_tests": 918,
-  "lean_audits": 631,
+  "lean_audits": 632,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6971,6 +6973,7 @@
    "AuditCt17ErrorPayloadTransfer.lean",
    "AuditCt20HandlerSiblingJoin.lean",
    "AuditCt21UndischargedPack.lean",
+   "AuditCt24CleanupBeforeJoin.lean",
    "AuditCt37CompletionCapsule.lean",
    "AuditCt41VolatilePublication.lean",
    "AuditCt42SharedProtocolCell.lean",
@@ -7464,9 +7467,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on b919ffa45 (base 05c74f310): 14 of 14 steps exit 0 (Rust 11017 passed, Python 918, provider 223 passed / 1 ignored, Lean scoped audit exit 0; 631 total audits)",
+  "standing_gate": "full landing gate on 4716c2eee (base 679b1e9b1): Rust 11019 passed, Lean 632 audits, fmt/Clippy/probes exit 0; Python 918 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected, provider count (223 passed / 1 ignored) carried from the integrate/ta-cpcard landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/ta-cpcard-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/ctp8-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -15633,6 +15636,13 @@
    "why": "Registered by card CTP-5-EPOCH-LEGACY with the proof rows for CT40, CT43, and CT45 so they cannot be over-read. Each leg binds the case's own published gateway verdict and ordered diagnostic inventory from analyze_unrestricted_c11 to the abstract Lean gateway refusal theorem (QCore.PublicationCustody for CT40; QCore.LegacyCAnalyzer for CT43 and CT45) under tool_gate [clang]. Faithful C token/type extraction and Lean-model-to-Rust correspondence remain constraint-28 review premises, and no whole-program proof of the C translation unit is claimed.",
    "source": "docs/reports/ctp-5-epoch-legacy/README.md",
    "recorded_by": "CTP-5-EPOCH-LEGACY"
+  },
+  {
+   "id": "CTP8-CT24-CLEANUP-REFUSAL-SCOPE",
+   "title": "CT24 proof leg covers the composed cleanup-release refusal rule on the erased task IR; epoch lowering and native execution are not reached",
+   "why": "Partial-coverage disclosure registered by card CTP-8 beside CT24's executed proof row (`QCore.Ct24CleanupBeforeJoin`, `AuditCt24CleanupBeforeJoin.lean`, `compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal`). The leg binds CT24's own lowered erased `TaskModule` and `ComposedRegion` (`case.qr`) to the counted read-share cleanup-release refusal theorem over `QCore.ReadShare`, `QCore.ErrorRegion`, and `QCore.CleanupTaskComposition` (`ct24_refusal_digest = 9020470589488188681`), with both admitting controls (`after_join.qr`, `independent_owner.qr`) verified distinct. Because CT24 is refused at `task_ledger_check` (`Q600 LoanOutstanding`) before `lower_composed_epoch` or C emission, no epoch-bound or native-execution proof is claimed, and faithful Rust-to-Lean correspondence remains evidence rule 28's review premise. DISCHARGE: permanent scope boundary for this refused composed-epoch fixture unless a future extraction/refinement proof replaces the constraint-28 correspondence premise.",
+   "source": "docs/reports/ctp-8-ct24-proof/README.md",
+   "recorded_by": "CTP-8"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

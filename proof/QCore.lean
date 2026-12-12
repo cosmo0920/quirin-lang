@@ -175,6 +175,7 @@ import QCore.Ct16WorkerErrorCleanup
 import QCore.Ct17ErrorPayloadTransfer
 import QCore.Ct20HandlerSiblingJoin
 import QCore.Ct21UndischargedPack
+import QCore.Ct24CleanupBeforeJoin
 import QCore.Ct37CompletionCapsule
 import QCore.Ct41VolatilePublication
 import QCore.Ct42SharedProtocolCell
