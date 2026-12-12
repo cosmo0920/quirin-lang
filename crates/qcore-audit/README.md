@@ -458,6 +458,21 @@ cargo run --release -p qcore-audit -- prepare --fluent-bit ../fluent-bit \
 This prepares `build/cycle19/clang/<commit>/` (commit of `--revision`,
 default `HEAD`; `--output DIR` overrides it) and then runs
 `quirin-audit current` with `QCORE_CLANG` set to the prepared C compiler.
+
+Add `--fb-core` or `--fb-plugin` to `prepare --run` to use the Fluent Bit
+core or plugin selection with the repository's checker providers. Both
+presets use the standard per-unit audit so that each checker contributes
+to the caller verdict and appears in the contracts sidecar. Expect
+whole-database member and synchronization passes even for a selection.
+Use `--verbose` to see the phases and check `run.current_argv` in
+`prepare.json` to see the actual command.
+
+Without a preset, `prepare --run` defaults to the function linker. Add
+`--no-function-linker` when forwarding a custom catalog with checker
+bindings. An explicit `-- --function-linker DIR` refuses such bindings.
+Use `-- --checkpoint-dir DIR` for checker-aware checkpoints.
+`--clear-cache` clears only the automatically selected fragment cache.
+
 Arguments after `--` are passed to that run, for example
 `-- --load-path providers/contract-load-path.json --provider quirin-provider-libc`
 or `-- --contracts-only`. Without them, the profile's declared manifest
