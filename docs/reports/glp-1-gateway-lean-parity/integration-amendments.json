@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "GLP-1",
+  "base": "ffdbb3ca4cf30669fba413c50d98efa277315ada",
+  "measured_tip": "73307c873371d05eaeb2cef09c1aa8154f130ecb",
+  "increment_paragraph": "**Card GLP-1 (gateway Lean parity: rules 5, 5a, 5d, 5e, 5f, 6, 7, 9).** Audited the eight early C-route gateway rules from the 20-rule Lean-parity census: gave rules 5, 5a, 5d, 5e and 5f full Lean parity with single-source `decision-vectors/1` bindings exercised against the real Rust gateway functions (`QCore.ScalarNoOpAliasRead`, new `QCore.TypeQueryAndScalarForget`, `QCore.BranchConditionCall`, `QCore.LoopSwitchCallEvaluation`, `QCore.ReturnExpressionEvaluation`, `QCore.VariadicNested` + new `QCore.VariadicNestedSiblings`; 56 rows across 8 tables in `crates/qcore-c-gateway/tests/unit/legacy_c.rs`, zero changes under `crates/*/src` or `compiler/src`, `VariadicNested.lean` digest preserved byte-identically), cited the amending rules' existing audited Lean modules on rule 6 (`QCore.NullableGuardedRelease`, `QCore.SettledLeakJoined`, `QCore.SettledLeakLeafless`, `QCore.ForgetPublishedJoin`), classified rules 7 and 9 as process/measurement rules `(P)`, updated all six rule files and regenerated `docs/agents/gateway.md` and `proof/QCore.lean`, and added the fail-closed meta-test `scripts/tests/test_gateway_lean_parity.py` holding the frozen exemption list for `(P)` and pending GLP-2/GLP-3 rule IDs. Report: `docs/reports/glp-1-gateway-lean-parity/README.md`.",
+  "status_edits": [],
+  "ledger": []
+}
