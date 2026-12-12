@@ -1,7 +1,7 @@
 {
-  "lean_audit": "AuditVariadicNested.lean",
-  "lean_module": "QCore.VariadicNested",
-  "module": "variadic_nested",
+  "lean_audit": "AuditVariadicNestedSiblings.lean",
+  "lean_module": "QCore.VariadicNestedSiblings",
+  "module": "variadic_nested_siblings",
   "schema_version": 1,
   "tables": [
     {

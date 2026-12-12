@@ -695,6 +695,7 @@ import QCore.UserContractWitnessReplay
 import QCore.ValueConnectives
 import QCore.VariadicConditions
 import QCore.VariadicNested
+import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
@@ -710,7 +711,7 @@ import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.ValueConnectivesVectors
-import QCore.Vectors.VariadicNestedVectors
+import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin

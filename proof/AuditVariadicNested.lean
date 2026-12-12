@@ -13,7 +13,6 @@
 -- limitations under the License.
 
 import QCore.VariadicNested
-import QCore.Vectors.VariadicNestedVectors
 
 /-! Card O04-TRACE: declared variadic data tails and one level of nested calls.
 
@@ -94,7 +93,3 @@ premise separately flipped on the same witness. -/
 #print axioms QCore.VariadicNested.the_tail_premises_are_separately_load_bearing
 #print axioms QCore.VariadicNested.an_empty_excess_still_needs_the_declaration
 #print axioms QCore.VariadicNested.the_witness_nested_contract_is_neutral
-#print axioms QCore.VariadicNested.a_refused_sibling_refuses_the_whole_set
-#print axioms QCore.VariadicNested.every_member_of_an_admitted_sibling_set_is_admitted
-#print axioms QCore.Vectors.VariadicNestedVectors.nested_admission_vectors_hold
-#print axioms QCore.Vectors.VariadicNestedVectors.sibling_set_vectors_hold

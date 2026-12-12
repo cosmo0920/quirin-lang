@@ -582,12 +582,13 @@ rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
     [B04 evidence](../reports/archive/language-and-tooling/b04-nested-call-argument/README.md).
     **Lean parity.** `QCore.VariadicNested` (`AuditVariadicNested.lean`:
     `admitted_sibling_calls_are_the_identity`,
-    `sibling_evaluation_order_is_unobservable`,
+    `sibling_evaluation_order_is_unobservable`, plus the per-premise
+    fail-closed theorems N0–N9) and `QCore.VariadicNestedSiblings`
+    (`AuditVariadicNestedSiblings.lean`:
     `a_refused_sibling_refuses_the_whole_set`,
-    `every_member_of_an_admitted_sibling_set_is_admitted`, plus the per-premise
-    fail-closed theorems N0–N9); bound to `variadic_nested::admitted_nested_calls`
-    via `variadic_nested.vectors.json`
-    (`QCore.Vectors.VariadicNestedVectors.nested_admission_vectors_hold`,
+    `every_member_of_an_admitted_sibling_set_is_admitted`), bound to
+    `variadic_nested::admitted_nested_calls` via `variadic_nested.vectors.json`
+    (`QCore.Vectors.VariadicNestedSiblingsVectors.nested_admission_vectors_hold`,
     `sibling_set_vectors_hold`).
 
 <a id="constraint-5g"></a>

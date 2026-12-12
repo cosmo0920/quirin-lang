@@ -407,48 +407,6 @@ theorem sibling_evaluation_order_is_unobservable
   rw [admitted_sibling_calls_are_the_identity left o leftNeutral,
       admitted_sibling_calls_are_the_identity right o rightNeutral]
 
-/-- Individual admission outcome of one nested sibling call (rule 5f). -/
-inductive SiblingCheck where
-  | admitted
-  | refused
-  deriving DecidableEq, Repr
-
-/-- B04 admits the complete sibling set together: if any sibling fails its
-    individual check, the entire sibling set is refused. -/
-def admitSiblingSet (siblings : List SiblingCheck) : Bool :=
-  siblings.all (fun s => s == .admitted)
-
-theorem a_refused_sibling_refuses_the_whole_set (siblings : List SiblingCheck)
-    (h : SiblingCheck.refused ∈ siblings) : admitSiblingSet siblings = false := by
-  simp only [admitSiblingSet, List.all_eq_false]
-  exact ⟨.refused, h, by decide⟩
-
-theorem every_member_of_an_admitted_sibling_set_is_admitted (siblings : List SiblingCheck)
-    (h : admitSiblingSet siblings = true) (s : SiblingCheck) (hs : s ∈ siblings) :
-    s = .admitted := by
-  simp only [admitSiblingSet, List.all_eq_true, beq_iff_eq] at h
-  exact h s hs
-
-/-- Flat-argument wrapper over `admitsNested` for `decision-vectors/1` binding. -/
-def admitsNestedFlat
-    (declarationsRead oneLevel wholeArgument innerArgumentsCallFree
-      calleeContracted outerContracted : Bool)
-    (innerModes : List ParamMode) (innerResult : ResultMode)
-    (slot : Slot) (outerDeclaredTail innerArityExact innerActualsDenotable : Bool) : Bool :=
-  admitsNested
-    { declarationsRead
-    , oneLevel
-    , wholeArgument
-    , innerArgumentsCallFree
-    , calleeContracted
-    , outerContracted
-    , contract := { modes := innerModes, result := innerResult, declaredTail := false }
-    , slot
-    , outerDeclaredTail
-    , innerArityExact
-    , innerActualsDenotable
-    }
-
 /-! ## The converse — the neutrality premises are load-bearing -/
 
 /-- An owned result is **not** neutral: it produces an identity that a
