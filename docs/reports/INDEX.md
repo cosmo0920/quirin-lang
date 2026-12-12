@@ -1779,6 +1779,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [test-arch-cpca-admission-vectors](test-arch-cpca-admission-vectors/README.md) | TA-CPCA: Migrate `QCore.CellProtocolCloseActual.admissionVectors` to `decision-vectors/1` |
 
+| [test-arch-cpca-reader](test-arch-cpca-reader/README.md) | TA-CPCA-READER: Retire Rule 38's Hand-Written `CellProtocolCloseActual` JSON Reader |
+
 | [test-arch-dmrrn-inline-retire](test-arch-dmrrn-inline-retire/README.md) | TA-DMRRN: Retire Inline Verdict Assertions of `declared_member_release_and_registry_nested` |
 
 | [test-arch-integration](test-arch-integration/README.md) | TEST-ARCH-INTEGRATION: integration decisions for the test-architecture batch |

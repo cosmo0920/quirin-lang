@@ -79,6 +79,17 @@ RETIRED_RUST_VECTOR_CONSTANTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Retired hand-written duplicate JSON parsers/readers replaced by the shared
+# `crates/qcore-c-gateway/tests/support/decision_vectors.rs` harness
+# (card TA-CPCA-READER).
+RETIRED_HAND_WRITTEN_JSON_READERS: dict[str, tuple[str, ...]] = {
+    "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs": (
+        "struct JsonParser",
+        "enum JsonValue",
+        "fn parse_admission_vectors",
+    ),
+}
+
 # Retired Rust modules whose hand-copied `const *_VECTORS` tables were migrated
 # to `decision-vectors/1` and must neither re-declare `const *_VECTORS` nor
 # reappear in `LEGACY_UNMIGRATED_VECTOR_MODULES`.
@@ -292,6 +303,28 @@ def check_retired_rust_constants(
                 errors.append(
                     f"retired hand-copied Rust vector constant `const {const_name}` reappeared in "
                     f"`{rel_path}`; keep it in `tests/vectors/*.vectors.json`"
+                )
+    return errors
+
+
+def check_retired_hand_written_json_readers(
+    rust_texts: dict[str, str],
+    retired: dict[str, tuple[str, ...]] = RETIRED_HAND_WRITTEN_JSON_READERS,
+) -> list[str]:
+    """Fail closed if a retired hand-written JSON reader/parser reappears."""
+    errors: list[str] = []
+    for rel_path, symbols in sorted(retired.items()):
+        text = rust_texts.get(rel_path)
+        if text is None:
+            errors.append(
+                f"retired JSON reader guard: expected tracked file `{rel_path}` is missing"
+            )
+            continue
+        for symbol in symbols:
+            if re.search(rf"\b{re.escape(symbol)}\b", text):
+                errors.append(
+                    f"retired hand-written JSON reader symbol `{symbol}` reappeared in "
+                    f"`{rel_path}`; use the shared `decision_vectors.rs` harness instead"
                 )
     return errors
 
@@ -756,6 +789,29 @@ class DecisionVectorsTests(unittest.TestCase):
             any("ADMISSION_VECTORS" in e and "close_actual.rs" in e for e in rust_errors),
             f"expected retired Rust constant error naming ADMISSION_VECTORS, got: {rust_errors}",
         )
+
+    def test_retired_hand_written_json_readers_stay_gone(self):
+        crate_rel = {p.relative_to(REPO_ROOT).as_posix() for p in self.crate_files}
+        rust_texts: dict[str, str] = {}
+        for rel_path in RETIRED_HAND_WRITTEN_JSON_READERS:
+            if rel_path in crate_rel:
+                rust_texts[rel_path] = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        errors = check_retired_hand_written_json_readers(
+            rust_texts, RETIRED_HAND_WRITTEN_JSON_READERS
+        )
+        self.assertEqual(errors, [], "\n".join(errors))
+
+    def test_self_check_retired_cpca_json_reader_reappearance_fails_closed(self):
+        rel_path = "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs"
+        for symbol in RETIRED_HAND_WRITTEN_JSON_READERS[rel_path]:
+            errors = check_retired_hand_written_json_readers(
+                {rel_path: f"#[cfg(test)] mod tests {{ {symbol} {{}} }}\n"},
+                RETIRED_HAND_WRITTEN_JSON_READERS,
+            )
+            self.assertTrue(
+                any(symbol in e and "close_actual.rs" in e for e in errors),
+                f"expected retired JSON reader error naming `{symbol}`, got: {errors}",
+            )
 
     def test_self_check_int_and_pair_int_kinds(self):
         self.assertEqual(gdv.format_lean_value(0, "int", "ctx"), "0")
