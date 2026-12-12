@@ -92,6 +92,30 @@ covers matching declarations and incorrect inference, changed linkage,
 missing and reordered modes, stale bytes, linked files, missing definitions,
 ABI drift, opaque calls, unsupported preprocessing and caller propagation.
 
+The combined CLI target passed all 20 tests (`cargo test --locked --offline
+--no-fail-fast -p qcore-audit --test user_contract_plugins`, exit 0,
+`integrated-plugins.log`). The first offline rehearsal exited 1 before
+building the archives because only the yanked Serde 1.0.229 was cached for
+a fresh resolution (`signed-sdk.log`). `cargo fetch` on that extracted
+workspace supplied 1.0.230 (`sdk-cache.log`, exit 0). The repository lockfiles
+retain their existing Serde pins.
+
+Under the exclusive Rust slot, `python3 providers/check_sdk_release.py
+private/provider-launch/sdk-2 --audit-bin target/debug/quirin-audit
+--admission` exited 0 (`signed-sdk-2.log`). Four extracted archives built
+offline with schema 31.0.0. Fourteen SDK tests passed and one was ignored.
+Ten FLB SIMD declarations were pinned. An ephemeral OpenSSL key signed
+the example release. The installed checker ran under Landlock ABI 8 and
+seccomp. The operator-held pool implementation discharged both body
+obligations (`sdk-2/replayed.contracts.json`). The rehearsal used the
+integrated host binary built before the schema version number changed.
+
+The authentication [scoped gate](../provider-launch-auth/gate.json) passed
+all 14 steps. The [isolation gate](../provider-launch-isolation/scoped/gate.json)
+exited 1 solely on the report index. Regeneration and the corrected Python
+step passed 922 tests. The combined residual sweep before and after
+retirement had the same 282 candidates and no new untracked name.
+
 ## Follow-ons
 
 `W45-PLUGIN-CERTIFICATE-CHECKER` is discharged for this precisely scoped

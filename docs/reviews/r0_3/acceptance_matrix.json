@@ -170,7 +170,7 @@
   "note": "Prose revision 0.3 is the specification revision. It is separate from, and does not move with, the package/protocol/evidence/schema versions below.",
   "prose_specification_revision": "0.3",
   "documentation_revision": "0.3",
-  "qcore_schemas_rust_api": "30.0.0",
+  "qcore_schemas_rust_api": "31.0.0",
   "qcore_schemas_version_cause": "P02 added the public PluginLimits::additional field (3.0.0); P04 then added the counter_summary module and one variant each to witness/obligation/plugin plus an optional request field, three source-incompatible additions the documented policy makes a major change (4.0.0). Every later major (5.0.0 through 13.0.0) is the same policy applied to a further source-incompatible Rust API addition as a transported vocabulary landed; 13.0.0 is P04-COMPOSE-FS's three enum variants plus CompositionFamilyInput::nested() returning a vector because that family has two nested questions and one slot could not publish both. Existing wire bytes are unchanged at every step and pinned by crates/qcore-schemas/tests/counter_request_wire.rs and crates/qcore-schemas/tests/composition_request_wire.rs; COMPOSITION_SOURCE_INPUT_VERSION stays 2, so no existing task digest moved; 14.0.0 is P04-COMPOSE-UNSUPPORTED's three enum variants for the fifth and last reachable composition family, with COMPOSITION_SOURCE_INPUT_VERSION still 2 and no accessor changing shape, because P04-COMPOSE-FS had already paid that cost.",
   "plugin_protocol": "v1 (unchanged)",
   "semantic_evidence": "v2 (unchanged)",
@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1170
+  "named_followups": 1169
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6833,10 +6833,11 @@
   "workspace_tests": 11051,
   "provider_tests": 223,
   "python_evidence_validator_tests": 922,
-  "lean_audits": 650,
+  "lean_audits": 652,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
+   "AuditAdmittedIsolation.lean",
    "AuditAggregateOwnedField.lean",
    "AuditAggregateStore.lean",
    "AuditAggregateValue.lean",
@@ -7468,6 +7469,7 @@
    "AuditUnionArmLayout.lean",
    "AuditUnionBitfieldPlace.lean",
    "AuditUsableRecords.lean",
+   "AuditUserContractBodyReplay.lean",
    "AuditUserContractWitnessReplay.lean",
    "AuditValueConnectives.lean",
    "AuditVariadicConditions.lean",
@@ -7492,7 +7494,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "Full landing gate on f9b96e328 from d7f3f5f1c. Rust 11051 passed, 25 ignored. Provider 223 passed, 1 ignored. Lean 650 audits. Python 922 passed. Both reevaluation probes passed.",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/provider-admission/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {
@@ -10218,13 +10220,6 @@
    "recorded_by": "W45-FB-BACKLOG-CUSTODY"
   },
   {
-   "id": "W45-PLUGIN-CERTIFICATE-CHECKER",
-   "title": "No trusted-core certificate checker exists for a user-contract checker plugin's Safe claim",
-   "why": "The firewall counts a plugin's `Safe` only with a certificate the registry issues from a trusted-core `WitnessChecker` replay. `quirin-audit` registers none for the `quirin.user-contract-check.v1` task, so every plugin `Safe` it sees is `Pending` (`plugin-claim-uncertified`, QP008 or QP016); the certified row is exercised only through the library route with a test double of a checker. DISCHARGE: a versioned trusted-core checker for a precisely scoped user-contract claim, with independently replayable evidence, positive, negative and mutation tests, and the command line registering it. AMENDED (ONIGMO-PROVIDER-PLUGIN): the nine onigmo.contract_check bindings are claims without certificates too, so every row applying them is at most Pending. PROVIDER-ADMISSION confines the installed v1 binding validator to Pending for a valid self-assertion and Unknown for a mismatch. Independent semantic replay remains open.",
-   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md, docs/reports/provider-admission/README.md",
-   "recorded_by": "W45-USER-CONTRACT-PLUGINS"
-  },
-  {
    "id": "W45-PLUGIN-COUNTEREXAMPLE-CHECKER",
    "title": "No trusted-core counterexample checker exists, so no plugin Unsafe is validated",
    "why": "`qcore_verifier_host::plugin_firewall::CounterexampleChecker` is the hook a plugin's `Unsafe` needs; no production implementation exists and `quirin-audit` passes none, so every plugin `Unsafe` is `Pending`. The validated row is exercised only at the host with a test double. DISCHARGE: a trusted-core counterexample checker for a named capability, validating a witness against the core's obligation inventory, with mutation tests, and a report stating how a validated plugin `Unsafe` is presented (provisional, never an upstream defect).",
@@ -10241,8 +10236,8 @@
   {
    "id": "W45-PLUGIN-OBLIGATION-PROPERTY",
    "title": "A checker plugin's task borrows `parameter_mode_respected` for a whole-contract claim",
-   "why": "The core-derived task for a binding has one obligation per bound function with property `parameter_mode_respected`, the closest existing `ObligationProperty`; what a user's checker actually checks is not in the closed vocabulary, so the claim's scope is the contract as a whole rather than a named property. DISCHARGE: a dedicated obligation property (a schema change) naming the checked claim, carried into the task digest, with the firewall and the report unchanged otherwise.",
-   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md",
+   "why": "The core-derived task for a binding has one obligation per bound function with property `parameter_mode_respected`, the closest existing `ObligationProperty`; what a user's checker actually checks is not in the closed vocabulary, so the claim's scope is the contract as a whole rather than a named property. DISCHARGE: a dedicated obligation property (a schema change) naming the checked claim, carried into the task digest, with the firewall and the report unchanged otherwise. PROVIDER-LAUNCH derives the dedicated user_contract_body_modes property for the independently checked v2 profile. Generic v1 binding claims still use parameter_mode_respected and cannot certify a caller.",
+   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/provider-launch/README.md",
    "recorded_by": "W45-USER-CONTRACT-PLUGINS"
   },
   {
