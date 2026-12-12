@@ -434,6 +434,54 @@ Migrates `QCore.CellProtocolCloseActual.admissionVectors` (`proof/QCore/CellProt
 | 9 | `departure_kind_other` | `true, protocolClose, functionMap, release, other, cellRead` | `false` | `({ admitted with kind := .other }, false)` | `(Site { kind: Kind::Other, ..ADMITTED }, false)` | `false` | 0 |
 | 10 | `departure_actual_other` | `true, protocolClose, functionMap, release, descriptor, other` | `false` | `({ admitted with actual := .other }, false)` | `(Site { actual: Actual::Other, ..ADMITTED }, false)` | `false` | 0 |
 
+## Part H: TA-CPCA-READER side-by-side reader retirement parity (10 rows, 4 legacy self-tests + 4 harness checks, 0 diffs)
+
+**Base revision:** `13be7f2d2`  
+**Card:** `TA-CPCA-READER` (Hard Invariant 3: parity archived before any deletion)
+
+Retires the hand-written ~480-line zero-dependency JSON parser and reader in `crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs` (`JsonValue`, `JsonParser`, `parse_json`, `parse_admission_vectors`) in favor of the shared serde-based harness `crates/qcore-c-gateway/tests/support/decision_vectors.rs`, called from `crates/qcore-c-gateway/tests/unit/rule_hosts.rs` over the unchanged `crates/gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json`.
+
+### Side-by-side verification commands on `13be7f2d2` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test -p rule-38-descriptor-cells` (old hand-written reader) | 0 | 34 passed, 0 failed (includes `close_actual::tests::admission_vectors_hold` and 4 legacy reader self-tests) | `private/gate-slot/20261212T034955Z-3826124-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test --lib -p qcore-c-gateway -- rule_hosts::tests::cell_protocol_close_actual` (new shared-harness path) | 0 | 8 passed, 0 failed (`cell_protocol_close_actual_admission_vectors_hold` + 7 fail-closed self-tests) | `private/gate-slot/20261212T035037Z-3827160-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test --lib -p qcore-c-gateway -- custody_free_copy::tests::decision_vectors_harness` (shared harness top-level & unused-table checks) | 0 | 2 passed, 0 failed | `private/gate-slot/20261212T035132Z-3829290-build.json` |
+| `python3 scripts/gen_decision_vectors.py --check` | 0 | `9 vector file(s), 9 generated Lean module(s)` | stdout |
+| `python3 -m unittest -v scripts/tests/test_decision_vectors.py` | 0 | 20 tests, OK | stdout |
+
+### Side-by-side parsed rows and `admits` results (10 rows, 0 diffs)
+
+Both the legacy `close_actual::tests::parse_admission_vectors` reader and the shared-harness `rule_hosts::tests::check_cpca_admission_vectors` read the identical `crates/gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json` bytes, decode the identical 10 `(id, Site, expected)` rows, assert `sites[0] == ("admitted", ADMITTED)` with `expected == true`, assert `fields_differing_from_admitted(site) == 1` and `expected == false` for rows 1..10, and obtain identical `rule_38_descriptor_cells::close_actual::admits(site)` results:
+
+| Row | `id` | Decoded `Site` (`rule_on, statement, callee, position, kind, actual`) | Old reader `admits` / expected | Shared harness `admits` / expected | Single-departure count | Diffs |
+|---:|---|---|---:|---:|---:|---:|
+| 1 | `admitted` | `true, ProtocolClose, FunctionMap, Release, Descriptor, CellRead` | `true` / `true` | `true` / `true` | 0 (`== ADMITTED`) | 0 |
+| 2 | `departure_rule_on_false` | `false, ProtocolClose, FunctionMap, Release, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 3 | `departure_statement_other` | `true, Other, FunctionMap, Release, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 4 | `departure_callee_withheld` | `true, ProtocolClose, Withheld, Release, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 5 | `departure_callee_uncontracted` | `true, ProtocolClose, Uncontracted, Release, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 6 | `departure_position_other_custody` | `true, ProtocolClose, FunctionMap, OtherCustody, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 7 | `departure_position_borrowed` | `true, ProtocolClose, FunctionMap, Borrowed, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 8 | `departure_position_beyond` | `true, ProtocolClose, FunctionMap, Beyond, Descriptor, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 9 | `departure_kind_other` | `true, ProtocolClose, FunctionMap, Release, Other, CellRead` | `false` / `false` | `false` / `false` | 1 | 0 |
+| 10 | `departure_actual_other` | `true, ProtocolClose, FunctionMap, Release, Descriptor, Other` | `false` / `false` | `false` / `false` | 1 | 0 |
+
+### Side-by-side self-test and rejected-input parity (0 diffs)
+
+| Legacy self-test / check | Mutated input | Old reader outcome | Shared-harness replacement (`rule_hosts::tests` / `custody_free_copy::tests`) | Outcome |
+|---|---|---|---|---|
+| `admission_vectors_reader_rejects_unknown_field` | Inject `"extra": true` into `input` | `Err` naming `extra` | `cell_protocol_close_actual_vectors_rejects_unknown_field` (`VectorFile::from_json` field set check) + `decision_vectors_harness_rejects_unknown_field` (`#[serde(deny_unknown_fields)]`) | Panics fail-closed (`field mismatch` / `unknown field`) |
+| `admission_vectors_reader_rejects_missing_field` | Remove `"rule_on": true,\n` from `input` | `Err` naming `rule_on` | `cell_protocol_close_actual_vectors_rejects_missing_field` (`VectorFile::from_json` field set check) | Panics fail-closed (`field mismatch`) |
+| `admission_vectors_reader_rejects_unknown_enum_variant` | Replace `"cellRead"` with `"unknownVariant"` | `Err` naming `unknownVariant` | `cell_protocol_close_actual_vectors_rejects_unknown_enum_variant` (`decode_cpca_actual`) | Panics fail-closed (`unknownVariant`) |
+| `admission_vectors_reader_rejects_duplicate_id` | Replace `"departure_rule_on_false"` with `"admitted"` | `Err` naming `duplicate vector id` | `cell_protocol_close_actual_vectors_rejects_duplicate_id` (`VectorFile::from_json` ID uniqueness check) | Panics fail-closed (`duplicate vector id`) |
+| JSON-drift mutation test | Replace `"expected": true` with `"expected": false` | Fails `assert_eq!` | `cell_protocol_close_actual_vectors_rejects_json_drift` (`VectorHarness::assert_table`) | Panics fail-closed (`decision vector mismatch`) |
+| Schema version check | Replace `"schema_version": 1` with `"schema_version": 99` | `Err` (`unsupported schema_version`) | `cell_protocol_close_actual_vectors_rejects_bad_schema_version` (`VectorFile::from_json`) | Panics fail-closed (`unsupported decision-vectors schema_version`) |
+| Bad field type check | Replace `"rule_on": true` with `"rule_on": "true"` | `Err` (`expected JSON bool`) | `cell_protocol_close_actual_vectors_rejects_bad_field_type` (`VectorRow::bool`) | Panics fail-closed (`missing or non-bool field`) |
+| Unused table check | Omit a table from `VectorHarness` | Single-table length check | `decision_vectors_harness_rejects_unexercised_table` (`VectorHarness::finish`, called in `check_cpca_admission_vectors`) | Panics fail-closed (`unexercised table`) |
+
+
 
 
 

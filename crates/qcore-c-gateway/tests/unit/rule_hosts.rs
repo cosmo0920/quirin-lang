@@ -135,3 +135,177 @@ fn an_admission_with_obligations_is_carried_or_refused() {
     assert_eq!(carry_answer("35", premised()), Some(1));
     assert_eq!(frame.close().0.unit.premises.len(), 1);
 }
+
+// Card TA-CPCA-READER: rule 38 (`rule-38-descriptor-cells::close_actual::admits`)
+// single-source decision-vector check hosted in `qcore-c-gateway` so it reuses
+// the shared `decision_vectors` harness without adding serde/serde_json or a
+// cross-crate `#[path]` to the rule package.
+const CPCA_VECTORS_JSON: &str = include_str!(
+    "../../../gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json"
+);
+
+fn decode_cpca_statement(s: &str, id: &str) -> rule_38_descriptor_cells::close_actual::Statement {
+    use rule_38_descriptor_cells::close_actual::Statement;
+    match s {
+        "protocolClose" => Statement::ProtocolClose,
+        "other" => Statement::Other,
+        other => panic!("vector `{id}`: unknown Statement `{other}`"),
+    }
+}
+
+fn decode_cpca_callee(s: &str, id: &str) -> rule_38_descriptor_cells::close_actual::Callee {
+    use rule_38_descriptor_cells::close_actual::Callee;
+    match s {
+        "functionMap" => Callee::FunctionMap,
+        "withheld" => Callee::Withheld,
+        "uncontracted" => Callee::Uncontracted,
+        other => panic!("vector `{id}`: unknown Callee `{other}`"),
+    }
+}
+
+fn decode_cpca_position(s: &str, id: &str) -> rule_38_descriptor_cells::close_actual::Position {
+    use rule_38_descriptor_cells::close_actual::Position;
+    match s {
+        "release" => Position::Release,
+        "otherCustody" => Position::OtherCustody,
+        "borrowed" => Position::Borrowed,
+        "beyond" => Position::Beyond,
+        other => panic!("vector `{id}`: unknown Position `{other}`"),
+    }
+}
+
+fn decode_cpca_kind(s: &str, id: &str) -> rule_38_descriptor_cells::close_actual::Kind {
+    use rule_38_descriptor_cells::close_actual::Kind;
+    match s {
+        "descriptor" => Kind::Descriptor,
+        "other" => Kind::Other,
+        other => panic!("vector `{id}`: unknown Kind `{other}`"),
+    }
+}
+
+fn decode_cpca_actual(s: &str, id: &str) -> rule_38_descriptor_cells::close_actual::Actual {
+    use rule_38_descriptor_cells::close_actual::Actual;
+    match s {
+        "cellRead" => Actual::CellRead,
+        "other" => Actual::Other,
+        other => panic!("vector `{id}`: unknown Actual `{other}`"),
+    }
+}
+
+fn decode_cpca_site(
+    row: &crate::decision_vectors::VectorRow,
+) -> rule_38_descriptor_cells::close_actual::Site {
+    rule_38_descriptor_cells::close_actual::Site {
+        rule_on: row.bool("rule_on"),
+        statement: decode_cpca_statement(row.str("statement"), &row.id),
+        callee: decode_cpca_callee(row.str("callee"), &row.id),
+        position: decode_cpca_position(row.str("position"), &row.id),
+        kind: decode_cpca_kind(row.str("kind"), &row.id),
+        actual: decode_cpca_actual(row.str("actual"), &row.id),
+    }
+}
+
+fn cpca_fields_differing_from_admitted(
+    site: rule_38_descriptor_cells::close_actual::Site,
+) -> usize {
+    let admitted = rule_38_descriptor_cells::close_actual::ADMITTED;
+    usize::from(site.rule_on != admitted.rule_on)
+        + usize::from(site.statement != admitted.statement)
+        + usize::from(site.callee != admitted.callee)
+        + usize::from(site.position != admitted.position)
+        + usize::from(site.kind != admitted.kind)
+        + usize::from(site.actual != admitted.actual)
+}
+
+fn check_cpca_admission_vectors(json_text: &str) {
+    use rule_38_descriptor_cells::close_actual::{ADMITTED, admits};
+
+    let vf = crate::decision_vectors::VectorFile::from_json(json_text);
+    assert_eq!(vf.module, "cell_protocol_close_actual");
+    assert_eq!(vf.lean_module, "QCore.CellProtocolCloseActual");
+    assert_eq!(vf.lean_audit, "AuditCellProtocolCloseActual.lean");
+
+    let mut sites = Vec::new();
+    let mut harness = vf.harness();
+    let results = harness.assert_table(
+        "admission",
+        |row| {
+            let site = decode_cpca_site(row);
+            sites.push((row.id.as_str(), site));
+            admits(site)
+        },
+        crate::decision_vectors::VectorRow::expected_bool,
+    );
+    harness.finish();
+
+    assert_eq!(results.len(), 10, "expected ADMITTED + 9 single departures");
+    assert_eq!(sites[0].0, "admitted");
+    assert_eq!(sites[0].1, ADMITTED);
+    assert!(results[0]);
+    for (idx, ((id, site), admitted)) in sites.iter().zip(results.iter()).enumerate().skip(1) {
+        assert_eq!(
+            cpca_fields_differing_from_admitted(*site),
+            1,
+            "vector `{id}` (row {idx}) should be a single-field departure from ADMITTED"
+        );
+        assert!(!*admitted, "departure vector `{id}` must refuse");
+    }
+}
+
+#[test]
+fn cell_protocol_close_actual_admission_vectors_hold() {
+    check_cpca_admission_vectors(CPCA_VECTORS_JSON);
+}
+
+#[test]
+#[should_panic(expected = "decision vector mismatch")]
+fn cell_protocol_close_actual_vectors_rejects_json_drift() {
+    let mutated = CPCA_VECTORS_JSON.replacen("\"expected\": true", "\"expected\": false", 1);
+    check_cpca_admission_vectors(&mutated);
+}
+
+#[test]
+#[should_panic(expected = "field mismatch")]
+fn cell_protocol_close_actual_vectors_rejects_unknown_field() {
+    let mutated = CPCA_VECTORS_JSON.replacen(
+        "\"statement\": \"protocolClose\"",
+        "\"extra\": true, \"statement\": \"protocolClose\"",
+        1,
+    );
+    check_cpca_admission_vectors(&mutated);
+}
+
+#[test]
+#[should_panic(expected = "field mismatch")]
+fn cell_protocol_close_actual_vectors_rejects_missing_field() {
+    let mutated = CPCA_VECTORS_JSON.replacen("\"rule_on\": true,\n", "", 1);
+    check_cpca_admission_vectors(&mutated);
+}
+
+#[test]
+#[should_panic(expected = "unknownVariant")]
+fn cell_protocol_close_actual_vectors_rejects_unknown_enum_variant() {
+    let mutated = CPCA_VECTORS_JSON.replacen("\"cellRead\"", "\"unknownVariant\"", 1);
+    check_cpca_admission_vectors(&mutated);
+}
+
+#[test]
+#[should_panic(expected = "duplicate vector id")]
+fn cell_protocol_close_actual_vectors_rejects_duplicate_id() {
+    let mutated = CPCA_VECTORS_JSON.replacen("\"departure_rule_on_false\"", "\"admitted\"", 1);
+    check_cpca_admission_vectors(&mutated);
+}
+
+#[test]
+#[should_panic(expected = "unsupported decision-vectors schema_version")]
+fn cell_protocol_close_actual_vectors_rejects_bad_schema_version() {
+    let mutated = CPCA_VECTORS_JSON.replacen("\"schema_version\": 1", "\"schema_version\": 99", 1);
+    check_cpca_admission_vectors(&mutated);
+}
+
+#[test]
+#[should_panic(expected = "missing or non-bool field")]
+fn cell_protocol_close_actual_vectors_rejects_bad_field_type() {
+    let mutated = CPCA_VECTORS_JSON.replacen("\"rule_on\": true", "\"rule_on\": \"true\"", 1);
+    check_cpca_admission_vectors(&mutated);
+}

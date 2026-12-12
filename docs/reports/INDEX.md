@@ -1753,6 +1753,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ta-cg06-integration](ta-cg06-integration/README.md) | TA-CG06-INTEGRATION: integration decisions for the cg06 mergeVectors migration |
 
+| [ta-cpcar-integration](ta-cpcar-integration/README.md) | TA-CPCAR-INTEGRATION: integration decisions for the rule-38 JSON reader retirement |
+
 | [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
 
 | [ta-dmrrn-integration](ta-dmrrn-integration/README.md) | TA-DMRRN-INTEGRATION: integration decisions for the DMRRN inline-assertion retirement |
@@ -1778,6 +1780,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [test-arch-cg06-merge-vectors](test-arch-cg06-merge-vectors/README.md) | TA-CG06MV: Move cg06 `mergeVectors` to `decision-vectors/1` |
 
 | [test-arch-cpca-admission-vectors](test-arch-cpca-admission-vectors/README.md) | TA-CPCA: Migrate `QCore.CellProtocolCloseActual.admissionVectors` to `decision-vectors/1` |
+
+| [test-arch-cpca-reader](test-arch-cpca-reader/README.md) | TA-CPCA-READER: Retire Rule 38's Hand-Written `CellProtocolCloseActual` JSON Reader |
 
 | [test-arch-dmrrn-inline-retire](test-arch-dmrrn-inline-retire/README.md) | TA-DMRRN: Retire Inline Verdict Assertions of `declared_member_release_and_registry_nested` |
 
