@@ -1,15 +1,20 @@
 # Standalone first-party provider packages
 
-This separate Cargo workspace builds five executable packages:
-`qcore.libevent`, `qcore.chunkio`, `qcore.cmetrics`, `qcore.ctraces`, and
-`qcore.librdkafka`. Each artifact crate depends only on the published
-`qcore-schemas` package, serialization libraries and the workspace library
-[`quirin-provider-shared`](quirin-provider-shared/README.md), which itself
-depends only on `qcore-schemas`, serialization and the five data-only shared
-contract crates listed under [contract ownership](#contract-ownership). That library holds the
-shared protocol runtime and the schemas-only capability evaluators, and each
-provider's `main` names exactly the evaluators it offers. The conformance
-harness depends on the real verifier host and is never linked into an artifact.
+The provider workspace has three distribution paths. See the
+[provider architecture review](../docs/reports/provider-architecture/README.md)
+for migration steps and remaining dependencies.
+
+* `providers/package.py build` makes the five executable bundles
+  `qcore.libevent`, `qcore.chunkio`, `qcore.cmetrics`, `qcore.ctraces` and
+  `qcore.librdkafka`. Their capability evaluators and shared contracts live
+  in [quirin-provider-shared](quirin-provider-shared/README.md).
+* [quirin-provider-plugin](quirin-provider-plugin/README.md) is the SDK
+  for contract crates and checker executables. Both the SDK and the shared
+  library use [quirin-plugin-runtime](quirin-plugin-runtime/src/lib.rs)
+  for bounded process I/O. The SDK has no dependency on the shared bundle.
+* A checker package contains a platform executable and a digest-bound
+  `verifier-plugin.json`. Cargo distributes source separately. Only the
+  conformance harness links the real verifier host for tests.
 
 All protocol-v1 responses remain Unknown. ChunkIO 0.5.0 and CMetrics 0.2.0
 compute Boolean-field contract witnesses using a shared schemas-only statement
@@ -42,31 +47,48 @@ repository; [`quirin-provider-plugin`](quirin-provider-plugin/README.md) is
 their SDK (card W45-USER-CONTRACT-PLUGINS). It owns no contracts and is not on
 the load path.
 
-**User crates in this workspace** (card OPENSSL-PROVIDER-PLUGIN, user decision
-2026-11-16). `quirin-provider-openssl` owns OpenSSL's contracts and their
-checker plugin as a *user crate* on that SDK: a workspace member the provider
-gate builds, tests and packages, listed in `contracts.py`'s
-`USER_LOAD_PATH_PACKAGES`, and **never** a record of `contract-load-path.json`
-(which carries no checker bindings, so a contract there would apply
-unchecked). It is loaded only through the generated user load path
-`user-crates-load-path.json`, behind its checker:
+### Regenerate the workspace checker catalog
+
+A workspace checker crate declares `load-path = "user"` under
+`[package.metadata.quirin]`, a normal `quirin-provider-plugin.workspace = true`
+dependency and a `quirin-plugin.json` with bindings. Keep the crate directory
+named after its package. Add the member to [Cargo.toml](Cargo.toml). A partial
+registration fails generation. A checked crate must never appear in the
+shipped catalog, which carries no checker bindings.
+
+From the repository root, use these commands after changing user contracts,
+bindings or workspace membership.
 
 ```sh
-python3 providers/package.py checkers      # build and install checkers/openssl-check, check the load path
+python3 providers/contracts.py sync-users
+python3 providers/contracts.py check-users
+python3 providers/package.py checkers
+```
+
+The first two commands render the full set of owner settings and the sorted
+[user catalog](user-crates-load-path.json) without installing or running
+checkers. The catalog extends [the shipped manifest](contract-load-path.json).
+Review the settings, including the ABI table and contract dependencies. The
+repository catalog forbids overrides. For changes to shipped contracts, run
+the full `python3 providers/contracts.py sync` and `check` instead. Both
+include the user step. Regeneration never approves new source identities.
+
+The last command builds and installs the declared checker packages, then
+checks the composed views and locks with the host. On an intentional change
+to reviewed contracts, install the packages first, review the reported lock
+drift, then use `quirin-audit pin --load-path providers/user-crates-load-path.json
+--crate NAME --source-root SRC` and repeat generation and verification.
+Do not pin to clear an unexplained error. For example, to select OpenSSL
+after verification, run
+
+```sh
 quirin-audit contracts --load-path providers/user-crates-load-path.json \
     --provider quirin-provider-libc --provider quirin-provider-openssl --source-root SRC --report r.json
 ```
 
-Regenerate the user load path after a module or binding changes with
-`quirin-plugin load-path --extends contract-load-path.json --output
-providers/user-crates-load-path.json providers/quirin-provider-libcurl
-providers/quirin-provider-onigmo providers/quirin-provider-openssl` and
-`quirin-audit plugin views --load-path providers/user-crates-load-path.json
---write`; re-pin after review with `quirin-audit pin --load-path
-providers/user-crates-load-path.json --source-root SRC`, which also records the
-OpenSSL version the headers report (contract specification C06.2, library
-version ranges). `contracts.py check` refuses a user-crate declaration no
-checker binds.
+Keep external SDK catalogs separate. `quirin-plugin load-path` replaces its
+output with exactly the crates supplied. Never point it at the workspace
+catalog. See the [external workflow](quirin-provider-plugin/README.md).
 
 `quirin-provider-libcurl` (card LIBCURL-PROVIDER-PLUGIN, user decision
 2026-11-17) is the second user crate, on the same terms: libcurl's six
@@ -74,7 +96,7 @@ contracts card W48-LIBCURL-CONTRACT-PLUGIN established, each `since` the
 version the official manual page's AVAILABILITY section names, its checker
 `checkers/libcurl-check`, and its version read from `curl/curlver.h`.
 `quirin-plugin load-path` sorts crates and their bindings by crate name
-regardless of argument order (matching `contracts.py check`), and you can pin
+regardless of argument order, and you can pin
 one crate with `--crate NAME`. The version probe needs the headers: on a host where
 libcurl's development headers are not on Clang's default search path, set
 `QCORE_LIBRARY_VERSION_COMPILE_DATABASE` to a database whose every command
@@ -145,17 +167,18 @@ refuse symbolic links, invalid or unowned paths, and any reintroduced
 require the corpus pin updates.
 
 Shared language, support-library and application policies without a provider
-owner live in six library crates of this workspace (five data-only, plus the
-shared runtime crate):
+owner live in seven library crates of this workspace (six data-only and the
+shared bundle):
 
 | Crate | Shared contract modules |
 |---|---|
-| [`quirin-provider-libc`](quirin-provider-libc/README.md) | `libc/` (16): the only home for libc contracts, enforced by the placement test in `scripts/tests/test_contract_corpus.py` |
-| [`quirin-provider-cfl`](quirin-provider-cfl/README.md) | `cfl/` (6) |
-| [`quirin-provider-mpack`](quirin-provider-mpack/README.md) | `mpack/` (1) |
-| [`quirin-provider-msgpack`](quirin-provider-msgpack/README.md) | `msgpack/` (1) |
-| [`quirin-provider-fluent-bit`](quirin-provider-fluent-bit/README.md) | `fluent_bit/` (16, one of checked specifications); the first crate with a contract-use Cargo edge (to `quirin-provider-libc`), whose `resource_memory.qcore` and `resource_string.qcore` inherit libc contracts |
-| [`quirin-provider-shared`](quirin-provider-shared/README.md) | `language/` (1), `library/` (3); re-exports the five above as one bundle |
+| [`quirin-provider-libc`](quirin-provider-libc/README.md) | `libc/` (24), the only home for libc contracts, enforced by the placement test in `scripts/tests/test_contract_corpus.py` |
+| [`quirin-provider-cfl`](quirin-provider-cfl/README.md) | `cfl/` (14) |
+| [`quirin-provider-mpack`](quirin-provider-mpack/README.md) | `mpack/` (2) |
+| [`quirin-provider-msgpack`](quirin-provider-msgpack/README.md) | `msgpack/` (3) |
+| [`quirin-provider-fluent-bit`](quirin-provider-fluent-bit/README.md) | `fluent_bit/` (107), the first crate with a contract-use Cargo edge (to `quirin-provider-libc`), whose `resource_memory.qv` and `resource_string.qv` inherit libc contracts |
+| [`quirin-provider-fluent-otel-proto`](quirin-provider-fluent-otel-proto/README.md) | `fluent_otel_proto/` (3) |
+| [`quirin-provider-shared`](quirin-provider-shared/README.md) | `language/` (1), `library/` (3); re-exports the six above as one bundle |
 
 Each exposes its modules as `CONTRACTS` (logical path, source text), pinned to
 its `contracts/` tree by a unit test. The logical corpus is assembled from the

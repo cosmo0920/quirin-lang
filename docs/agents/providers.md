@@ -403,20 +403,19 @@ missing parent, an unused pin and an unpinned `includes/` tree. Card
 sets (below); since `CONTRACT-INHERIT-QCORE-PROVIDER-NAMING`, `qcore.librdkafka`
 (2 pins) and `qcore.libevent` (1) include libc modules. [Report](../reports/archive/contracts-and-premises/contract-inherit/README.md).
 
-**Load path (CONTRACT-INHERIT-ADOPTION).** Each `quirin-provider-*` crate
+**Load path (CONTRACT-INHERIT-ADOPTION).** Each `quirin-provider-*` contract crate
 records `NAMESPACE` and `PUBLISHED` beside `CONTRACTS`; a contract-use edge is
 a real Cargo dependency (`quirin-provider-fluent-bit` → `quirin-provider-libc`).
 `python3 providers/contracts.py sync` also writes
 `providers/contract-load-path.json` from Cargo metadata and those constants,
 pinning every published module's SHA-256, and computes an inventory's
 `includes` pins from it; `check` refuses a stale file, and `package.py build`
-installs the pinned texts. After editing a published module (today
-`libc/memory.qcore` and `libc/string.qcore`) or a crate's constants, run
+installs the pinned texts. After editing a published module or a crate's constants, run
 `sync`: core consumers refuse a stale pin (`QI014`).
 [Report](../reports/archive/contracts-and-premises/contract-inherit-adoption/README.md).
 
 **Executable crates (CONTRACT-INHERIT-QCORE-PROVIDER-NAMING, the user's option
-B).** The five `qcore-provider-*` crates are on the load path too: their
+B).** The three shipped `qcore-provider-*` executable crates are on the load path. Their
 namespace is the package name without `qcore-provider-` (`librdkafka`,
 `libevent`, …), recorded as `NAMESPACE`/`PUBLISHED` in `src/main.rs`, which
 `contracts.py` reads; `qcore-provider-conformance` owns no contracts and is
@@ -430,13 +429,16 @@ refuses a changed and a missing included parent.
 **User contract crates (W45-USER-CONTRACT-PLUGINS).** A user's contract
 crate lives outside this repository on a user load path that `extends`
 `providers/contract-load-path.json`; the core reader validates both together.
-The SDK `providers/quirin-provider-plugin` is a workspace member that owns no
-contracts: `providers/contracts.py` lists it with the conformance harness as a
-non-contract package, so it is not on the load path, and the conformance
-dependency pin admits it with the shared transport as its only first-party
-dependency. Its checker packages are built and verified by the SDK
-(`quirin-plugin package`/`verify`), not by `providers/package.py`, which still
-builds exactly the five first-party packages.
+The SDK and `quirin-plugin-runtime` own no production contracts. The SDK
+depends on the runtime and schema surface independently of the shared bundle.
+The SDK packages and verifies external checkers. Workspace checker providers
+(including the dual-role CMetrics and CTraces crates) declare
+`package.metadata.quirin.load-path = "user"`. Keep them off the shipped path.
+Follow [workspace regeneration](../../providers/README.md#regenerate-the-workspace-checker-catalog)
+to update all included settings and install their checkers. A standalone root
+has no extension and must refuse checker bindings and overrides.
+`providers/package.py build` still builds five first-party executable packages.
+[Composition review](../reports/provider-architecture/README.md) ·
 [Report](../reports/archive/waves-40-47/w45-user-contract-plugins/README.md).
 **`package::build` holds no write descriptor on the executable (card
 `PLUGIN-PACKAGE-BUILD-WRITES-EXECUTABLE-IN-PROCESS`).** While the caller
