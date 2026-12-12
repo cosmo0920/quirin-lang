@@ -33,4 +33,6 @@ check and byte-type view of a quant object. -/
 #print axioms QCore.BoundsFrameAndByteView.byte_view_refuses_wider_type
 #print axioms QCore.BoundsFrameAndByteView.byte_view_admitted_iff_quant_and_both_bytes
 #print axioms QCore.Vectors.BoundsFrameAndByteViewVectors.frame_use_admitted_vectors_hold
+#print axioms QCore.Vectors.BoundsFrameAndByteViewVectors.frame_use_admitted_vectors_count
 #print axioms QCore.Vectors.BoundsFrameAndByteViewVectors.byte_view_admitted_vectors_hold
+#print axioms QCore.Vectors.BoundsFrameAndByteViewVectors.byte_view_admitted_vectors_count

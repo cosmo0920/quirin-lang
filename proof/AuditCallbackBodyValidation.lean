@@ -34,5 +34,8 @@ parameter-holder registration body validation for callback declarations. -/
 #print axioms QCore.CallbackBodyValidation.registration_non_store_mention_refused
 #print axioms QCore.CallbackBodyValidation.validated_registration_stores_only_in_holder
 #print axioms QCore.Vectors.CallbackBodyValidationVectors.actual_admitted_vectors_hold
+#print axioms QCore.Vectors.CallbackBodyValidationVectors.actual_admitted_vectors_count
 #print axioms QCore.Vectors.CallbackBodyValidationVectors.invocation_validated_vectors_hold
+#print axioms QCore.Vectors.CallbackBodyValidationVectors.invocation_validated_vectors_count
 #print axioms QCore.Vectors.CallbackBodyValidationVectors.registration_validated_vectors_hold
+#print axioms QCore.Vectors.CallbackBodyValidationVectors.registration_validated_vectors_count

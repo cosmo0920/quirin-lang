@@ -33,4 +33,6 @@ of reference keep and drop declarations, and withdrawal refusal. -/
 #print axioms QCore.ReferenceBodyValidation.validated_body_has_no_goto_and_touches_object
 #print axioms QCore.ReferenceBodyValidation.withdrawn_declaration_refuses_in_replay
 #print axioms QCore.Vectors.ReferenceBodyValidationVectors.return_admitted_vectors_hold
+#print axioms QCore.Vectors.ReferenceBodyValidationVectors.return_admitted_vectors_count
 #print axioms QCore.Vectors.ReferenceBodyValidationVectors.body_validated_vectors_hold
+#print axioms QCore.Vectors.ReferenceBodyValidationVectors.body_validated_vectors_count
