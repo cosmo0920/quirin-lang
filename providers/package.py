@@ -1029,15 +1029,13 @@ def checkers(target, audit_bin=None):
     env.update(CARGO_INCREMENTAL="0", SOURCE_DATE_EPOCH="0")
     env.pop("RUSTFLAGS", None)
     installed = []
-    for name in contracts.USER_LOAD_PATH_PACKAGES:
+    for name in contracts.user_load_path_packages(contracts.cargo_metadata(ROOT)):
         crate = ROOT / name
         manifest = tomllib.loads((crate / "Cargo.toml").read_text())
         binaries = [entry["name"] for entry in manifest.get("bin", [])
                     if entry["name"].endswith("-check")]
         bindings = json.loads((crate / "quirin-plugin.json").read_text())["checkers"]
         packages = sorted({binding["package"] for binding in bindings})
-        if not packages:
-            continue
         if len(binaries) != 1 or len(packages) != 1:
             raise ValueError(f"{name}: expected one checker binary for one package, found "
                              f"{binaries} for {packages}")
@@ -1051,6 +1049,9 @@ def checkers(target, audit_bin=None):
         if template["entrypoint"] != {"kind": "executable", "path": binaries[0]}:
             raise ValueError(f"{executable}: its template's entrypoint is not {binaries[0]}")
         package = crate / packages[0]
+        if (not re.fullmatch(r"checkers/[a-z0-9_-]+", packages[0])
+                or package.parent.is_symlink() or package.is_symlink()):
+            raise ValueError(f"{name}: invalid checker package {packages[0]}")
         if package.exists():
             shutil.rmtree(package)
         package.mkdir(parents=True)

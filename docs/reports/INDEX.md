@@ -1217,6 +1217,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [proof-leg-batch](archive/language-and-tooling/proof-leg-batch/README.md) | Two proof rows withdrawn by measurement: CT12 and CT14 are CT01's artifact (PROOF-LEG-BATCH) |
 
+| [provider-architecture](provider-architecture/README.md) | Composable provider loading and publication |
+
 | [provider-contract-bundle](archive/language-and-tooling/provider-contract-bundle/README.md) | Provider contract bundle packaging handoff |
 
 | [provider-contract-packaging](provider-contract-packaging/README.md) | Provider-owned Quirin contracts |

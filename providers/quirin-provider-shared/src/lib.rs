@@ -32,7 +32,8 @@ pub mod cleanup_replay_effect;
 pub mod composition_effect;
 pub mod counter_effect;
 pub mod reactor_callbacks;
-pub mod runtime;
+/// Compatibility path for existing first-party provider binaries.
+pub use quirin_plugin_runtime as runtime;
 pub mod source_effect;
 pub mod teardown_effect;
 

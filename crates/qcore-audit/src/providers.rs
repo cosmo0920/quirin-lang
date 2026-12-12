@@ -185,7 +185,14 @@ pub fn resolve_providers(
     quirin_providers_only: bool,
     source: SelectionSource,
 ) -> Result<ResolvedProviders, String> {
-    resolve_provider_entries(load_path, entries, quirin_providers_only, source, false)
+    resolve_provider_entries(
+        load_path,
+        entries,
+        quirin_providers_only,
+        source,
+        false,
+        None,
+    )
 }
 
 fn resolve_provider_entries(
@@ -194,6 +201,7 @@ fn resolve_provider_entries(
     quirin_providers_only: bool,
     source: SelectionSource,
     deduplicate_cross_library_modules: bool,
+    probe: Option<&qcore_contract::contract_loader::ResourceViewProbe>,
 ) -> Result<ResolvedProviders, String> {
     if entries.is_empty() {
         return Err("provider selection is empty: name at least one provider crate".into());
@@ -214,10 +222,15 @@ fn resolve_provider_entries(
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or("the contract load path's file name is not UTF-8")?;
-    let load_path_bytes = fs::read(load_path)
-        .map_err(|error| format!("contract load path {}: {error}", load_path.display()))?;
-    let manifest: LoadPathManifest =
-        load_contract_load_path_manifest(load_path).map_err(|error| error.to_string())?;
+    let loaded: LoadPathManifest;
+    let (manifest, load_path_sha256) = if let Some(probe) = probe {
+        (probe.catalog(), probe.digest().to_owned())
+    } else {
+        let bytes = fs::read(load_path)
+            .map_err(|error| format!("contract load path {}: {error}", load_path.display()))?;
+        loaded = load_contract_load_path_manifest(load_path).map_err(|error| error.to_string())?;
+        (&loaded, sha256_hex(&bytes))
+    };
     // Card W45-USER-CONTRACT-PLUGINS: a shipped crate of a user load path has
     // its root beside the extended manifest, not beside this one.
     let shipped_directory = manifest
@@ -367,7 +380,7 @@ fn resolve_provider_entries(
     let user = match &manifest.extension {
         Some(extension) => Some((
             extension.clone(),
-            crate::user_plugins::check_overrides(&manifest, extension, &modules)?,
+            crate::user_plugins::check_overrides(manifest, extension, &modules)?,
         )),
         None => None,
     };
@@ -402,7 +415,7 @@ fn resolve_provider_entries(
         quirin_providers_only,
         manifest_path: base.join("provider-selection.json"),
         manifest_text,
-        load_path_sha256: sha256_hex(&load_path_bytes),
+        load_path_sha256,
         sources: BTreeSet::from([source]),
         user,
     })
@@ -446,16 +459,24 @@ pub fn resolve_all_loaded(
 /// vocabulary, so the views are disjoint.
 pub fn probe_resource_views(load_path: &Path) -> Result<Value, String> {
     let load_path = &std::path::absolute(load_path).map_err(|error| error.to_string())?;
-    let manifest =
-        load_contract_load_path_manifest(load_path).map_err(|error| error.to_string())?;
-    // Resolution must succeed (a failure is the probe's, never a module's);
-    // only the loader's verdict on the resolved selection is recorded.
-    let resolve =
-        |entries: &[String]| resolve_providers(load_path, entries, false, SelectionSource::Default);
+    // Resolve every module against the same validated graph. Rebuilding it
+    // for resolution, lock ownership and loading on each iteration makes
+    // regeneration quadratic in the number of modules.
+    let probe = qcore_contract::contract_loader::ResourceViewProbe::open(load_path)?;
+    let manifest = probe.catalog();
+    let owners = crate::contract_revision::ModuleOwners::for_probe(&probe);
     let load = |entries: &[String]| -> Result<Result<(), String>, String> {
-        Ok(ContractInput::providers(&resolve(entries)?, None)
-            .load()
-            .map(|_| ()))
+        // Resolution failure aborts the batch. Only the loader classifies a module.
+        let resolved = resolve_provider_entries(
+            load_path,
+            entries,
+            false,
+            SelectionSource::Default,
+            false,
+            Some(&probe),
+        )?;
+        let stamps = crate::contract_revision::LockStamps::new(&owners);
+        Ok(probe.check_selection(resolved.manifest_path(), resolved.manifest_text(), &stamps))
     };
     let mut crates = serde_json::Map::new();
     let mut union = Vec::new();
@@ -553,10 +574,11 @@ pub fn probe_resource_views(load_path: &Path) -> Result<Value, String> {
             format!("the resource views of the load path do not load together: {error}")
         })?;
     }
+    probe.check_current()?;
     Ok(json!({
         "schema_version": 1,
         "load_path": load_path,
-        "load_path_sha256": sha256_hex(&fs::read(load_path).map_err(|error| error.to_string())?),
+        "load_path_sha256": probe.digest(),
         "crates": crates,
         "rule": "a module is in its crate's resource view exactly when quirin-audit's NAME:MODULE selection of it, lowered and loaded by the unchanged resource-contract manifest loader, is accepted; each view, and all views together, must also load; a module is in its crate's bounds view exactly when the bounds contract v1 loader accepts it alone, and all bounds views must load together",
     }))
@@ -1046,6 +1068,7 @@ pub fn resolve_library_providers(
         quirin_providers_only,
         source,
         true,
+        None,
     )?;
     let input = ContractInput::providers(&resolved, profile_manifest);
     let own = &scopes[library];
@@ -1128,6 +1151,7 @@ pub fn resolve_library_providers_table(
         quirin_providers_only,
         source,
         true,
+        None,
     )?;
     let union_input = ContractInput::providers(&union_resolved, profile_manifest);
     Ok(ResolvedLibraryProvidersTable {

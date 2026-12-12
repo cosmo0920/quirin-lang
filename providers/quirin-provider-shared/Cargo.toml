@@ -11,6 +11,7 @@ name = "quirin_provider_shared"
 
 [dependencies]
 qcore-schemas.workspace = true
+quirin-plugin-runtime.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 quirin-provider-cfl.workspace = true

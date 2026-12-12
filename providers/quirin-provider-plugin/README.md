@@ -5,7 +5,9 @@ W45-USER-CONTRACT-PLUGINS; contract specification
 [C11.1](../../docs/QCORE_CONTRACT_SPEC_r0_3.md#c111-user-defined-contracts-and-checker-plugins),
 language specification
 [§L21.2](../../docs/QCORE_SPEC_r0_3.md#l212-the-four-value-verdict-and-its-composition)).
-It carries **no production contracts** and links no core crate, so it is a
+It carries **no production contracts**. Its Quirin dependencies are
+`qcore-schemas` and [quirin-plugin-runtime](../quirin-plugin-runtime/src/lib.rs).
+It is a
 member of the providers workspace but not a crate on
 `providers/contract-load-path.json` (it is listed with the conformance harness
 as a package that owns no contracts).
@@ -28,9 +30,11 @@ work/
 ```
 
 ```sh
+mkdir -p work
 quirin-plugin new work/quirin-provider-acme --name quirin-provider-acme
 # write contracts under contracts/acme/, then:
 quirin-plugin check work/quirin-provider-acme
+# If you declare a checker, package it under the crate before probing views.
 quirin-plugin load-path --extends /path/to/quirin/providers/contract-load-path.json \
     --output work/user-load-path.json work/quirin-provider-acme
 quirin-audit plugin views --load-path work/user-load-path.json --write
@@ -72,10 +76,47 @@ What a checker says is a **claim**. The audit counts its `Safe` only with a
 certificate the audit's own trusted checker replays, and its `Unsafe` only with
 a witness the audit's own trusted checker validates; otherwise either is
 **`Pending`** (`plugin-claim-uncertified`). A crash, timeout, quota breach,
-protocol error, mismatch or refuted evidence is `Unknown`. The command line
-has no trusted checker for user contracts yet, so every plugin `Safe` it sees
-is `Pending`. A bound contract's verdict is joined into every function that
-applies it.
+protocol error, mismatch or refuted evidence is `Unknown`. The default user checker recognizes the
+`quirin.user-contract-check.v1` witness for the bound module, profile and
+function obligations. That check alone establishes no C-body correctness.
+Each function applying a bound contract includes the binding in its verdict.
+
+## Prepare a provider for distribution
+
+1. Start with `quirin-plugin new`. The template sets `publish = false` and
+   holds the example contract for review. Keep these defaults while drafting.
+   An external crate needs no entry in Quirin's workspace or repository catalog.
+2. For a checker, use the [example executable](src/bin/example_checker.rs)
+   and declare versioned dependencies on the SDK and the matching schema
+   release. This checkout uses SDK `0.1.0` and schema `30.0.0`. Check availability
+   in the intended registry before depending on them there. Local path
+   dependencies can be used during development.
+3. Run `quirin-plugin check` on the crate. Inspect the source archive contents
+   with `cargo package --list`. Include the contracts, plugin metadata and
+   reviewed locks. Exclude built checker directories. Before a source release,
+   select the intended registry, review the publication setting and license,
+   and run `cargo publish --dry-run` against the released dependencies.
+4. Build the checker for each supported target. Use `quirin-plugin package`
+   and `verify`, and distribute the resulting directory with its digest.
+   The operator installs it at the relative path declared in
+   `quirin-plugin.json`, then generates and verifies the extended load path.
+   A crate upload neither installs the executable nor grants trust.
+
+## Rehearse an offline release
+
+From the repository root with a built `quirin-audit` and cached Cargo
+dependencies, choose a fresh output directory and run
+
+```sh
+python3 scripts/gate_slot.py rust-suite --close-builds -- \
+  python3 providers/check_sdk_release.py private/sdk-release --audit-bin target/debug/quirin-audit
+```
+
+This exercises the working tree, including uncommitted edits. It creates
+source archives for the schema, transport, SDK and FLB SIMD, resolves them
+together locally, tests the unpacked SDK and verifies a separately packaged
+checker, its views and its contract lock. It makes no registry upload.
+See [release boundaries and remaining work](../../docs/reports/provider-architecture/README.md).
 
 ## Modules
 

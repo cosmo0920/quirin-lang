@@ -792,6 +792,12 @@ pub struct ModuleOwners {
 }
 
 impl ModuleOwners {
+    pub(crate) fn for_probe(probe: &qcore_contract::contract_loader::ResourceViewProbe) -> Self {
+        Self {
+            load_path: Some(probe.catalog().clone()),
+        }
+    }
+
     /// The owners named by a contract manifest's text (schema 2 names its
     /// load path, relative to the manifest).
     ///

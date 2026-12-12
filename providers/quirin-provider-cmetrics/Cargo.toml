@@ -4,9 +4,12 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 
+[package.metadata.quirin]
+load-path = "user"
+
 [dependencies]
 qcore-schemas = { workspace = true }
-quirin-provider-plugin = { path = "../quirin-provider-plugin" }
+quirin-provider-plugin.workspace = true
 quirin-provider-shared = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

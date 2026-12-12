@@ -45,10 +45,12 @@ These hold for every figure on this page.
   assumption, not a source-derived fact. Source-pinned contracts, named null
   premises and declared assumptions remain assumptions, not unconditional
   C-body proofs.
-- **Plugins.** No checker accepts an audit subcommand plugin's or user
-  contract plugin's certificate: an uncertified plugin claim is Pending, every
-  failure Unknown, and no plugin can reach Safe or Unsafe from the command line
-  ([C11.2](QCORE_CONTRACT_SPEC_r0_3.md#c112-audit-subcommand-plugins)).
+- **Plugins.** The default host checks the task, module, profile and function
+  coverage of a user-contract witness. The audit subcommand checker recognizes
+  a bound check record. These checks do not independently establish a C
+  implementation’s behavior. Uncertified claims remain Pending and failures
+  Unknown. The [architecture review](reports/provider-architecture/README.md)
+  records the gap with C11.1 and C11.2 and the prerequisite for expansion.
 - **Evidence classes are independent.** CT mapping, model proof, source
   replay, native observations and runtime projections are reported separately;
   a Lean theorem is not source evidence and a native run is not a model proof.
@@ -158,8 +160,8 @@ figure is measured.
 | CT case-bound proof | **50/50** bound, each to a Lean theorem over the case's own artifact. **No partial rows remain.** CT16 is full on its widened artifact (a parent read loan returned across every worker error path); CT44 and CT47 are full on the language features PR2-LANG added (stack-capturable locals `stack<T>` and raw pointers `ptr<const|mut, T>`, spec §L16.4). CT09 is full under the premise that Clang's record layout of its emitted C is trusted; CT50 is full for its expected outcome (an old capability cannot authorize the new identity, whatever the address), its numeric address reuse itself staying Linux native observation (`CT50-PROOF-ADDRESS-REUSE-UNPROVED`); CT24 is full by split-invariant refusal; the three C cases CT40, CT43, CT45 are full for their refusal or Unknown expected outcomes (all-paths fail-closed refusal and §L21.2 unit join), never as a whole-program C proof, under constraint 28's trust premises. **0** read `unassessed`; this is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md), [CTP-7](reports/ctp-7-join-failure-transition/README.md), [CTP-8](reports/ctp-8-ct24-proof/README.md), [PR-TASK](reports/pr-task-partial-rows/README.md), [PR-NATIVE](reports/pr-native-partial-rows/README.md), [PR-BOUNDARY](reports/pr-boundary-partial-rows/README.md), [integration](reports/pr-integration/README.md), [PR2-CT16](reports/pr2-ct16-loans/README.md), [PR2-LANG](reports/pr2-lang-stack-and-raw-pointer/README.md), [integration](reports/pr2-integration/README.md) |
 | CT gated sanitized-native | **10/50, Linux/macOS only** | Same manifest, `native_sanitized` stage and host gates |
 | Lean | toolchain **`leanprover/lean4:v4.35.0`**; **582** audits | `proof/lean-toolchain`; `proof/Audit*.lean`, r125 landing gate |
-| Contract corpus | **154** modules (1,008 declarations, 8,828 clauses) in the eleven inventory locks `qcore_contract_corpus.rs` pins: five `qcore-provider-*` crates 95, six `quirin-provider-*` crates 59; user crates outside the locks: OpenSSL 21, libcurl 4, plugin 1 | `providers/*/contract-inventory.lock`, [load path](../providers/contract-load-path.json), [ownership](../providers/README.md#contract-ownership) |
-| Registered follow-ups | **1,054** | [Matrix](reviews/r0_3/acceptance_matrix.json) `named_followups` |
+| Contract corpus | **247** modules, 1,850 declarations and 12,379 clauses in ten shipped inventory locks. The extending checker catalog adds 71 modules from twelve providers, counted separately. | `providers/*/contract-inventory.lock`, [shipped](../providers/contract-load-path.json), [extending](../providers/user-crates-load-path.json) |
+| Registered follow-ups | **1,173** | [Matrix](reviews/r0_3/acceptance_matrix.json) `named_followups` |
 
 Re-derived by [`rederive.py`](reports/status-compact/scripts/rederive.py); the
 [report](reports/status-compact/README.md) records its output.
@@ -183,7 +185,7 @@ and the reports.
 | Leak classification | Of W44-LEAK-PIN-AUDIT's 271 leaves: 139 validated, 31 projection artifacts, 101 premise or approximation gaps; provisional candidates, never upstream defect claims (classifies that card's leaves, not today's) | [Classification](reports/archive/waves-40-47/w44-leak-pin-audit/classification.md) |
 | Refusal censuses (measurement, no verdict) | Uncontracted calls, branch conditions, indirect access, return expressions and unknown aliases are each censused by the card that last moved them; the indirect-access sole-blocker population is ranked by CG10-INDIRECT-ACCESS-SOLE-RESIDUALS (round 4: 222 Unknown functions blocked by it alone on the opt-in route) | [Round 4](reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r4/README.md), [W47 blockers](reports/archive/waves-40-47/w47-access-path-positions/artifacts/after/blockers.json), [alias census](reports/archive/waves-40-47/w47-alias-residuals-census/README.md) |
 | Raw source coverage | **4,921 definitions / 4,834 projected / 87 pinned-build exclusions**, 24 full-path units | [Census](reports/w42-unprojected-definitions/README.md) |
-| Contract plugins | `quirin-audit openssl`, `quirin-audit libcurl` and the OpenSSL and libcurl user crates publish Pending at best, never Safe. The pinned corpus route refuses a manifest whose load path carries checker bindings (`checker-bindings-not-run`) | [OpenSSL](reports/archive/wave-48/w48-openssl-contract-plugin/README.md), [libcurl](reports/archive/wave-48/w48-libcurl-contract-plugin/README.md), [bindings](reports/archive/language-and-tooling/configured-route-plugin-bindings/README.md) |
+| Contract plugins | 345 checker bindings in the repository catalog. An extending load path carries them to the audit. A standalone root refuses them. No application coverage is inferred from registration. | [Composition and limitations](reports/provider-architecture/README.md), [checker execution](../crates/qcore-audit/src/user_plugins.rs) |
 
 **Fluent Bit, Monkey and Cycle 18 evidence**
 

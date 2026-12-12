@@ -12,8 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Bounded provider transport with optional capability-specific v2 proposals. Linked by each artifact
-//! crate from `quirin-provider-shared`, so no host/compiler dependency enters its dependency graph.
+//! Bounded process transport shared by verifier providers and contract checkers.
+//! The caller supplies its embedded manifest and optional evidence-v2 proposal.
+//! This layer owns no contracts, evaluators, discovery or verdict authority.
 use qcore_schemas::plugin::*;
 use qcore_schemas::sha256_hex;
 use serde::Serialize;

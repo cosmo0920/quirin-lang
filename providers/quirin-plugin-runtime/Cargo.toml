@@ -1,0 +1,11 @@
+[package]
+name = "quirin-plugin-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Bounded process transport for Quirin verifier providers and contract checkers"
+
+[dependencies]
+qcore-schemas.workspace = true
+serde.workspace = true
+serde_json.workspace = true

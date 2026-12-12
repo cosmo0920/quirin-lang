@@ -390,6 +390,28 @@ contract {
     assert_eq!(loaded.taint.to_string(), "TAINT[P]");
     assert_eq!(loaded.extension_elements["quirin-provider-simd"].len(), 1);
 
+    // A standalone root must never discard either kind of obligation.
+    let original = fs::read_to_string(&settings).unwrap();
+    for (key, binding) in [
+        (
+            "checkers",
+            serde_json::json!({"module": "simd/ops.qv", "functions": ["simd_op"], "package": "checkers/simd"}),
+        ),
+        (
+            "overrides",
+            serde_json::json!({"function": "simd_op", "shipped_crate": "quirin-provider-base", "reason": "reviewed"}),
+        ),
+    ] {
+        let mut changed: serde_json::Value = serde_json::from_str(&original).unwrap();
+        changed[key] = serde_json::json!([binding]);
+        fs::write(&settings, changed.to_string()).unwrap();
+        let err = load_contract_load_path_manifest(&standalone).unwrap_err();
+        assert!(
+            err.to_string().contains("require an extending load path"),
+            "{err}"
+        );
+    }
+    fs::write(&settings, original).unwrap();
     // Stripping taint from an unproved extension element must refuse fail-closed.
     let untainted_settings = fs::read_to_string(&settings)
         .unwrap()

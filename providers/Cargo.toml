@@ -1,11 +1,13 @@
 [workspace]
-members = ["quirin-provider-libc", "quirin-provider-cfl", "quirin-provider-mpack", "quirin-provider-msgpack", "quirin-provider-fluent-bit", "quirin-provider-shared", "quirin-provider-plugin", "quirin-provider-openssl", "quirin-provider-libcurl", "quirin-provider-onigmo", "quirin-provider-sqlite", "quirin-provider-yyjson", "quirin-provider-luajit", "quirin-provider-wamr", "quirin-provider-cprofiles", "quirin-provider-cmetrics", "quirin-provider-ctraces", "quirin-provider-flb-simd", "quirin-provider-miniz", "quirin-provider-fluent-otel-proto", "qcore-provider-libevent", "qcore-provider-chunkio", "qcore-provider-librdkafka", "conformance"]
+members = ["quirin-provider-libc", "quirin-provider-cfl", "quirin-provider-mpack", "quirin-provider-msgpack", "quirin-provider-fluent-bit", "quirin-provider-shared", "quirin-plugin-runtime", "quirin-provider-plugin", "quirin-provider-openssl", "quirin-provider-libcurl", "quirin-provider-onigmo", "quirin-provider-sqlite", "quirin-provider-yyjson", "quirin-provider-luajit", "quirin-provider-wamr", "quirin-provider-cprofiles", "quirin-provider-cmetrics", "quirin-provider-ctraces", "quirin-provider-flb-simd", "quirin-provider-miniz", "quirin-provider-fluent-otel-proto", "qcore-provider-libevent", "qcore-provider-chunkio", "qcore-provider-librdkafka", "conformance"]
 resolver = "2"
 
 [workspace.dependencies]
 qcore-schemas = { path = "../crates/qcore-schemas", version = "30.0.0" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+quirin-plugin-runtime = { path = "quirin-plugin-runtime", version = "0.1.0" }
+quirin-provider-plugin = { path = "quirin-provider-plugin", version = "0.1.0" }
 quirin-provider-shared = { path = "quirin-provider-shared" }
 quirin-provider-libc = { path = "quirin-provider-libc" }
 quirin-provider-cfl = { path = "quirin-provider-cfl" }
