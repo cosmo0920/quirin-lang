@@ -235,7 +235,7 @@ the index below is navigation only. Backticked code paths throughout these pages
 | 23 | [evidence](evidence.md#constraint-23) | CT coverage grows by mapping, not conformance. A grown denominator is… |
 | 24 | [evidence](evidence.md#constraint-24) | REASON-CODES-B3's sidecar reason_code tripwire test is flipped at the… |
 | 25 | [evidence](evidence.md#constraint-25) | The acceptance-matrix generator carries a section_ownership block:… |
-| 26 | [providers](providers.md#constraint-26) | Process providers have process-group containment plus the opt-in… |
+| 26 | [providers](providers.md#constraint-26) | Admitted checker packages require linux-admitted-v1. Other process providers keep their existing profiles. |
 | 27 | [concurrency](concurrency.md#constraint-27) | The mutex model supports initially-unlocked non-recursive mutexes only; condvars are lifted only for rule 10q's derived shapes (predicate-loop wait, locked signal, quiescent init/destroy).… |
 | 28 | [evidence](evidence.md#constraint-28) | Declared profiles, observations_trusted, GuardFootprintAuthority,… |
 | 29 | [validation](validation.md#constraint-29) | A test discovers repository inputs from tracked files only; ignored and untracked content never changes a result. |

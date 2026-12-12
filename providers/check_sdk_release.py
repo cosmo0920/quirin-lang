@@ -76,7 +76,7 @@ def rehearse(out, audit, *, admission=False):
     suffix = ".exe" if os.name == "nt" else ""
     binary = out / "target/debug"
     plugin = binary / f"quirin-plugin{suffix}"
-    example = "quirin-provider-acme"
+    example = "quirin-provider-starter"
     run(plugin, "new", example, "--name", example)
     run(plugin, "check", example)
     run(plugin, "check", PROVIDER)

@@ -1261,6 +1261,17 @@ fn read_manifest(
             package_spelling: record.package,
         });
     }
+    for (owner, module) in replay.keys() {
+        if !checkers
+            .iter()
+            .any(|binding| &binding.user_crate == owner && &binding.module == module)
+        {
+            return Err(refuse(
+                &origin,
+                format!("replay source for `{owner}:{module}` has no checker binding"),
+            ));
+        }
+    }
     // When a user crate on an extended load path declares explicit overrides
     // targeting a shipped crate that derives the same namespace (migrating a
     // shipped `qcore-provider-*` crate onto `quirin-provider-*` via

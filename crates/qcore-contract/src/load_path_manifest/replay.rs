@@ -86,8 +86,17 @@ pub(super) fn capture(
         }
         const LIMIT: u64 = 4 * 1024 * 1024;
         let mut implementation = String::new();
-        std::fs::File::open(&path)
-            .and_then(|f| f.take(LIMIT + 1).read_to_string(&mut implementation))
+        let file = std::fs::File::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        #[cfg(unix)]
+        {
+            // A second hard link could place the same inode in a release.
+            use std::os::unix::fs::MetadataExt;
+            if file.metadata().map_err(|e| e.to_string())?.nlink() != 1 {
+                return Err("replay source must be an independent file".into());
+            }
+        }
+        file.take(LIMIT + 1)
+            .read_to_string(&mut implementation)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         if implementation.is_empty()
             || implementation.len() as u64 > LIMIT

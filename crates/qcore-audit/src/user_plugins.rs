@@ -59,13 +59,16 @@ use std::sync::Arc;
 use qcore_c_gateway::legacy_c::{
     LegacyCError, LegacyFunctionSummary, LegacyInstruction, UnrestrictedLegacyResult,
 };
-use qcore_contract::load_path_manifest::{CheckerIdentity, LoadPathExtension, LoadPathManifest};
+use qcore_contract::load_path_manifest::{
+    CheckerBinding, CheckerIdentity, LoadPathExtension, LoadPathManifest, ProviderAdmission,
+};
 use qcore_schemas::taint::TaintMask;
 use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
 use qcore_verifier_host::{
     CounterexampleChecker, PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION, PluginAnswer,
-    PluginClaim, ProcessProvider, UserContractWitnessChecker, VerificationRequestV2,
-    VerificationTask, VerifierCapability, VerifierProvider, VerifierRegistry, WitnessChecker,
+    PluginClaim, ProcessExecutionProfile, ProcessExecutionRecord, ProcessOutcome, ProcessProvider,
+    UserContractWitnessChecker, VerificationRequestV2, VerificationTask, VerifierCapability,
+    VerifierProvider, VerifierRegistry, WitnessChecker,
 };
 use serde_json::{Value, json};
 
@@ -296,6 +299,56 @@ fn unanswered(claim: PluginClaim) -> PluginAnswer {
     }
 }
 
+/// A missing approval on either side must never downgrade an admitted
+/// binding to the execution path used by trusted operator settings.
+fn matches_approval(
+    binding: &CheckerBinding,
+    admission: Option<&ProviderAdmission>,
+    catalog_sha256: &str,
+    provider: &ProcessProvider,
+) -> bool {
+    match (admission, &binding.approved) {
+        (None, None) => binding.replay.is_none(),
+        (Some(pin), Some(approved)) => {
+            pin.publisher.is_some()
+                && pin.owner == binding.user_crate
+                && pin.version == binding.crate_version
+                && pin.modules_sha256.get(&binding.module) == Some(&binding.module_sha256)
+                && pin.packages.get(&binding.package_spelling) == Some(approved)
+                && approved == &CheckerIdentity::of(provider.manifest())
+                && binding
+                    .replay
+                    .as_ref()
+                    .is_none_or(|body| body.catalog_sha256() == catalog_sha256)
+        }
+        _ => false,
+    }
+}
+
+/// Keep checkpoint evidence stable across runs. A requested policy or a
+/// failed spawn is insufficient to accept an answer.
+fn record_isolation(record: Option<&ProcessExecutionRecord>, answer: &mut PluginAnswer) -> Value {
+    let limits = record.and_then(|r| r.enforced.as_ref());
+    let confinement = limits.and_then(|l| l.confinement.as_ref());
+    let completed = record.is_some_and(|r| {
+        r.outcome == ProcessOutcome::Completed
+            && r.profile == ProcessExecutionProfile::LinuxAdmittedV1
+    });
+    if answer.proposed.is_some() && (!completed || confinement.is_none()) {
+        answer.claim = PluginClaim::Failure {
+            code: "QP006".into(),
+            reason: "missing enforcement receipt for admitted checker".into(),
+        };
+    }
+    json!({
+        "outcome": record.map(|r| r.outcome),
+        "filesystem": confinement.map(|c| &c.filesystem_mechanism),
+        "landlock_abi": confinement.map(|c| c.landlock_abi),
+        "network": confinement.map(|c| &c.network_mechanism),
+        "rlimits": limits.map(|l| &l.rlimits),
+    })
+}
+
 /// Run every checker binding of a user load path once and classify each
 /// answer. `None` when there is no binding.
 #[must_use]
@@ -333,22 +386,7 @@ pub fn run(
                 }),
             ),
             Ok(provider)
-                if !match (admission, &binding.approved) {
-                    (None, None) => binding.replay.is_none(),
-                    (Some(pin), Some(approved)) => {
-                        pin.publisher.is_some()
-                            && pin.owner == binding.user_crate
-                            && pin.version == binding.crate_version
-                            && pin.modules_sha256.get(&binding.module)
-                                == Some(&binding.module_sha256)
-                            && pin.packages.get(&binding.package_spelling) == Some(approved)
-                            && approved == &CheckerIdentity::of(provider.manifest())
-                            && binding.replay.as_ref().is_none_or(|body| {
-                                body.catalog_sha256() == extension.catalog_sha256
-                            })
-                    }
-                    _ => false,
-                } =>
+                if !matches_approval(binding, admission, &extension.catalog_sha256, &provider) =>
             {
                 (
                     binding.package_spelling.clone(),
@@ -403,30 +441,8 @@ pub fn run(
                     }),
                 };
                 if admission.is_some() {
-                    // Keep evidence stable across repeated runs for checkpoints.
-                    // A requested policy or a failed spawn is no enforcement receipt.
-                    let record = provider.last_execution();
-                    let limits = record.as_ref().and_then(|r| r.enforced.as_ref());
-                    let confinement = limits.and_then(|l| l.confinement.as_ref());
-                    row["isolation"] = json!({
-                        "outcome": record.as_ref().map(|r| r.outcome),
-                        "filesystem": confinement.map(|c| &c.filesystem_mechanism),
-                        "landlock_abi": confinement.map(|c| c.landlock_abi),
-                        "network": confinement.map(|c| &c.network_mechanism),
-                        "rlimits": limits.map(|l| &l.rlimits),
-                    });
-                    if answer.proposed.is_some()
-                        && (confinement.is_none() || !record.as_ref().is_some_and(|r| {
-                            r.outcome == qcore_verifier_host::ProcessOutcome::Completed
-                                && r.profile
-                                    == qcore_verifier_host::ProcessExecutionProfile::LinuxAdmittedV1
-                        }))
-                    {
-                        answer.claim = PluginClaim::Failure {
-                            code: "QP006".into(),
-                            reason: "missing enforcement receipt for admitted checker".into(),
-                        };
-                    }
+                    row["isolation"] =
+                        record_isolation(provider.last_execution().as_ref(), &mut answer);
                 }
                 (manifest.plugin_id.to_string(), answer)
             }

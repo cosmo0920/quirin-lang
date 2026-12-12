@@ -63,9 +63,9 @@ your policy.
 1. Stage each reviewed release in its own directory under `work/`. Verify the
    publisher and target independently. Review the contract assumptions, the
    revision lock where applicable and **the executable you will run**.
-   A package digest identifies bytes. The default execution profile has no
-   OS sandbox. Keep release trees read-only to publishers and checkers during
-   audits. Build untrusted code in an isolated environment.
+   Keep the entire release and trusted runtime immutable during audit.
+   Build third-party code separately in an isolated environment. The audit
+   sandbox applies only to installed checkers.
 2. **Publisher.** Package the checker and bind each resource declaration in
    `quirin-plugin.json`. Give each package a distinct plugin ID. Run `plugin
    sync` for the default `third_party_user` settings. The repository
@@ -147,11 +147,57 @@ answers in `plugin_checks`. An out-of-tree provider always contributes
 
 For an upgrade, stage a separate directory, review a fresh object and check
 a candidate catalog before switching. Revoke a provider by removing its
-object and any dependent selections and overrides. Remove executable
-permission separately if needed. Every checker in the selected catalog runs,
+object, `replay_sources` entries and any dependent selections and overrides.
+Remove the corresponding `publisher_keys` entry to revoke key authority. Every checker in the selected catalog runs,
 including those outside a module subset. Keep a previous reviewed catalog and
 its matching directories for rollback. Neither `sync` nor `views --write`
 replaces an approval. See the [admission boundary](../../docs/reports/provider-admission/README.md).
+
+## Run an admitted checker
+
+The audit always selects `linux-admitted-v1` for external includes. Use a
+native Linux x86-64 host with Landlock ABI 3 or later, seccomp and
+`close_range` with `CLOSE_RANGE_CLOEXEC`. Each checker can read its dedicated
+package and the host runtime grants. Keep secrets out of the package.
+The policy blocks sockets, descendants and writes outside the protocol
+pipes and `/dev/null`. It caps wall time at 30 seconds, CPU at 31 seconds,
+address space at 512 MiB, open files at 64 and frames at 4 MiB. Unsupported
+hosts and enforcement failures produce `Unknown`. Inspect
+`plugin_checks.bindings[].isolation` for the outcome and enforced limits.
+See [the fixed policy and assumptions](../../docs/reports/provider-launch-isolation/README.md).
+
+## Replay resource modes
+
+For a checker that proposes plain parameter and return modes, the operator
+can add `replay_sources` to the reviewed catalog. Obtain the complete C11
+implementation independently and record how the audited build links it.
+For the [example](tests/fixtures/body-replay), place `implementation.c` next
+to the catalog and run the following from its directory.
+
+```sh
+set -e
+digest=$(sha256sum implementation.c | cut -d ' ' -f 1)
+jq --arg digest "$digest" '.replay_sources = [{
+  crate: "quirin-provider-acme", module: "acme/pool.qv",
+  source: "implementation.c", sha256: $digest,
+  linkage: "The test build resolves both pool symbols to implementation.c"
+}]' user-load-path.json > replay.json
+quirin-audit contracts --load-path replay.json --provider quirin-provider-acme \
+  --source-root SOURCE --report out/replay.json
+```
+
+The file must be regular UTF-8, at most 4 MiB, beneath the catalog and
+outside every admitted release. Use a self-contained unit with one path
+per function, no preprocessing and no external premises. The checker uses
+[`checker::user_contract_body_evidence`](src/checker.rs) on a
+`quirin.user-contract-body.v2` request. The audit independently analyzes
+the held source without provider contracts and checks its certificate,
+ABI and inferred modes against the signed declarations and proposed modes.
+The witness, task and linkage premise are recorded under the binding's
+`replay` field on success. This proves only the resource modes relative to
+that implementation. Confirm linkage separately. A stale source invalidates
+the catalog. A false claim yields `Unknown`. Without a source, the v1
+binding check alone leaves a `Safe` claim `Pending`.
 
 ## Checker plugins
 
@@ -216,7 +262,10 @@ python3 scripts/gate_slot.py rust-suite --close-builds -- \
 This exercises the working tree, including uncommitted edits. It creates
 source archives for the schema, transport, SDK and FLB SIMD, resolves them
 together locally, tests the unpacked SDK and verifies a separately packaged
-checker, its views and its contract lock. It makes no registry upload.
+checker, its views and its contract lock. Append `--admission` to the
+Python command on a supported Linux host with OpenSSL 3 and Clang to sign
+a fixture with an ephemeral key and exercise isolated execution and
+independent replay. Neither command uploads a package.
 See [release boundaries and remaining work](../../docs/reports/provider-architecture/README.md).
 
 ## Modules
