@@ -465,10 +465,7 @@ fn load_contracts(path: Option<&Path>) -> Result<ResourceContracts, String> {
     let Some(path) = path else {
         return Ok(ResourceContracts::default());
     };
-    let manifest_text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let base = path.parent().unwrap_or_else(|| Path::new("."));
-    qcore_contract::contract_loader::load_resource_contract_manifest_text(base, &manifest_text)
-        .map_err(|e| e.to_string())
+    qcore_contract::contract_loader::load_resource_contract_manifest(path)
 }
 
 fn load_link_premise(path: Option<&Path>) -> Result<ExternalLinkPremise, String> {

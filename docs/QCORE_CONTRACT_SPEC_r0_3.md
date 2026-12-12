@@ -3905,14 +3905,15 @@ Verifier protocol v1 (`evidence_version: 1`, `verifier_plugin.rs`) defines bound
 
 Users `MAY` author external `resource_contract_v1` crates (`quirin-provider-NAME` with `NAMESPACE`, `PUBLISHED`, `contracts/`, and `contracts.lock` via SDK `providers/quirin-provider-plugin`) and register them in a **user load-path manifest** whose `extends` field names a shipped manifest (single-hop extension only; user crates may depend on shipped crates and may never shadow a shipped crate name or namespace).
 
+- **External admission:** A `third_party_user` settings file requires an operator-reviewed object in an extending catalog's `includes` array. The object pins its relative settings path, owner, version, settings bytes, every module, revision lock state and checker package identities. Every external resource declaration requires a matching binding. A provider cannot authorize a collision. A missing or stale approval, ambiguous identity, unsafe path or incomplete binding set refuses the selection (`QI014`). Every verdict route must run and join the bindings or refuse the catalog. [Operator workflow](../providers/quirin-provider-plugin/README.md#admit-external-providers).
 - **Selection & collision override:** Audited via `quirin-audit current|contracts --load-path USER.json --provider quirin-provider-NAME` (`quirin-audit pin` on a user load path writes user locks only; `quirin-audit plugin views --write` computes `resource_view`). Any user declaration naming an `extern fn` also declared by a shipped crate is **refused** unless `USER.json` records an explicit collision override (`function`, `user_crate`, `shipped_crate`, `reason`), published in `user_load_path`.
 - **Out-of-process checker plugins & the Certificate Firewall (`qcore_verifier_host::plugin_firewall`):**
   User modules `MAY` bind out-of-process checker packages (`quirin.user-contract-check.v1`, protocol v1 framing with **evidence v2** over core-derived `parameter_mode_respected` obligations). Every plugin response passes through the certificate firewall (`QCore.VerdictSemigroup`):
 
   | Plugin response & core verification status | Published firewall verdict |
   |---|---|
-  | `Safe` + replayable witness **accepted by a registered trusted-core certificate checker** against the core's obligation inventory | `Safe` *(library route only when caller supplies a trusted checker; CLI registers none today)* |
-  | `Safe` with empty evidence (`QP008`) or uncheckable evidence (`QP016`) | `Pending` (`plugin-claim-uncertified`) |
+  | `Safe` + replayable witness **accepted by a registered trusted-core certificate checker** against the core's obligation inventory | `Safe` *(requires independent semantic replay. The v1 user-contract witness binds claims only)* |
+  | `Safe` with empty evidence (`QP008`) or a bound claim without independent replay (`QP016`) | `Pending` (`plugin-claim-uncertified`) |
   | `Unsafe` + counterexample witness **validated by a trusted-core counterexample checker** | Provisional `Unsafe` |
   | `Unsafe` without a validated witness / checker (`QP010`) | `Pending` (`plugin-claim-uncertified`) |
   | `Unknown` | `Unknown` |
@@ -3928,7 +3929,7 @@ Users `MAY` author external `resource_contract_v1` crates (`quirin-provider-NAME
 Invoking `quirin-audit NAME ARGS...` for a non-built-in `NAME` executes `quirin-audit-NAME` out of process (`crates/quirin-audit-plugin`, `QCore.SubcommandPlugins`):
 
 - **Search-path & process containment:** Resolved **exclusively** on `--plugin-path` then `QUIRIN_AUDIT_PLUGIN_PATH` (never `PATH`; built-in subcommands can never be shadowed). Runs in its own process group with a scrubbed environment (allow-list + `--plugin-env`), working directory set to the declared output directory, stdout/stderr byte quotas, and an analysis wall-time quota (excluding declared gate-slot wait marker time up to a bounded wait limit, `MEASURE-QUOTA-AND-INCREMENTAL`).
-- **Protocol & firewall join:** Exchanges versioned JSON (`quirin-audit-plugin` v1) carrying audit/checkpoint/contract/refutation digests and verifies declared output artifact SHA-256 digests inside the output directory. Proposed verdict claims pass through the **exact `C11.1` firewall** (yielding `Pending` `plugin-claim-uncertified` for uncertified `Safe`/`Unsafe` since no subcommand certificate checker is registered today, and `Unknown` discarding claims on any process/quota/digest/protocol failure), joined (`§L21.2`) with host verdicts in `<report>.invocation.json` without writing `.qo` checkpoints or lowering any host verdict.
+- **Protocol & firewall join:** Exchanges versioned JSON (`quirin-audit-plugin` v1) carrying audit/checkpoint/contract/refutation digests and verifies declared output artifact SHA-256 digests inside the output directory. Proposed verdict claims pass through the **exact `C11.1` firewall** (yielding `Pending` `plugin-claim-uncertified` for uncertified `Safe`/`Unsafe` because the installed v1 check-record validator establishes binding and coverage only, and `Unknown` discarding claims on any process/quota/digest/protocol failure), joined (`§L21.2`) with host verdicts in `<report>.invocation.json` without writing `.qo` checkpoints or lowering any host verdict.
 
 ---
 

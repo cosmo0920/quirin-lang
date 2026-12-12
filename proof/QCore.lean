@@ -488,6 +488,7 @@ import QCore.PremiseRefinement
 import QCore.PrintRouteSelection
 import QCore.ProcessQuotaPlan
 import QCore.ProtectionGrowthEmission
+import QCore.ProviderAdmission
 import QCore.ProviderSelection
 import QCore.PublicationCustody
 import QCore.QrlibLinkage

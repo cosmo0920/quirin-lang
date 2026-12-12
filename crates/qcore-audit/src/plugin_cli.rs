@@ -34,14 +34,17 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qcore_contract::load_path_manifest::{
-    PROVIDER_SETTINGS_SCHEMA, ProviderClass, ProviderFunctionSignature,
+    CheckerIdentity, PROVIDER_SETTINGS_SCHEMA, ProviderClass, ProviderFunctionSignature,
+    admission_candidate,
 };
 use qcore_schemas::sha256_hex;
+use qcore_verifier_host::{ProcessProvider, VerifierProvider};
 use serde_json::{Value, json};
 
 /// Usage text of `quirin-audit plugin`.
 pub const USAGE: &str = "usage: quirin-audit plugin views --load-path USER.json [--write] | \
-                         quirin-audit plugin sync --crate-dir DIR [--stdout] [--provider-class repository_provider|third_party_user]";
+                         quirin-audit plugin sync --crate-dir DIR [--stdout] [--provider-class repository_provider|third_party_user] | \
+                         quirin-audit plugin admission --settings RELATIVE_PATH --reason TEXT";
 
 /// The probed views of the user crates, and whether the file declares them.
 ///
@@ -91,7 +94,18 @@ pub fn views(load_path: &std::path::Path, write: bool) -> Result<bool, String> {
             println!("{name}: {module} is outside the resource view: {reason}");
         }
     }
-    // Check/update any included per-provider settings files too.
+    // Reviewed includes are immutable. A changed view needs a new review,
+    // never an in-place edit or automatic update of an approval.
+    if let Some(ext) = &manifest.extension {
+        for name in ext.admissions.keys() {
+            if json!(manifest.resource_views.get(name)) != probe["crates"][name]["resource_view"] {
+                return Err(format!(
+                    "{name}: probed resource view differs from the admission"
+                ));
+            }
+        }
+    }
+    // Check/update repository settings only.
     let manifest_base = load_path.parent().unwrap_or_else(|| Path::new("."));
     for include in file["includes"]
         .as_array()
@@ -566,10 +580,50 @@ fn read_contract_tree(root: &Path) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
+// Only print a candidate. Trust belongs to the operator who checks these
+// values against the release and adds the object to the selected catalog.
+fn admission(settings: &str, reason: &str) -> Result<(), String> {
+    let pin = admission_candidate(Path::new("."), settings, reason)?;
+    let root = Path::new(settings)
+        .parent()
+        .ok_or("missing settings directory")?;
+    for (package, identity) in &pin.packages {
+        let provider =
+            ProcessProvider::from_package(root.join(package)).map_err(|e| e.to_string())?;
+        if &CheckerIdentity::of(provider.manifest()) != identity {
+            return Err(format!("{package}: checker changed during review"));
+        }
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&pin).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
 /// Entry point of `quirin-audit plugin`.
 pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut iter = arguments.into_iter();
     match iter.next().as_deref() {
+        Some("admission") => {
+            let args = iter.collect::<Vec<_>>();
+            let result = match args.as_slice() {
+                [s, path, r, reason] if s == "--settings" && r == "--reason" => {
+                    admission(path, reason)
+                }
+                [r, reason, s, path] if s == "--settings" && r == "--reason" => {
+                    admission(path, reason)
+                }
+                _ => Err(USAGE.into()),
+            };
+            match result {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("plugin admission refused: {error}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("views") => {
             let mut load_path = None;
             let mut write = false;
@@ -606,7 +660,7 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         Some("sync") => {
             let mut crate_dir = None;
             let mut stdout = false;
-            let mut provider_class = ProviderClass::RepositoryProvider;
+            let mut provider_class = ProviderClass::ThirdPartyUser;
             while let Some(argument) = iter.next() {
                 match argument.as_str() {
                     "--stdout" => stdout = true,

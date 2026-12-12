@@ -436,7 +436,10 @@ The SDK packages and verifies external checkers. Workspace checker providers
 `package.metadata.quirin.load-path = "user"`. Keep them off the shipped path.
 Follow [workspace regeneration](../../providers/README.md#regenerate-the-workspace-checker-catalog)
 to update all included settings and install their checkers. A standalone root
-has no extension and must refuse checker bindings and overrides.
+has no extension and must refuse checker bindings and overrides. External
+settings require an [operator-reviewed include](../../providers/quirin-provider-plugin/README.md#admit-external-providers).
+Keep repository settings explicit and preserve the non-certifying boundary
+for user witness and subcommand check records ([admission report](../reports/provider-admission/README.md)).
 `providers/package.py build` still builds five first-party executable packages.
 [Composition review](../reports/provider-architecture/README.md) ·
 [Report](../reports/archive/waves-40-47/w45-user-contract-plugins/README.md).

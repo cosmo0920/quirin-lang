@@ -2660,6 +2660,14 @@ impl VerifierRegistry {
                 "the proposal's coverage is not the core's obligation inventory".into(),
             ));
         }
+        // A user-contract v1 payload can be reconstructed from the request
+        // alone. Even exact coverage is only a claim, never semantic replay.
+        if matches!(evidence.witness, SemanticWitness::UserContractCheck(_)) {
+            return Err(reject(
+                "QP016",
+                "the bound user-contract claim needs independent semantic review".into(),
+            ));
+        }
         Ok(discharged)
     }
 

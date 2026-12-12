@@ -280,6 +280,17 @@ pub fn run_current_route_with_options(
     if checkpoints.is_some() && function_linker_dir.is_some() {
         return Err("checkpoint mode and function-linker mode are exclusive; choose one".into());
     }
+    if function_linker_dir.is_some()
+        && route
+            .contracts
+            .extension()
+            .is_some_and(|ext| !ext.checkers.is_empty())
+    {
+        return Err(format!(
+            "{}: the function linker cannot join user checker verdicts",
+            crate::user_plugins::UNRUN_BINDINGS
+        ));
+    }
     let stated_links = LinkMap::load_selected()?;
     // Card LINK-STANDING (rule 40): a supplied link-resolution artifact is
     // the run's resolution, derived instead of stated.

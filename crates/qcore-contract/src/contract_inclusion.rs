@@ -332,6 +332,9 @@ pub struct PublishedContractCrate {
 /// A closed, validated set of published contract crates.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContractLoadPath {
+    // Extended catalogs require a consumer that handles user collisions
+    // and carries checker bindings through to the published verdict.
+    pub(crate) requires_audit: bool,
     crates: BTreeMap<String, PublishedContractCrate>,
 }
 
@@ -479,7 +482,10 @@ impl ContractLoadPath {
             visit(&map, name, &mut Vec::new(), &mut done)
                 .map_err(|cycle| invalid(name, format!("crate dependency cycle {cycle}")))?;
         }
-        Ok(Self { crates: map })
+        Ok(Self {
+            crates: map,
+            requires_audit: false,
+        })
     }
 
     /// The crate named `name`, if it is on the load path.

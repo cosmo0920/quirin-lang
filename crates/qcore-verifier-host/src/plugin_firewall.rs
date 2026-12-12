@@ -257,7 +257,10 @@ impl VerifierRegistry {
                 None => refusal(&outcome),
             },
             (ProposedVerdict::Safe, _) => match outcome.diagnostics.first() {
-                Some(first) if matches!(first.code.as_str(), "QP008" | "QP016") => {
+                Some(first)
+                    if matches!(first.code.as_str(), "QP008" | "QP016")
+                        && !task.coverage_for(request.capability).is_empty() =>
+                {
                     PluginClaim::UncertifiedSafe {
                         code: first.code.clone(),
                         reason: first.message.clone(),
@@ -305,6 +308,13 @@ impl VerifierRegistry {
                     .into(),
             };
         };
+        if let Err(EvidenceRejection { code, reason }) = check_envelope(manifest, request, evidence)
+        {
+            return PluginClaim::Failure {
+                code: code.into(),
+                reason,
+            };
+        }
         let Some(checker) =
             counterexample.filter(|checker| checker.capability() == request.capability)
         else {
@@ -315,13 +325,6 @@ impl VerifierRegistry {
                     .into(),
             };
         };
-        if let Err(EvidenceRejection { code, reason }) = check_envelope(manifest, request, evidence)
-        {
-            return PluginClaim::Failure {
-                code: code.into(),
-                reason,
-            };
-        }
         let required = task.coverage_for(request.capability);
         match checker.check(task, &evidence.witness) {
             Ok(violated) if !violated.is_empty() && violated.is_subset(&required) => {
@@ -384,6 +387,12 @@ fn check_envelope(
 /// executed plugin's SHA-256 and the exact request digest, returning the set of
 /// discharged obligation identifiers on success.
 pub trait SubcommandCertificateChecker {
+    /// Only a checker that independently evaluates the claimed property
+    /// may opt in. Record validators check binding and coverage only.
+    fn independently_replays(&self) -> bool {
+        false
+    }
+
     /// Versioned schema string of the certificate artifact this checker replays.
     fn schema(&self) -> &'static str;
 
@@ -454,6 +463,12 @@ pub fn certify_subcommand_claim(
             expected.len()
         ));
     }
+    if !checker.independently_replays() {
+        return PluginClaim::UncertifiedSafe {
+            code: "QP016".into(),
+            reason: "the bound subcommand claim needs independent semantic review".into(),
+        };
+    }
     let obligation_bounds: BTreeMap<_, _> = task
         .obligations
         .iter()
@@ -483,12 +498,12 @@ pub fn certify_subcommand_claim(
     }))
 }
 
-/// Trusted-core [`WitnessChecker`] for user-contract checker plugins
+/// Binding validator for user-contract checker plugins
 /// (`quirin.user-contract-check.v1`).
 ///
 /// Accepts only [`SemanticWitness::UserContractCheck`] witnesses (other
 /// witness variants fall through to `QP016` / `Pending` via
-/// [`WitnessChecker::accepts_witness`]), and discharges obligations only when:
+/// [`WitnessChecker::accepts_witness`]), and reports the claimed coverage only when:
 /// 1. `task.semantic_profile == "quirin.user-contract-check.v1"`,
 /// 2. `witness.task_digest == task.task_digest()`,
 /// 3. `witness.semantic_profile == task.semantic_profile`,
@@ -769,12 +784,12 @@ mod tests {
     }
 
     #[test]
-    fn user_contract_witness_checker_certifies_bound_and_rejects_mismatches() {
+    fn bound_user_claim_stays_pending_and_mismatches_are_unknown() {
         let module_sha = "a".repeat(64);
         let task = sample_task(&module_sha);
         let digest = task.task_digest();
 
-        // 1. Valid bound witness -> CertifiedSafe -> Safe.
+        // 1. An exact echo of the request still supplies no semantic proof.
         let valid = SemanticWitness::UserContractCheck(UserContractCheckWitness {
             task_digest: digest.clone(),
             module_sha256: module_sha.clone(),
@@ -782,8 +797,8 @@ mod tests {
             discharged_functions: BTreeSet::from(["SSL_CTX_new".into(), "SSL_CTX_free".into()]),
         });
         let claim = run_with_witness(&task, Some(valid));
-        assert!(matches!(claim, PluginClaim::CertifiedSafe(_)));
-        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Safe);
+        assert_eq!(claim.code(), Some("QP016"));
+        assert_eq!(claim.verdict("openssl").verdict(), Verdict::Pending);
 
         // 2. Wrong module_sha256 -> Failure (QP009) -> Unknown.
         let bad_sha = SemanticWitness::UserContractCheck(UserContractCheckWitness {
@@ -838,7 +853,7 @@ mod tests {
     }
 
     #[test]
-    fn tainted_plugin_extension_response_certifies_and_propagates_taint() {
+    fn tainted_plugin_extension_response_stays_pending_and_propagates_taint() {
         use qcore_schemas::taint::{TaintFlag, TaintMask};
 
         let module_sha = "b".repeat(64);
@@ -852,8 +867,8 @@ mod tests {
         });
         let expected_taint = TaintMask::singleton(TaintFlag::PluginExtensionNoLeanProof);
         let answer = run_with_witness_and_taint(&task, Some(witness), expected_taint.clone());
-        assert!(matches!(answer.claim, PluginClaim::CertifiedSafe(_)));
-        assert_eq!(answer.claim.verdict("custom").verdict(), Verdict::Safe);
+        assert_eq!(answer.claim.code(), Some("QP016"));
+        assert_eq!(answer.claim.verdict("custom").verdict(), Verdict::Pending);
         assert_eq!(answer.taint, expected_taint);
     }
 }

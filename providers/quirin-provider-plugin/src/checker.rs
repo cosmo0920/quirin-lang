@@ -113,8 +113,9 @@ pub fn requested_functions(request: &VerificationRequestV2) -> Vec<&str> {
 /// Returns `None` if the request has no function obligations, if any requested
 /// function was not discharged, or if `discharged_functions` names a symbol
 /// outside the request. Checkers (OpenSSL, libcurl, onigmo, or custom user
-/// crates) opt into trusted-core witness replay by passing the result to
-/// [`respond`] or calling [`respond_with_user_contract_witness`].
+/// crates) can supply this binding with [`respond`] or
+/// [`respond_with_user_contract_witness`]. It records a claim only. The
+/// host cannot certify C semantics from a list of discharged functions.
 #[must_use]
 pub fn user_contract_evidence(
     request: &VerificationRequestV2,

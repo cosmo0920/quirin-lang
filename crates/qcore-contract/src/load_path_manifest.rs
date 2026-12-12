@@ -101,6 +101,10 @@
 //! `checkers` are admitted only in an extending manifest, and each names one of
 //! its own crates ([`LoadPathExtension`]).
 
+mod admission;
+use admission::ProviderInclude;
+pub use admission::{CheckerIdentity, ProviderAdmission, admission_candidate};
+use qcore_schemas::taint::{TaintFlag, TaintMask};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -120,8 +124,8 @@ pub const LOAD_PATH_MANIFEST_SCHEMA: u32 = 1;
 pub const PROVIDER_SETTINGS_SCHEMA: u32 = 1;
 
 /// Trust classification of a standalone per-provider settings manifest.
-/// Composable central manifests (`includes`) admit only `RepositoryProvider`
-/// and refuse `ThirdPartyUser` fail-closed.
+/// Bare include paths select trusted repository settings. A third-party
+/// provider requires a reviewed object on an extending path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderClass {
@@ -200,7 +204,7 @@ struct Manifest {
     #[serde(default)]
     extends: Option<String>,
     #[serde(default)]
-    includes: Option<Vec<String>>,
+    includes: Option<Vec<ProviderInclude>>,
     #[serde(default)]
     overrides: Option<Vec<OverrideRecord>>,
     #[serde(default)]
@@ -254,11 +258,17 @@ pub struct CheckerBinding {
     pub package_spelling: String,
     /// The package directory, resolved against the manifest's directory.
     pub package: PathBuf,
+    /// Operator-approved identity for an external checker.
+    pub approved: Option<CheckerIdentity>,
+    /// From the catalog, independent of what the checker reports.
+    pub taint: TaintMask,
 }
 
 /// Card W45-USER-CONTRACT-PLUGINS: what an extending (user) manifest adds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadPathExtension {
+    pub catalog_sha256: String,
+    pub admissions: BTreeMap<String, ProviderAdmission>,
     /// The extended (shipped) manifest, as resolved.
     pub base: PathBuf,
     /// SHA-256 of the extended manifest's bytes.
@@ -345,6 +355,35 @@ impl LoadPathManifest {
             .find(|(_, root)| root.canonicalize().ok().as_deref() == Some(wanted.as_path()))
             .map(|(name, _)| name.as_str())
     }
+}
+
+/// The declared function names of a contract module, read lexically: every
+/// `extern fn NAME` outside a comment. Over-reports rather than misses.
+#[must_use]
+pub fn declared_functions(text: &str) -> BTreeSet<String> {
+    let mut stripped = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix("//") {
+            rest = after.find('\n').map_or("", |end| &after[end..]);
+        } else if let Some(after) = rest.strip_prefix("/*") {
+            rest = after.find("*/").map_or("", |end| &after[end + 2..]);
+            stripped.push(' ');
+        } else {
+            let character = rest.chars().next().expect("non-empty");
+            stripped.push(character);
+            rest = &rest[character.len_utf8()..];
+        }
+    }
+    let words: Vec<&str> = stripped
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|word| !word.is_empty())
+        .collect();
+    words
+        .windows(3)
+        .filter(|window| window[0] == "extern" && window[1] == "fn")
+        .map(|window| window[2].to_owned())
+        .collect()
 }
 
 fn is_sha256_hex(value: &str) -> bool {
@@ -497,8 +536,8 @@ fn read_manifest(
     };
     // Compose any per-provider settings files listed in `includes`. Each
     // provider settings file resolves its own `contracts` and `checkers`
-    // paths relative to its own directory, and `third_party_user` providers
-    // are refused fail-closed.
+    // paths relative to its own directory. A reviewed object cannot fall
+    // back to repository mode if an included file changes its class.
     let mut record_entries: Vec<(PathBuf, CrateRecord)> = manifest
         .crates
         .into_iter()
@@ -511,17 +550,30 @@ fn read_manifest(
         .into_iter()
         .map(|record| (base.to_path_buf(), record))
         .collect();
+    let inline_checkers = raw_checkers.len();
+    let mut admissions = BTreeMap::new();
+    let mut plugin_ids = BTreeSet::new();
+    let mut provider_taint = BTreeMap::new();
     let mut declared_provider_functions: BTreeMap<String, Vec<ProviderFunctionSignature>> =
         BTreeMap::new();
     let mut extension_elements: BTreeMap<String, Vec<ExtensionElementRecord>> = BTreeMap::new();
     let mut composed_taint = qcore_schemas::taint::TaintMask::empty();
     let mut seen_includes = BTreeSet::new();
-    for include_spelling in manifest.includes.unwrap_or_default() {
-        let include_path = if Path::new(&include_spelling).is_absolute() {
-            PathBuf::from(&include_spelling)
-        } else {
-            base.join(&include_spelling)
+    for include in manifest.includes.unwrap_or_default() {
+        let (include_spelling, approval) = match include {
+            ProviderInclude::Repository(path) => (path, None),
+            ProviderInclude::Reviewed(pin) => {
+                if extended.is_none() {
+                    return Err(refuse(
+                        &origin,
+                        "third-party admission requires `extends`".into(),
+                    ));
+                }
+                admission::file_below(base, &pin.settings).map_err(|e| refuse(&origin, e))?;
+                (pin.settings.clone(), Some(*pin))
+            }
         };
+        let include_path = base.join(&include_spelling);
         let canonical = include_path
             .canonicalize()
             .map_err(|e| refuse(&origin, format!("{}: {e}", include_path.display())))?;
@@ -550,7 +602,53 @@ fn read_manifest(
                 ),
             ));
         }
-        if settings.provider_class != ProviderClass::RepositoryProvider {
+        let mut taint = TaintMask::empty();
+        if let Some(pin) = approval {
+            let name = &settings.krate.name;
+            if pin.settings_sha256 != sha256_hex(settings_text.as_bytes()) {
+                return Err(refuse(
+                    name,
+                    "settings differ from the reviewed SHA-256".into(),
+                ));
+            }
+            let observed = admission::inspect(
+                base,
+                &include_spelling,
+                &pin.reason,
+                settings_text.as_bytes(),
+                &settings,
+            )
+            .map_err(|e| refuse(name, e))?;
+            if observed != pin {
+                return Err(refuse(
+                    name,
+                    "third-party provider differs from its admission".into(),
+                ));
+            }
+            for identity in pin.packages.values() {
+                if !plugin_ids.insert(identity.plugin_id.clone()) {
+                    return Err(refuse(
+                        name,
+                        format!("duplicate admitted plugin ID `{}`", identity.plugin_id),
+                    ));
+                }
+            }
+            if raw_checkers[..inline_checkers]
+                .iter()
+                .any(|(_, record)| &record.user_crate == name)
+            {
+                return Err(refuse(name,"an admitted provider must supply all its checker bindings in the reviewed settings".into()));
+            }
+            taint = TaintMask::singleton(TaintFlag::OutOfTreeProvider);
+            if pin.lock_sha256.is_none() {
+                taint = taint.join(&TaintMask::singleton(TaintFlag::UnpinnedContract));
+            }
+            // A theorem name supplied by an external author is not proof.
+            if !settings.extension_elements.is_empty() {
+                taint = taint.join(&TaintMask::singleton(TaintFlag::PluginExtensionNoLeanProof));
+            }
+            admissions.insert(name.clone(), pin);
+        } else if settings.provider_class != ProviderClass::RepositoryProvider {
             return Err(refuse(
                 &settings.krate.name,
                 format!(
@@ -601,10 +699,12 @@ fn read_manifest(
                         ));
                     }
                 }
-                composed_taint = composed_taint.join(&elem.taint);
+                taint = taint.join(&elem.taint);
             }
             extension_elements.insert(crate_name.clone(), settings.extension_elements);
         }
+        composed_taint = composed_taint.join(&taint);
+        provider_taint.insert(crate_name.clone(), taint);
         if declared_provider_functions
             .insert(crate_name.clone(), settings.functions)
             .is_some()
@@ -802,6 +902,14 @@ fn read_manifest(
             let file = root.join(module);
             let bytes =
                 fs::read(&file).map_err(|e| refuse(&name, format!("{}: {e}", file.display())))?;
+            if let Some(approval) = admissions.get(&name)
+                && approval.modules_sha256.get(module) != Some(&sha256_hex(&bytes))
+            {
+                return Err(refuse(
+                    &name,
+                    format!("module `{module}` changed during admission"),
+                ));
+            }
             if let Some(pin) = record.published.get(module) {
                 if !is_sha256_hex(pin) {
                     return Err(refuse(&name, format!("invalid SHA-256 pin for `{module}`")));
@@ -976,6 +1084,44 @@ fn read_manifest(
             "a user crate has the name of a crate on the extended load path".into(),
         ));
     }
+    if !admissions.is_empty() {
+        let mut roots = BTreeSet::new();
+        for (name, root) in contract_roots.iter().chain(&shipped.contract_roots) {
+            if !roots.insert(
+                root.canonicalize()
+                    .map_err(|e| refuse(name, e.to_string()))?,
+            ) {
+                return Err(refuse(
+                    name,
+                    "shared contract root in an admission catalog".into(),
+                ));
+            }
+        }
+        for krate in &crates {
+            if shipped
+                .load_path
+                .crates()
+                .any(|s| s.namespace == krate.namespace)
+            {
+                return Err(refuse(
+                    &krate.name,
+                    "an admission catalog cannot supersede a shipped namespace".into(),
+                ));
+            }
+            // An inherited alias without a checker could hide the parent's obligation.
+            if !admissions.contains_key(&krate.name)
+                && krate
+                    .dependencies
+                    .iter()
+                    .any(|n| admissions.contains_key(n))
+            {
+                return Err(refuse(
+                    &krate.name,
+                    "a consumer of an admitted provider must itself be admitted".into(),
+                ));
+            }
+        }
+    }
     let mut overrides = Vec::new();
     for record in raw_overrides {
         if !user_crates.contains(&record.user_crate)
@@ -998,6 +1144,19 @@ fn read_manifest(
             shipped_crate: record.shipped_crate,
             reason: record.reason,
         });
+    }
+    // A reviewed catalog may be consumed by more than one selection.
+    // Reject ambiguous owners and unresolved replacements up front, even
+    // for a module that today's selection does not happen to reference.
+    if !admissions.is_empty() {
+        admission::check_collisions(
+            &admissions,
+            &declared_provider_functions,
+            &crates,
+            &shipped,
+            &overrides,
+        )
+        .map_err(|e| refuse(&origin, e))?;
     }
     let mut checkers = Vec::new();
     for (checker_base, record) in raw_checkers {
@@ -1033,7 +1192,21 @@ fn read_manifest(
             owner.version.clone(),
             sha256_hex(owner.modules[&record.module].as_bytes()),
         );
+        let approved = admissions
+            .get(&record.user_crate)
+            .map(|pin| {
+                pin.packages
+                    .get(&record.package)
+                    .cloned()
+                    .ok_or_else(|| refuse(&record.user_crate, "unapproved checker package".into()))
+            })
+            .transpose()?;
         checkers.push(CheckerBinding {
+            approved,
+            taint: provider_taint
+                .get(&record.user_crate)
+                .cloned()
+                .unwrap_or_default(),
             user_crate: record.user_crate,
             crate_namespace,
             crate_version,
@@ -1084,8 +1257,10 @@ fn read_manifest(
     all_extensions.extend(extension_elements);
     let total_taint = shipped.taint.join(&composed_taint);
     refuse_dependency_cycles(&origin, &all_dependencies)?;
+    let mut load_path = ContractLoadPath::new(all)?;
+    load_path.requires_audit = true;
     Ok(LoadPathManifest {
-        load_path: ContractLoadPath::new(all)?,
+        load_path,
         contract_roots: roots,
         resource_views: views,
         bounds_views: all_bounds_views,
@@ -1095,6 +1270,8 @@ fn read_manifest(
         extension_elements: all_extensions,
         taint: total_taint,
         extension: Some(LoadPathExtension {
+            catalog_sha256: sha256_hex(text.as_bytes()),
+            admissions,
             base: base_path,
             base_sha256,
             shipped_crates,

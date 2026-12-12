@@ -7,5 +7,7 @@ import QCore.UserContractWitnessReplay
 #print axioms QCore.UserContractWitnessReplay.bad_module_digest_is_unknown
 #print axioms QCore.UserContractWitnessReplay.incomplete_cover_is_unknown
 #print axioms QCore.UserContractWitnessReplay.unknown_function_is_unknown
-#print axioms QCore.UserContractWitnessReplay.certified_safe_requires_full_binding
-#print axioms QCore.UserContractWitnessReplay.accepted_case_reachable
+#print axioms QCore.UserContractWitnessReplay.echo_cannot_certify
+#print axioms QCore.UserContractWitnessReplay.exact_echo_needs_review
+#print axioms QCore.UserContractWitnessReplay.stale_counterexample_is_unknown
+#print axioms QCore.UserContractWitnessReplay.violation_requires_replay

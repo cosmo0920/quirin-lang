@@ -115,6 +115,7 @@ pub struct CurrentAudit {
     loaded_contracts: ResourceContracts,
     refuted: qcore_schemas::contract_refutation::RefutationTable,
     pins: crate::contract_revision::PinEvaluation,
+    user_extension: Option<qcore_contract::load_path_manifest::LoadPathExtension>,
     dependencies: BTreeMap<String, String>,
     source_profile_sha256: String,
     assumptions: Value,
@@ -307,7 +308,7 @@ impl CurrentAudit {
     ) -> Result<Self, String> {
         let checkout = checkout.canonicalize().map_err(|error| error.to_string())?;
         let revision = crate::checkout_head(&checkout)?;
-        let mut contracts = input.load()?;
+        let mut contracts = input.load_for_audit()?;
         // Card W45-CONTRACT-REVISION-MODE: every pinned contract is compared
         // with its lock over the checkout's HEAD before any unit is analysed.
         let pins = crate::contract_revision::apply_pins_probing(
@@ -343,7 +344,7 @@ impl CurrentAudit {
         )?;
         let manifest_text = input.manifest_text().to_owned();
         let source_profile_sha256 = profile.manifest_digest().to_owned();
-        let dependencies = BTreeMap::from([
+        let mut dependencies = BTreeMap::from([
             (
                 "source_revision_selection".into(),
                 sha256_hex(format!("checkout_head:{revision}").as_bytes()),
@@ -362,6 +363,7 @@ impl CurrentAudit {
                 ),
             ),
         ]);
+        input.bind_admissions(&mut dependencies);
         let mut assumptions = json!({
             "schema_version": 1, "source_revision": revision,
             "source_revision_policy": "checkout_head", "profile": profile.assumptions(),
@@ -408,6 +410,7 @@ impl CurrentAudit {
             checkout,
             revision,
             compiler: ClangIdentity::capture()?,
+            user_extension: input.extension().cloned(),
             loaded_contracts: contracts.clone(),
             refuted: qcore_schemas::contract_refutation::RefutationTable::new(),
             contracts,
@@ -596,7 +599,10 @@ impl CurrentAudit {
     /// compile-task identity dependencies for the slice.
     pub fn activate_slice_contracts(&mut self, slice_input: &ContractInput) -> Result<(), String> {
         crate::contract_dependencies::clear_premises_cache();
-        let mut contracts = slice_input.load()?;
+        if slice_input.extension() != self.user_extension.as_ref() {
+            return Err("library slice has different user checker obligations".into());
+        }
+        let mut contracts = slice_input.load_for_audit()?;
         let pins = crate::contract_revision::apply_pins_probing(
             &mut contracts,
             &crate::contract_revision::ModuleOwners::for_manifest(

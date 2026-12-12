@@ -879,7 +879,7 @@ pub fn apply_host_report_trust(
         .collect()
 }
 
-/// Versioned trusted-core certificate checker for subcommand check records
+/// Non-certifying binding validator for subcommand check records
 /// (`W45-SUBCOMMAND-CERTIFICATE-ROUTE`, schema `quirin-subcommand-check-record/1`).
 pub struct QuirinCheckRecordChecker;
 
@@ -2265,7 +2265,7 @@ mod tests {
     }
 
     #[test]
-    fn subcommand_certificate_route_certifies_bound_and_rejects_unbound_or_refuted() {
+    fn subcommand_records_need_independent_replay_and_reject_unbound_or_refuted() {
         use qcore_schemas::verdict::Verdict;
         use quirin_audit_plugin::CertificateReference;
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -2312,7 +2312,7 @@ mod tests {
             (c, artifacts)
         };
 
-        // 1. Valid, bound certificate -> CertifiedSafe -> Safe.
+        // 1. A bound record can be produced without checking the artifact.
         let (c, artifacts) = write_cert(
             "valid.json",
             json!({
@@ -2332,8 +2332,22 @@ mod tests {
             &request_sha,
             &checkers,
         );
-        assert!(matches!(classified, PluginClaim::CertifiedSafe(_)));
-        assert_eq!(classified.verdict("demo").verdict(), Verdict::Safe);
+        assert_eq!(classified.code(), Some("QP016"));
+        assert_eq!(classified.verdict("demo").verdict(), Verdict::Pending);
+        let mut wrong = c.clone();
+        wrong.artifact = "other.c".into();
+        for (claim, request) in [(&wrong, request_sha.as_str()), (&c, "stale")] {
+            let refused = classify_claim_with_checkers(
+                claim,
+                &artifacts,
+                "demo",
+                &plugin_sha,
+                request,
+                &checkers,
+            );
+            assert_eq!(refused.code(), Some("QP009"));
+            assert_eq!(refused.verdict("demo").verdict(), Verdict::Unknown);
+        }
 
         // 2. Unbound plugin SHA-256 -> Failure (QP009) -> Unknown.
         let (c, artifacts) = write_cert(
