@@ -1,6 +1,6 @@
 # `CTP-8` — CT24 case-bound proof leg (route b)
 
-Base: `48dd16c47` (`main`). Branch: `card/ctp-8-ct24-proof`. Implementation commit: `cf5744d19`.
+Base: `48dd16c47` (`main`). Branch: `card/ctp-8-ct24-proof`. Measured implementation commit: `9c1da9ceb`.
 
 ## Increment paragraph
 
@@ -100,6 +100,22 @@ All 10 theorems are audited in `proof/AuditCt24CleanupBeforeJoin.lean` with only
 
 ## 7. Gate table
 
-Measured on implementation commit `cf5744d19` against base `48dd16c47`:
+Measured on implementation commit `9c1da9ceb` (and initial attempt on `cf5744d19`) against base `48dd16c47`:
 
-TBD_GATE_TABLE
+| Step | Command | Exit | Counts / result | Log / receipt |
+|---|---|---|---|---|
+| Focused Lean build & audit | `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/gate_lean.py --module QCore.Ct24CleanupBeforeJoin --audit AuditCt24CleanupBeforeJoin.lean` | `0` | 1 target built, 1 audit passed (10 theorems, standard axioms only) | `private/gate-slot/20261212T054342Z-357530-lean.json` |
+| Focused Rust tests | `sh .../env.sh python3 scripts/gate_slot.py rust-suite -- cargo test -p qcore-compiler --test ct24_proof_leg --test proof_leg_digests --test ct_corpus --no-fail-fast` | `0` | 13 passed (2 + 8 + 3), 0 failed | `private/gate-slot/20261212T054743Z-362820-rust-suite.json` |
+| Windows-target Clippy | `sh .../env.sh python3 scripts/gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-compiler --test ct24_proof_leg --test proof_leg_digests --test ct_corpus -- -D warnings` | `0` | 0 warnings | `private/gate-slot/20261212T054804Z-363480-build.json` |
+| Scoped card gate (attempt 1, on `cf5744d19`) | `sh .../env.sh python3 scripts/gate_scope.py --base 48dd16c47 --out private/gate` | `1` | 8/9 passed; `python` had 2 failures (`test_ct_stage_summary.py` stale unsuperseded CT24 pin; `INDEX.md` not yet regenerated), fixed in `9c1da9ceb` | `private/gate/gate.json` |
+| Scoped card gate (confirmation, on `9c1da9ceb`) | `sh .../env.sh python3 scripts/gate_scope.py --base 48dd16c47 --out private/gate-2` | `0` | **9/9 steps passed** | `private/gate-2/gate.json` (committed copy: `docs/reports/ctp-8-ct24-proof/gate.json`) |
+| — `submodules` | `git submodule status --recursive` | `0` | 1 submodule clean | `private/gate-2/submodules.log` |
+| — `fmt` | `cargo fmt --all -- --check` | `0` | clean | `private/gate-2/slots/fmt.json` |
+| — `clippy-*` (4 crates) | `cargo clippy -p <pkg> --test ... -- -D warnings` | `0` | 0 warnings across 4 test-reached crates | `private/gate-2/slots/clippy-*.json` |
+| — `lean` | `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | `0` | **632** Lean audits passed (including `AuditCt24CleanupBeforeJoin.lean` and `AuditAll.lean`) | `private/gate-2/slots/lean.json` |
+| — `python` | `python3 -m unittest discover -s scripts/tests` | `0` | **917** tests passed, 0 skipped | `private/gate-2/python.log` |
+| — `rust-suite` (scoped) | `run_test_binaries.py --targets ...` (14 targets) | `0` | **14** units, 14 summaries, **81** passed, 0 failed, 0 ignored | `private/gate-2/rust-suite/summary.json` |
+| CT stage summary check | `python3 scripts/ct_stage_summary.py --check` | `0` | `mapped 50 / unmapped 0; depth {'proof': 50}` | stdout |
+| Amendments check | `python3 scripts/apply_amendments.py docs/reports/ctp-8-ct24-proof/integration-amendments.json --check` | `0` | valid (`quirin-amendments/2`) | stdout |
+| Report hygiene | `python3 scripts/check_report_hygiene.py` | `0` | clean | stdout |
+| Docs index | `python3 scripts/build_docs_index.py` | `0` | 10 report index files written | stdout |
