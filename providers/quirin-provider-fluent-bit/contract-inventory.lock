@@ -6836,8 +6836,8 @@
       "sha256": "21267f7281dce8c8933d957fd0a879c6abd5dc3d9ee739b075e10fbf063682c1"
     },
     "fluent_bit/plugins/in_tail.qv": {
-      "clause_count": 78,
-      "declaration_count": 14,
+      "clause_count": 101,
+      "declaration_count": 19,
       "declarations": [
         {
           "clauses": 16,
@@ -6994,13 +6994,84 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "flb_tail_db_open",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "flb_tail_db_close",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_tail_db_file_set",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_tail_db_file_rotate",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "flb_tail_db_stale_file_delete",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "76035325cb5429a2401e685ec1903b545243d9dacba14c21268ba5cf092bb431"
+      "sha256": "ae7fa04434f1f6a59f8f839b3a0c66275302b2e136d076a8ab7e1a8c22059106"
     },
     "fluent_bit/plugins/out_es.qv": {
       "clause_count": 3,
