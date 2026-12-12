@@ -68,4 +68,52 @@ theorem a_resolved_single_read_adds_no_diagnostic (s : State) (base : Nat)
     (transfer s (lower [base] destination)).2 = [] := by
   simp [transfer, refusals, lower, h]
 
+/-! ## Rule 5 source-admission whitelist (base never bound + pointer-base recovery) -/
+
+/-- Outcome of the typed scalar-field whitelist (`scalar_field_noop_pointer_bases`). -/
+inductive WhitelistOutcome where
+  | refused
+  | admittedDirect
+  | admittedPointerBase
+  deriving DecidableEq, Repr
+
+/-- Source admission for a direct scalar-field statement: requires a base this
+function never binds to a resource identity, a declared scalar field, and no
+call in the statement. A record-pointer base (`BASE->FIELD`) carries its base
+into the checked scalar-read transfer; a direct record value (`BASE.FIELD`) has
+no pointer-base read. -/
+def classifyScalarFieldWhitelist (baseNeverBound recordPtr scalarField hasCall : Bool) :
+    WhitelistOutcome :=
+  if baseNeverBound && scalarField && !hasCall then
+    if recordPtr then .admittedPointerBase else .admittedDirect
+  else
+    .refused
+
+theorem a_bound_base_is_never_admitted (recordPtr scalarField hasCall : Bool) :
+    classifyScalarFieldWhitelist false recordPtr scalarField hasCall = .refused := by
+  simp [classifyScalarFieldWhitelist]
+
+theorem a_non_scalar_field_is_never_admitted (baseNeverBound recordPtr hasCall : Bool) :
+    classifyScalarFieldWhitelist baseNeverBound recordPtr false hasCall = .refused := by
+  simp [classifyScalarFieldWhitelist]
+
+theorem a_call_statement_is_never_admitted (baseNeverBound recordPtr scalarField : Bool) :
+    classifyScalarFieldWhitelist baseNeverBound recordPtr scalarField true = .refused := by
+  simp [classifyScalarFieldWhitelist]
+
+theorem a_direct_record_value_has_no_pointer_base :
+    classifyScalarFieldWhitelist true false true false = .admittedDirect := by
+  rfl
+
+theorem a_record_pointer_access_carries_its_base :
+    classifyScalarFieldWhitelist true true true false = .admittedPointerBase := by
+  rfl
+
+theorem every_admitted_whitelist_access_keeps_all_premises
+    (baseNeverBound recordPtr scalarField hasCall : Bool)
+    (h : classifyScalarFieldWhitelist baseNeverBound recordPtr scalarField hasCall ≠ .refused) :
+    baseNeverBound = true ∧ scalarField = true ∧ hasCall = false := by
+  cases baseNeverBound <;> cases recordPtr <;> cases scalarField <;> cases hasCall <;>
+    simp [classifyScalarFieldWhitelist] at h ⊢
+
 end QCore.ScalarNoOpAliasRead

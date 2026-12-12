@@ -1,0 +1,327 @@
+{
+  "lean_audit": "AuditReturnExpressionEvaluation.lean",
+  "lean_module": "QCore.ReturnExpressionEvaluation",
+  "module": "return_expression_evaluation",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "calls"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "conditional"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "short_circuit"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "assignment"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "mutation"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "type_operator"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "collision"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "result_carries_custody"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "residual_neutral"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "externally_declared"
+        }
+      ],
+      "lean_fn": "admitScalarReturn",
+      "lean_input_type": "Shape",
+      "lean_output_type": "Bool",
+      "name": "scalar_return",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "scalar_return_call_admitted",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_two_calls_refused",
+          "input": {
+            "assignment": false,
+            "calls": 2,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_conditional_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": true,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_short_circuit_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": true,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_assignment_refused",
+          "input": {
+            "assignment": true,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_mutation_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": true,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_type_operator_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_collision_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": true,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_owned_result_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": true,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_non_neutral_residual_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": true,
+            "mutation": false,
+            "residual_neutral": false,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "scalar_return_local_callee_refused",
+          "input": {
+            "assignment": false,
+            "calls": 1,
+            "collision": false,
+            "conditional": false,
+            "externally_declared": false,
+            "mutation": false,
+            "residual_neutral": true,
+            "result_carries_custody": false,
+            "short_circuit": false,
+            "type_operator": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "base_untracked"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "alias_valid"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "complete_read"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "collision"
+        }
+      ],
+      "lean_fn": "admitOpaqueReturn",
+      "lean_output_type": "Bool",
+      "name": "opaque_return",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "opaque_member_return_admitted",
+          "input": {
+            "alias_valid": true,
+            "base_untracked": true,
+            "collision": false,
+            "complete_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_tracked_base_refused",
+          "input": {
+            "alias_valid": true,
+            "base_untracked": false,
+            "collision": false,
+            "complete_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_invalid_alias_refused",
+          "input": {
+            "alias_valid": false,
+            "base_untracked": true,
+            "collision": false,
+            "complete_read": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_incomplete_read_refused",
+          "input": {
+            "alias_valid": true,
+            "base_untracked": true,
+            "collision": false,
+            "complete_read": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "opaque_reserved_place_collision_refused",
+          "input": {
+            "alias_valid": true,
+            "base_untracked": true,
+            "collision": true,
+            "complete_read": true
+          }
+        }
+      ]
+    }
+  ]
+}

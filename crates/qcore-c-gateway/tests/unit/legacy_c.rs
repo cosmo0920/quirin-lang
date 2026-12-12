@@ -2125,3 +2125,751 @@ fn the_protected_alias_closure_keeps_the_suffix_reader() {
     assert!(protected.contains("p"), "{protected:?}");
     assert!(protected.contains("q"), "{protected:?}");
 }
+
+/// Card GLP-1: single-source `decision-vectors/1` bindings for gateway rules
+/// 5, 5a, 5d, 5e and 5f, exercising the real Rust gateway functions on every
+/// admitted and refused arm.
+mod glp1_decision_vectors {
+    use super::*;
+    use crate::decision_vectors;
+
+    fn read_typed(
+        source: &str,
+        function: &str,
+        contracts: &ResourceContracts,
+    ) -> (
+        crate::typed_field_access::TypedAccessModel,
+        crate::typed_field_access::FunctionTypes,
+        crate::borrowed_actual::UntrackedBases,
+    ) {
+        let tokens = tokenize(source);
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let model = crate::typed_field_access::TypedAccessModel::read(&texts);
+        let (body_start, body_end) = find_function_body(&tokens, function)
+            .and_then(|(start, _)| matching(&tokens, start, "{", "}").map(|end| (start, end)))
+            .expect("function body");
+        let params = function_parameters(&tokens, function).unwrap_or_default();
+        let protected =
+            protected_resource_formals(&tokens, body_start, function, &params, contracts);
+        let body = tokens[body_start + 1..body_end]
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let param_texts = function_parameter_tokens(&tokens, function).unwrap_or_default();
+        let types =
+            crate::typed_field_access::FunctionTypes::read(&model, &param_texts, &body, &protected);
+        let bases = crate::borrowed_actual::untracked_bases(
+            &body,
+            &BTreeSet::new(),
+            contracts,
+            &protected,
+            &model,
+            &types,
+        );
+        (model, types, bases)
+    }
+
+    fn function_parameter_tokens<'a>(tokens: &'a [Token], function: &str) -> Option<Vec<&'a str>> {
+        let (body_start, _) = find_function_body(tokens, function)?;
+        let close = body_start.checked_sub(1)?;
+        if tokens.get(close)?.text != ")" {
+            return None;
+        }
+        let mut depth = 0usize;
+        let mut open = None;
+        for index in (0..=close).rev() {
+            match tokens[index].text.as_str() {
+                ")" => depth += 1,
+                "(" => {
+                    depth = depth.checked_sub(1)?;
+                    if depth == 0 {
+                        open = Some(index);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let open = open?;
+        Some(
+            tokens[open + 1..close]
+                .iter()
+                .map(|token| token.text.as_str())
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn rule_5_scalar_noop_alias_read_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../vectors/scalar_noop_alias_read.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let c = contracts();
+        let results = harness.assert_table(
+            "whitelist",
+            |row| {
+                let base_never_bound = row.bool("base_never_bound");
+                let record_ptr = row.bool("record_ptr");
+                let scalar_field = row.bool("scalar_field");
+                let has_call = row.bool("has_call");
+
+                let source = match (base_never_bound, record_ptr) {
+                    (true, true) => {
+                        "struct r { int x; void *p; }; void subject(struct r *r) { int v = 0; }"
+                    }
+                    (true, false) => {
+                        "struct r { int x; void *p; }; void subject(struct r r) { int v = 0; }"
+                    }
+                    (false, _) => {
+                        "struct r { int x; void *p; }; void subject(void) { struct r *r = q_alloc(); q_free(r); }"
+                    }
+                };
+                let (model, types, _) = read_typed(source, "subject", &c);
+                let stmt = match (record_ptr, scalar_field, has_call) {
+                    (true, true, false) => "r->x = 1",
+                    (false, true, false) => "r.x = 1",
+                    (true, false, false) => "r->p = 0",
+                    (false, false, false) => "r.p = 0",
+                    (true, true, true) => "r->x = f()",
+                    (false, true, true) => "r.x = f()",
+                    (true, false, true) => "r->p = f()",
+                    (false, false, true) => "r.p = f()",
+                };
+                let stmt_tokens = tokenize(stmt);
+                let stmt_texts = stmt_tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                let outcome = if contains_call(&stmt_tokens) {
+                    "refused"
+                } else {
+                    match crate::typed_field_access::scalar_field_noop_pointer_bases(
+                        &stmt_texts,
+                        &model,
+                        &types,
+                    ) {
+                        None => "refused",
+                        Some(bases) if bases.is_empty() => "admittedDirect",
+                        Some(_) => "admittedPointerBase",
+                    }
+                };
+                outcome.to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        assert_eq!(results.len(), 5);
+        harness.finish();
+    }
+
+    #[test]
+    fn rule_5a_type_query_and_scalar_forget_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../vectors/type_query_and_scalar_forget.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let c = contracts();
+        let q_results = harness.assert_table(
+            "type_query_operand",
+            |row| {
+                let readable = row.bool("readable");
+                let is_sizeof = row.bool("is_sizeof");
+                let parenthesised = row.bool("parenthesised");
+                let scalar_type_name = row.bool("scalar_type_name");
+                let declared_scalar_name = row.bool("declared_scalar_name");
+
+                let source = if readable {
+                    "void subject(void) { int n = 0; }"
+                } else {
+                    // A nested declarator makes FunctionTypes unreadable.
+                    "void subject(void) { int (*a)[2]; int n = 0; }"
+                };
+                let (model, types, _) = read_typed(source, "subject", &c);
+                assert_eq!(types.is_readable(), readable);
+                let op = if is_sizeof { "sizeof" } else { "_Alignof" };
+                let expr = match (parenthesised, scalar_type_name, declared_scalar_name) {
+                    (true, true, _) => format!("{op}(int)"),
+                    (true, false, true) => format!("{op}(n)"),
+                    (true, false, false) => format!("{op}(void *)"),
+                    (false, _, true) => format!("{op} n"),
+                    (false, true, false) => format!("{op} int"),
+                    (false, false, false) => format!("{op} p"),
+                };
+                let expr_tokens = tokenize(&expr);
+                let expr_texts = expr_tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                let res = crate::type_query::scalar_operands(&expr_texts, &model, &types);
+                if let Some(ref out) = res {
+                    assert_eq!(out.as_slice(), &["1"], "admitted query yields marker `1`");
+                }
+                res.is_some()
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(q_results.len(), 8);
+
+        let m_results = harness.assert_table(
+            "scalar_mutation",
+            |row| {
+                let declared_scalar = row.bool("declared_scalar");
+                let standalone_unary_inc_dec = row.bool("standalone_unary_inc_dec");
+                let single_simple_assign = row.bool("single_simple_assign");
+                let multiple_writes = row.bool("multiple_writes");
+                let expr_position_mutation = row.bool("expr_position_mutation");
+
+                let stmt = if !declared_scalar {
+                    "p++;"
+                } else if multiple_writes {
+                    "n = (m = 1) + (m = 2);"
+                } else if expr_position_mutation {
+                    "n = (m = 1) + (n++);"
+                } else if standalone_unary_inc_dec {
+                    "n++;"
+                } else if single_simple_assign {
+                    "n = !0;"
+                } else {
+                    "n = (m = 1) + (n++);"
+                };
+                let source =
+                    format!("int subject(void *p) {{ int n = 0; int m = 0; {stmt} return 0; }}");
+                let summary = analyze_legacy_c(&source, "subject", &c).unwrap();
+                match summary.status {
+                    AnalysisStatus::Safe => "forgetScalar".to_owned(),
+                    _ => "refused".to_owned(),
+                }
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        assert_eq!(m_results.len(), 5);
+        harness.finish();
+    }
+
+    #[test]
+    fn rule_5d_branch_condition_call_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../vectors/branch_condition_call.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let c = fixture_contracts(&[
+            Q_BASE,
+            (
+                "b02_vec.qv",
+                "module contract;\nextern fn b02_probe(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
+            ),
+        ]);
+        let results = harness.assert_table(
+            "admits",
+            |row| {
+                let frequency = row.str("frequency");
+                let externally_declared = row.bool("externally_declared");
+                let call_modeled = row.bool("call_modeled");
+                let residual_neutral = row.bool("residual_neutral");
+
+                let callee = if !call_modeled {
+                    "unmodeled_call"
+                } else if !externally_declared {
+                    "local_probe"
+                } else {
+                    "b02_probe"
+                };
+                let cond = match (frequency, residual_neutral) {
+                    ("exactlyOnce", true) => format!("{callee}(p) == 0"),
+                    ("exactlyOnce", false) => format!("{callee}(p) == *(q + 1)"),
+                    ("shortCircuit", _) => format!("flag && {callee}(p) == 0"),
+                    ("conditional", _) => format!("flag ? {callee}(p) : 0"),
+                    ("typeOperator", _) => format!("sizeof({callee}(p))"),
+                    ("multipleCalls", _) => format!("{callee}(p) + {callee}(p)"),
+                    other => panic!("unexpected frequency/residual: {other:?}"),
+                };
+                let local_def = if !externally_declared {
+                    "int local_probe(void *x) { return 0; }\n"
+                } else {
+                    ""
+                };
+                let source = format!(
+                    "{local_def}int subject(int flag, int *q) {{\n  void *p = q_alloc();\n  if ({cond}) {{ q_free(p); return 1; }}\n  q_free(p);\n  return 0;\n}}"
+                );
+                // Exercise B02/B03's exact `condition_call_instruction` gates:
+                // 1) `unconditional_call_span` lexical frequency gate,
+                // 2) `find_function_body` external-declaration gate,
+                // 3) full `analyze_legacy_c` for residual neutrality and contract modeling.
+                let cond_tokens = tokenize(&cond);
+                let cond_texts = cond_tokens
+                    .iter()
+                    .map(|t| t.text.as_str())
+                    .collect::<Vec<_>>();
+                let Some((start, _end)) =
+                    crate::legacy_condition_call::unconditional_call_span(&cond_texts)
+                else {
+                    return false;
+                };
+                let unit_tokens = tokenize(&source);
+                if find_function_body(&unit_tokens, cond_texts[start]).is_some() {
+                    return false;
+                }
+                let summary = analyze_legacy_c(&source, "subject", &c).unwrap();
+                summary.status == AnalysisStatus::Safe
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(results.len(), 8);
+        harness.finish();
+    }
+
+    #[test]
+    fn rule_5d_and_5e_return_expression_evaluation_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../vectors/return_expression_evaluation.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let c = fixture_contracts(&[
+            Q_BASE,
+            (
+                "b01_vec.qv",
+                "module contract;\nextern fn b01_probe(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
+            ),
+        ]);
+        let s_results = harness.assert_table(
+            "scalar_return",
+            |row| {
+                let calls = row.nat("calls");
+                let conditional = row.bool("conditional");
+                let short_circuit = row.bool("short_circuit");
+                let assignment = row.bool("assignment");
+                let mutation = row.bool("mutation");
+                let type_operator = row.bool("type_operator");
+                let collision = row.bool("collision");
+                let result_carries_custody = row.bool("result_carries_custody");
+                let residual_neutral = row.bool("residual_neutral");
+                let externally_declared = row.bool("externally_declared");
+
+                let callee = if result_carries_custody {
+                    "q_alloc"
+                } else if !externally_declared {
+                    "local_probe"
+                } else {
+                    "b01_probe"
+                };
+                let call_expr = if result_carries_custody {
+                    format!("{callee}()")
+                } else {
+                    format!("{callee}(p)")
+                };
+                let ret_expr = if calls == 2 {
+                    format!("{call_expr} + {call_expr}")
+                } else if conditional {
+                    format!("flag ? {call_expr} : 0")
+                } else if short_circuit {
+                    format!("flag && {call_expr}")
+                } else if assignment {
+                    format!("(n = {call_expr})")
+                } else if mutation {
+                    format!("(n++) + {call_expr}")
+                } else if type_operator {
+                    format!("sizeof({call_expr})")
+                } else if !residual_neutral {
+                    format!("{call_expr} + *q")
+                } else {
+                    format!("1 + {call_expr}")
+                };
+                let local_def = if !externally_declared {
+                    "int local_probe(void *x) { return 0; }\n"
+                } else {
+                    ""
+                };
+                let collision_decl = if collision {
+                    format!("  int {} = 0;\n", return_call::RETURN_RESULT_PLACE)
+                } else {
+                    String::new()
+                };
+                let live_source = format!(
+                    "{local_def}int subject(int flag, int *q, void *arg) {{\n  int n = 0;\n{collision_decl}  return {ret_expr};\n}}"
+                )
+                .replace("(p)", "(arg)");
+                // Exercise B01's exact `return_expression_instruction` gates:
+                // 1) `return_call::place_is_unspelled` collision check,
+                // 2) `legacy_condition_call::unconditional_call_span` frequency/syntax gate,
+                // 3) `find_function_body` external-declaration gate,
+                // 4) `typed_field_access::is_scalar_operand_expression` residual gate,
+                // 5) `ResourceReturnMode::None` contract result check,
+                // 6) full `analyze_legacy_c` on the admitted shape.
+                let unit_tokens = tokenize(&live_source);
+                if !return_call::place_is_unspelled(&unit_tokens, return_call::RETURN_RESULT_PLACE)
+                {
+                    return false;
+                }
+                let ret_expr_live = ret_expr.replace("(p)", "(arg)");
+                let ret_tokens = tokenize(&ret_expr_live);
+                let ret_texts = ret_tokens
+                    .iter()
+                    .map(|t| t.text.as_str())
+                    .collect::<Vec<_>>();
+                let Some((call_index, call_end)) =
+                    crate::legacy_condition_call::unconditional_call_span(&ret_texts)
+                else {
+                    return false;
+                };
+                if find_function_body(&unit_tokens, ret_texts[call_index]).is_some() {
+                    return false;
+                }
+                let (model, types, _) = read_typed(&live_source, "subject", &c);
+                let outside = ret_texts[..call_index]
+                    .iter()
+                    .chain(ret_texts[call_end..].iter())
+                    .copied()
+                    .collect::<Vec<_>>();
+                if !crate::typed_field_access::is_scalar_operand_expression(
+                    &outside, &model, &types,
+                ) {
+                    return false;
+                }
+                let Some(contract) = c.contract(ret_texts[call_index]) else {
+                    return false;
+                };
+                if contract.result != ResourceReturnMode::None {
+                    return false;
+                }
+                let live_summary = analyze_legacy_c(&live_source, "subject", &c).unwrap();
+                live_summary.status == AnalysisStatus::Safe
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(s_results.len(), 11);
+
+        let o_results = harness.assert_table(
+            "opaque_return",
+            |row| {
+                let base_untracked = row.bool("base_untracked");
+                let alias_valid = row.bool("alias_valid");
+                let complete_read = row.bool("complete_read");
+                let collision = row.bool("collision");
+
+                let (source, expr) = if !base_untracked {
+                    // Tracked local base `r` bound to an owned resource, then returned via member.
+                    (
+                        "struct r { void *field; };\nvoid *subject(void) {\n  struct r *r = q_alloc();\n  void *res = 0;\n  q_free(r);\n  return r->field;\n}".to_owned(),
+                        "r->field",
+                    )
+                } else if !alias_valid {
+                    // Same-type peer released before opaque member return: alias check refuses.
+                    (
+                        "struct r { void *field; };\nvoid *subject(struct r *r, struct r *peer) {\n  q_free(peer);\n  return r->field;\n}".to_owned(),
+                        "r->field",
+                    )
+                } else if !complete_read {
+                    // Conditional pointer member return is not one complete opaque member read.
+                    (
+                        "struct r { void *field; };\nvoid *subject(int flag, struct r *a, struct r *b) {\n  return flag ? a->field : b->field;\n}".to_owned(),
+                        "flag ? a->field : b->field",
+                    )
+                } else if collision {
+                    // Reserved synthetic return place collision refuses B01 opaque return.
+                    (
+                        format!(
+                            "struct r {{ void *field; }};\nvoid *subject(struct r *r) {{\n  int {} = 0;\n  return r->field;\n}}",
+                            return_call::RETURN_RESULT_PLACE
+                        ),
+                        "r->field",
+                    )
+                } else {
+                    // Direct record-value member read through an untracked base.
+                    (
+                        "struct r { void *field; };\nvoid *subject(struct r r) {\n  return r.field;\n}".to_owned(),
+                        "r.field",
+                    )
+                };
+                // Exercise B01's exact opaque-return gates (`place_is_unspelled`,
+                // `direct_member_read == 1`) plus full `analyze_legacy_c` for
+                // untracked-base and alias-read validation.
+                let unit_tokens = tokenize(&source);
+                if !return_call::place_is_unspelled(&unit_tokens, return_call::RETURN_RESULT_PLACE)
+                {
+                    return false;
+                }
+                let expr_tokens = tokenize(expr);
+                let expr_texts = expr_tokens
+                    .iter()
+                    .map(|t| t.text.as_str())
+                    .collect::<Vec<_>>();
+                let direct_member_read = expr_texts.iter().filter(|text| **text == ".").count()
+                    + expr_texts.windows(2).filter(|pair| *pair == ["-", ">"]).count()
+                    == 1;
+                if !direct_member_read {
+                    return false;
+                }
+                let summary = analyze_legacy_c(&source, "subject", &c).unwrap();
+                summary.status == AnalysisStatus::Safe
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(o_results.len(), 5);
+        harness.finish();
+    }
+
+    #[test]
+    fn rule_5f_variadic_nested_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../vectors/variadic_nested.vectors.json"
+        ));
+        let mut harness = vf.harness();
+
+        let n_results = harness.assert_table(
+            "nested_admission",
+            |row| {
+                let declarations_read = row.bool("declarations_read");
+                let one_level = row.bool("one_level");
+                let whole_argument = row.bool("whole_argument");
+                let inner_arguments_call_free = row.bool("inner_arguments_call_free");
+                let callee_contracted = row.bool("callee_contracted");
+                let outer_contracted = row.bool("outer_contracted");
+                let inner_modes = row.str_list("inner_modes");
+                let inner_result = row.str("inner_result");
+                let slot = row.str("slot");
+                let outer_declared_tail = row.bool("outer_declared_tail");
+                let inner_arity_exact = row.bool("inner_arity_exact");
+                let inner_actuals_denotable = row.bool("inner_actuals_denotable");
+
+                let mode_clause = match inner_modes.as_slice() {
+                    ["borrowed"] => "resource_borrowed(p)",
+                    ["released"] => "resource_released(p, nonnull)",
+                    other => panic!("unexpected inner_modes: {other:?}"),
+                };
+                let (ret_type, res_clause) = match inner_result {
+                    "none" => ("i32", "resource_return_none()"),
+                    "owned" => ("ptr<mut, u8>", "resource_return_owned(nonnull)"),
+                    other => panic!("unexpected inner_result: {other}"),
+                };
+                let c = if callee_contracted {
+                    let inner_qv = format!(
+                        "module contract;\nextern fn inner(p: ptr<mut, u8>) -> {ret_type}\ncontract {{\n    requires resource_contract_v1;\n    ensures normal {mode_clause};\n    ensures normal {res_clause};\n}};\n"
+                    );
+                    fixture_contracts(&[Q_BASE, ("b04_vec.qv", &inner_qv)])
+                } else {
+                    fixture_contracts(&[Q_BASE])
+                };
+                let body_source = if declarations_read {
+                    "void subject(void *a, void *b) { int n = 0; }"
+                } else {
+                    "void subject(void *a, void *b) { int (*arr)[2]; int n = 0; }"
+                };
+                let (model, types, bases) = read_typed(body_source, "subject", &c);
+                assert_eq!(types.is_readable(), declarations_read);
+                let outer = match slot {
+                    "borrowedParameter" => ResourceFunctionContract::new(
+                        [
+                            ResourceParameterMode::Borrowed,
+                            ResourceParameterMode::Borrowed,
+                        ],
+                        ResourceReturnMode::None,
+                    ),
+                    "custodyParameter" => ResourceFunctionContract::new(
+                        [
+                            ResourceParameterMode::Borrowed,
+                            ResourceParameterMode::Released { nullable: false },
+                        ],
+                        ResourceReturnMode::None,
+                    ),
+                    "beyondNamedVector" => ResourceFunctionContract::new(
+                        [ResourceParameterMode::Borrowed],
+                        ResourceReturnMode::None,
+                    ),
+                    other => panic!("unexpected slot: {other}"),
+                };
+                let _ = outer_contracted;
+                let inner_call = if !one_level || !inner_arguments_call_free {
+                    "inner(inner(b))"
+                } else if !inner_arity_exact {
+                    "inner(a, b)"
+                } else if !inner_actuals_denotable {
+                    "inner(&b)"
+                } else {
+                    "inner(b)"
+                };
+                let arg1 = if whole_argument {
+                    inner_call.to_owned()
+                } else {
+                    format!("1 + {inner_call}")
+                };
+                let stmt = format!("outer(a, {arg1})");
+                let stmt_tokens = tokenize(&stmt);
+                let stmt_texts = stmt_tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                let spans = call_argument_spans(&stmt_texts, 0).expect("outer call spans");
+                let res = crate::variadic_nested::admitted_nested_calls(
+                    &stmt_texts,
+                    0,
+                    &spans,
+                    &outer,
+                    outer_declared_tail,
+                    &c,
+                    &model,
+                    &types,
+                    &bases,
+                );
+                res.as_ref().is_some_and(|calls| !calls.is_empty())
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(n_results.len(), 11);
+
+        let s_results = harness.assert_table(
+            "sibling_set",
+            |row| {
+                let siblings = row.str_list("siblings");
+                let c = fixture_contracts(&[
+                    Q_BASE,
+                    (
+                        "b04_sib.qv",
+                        "module contract;\nextern fn ok_inner(p: ptr<mut, u8>) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n",
+                    ),
+                ]);
+                let (model, types, bases) =
+                    read_typed("void subject(void *a, void *b) { int n = 0; }", "subject", &c);
+                let outer = ResourceFunctionContract::new(
+                    [ResourceParameterMode::Borrowed],
+                    ResourceReturnMode::None,
+                );
+                let args = siblings
+                    .iter()
+                    .map(|s| match *s {
+                        "admitted" => "ok_inner(b)",
+                        "refused" => "unknown_inner(b)",
+                        other => panic!("unexpected sibling status: {other}"),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let stmt = format!("outer(a, {args})");
+                let stmt_tokens = tokenize(&stmt);
+                let stmt_texts = stmt_tokens
+                    .iter()
+                    .map(|token| token.text.as_str())
+                    .collect::<Vec<_>>();
+                let spans = call_argument_spans(&stmt_texts, 0).expect("outer call spans");
+                let res = crate::variadic_nested::admitted_nested_calls(
+                    &stmt_texts,
+                    0,
+                    &spans,
+                    &outer,
+                    true,
+                    &c,
+                    &model,
+                    &types,
+                    &bases,
+                );
+                res.as_ref().is_some_and(|calls| calls.len() == siblings.len())
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(s_results.len(), 3);
+        harness.finish();
+    }
+}
+
+/// Single-source decision-vector binding for `QCore.RefusedBindingPoison`
+/// (gateway rule 10a, `tests/vectors/refused_binding_poison.vectors.json`).
+#[test]
+fn refused_binding_poison_decision_vectors_hold() {
+    let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/refused_binding_poison.vectors.json"
+    ));
+    let mut harness = vf.harness();
+
+    // Table 1: frame_protected (`is_plain_name_place` + `frame_protected_locals`)
+    harness.assert_table(
+        "frame_protected",
+        |row| {
+            let is_plain = row.bool("is_plain_name");
+            let declared_or_formal = row.bool("declared_or_formal");
+            let is_static = row.bool("is_static_duration");
+            let is_file_scope = row.bool("is_file_scope");
+            let address_taken = row.bool("address_taken");
+
+            let place = if is_plain { "p" } else { "p->f" };
+            if !is_plain_name_place(place) {
+                return false;
+            }
+            let unit_tokens: Vec<&str> = if is_file_scope {
+                vec!["int", "*", "p", ";"]
+            } else {
+                vec![]
+            };
+            let mut body_tokens: Vec<&str> = Vec::new();
+            if declared_or_formal {
+                if is_static {
+                    body_tokens.extend(["static", "int", "*", "p", ";"]);
+                } else {
+                    body_tokens.extend(["int", "*", "p", ";"]);
+                }
+            }
+            if address_taken {
+                body_tokens.extend(["sink", "(", "&", "(", "p", ")", ")", ";"]);
+            }
+            let formals = BTreeSet::new();
+            let protected = frame_protected_locals(&unit_tokens, &body_tokens, &formals);
+            protected.contains(place)
+        },
+        |row| row.expected_bool(),
+    );
+
+    // Table 2: write_position (`may_write_names`)
+    harness.assert_table(
+        "write_position",
+        |row| {
+            let prefix_inc_dec = row.bool("prefix_inc_dec");
+            let dot_follows = row.bool("dot_follows");
+            let after_op = row.str("after_op");
+
+            let mut tokens: Vec<&str> = Vec::new();
+            if prefix_inc_dec {
+                tokens.extend(["+", "+", "("]);
+            }
+            tokens.push("p");
+            if prefix_inc_dec {
+                tokens.push(")");
+            }
+            if dot_follows {
+                tokens.extend([".", "f"]);
+            }
+            match after_op {
+                "incDec" => tokens.extend(["+", "+"]),
+                "comparison" => tokens.extend(["=", "=", "0"]),
+                "otherWithEq" => tokens.extend(["+", "=", "1"]),
+                "otherNoEq" => tokens.extend(["-", ">", "f"]),
+                other => panic!("unknown AfterOp `{other}`"),
+            }
+            may_write_names(&tokens).contains("p")
+        },
+        |row| row.expected_bool(),
+    );
+
+    // Table 3: poison_decision (`RefusedWrites::poisons`)
+    harness.assert_table(
+        "poison_decision",
+        |row| {
+            let bounded = row.bool("bounded");
+            let frame_protected = row.bool("frame_protected");
+            let written_in_refused = row.bool("written_in_refused");
+
+            let rw = if !bounded {
+                RefusedWrites::Unbounded
+            } else {
+                let mut spared = BTreeSet::new();
+                if frame_protected && !written_in_refused {
+                    spared.insert("p".to_owned());
+                }
+                RefusedWrites::Sparing(spared)
+            };
+            rw.poisons("p")
+        },
+        |row| row.expected_bool(),
+    );
+
+    harness.finish();
+}

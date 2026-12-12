@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "module": "bounds_frame_and_byte_view",
+  "lean_module": "QCore.BoundsFrameAndByteView",
+  "lean_audit": "AuditBoundsFrameAndByteView.lean",
+  "tables": [
+    {
+      "name": "frame_use_admitted",
+      "lean_fn": "frameUseAdmitted",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 21,
+      "fields": [
+        { "name": "mode", "lean_kind": "enum", "lean_type": "QCore.IndexExtentFrames.Mode" },
+        { "name": "has_relation", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "use_kind", "lean_kind": "enum", "lean_type": "FrameUse" }
+      ],
+      "vectors": [
+        { "id": "reads_read_through", "input": { "mode": "reads", "has_relation": false, "use_kind": "readThrough" }, "expected": true },
+        { "id": "reads_compare", "input": { "mode": "reads", "has_relation": false, "use_kind": "compare" }, "expected": true },
+        { "id": "reads_write_through_refused", "input": { "mode": "reads", "has_relation": false, "use_kind": "writeThrough" }, "expected": false },
+        { "id": "writes_write_through_ok", "input": { "mode": "writes", "has_relation": false, "use_kind": "writeThrough" }, "expected": true },
+        { "id": "moves_write_through_ok", "input": { "mode": "moves", "has_relation": false, "use_kind": "writeThrough" }, "expected": true },
+        { "id": "reads_call_reads_ok", "input": { "mode": "reads", "has_relation": false, "use_kind": "callReads" }, "expected": true },
+        { "id": "reads_call_writes_refused", "input": { "mode": "reads", "has_relation": false, "use_kind": "callWrites" }, "expected": false },
+        { "id": "reads_call_moves_refused", "input": { "mode": "reads", "has_relation": false, "use_kind": "callMoves" }, "expected": false },
+        { "id": "writes_call_reads_ok", "input": { "mode": "writes", "has_relation": false, "use_kind": "callReads" }, "expected": true },
+        { "id": "writes_call_writes_ok", "input": { "mode": "writes", "has_relation": false, "use_kind": "callWrites" }, "expected": true },
+        { "id": "writes_call_moves_refused", "input": { "mode": "writes", "has_relation": false, "use_kind": "callMoves" }, "expected": false },
+        { "id": "moves_call_moves_ok", "input": { "mode": "moves", "has_relation": false, "use_kind": "callMoves" }, "expected": true },
+        { "id": "call_derived_base_refused", "input": { "mode": "moves", "has_relation": true, "use_kind": "callDerivedBase" }, "expected": false },
+        { "id": "call_unclosed_refused", "input": { "mode": "moves", "has_relation": true, "use_kind": "callUnclosedOrHeld" }, "expected": false },
+        { "id": "return_param_with_relation_ok", "input": { "mode": "reads", "has_relation": true, "use_kind": "returnParam" }, "expected": true },
+        { "id": "return_param_without_relation_refused", "input": { "mode": "reads", "has_relation": false, "use_kind": "returnParam" }, "expected": false },
+        { "id": "copy_or_value_refused", "input": { "mode": "moves", "has_relation": true, "use_kind": "copyOrValue" }, "expected": false },
+        { "id": "write_target_refused", "input": { "mode": "moves", "has_relation": true, "use_kind": "writeTarget" }, "expected": false },
+        { "id": "address_of_refused", "input": { "mode": "moves", "has_relation": true, "use_kind": "addressOf" }, "expected": false },
+        { "id": "inline_asm_refused", "input": { "mode": "moves", "has_relation": true, "use_kind": "inlineAsm" }, "expected": false },
+        { "id": "moves_read_through_ok", "input": { "mode": "moves", "has_relation": false, "use_kind": "readThrough" }, "expected": true }
+      ]
+    },
+    {
+      "name": "byte_view_admitted",
+      "lean_fn": "byteViewAdmitted",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 12,
+      "fields": [
+        { "name": "is_quant", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "dst", "lean_kind": "enum", "lean_type": "ElementType" },
+        { "name": "src", "lean_kind": "enum", "lean_type": "ElementType" }
+      ],
+      "vectors": [
+        { "id": "quant_uchar_from_char", "input": { "is_quant": true, "dst": "unsignedChar", "src": "char" }, "expected": true },
+        { "id": "quant_char_from_uchar", "input": { "is_quant": true, "dst": "char", "src": "unsignedChar" }, "expected": true },
+        { "id": "quant_schar_from_char", "input": { "is_quant": true, "dst": "signedChar", "src": "char" }, "expected": true },
+        { "id": "quant_schar_from_uchar", "input": { "is_quant": true, "dst": "signedChar", "src": "unsignedChar" }, "expected": true },
+        { "id": "quant_char_from_char", "input": { "is_quant": true, "dst": "char", "src": "char" }, "expected": true },
+        { "id": "quant_uchar_from_uchar", "input": { "is_quant": true, "dst": "unsignedChar", "src": "unsignedChar" }, "expected": true },
+        { "id": "quant_wider_dst_refused", "input": { "is_quant": true, "dst": "widerOrOther", "src": "char" }, "expected": false },
+        { "id": "quant_wider_src_refused", "input": { "is_quant": true, "dst": "unsignedChar", "src": "widerOrOther" }, "expected": false },
+        { "id": "quant_both_wider_refused", "input": { "is_quant": true, "dst": "widerOrOther", "src": "widerOrOther" }, "expected": false },
+        { "id": "non_quant_uchar_from_char_refused", "input": { "is_quant": false, "dst": "unsignedChar", "src": "char" }, "expected": false },
+        { "id": "non_quant_char_from_char_refused", "input": { "is_quant": false, "dst": "char", "src": "char" }, "expected": false },
+        { "id": "non_quant_wider_refused", "input": { "is_quant": false, "dst": "widerOrOther", "src": "widerOrOther" }, "expected": false }
+      ]
+    }
+  ]
+}

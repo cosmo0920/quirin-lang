@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/glp. USER DECISIONS 2026-12-12: \"Launch a card for the gateway rules' Lean parity\"; \"Land it when the gate passes and clean up\". Contents: GLP-1, GLP-2, GLP-3 classify the 20 gateway rules that named no QCore module; 15 decision rules (5, 5a, 5d, 5e, 5f, 6, 10, 10a, 110, 12p, 15u, 13c, 13i, 13y, 14g) gain Lean parity bound to the Rust decisions by decision-vectors/1; 5 process rules (7, 9, 11-series, 12q, 13z) are exempt with reasons in scripts/tests/test_gateway_lean_parity.py. No Lean/Rust disagreement; behaviour-identical extraction in null_deref/witness.rs. Written by headless Antigravity from base ffdbb3ca4; merged with --no-ff onto main 26908e123; legacy_c.rs merge repaired by union in a498cd87a. Full landing gate via scripts/gate_scope.py --base ffdbb3ca4 --full --landing through private/toolchain/env.sh on a498cd87a (raw record private/glp-gates/full/gate.json): Rust 760 units / 806 summaries, 11047 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 649 audits exit 0; provider gate 223 passed, 0 failed, 1 ignored; Python 922 tests with 1 expected pre-records failure (matrix Lean count 639 vs 649), rerun with QUIRIN_LANDING_GATE=1 on the records commit. land.py publish is owed.",
+  "workspace_tests": 11047,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 922,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on a498cd87a (base ffdbb3ca4): Rust 11047 passed, Lean 649 audits, provider 223 passed / 1 ignored, fmt/Clippy/probes exit 0; Python 922 rerun with QUIRIN_LANDING_GATE=1 after the records commit",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 649
+}

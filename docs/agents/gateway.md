@@ -334,6 +334,17 @@ which is not a second authority.
    containment, or pointer binding follows from the admission.
 <!-- preserved:constraint-5:end -->
 
+**Lean parity.** `QCore.ScalarNoOpAliasRead` (`AuditScalarNoOpAliasRead.lean`):
+`a_released_undischarged_peer_refuses_the_scalar_read`,
+`resource_projection_unchanged`, `unrelated_binding_unchanged`,
+`a_refused_single_read_is_not_safe`, `a_resolved_single_read_adds_no_diagnostic`,
+`a_bound_base_is_never_admitted`, `a_non_scalar_field_is_never_admitted`,
+`a_call_statement_is_never_admitted`, `a_direct_record_value_has_no_pointer_base`,
+`a_record_pointer_access_carries_its_base`, and
+`every_admitted_whitelist_access_keeps_all_premises`; bound to
+`typed_field_access::scalar_field_noop_pointer_bases` via
+`scalar_noop_alias_read.vectors.json` (`QCore.Vectors.ScalarNoOpAliasReadVectors.whitelist_vectors_hold`).
+
 <a id="constraint-5a"></a>
 
 <!-- preserved:constraint-5a:start -->
@@ -352,6 +363,22 @@ which is not a second authority.
 Amended by [rule 11b](#constraint-11b): a type query's operand is read
 by its evaluation class from Clang's node; the marker still never
 reaches a bound or a branch.
+
+**Lean parity.** `QCore.TypeQueryAndScalarForget`
+(`AuditTypeQueryAndScalarForget.lean`):
+`unreadable_declarations_refuse_type_query`, `alignof_without_parens_refuses`,
+`alignof_variable_operand_refuses`, `non_scalar_operand_refuses`,
+`sizeof_scalar_type_admitted`, `sizeof_declared_scalar_admitted`,
+`alignof_scalar_type_admitted`, `admitted_query_yields_marker_not_refused`,
+`multiple_scalar_writes_stay_refused`, `expression_position_mutation_stays_refused`,
+`non_scalar_mutation_stays_refused`, `every_admitted_scalar_mutation_forgets`,
+`standalone_scalar_inc_dec_forgets`, and `single_scalar_assign_forgets`; bound to
+`type_query::scalar_operands` and `legacy_c` scalar-mutation classification via
+`type_query_and_scalar_forget.vectors.json`
+(`QCore.Vectors.TypeQueryAndScalarForgetVectors.type_query_operand_vectors_hold`,
+`scalar_mutation_vectors_hold`). Also covered by `QCore.SizeofOperand`
+(`AuditSizeofOperand.lean`: `the_marker_is_not_an_access_or_a_literal`) and
+rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
 
 <a id="constraint-5b"></a>
 
@@ -492,6 +519,31 @@ reaches a bound or a branch.
     a resource-free call result, and uses a `NoOp` exit, never a synthetic
     custody escape. Existing exact whole-call return behavior is preserved.
     [B-series implementation and evidence](../reports/b-series-integration/README.md).
+    **Lean parity.** `QCore.BranchConditionCall` (`AuditBranchConditionCall.lean`:
+    `an_admitted_candidate_has_exactly_one_evaluation`,
+    `short_circuit_evaluation_refuses`, `conditional_evaluation_refuses`,
+    `a_type_operator_refuses`, `two_calls_refuse`,
+    `a_locally_defined_call_refuses`, `an_unmodeled_call_refuses`,
+    `a_non_neutral_residual_refuses`,
+    `both_unknown_result_arms_receive_the_post_call_state`,
+    `the_transfer_occurs_before_either_successor`; bound via
+    `branch_condition_call.vectors.json` /
+    `QCore.Vectors.BranchConditionCallVectors.admits_vectors_hold`),
+    `QCore.LoopSwitchCallEvaluation` (`AuditLoopSwitchCallEvaluation.lean`:
+    `pre_test_normal_exit_has_one_final_evaluation`,
+    `pre_test_abrupt_exit_has_no_final_evaluation`,
+    `post_test_normal_exit_evaluates_after_every_body`,
+    `post_test_abrupt_exit_skips_the_last_evaluation`,
+    `a_modeled_call_never_removes_the_loop_exit`,
+    `every_continue_route_revisits_the_call`,
+    `switch_dispatch_applies_the_effect_once`), and
+    `QCore.ReturnExpressionEvaluation` (`AuditReturnExpressionEvaluation.lean`:
+    `an_admitted_call_is_unconditional`, `a_conditional_call_stays_refused`,
+    `a_collision_stays_refused`, `a_local_summary_stays_refused`,
+    `an_admitted_return_is_exactly_the_call_effect`,
+    `admitScalarReturn_iff_Admitted`; bound via
+    `return_expression_evaluation.vectors.json` /
+    `QCore.Vectors.ReturnExpressionEvaluationVectors.scalar_return_vectors_hold`).
 
 <a id="constraint-5e"></a>
 
@@ -502,6 +554,16 @@ reaches a bound or a branch.
     admission. It evaluates the read and uses a `NoOp` exit. It must not escape a
     canonical spelling whose resource identity the classifier did not establish.
     These are maintained extraction/correspondence premises, not a whole-C proof.
+    **Lean parity.** `QCore.ReturnExpressionEvaluation`
+    (`AuditReturnExpressionEvaluation.lean`:
+    `an_admitted_opaque_read_changes_no_custody`,
+    `an_unvalidated_alias_read_stays_refused`, `a_tracked_base_stays_refused`,
+    `a_conditional_opaque_result_stays_refused`,
+    `an_opaque_collision_stays_refused`, `admitOpaqueReturn_iff_OpaqueAdmitted`;
+    bound via `return_expression_evaluation.vectors.json` /
+    `QCore.Vectors.ReturnExpressionEvaluationVectors.opaque_return_vectors_hold`);
+    refined for `->` vs `.` dereferences by rule 74v's
+    `QCore.ReturnStrictMemberNull` (`AuditReturnStrictMemberNull.lean`).
 
 <a id="constraint-5f"></a>
 
@@ -518,6 +580,16 @@ reaches a bound or a branch.
     make C's unspecified sibling order unobservable in this resource model;
     they do not establish arbitrary runtime purity or whole-C correctness.
     [B04 evidence](../reports/archive/language-and-tooling/b04-nested-call-argument/README.md).
+    **Lean parity.** `QCore.VariadicNested` (`AuditVariadicNested.lean`:
+    `admitted_sibling_calls_are_the_identity`,
+    `sibling_evaluation_order_is_unobservable`, plus the per-premise
+    fail-closed theorems N0–N9) and `QCore.VariadicNestedSiblings`
+    (`AuditVariadicNestedSiblings.lean`:
+    `a_refused_sibling_refuses_the_whole_set`,
+    `every_member_of_an_admitted_sibling_set_is_admitted`), bound to
+    `variadic_nested::admitted_nested_calls` via `variadic_nested.vectors.json`
+    (`QCore.Vectors.VariadicNestedSiblingsVectors.nested_admission_vectors_hold`,
+    `sibling_set_vectors_hold`).
 
 <a id="constraint-5g"></a>
 
@@ -978,6 +1050,13 @@ FORGET-PUBLISHED-STALE-MARK): rule 43's forget marks every may-published
 site, so it is monotone and its marks no longer depend on which arm reaches
 a drain first.
 
+**Lean parity.** The original observation is recorded rather than repaired; the
+settled-leak and monotone-forget decisions amending it are audited in
+`QCore.NullableGuardedRelease` (`AuditNullableGuardedRelease.lean`, rule 74c),
+`QCore.SettledLeakJoined` (`AuditSettledLeakJoined.lean`, rule 84),
+`QCore.SettledLeakLeafless` (`AuditSettledLeakLeafless.lean`, rule 84), and
+`QCore.ForgetPublishedJoin` (`AuditForgetPublishedJoin.lean`, rules 43 and 84).
+
 <a id="constraint-7"></a>
 
 7. Leak diagnostics are **34** across the pinned 185-unit corpus
@@ -1118,6 +1197,15 @@ a drain first.
     `remaining-ctwin-residuals`.
 <!-- preserved:constraint-10:end -->
 
+**Lean parity.** `QCore.OutlivingStoreRefusal` (`AuditOutlivingStoreRefusal.lean`):
+`static_local_is_destination`, `unshadowed_file_scope_is_destination`,
+`shadowed_nonstatic_is_not_destination`, `acquire_into_outliving_refused`,
+`custody_call_into_outliving_refused`, `tracked_nonscalar_into_outliving_refused`,
+`tracked_descriptor_scalar_into_outliving_refused`, `clear_null_admitted`,
+`opaque_value_admitted`, `out_param_into_outliving_refused`,
+`refusal_never_safe`, and `refusal_retires_leak`, bound to `publication.rs` and
+`legacy_transfer.rs` via `tests/vectors/outliving_store_refusal.vectors.json`.
+
 <a id="constraint-10a"></a>
 
 <!-- preserved:constraint-10a:start -->
@@ -1157,6 +1245,15 @@ as rule 12e's tie names do.
 Rule 10a is amended by [rule 74d](#constraint-74d): the frame reads an even
 run of `&` tokens (the lexer's `&&`) as taking no address; only an odd run
 ends in the address operator.
+
+**Lean parity.** `QCore.RefusedBindingPoison` (`AuditRefusedBindingPoison.lean`):
+`non_plain_not_protected`, `undeclared_not_protected`,
+`static_local_not_protected`, `file_scope_unconditionally_not_protected`,
+`address_taken_not_protected`, `prefix_inc_dec_is_write`,
+`dot_member_is_write`, `postfix_inc_dec_is_write`, `assign_op_is_write`,
+`unbounded_always_poisons`, `unprotected_always_poisons`,
+`written_always_poisons`, and `spared_iff_all_three_premises`, bound to
+`legacy_c.rs` via `tests/vectors/refused_binding_poison.vectors.json`.
 
 <a id="constraint-10b"></a>
 
@@ -7189,6 +7286,14 @@ own anchor here.
     served-queue premise (C04.18) on `rd_kafka_q_wait_result` and
     `rd_kafka_q_purge0` is unchanged. Measured (corpus `66910c10` on main `579c2e6e2`, binary `21989e3e…`): **935 / 9 / 3,890 → 935 / 9 / 3,890** (`bdf5f1c8…` → `527a4cad…`), no status move, 102 Unknown rows trade leaves (`call to uncontracted function` 155 → `callback-member-open` 119, `callback-uncontracted` 16, `callback-withdrawn` 5 in `rdkafka_queue.c` by rule 13y, `callback-undecided` 1, access-gate refusals at member actuals 14); rule 12o validates `rd_kafka_op_destroy`'s arms in `rdkafka_op.c`; both op members close over the recorded units (27 and 4 candidates) and the fold reads them open for four data-only units (`CALLBACK-MEMBER-DATA-ONLY-UNITS`), demoting nothing; system 93 / 4 / 351 and slice 52 / 1 / 347 / 4 Pending, no row moves; the null property byte-identical on all three;
     [report](../reports/archive/gateway-and-clang/cg22-op-callbacks-served-queues/README.md).
+    **Lean parity.** `QCore.FunctionTypedefAbi` (`AuditFunctionTypedefAbi.lean`):
+    `one_ptr_to_function_is_fnptr`, `bare_function_type_is_unread`,
+    `deep_ptr_to_function_is_unread`, `bare_function_pointer_is_fnptr`,
+    `ptr_to_function_pointer_is_unread`, `alias_deep_ptr_refused`,
+    `alias_ptr_to_fnptr_refused`, `alias_then_project_matches_direct`,
+    `function_typedef_refuses_dirty_head`, `function_typedef_refuses_bad_name`,
+    and `function_typedef_refuses_empty_head`, bound to `legacy_declared_abi.rs`
+    via `tests/vectors/function_typedef_abi.vectors.json`.
 
 <a id="constraint-12q"></a>
 
@@ -8286,6 +8391,19 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     stays a declared assumption pinned to the body. Unit tests in
     `legacy_reference_count.rs`, the withdrawal control in
     `tests/refcount_resource_kind.rs`; [report](../reports/archive/contracts-and-premises/refcount-resource-kind/README.md).
+    **Lean parity.** `QCore.ReferenceBodyValidation` (`AuditReferenceBodyValidation.lean`,
+    alongside `QCore.ReferenceCount`): `a_missing_name_is_refused`,
+    `a_goto_is_refused`, `an_assigned_formal_is_refused`,
+    `a_stored_formal_is_refused`, `an_address_taken_formal_is_refused`,
+    `an_other_mention_is_refused`, `an_untouched_body_is_refused`,
+    `a_drop_never_returns_a_value`, `an_alias_keep_returns_only_the_formal`,
+    `a_non_alias_keep_never_returns_a_value`,
+    `an_unguarded_nullable_drop_never_dereferences`,
+    `an_unguarded_nullable_drop_needs_nullable_forward`,
+    `validated_body_has_no_goto_and_touches_object`,
+    `withdrawn_declaration_refuses_in_replay`; bound to `legacy_reference_count::validated`
+    by `reference_body_validation.vectors.json`
+    (`QCore.Vectors.ReferenceBodyValidationVectors`).
 
 <a id="constraint-13d"></a>
 
@@ -8738,6 +8856,12 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     count a clause covered on evidence from another unit, or read a text
     the loader refuses as declaring no text clause (`Unreadable`, never
     covered).
+    **Lean parity.** `QCore.BodyClauseStanding` (`AuditBodyClauseStanding.lean`):
+    `a_structural_check_covers_only_what_it_reads`,
+    `a_structural_check_never_covers_a_formal`, `nothing_covers_these_clauses`,
+    `legacy_evidence_never_validates_a_lifetime_protocol`, `coverage_vectors_hold`
+    (bound to `contract_clause_standing::covers` in
+    `crates/qcore-c-gateway/tests/contract_clause_standing.rs`).
 
 <a id="constraint-13j"></a>
 
@@ -9320,6 +9444,20 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     position of a callee whose declaration is in force (an exact forward)
     lets the invocation stand, without `13y` evidence; every other hand-on
     still withdraws.
+    **Lean parity.** `QCore.CallbackBodyValidation` (`AuditCallbackBodyValidation.lean`,
+    alongside `QCore.CallbackForward` for the rule 15w amendment):
+    `invocation_missing_name_refused`, `invocation_rebound_formal_refused`,
+    `invocation_null_default_refused`, `invocation_hand_on_refused`,
+    `invocation_stored_refused`, `invocation_wrong_arity_refused`,
+    `invocation_bad_actual_refused`, `invocation_other_mention_refused`,
+    `invocation_non_admitted_actual_refused`,
+    `validated_invocation_calls_only_directly`,
+    `registration_missing_name_refused`, `registration_rebound_refused`,
+    `registration_zero_stores_refused`, `registration_non_store_mention_refused`,
+    `validated_registration_stores_only_in_holder`; bound to
+    `legacy_callback_route::{invocation_validates, registration_validates}` by
+    `callback_body_validation.vectors.json`
+    (`QCore.Vectors.CallbackBodyValidationVectors`).
 
 <a id="constraint-13z"></a>
 
@@ -9616,6 +9754,22 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `a_byte_view_reads_only_byte_types_of_quant_objects` (an index through the
     view outside the check refutes; a four-byte view and a byte view of a
     local array keep their refusal), `controls_refute_or_leave_clauses_uncovered`.
+    **Lean parity.** `QCore.BoundsFrameAndByteView` (`AuditBoundsFrameAndByteView.lean`,
+    alongside `QCore.BoundsBodyStanding` and `QCore.IndexExtentFrames`):
+    `reads_frame_refuses_write_through`, `reads_frame_refuses_stronger_callee`,
+    `writes_frame_refuses_move_callee`, `copy_assign_address_asm_always_refused`,
+    `return_param_needs_relation`,
+    `frame_confirmed_missing_param_or_body_refused`,
+    `frame_confirmed_refuses_inline_asm`,
+    `frame_confirmed_refuses_copy_assign_or_address`,
+    `frame_confirmed_reads_never_writes_or_escalates`,
+    `frame_use_admitted_monotone`, `frame_confirmed_monotone_in_mode`,
+    `byte_view_refuses_non_quant_object`, `byte_view_refuses_wider_type`,
+    `byte_view_admitted_iff_quant_and_both_bytes`; bound to
+    `index_extent::body_evidence::frame_confirmed` and
+    `index_extent::quant_checks::{byte_types, Analysis::byte_view_of_quant_object}`
+    by `bounds_frame_and_byte_view.vectors.json`
+    (`QCore.Vectors.BoundsFrameAndByteViewVectors`).
 
 <a id="constraint-14h"></a>
 
@@ -10265,6 +10419,13 @@ that only when every arriving edge has it.
     direction). **Do not** reuse a cached memory value after a variable it
     names was assigned. Premise (trust boundary 28): the search's memory
     facts, so forgotten, hold for the C program.
+    **Lean parity.** `QCore.CachedMemoryInvalidation`
+    (`AuditCachedMemoryInvalidation.lean`): `mentions_empty_false`,
+    `untracked_forgets_entry`, `untracked_clears_cache`,
+    `mentioned_entry_forgotten`, `mentioned_entry_not_in_cache`,
+    `disjoint_entry_retained`, and `forget_mentions_subset`, bound to
+    `null_deref/witness.rs` via
+    `tests/vectors/cached_memory_invalidation.vectors.json`.
 
 <a id="constraint-15w"></a>
 
@@ -17080,6 +17241,14 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     computes anything new, so no Lean definition changes; the verdict join
     is `QCore`'s existing lattice join. Report:
     [FB plugin and chunk lifecycle audit](../reports/fb-plugin-chunk-lifecycle-audit/README.md).
+    **Lean parity.** `QCore.FunctionLinkerParity` (`AuditFunctionLinkerParity.lean`):
+    `run_fold_never_promotes`, `run_fold_demotes_sensitive_to_at_least_unknown`,
+    `non_verdict_row_is_unknown`, `demoted_safe_or_pending_unit_is_unknown`,
+    `unit_floor_ge_row`, `floored_ge_row`, `floored_ge_typed`,
+    `unprojected_is_at_least_unknown`, `non_safe_exports_no_summary`,
+    `relink_never_promotes`, `relink_ge_row`, and `linked_unit_ge_unit_gate`,
+    bound to `linker_parity.rs` and `Verdict::join` via
+    `crates/qcore-audit/tests/vectors/function_linker_parity.vectors.json`.
 
 <a id="constraint-111"></a>
 

@@ -1087,3 +1087,7 @@ mod tests {
         assert_eq!(actual_name(&["(", "x", ")", "elem"]), None);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/reference_body_validation.rs"]
+mod reference_body_validation_tests;

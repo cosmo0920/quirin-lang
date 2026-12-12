@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "module": "callback_body_validation",
+  "lean_module": "QCore.CallbackBodyValidation",
+  "lean_audit": "AuditCallbackBodyValidation.lean",
+  "tables": [
+    {
+      "name": "actual_admitted",
+      "lean_fn": "actualAdmitted",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 6,
+      "fields": [
+        { "name": "fit", "lean_kind": "enum", "lean_type": "ActualFit" }
+      ],
+      "vectors": [
+        { "id": "param_match", "input": { "fit": "paramMatch" }, "expected": true },
+        { "id": "param_rebound", "input": { "fit": "paramRebound" }, "expected": false },
+        { "id": "param_mismatch", "input": { "fit": "paramMismatch" }, "expected": false },
+        { "id": "supplied_clean", "input": { "fit": "suppliedClean" }, "expected": true },
+        { "id": "supplied_names_cb", "input": { "fit": "suppliedNamesCb" }, "expected": false },
+        { "id": "element_refused", "input": { "fit": "element" }, "expected": false }
+      ]
+    },
+    {
+      "name": "invocation_validated",
+      "lean_fn": "invocationValidated",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 11,
+      "fields": [
+        { "name": "has_name", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "cb_rebound", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "null_default", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "mentions", "lean_kind": "list_enum", "lean_type": "List InvocationMention" }
+      ],
+      "vectors": [
+        { "id": "direct_call_valid", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["directCallMatch"] }, "expected": true },
+        { "id": "deref_call_valid", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["derefCallMatch"] }, "expected": true },
+        { "id": "zero_mentions_valid", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": [] }, "expected": true },
+        { "id": "refuse_missing_name", "input": { "has_name": false, "cb_rebound": false, "null_default": false, "mentions": ["directCallMatch"] }, "expected": false },
+        { "id": "refuse_rebound_cb", "input": { "has_name": true, "cb_rebound": true, "null_default": false, "mentions": ["directCallMatch"] }, "expected": false },
+        { "id": "refuse_null_default", "input": { "has_name": true, "cb_rebound": false, "null_default": true, "mentions": ["directCallMatch"] }, "expected": false },
+        { "id": "refuse_wrong_arity", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["wrongArity"] }, "expected": false },
+        { "id": "refuse_bad_actual", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["badActual"] }, "expected": false },
+        { "id": "refuse_hand_on", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["handOn"] }, "expected": false },
+        { "id": "refuse_stored", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["stored"] }, "expected": false },
+        { "id": "refuse_other_mention", "input": { "has_name": true, "cb_rebound": false, "null_default": false, "mentions": ["directCallMatch", "other"] }, "expected": false }
+      ]
+    },
+    {
+      "name": "registration_validated",
+      "lean_fn": "registrationValidated",
+      "call_style": "args",
+      "lean_output_type": "Bool",
+      "output_kind": "bool",
+      "expected_count": 10,
+      "fields": [
+        { "name": "has_cb_name", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "has_holder_name", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "cb_rebound", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "holder_rebound", "lean_kind": "bool", "lean_type": "Bool" },
+        { "name": "mentions", "lean_kind": "list_enum", "lean_type": "List RegistrationMention" }
+      ],
+      "vectors": [
+        { "id": "single_store_valid", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": ["holderMemberStore"] }, "expected": true },
+        { "id": "two_stores_valid", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": ["holderMemberStore", "holderMemberStore"] }, "expected": true },
+        { "id": "refuse_missing_cb_name", "input": { "has_cb_name": false, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": ["holderMemberStore"] }, "expected": false },
+        { "id": "refuse_missing_holder_name", "input": { "has_cb_name": true, "has_holder_name": false, "cb_rebound": false, "holder_rebound": false, "mentions": ["holderMemberStore"] }, "expected": false },
+        { "id": "refuse_cb_rebound", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": true, "holder_rebound": false, "mentions": ["holderMemberStore"] }, "expected": false },
+        { "id": "refuse_holder_rebound", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": true, "mentions": ["holderMemberStore"] }, "expected": false },
+        { "id": "refuse_zero_stores", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": [] }, "expected": false },
+        { "id": "refuse_other_store", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": ["otherStore"] }, "expected": false },
+        { "id": "refuse_direct_call_in_reg", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": ["holderMemberStore", "directCall"] }, "expected": false },
+        { "id": "refuse_hand_on_in_reg", "input": { "has_cb_name": true, "has_holder_name": true, "cb_rebound": false, "holder_rebound": false, "mentions": ["holderMemberStore", "handOn"] }, "expected": false }
+      ]
+    }
+  ]
+}

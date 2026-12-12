@@ -1,0 +1,9 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "GLP-3",
+  "base": "ffdbb3ca4cf30669fba413c50d98efa277315ada",
+  "measured_tip": "9c3261fe6",
+  "increment_paragraph": "**GLP-3 (gateway Lean parity for rules 13c, 13i, 13y, 13z, 14g).** Classified all five assigned gateway rules lacking a `QCore.*` citation on base `ffdbb3ca4`: four are decision rules (D) — `13c`, `13i`, `13y`, `14g` — and one (`13z`) is a declaration and measurement rule (P), exempt from Lean parity. Rule `13i` already had audited Lean parity and vector binding in `QCore.BodyClauseStanding` (`AuditBodyClauseStanding.lean`, `coverage_vectors_hold` bound by `crates/qcore-c-gateway/tests/contract_clause_standing.rs`) and needed only its `**Lean parity.**` citation in `docs/agents/rules/13i.md`. For the remaining three decision rules, added three audited Lean modules with single-source `decision-vectors/1` tables bound directly to the real Rust functions: `QCore.ReferenceBodyValidation` (`AuditReferenceBodyValidation.lean`, 14 theorems, 32 vector rows bound to `legacy_reference_count::validated` for rule `13c`), `QCore.CallbackBodyValidation` (`AuditCallbackBodyValidation.lean`, 15 theorems, 27 vector rows bound to `legacy_callback_route::{invocation_validates, registration_validates}` for rule `13y`), and `QCore.BoundsFrameAndByteView` (`AuditBoundsFrameAndByteView.lean`, 14 theorems, 33 vector rows bound to `index_extent::body_evidence::frame_confirmed` and `index_extent::quant_checks::{byte_types, Analysis::byte_view_of_quant_object}` for rule `14g`). Zero production behaviour or verdict changes (the only edits under `crates/qcore-c-gateway/src/` are three `#[cfg(test)] #[path = ...]` unit-test module hooks). Scoped card gate on `9c3261fe6` passed all 8 steps (641 Lean audits, 918 Python tests, 759 Rust units / 11,026 passed / 0 failed, fmt, clippy, and both reevaluation probes). See `docs/reports/glp-3-gateway-lean-parity/README.md`.",
+  "status_edits": [],
+  "ledger": []
+}
