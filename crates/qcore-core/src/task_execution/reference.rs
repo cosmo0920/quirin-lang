@@ -77,7 +77,9 @@ impl ScalarValue {
                     .map(Self::of_outcome)
                     .collect::<Option<_>>()?,
             ),
-            TaskOutcome::Error(_) | TaskOutcome::ErrorWithBuffer { .. } => return None,
+            TaskOutcome::Error(_)
+            | TaskOutcome::ErrorWithBuffer { .. }
+            | TaskOutcome::JoinAborted { .. } => return None,
         })
     }
 }
@@ -88,6 +90,10 @@ pub struct TaskExecutionScript {
     pub spawn_outcomes: Vec<bool>,
     /// Root-task Buffer allocation decisions; worker decisions are separate.
     pub allocation_outcomes: Vec<bool>,
+    /// Backend join decisions (card `CTP-7`). Missing decisions select
+    /// success; `false` models a non-returning backend join failure (abort);
+    /// unused supplied decisions reject.
+    pub join_outcomes: Vec<bool>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskObservation {
@@ -202,6 +208,12 @@ pub enum TaskEvent {
     Join {
         task: u64,
     },
+    /// Non-returning backend join failure (card `CTP-7`): aborts before
+    /// establishing quiescence, reclaiming the child's environment/buffers,
+    /// or publishing any result.
+    JoinFailed {
+        task: u64,
+    },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskExecutionObservation {
@@ -236,6 +248,7 @@ struct Runtime<'a> {
     module: &'a TaskModule,
     script: &'a TaskExecutionScript,
     decision: usize,
+    join_decision: usize,
     worker_allocations: &'a BTreeMap<u64, Vec<bool>>,
     allocation_decisions: BTreeMap<u64, usize>,
     /// Each live Buffer's payload: its type and its value (card
@@ -458,6 +471,11 @@ fn take(
     }
     Ok(value)
 }
+enum ExecutionExit {
+    Completed(TaskOutcome),
+    JoinFailed { child: u64 },
+}
+
 impl Runtime<'_> {
     /// Write the source lines standing immediately before position `index` of
     /// `block` of `function`, if any.
@@ -575,7 +593,7 @@ impl Runtime<'_> {
         id: FunctionId,
         task: u64,
         args: Vec<ScalarValue>,
-    ) -> Result<TaskOutcome, TaskDiagnostic> {
+    ) -> Result<ExecutionExit, TaskDiagnostic> {
         let function = &self.module.functions[&id];
         let mut slots = function
             .parameters
@@ -591,7 +609,7 @@ impl Runtime<'_> {
             for (index, instruction) in block.instructions.iter().enumerate() {
                 self.source_lines(id, task, block_id, index, &slots)
                     .map_err(|message| problem(id, instruction.span, message))?;
-                let result: Result<(), String> = (|| {
+                let result: Result<Option<u64>, String> = (|| {
                     match &instruction.kind {
                         TaskInstructionKind::ReadBuffer { buffer, value_slot } => {
                             let resource = readable(&slots, *buffer)?;
@@ -907,6 +925,21 @@ impl Runtime<'_> {
                             else {
                                 return Err("reference handle unavailable".into());
                             };
+                            let succeeds = self
+                                .script
+                                .join_outcomes
+                                .get(self.join_decision)
+                                .copied()
+                                .unwrap_or(true);
+                            self.join_decision += 1;
+                            if !succeeds {
+                                // Card `CTP-7`: non-returning backend join failure.
+                                // Abort immediately with no quiescence, no environment
+                                // reclamation or buffer drop, no result published, and
+                                // no further parent steps.
+                                self.events.push(TaskEvent::JoinFailed { task: child });
+                                return Ok(Some(child));
+                            }
                             // Read the shares this borrower holds before the
                             // join returns them, so the returned identities are
                             // the ledger's, not the caller's claim.
@@ -965,9 +998,13 @@ impl Runtime<'_> {
                             }
                         }
                     }
-                    Ok(())
+                    Ok(None)
                 })();
-                result.map_err(|message| problem(id, instruction.span, message))?;
+                if let Some(child) =
+                    result.map_err(|message| problem(id, instruction.span, message))?
+                {
+                    return Ok(ExecutionExit::JoinFailed { child });
+                }
             }
             self.source_lines(id, task, block_id, block.instructions.len(), &slots)
                 .map_err(|message| problem(id, block.terminator.span, message))?;
@@ -1177,9 +1214,15 @@ impl Runtime<'_> {
                             // Leaf workers have no shared state. Eager reference
                             // evaluation selects a legal schedule, not a claim
                             // that the native worker completed before spawn returned.
-                            let outcome = self
+                            let outcome = match self
                                 .execute(*worker, child, arguments.clone())
-                                .map_err(|e| e.to_string())?;
+                                .map_err(|e| e.to_string())?
+                            {
+                                ExecutionExit::Completed(outcome) => outcome,
+                                ExecutionExit::JoinFailed { .. } => {
+                                    return Err("leaf worker cannot abort on join".into());
+                                }
+                            };
                             // Card `W48-QR-TASK-RECORD-CAPTURES`: a record names
                             // every owned leaf; the historical two outcomes one.
                             let returned = outcome.owned_identities();
@@ -1266,6 +1309,9 @@ impl Runtime<'_> {
                                 );
                                 block_id = *error;
                             }
+                            TaskOutcome::JoinAborted { .. } => {
+                                return Err("reference aborted outcome cannot be unpacked".into());
+                            }
                         }
                     }
                     TaskTerminatorKind::Return { value } => {
@@ -1306,7 +1352,7 @@ impl Runtime<'_> {
             if let Some(outcome) =
                 result.map_err(|message| problem(id, block.terminator.span, message))?
             {
-                return Ok(outcome);
+                return Ok(ExecutionExit::Completed(outcome));
             }
         }
     }
@@ -1355,6 +1401,7 @@ pub fn execute_with_source_lines(
         module: checked.module(),
         script,
         decision: 0,
+        join_decision: 0,
         worker_allocations,
         allocation_decisions: BTreeMap::new(),
         buffers: BTreeMap::new(),
@@ -1369,12 +1416,19 @@ pub fn execute_with_source_lines(
         io_lines: vec![],
         collects: vec![],
     };
-    let root_outcome = runtime.execute(runtime.module.entry, 0, vec![])?;
+    let exit = runtime.execute(runtime.module.entry, 0, vec![])?;
     if runtime.decision < script.spawn_outcomes.len() {
         return Err(problem(
             runtime.module.entry,
             TaskSpan::default(),
             "reference script contains unused creation outcomes",
+        ));
+    }
+    if runtime.join_decision < script.join_outcomes.len() {
+        return Err(problem(
+            runtime.module.entry,
+            TaskSpan::default(),
+            "reference script contains unused join outcomes",
         ));
     }
     if runtime.allocation_decisions.get(&0).copied().unwrap_or(0) < script.allocation_outcomes.len()
@@ -1404,17 +1458,23 @@ pub fn execute_with_source_lines(
             ));
         }
     }
-    if !runtime.buffers.is_empty() || !runtime.buffer_events.is_empty() {
-        return Err(problem(
-            runtime.module.entry,
-            TaskSpan::default(),
-            "reference exit retains buffer custody or unjoined observations",
-        ));
-    }
-    runtime.events.push(TaskEvent::Result {
-        task: 0,
-        outcome: root_outcome.clone(),
-    });
+    let root_outcome = match exit {
+        ExecutionExit::Completed(root_outcome) => {
+            if !runtime.buffers.is_empty() || !runtime.buffer_events.is_empty() {
+                return Err(problem(
+                    runtime.module.entry,
+                    TaskSpan::default(),
+                    "reference exit retains buffer custody or unjoined observations",
+                ));
+            }
+            runtime.events.push(TaskEvent::Result {
+                task: 0,
+                outcome: root_outcome.clone(),
+            });
+            root_outcome
+        }
+        ExecutionExit::JoinFailed { child } => TaskOutcome::JoinAborted { child },
+    };
     runtime.observations.push(TaskObservation {
         task: 0,
         function: runtime.module.entry,
@@ -1519,6 +1579,9 @@ fn render_result(output: &mut String, task: u64, outcome: &TaskOutcome) {
             for leaf in leaves {
                 render_result(output, task, leaf);
             }
+        }
+        TaskOutcome::JoinAborted { child } => {
+            writeln!(output, "QCORE_TASK_JOIN_FAILED {child}").unwrap()
         }
     }
 }
@@ -1631,6 +1694,9 @@ pub fn render_task_event(event: &TaskEvent) -> String {
             )
             .unwrap(),
             TaskEvent::Join { task } => writeln!(output, "QCORE_TASK_JOIN {task}").unwrap(),
+            TaskEvent::JoinFailed { task } => {
+                writeln!(output, "QCORE_TASK_JOIN_FAILED {task}").unwrap()
+            }
             TaskEvent::Result { task, outcome } => render_result(&mut output, *task, outcome),
         }
     }

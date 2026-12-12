@@ -124,6 +124,7 @@ fn encode_event(event: &ObservedEvent) -> u64 {
             9 + 16 * (task + 8 * encoded)
         }
         ObservedEvent::Joined { child } => 10 + 16 * child,
+        ObservedEvent::JoinFailed { child } => 12 + 16 * child,
     }
 }
 

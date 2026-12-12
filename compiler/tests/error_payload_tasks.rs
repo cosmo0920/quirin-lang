@@ -210,6 +210,7 @@ fn reference(module: &CompiledModule, spawn: bool, worker: &[bool]) -> String {
             &TaskExecutionScript {
                 spawn_outcomes: vec![spawn],
                 allocation_outcomes: vec![true],
+                join_outcomes: vec![],
             },
             &if worker.is_empty() {
                 BTreeMap::new()

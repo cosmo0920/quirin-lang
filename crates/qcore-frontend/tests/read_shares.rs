@@ -112,6 +112,7 @@ fn two_complementary_halves_admit_two_readers_of_one_allocation() {
         &TaskExecutionScript {
             spawn_outcomes: vec![true, true],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();
@@ -307,6 +308,7 @@ fn a_failed_second_creation_returns_only_its_own_share() {
         &TaskExecutionScript {
             spawn_outcomes: vec![true, false],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();

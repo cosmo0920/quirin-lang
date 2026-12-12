@@ -186,6 +186,12 @@ pub enum TaskOutcome {
     /// the record names every identity it holds and holds every identity it
     /// names, as a single owned result does.
     Record(Vec<TaskOutcome>),
+    /// Card `CTP-7`: non-returning backend join failure abort on `child`.
+    /// Carries no custody and can never be unpacked as a normal or catchable
+    /// error outcome; no quiescence is established and no result is published.
+    JoinAborted {
+        child: TaskId,
+    },
 }
 
 impl TaskOutcome {
@@ -204,7 +210,8 @@ impl TaskOutcome {
             TaskOutcome::Unit
             | TaskOutcome::I32(_)
             | TaskOutcome::Fixed { .. }
-            | TaskOutcome::Error(_) => vec![],
+            | TaskOutcome::Error(_)
+            | TaskOutcome::JoinAborted { .. } => vec![],
         }
     }
 }

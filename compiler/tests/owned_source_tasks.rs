@@ -154,6 +154,7 @@ fn matches_reference(
         &TaskExecutionScript {
             spawn_outcomes: spawns,
             allocation_outcomes: allocations,
+            join_outcomes: vec![],
         },
     )
     .unwrap();
@@ -523,6 +524,7 @@ static void *allocate_for_task(size_t size, uint64_t task, uint64_t attempt) {{
             &TaskExecutionScript {
                 spawn_outcomes: vec![true],
                 allocation_outcomes: vec![true],
+                join_outcomes: vec![],
             },
             &[(1, vec![!fails])].into(),
         )

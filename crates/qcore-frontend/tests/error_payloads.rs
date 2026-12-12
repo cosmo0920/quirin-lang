@@ -138,6 +138,7 @@ fn run(module: &CheckedTaskModule, spawn: bool, worker: &[bool]) -> String {
         &TaskExecutionScript {
             spawn_outcomes: vec![spawn],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
         &if worker.is_empty() {
             BTreeMap::new()
@@ -278,6 +279,7 @@ fn a_failed_creation_leaves_the_payload_with_the_parent() {
             &TaskExecutionScript {
                 spawn_outcomes: vec![false],
                 allocation_outcomes: vec![true],
+                join_outcomes: vec![],
             },
         )
         .unwrap()

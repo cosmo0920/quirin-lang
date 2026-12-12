@@ -34,3 +34,19 @@ import QCore.Ct15JoinFailure
 #print axioms QCore.Ct15JoinFailure.free_before_abort_is_refused
 #print axioms QCore.Ct15JoinFailure.read_before_abort_is_refused
 #print axioms QCore.Ct15JoinFailure.missing_abort_is_refused
+
+-- Card `CTP-7`: F02 join-failure reference-executor binding and state-machine agreement.
+#print axioms QCore.Ct15JoinFailure.ct15_reference_run_is_an_admitted_causal_order
+#print axioms QCore.Ct15JoinFailure.ct15_control_run_is_an_admitted_causal_order
+#print axioms QCore.Ct15JoinFailure.ct15_reference_trace_digest_pin
+#print axioms QCore.Ct15JoinFailure.ct15_reference_run_discharges_join_failure_trace
+#print axioms QCore.Ct15JoinFailure.stepEvent_preserves_join_failure_invariant
+#print axioms QCore.Ct15JoinFailure.replayTrace_preserves_join_failure_invariant
+#print axioms QCore.Ct15JoinFailure.ct15_reference_trace_agrees_with_state_machine
+#print axioms QCore.Ct15JoinFailure.ct15_control_trace_agrees_with_state_machine
+#print axioms QCore.Ct15JoinFailure.an_admitted_ct15_rendering_is_the_reference_run
+#print axioms QCore.Ct15JoinFailure.every_admitted_ct15_rendering_discharges_and_agrees
+#print axioms QCore.Ct15JoinFailure.ct15_control_trace_is_refused_as_join_failure
+#print axioms QCore.Ct15JoinFailure.ct15_reclamation_after_join_failure_trace_is_refused
+#print axioms QCore.Ct15JoinFailure.ct15_post_join_return_trace_is_refused
+#print axioms QCore.Ct15JoinFailure.ct15_reclamation_after_join_failure_refused_by_state_machine

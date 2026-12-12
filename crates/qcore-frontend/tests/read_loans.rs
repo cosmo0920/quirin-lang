@@ -138,6 +138,7 @@ fn one_scoped_read_loan_checks_and_returns_authority_at_join() {
         &TaskExecutionScript {
             spawn_outcomes: vec![true],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();
@@ -172,6 +173,7 @@ fn failed_creation_restores_the_lender_without_opening_a_loan() {
         &TaskExecutionScript {
             spawn_outcomes: vec![false],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();
@@ -474,6 +476,7 @@ fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
         &TaskExecutionScript {
             spawn_outcomes: vec![true],
             allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();

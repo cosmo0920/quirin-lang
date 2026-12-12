@@ -588,6 +588,7 @@ fn reference(module: &CompiledModule, spawn_outcomes: Vec<bool>) -> (String, Str
         &TaskExecutionScript {
             spawn_outcomes,
             allocation_outcomes: Vec::new(),
+            join_outcomes: vec![],
         },
         &BTreeMap::new(),
         composed.sites(),

@@ -169,6 +169,7 @@ fn checked_creation_outcomes_and_copied_scalar_reference_are_distinct() {
         &TaskExecutionScript {
             allocation_outcomes: vec![],
             spawn_outcomes: vec![false],
+            join_outcomes: vec![],
         },
     )
     .unwrap();
@@ -183,7 +184,8 @@ fn checked_creation_outcomes_and_copied_scalar_reference_are_distinct() {
             &checked,
             &TaskExecutionScript {
                 allocation_outcomes: vec![],
-                spawn_outcomes: vec![false, true]
+                spawn_outcomes: vec![false, true],
+                join_outcomes: vec![],
             }
         )
         .is_err()
@@ -572,6 +574,7 @@ fn infallible_result_extraction_keeps_an_existing_sibling_live_until_explicit_jo
         &TaskExecutionScript {
             allocation_outcomes: vec![],
             spawn_outcomes: vec![true, false],
+            join_outcomes: vec![],
         },
     )
     .unwrap();
@@ -877,4 +880,82 @@ fn the_ir_refuses_an_owner_byte_read_past_the_extent() {
     ));
     let message = refusal(&module);
     assert!(message.contains("outside the payload's"), "{message}");
+}
+
+#[test]
+fn join_failure_aborts_without_quiescence_reclamation_or_result() {
+    let checked = check_task_module(&module(None)).unwrap();
+
+    // Missing join decision and explicit `true` agree identically.
+    let default_run = execute_task_module(&checked, &TaskExecutionScript::default()).unwrap();
+    let explicit_ok = execute_task_module(
+        &checked,
+        &TaskExecutionScript {
+            join_outcomes: vec![true],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(explicit_ok, default_run);
+    assert_eq!(explicit_ok.root_outcome, TaskOutcome::I32(-42));
+    assert!(explicit_ok.tasks[1].joined);
+
+    // Failing join aborts immediately: no quiescence, no child result, no
+    // root result, no further parent steps.
+    let failed = execute_task_module(
+        &checked,
+        &TaskExecutionScript {
+            join_outcomes: vec![false],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(failed.root_outcome, TaskOutcome::JoinAborted { child: 1 });
+    assert_eq!(failed.tasks.len(), 2);
+    assert!(!failed.tasks[1].joined);
+    assert_eq!(
+        failed.events,
+        vec![
+            TaskEvent::Spawn { task: 1, worker: 1 },
+            TaskEvent::JoinFailed { task: 1 },
+        ]
+    );
+    assert_eq!(
+        render_task_observation(&failed),
+        "QCORE_TASK_SPAWN 1 1\nQCORE_TASK_JOIN_FAILED 1\n"
+    );
+
+    // Unused supplied join decisions reject (both after abort, after success,
+    // and when spawn fails before reaching join).
+    assert!(
+        execute_task_module(
+            &checked,
+            &TaskExecutionScript {
+                join_outcomes: vec![false, true],
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        execute_task_module(
+            &checked,
+            &TaskExecutionScript {
+                join_outcomes: vec![true, true],
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        execute_task_module(
+            &checked,
+            &TaskExecutionScript {
+                spawn_outcomes: vec![false],
+                join_outcomes: vec![false],
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
 }
