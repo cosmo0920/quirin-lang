@@ -904,6 +904,7 @@ fn native_end_to_end_programs_match_the_reference() {
         let script = TaskExecutionScript {
             spawn_outcomes: spawns,
             allocation_outcomes: vec![],
+            join_outcomes: vec![],
         };
         let (out, err) = reference(&module, &script);
         match name {

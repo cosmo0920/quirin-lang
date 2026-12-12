@@ -12,26 +12,34 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! `CTP-6` — CT15 proof leg ("Backend join failure — No quiescence, no
-//! environment reclamation"), bound on route (b) to `QCore.Ct15JoinFailure`
-//! (`proof/AuditCt15JoinFailure.lean`) with zero production changes.
+//! `CTP-6` + `CTP-7` — CT15 proof leg ("Backend join failure — No quiescence,
+//! no environment reclamation"), bound to `QCore.Ct15JoinFailure`
+//! (`proof/AuditCt15JoinFailure.lean`) and `QCore.TaskTraceJoinFailure`
+//! (`proof/AuditTaskTraceJoinFailure.lean`).
 //!
-//! `TaskEvent` and `TaskExecutionScript` in `qcore-core` model only returning
-//! reference runs (where join succeeds). This leg binds `QCore.Ct15JoinFailure`
-//! directly to CT15's own artifact (`compiler/tests/fixtures/ct/CT15/case.qr`):
+//! Card `CTP-7` adds a conservative non-returning join-failure transition to
+//! `qcore-core` (`TaskExecutionScript::join_outcomes`, `TaskEvent::JoinFailed`,
+//! `TaskOutcome::JoinAborted`) and extends the F02 trace relation
+//! (`ObservedEvent::JoinFailed`, `TraceRelationViolation::JoinFailureNotTerminal`).
+//! This leg binds `QCore.Ct15JoinFailure` directly to CT15's own artifact
+//! (`compiler/tests/fixtures/ct/CT15/case.qr`):
 //! 1. compiles `fixtures/ct/CT15/case.qr` through `compile_files` (checked
 //!    `TaskModule` + emitted C);
 //! 2. extracts CT15's lowered CFG step sequence (`[Spawn(1, 0), Join(1), Ret(0)]`)
 //!    directly from `checked.as_scoped_tasks()` and verifies its digest equals
 //!    `CT15_LEAN_JOIN_FAILURE_DIGEST` (cross-checked by `proof_leg_digests.rs`);
-//! 3. replays the extracted step sequence through the clause-for-clause
-//!    transcription of `QCore.Ct15JoinFailure` under both `JoinOutcome::Failed`
-//!    (aborts with `quiescent = false`, `env_reclaimed = false`,
-//!    `result_published = false`; post-join `Ret`, `ReclaimEnv`, and
-//!    `PublishResult` are all refused) and `JoinOutcome::Succeeded` (control:
-//!    reaches quiescence, reclaims environment, publishes result, agreeing with
-//!    `execute_task_module`);
-//! 4. verifies invariant-violation mutants are refused;
+//! 3. executes CT15's checked `TaskModule` through the real reference executor
+//!    `execute_task_module` under `join_outcomes: [false]`, verifying the
+//!    fail-closed abort outcome (`TaskOutcome::JoinAborted { child: 1 }`),
+//!    non-quiescence (`!tasks[1].joined`), exact event list & rendering
+//!    (`QCORE_TASK_SPAWN 1 0\nQCORE_TASK_JOIN_FAILED 1\n`), F02
+//!    `AdmittedCausalOrder::derive`, Lean-kernel-proved F02 trace digest
+//!    (`CT15_REFERENCE_TRACE_DIGEST`), and `discharges_ct15_join_failure_trace`
+//!    over every admitted linearization;
+//! 4. verifies controls: successful-join script (`default` and `[true]`) binds
+//!    to the opposite outcome (`TaskOutcome::I32(42)`, `joined = true`),
+//!    mutants reclaiming or returning after join failure are refused, and
+//!    unused join decisions are refused by `execute_task_module`;
 //! 5. verifies the emitted C's `qcore_task_collect` action order on CT15's own
 //!    `module.c_source` satisfies `discharges_join_collect_order` (join call
 //!    before abort-on-failure guard, and guard strictly before both
@@ -41,8 +49,12 @@
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
 use qcore_core::scoped_tasks::TaskOutcome;
 use qcore_core::task_execution::{
-    BlockId, TaskExecutionScript, TaskInstructionKind, TaskModule, TaskTerminatorKind,
-    execute_task_module,
+    BlockId, TaskEvent, TaskExecutionScript, TaskInstructionKind, TaskModule, TaskTerminatorKind,
+    execute_task_module, render_task_observation,
+};
+use qcore_core::task_trace_relation::{
+    AdmittedCausalOrder, ObservedEvent, ObservedOutcome, TraceRelationViolation,
+    admitted_linearizations, parse_observed_trace, reference_trace, relate,
 };
 
 const CT15_SOURCE: &str = include_str!("fixtures/ct/CT15/case.qr");
@@ -50,6 +62,11 @@ const CT15_SOURCE: &str = include_str!("fixtures/ct/CT15/case.qr");
 /// `QCore.Ct15JoinFailure.ct15_join_failure_digest`, proved by the Lean kernel
 /// on CT15's extracted lowered step sequence `[Spawn(1, 0), Join(1), Ret(0)]`.
 const CT15_LEAN_JOIN_FAILURE_DIGEST: u64 = 9017819030837437776;
+
+/// `QCore.Ct15JoinFailure.ct15_reference_trace_digest_pin`, proved by the Lean
+/// kernel on CT15's 2-event F02 join-failure reference trace
+/// `[Spawned { child: 1, worker: 0 }, JoinFailed { child: 1 }]`.
+const CT15_REFERENCE_TRACE_DIGEST: u64 = 8876998356960765300;
 
 const DIGEST_SEED: u64 = 1469598103934665603;
 const DIGEST_MUL: u64 = 1000003;
@@ -59,24 +76,6 @@ enum JoinStep {
     Spawn { child: u64, worker: u64 },
     Join { child: u64 },
     Ret { task: u64 },
-    ReclaimEnv { child: u64 },
-    PublishResult { task: u64 },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum JoinOutcome {
-    Succeeded,
-    Failed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-struct EnvState {
-    env_allocated: bool,
-    child_spawned: bool,
-    quiescent: bool,
-    env_reclaimed: bool,
-    result_published: bool,
-    aborted: bool,
 }
 
 fn encode_step(step: JoinStep) -> u64 {
@@ -84,8 +83,6 @@ fn encode_step(step: JoinStep) -> u64 {
         JoinStep::Spawn { child, worker } => 1 + 8 * (child + 64 * worker),
         JoinStep::Join { child } => 2 + 8 * child,
         JoinStep::Ret { task } => 3 + 8 * task,
-        JoinStep::ReclaimEnv { child } => 4 + 8 * child,
-        JoinStep::PublishResult { task } => 5 + 8 * task,
     }
 }
 
@@ -97,84 +94,106 @@ fn mix_steps(steps: &[JoinStep]) -> u64 {
     })
 }
 
-fn step(outcome: JoinOutcome, state: EnvState, action: JoinStep) -> Option<EnvState> {
-    if state.aborted {
-        return None;
-    }
-    match action {
-        JoinStep::Spawn { .. } => {
-            if !state.child_spawned {
-                Some(EnvState {
-                    env_allocated: true,
-                    child_spawned: true,
-                    ..state
-                })
-            } else {
-                None
-            }
-        }
-        JoinStep::Join { .. } => {
-            if state.child_spawned && !state.quiescent {
-                match outcome {
-                    JoinOutcome::Succeeded => Some(EnvState {
-                        quiescent: true,
-                        env_reclaimed: true,
-                        ..state
-                    }),
-                    JoinOutcome::Failed => Some(EnvState {
-                        quiescent: false,
-                        env_reclaimed: false,
-                        result_published: false,
-                        aborted: true,
-                        ..state
-                    }),
-                }
-            } else {
-                None
-            }
-        }
-        JoinStep::Ret { .. } => {
-            if !state.child_spawned || state.quiescent {
-                Some(EnvState {
-                    result_published: true,
-                    ..state
-                })
-            } else {
-                None
-            }
-        }
-        JoinStep::ReclaimEnv { .. } => {
-            if state.env_allocated && state.quiescent && !state.env_reclaimed {
-                Some(EnvState {
-                    env_reclaimed: true,
-                    ..state
-                })
-            } else {
-                None
-            }
-        }
-        JoinStep::PublishResult { .. } => {
-            if state.quiescent && !state.result_published {
-                Some(EnvState {
-                    result_published: true,
-                    ..state
-                })
-            } else {
-                None
-            }
+fn natural(value: i32) -> u64 {
+    u64::try_from(value).expect("CT15's trace carries no negative payload")
+}
+
+fn encode_outcome(outcome: &ObservedOutcome) -> u64 {
+    match outcome {
+        ObservedOutcome::Unit => 0,
+        ObservedOutcome::I32(value) => 1 + 4 * natural(*value),
+        ObservedOutcome::Buffer(buffer) => 2 + 4 * buffer,
+        ObservedOutcome::Error(_)
+        | ObservedOutcome::ErrorWithBuffer { .. }
+        | ObservedOutcome::Fixed { .. } => {
+            panic!("unexpected outcome variant in CT15's trace: {outcome:?}")
         }
     }
 }
 
-fn replay(outcome: JoinOutcome, mut state: EnvState, steps: &[JoinStep]) -> Option<EnvState> {
-    for &action in steps {
-        state = step(outcome, state, action)?;
+fn encode_event(event: &ObservedEvent) -> u64 {
+    match event {
+        ObservedEvent::Allocated {
+            task,
+            buffer,
+            payload,
+        } => 1 + 16 * (task + 8 * (buffer + 64 * natural(*payload))),
+        ObservedEvent::AllocationFailed { task } => 2 + 16 * task,
+        ObservedEvent::Spawned { child, worker } => 3 + 16 * (child + 8 * worker),
+        ObservedEvent::CreationFailed { worker } => 4 + 16 * worker,
+        ObservedEvent::Read {
+            task,
+            buffer,
+            value,
+        } => 5 + 16 * (task + 8 * (buffer + 64 * natural(*value))),
+        ObservedEvent::Written {
+            task,
+            buffer,
+            value,
+        } => 11 + 16 * (task + 8 * (buffer + 64 * natural(*value))),
+        ObservedEvent::Dropped { task, buffer } => 6 + 16 * (task + 8 * buffer),
+        ObservedEvent::Loaned { borrower, buffer } => 7 + 16 * (borrower + 8 * buffer),
+        ObservedEvent::Returned { borrower, buffer } => 8 + 16 * (borrower + 8 * buffer),
+        ObservedEvent::Completed { task, outcome } => 9 + 16 * (task + 8 * encode_outcome(outcome)),
+        ObservedEvent::Joined { child } => 10 + 16 * child,
+        ObservedEvent::JoinFailed { child } => 12 + 16 * child,
     }
-    Some(state)
 }
 
-fn preserves_join_failure_invariant(state: EnvState) -> bool {
-    !state.aborted || (!state.quiescent && !state.env_reclaimed && !state.result_published)
+fn mix_trace(trace: &[ObservedEvent]) -> u64 {
+    trace.iter().fold(DIGEST_SEED, |acc, event| {
+        acc.wrapping_mul(DIGEST_MUL)
+            .wrapping_add(encode_event(event))
+            .wrapping_add(1)
+    })
+}
+
+fn projection(trace: &[ObservedEvent], actor: u64) -> Vec<ObservedEvent> {
+    trace
+        .iter()
+        .filter(|event| event.actor() == Some(actor))
+        .cloned()
+        .collect()
+}
+
+fn expected_join_failure_trace() -> Vec<ObservedEvent> {
+    vec![
+        ObservedEvent::Spawned {
+            child: 1,
+            worker: 0,
+        },
+        ObservedEvent::JoinFailed { child: 1 },
+    ]
+}
+
+fn discharges_ct15_join_failure_trace(trace: &[ObservedEvent]) -> bool {
+    trace.len() == 2
+        && projection(trace, 0) == expected_join_failure_trace()
+        && trace
+            .iter()
+            .filter(|e| matches!(e, ObservedEvent::Spawned { child: 1, .. }))
+            .count()
+            == 1
+        && trace
+            .iter()
+            .filter(|e| matches!(e, ObservedEvent::JoinFailed { .. }))
+            .count()
+            == 1
+        && trace
+            .iter()
+            .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
+            .count()
+            == 0
+        && trace
+            .iter()
+            .filter(|e| matches!(e, ObservedEvent::Dropped { .. }))
+            .count()
+            == 0
+        && trace
+            .iter()
+            .filter(|e| matches!(e, ObservedEvent::Completed { .. }))
+            .count()
+            == 0
 }
 
 /// Extract the spawn/join/return step sequence from the checked `TaskModule`'s
@@ -282,7 +301,7 @@ fn ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape() {
         .expect("CT15 must lower to a checked task module");
 
     // 1. Extract lowered CFG steps directly from CT15's own artifact and check
-    //    the Lean-kernel-proved digest pin.
+    //    the Lean-kernel-proved CFG digest pin.
     let steps = extract_ct15_steps(checked.module());
     assert_eq!(
         steps,
@@ -301,84 +320,150 @@ fn ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape() {
         "CT15 lowered CFG steps must reproduce QCore.Ct15JoinFailure.ct15_join_failure_digest"
     );
 
-    // 2. Join-failure arm: aborts at Join with no quiescence, no reclamation,
-    //    no publication; post-join Return, ReclaimEnv, and PublishResult refuse.
-    let failed_prefix = replay(JoinOutcome::Failed, EnvState::default(), &steps[..2])
-        .expect("spawn + failing join transitions to aborted state");
-    assert!(failed_prefix.aborted);
-    assert!(!failed_prefix.quiescent);
-    assert!(!failed_prefix.env_reclaimed);
-    assert!(!failed_prefix.result_published);
-    assert!(preserves_join_failure_invariant(failed_prefix));
-
+    // 2. Join-failure arm through the real reference executor (`execute_task_module`):
+    //    aborts fail-closed at Join with no quiescence, no child result or
+    //    environment reclamation, and no root result published.
+    let failed_obs = execute_task_module(
+        checked,
+        &TaskExecutionScript {
+            join_outcomes: vec![false],
+            ..Default::default()
+        },
+    )
+    .expect("CT15 join-failure script must execute and abort fail-closed");
     assert_eq!(
-        replay(JoinOutcome::Failed, EnvState::default(), &steps),
-        None,
-        "post-join return must be unreachable after join-failure abort"
+        failed_obs.root_outcome,
+        TaskOutcome::JoinAborted { child: 1 }
     );
+    assert_eq!(failed_obs.tasks.len(), 2);
+    assert!(!failed_obs.tasks[1].joined);
     assert_eq!(
-        replay(
-            JoinOutcome::Failed,
-            EnvState::default(),
-            &[
-                JoinStep::Spawn {
-                    child: 1,
-                    worker: 0
-                },
-                JoinStep::Join { child: 1 },
-                JoinStep::ReclaimEnv { child: 1 },
-            ],
-        ),
-        None,
-        "environment reclamation after join failure must be refused"
+        failed_obs.events,
+        vec![
+            TaskEvent::Spawn { task: 1, worker: 0 },
+            TaskEvent::JoinFailed { task: 1 },
+        ]
     );
+    let rendered = render_task_observation(&failed_obs);
+    assert_eq!(rendered, "QCORE_TASK_SPAWN 1 0\nQCORE_TASK_JOIN_FAILED 1\n");
+    let parsed = parse_observed_trace(&rendered).expect("rendered join-failure trace must parse");
+    let ref_trace = reference_trace(&failed_obs).expect("join-failure trace must encode into F02");
+    assert_eq!(parsed, ref_trace);
+
+    let order = AdmittedCausalOrder::derive(&failed_obs)
+        .expect("CT15 join-failure observation must derive an F02 AdmittedCausalOrder");
+    assert_eq!(order.events(), expected_join_failure_trace().as_slice());
     assert_eq!(
-        replay(
-            JoinOutcome::Failed,
-            EnvState::default(),
-            &[
-                JoinStep::Spawn {
-                    child: 1,
-                    worker: 0
-                },
-                JoinStep::Join { child: 1 },
-                JoinStep::PublishResult { task: 0 },
-            ],
-        ),
-        None,
-        "result publication after join failure must be refused"
+        mix_trace(order.events()),
+        CT15_REFERENCE_TRACE_DIGEST,
+        "CT15 F02 join-failure trace must reproduce QCore.Ct15JoinFailure.ct15_reference_trace_digest_pin"
     );
+    let linearizations =
+        admitted_linearizations(&order, 64).expect("bounded linearization search must complete");
+    assert_eq!(linearizations, vec![expected_join_failure_trace()]);
+    for trace in &linearizations {
+        assert!(discharges_ct15_join_failure_trace(trace));
+    }
 
-    // 3. Invariant non-vacuity controls (mutants).
-    assert!(!preserves_join_failure_invariant(EnvState {
-        env_reclaimed: true,
-        ..failed_prefix
-    }));
-    assert!(!preserves_join_failure_invariant(EnvState {
-        quiescent: true,
-        ..failed_prefix
-    }));
-    assert!(!preserves_join_failure_invariant(EnvState {
-        result_published: true,
-        ..failed_prefix
-    }));
-
-    // 4. Successful-join control agrees with reference execution.
-    let ok_state = replay(JoinOutcome::Succeeded, EnvState::default(), &steps)
-        .expect("successful-join control must reach completion");
-    assert!(!ok_state.aborted);
-    assert!(ok_state.quiescent);
-    assert!(ok_state.env_reclaimed);
-    assert!(ok_state.result_published);
-    assert!(preserves_join_failure_invariant(ok_state));
-
+    // 3. Controls:
+    // (a) Successful-join script (default and explicit `[true]`) binds to the
+    //     opposite outcome (`TaskOutcome::I32(42)`, `joined = true`).
     let reference = execute_task_module(checked, &TaskExecutionScript::default())
         .expect("CT15 successful-join reference control must run");
     assert_eq!(reference.root_outcome, TaskOutcome::I32(42));
     assert_eq!(reference.tasks.len(), 2);
     assert!(reference.tasks[1].joined);
+    let explicit_ok = execute_task_module(
+        checked,
+        &TaskExecutionScript {
+            join_outcomes: vec![true],
+            ..Default::default()
+        },
+    )
+    .expect("CT15 explicit successful-join control must run");
+    assert_eq!(explicit_ok, reference);
+    let ok_order = AdmittedCausalOrder::derive(&explicit_ok)
+        .expect("CT15 successful-join control must derive an F02 order");
+    assert!(!discharges_ct15_join_failure_trace(ok_order.events()));
+    assert_eq!(
+        relate(&order, ok_order.events()),
+        Err(TraceRelationViolation::EventMultisetMismatch)
+    );
 
-    // 5. Emitted C collect-order check on CT15's own emitted C (host-supported
+    // (b) Mutant that reclaims (drops buffer) after the failure, and post-join
+    //     return mutant, are refused by F02 and by the discharge predicate.
+    let reclaim_after_failure = vec![
+        ObservedEvent::Spawned {
+            child: 1,
+            worker: 0,
+        },
+        ObservedEvent::JoinFailed { child: 1 },
+        ObservedEvent::Dropped { task: 0, buffer: 1 },
+    ];
+    assert!(!discharges_ct15_join_failure_trace(&reclaim_after_failure));
+    assert_eq!(
+        relate(&order, &reclaim_after_failure),
+        Err(TraceRelationViolation::EventMultisetMismatch)
+    );
+    let allocated_reclaim_after_failure = vec![
+        ObservedEvent::Allocated {
+            task: 0,
+            buffer: 1,
+            payload: 42,
+        },
+        ObservedEvent::Spawned {
+            child: 1,
+            worker: 0,
+        },
+        ObservedEvent::JoinFailed { child: 1 },
+        ObservedEvent::Dropped { task: 0, buffer: 1 },
+    ];
+    assert_eq!(
+        AdmittedCausalOrder::declare(allocated_reclaim_after_failure),
+        Err(TraceRelationViolation::JoinFailureNotTerminal)
+    );
+    let post_join_return = vec![
+        ObservedEvent::Spawned {
+            child: 1,
+            worker: 0,
+        },
+        ObservedEvent::JoinFailed { child: 1 },
+        ObservedEvent::Completed {
+            task: 0,
+            outcome: ObservedOutcome::I32(42),
+        },
+    ];
+    assert!(!discharges_ct15_join_failure_trace(&post_join_return));
+    assert_eq!(
+        AdmittedCausalOrder::declare(post_join_return),
+        Err(TraceRelationViolation::JoinFailureNotTerminal)
+    );
+
+    // (c) Unused join decision controls are refused by `execute_task_module`.
+    assert!(
+        execute_task_module(
+            checked,
+            &TaskExecutionScript {
+                join_outcomes: vec![false, true],
+                ..Default::default()
+            },
+        )
+        .is_err(),
+        "unused join decision after abort must be refused"
+    );
+    assert!(
+        execute_task_module(
+            checked,
+            &TaskExecutionScript {
+                join_outcomes: vec![true, true],
+                ..Default::default()
+            },
+        )
+        .is_err(),
+        "unused join decision after success must be refused"
+    );
+
+    // 4. Emitted C collect-order check on CT15's own emitted C (host-supported
     //    targets) plus non-vacuity mutants.
     if let Some(c_source) = module.c_source.as_deref() {
         let actions = extract_collect_actions(c_source);

@@ -1667,7 +1667,7 @@
       "mapping_status": "mapped",
       "route": "task",
       "source_fixture": "compiler/tests/fixtures/ct/CT15/case.qr",
-      "semantic_profile": "Linux ScopedCopyTasksV1 native fault evidence: a real i32-copy worker is created; successful control joins then frees the environment and returns 42. An injected native join failure establishes no quiescence and aborts before result publication or environment reclamation. The fault is supplied only by a test runtime adapter. Reference execution covers the successful control; native join failure has no returning reference transition. No source-owned payload/loan restoration, full runtime refinement or other-platform native conformance is claimed.",
+      "semantic_profile": "Linux ScopedCopyTasksV1 native fault evidence and reference join-failure proof leg (CTP-7): a real i32-copy worker is created; successful control joins then frees the environment and returns 42. Under `TaskExecutionScript { join_outcomes: [false] }`, `execute_task_module` models the non-returning backend join-failure abort (`TaskOutcome::JoinAborted`, `TaskEvent::JoinFailed`) with no quiescence, no environment reclamation or buffer drop, no result publication, and no further parent steps, bound through F02 (`QCore.TaskTraceJoinFailure`, `QCore.Ct15JoinFailure`) alongside lowered-CFG and emitted-C `qcore_task_collect` checks. Native `join_failure.h` execution remains observation-only (constraint 28); no source-owned payload/loan restoration, full runtime refinement or other-platform native conformance is claimed.",
       "harness_verdict_mode": "native_join_failure",
       "stages": {
         "parse": {

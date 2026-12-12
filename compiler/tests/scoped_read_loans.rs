@@ -170,6 +170,7 @@ fn reference(module: &CompiledModule, spawns: Vec<bool>, allocations: Vec<bool>)
             &TaskExecutionScript {
                 spawn_outcomes: spawns,
                 allocation_outcomes: allocations,
+                join_outcomes: vec![],
             },
         )
         .unwrap(),

@@ -116,6 +116,7 @@ fn two_disjoint_write_leases_are_admitted_and_named_by_their_own_profile() {
         &TaskExecutionScript {
             spawn_outcomes: vec![true, true],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();

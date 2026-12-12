@@ -33,6 +33,7 @@ fn source_import_enables_existing_checked_task_lowering() {
             &TaskExecutionScript {
                 spawn_outcomes: vec![created],
                 allocation_outcomes: vec![true],
+                join_outcomes: vec![],
             },
         )
         .unwrap();

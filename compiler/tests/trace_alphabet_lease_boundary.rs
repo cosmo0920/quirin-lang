@@ -159,6 +159,7 @@ fn reference_run(source: &str) -> TaskExecutionObservation {
         &TaskExecutionScript {
             spawn_outcomes: vec![true, true],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap()

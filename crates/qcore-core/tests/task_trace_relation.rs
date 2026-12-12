@@ -123,6 +123,7 @@ fn encode_event(event: &ObservedEvent) -> u64 {
         ObservedEvent::Returned { borrower, buffer } => 8 + 16 * (borrower + 8 * buffer),
         ObservedEvent::Completed { task, outcome } => 9 + 16 * (task + 8 * encode_outcome(outcome)),
         ObservedEvent::Joined { child } => 10 + 16 * child,
+        ObservedEvent::JoinFailed { child } => 12 + 16 * child,
     }
 }
 
@@ -761,5 +762,88 @@ fn error_with_buffer_outcome_tracks_buffer_lifetime_in_both_directions() {
     assert_eq!(
         AdmittedCausalOrder::declare(after_release),
         Err(TraceRelationViolation::ReleaseOrder { buffer: 1 })
+    );
+}
+
+/* --------------------- the join-failure rule (card CTP-7) */
+
+#[test]
+fn join_failure_abort_is_terminal_and_refuses_reclamation_or_publication() {
+    let admitted = parse_observed_trace("QCORE_TASK_SPAWN 1 0\nQCORE_TASK_JOIN_FAILED 1\n")
+        .expect("join failure line must parse");
+    let order = AdmittedCausalOrder::declare(admitted.clone()).unwrap();
+    assert!(relate(&order, &admitted).unwrap().is_reference_order());
+
+    // Reordering `JoinFailed` before `Spawned` violates actor 0's program order.
+    let mut reordered = admitted;
+    reordered.swap(0, 1);
+    assert_eq!(
+        relate(&order, &reordered),
+        Err(TraceRelationViolation::ActorOrder { actor: 0 })
+    );
+
+    // An abort with a live, unreclaimed buffer is admitted (no reclamation on
+    // join failure).
+    let with_live_buffer = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 42\nQCORE_TASK_SPAWN 1 0\nQCORE_TASK_JOIN_FAILED 1\n",
+    )
+    .unwrap();
+    assert!(AdmittedCausalOrder::declare(with_live_buffer).is_ok());
+
+    // Any post-abort reclamation (buffer drop) is refused.
+    let post_abort_drop = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 42\nQCORE_TASK_SPAWN 1 0\n\
+         QCORE_TASK_JOIN_FAILED 1\nQCORE_BUFFER_DROP 0 1\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(post_abort_drop),
+        Err(TraceRelationViolation::JoinFailureNotTerminal)
+    );
+
+    // Publishing a root result after or before join failure is refused.
+    let post_abort_result = parse_observed_trace(
+        "QCORE_TASK_SPAWN 1 0\nQCORE_TASK_JOIN_FAILED 1\nQCORE_TASK_RESULT 0 I32 42\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(post_abort_result),
+        Err(TraceRelationViolation::JoinFailureNotTerminal)
+    );
+    let pre_abort_result = parse_observed_trace(
+        "QCORE_TASK_SPAWN 1 0\nQCORE_TASK_RESULT 0 I32 42\nQCORE_TASK_JOIN_FAILED 1\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(pre_abort_result),
+        Err(TraceRelationViolation::JoinFailureNotTerminal)
+    );
+
+    // Publishing the failed child's completion before join failure is refused.
+    let child_published = parse_observed_trace(
+        "QCORE_TASK_SPAWN 1 0\nQCORE_TASK_RESULT 1 I32 42\nQCORE_TASK_JOIN_FAILED 1\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(child_published),
+        Err(TraceRelationViolation::JoinFailureNotTerminal)
+    );
+
+    // Join failure on an unspawned child is refused as `UnknownChild`.
+    let unknown_child = parse_observed_trace("QCORE_TASK_JOIN_FAILED 1\n").unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(unknown_child),
+        Err(TraceRelationViolation::UnknownChild { child: 1 })
+    );
+
+    // Join failure after a successful join on the same child is refused.
+    let after_join = parse_observed_trace(
+        "QCORE_TASK_SPAWN 1 0\nQCORE_TASK_RESULT 1 I32 42\n\
+         QCORE_TASK_JOIN 1\nQCORE_TASK_JOIN_FAILED 1\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(after_join),
+        Err(TraceRelationViolation::ActivityAfterJoin { child: 1 })
     );
 }

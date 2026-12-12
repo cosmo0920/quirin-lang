@@ -129,6 +129,7 @@ fn encode_event(event: &ObservedEvent) -> u64 {
             9 + 16 * (task + 8 * encoded)
         }
         ObservedEvent::Joined { child } => 10 + 16 * child,
+        ObservedEvent::JoinFailed { child } => 12 + 16 * child,
     }
 }
 
@@ -226,6 +227,7 @@ fn the_creation_failure_arm_derives_distinct_from_ct01_after_ctp1() {
     let fail_create = TaskExecutionScript {
         spawn_outcomes: vec![false],
         allocation_outcomes: Vec::new(),
+        join_outcomes: vec![],
     };
     for (case, source) in [("CT12", CT12_SOURCE), ("CT14", CT14_SOURCE)] {
         let order = reference_order(source, &fail_create).unwrap_or_else(|error| {

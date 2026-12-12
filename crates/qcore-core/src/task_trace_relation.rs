@@ -141,6 +141,14 @@ pub enum ObservedEvent {
     Joined {
         child: TaskId,
     },
+    /// Card `CTP-7`: non-returning backend join failure on `child`, attributed
+    /// to `ROOT_TASK` (P3) with subject `child`. Terminal abort: no quiescence,
+    /// no environment reclamation or buffer drop after failure, and no result
+    /// published. Conservative on every `JoinFailed`-free trace
+    /// (`QCore.TaskTraceJoinFailure.join_failure_free_traces_relate_exactly_as_before`).
+    JoinFailed {
+        child: TaskId,
+    },
 }
 
 impl ObservedEvent {
@@ -158,6 +166,7 @@ impl ObservedEvent {
             Self::Spawned { .. }
             | Self::CreationFailed { .. }
             | Self::Joined { .. }
+            | Self::JoinFailed { .. }
             | Self::Loaned { .. }
             | Self::Returned { .. } => Some(ROOT_TASK),
         }
@@ -186,7 +195,9 @@ impl ObservedEvent {
     /// about a child.
     pub fn subject(&self) -> Option<TaskId> {
         match self {
-            Self::Spawned { child, .. } | Self::Joined { child } => Some(*child),
+            Self::Spawned { child, .. } | Self::Joined { child } | Self::JoinFailed { child } => {
+                Some(*child)
+            }
             Self::Loaned { borrower, .. } | Self::Returned { borrower, .. } => Some(*borrower),
             Self::Completed { task, .. } if *task != ROOT_TASK => Some(*task),
             Self::Allocated { task, .. }
@@ -253,6 +264,9 @@ pub enum TraceRelationViolation {
     },
     /// R9 — the root's completion is not the final fact.
     RootResultNotFinal,
+    /// R10 (card `CTP-7`) — a join-failure abort is not unique and final, or
+    /// appears alongside a published root result or failed-child completion/join.
+    JoinFailureNotTerminal,
 }
 
 impl TraceRelationViolation {
@@ -280,6 +294,7 @@ impl TraceRelationViolation {
             Self::ActivityAfterJoin { .. } => 18,
             Self::LoanOrder { .. } => 19,
             Self::RootResultNotFinal => 20,
+            Self::JoinFailureNotTerminal => 21,
         }
     }
 }
@@ -424,6 +439,9 @@ pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParse
                 number(rest.next()).map(|worker| ObservedEvent::CreationFailed { worker })
             }
             "QCORE_TASK_JOIN" => number(rest.next()).map(|child| ObservedEvent::Joined { child }),
+            "QCORE_TASK_JOIN_FAILED" => {
+                number(rest.next()).map(|child| ObservedEvent::JoinFailed { child })
+            }
             "QCORE_TASK_RESULT" => {
                 let task = number(rest.next());
                 let kind = rest.next();
@@ -534,7 +552,9 @@ fn outcome(value: &TaskOutcome, index: usize) -> Result<ObservedOutcome, Referen
         // record outcome, so a run returning one is refused rather than encoded
         // — never flattened into its leaves' outcomes, which would read as
         // several completions of one task (constraint 15n's refusing side).
-        TaskOutcome::Record(_) => Err(ReferenceTraceError::UnsupportedOutcome { index }),
+        TaskOutcome::Record(_) | TaskOutcome::JoinAborted { .. } => {
+            Err(ReferenceTraceError::UnsupportedOutcome { index })
+        }
     }
 }
 
@@ -594,6 +614,7 @@ pub fn reference_trace(
                     buffer: *buffer,
                 },
                 TaskEvent::Join { task } => ObservedEvent::Joined { child: *task },
+                TaskEvent::JoinFailed { task } => ObservedEvent::JoinFailed { child: *task },
                 TaskEvent::Result { task, outcome: o } => ObservedEvent::Completed {
                     task: *task,
                     outcome: outcome(o, index)?,
@@ -760,6 +781,9 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
             .collect()
     };
 
+    let join_failed = single(&|event| matches!(event, ObservedEvent::JoinFailed { .. }));
+    let has_join_failure = !join_failed.is_empty();
+
     // R4: allocation is unique and first.
     let mut allocated: BTreeMap<ResourceId, (usize, i32)> = BTreeMap::new();
     for &buffer in &buffers {
@@ -841,9 +865,11 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
             return Err(V::ReleaseOrder { buffer });
         }
     }
-    for &buffer in allocated.keys() {
-        if !released.contains_key(&buffer) {
-            return Err(V::UnreleasedBuffer { buffer });
+    if !has_join_failure {
+        for &buffer in allocated.keys() {
+            if !released.contains_key(&buffer) {
+                return Err(V::UnreleasedBuffer { buffer });
+            }
         }
     }
 
@@ -884,9 +910,11 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
             joined.insert(child, index);
         }
     }
-    for &child in created.keys() {
-        if !joined.contains_key(&child) {
-            return Err(V::UnjoinedChild { child });
+    if !has_join_failure {
+        for &child in created.keys() {
+            if !joined.contains_key(&child) {
+                return Err(V::UnjoinedChild { child });
+            }
         }
     }
     for (&child, &join) in &joined {
@@ -935,12 +963,33 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
         }
     }
 
-    // R9: the root's completion is the final fact.
+    // R9: the root's completion is the final fact (for returning runs).
     let roots = single(
         &|event| matches!(event, ObservedEvent::Completed { task, .. } if *task == ROOT_TASK),
     );
-    if roots.len() != 1 || roots[0] + 1 != events.len() {
+    if !has_join_failure && (roots.len() != 1 || roots[0] + 1 != events.len()) {
         return Err(V::RootResultNotFinal);
+    }
+
+    // R10 (card `CTP-7`): a join-failure abort is unique, terminal, publishes
+    // no root result, and establishes neither quiescence nor completion
+    // publication for the failed child.
+    if has_join_failure {
+        if join_failed.len() != 1 || join_failed[0] + 1 != events.len() || !roots.is_empty() {
+            return Err(V::JoinFailureNotTerminal);
+        }
+        let ObservedEvent::JoinFailed {
+            child: failed_child,
+        } = events[join_failed[0]]
+        else {
+            unreachable!("selected a join failure");
+        };
+        let failed_child_completions = single(
+            &|event| matches!(event, ObservedEvent::Completed { task, .. } if *task == failed_child),
+        );
+        if joined.contains_key(&failed_child) || !failed_child_completions.is_empty() {
+            return Err(V::JoinFailureNotTerminal);
+        }
     }
     Ok(())
 }
@@ -1040,6 +1089,12 @@ impl AdmittedCausalOrder {
                 &|other| matches!(other, ObservedEvent::Completed { task, .. } if *task == ROOT_TASK),
             ) {
                 edges.insert((index, root));
+            }
+            // R10: a join-failure abort is the final fact.
+            if let Some(abort) =
+                index_of(&|other| matches!(other, ObservedEvent::JoinFailed { .. }))
+            {
+                edges.insert((index, abort));
             }
         }
         edges.retain(|&(from, to)| from != to);

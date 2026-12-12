@@ -89,6 +89,7 @@ fn encode_event(event: &ObservedEvent) -> u64 {
         ObservedEvent::Returned { borrower, buffer } => 8 + 16 * (borrower + 8 * buffer),
         ObservedEvent::Completed { task, outcome } => 9 + 16 * (task + 8 * encode_outcome(outcome)),
         ObservedEvent::Joined { child } => 10 + 16 * child,
+        ObservedEvent::JoinFailed { child } => 12 + 16 * child,
     }
 }
 
@@ -275,6 +276,7 @@ fn ct17_artifact_is_the_lean_proved_error_payload_transfer_shape() {
     let script = TaskExecutionScript {
         spawn_outcomes: vec![true],
         allocation_outcomes: vec![true],
+        join_outcomes: vec![],
     };
     let worker_allocations = BTreeMap::from([(1u64, vec![true, false])]);
     let events = ct17_events(&script, &worker_allocations);

@@ -1029,6 +1029,7 @@ fn failure_arms() -> [Arm; 2] {
             script: || TaskExecutionScript {
                 spawn_outcomes: vec![true, false],
                 allocation_outcomes: vec![],
+                join_outcomes: vec![],
             },
         },
         Arm {
@@ -1045,6 +1046,7 @@ fn failure_arms() -> [Arm; 2] {
             script: || TaskExecutionScript {
                 spawn_outcomes: vec![],
                 allocation_outcomes: vec![false],
+                join_outcomes: vec![],
             },
         },
     ]

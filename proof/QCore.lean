@@ -638,6 +638,7 @@ import QCore.TaskExecution
 import QCore.TaskRecordCaptures
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
+import QCore.TaskTraceJoinFailure
 import QCore.TaskTraceLeaseBoundary
 import QCore.TaskTraceRelation
 import QCore.TaskTraceWrites
