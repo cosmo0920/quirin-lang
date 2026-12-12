@@ -94,7 +94,7 @@ const FLUENT_BIT_CORE_SELECTION: &str = "contract/profiles/fluent-bit/core-throt
 /// by `--fluent-bit-plugin` / `--fb-plugin`.
 const FLUENT_BIT_PLUGIN_SELECTION: &str = "contract/profiles/fluent-bit/plugin-selection.json";
 
-/// Fluent Bit core + user-crate providers wired by `--fluent-bit-core` / `--fb-core`.
+/// The core and plugin presets share a library table with user checker bindings.
 const FLUENT_BIT_CORE_LIBRARY_PROVIDERS: &str =
     "contract/profiles/fluent-bit/core-library-providers.json";
 
@@ -172,6 +172,29 @@ struct Options {
     clear_cache: bool,
     fluent_bit_core: bool,
     fluent_bit_plugin: bool,
+}
+
+impl Options {
+    fn checker_selection(&self) -> Option<&'static str> {
+        if self.fluent_bit_core {
+            Some(FLUENT_BIT_CORE_SELECTION)
+        } else if self.fluent_bit_plugin {
+            Some(FLUENT_BIT_PLUGIN_SELECTION)
+        } else {
+            None
+        }
+    }
+
+    // Only the standard and checkpoint routes fold checker contributions.
+    // Never clear a cache that this invocation would not select itself.
+    fn use_default_fragments(&self) -> bool {
+        self.checker_selection().is_none()
+            && !self.no_function_linker
+            && !self
+                .forwarded
+                .iter()
+                .any(|arg| matches!(arg.as_str(), "--checkpoint-dir" | "--function-linker"))
+    }
 }
 
 fn parse(arguments: &[String]) -> Result<(Step, Options), String> {
@@ -1078,7 +1101,7 @@ fn prepare_all(
     } else {
         None
     };
-    if options.fluent_bit_core || options.fluent_bit_plugin {
+    if options.checker_selection().is_some() {
         let audit_bin = executable.as_deref().ok_or(
             "--fluent-bit-core / --fb-core / --fluent-bit-plugin / --fb-plugin requires --run",
         )?;
@@ -1161,7 +1184,7 @@ fn prepare_all(
         &reports,
         options,
     )?;
-    if options.clear_cache && options.run && !options.no_function_linker {
+    if options.clear_cache && options.run && options.use_default_fragments() {
         let fragments_dir = clang_build.output.join("function-fragments");
         if fragments_dir.exists() {
             let store = qcore_c_gateway::function_fragment::BinaryFragmentStore::new(
@@ -1303,7 +1326,7 @@ fn user_crate_checkers_command(
 /// Install and verify the user-crate checker plugins (`quirin-provider-libcurl`,
 /// `quirin-provider-onigmo`, `quirin-provider-openssl`, `quirin-provider-sqlite`,
 /// `quirin-provider-yyjson`, `quirin-provider-luajit`, `quirin-provider-wamr`)
-/// before `--fb-core` loads `providers/user-crates-load-path.json`.
+/// before either Fluent Bit preset loads `providers/user-crates-load-path.json`.
 fn prepare_user_crate_checkers(
     repository: &Path,
     audit_bin: &Path,
@@ -1369,17 +1392,10 @@ fn chained_current_arguments(
         "--report".into(),
         text(&reports.join("resource-diagnostics.json"))?.into(),
     ];
-    if options.fluent_bit_core {
+    if let Some(selection) = options.checker_selection() {
         current.extend([
             "--selection".into(),
-            text(&repository.join(FLUENT_BIT_CORE_SELECTION))?.into(),
-            "--library-providers".into(),
-            text(&repository.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS))?.into(),
-        ]);
-    } else if options.fluent_bit_plugin {
-        current.extend([
-            "--selection".into(),
-            text(&repository.join(FLUENT_BIT_PLUGIN_SELECTION))?.into(),
+            text(&repository.join(selection))?.into(),
             "--library-providers".into(),
             text(&repository.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS))?.into(),
         ]);
@@ -1387,14 +1403,7 @@ fn chained_current_arguments(
     if let Some(jobs) = &options.jobs {
         current.extend(["--jobs".into(), jobs.clone()]);
     }
-    let forwarded_selects_mode = options
-        .forwarded
-        .iter()
-        .any(|arg| arg == "--checkpoint-dir" || arg == "--function-linker");
-    // Unified `.qc` function-linker route for both default and `--fb-core`
-    // runs unless explicitly disabled via `--no-function-linker` or overridden
-    // by a forwarded `--checkpoint-dir` / `--function-linker` argument.
-    if !options.no_function_linker && !forwarded_selects_mode {
+    if options.use_default_fragments() {
         let fragments_dir = output.join("function-fragments");
         current.extend(["--function-linker".into(), text(&fragments_dir)?.into()]);
     }
@@ -1868,6 +1877,72 @@ mod tests {
     }
 
     #[test]
+    fn checker_presets_use_the_route_that_joins_verdicts_and_respect_explicit_modes() {
+        let repo = Path::new("/repo");
+        let out = Path::new("/out");
+        let argv = |options: &Options| {
+            chained_current_arguments(repo, out, out, out, out, out, options).unwrap()
+        };
+        for (flag, selection) in [
+            ("--fb-core", FLUENT_BIT_CORE_SELECTION),
+            ("--fluent-bit-core", FLUENT_BIT_CORE_SELECTION),
+            ("--fb-plugin", FLUENT_BIT_PLUGIN_SELECTION),
+            ("--fluent-bit-plugin", FLUENT_BIT_PLUGIN_SELECTION),
+        ] {
+            let options = parse(&args(&[
+                "--run",
+                "--jobs",
+                "8",
+                flag,
+                "--verbose",
+                "--clear-cache",
+            ]))
+            .unwrap()
+            .1;
+            assert!(!options.use_default_fragments());
+            let current = argv(&options);
+            let value =
+                |key: &str| &current[current.iter().position(|arg| arg == key).unwrap() + 1];
+            assert_eq!(Path::new(value("--selection")), repo.join(selection));
+            assert_eq!(
+                Path::new(value("--library-providers")),
+                repo.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS)
+            );
+            assert_eq!(value("--jobs"), "8");
+            assert!(current.iter().any(|arg| arg == "--verbose"));
+            assert!(!current.iter().any(|arg| arg == "--function-linker"));
+
+            let plain = parse(&args(&["--run", flag, "--no-function-linker"]))
+                .unwrap()
+                .1;
+            assert!(!argv(&plain).iter().any(|arg| arg == "--function-linker"));
+
+            // An explicit incompatible linker request must still reach the
+            // current route's hard refusal. Never silently discard user flags.
+            for mode in ["--checkpoint-dir", "--function-linker"] {
+                let opts = parse(&args(&["--run", flag, "--", mode, "custom"]))
+                    .unwrap()
+                    .1;
+                let current = argv(&opts);
+                assert!(current.ends_with(&[mode.to_owned(), "custom".to_owned()]));
+                assert_eq!(
+                    current
+                        .iter()
+                        .filter(|arg| *arg == "--function-linker")
+                        .count(),
+                    usize::from(mode == "--function-linker")
+                );
+            }
+        }
+        for mode in ["--checkpoint-dir", "--function-linker"] {
+            let opts = parse(&args(&["--run", "--clear-cache", "--", mode, "custom"]))
+                .unwrap()
+                .1;
+            assert!(!opts.use_default_fragments());
+        }
+    }
+
+    #[test]
     fn fluent_bit_core_gate_wires_selection_and_user_crate_providers() {
         let repo = Path::new("/repo");
         let source = Path::new("/out/source");
@@ -1884,46 +1959,10 @@ mod tests {
         assert!(!default_argv.iter().any(|arg| arg == "--library-providers"));
         assert!(default_argv.iter().any(|arg| arg == "--function-linker"));
 
-        for flag in ["--fluent-bit-core", "--fb-core"] {
-            let core_opts = parse(&args(&["--run", flag])).unwrap().1;
-            let core_argv =
-                chained_current_arguments(repo, source, db, monkey, out, reports, &core_opts)
-                    .unwrap();
-            let sel_pos = core_argv
-                .iter()
-                .position(|arg| arg == "--selection")
-                .expect("core gate must pass --selection");
-            assert_eq!(
-                Path::new(&core_argv[sel_pos + 1]),
-                repo.join(FLUENT_BIT_CORE_SELECTION)
-            );
-            let lp_pos = core_argv
-                .iter()
-                .position(|arg| arg == "--library-providers")
-                .expect("core gate must pass --library-providers");
-            assert_eq!(
-                Path::new(&core_argv[lp_pos + 1]),
-                repo.join(FLUENT_BIT_CORE_LIBRARY_PROVIDERS)
-            );
-            let fl_pos = core_argv
-                .iter()
-                .position(|arg| arg == "--function-linker")
-                .expect("core gate must pass --function-linker to emit binary .qc fragments");
-            assert_eq!(
-                Path::new(&core_argv[fl_pos + 1]),
-                out.join("function-fragments")
-            );
-            let no_fl_opts = parse(&args(&["--run", flag, "--no-function-linker"]))
-                .unwrap()
-                .1;
-            let no_fl_argv =
-                chained_current_arguments(repo, source, db, monkey, out, reports, &no_fl_opts)
-                    .unwrap();
-            assert!(
-                !no_fl_argv.iter().any(|arg| arg == "--function-linker"),
-                "--no-function-linker must disable --function-linker under {flag}"
-            );
-        }
+        let opts = parse(&args(&["--run", "--no-function-linker"])).unwrap().1;
+        let current =
+            chained_current_arguments(repo, source, db, monkey, out, reports, &opts).unwrap();
+        assert!(!current.iter().any(|arg| arg == "--function-linker"));
 
         // Verify the tracked selection and library-providers documents exist and parse.
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
