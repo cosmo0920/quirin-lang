@@ -1753,6 +1753,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ta-cg06-integration](ta-cg06-integration/README.md) | TA-CG06-INTEGRATION: integration decisions for the cg06 mergeVectors migration |
 
+| [ta-cpcar-integration](ta-cpcar-integration/README.md) | TA-CPCAR-INTEGRATION: integration decisions for the rule-38 JSON reader retirement |
+
 | [ta-ctp-integration](ta-ctp-integration/README.md) | TA-CTP-INTEGRATION: integration decisions for the test-architecture 2–3 and CT proof-leg batch |
 
 | [ta-dmrrn-integration](ta-dmrrn-integration/README.md) | TA-DMRRN-INTEGRATION: integration decisions for the DMRRN inline-assertion retirement |

@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ta-cpcar. USER DECISIONS 2026-12-12: \"Launch a card to retire the CellProtocolCloseActual JSON reader duplicate\"; \"Land it when the gate passes and clean up\". Contents: TA-CPCA-READER (rule 38's hand-written JSON parser and decision-vectors reader retired from close_actual.rs; the admission-vector check moved to qcore-c-gateway tests/unit/rule_hosts.rs on the shared serde harness; parity Part H, 0 diffs; net -315 Rust lines; no production, manifest, lockfile or layering change). Follow-up TA-CPCA-READING-VECTORS registered by this integration. Written by headless Antigravity from base 13be7f2d2; merged with --no-ff onto main 13be7f2d2 without conflicts. Full landing gate via scripts/gate_scope.py --base 13be7f2d2 --full --landing through private/toolchain/env.sh on 9b11ac8cd (raw record private/ta-cpcar-gates/full/gate.json): 7 of 7 steps exit 0. Rust 758 units / 804 summaries, 11013 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 917 tests exit 0, rerun with QUIRIN_LANDING_GATE=1 on the records commit. Lean not selected (no proof/ change): lean_audits 631 carried from the integrate/ctp7 landing gate. Provider gate not selected (no providers/ change): provider_tests 223 (1 ignored) carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
+  "workspace_tests": 11013,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 917,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 9b11ac8cd (base 13be7f2d2): 7 of 7 steps exit 0 (Rust 11013 passed, Python 917); Lean not selected (no proof/ change), 631 audits carried from the integrate/ctp7 landing gate; provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 631
+}

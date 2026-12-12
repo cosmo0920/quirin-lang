@@ -1,0 +1,19 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "TA-CPCAR-INTEGRATION",
+ "base": "13be7f2d2",
+ "measured_tip": "9b11ac8cd",
+ "profiles": [],
+ "increment_paragraph": "**TA-CPCAR-INTEGRATION** (USER DECISIONS 2026-12-12: \"Launch a card to retire the CellProtocolCloseActual JSON reader duplicate\"; \"Land it when the gate passes and clean up\"; [record](../../reports/ta-cpcar-integration/README.md)). Landed TA-CPCA-READER and registered the remaining CellProtocolCloseActual reading-vector migration, which TA-CPCA and TA-CPCA-READER carried in their reports but which had no named follow-up.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "TA-CPCA-READING-VECTORS",
+   "operation": "register",
+   "title": "QCore.CellProtocolCloseActual.readingVectors and rule 38's READING_VECTORS stay hand-copied: decision-vectors/1 has no enum constructor with arguments",
+   "text": "Registered at the TA-CPCAR integration. TA-CPCA moved CellProtocolCloseActual's admissionVectors to decision-vectors/1 and TA-CPCA-READER retired rule 38's hand-written JSON reader, but readingVectors (Lean) and READING_VECTORS (crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs) remain hand-copied tables, so close_actual.rs stays in LEGACY_UNMIGRATED_VECTOR_MODULES. Their expected outputs are enum constructors that take arguments, which the schema's output kinds cannot state. DISCHARGE: extend decision-vectors/1 (scripts/gen_decision_vectors.py and tests/support/decision_vectors.rs) with a fail-closed parameterized-constructor output kind, migrate the reading rows with archived parity, and retire both copies.",
+   "source": "docs/reports/test-arch-cpca-reader/README.md",
+   "recorded_by": "TA-CPCAR-INTEGRATION"
+  }
+ ]
+}
