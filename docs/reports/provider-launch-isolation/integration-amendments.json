@@ -1,0 +1,23 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PROVIDER-LAUNCH-ISOLATION",
+  "base": "9b36d51bb",
+  "measured_tip": "8b2ae69fc",
+  "increment_paragraph": "**Admitted checker isolation (2026-12-12).** The [verified checker execution profile](../../reports/provider-launch-isolation/README.md) enforces a fixed single-process policy on Linux x86-64 with Landlock, seccomp, descriptor closure and bounded resources. A failed setup leaves no weaker execution path. Filesystem metadata and side channels remain outside the guarantee.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W45-PLUGIN-EXECUTION-PROFILE",
+      "operation": "amend",
+      "text": "PROVIDER-LAUNCH-ISOLATION adds the mandatory linux-admitted-v1 host profile for admitted external releases. Checkers under that profile cannot supply filesystem grants or downgrade it. The choice of configurable profiles for separately managed inline and repository bindings remains open.",
+      "source": "docs/reports/provider-launch-isolation/README.md"
+    },
+    {
+      "id": "HOST-PRE-SPAWN-PROTOCOL-RECORD-NAMES-LIMITS",
+      "operation": "amend",
+      "text": "PROVIDER-LAUNCH-ISOLATION now records enforcement only after successful spawn. A failed exec and an excessive admission deadline are covered. The pre-spawn Protocol classification on other profiles remains open.",
+      "source": "docs/reports/provider-launch-isolation/README.md"
+    }
+  ],
+  "profiles": []
+}

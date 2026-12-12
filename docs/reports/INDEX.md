@@ -1233,6 +1233,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [provider-contract-packaging](provider-contract-packaging/README.md) | Provider-owned Quirin contracts |
 
+| [provider-launch-isolation](provider-launch-isolation/README.md) | Isolation for admitted checker packages |
+
 | [provider-py-dual-stem-fixture](archive/language-and-tooling/provider-py-dual-stem-fixture/README.md) | PROVIDER-PY-DUAL-STEM-FIXTURE-STALE |
 
 ## Q
