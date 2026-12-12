@@ -39,6 +39,14 @@ requires no host rebuild or edit to the shipped catalog.
    A caller or unit retains its own obligations, joined verdict, contributor
    records and taint. A certified contribution cannot lower a host verdict.
 
+## Compatibility
+
+`qcore-schemas` moves from 30.0.0 to 31.0.0 because the new property
+and witness extend exhaustive Rust enums. Both workspaces and the
+standalone fixture pin the new major. Protocol v1 and evidence v2 framing
+are unchanged. Existing checkers need the new proposal helper or equivalent
+support before the operator opts their module into body replay.
+
 ## What the result establishes
 
 | Input or event | Effect |

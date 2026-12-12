@@ -346,8 +346,8 @@ pub struct UserContractMode {
     pub result: crate::contract::ResourceReturnMode,
 }
 
-/// The witness carried by an evidence-v2 proposal. Adding a kind is an
-/// additive schema change; changing a kind's meaning needs a version bump.
+/// The witness carried by an evidence-v2 proposal. A new kind extends
+/// the wire vocabulary and requires a major bump for this exhaustive Rust enum.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "witness_kind", rename_all = "snake_case")]
 pub enum SemanticWitness {

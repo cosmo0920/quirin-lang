@@ -235,7 +235,7 @@ Each function applying a bound contract includes the binding in its verdict.
    An external crate needs no entry in Quirin's workspace or repository catalog.
 2. For a checker, use the [example executable](src/bin/example_checker.rs)
    and declare versioned dependencies on the SDK and the matching schema
-   release. This checkout uses SDK `0.1.0` and schema `30.0.0`. Check availability
+   release. This checkout uses SDK `0.1.0` and schema `31.0.0`. Check availability
    in the intended registry before depending on them there. Local path
    dependencies can be used during development.
 3. Run `quirin-plugin check` on the crate. Inspect the source archive contents

@@ -1,4 +1,4 @@
-# qcore-schemas 21.0.0
+# qcore-schemas 31.0.0
 
 The published, versioned schema surface of the QCore verifier ecosystem
 (layer L0 of `docs/GENERALIZATION_PLAN.md` §3.1). This crate holds the data
@@ -600,3 +600,14 @@ providers update their schema dependency; all five provider packages are
 rebuilt and verified under constraint 18. The decision is tested in
 `src/contract_supersession.rs` and `tests/contract_supersession.rs` (which
 parses the Lean vectors) and proved in `proof/QCore/ContractSupersession.lean`.
+
+## Independent provider body replay (31.0.0)
+
+`SemanticWitness::UserContractBody` and
+`ObligationProperty::UserContractBodyModes` extend exhaustive Rust enums.
+Consumers must handle both new variants when upgrading. The
+`quirin.user-contract-body.v2` profile requires an explicit operator-held
+implementation. Existing v1 tasks keep their wire representation and
+digests. The new task and witness use protocol 1 and evidence version 2.
+The [SDK example](../../providers/quirin-provider-plugin/src/bin/example_checker.rs)
+proposes modes. Only the trusted host can validate them.
