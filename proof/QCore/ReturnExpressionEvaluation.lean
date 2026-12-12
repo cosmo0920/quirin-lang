@@ -177,7 +177,7 @@ def admitScalarReturn (s : Shape) : Bool :=
 theorem admitScalarReturn_iff_Admitted (s : Shape) :
     admitScalarReturn s = true ↔ Admitted s := by
   cases s
-  simp [admitScalarReturn, Admitted]
+  simp [admitScalarReturn, Admitted, and_assoc]
 
 /-- Computable Bool decision for the B01 opaque member-read return route (rule 5e). -/
 def admitOpaqueReturn (baseUntracked aliasValid completeRead collision : Bool) : Bool :=
