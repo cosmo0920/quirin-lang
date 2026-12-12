@@ -299,8 +299,7 @@ fn cell_protocol_close_actual_vectors_rejects_duplicate_id() {
 #[test]
 #[should_panic(expected = "unsupported decision-vectors schema_version")]
 fn cell_protocol_close_actual_vectors_rejects_bad_schema_version() {
-    let mutated =
-        CPCA_VECTORS_JSON.replacen("\"schema_version\": 1", "\"schema_version\": 99", 1);
+    let mutated = CPCA_VECTORS_JSON.replacen("\"schema_version\": 1", "\"schema_version\": 99", 1);
     check_cpca_admission_vectors(&mutated);
 }
 
