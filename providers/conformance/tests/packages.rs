@@ -635,6 +635,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
     let mut artifacts = 0;
     let mut shared = 0;
     let mut sdk = 0;
+    let mut runtime = 0;
     let mut user_crates = 0;
     let mut data_edges: Vec<(String, String)> = Vec::new();
     let mut artifact_contract_edges: Vec<(String, String)> = Vec::new();
@@ -646,53 +647,42 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
         // libraries), so the artifact's whole dependency closure stays on it.
         let is_artifact =
             name.starts_with("qcore-provider-") && name != "qcore-provider-conformance";
-        // Card W45-USER-CONTRACT-PLUGINS (deliberate pin update): the SDK for
-        // user contract crates and checker plugins carries the data-crate
-        // prefix but owns no contracts; it links the shared provider transport
-        // for its checker runtime and nothing else first-party.
+        // The public SDK and transport must build without the evaluator
+        // bundle, its contracts, or any private/unversioned dependencies.
         let is_sdk = name == "quirin-provider-plugin";
-        if is_sdk {
-            sdk += 1;
+        if is_sdk || name == "quirin-plugin-runtime" {
+            sdk += usize::from(is_sdk);
+            runtime += usize::from(!is_sdk);
+            let mut transports = 0;
             for dependency in package["dependencies"].as_array().unwrap() {
                 let dependency_name = dependency["name"].as_str().unwrap();
+                let transport = dependency_name == "quirin-plugin-runtime";
+                transports += usize::from(transport);
                 assert!(
-                    matches!(
-                        dependency_name,
-                        "qcore-schemas" | "serde" | "serde_json" | "quirin-provider-shared"
-                    ) && dependency["kind"].is_null(),
+                    (matches!(dependency_name, "qcore-schemas" | "serde" | "serde_json")
+                        || (is_sdk && transport))
+                        && dependency["kind"].is_null()
+                        && dependency["req"] != "*",
                     "{name}: {dependency}"
                 );
             }
+            assert_eq!(transports, usize::from(is_sdk));
+            assert!(package["publish"].is_null(), "{name} cannot be published");
             continue;
         }
-        // Card OPENSSL-PROVIDER-PLUGIN (deliberate pin update): a user crate
-        // on the SDK (`providers/contracts.py`'s `USER_LOAD_PATH_PACKAGES`)
-        // owns contracts and a checker plugin; it links the SDK for its
-        // checker runtime and the schema surface, and nothing else
-        // first-party. It is never on the shipped load path.
-        // Card LIBCURL-PROVIDER-PLUGIN (deliberate pin update): the second
-        // user crate, quirin-provider-libcurl, under the same pin.
-        // Card ONIGMO-PROVIDER-PLUGIN (deliberate pin update): the third,
-        // quirin-provider-onigmo, likewise.
-        let is_user_crate = matches!(
-            name,
-            "quirin-provider-openssl"
-                | "quirin-provider-libcurl"
-                | "quirin-provider-onigmo"
-                | "quirin-provider-sqlite"
-                | "quirin-provider-yyjson"
-                | "quirin-provider-luajit"
-                | "quirin-provider-wamr"
-                | "quirin-provider-cprofiles"
-                | "quirin-provider-cmetrics"
-                | "quirin-provider-ctraces"
-                | "quirin-provider-flb-simd"
-                | "quirin-provider-miniz"
-        );
+        // A workspace user provider opts in locally. The SDK is its only
+        // provider dependency except for two dual-role executable crates.
+        let is_user_crate = package["metadata"]["quirin"]["load-path"] == "user";
         if is_user_crate {
+            assert!(name.starts_with("quirin-provider-"));
             user_crates += 1;
+            let mut sdk_edges = 0;
             for dependency in package["dependencies"].as_array().unwrap() {
                 let dependency_name = dependency["name"].as_str().unwrap();
+                if dependency_name == "quirin-provider-plugin" {
+                    assert_ne!(dependency["req"], "*", "{name}: unversioned SDK");
+                    sdk_edges += 1;
+                }
                 let allowed_shared =
                     matches!(name, "quirin-provider-cmetrics" | "quirin-provider-ctraces")
                         && dependency_name == "quirin-provider-shared";
@@ -705,6 +695,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                     "{name}: {dependency}"
                 );
             }
+            assert_eq!(sdk_edges, 1, "{name}: user provider needs the SDK");
             continue;
         }
         let is_shared = name.starts_with("quirin-provider-");
@@ -755,7 +746,8 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
                             && dependency_name.starts_with("quirin-provider-")
                             && dependency_name != "quirin-provider-shared")
                         || (name == "quirin-provider-shared"
-                            && dependency_name.starts_with("quirin-provider-")),
+                            && (dependency_name.starts_with("quirin-provider-")
+                                || dependency_name == "quirin-plugin-runtime")),
                     "{name}: {dependency}"
                 );
                 assert!(
@@ -803,6 +795,7 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
     // Card OTEL-PROTO-PHASE-B1 adds quirin-provider-fluent-otel-proto.
     assert_eq!(shared, 7);
     assert_eq!(sdk, 1);
+    assert_eq!(runtime, 1);
     assert_eq!(user_crates, 12);
     // Card CONTRACT-INHERIT-ADOPTION: the one contract-use edge among the data
     // crates. Adding another is a deliberate edit here.

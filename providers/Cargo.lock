@@ -244,6 +244,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-plugin-runtime"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-cfl"
 version = "0.1.0"
 
@@ -367,7 +376,7 @@ name = "quirin-provider-plugin"
 version = "0.1.0"
 dependencies = [
  "qcore-schemas",
- "quirin-provider-shared",
+ "quirin-plugin-runtime",
  "serde",
  "serde_json",
 ]
@@ -377,6 +386,7 @@ name = "quirin-provider-shared"
 version = "0.1.0"
 dependencies = [
  "qcore-schemas",
+ "quirin-plugin-runtime",
  "quirin-provider-cfl",
  "quirin-provider-fluent-bit",
  "quirin-provider-fluent-otel-proto",

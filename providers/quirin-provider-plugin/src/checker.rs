@@ -18,7 +18,7 @@
 //! template in its own bytes (so the host binds the installed manifest to it
 //! without running it), reads one protocol-v1 frame carrying an evidence-v2
 //! request from standard input, and writes one response frame. This module is
-//! the shared provider transport (`quirin_provider_shared::runtime`) with a
+//! the shared provider transport ([`quirin_plugin_runtime`]) with a
 //! checker's proposal function plugged in:
 //!
 //! ```ignore
@@ -63,7 +63,7 @@ pub type Propose = fn(&VerificationRequestV2, &PluginManifest) -> Option<Verific
 /// A damaged template, an installed manifest that differs from it, or a
 /// malformed request frame.
 pub fn run(template: &str, propose: Propose) -> Result<(), String> {
-    quirin_provider_shared::runtime::run_with_v2(template, Some(propose))
+    quirin_plugin_runtime::run_with_v2(template, Some(propose))
 }
 
 /// A response to `request` from `manifest`'s plugin, with one diagnostic

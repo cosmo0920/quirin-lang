@@ -1,0 +1,145 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "flb_simd_info",
+        "flb_vector32_eq",
+        "flb_vector8_broadcast",
+        "flb_vector8_eq",
+        "flb_vector8_has",
+        "flb_vector8_has_le",
+        "flb_vector8_has_zero",
+        "flb_vector8_is_highbit_set",
+        "flb_vector8_load",
+        "flb_vector8_ssub"
+      ],
+      "module": "flb_simd/simd.qv",
+      "package": "checkers/flb-simd-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "flb_simd/simd.qv"
+    ],
+    "name": "quirin-provider-flb-simd",
+    "namespace": "flb_simd",
+    "published": {
+      "flb_simd/simd.qv": "e287e09daebd152a5bb452f22820d2beb0b56a2d54d0688442f7f15470e9ce8d"
+    },
+    "resource_view": [
+      "flb_simd/simd.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 0,
+      "function": "flb_simd_info",
+      "module": "flb_simd/simd.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "flb_vector32_eq",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec",
+        "simd_vec"
+      ],
+      "result": "simd_vec",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "flb_vector8_broadcast",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "u8"
+      ],
+      "result": "simd_vec",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "flb_vector8_eq",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec",
+        "simd_vec"
+      ],
+      "result": "simd_vec",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "flb_vector8_has",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec",
+        "u8"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "flb_vector8_has_le",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec",
+        "u8"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "flb_vector8_has_zero",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "flb_vector8_is_highbit_set",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "flb_vector8_load",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "flb_vector8_ssub",
+      "module": "flb_simd/simd.qv",
+      "parameters": [
+        "simd_vec",
+        "simd_vec"
+      ],
+      "result": "simd_vec",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

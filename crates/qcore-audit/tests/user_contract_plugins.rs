@@ -95,6 +95,8 @@ fn copy_example_user_crate(to: &Path) {
         &repository().join("providers/quirin-provider-plugin/tests/fixtures/example-user-crate"),
         to,
     );
+    let dir = to.join("quirin-provider-acme");
+    fs::rename(dir.join("Cargo.toml.tmpl"), dir.join("Cargo.toml")).unwrap();
 }
 
 /// What the checker package does.
@@ -308,6 +310,53 @@ fn succeeded(output: &Output) {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn settings_preview_preserves_dependencies_and_extension_metadata_without_installing() {
+    let tree = Tree::new(false);
+    let dir = tree.0.join("user/quirin-provider-acme");
+    let cargo = dir.join("Cargo.toml");
+    let mut text = fs::read_to_string(&cargo).unwrap();
+    text.push_str(
+        "\nquirin-provider-plugin.workspace = true\nquirin-provider-shared.workspace = true\n",
+    );
+    fs::write(cargo, text).unwrap();
+    let path = dir.join("quirin-provider-settings.json");
+    let args = [
+        "plugin",
+        "sync",
+        "--crate-dir",
+        "user/quirin-provider-acme",
+        "--stdout",
+    ];
+    let output = tree.quirin(&args);
+    succeeded(&output);
+    assert!(!path.exists());
+    let mut rendered: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        rendered["crate"]["dependencies"],
+        json!(["quirin-provider-shared"])
+    );
+    assert_eq!(rendered["checkers"][0]["package"], "checkers/pool-check");
+    rendered["extension_elements"] = json!([{
+        "name": "acme.pool", "description": "pool operations",
+        "taint": ["plugin_extension_no_lean_proof"]
+    }]);
+    let before = serde_json::to_vec(&rendered).unwrap();
+    fs::write(&path, &before).unwrap();
+    let preview = tree.quirin(&args);
+    succeeded(&preview);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&preview.stdout).unwrap(),
+        rendered
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
+    rendered["provider_class"] = json!("third_party_user");
+    fs::write(&path, rendered.to_string()).unwrap();
+    let refused = tree.quirin(&args);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("different schema, class or owner"));
 }
 
 fn manifest() -> PluginManifest {

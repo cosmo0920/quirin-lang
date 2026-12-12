@@ -1,0 +1,722 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "ctr_encode_opentelemetry_create",
+        "ctr_encode_opentelemetry_destroy",
+        "ctr_id_create_random",
+        "ctr_instrumentation_scope_create",
+        "ctr_instrumentation_scope_destroy",
+        "ctr_resource_span_create",
+        "ctr_resource_span_get_resource",
+        "ctr_resource_span_set_schema_url",
+        "ctr_scope_span_create",
+        "ctr_scope_span_set_instrumentation_scope",
+        "ctr_span_set_attribute_string"
+      ],
+      "module": "ctraces/builders_otel.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_attributes_set_array",
+        "ctr_attributes_set_bool",
+        "ctr_attributes_set_double",
+        "ctr_attributes_set_int64",
+        "ctr_attributes_set_kvlist",
+        "ctr_attributes_set_string",
+        "ctr_destroy",
+        "ctr_errno_print",
+        "ctr_id_cmp",
+        "ctr_id_get_len",
+        "ctr_mpack_consume_int_tag",
+        "ctr_mpack_consume_uint_tag",
+        "ctr_mpack_unpack_array",
+        "ctr_mpack_unpack_map",
+        "ctr_span_set_dropped_attributes_count",
+        "ctr_span_set_dropped_events_count",
+        "ctr_span_set_dropped_links_count",
+        "ctr_span_set_flags",
+        "sds_cat_safe"
+      ],
+      "module": "ctraces/context_lifetime.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_mpack_consume_string_or_nil_tag"
+      ],
+      "module": "ctraces/mpack_string_out.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_attributes_create",
+        "ctr_attributes_destroy",
+        "ctr_create",
+        "ctr_decode_msgpack_create",
+        "ctr_decode_msgpack_destroy",
+        "ctr_id_create",
+        "ctr_id_destroy",
+        "ctr_id_from_base16",
+        "ctr_id_get_buf",
+        "ctr_link_create",
+        "ctr_mpack_consume_binary_or_nil_tag",
+        "ctr_mpack_consume_binary_tag",
+        "ctr_mpack_consume_double_tag",
+        "ctr_mpack_consume_int32_tag",
+        "ctr_mpack_consume_int64_tag",
+        "ctr_mpack_consume_nil_tag",
+        "ctr_mpack_consume_string_tag",
+        "ctr_mpack_consume_uint32_tag",
+        "ctr_mpack_consume_uint64_tag",
+        "ctr_mpack_peek_array_length",
+        "ctr_mpack_peek_type",
+        "ctr_resource_set_dropped_attr_count",
+        "ctr_scope_span_destroy",
+        "ctr_span_destroy",
+        "ctr_span_event_add_ts"
+      ],
+      "module": "ctraces/resource_mpack_core.qv",
+      "package": "checkers/ctraces-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [
+      "quirin-provider-shared"
+    ],
+    "modules": [
+      "ctraces/builders_otel.qv",
+      "ctraces/context_lifetime.qv",
+      "ctraces/mpack_string_out.qv",
+      "ctraces/resource_mpack_core.qv"
+    ],
+    "name": "quirin-provider-ctraces",
+    "namespace": "ctraces",
+    "published": {},
+    "resource_view": [
+      "ctraces/builders_otel.qv",
+      "ctraces/context_lifetime.qv",
+      "ctraces/mpack_string_out.qv",
+      "ctraces/resource_mpack_core.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 0,
+      "function": "ctr_attributes_create",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_attributes_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_attributes_set_array",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_attributes_set_bool",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_attributes_set_double",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "f64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_attributes_set_int64",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_attributes_set_kvlist",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_attributes_set_string",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_create",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ctr_decode_msgpack_create",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_decode_msgpack_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_destroy",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_encode_opentelemetry_create",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_encode_opentelemetry_destroy",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_errno_print",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "i32",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_id_cmp",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_id_create",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_id_create_random",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_id_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_id_from_base16",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_id_get_buf",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_id_get_len",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ctr_instrumentation_scope_create",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_instrumentation_scope_destroy",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ctr_link_create",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_binary_or_nil_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_binary_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_double_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_int32_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_int64_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_int_tag",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_mpack_consume_nil_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_string_or_nil_tag",
+      "module": "ctraces/mpack_string_out.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_string_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_uint32_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_uint64_tag",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_mpack_consume_uint_tag",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_mpack_peek_array_length",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_mpack_peek_type",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_mpack_unpack_array",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_mpack_unpack_map",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_resource_set_dropped_attr_count",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_resource_span_create",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_resource_span_get_resource",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_resource_span_set_schema_url",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_scope_span_create",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_scope_span_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_scope_span_set_instrumentation_scope",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_span_destroy",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_event_add_ts",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_set_attribute_string",
+      "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_span_set_dropped_attributes_count",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_span_set_dropped_events_count",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_span_set_dropped_links_count",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_span_set_flags",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sds_cat_safe",
+      "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

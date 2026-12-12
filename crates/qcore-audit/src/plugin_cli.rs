@@ -41,7 +41,7 @@ use serde_json::{Value, json};
 
 /// Usage text of `quirin-audit plugin`.
 pub const USAGE: &str = "usage: quirin-audit plugin views --load-path USER.json [--write] | \
-                         quirin-audit plugin sync --crate-dir DIR [--provider-class repository_provider|third_party_user]";
+                         quirin-audit plugin sync --crate-dir DIR [--stdout] [--provider-class repository_provider|third_party_user]";
 
 /// The probed views of the user crates, and whether the file declares them.
 ///
@@ -295,6 +295,20 @@ pub fn sync_provider(
     crate_dir: &Path,
     provider_class: ProviderClass,
 ) -> Result<(PathBuf, String, usize), String> {
+    let (name, count, doc) = provider_settings(crate_dir, provider_class)?;
+    let out_path = crate_dir.join("quirin-provider-settings.json");
+    let mut bytes = serde_json::to_vec_pretty(&doc).map_err(|e| e.to_string())?;
+    bytes.push(b'\n');
+    fs::write(&out_path, bytes).map_err(|e| format!("{}: {e}", out_path.display()))?;
+    Ok((out_path, name, count))
+}
+
+/// Render without installing. The repository generator compares every
+/// candidate before replacing any settings or the index that names them.
+fn provider_settings(
+    crate_dir: &Path,
+    provider_class: ProviderClass,
+) -> Result<(String, usize, Value), String> {
     let cargo_text = fs::read_to_string(crate_dir.join("Cargo.toml"))
         .map_err(|e| format!("{}/Cargo.toml: {e}", crate_dir.display()))?;
     let (name, version, dependencies) = parse_cargo_toml(&cargo_text, crate_dir)?;
@@ -352,8 +366,14 @@ pub fn sync_provider(
         )
         .map_err(|e| format!("{}: {e}", plugin_path.display()))?
     } else {
-        json!({ "checkers": [], "overrides": [] })
+        json!({ "schema_version": 1, "checkers": [], "overrides": [] })
     };
+    if plugin_val["schema_version"] != 1 {
+        return Err(format!(
+            "{}: expected schema_version 1",
+            plugin_path.display()
+        ));
+    }
     let checkers = plugin_val
         .get("checkers")
         .cloned()
@@ -362,7 +382,7 @@ pub fn sync_provider(
         .get("overrides")
         .cloned()
         .unwrap_or_else(|| json!([]));
-    let doc = json!({
+    let mut doc = json!({
         "schema_version": PROVIDER_SETTINGS_SCHEMA,
         "provider_class": provider_class,
         "crate": {
@@ -379,11 +399,50 @@ pub fn sync_provider(
         "checkers": checkers,
         "overrides": overrides,
     });
-    let out_path = crate_dir.join("quirin-provider-settings.json");
-    let mut bytes = serde_json::to_vec_pretty(&doc).map_err(|e| e.to_string())?;
-    bytes.push(b'\n');
-    fs::write(&out_path, bytes).map_err(|e| format!("{}: {e}", out_path.display()))?;
-    Ok((out_path, name, functions.len()))
+    // These fields are not derivable from a single crate. Never silently
+    // erase review metadata, taint or links on a local refresh. The strict
+    // manifest reader still checks them against the composed inputs.
+    let previous = crate_dir.join("quirin-provider-settings.json");
+    if previous.is_symlink() {
+        return Err(format!(
+            "{}: symbolic-link provider settings",
+            previous.display()
+        ));
+    }
+    if previous.try_exists().map_err(|e| e.to_string())? {
+        let old: Value = serde_json::from_slice(
+            &fs::read(&previous).map_err(|e| format!("{}: {e}", previous.display()))?,
+        )
+        .map_err(|e| format!("{}: {e}", previous.display()))?;
+        if old["schema_version"] != PROVIDER_SETTINGS_SCHEMA
+            || old["provider_class"] != doc["provider_class"]
+            || old["crate"]["name"] != name
+        {
+            return Err(format!(
+                "{}: existing settings have a different schema, class or owner",
+                previous.display()
+            ));
+        }
+        if old["overrides"]
+            .as_array()
+            .is_some_and(|entries| !entries.is_empty())
+            && old["overrides"] != doc["overrides"]
+        {
+            return Err(format!(
+                "{}: existing overrides disagree with quirin-plugin.json",
+                previous.display()
+            ));
+        }
+        if let Some(elements) = old.get("extension_elements") {
+            doc["extension_elements"] = elements.clone();
+        }
+        for key in ["contract_dependencies", "bounds_view", "outer_view"] {
+            if let Some(value) = old["crate"].get(key) {
+                doc["crate"][key] = value.clone();
+            }
+        }
+    }
+    Ok((name, functions.len(), doc))
 }
 
 fn parse_cargo_toml(text: &str, dir: &Path) -> Result<(String, String, Vec<String>), String> {
@@ -434,7 +493,10 @@ fn parse_cargo_toml(text: &str, dir: &Path) -> Result<(String, String, Vec<Strin
 
 fn is_contract_dep(name: &str) -> bool {
     (name.starts_with("quirin-provider-") || name.starts_with("qcore-provider-"))
-        && !matches!(name, "quirin-provider-plugin" | "quirin-provider-shared")
+        && !matches!(
+            name,
+            "quirin-provider-plugin" | "qcore-provider-conformance"
+        )
 }
 
 fn quoted_value(line: &str, key: &str) -> Option<String> {
@@ -543,9 +605,11 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         }
         Some("sync") => {
             let mut crate_dir = None;
+            let mut stdout = false;
             let mut provider_class = ProviderClass::RepositoryProvider;
             while let Some(argument) = iter.next() {
                 match argument.as_str() {
+                    "--stdout" => stdout = true,
                     "--crate-dir" => crate_dir = iter.next().map(PathBuf::from),
                     "--provider-class" => match iter.next().as_deref() {
                         Some("repository_provider") => {
@@ -569,6 +633,18 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                 eprintln!("{USAGE}");
                 return ExitCode::FAILURE;
             };
+            if stdout {
+                return match provider_settings(&crate_dir, provider_class) {
+                    Ok((_, _, doc)) => {
+                        println!("{doc:#}");
+                        ExitCode::SUCCESS
+                    }
+                    Err(error) => {
+                        eprintln!("plugin sync refused: {error}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
             match sync_provider(&crate_dir, provider_class) {
                 Ok((out_path, name, fn_count)) => {
                     println!(

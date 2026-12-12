@@ -635,6 +635,14 @@ fn read_manifest(
         }
         record_entries.push((provider_dir, settings.krate));
     }
+    // A standalone root has no extension to carry obligations to the
+    // checker runner. Reject both inline and included bindings here.
+    if extended.is_none() && (!raw_checkers.is_empty() || !raw_overrides.is_empty()) {
+        return Err(refuse(
+            &origin,
+            "checker bindings and overrides require an extending load path (`extends`)".into(),
+        ));
+    }
     let mut crates = Vec::with_capacity(record_entries.len());
     let mut contract_roots = BTreeMap::new();
     let mut resource_views = BTreeMap::new();

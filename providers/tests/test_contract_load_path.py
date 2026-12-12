@@ -423,6 +423,20 @@ class LoadPathManifest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             tree = Tree(temporary)
             metadata = tree.metadata()
+            path = tree.root / contracts.LOAD_PATH
+            contracts.maintain_load_path(tree.root, sync=True, metadata=metadata, views=loader_like)
+            good = path.read_bytes()
+
+            def interrupted(root, candidate):
+                self.assertNotEqual(candidate, path)
+                self.assertEqual(candidate.parent, path.parent)
+                self.assertEqual(path.read_bytes(), good)
+                raise ValueError("interrupted probe")
+
+            with self.assertRaisesRegex(ValueError, "interrupted probe"):
+                contracts.maintain_load_path(tree.root, sync=True, metadata=metadata,
+                                             views=interrupted)
+            self.assertEqual(path.read_bytes(), good)
             # No repository workspace above this tree: the probe cannot run.
             with self.assertRaisesRegex(ValueError, "resource view probe failed"):
                 contracts.maintain_load_path(tree.root, sync=True, metadata=metadata)
@@ -444,6 +458,8 @@ class LoadPathManifest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not the load path's"):
                 contracts.maintain_load_path(tree.root, sync=True, metadata=metadata,
                                              views=partial)
+            self.assertEqual(path.read_bytes(), good)
+            contracts.maintain_load_path(tree.root, metadata=metadata, views=loader_like)
 
     def test_include_pins_install_and_verify(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -595,19 +611,108 @@ class LoadPathManifest(unittest.TestCase):
                         contracts.maintain_inventory_locks(tree.root, load_path, probe=probe)
             contracts.maintain_inventory_locks(tree.root, load_path, probe=inventory_like)
 
+    def test_checker_registration_cannot_fall_through_to_shipped(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tree = Tree(temporary)
+            metadata = tree.metadata(app_dependencies=[{"name": "quirin-provider-plugin"}])
+            app = metadata["packages"][1]
+            with self.assertRaisesRegex(ValueError, "checker providers need"):
+                contracts.load_path_manifest(tree.root, metadata)
+            app["metadata"] = {"quirin": {"load-path": "user"}}
+            with self.assertRaisesRegex(ValueError, "checker providers need"):
+                contracts.load_path_manifest(tree.root, metadata)
+            (tree.root / app["name"] / "quirin-plugin.json").write_text("{}")
+            self.assertEqual(contracts.user_load_path_packages(metadata), [app["name"]])
+            shipped = contracts.load_path_manifest(tree.root, metadata)
+            self.assertNotIn(app["name"], [c["name"] for c in shipped["crates"]])
+            app["dependencies"] = []
+            with self.assertRaisesRegex(ValueError, "checker providers need"):
+                contracts.load_path_manifest(tree.root, metadata)
+
+    def test_catalog_generation_collects_all_members_before_installing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tree = Tree(temporary)
+            metadata = tree.metadata()
+            for item in metadata["packages"][:2]:
+                directory = tree.root / item["name"]
+                item["metadata"] = {"quirin": {"load-path": "user"}}
+                item["dependencies"] = [{"name": "quirin-provider-plugin"}]
+                if item["name"].endswith("-app"):
+                    (directory / "contracts/app/wrap.qcore").write_text(PARENT)
+                module, = contracts.files(directory / "contracts")
+                plugin = {"schema_version": 1, "overrides": [], "checkers": [
+                    {"module": module, "functions": ["free"], "package": "checkers/free"}]}
+                (directory / "quirin-plugin.json").write_text(json.dumps(plugin))
+                (directory / "contracts.lock").write_text("{}")
+
+            def render(directory):
+                doc = json.loads((directory / "quirin-plugin.json").read_text())
+                modules = sorted(contracts.files(directory / "contracts"))
+                doc.update(provider_class="repository_provider", crate={
+                    "name": directory.name, "namespace": contracts.derive_namespace(directory.name),
+                    "version": "0.1.0", "modules": modules, "resource_view": modules,
+                    "contracts": "contracts"})
+                return doc
+
+            def generate(sync=True, renderer=render):
+                return contracts.maintain_user_load_path(tree.root, sync, metadata, renderer)
+
+            rows, _ = generate()
+            self.assertEqual([row["crate"] for row in rows],
+                             ["quirin-provider-app", "quirin-provider-libc"])
+            catalog = tree.root / contracts.USER_LOAD_PATH
+            paths = [catalog] + [tree.root / path for path in json.loads(catalog.read_text())["includes"]]
+            before = [path.read_bytes() for path in paths]
+            metadata["packages"].reverse()
+            generate()
+            generate(sync=False)
+            self.assertEqual(before, [path.read_bytes() for path in paths])
+
+            def fail_last(directory):
+                if directory.name.endswith("-libc"):
+                    raise ValueError("failed rendering libc")
+                return dict(render(directory), extension_elements=[{"name": "app.changed"}])
+
+            with self.assertRaisesRegex(ValueError, "failed rendering libc"):
+                generate(renderer=fail_last)
+            self.assertEqual(before, [path.read_bytes() for path in paths])
+            paths[1].write_text(json.dumps(dict(json.loads(before[1]), overrides=[{"reason": "review"}])))
+            with self.assertRaisesRegex(ValueError, "must override nothing"):
+                generate()
+            paths[1].write_bytes(before[1])
+            catalog.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "stale checker catalog"):
+                generate(sync=False)
+            generate()
+            self.assertEqual(catalog.read_bytes(), before[0])
+            app = paths[1].parent / "contracts/app"
+            (app / "other.qv").write_text(PARENT)
+            with self.assertRaisesRegex(ValueError, "other.qv:free"):
+                generate()
+
     def test_the_real_workspace_manifest_is_current(self):
         manifest = contracts.maintain_load_path()
         names = [c["name"] for c in manifest["crates"]]
         self.assertTrue(all(name.startswith(("quirin-provider-", "qcore-provider-")) for name in names))
         self.assertIn("quirin-provider-fluent-bit", names)
         self.assertNotIn("qcore-provider-conformance", names)
-        # Card W45-USER-CONTRACT-PLUGINS: the SDK is a workspace member that
-        # owns no contracts, so it is not on the load path; 11 crates remain.
-        # Card OTEL-PROTO-PHASE-B1 adds quirin-provider-fluent-otel-proto: 12.
+        # CMetrics and CTraces still have executables but are checked user crates.
         self.assertNotIn("quirin-provider-plugin", names)
+        self.assertNotIn("quirin-plugin-runtime", names)
         self.assertIn("quirin-provider-fluent-otel-proto", names)
-        self.assertEqual(len(names), 12)
-        self.assertEqual(sum(name.startswith("qcore-provider-") for name in names), 5)
+        self.assertEqual(len(names), 10)
+        self.assertEqual(sum(name.startswith("qcore-provider-") for name in names), 3)
+        rows, records = contracts.maintain_user_load_path()
+        self.assertEqual(len(rows), 12)
+        self.assertTrue(set(names).isdisjoint(r["name"] for r in records))
+        catalog = json.loads((HERE / contracts.USER_LOAD_PATH).read_text())
+        self.assertEqual(catalog["includes"], [
+            f"{r['name']}/{contracts.PROVIDER_SETTINGS}" for r in records])
+        self.assertEqual(catalog["crates"], [])
+        self.assertEqual(catalog["checkers"], [])
+        for record in records:
+            if record["name"] in ("quirin-provider-cmetrics", "quirin-provider-ctraces"):
+                self.assertEqual(record["dependencies"], ["quirin-provider-shared"])
         edges = {c["name"]: c["dependencies"] for c in manifest["crates"]}
         self.assertEqual(edges["quirin-provider-fluent-bit"], ["quirin-provider-libc"])
         for name in ("qcore-provider-librdkafka", "qcore-provider-libevent"):
@@ -669,19 +774,19 @@ class LoadPathManifest(unittest.TestCase):
         self.assertEqual({name: view for name, view in bounds.items() if view},
                          {"qcore-provider-chunkio": ["chunkio/file_st_bounds.qv",
                                                      "chunkio/meta_len_bounds.qv"],
-                          "qcore-provider-cmetrics": ["cmetrics/null_deref.qv"],
                           "qcore-provider-libevent": ["monkey/result_range.qv"],
                           "qcore-provider-librdkafka": ["librdkafka/null_deref.qv"],
                           "quirin-provider-cfl": ["cfl/null_deref.qv"],
                           "quirin-provider-fluent-bit": ["fluent_bit/null_deref.qv",
                                                          "fluent_bit/result_range.qv"],
-                          "quirin-provider-libc": ["libc/result_sets.qv"]})
+                          "quirin-provider-fluent-otel-proto": ["fluent_otel_proto/wellformed.qv"],
+                          "quirin-provider-libc": ["libc/null_deref.qv", "libc/result_sets.qv"]})
         self.assertNotIn("chunkio/meta_len_bounds.qv", views["qcore-provider-chunkio"])
         self.assertNotIn("chunkio/file_st_bounds.qv", views["qcore-provider-chunkio"])
         # The real inventories: exactly the two crates that inherit carry pins.
         rows = {row["crate"]: row["includes"] for row in contracts.maintain(load_path=manifest)}
-        self.assertEqual(rows, {"qcore-provider-chunkio": 0, "qcore-provider-cmetrics": 0,
-                                "qcore-provider-ctraces": 0, "qcore-provider-libevent": 1,
+        self.assertEqual(rows, {"qcore-provider-chunkio": 0, "quirin-provider-cmetrics": 0,
+                                "quirin-provider-ctraces": 0, "qcore-provider-libevent": 1,
                                 "qcore-provider-librdkafka": 2})
 
 
@@ -866,7 +971,7 @@ class CalleeEffectCheck(unittest.TestCase):
     def test_the_shipped_and_user_load_paths_pass(self):
         root = Path(contracts.ROOT)
         crates = (json.loads((root / contracts.LOAD_PATH).read_text())["crates"]
-                  + json.loads((root / contracts.USER_LOAD_PATH).read_text())["crates"])
+                  + contracts.maintain_user_load_path(root)[1])
         self.assertEqual(contracts.check_libc_effects(root, crates),
                          {"libc_effect_declarations": 3})
 

@@ -43,7 +43,20 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 fn example() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/example-user-crate")
+    // Cargo omits nested packages from archives. Materialize the fixture's
+    // manifest after copying it, including when testing the unpacked SDK.
+    static EXAMPLE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    EXAMPLE
+        .get_or_init(|| {
+            let root = scratch("example");
+            let fixture =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/example-user-crate");
+            copy_tree(&fixture, &root);
+            let dir = root.join("quirin-provider-acme");
+            fs::rename(dir.join("Cargo.toml.tmpl"), dir.join("Cargo.toml")).unwrap();
+            root
+        })
+        .clone()
 }
 
 fn copy_tree(from: &Path, to: &Path) {

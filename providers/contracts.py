@@ -17,6 +17,8 @@
 published contract load path (card CONTRACT-INHERIT-ADOPTION).
 
 Edit contracts in their provider crate, then run `sync`. `check` never writes.
+Both also derive the extending checker catalog from Cargo's opt-in members
+and per-crate settings emitted by `quirin-audit plugin sync --stdout`.
 Both also maintain `contract-load-path.json`: one record per
 `quirin-provider-*` and `qcore-provider-*` contract crate from `cargo
 metadata` and the crate's `NAMESPACE` and `PUBLISHED` constants, with every
@@ -64,6 +66,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parent
 # Ownership is intentionally narrow: shared language/support policies stay in
@@ -130,26 +133,9 @@ CONTRACT_CRATE_PREFIXES = ("quirin-provider-", "qcore-provider-")
 # carries no production contract. Listed by name, and checked to own no
 # contracts.
 NON_CONTRACT_PACKAGES = ("qcore-provider-conformance", "quirin-provider-plugin")
-# Card OPENSSL-PROVIDER-PLUGIN (user decision 2026-11-16, "User load path"):
-# workspace packages that own contracts as **user crates** on the
-# `quirin-provider-plugin` SDK. The provider gate builds, tests and packages
-# them, but they are never on the shipped load path: it carries no checker
-# bindings, and their contracts must never apply without their checker. They
-# are listed instead in the generated user load path `USER_LOAD_PATH`
-# (`quirin-plugin load-path --extends contract-load-path.json`, then
-# `quirin-audit plugin views --write`), which `check` validates
-# (`check_user_crates`): every declaration bound to a checker, every
-# declaration of a crate with a version source stating a range, a lock.
-# Card LIBCURL-PROVIDER-PLUGIN adds quirin-provider-libcurl, card
-# ONIGMO-PROVIDER-PLUGIN quirin-provider-onigmo.
-USER_LOAD_PATH_PACKAGES = ("quirin-provider-openssl", "quirin-provider-libcurl",
-                           "quirin-provider-onigmo", "quirin-provider-sqlite",
-                           "quirin-provider-yyjson", "quirin-provider-luajit",
-                           "quirin-provider-wamr", "quirin-provider-cprofiles",
-                           "quirin-provider-cmetrics",
-                           "quirin-provider-ctraces",
-                           "quirin-provider-flb-simd",
-                           "quirin-provider-miniz")
+# Only explicitly marked members of the reviewed Cargo workspace belong to
+# the repository's checker catalog. External crates use their own SDK manifest.
+PROVIDER_SETTINGS = "quirin-provider-settings.json"
 USER_LOAD_PATH = "user-crates-load-path.json"
 NAMESPACE_CONST = re.compile(r'^pub const NAMESPACE: &str = "([a-z_][a-z0-9_]*)";$', re.M)
 PUBLISHED_CONST = re.compile(r'^pub const PUBLISHED: &\[&str\] = &\[([^\]]*)\];$', re.M)
@@ -163,6 +149,31 @@ def cargo_metadata(root):
                "--format-version", "1", "--no-deps", "--offline", "--locked"]
     completed = subprocess.run(command, check=True, capture_output=True, text=True)
     return json.loads(completed.stdout)
+
+
+def user_load_path_packages(metadata):
+    """A missing declaration or plugin file must never demote a checked
+    provider into the shipped contract set, where no checker would run."""
+    users = []
+    for package in metadata["packages"]:
+        name = package["name"]
+        directory = Path(package["manifest_path"]).parent
+        mode = (package.get("metadata") or {}).get("quirin", {}).get("load-path")
+        plugin = directory / "quirin-plugin.json"
+        uses_sdk = any(d["name"] == "quirin-provider-plugin" and d.get("kind") is None
+                       for d in package["dependencies"])
+        if (mode is None and not uses_sdk and not plugin.exists() and not plugin.is_symlink()
+                and not (directory / PROVIDER_SETTINGS).exists()):
+            continue
+        if (mode != "user" or not name.startswith("quirin-provider-")
+                or name in NON_CONTRACT_PACKAGES or not uses_sdk
+                or plugin.is_symlink() or not plugin.is_file()):
+            raise ValueError(f"{name}: checker providers need package.metadata.quirin.load-path "
+                             '= "user", the SDK and a regular quirin-plugin.json')
+        users.append(name)
+    if len(set(users)) != len(users):
+        raise ValueError("duplicate user provider name")
+    return sorted(users)
 
 
 def derive_namespace(name):
@@ -227,9 +238,10 @@ def load_path_manifest(root=ROOT, metadata=None):
         if package is not None and (Path(package["manifest_path"]).resolve().parent
                                     / "contracts").exists():
             raise ValueError(f"{name} is listed as owning no contracts but has a contracts/ tree")
+    users = user_load_path_packages(metadata)
     names = sorted(name for name in packages
                    if name.startswith(CONTRACT_CRATE_PREFIXES) and name not in NON_CONTRACT_PACKAGES
-                   and name not in USER_LOAD_PATH_PACKAGES)
+                   and name not in users)
     if not names:
         raise ValueError("no contract crate on the load path")
     crates = []
@@ -562,50 +574,66 @@ def declaration_blocks(text):
     return blocks
 
 
-def check_user_crates(root=ROOT, metadata=None):
-    """Card OPENSSL-PROVIDER-PLUGIN: validate every user crate of the
-    workspace and the generated user load path that lists them. Fail-closed:
-    a declaration no checker binds, a declaration of a crate with a version
-    source that states no range, a missing lock, or a user load path that does
-    not list exactly these crates with their modules and bindings is an
-    error. Returns one summary row per crate."""
+def write_manifest(path, document, complete=None):
+    """Publish only complete JSON. Keep the probe beside the destination
+    so all relative contract paths resolve exactly as they do after install."""
+    if path.is_symlink():
+        raise ValueError(f"symbolic-link manifest: {path}")
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.",
+                                     suffix=".json", delete=False) as handle:
+        candidate = Path(handle.name)
+    try:
+        def render():
+            candidate.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n",
+                                 encoding="utf-8", newline="\n")
+        render()
+        if complete is not None:
+            document = complete(candidate)
+            render()
+        if not path.exists() or path.read_bytes() != candidate.read_bytes():
+            candidate.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o644)
+            candidate.replace(path)
+    finally:
+        candidate.unlink(missing_ok=True)
+    return document
+
+
+def maintain_user_load_path(root=ROOT, sync=False, metadata=None, render=None):
+    """Render the checker catalog from reviewed Cargo members, without
+    installing or executing any checker. Keep paths relative to each owner."""
     root = Path(root)
     metadata = cargo_metadata(root) if metadata is None else metadata
     packages = {package["name"]: package for package in metadata["packages"]}
+    present = user_load_path_packages(metadata)
+    if not present:
+        raise ValueError("empty repository checker catalog")
+    if render is None:
+        audit = package_module().root_workspace_executable(
+            "bin", "quirin-audit", "provider settings", root.resolve().parent / "Cargo.toml")
+
+        def render(directory):
+            command = [audit, "plugin", "sync", "--crate-dir", str(directory),
+                       "--provider-class", "repository_provider", "--stdout"]
+            return json.loads(subprocess.check_output(command))
+
     load_path_file = root / USER_LOAD_PATH
-    if load_path_file.is_symlink() or not load_path_file.is_file():
-        raise ValueError(f"missing or symbolic-link user load path: {load_path_file}")
-    declared = json.loads(load_path_file.read_text())
-    if declared.get("extends") != LOAD_PATH or declared.get("overrides", []) != []:
-        raise ValueError(f"{load_path_file} must extend {LOAD_PATH} and override nothing")
-    records = {record["name"]: (record, False) for record in declared.get("crates", [])}
-    declared_checkers = list(declared.get("checkers", []))
-    for include_rel in declared.get("includes", []):
-        inc_path = (root / include_rel).resolve()
-        settings = json.loads(inc_path.read_text())
-        if settings.get("schema_version") != 1:
-            raise ValueError(f"{inc_path}: unsupported provider settings schema_version")
-        if settings.get("provider_class") != "repository_provider":
-            raise ValueError(
-                f"{inc_path}: third-party user-defined contract provider is refused in composable settings"
-            )
-        rec = settings["crate"]
-        cname = rec["name"]
-        if cname in records:
-            raise ValueError(f"{load_path_file}: duplicate crate {cname}")
-        records[cname] = (rec, True)
-        for chk in settings.get("checkers", []):
-            declared_checkers.append({
-                "crate": cname,
-                "module": chk["module"],
-                "functions": chk["functions"],
-                "package": f"{cname}/{chk['package']}",
-            })
-    present = sorted(name for name in USER_LOAD_PATH_PACKAGES if name in packages)
-    if sorted(records) != present:
-        raise ValueError(f"{load_path_file} lists {sorted(records)}, not the user crates {present}")
+    if load_path_file.is_symlink():
+        raise ValueError(f"symbolic-link user load path: {load_path_file}")
+    # An explicit override always requires review. Never drop one on refresh.
+    if load_path_file.exists() and json.loads(load_path_file.read_text()).get("overrides", []):
+        raise ValueError(f"{load_path_file} must override nothing")
+    settings = {}
     rows = []
-    expected_checkers = []
+    records = []
+    owners = {}
+    for package in packages.values():
+        name = package["name"]
+        if name in NON_CONTRACT_PACKAGES or not name.startswith(CONTRACT_CRATE_PREFIXES):
+            continue
+        namespace = derive_namespace(name)
+        if not namespace or namespace in owners:
+            raise ValueError(f"{name}: invalid or duplicate namespace {namespace}")
+        owners[namespace] = package
     for name in present:
         package = packages[name]
         directory = Path(package["manifest_path"]).resolve().parent
@@ -615,45 +643,74 @@ def check_user_crates(root=ROOT, metadata=None):
         manifest = json.loads((directory / "quirin-plugin.json").read_text())
         if manifest.get("schema_version") != 1:
             raise ValueError(f"{name}: quirin-plugin.json schema is not 1")
+        if not manifest.get("checkers"):
+            raise ValueError(f"{name}: missing checker bindings")
+        if manifest.get("overrides", []) != []:
+            raise ValueError(f"{name}: repository checker providers must override nothing")
         bound = set()
         for binding in manifest.get("checkers", []):
+            if not re.fullmatch(r"checkers/[a-z0-9_-]+", binding["package"]):
+                raise ValueError(f"{name}: invalid checker package {binding['package']}")
             if binding["module"] not in modules:
                 raise ValueError(f"{name}: a checker binds {binding['module']}, which it does not own")
             module_functions = set(declared_functions(modules[binding["module"]].read_text()))
             if not set(binding["functions"]) <= module_functions:
                 raise ValueError(f"{name}: a checker of {binding['module']} binds functions it does "
                                  "not declare")
-            bound.update(binding["functions"])
-            expected_checkers.append({"crate": name, "module": binding["module"],
-                                      "functions": binding["functions"],
-                                      "package": f"{name}/{binding['package']}"})
+            if not binding["functions"] or binding["functions"] != sorted(set(binding["functions"])):
+                raise ValueError(f"{name}: checker functions must be nonempty, sorted and unique")
+            bound.update((binding["module"], fn) for fn in binding["functions"])
         declared_names = set()
+        unbound = []
         ranged = (directory / "library-versions.json").is_file()
         for module, path in modules.items():
             for function, body in declaration_blocks(path.read_text()):
                 declared_names.add(function)
+                if (module, function) not in bound:
+                    unbound.append(f"{module}:{function}")
                 if ranged and "resource_library_version(" not in body:
                     raise ValueError(f"{name}:{module}: `{function}` states no library version "
                                      "range, but the crate declares a version source")
-        unbound = sorted(declared_names - bound)
         if unbound:
             raise ValueError(f"{name}: declarations no checker binds would apply unchecked: {unbound}")
         if not (directory / "contracts.lock").is_file():
             raise ValueError(f"{name}: no contracts.lock; run `quirin-audit pin --load-path "
                              f"providers/{USER_LOAD_PATH}` after review")
-        record, from_include = records[name]
-        expected_contracts = "contracts" if from_include else f"{name}/contracts"
-        if (record.get("contracts") != expected_contracts or record.get("version") != package["version"]
+        path = directory / PROVIDER_SETTINGS
+        if path.is_symlink():
+            raise ValueError(f"symbolic-link provider settings: {path}")
+        if path.exists() and json.loads(path.read_text()).get("overrides", []):
+            raise ValueError(f"{path} must override nothing")
+        doc = render(directory)
+        record = doc["crate"]
+        if (doc.get("schema_version") != 1 or doc.get("provider_class") != "repository_provider"
+                or doc.get("checkers") != manifest["checkers"] or doc.get("overrides") != []
+                or record.get("name") != name or record.get("namespace") != derive_namespace(name)
+                or record.get("contracts") != "contracts" or record.get("version") != package["version"]
                 or record.get("modules") != sorted(modules)):
-            raise ValueError(f"stale user load path {load_path_file}: regenerate it with "
-                             "`quirin-audit plugin sync --crate-dir <DIR>`")
+            raise ValueError(f"{name}: provider settings disagree with the crate")
+        links = contract_dependencies(name, record["namespace"], modules, owners, root)
+        if links:
+            record["contract_dependencies"] = links
+        else:
+            record.pop("contract_dependencies", None)
+        settings[f"{name}/{PROVIDER_SETTINGS}"] = doc
+        records.append({**record, "contracts": f"{name}/contracts"})
         rows.append({"crate": name, "modules": len(modules), "declarations": len(declared_names),
-                     "checker_bindings": len(manifest.get("checkers", [])),
-                     "resource_view": len(record.get(RESOURCE_VIEW, []))})
-    if declared_checkers != expected_checkers:
-        raise ValueError(f"stale user load path {load_path_file}: its checkers are not the crates' "
-                         "quirin-plugin.json bindings")
-    return rows
+                     "checker_bindings": len(manifest["checkers"]),
+                     "resource_view": len(record[RESOURCE_VIEW])})
+    catalog = {"schema_version": 1, "extends": LOAD_PATH, "includes": list(settings),
+               "crates": [], "overrides": [], "checkers": []}
+    # Collect and validate all candidates first. Publish the index last.
+    outputs = {root / k: v for k, v in settings.items()}
+    outputs[load_path_file] = catalog
+    for path, document in outputs.items():
+        if sync:
+            write_manifest(path, document)
+        elif not path.is_file() or json.loads(path.read_text()) != document:
+            raise ValueError(f"stale checker catalog or settings: {path}; "
+                             "run `python3 providers/contracts.py sync`")
+    return rows, records
 
 
 def package_module():
@@ -1024,12 +1081,8 @@ def maintain_load_path(root=ROOT, sync=False, metadata=None, views=None):
     if load_path_file.is_symlink():
         raise ValueError(f"symbolic-link load-path manifest: {load_path_file}")
     if sync:
-        # The probe reads the regenerated load path; the views it computes do
-        # not depend on views already declared.
-        load_path_file.write_text(json.dumps(load_path, indent=2) + "\n")
-        load_path = with_resource_views(load_path, views(root, load_path_file))
-        load_path_file.write_text(json.dumps(load_path, indent=2) + "\n")
-        return load_path
+        return write_manifest(load_path_file, load_path, complete=lambda candidate:
+                              with_resource_views(load_path, views(root, candidate)))
     if not load_path_file.is_file():
         raise ValueError(f"stale contract load-path manifest: {load_path_file}")
     declared = json.loads(load_path_file.read_text())
@@ -1258,9 +1311,14 @@ def check_views_lock_on_active_load_path(root=ROOT, load_path=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "sync"])
+    parser.add_argument("action", choices=["check", "sync", "check-users", "sync-users"],
+                        help="use the -users suffix for only the extending checker catalog")
     args = parser.parse_args()
     try:
+        if args.action in ("check-users", "sync-users"):
+            rows, _ = maintain_user_load_path(sync=args.action == "sync-users")
+            print(json.dumps({"user_crates": rows}, indent=2))
+            return
         load_path = maintain_load_path(sync=args.action == "sync")
         corpus = maintain_corpus_index(ROOT, load_path=load_path, sync=args.action == "sync")
         inventory = maintain_inventory_locks(load_path=load_path, sync=args.action == "sync")
@@ -1269,11 +1327,9 @@ def main():
         locks = verify_locks(ROOT, ROOT / LOAD_PATH)
         views = maintain_views_lock(ROOT, sync=args.action == "sync")
         views_active = check_views_lock_on_active_load_path(ROOT, load_path=load_path)
-        user_crates = check_user_crates(ROOT)
+        user_crates, user_records = maintain_user_load_path(ROOT, sync=args.action == "sync")
         linkage = check_linkage(ROOT, load_path)
-        user_load_path = json.loads((ROOT / USER_LOAD_PATH).read_text())
-        linkage["callee_effects"] = check_libc_effects(
-            ROOT, load_path["crates"] + user_load_path["crates"])
+        linkage["callee_effects"] = check_libc_effects(ROOT, load_path["crates"] + user_records)
         legacy_sources = {}
         for record in load_path["crates"]:
             directory = ROOT / record["contracts"]

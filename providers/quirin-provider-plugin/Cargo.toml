@@ -3,7 +3,6 @@ name = "quirin-provider-plugin"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-publish = false
 autobins = false
 description = "SDK for user-defined Quirin contract crates and out-of-process checker plugins; carries no production contracts"
 
@@ -25,4 +24,4 @@ test = false
 qcore-schemas.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-quirin-provider-shared.workspace = true
+quirin-plugin-runtime.workspace = true
