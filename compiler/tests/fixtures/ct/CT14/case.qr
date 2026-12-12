@@ -1,8 +1,11 @@
 #import std.concurrency;
 concurrency checked;
-fn worker(buffer: own<Buffer> use one) -> own<Buffer> { return move buffer; }
+fn worker(buffer: own<Buffer> use one) -> own<Buffer> {
+    let written = qcore_buffer_write(buffer, 42);
+    return move buffer;
+}
 fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
-    let buffer = qcore_buffer_new(42)?;
+    let buffer = qcore_buffer_new(7)?;
     thread scope s {
         match spawn s worker(move buffer) {
             Result::Ok { value: handle } => {

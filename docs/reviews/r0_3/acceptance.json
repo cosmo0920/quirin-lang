@@ -286,7 +286,8 @@
       "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
       "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
       "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
-      "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json"
+      "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
+      "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {
@@ -368,13 +369,12 @@
         "not_applicable": 49
       },
       "proof": {
-        "executed": 47,
-        "unassessed": 3
+        "executed": 49,
+        "unassessed": 1
       }
     },
     "depth_profile": {
-      "native_execution": 2,
-      "proof": 47,
+      "proof": 49,
       "task_ledger_check": 1
     },
     "observation_counts": {
@@ -392,7 +392,7 @@
       "native_execution": 51,
       "native_sanitized": 32,
       "parse": 50,
-      "proof": 47,
+      "proof": 49,
       "sequential_reference_execution": 1,
       "sequential_whole_program": 2,
       "task_ledger_check": 23,
@@ -500,8 +500,8 @@
       "CT11": "proof",
       "CT12": "proof",
       "CT13": "proof",
-      "CT14": "native_execution",
-      "CT15": "native_execution",
+      "CT14": "proof",
+      "CT15": "proof",
       "CT16": "proof",
       "CT17": "proof",
       "CT18": "proof",

@@ -168,6 +168,8 @@ import QCore.Ct10BitfieldWrites
 import QCore.Ct11SharedAliasWrite
 import QCore.Ct12CreationFailure
 import QCore.Ct13SecondCreateFailure
+import QCore.Ct14CompletedUnjoinedCustody
+import QCore.Ct15JoinFailure
 import QCore.Ct16WorkerErrorCleanup
 import QCore.Ct17ErrorPayloadTransfer
 import QCore.Ct20HandlerSiblingJoin
