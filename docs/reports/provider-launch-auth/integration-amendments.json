@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PROVIDER-LAUNCH-AUTH",
+  "base": "9b36d51bb91571dab3fcf494927facbb174a5fe0",
+  "measured_tip": "bf4cde6759c2fa2acaa94253df7d282c08aebd17",
+  "increment_paragraph": "**Signed provider releases (2026-12-12).** [Publisher authentication](../../reports/provider-launch-auth/README.md) requires each external include to carry an Ed25519 signature over its release identity. The extending catalog pins one key per crate. Both preview and the loader verify the signature, leaving operator approval, checker execution and evidence replay separate. The Lean admission model now requires the authenticated release to match the observed snapshot and its owner's pinned key.",
+  "status_edits": [
+    {
+      "section": "## Coverage by area",
+      "old": "External resource providers can join an extending catalog through operator-reviewed includes.",
+      "new": "External resource providers require operator-reviewed includes signed under a [publisher key pinned per crate](reports/provider-launch-auth/README.md)."
+    }
+  ],
+  "ledger": [],
+  "profiles": []
+}
