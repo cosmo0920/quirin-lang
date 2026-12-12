@@ -361,11 +361,16 @@ outside `providers/`: a contract card's count movement is its lock diff.
 <a id="constraint-26"></a>
 
 <!-- preserved:constraint-26:start -->
-26. Process providers have process-group containment plus the opt-in
-    target-qualified `linux-rlimit-v1` and `linux-confined-v1` profiles — this
-    is limit and two-resource-class confinement, **not an OS sandbox** (no
-    seccomp, no other namespace). The recorded default remains
-    `unenforced-legacy`. `remaining-p02`, `remaining-p03`, `remaining-p03-f`.
+26. Admitted external checker packages require `linux-admitted-v1` on native
+    Linux x86-64. It combines process limits, Landlock ABI 3 or later, a
+    seccomp allowlist and close-on-exec for inherited descriptors. Preserve
+    the fixed policy, verified package and enforcement record. Refuse execution
+    if any mechanism is unavailable. Never retry under a weaker profile.
+    [Policy and premises](../reports/provider-launch-isolation/README.md).
+    Other process providers keep process-group containment, default
+    `unenforced-legacy` and opt-in `linux-rlimit-v1` or `linux-confined-v1`.
+    None of those three profiles installs this syscall filter.
+    `remaining-p02`, `remaining-p03`, `remaining-p03-f`.
     **The quota join is fail-closed (card `QUOTA-PROCS-DESCRIPTOR-DUP-FAIL-OPEN`,
     wave 48).** A declared `max_execution_processes` quota is either joined by
     the child or the execution is refused before spawning. No step between
@@ -437,9 +442,11 @@ The SDK packages and verifies external checkers. Workspace checker providers
 Follow [workspace regeneration](../../providers/README.md#regenerate-the-workspace-checker-catalog)
 to update all included settings and install their checkers. A standalone root
 has no extension and must refuse checker bindings and overrides. External
-settings require an [operator-reviewed include](../../providers/quirin-provider-plugin/README.md#admit-external-providers).
-Keep repository settings explicit and preserve the non-certifying boundary
-for user witness and subcommand check records ([admission report](../reports/provider-admission/README.md)).
+settings require a [signed, operator-reviewed include](../../providers/quirin-provider-plugin/README.md#admit-external-providers).
+Keep repository settings explicit. Enforce rule 26 for admitted packages.
+Only the [body replay profile](../reports/provider-launch/README.md) can
+certify plain resource modes under an operator linkage premise. A v1 user
+witness or subcommand check record alone still leaves a claim Pending.
 `providers/package.py build` still builds five first-party executable packages.
 [Composition review](../reports/provider-architecture/README.md) ·
 [Report](../reports/archive/waves-40-47/w45-user-contract-plugins/README.md).

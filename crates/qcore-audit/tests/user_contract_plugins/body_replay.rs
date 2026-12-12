@@ -194,6 +194,10 @@ fn replay_requires_an_unambiguous_operator_snapshot() {
     fs::write(tree.0.join("user/implementation.c"), "changed").unwrap();
     assert!(load_contract_load_path_manifest(&path).is_err());
     fs::write(tree.0.join("user/implementation.c"), BODY).unwrap();
+    let inside = tree.0.join("user/quirin-provider-acme/alias.c");
+    fs::hard_link(tree.0.join("user/implementation.c"), &inside).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_err());
+    fs::remove_file(inside).unwrap();
     std::os::unix::fs::symlink("implementation.c", tree.0.join("user/alias.c")).unwrap();
     fs::write(tree.0.join("user/quirin-provider-acme/mine.c"), BODY).unwrap();
     for (field, bad) in [

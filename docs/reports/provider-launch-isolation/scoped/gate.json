@@ -1,0 +1,313 @@
+{
+  "base": "9b36d51bb91571dab3fcf494927facbb174a5fe0",
+  "head_at_start": "e3fc68f9f0862daaa435541b5616241bfff6916c",
+  "gate": [
+    "python3",
+    "scripts/gate_scope.py",
+    "--base",
+    "9b36d51bb",
+    "--out",
+    "private/provider-launch-isolation/gate"
+  ],
+  "gate_exit": 1,
+  "gate_log": "private/provider-launch-isolation/scoped.log",
+  "gate_record": "private/provider-launch-isolation/gate/gate.json",
+  "gate_record_sha256": "a8f7f3ef59fcfc50215c3bac44ea90b92b8c03d4ad3434a8d6ba37998865e47b",
+  "selection": {
+    "mode": "scoped",
+    "rust_packages": [
+      "qcore-audit",
+      "qcore-compiler",
+      "qcore-verification",
+      "qcore-verifier-host",
+      "qcorec",
+      "quirin-audit-plugin-libcurl",
+      "quirin-audit-plugin-openssl",
+      "quirin-source-analysis"
+    ],
+    "rust_targets": [
+      "quirin-audit-plugin-measure::test::chain",
+      "quirin-audit-plugin-measure::test::compose",
+      "quirin-audit-plugin-measure::test::host",
+      "quirin-audit-plugin-measure::test::link_resolution",
+      "quirin-audit-plugin-measure::test::measure",
+      "quirin-audit-plugin-measure::test::slot_wait",
+      "quirin-audit-plugin-measure::test::units"
+    ],
+    "probes": true,
+    "lean": {
+      "mode": "all",
+      "reasons": [
+        "proof/QCore.lean: a proof root changed"
+      ],
+      "modules": [],
+      "audits": []
+    },
+    "provider_gate": false,
+    "provider_members_reached_without_providers_change": [
+      "qcore-provider-conformance"
+    ]
+  },
+  "steps": [
+    {
+      "name": "submodules",
+      "argv": [
+        "git",
+        "-C",
+        "/home/cosmo/.codex/worktrees/provider-launch-isolation/quirin-lang",
+        "submodule",
+        "status",
+        "--recursive"
+      ],
+      "exit": 0,
+      "counts": {
+        "submodules": 1,
+        "not_checked_out_or_moved": []
+      },
+      "log": "private/provider-launch-isolation/gate/submodules.log"
+    },
+    {
+      "name": "fmt",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "build",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/fmt.json",
+        "--",
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit": 0,
+      "counts": {},
+      "log": "private/provider-launch-isolation/gate/fmt.log"
+    },
+    {
+      "name": "clippy",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "build",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/clippy.json",
+        "--",
+        "cargo",
+        "clippy",
+        "-p",
+        "qcore-audit",
+        "-p",
+        "qcore-compiler",
+        "-p",
+        "qcore-verification",
+        "-p",
+        "qcore-verifier-host",
+        "-p",
+        "qcorec",
+        "-p",
+        "quirin-audit-plugin-libcurl",
+        "-p",
+        "quirin-audit-plugin-openssl",
+        "-p",
+        "quirin-source-analysis",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit": 0,
+      "counts": {},
+      "log": "private/provider-launch-isolation/gate/clippy.log"
+    },
+    {
+      "name": "clippy-quirin-audit-plugin-measure",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "build",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/clippy-quirin-audit-plugin-measure.json",
+        "--",
+        "cargo",
+        "clippy",
+        "-p",
+        "quirin-audit-plugin-measure",
+        "--test",
+        "chain",
+        "--test",
+        "compose",
+        "--test",
+        "host",
+        "--test",
+        "link_resolution",
+        "--test",
+        "measure",
+        "--test",
+        "slot_wait",
+        "--test",
+        "units",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit": 0,
+      "counts": {},
+      "log": "private/provider-launch-isolation/gate/clippy-quirin-audit-plugin-measure.log"
+    },
+    {
+      "name": "rust-suite",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "rust-suite",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/rust-suite.json",
+        "--",
+        "/usr/bin/python3",
+        "scripts/run_test_binaries.py",
+        "--packages",
+        "qcore-audit,qcore-compiler,qcore-verification,qcore-verifier-host,qcorec,quirin-audit-plugin-libcurl,quirin-audit-plugin-openssl,quirin-source-analysis",
+        "--targets",
+        "quirin-audit-plugin-measure::test::chain,quirin-audit-plugin-measure::test::compose,quirin-audit-plugin-measure::test::host,quirin-audit-plugin-measure::test::link_resolution,quirin-audit-plugin-measure::test::measure,quirin-audit-plugin-measure::test::slot_wait,quirin-audit-plugin-measure::test::units",
+        "--log-dir",
+        "private/provider-launch-isolation/gate/rust-suite"
+      ],
+      "exit": 0,
+      "counts": {
+        "units": 307,
+        "passed": 3768,
+        "failed": 0,
+        "ignored": 10,
+        "measured": 0,
+        "filtered": 0,
+        "summaries": 314,
+        "packages": [
+          "qcore-audit",
+          "qcore-compiler",
+          "qcore-verification",
+          "qcore-verifier-host",
+          "qcorec",
+          "quirin-audit-plugin-libcurl",
+          "quirin-audit-plugin-openssl",
+          "quirin-source-analysis"
+        ],
+        "targets": [
+          "quirin-audit-plugin-measure::test::chain",
+          "quirin-audit-plugin-measure::test::compose",
+          "quirin-audit-plugin-measure::test::host",
+          "quirin-audit-plugin-measure::test::link_resolution",
+          "quirin-audit-plugin-measure::test::measure",
+          "quirin-audit-plugin-measure::test::slot_wait",
+          "quirin-audit-plugin-measure::test::units"
+        ],
+        "summary": "private/provider-launch-isolation/gate/rust-suite/summary.json",
+        "ok": true
+      },
+      "log": "private/provider-launch-isolation/gate/rust-suite.log"
+    },
+    {
+      "name": "probe-reevaluation_probe",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "build",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/probe-reevaluation_probe.json",
+        "--",
+        "cargo",
+        "run",
+        "--config",
+        "build.incremental=false",
+        "--config",
+        "build.rustc-wrapper=\"scripts/rustc_test_dylib.py\"",
+        "-p",
+        "qcore-compiler",
+        "--example",
+        "reevaluation_probe"
+      ],
+      "exit": 0,
+      "counts": {},
+      "log": "private/provider-launch-isolation/gate/probe-reevaluation_probe.log"
+    },
+    {
+      "name": "probe-reevaluation_followup",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "build",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/probe-reevaluation_followup.json",
+        "--",
+        "cargo",
+        "run",
+        "--config",
+        "build.incremental=false",
+        "--config",
+        "build.rustc-wrapper=\"scripts/rustc_test_dylib.py\"",
+        "-p",
+        "qcore-compiler",
+        "--example",
+        "reevaluation_followup"
+      ],
+      "exit": 0,
+      "counts": {},
+      "log": "private/provider-launch-isolation/gate/probe-reevaluation_followup.log"
+    },
+    {
+      "name": "lean",
+      "argv": [
+        "/usr/bin/python3",
+        "scripts/gate_slot.py",
+        "lean",
+        "--receipt",
+        "private/provider-launch-isolation/gate/slots/lean.json",
+        "--",
+        "/usr/bin/python3",
+        "scripts/check_lean_audits.py"
+      ],
+      "exit": 0,
+      "counts": {
+        "audits": 651
+      },
+      "log": "private/provider-launch-isolation/gate/lean.log"
+    },
+    {
+      "name": "python",
+      "argv": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests"
+      ],
+      "exit": 1,
+      "counts": {
+        "tests": 922,
+        "skipped": 0,
+        "ok": false
+      },
+      "log": "private/provider-launch-isolation/gate/python.log"
+    }
+  ],
+  "python_correction": {
+    "head": "b00ad815b",
+    "base_env": {
+      "QUIRIN_CARD_GATE_BASE": "9b36d51bb91571dab3fcf494927facbb174a5fe0"
+    },
+    "argv": [
+      "/usr/bin/python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "scripts/tests"
+    ],
+    "exit": 0,
+    "tests": 922,
+    "log": "private/provider-launch-isolation/python-corrected.log",
+    "log_sha256": "218c1eabf183f8878305fa355f2d3ae1f409bf849be2200c4d18c2dbf94bb7a5"
+  }
+}
