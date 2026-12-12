@@ -45,12 +45,11 @@ These hold for every figure on this page.
   assumption, not a source-derived fact. Source-pinned contracts, named null
   premises and declared assumptions remain assumptions, not unconditional
   C-body proofs.
-- **Plugins.** The default host checks the task, module, profile and function
-  coverage of a user-contract witness. The audit subcommand checker recognizes
-  a bound check record. These checks do not independently establish a C
-  implementation’s behavior. Uncertified claims remain Pending and failures
-  Unknown. The [architecture review](reports/provider-architecture/README.md)
-  records the gap with C11.1 and C11.2 and the prerequisite for expansion.
+- **Plugins.** A matching user-contract v1 witness or subcommand v1 check
+  record establishes identity and coverage only. A valid self-assertion stays
+  Pending for independent review. A mismatch is Unknown. The
+  [admission report](reports/provider-admission/README.md) documents the
+  operator approval, taint and replay boundaries.
 - **Evidence classes are independent.** CT mapping, model proof, source
   replay, native observations and runtime projections are reported separately;
   a Lean theorem is not source evidence and a native run is not a model proof.
@@ -161,7 +160,7 @@ figure is measured.
 | CT gated sanitized-native | **10/50, Linux/macOS only** | Same manifest, `native_sanitized` stage and host gates |
 | Lean | toolchain **`leanprover/lean4:v4.35.0`**; **582** audits | `proof/lean-toolchain`; `proof/Audit*.lean`, r125 landing gate |
 | Contract corpus | **247** modules, 1,850 declarations and 12,379 clauses in ten shipped inventory locks. The extending checker catalog adds 71 modules from twelve providers, counted separately. | `providers/*/contract-inventory.lock`, [shipped](../providers/contract-load-path.json), [extending](../providers/user-crates-load-path.json) |
-| Registered follow-ups | **1,173** | [Matrix](reviews/r0_3/acceptance_matrix.json) `named_followups` |
+| Registered follow-ups | **1,170** | [Matrix](reviews/r0_3/acceptance_matrix.json) `named_followups` |
 
 Re-derived by [`rederive.py`](reports/status-compact/scripts/rederive.py); the
 [report](reports/status-compact/README.md) records its output.
@@ -185,7 +184,7 @@ and the reports.
 | Leak classification | Of W44-LEAK-PIN-AUDIT's 271 leaves: 139 validated, 31 projection artifacts, 101 premise or approximation gaps; provisional candidates, never upstream defect claims (classifies that card's leaves, not today's) | [Classification](reports/archive/waves-40-47/w44-leak-pin-audit/classification.md) |
 | Refusal censuses (measurement, no verdict) | Uncontracted calls, branch conditions, indirect access, return expressions and unknown aliases are each censused by the card that last moved them; the indirect-access sole-blocker population is ranked by CG10-INDIRECT-ACCESS-SOLE-RESIDUALS (round 4: 222 Unknown functions blocked by it alone on the opt-in route) | [Round 4](reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r4/README.md), [W47 blockers](reports/archive/waves-40-47/w47-access-path-positions/artifacts/after/blockers.json), [alias census](reports/archive/waves-40-47/w47-alias-residuals-census/README.md) |
 | Raw source coverage | **4,921 definitions / 4,834 projected / 87 pinned-build exclusions**, 24 full-path units | [Census](reports/w42-unprojected-definitions/README.md) |
-| Contract plugins | 345 checker bindings in the repository catalog. An extending load path carries them to the audit. A standalone root refuses them. No application coverage is inferred from registration. | [Composition and limitations](reports/provider-architecture/README.md), [checker execution](../crates/qcore-audit/src/user_plugins.rs) |
+| Contract plugins | The repository catalog has 345 checker bindings. External resource providers can join an extending catalog through operator-reviewed includes. Standalone roots refuse checker bindings. Registration gives no application coverage. | [Admission](reports/provider-admission/README.md), [operator guide](../providers/quirin-provider-plugin/README.md#admit-external-providers) |
 
 **Fluent Bit, Monkey and Cycle 18 evidence**
 
