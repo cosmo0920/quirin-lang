@@ -757,6 +757,19 @@ class DecisionVectorsTests(unittest.TestCase):
             f"expected retired Rust constant error naming ADMISSION_VECTORS, got: {rust_errors}",
         )
 
+    def test_self_check_int_and_pair_int_kinds(self):
+        self.assertEqual(gdv.format_lean_value(0, "int", "ctx"), "0")
+        self.assertEqual(gdv.format_lean_value(42, "int", "ctx"), "42")
+        self.assertEqual(gdv.format_lean_value(-128, "int", "ctx"), "(-128)")
+        self.assertEqual(gdv.format_lean_value([-128, 127], "pair_int", "ctx"), "((-128), 127)")
+        self.assertEqual(gdv.format_lean_value([0, 255], "pair_int", "ctx"), "(0, 255)")
+        for bad_int in (True, False, 1.5, "7", None, [1]):
+            with self.assertRaises(gdv.VectorSpecError):
+                gdv.format_lean_value(bad_int, "int", "bad_int")
+        for bad_pair in (None, 1, [], [1], [1, 2, 3], [True, 2], [1, "2"], [1, 2.5]):
+            with self.assertRaises(gdv.VectorSpecError):
+                gdv.format_lean_value(bad_pair, "pair_int", "bad_pair")
+
 
 if __name__ == "__main__":
     unittest.main()

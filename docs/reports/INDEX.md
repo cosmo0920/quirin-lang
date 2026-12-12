@@ -247,6 +247,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cg20-numeric-domain](archive/gateway-and-clang/cg20-numeric-domain/README.md) | CG20-NUMERIC-DOMAIN: the C integer domain per target identity |
 
+| [cg20-range-transfer-lean](cg20-range-transfer-lean/README.md) | CG20-LEAN: CG20 result-range transfer proved in Lean |
+
 | [cg21-call-exits-and-boundaries](archive/gateway-and-clang/cg21-call-exits-and-boundaries/README.md) | CG21-CALL-EXITS-AND-BOUNDARIES |
 
 | [cg22-callback-candidate-contracts](archive/gateway-and-clang/cg22-callback-candidate-contracts/README.md) | CG22-CALLBACK-CANDIDATE-CONTRACTS: callback candidates in force |

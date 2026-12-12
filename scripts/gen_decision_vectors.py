@@ -64,6 +64,8 @@ ALLOWED_FIELD_KINDS = frozenset({
     "option_bool",
     "enum",
     "nat",
+    "int",
+    "pair_int",
     "string",
     "list_enum",
     "list_pair_bool_enum",
@@ -73,6 +75,8 @@ ALLOWED_OUTPUT_KINDS = frozenset({
     "bool",
     "enum",
     "nat",
+    "int",
+    "pair_int",
 })
 
 ALLOWED_CALL_STYLES = frozenset({
@@ -181,6 +185,18 @@ def format_lean_value(value: Any, kind: str, context: str) -> str:
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise VectorSpecError(f"{context}: expected non-negative int, got {value!r}")
         return str(value)
+    if kind == "int":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise VectorSpecError(f"{context}: expected int, got {value!r}")
+        return f"({value})" if value < 0 else str(value)
+    if kind == "pair_int":
+        if not isinstance(value, list) or len(value) != 2:
+            raise VectorSpecError(
+                f"{context}: expected 2-element [int, int] pair, got {value!r}"
+            )
+        lo = format_lean_value(value[0], "int", f"{context}[0]")
+        hi = format_lean_value(value[1], "int", f"{context}[1]")
+        return f"({lo}, {hi})"
     if kind == "string":
         if not isinstance(value, str):
             raise VectorSpecError(f"{context}: expected string, got {value!r}")

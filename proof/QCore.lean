@@ -55,6 +55,7 @@ import QCore.BuiltinExpectCondition
 import QCore.CGatewayRefinements
 import QCore.CMetricsGetterOwnership
 import QCore.CNumeric
+import QCore.CNumericRangeTransfer
 import QCore.CProgram
 import QCore.CallArgumentAccess
 import QCore.CallExits
@@ -688,6 +689,7 @@ import QCore.VariadicNested
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
