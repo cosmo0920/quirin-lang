@@ -408,6 +408,40 @@ fn a_whole_crate_selects_its_resource_view_not_every_owned_module() {
 }
 
 #[test]
+fn a_view_probe_is_scoped_to_one_catalog_and_refuses_drift() {
+    let fixture = with_policy();
+    let path = fixture.load_path();
+    let probe = qcore_contract::contract_loader::ResourceViewProbe::open(&path).unwrap();
+    let selection = fixture.resolve(&["quirin-provider-alpha"]).unwrap();
+    let stamps = qcore_contract::contract_supersession::Unstamped;
+    probe
+        .check_selection(
+            selection.manifest_path(),
+            selection.manifest_text(),
+            &stamps,
+        )
+        .unwrap();
+    let mut other: Value = serde_json::from_str(selection.manifest_text()).unwrap();
+    other["load_path"] = json!("other.json");
+    assert!(
+        probe
+            .check_selection(selection.manifest_path(), &other.to_string(), &stamps)
+            .unwrap_err()
+            .contains("different load path")
+    );
+    probe.check_current().unwrap();
+    let mut bytes = fs::read(&path).unwrap();
+    bytes.push(b'\n');
+    fs::write(&path, bytes).unwrap();
+    assert!(
+        probe
+            .check_current()
+            .unwrap_err()
+            .contains("changed during")
+    );
+}
+
+#[test]
 fn an_empty_view_contributes_nothing_and_a_selection_of_nothing_refuses() {
     let fixture = with_policy();
     let error = fixture.resolve(&["quirin-provider-policy"]).unwrap_err();

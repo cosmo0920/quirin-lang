@@ -863,6 +863,72 @@ pub fn load_resource_contract_manifest_text_stamped(
     source: &str,
     stamps: &dyn crate::contract_supersession::DeclarationStamps,
 ) -> Result<ResourceContracts, String> {
+    load_stamped_manifest(path, source, stamps, None)
+}
+
+/// A validated catalog for one batch of view probes. This API only checks
+/// selections. Production loads and certificate replay still read from disk.
+pub struct ResourceViewProbe {
+    path: PathBuf,
+    digest: String,
+    catalog: crate::load_path_manifest::LoadPathManifest,
+}
+
+impl ResourceViewProbe {
+    /// # Errors
+    /// Refuses an unreadable or invalid catalog.
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            digest: qcore_schemas::sha256_hex(&bytes),
+            catalog: crate::load_path_manifest::load_contract_load_path_manifest(path)?,
+        })
+    }
+
+    #[must_use]
+    pub fn catalog(&self) -> &crate::load_path_manifest::LoadPathManifest {
+        &self.catalog
+    }
+
+    #[must_use]
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+
+    /// # Errors
+    /// Refuses a selection on another catalog or a loader error.
+    pub fn check_selection(
+        &self,
+        path: &Path,
+        source: &str,
+        stamps: &dyn crate::contract_supersession::DeclarationStamps,
+    ) -> Result<(), String> {
+        load_stamped_manifest(path, source, stamps, Some(self)).map(drop)
+    }
+
+    /// Check the original file and the expanded inputs before publishing.
+    ///
+    /// # Errors
+    /// Refuses any drift visible on reread, including included contracts.
+    pub fn check_current(&self) -> Result<(), String> {
+        let current = Self::open(&self.path)?;
+        if self.digest != current.digest || self.catalog != current.catalog {
+            return Err(format!(
+                "{} changed during the view probe",
+                self.path.display()
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn load_stamped_manifest(
+    path: &Path,
+    source: &str,
+    stamps: &dyn crate::contract_supersession::DeclarationStamps,
+    probe: Option<&ResourceViewProbe>,
+) -> Result<ResourceContracts, String> {
     let manifest = parse_resource_contract_manifest(path, source)?;
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let mut paths = Vec::new();
@@ -878,6 +944,9 @@ pub fn load_resource_contract_manifest_text_stamped(
         }
     }
     let Some(load_path) = manifest.load_path else {
+        if probe.is_some() {
+            return Err("a view probe requires a load path".into());
+        }
         return load_resource_contract_sources_stamped(
             &read_resource_contract_files(&paths)?,
             stamps,
@@ -886,7 +955,16 @@ pub fn load_resource_contract_manifest_text_stamped(
     let load_path = manifest_relative(parent, &load_path)?;
     // Validated even when every entry is a path: a schema-2 manifest names a
     // load path, so a stale one is refused rather than ignored.
-    let load_path = crate::load_path_manifest::load_contract_load_path_manifest(&load_path)?;
+    let loaded;
+    let load_path = if let Some(probe) = probe {
+        if load_path != probe.path {
+            return Err("selection names a different load path from the view probe".into());
+        }
+        probe.catalog()
+    } else {
+        loaded = crate::load_path_manifest::load_contract_load_path_manifest(&load_path)?;
+        &loaded
+    };
     let path_sources = read_resource_contract_files(&paths)?;
     if references.is_empty() {
         return load_resource_contract_sources_stamped(&path_sources, stamps);
