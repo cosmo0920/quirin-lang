@@ -837,8 +837,9 @@ fn analyze_on_stack(
 ) -> Result<NullUnitReport, String> {
     use serde::de::DeserializeSeed;
     let mut read = ast::Unit::default();
-    crate::typed_c_ast::translation_unit_ast_with(preprocessed, unit, |bytes| {
-        let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+    crate::typed_c_ast::translation_unit_ast_read(preprocessed, unit, |reader| {
+        let mut deserializer =
+            serde_json::Deserializer::from_reader(std::io::BufReader::new(reader));
         deserializer.disable_recursion_limit();
         TopSeed { unit: &mut read }.deserialize(&mut deserializer)
     })?;
@@ -1086,8 +1087,9 @@ pub fn derive_result_set_c11(
             .spawn_scoped(scope, || {
                 use serde::de::DeserializeSeed;
                 let mut read = ast::Unit::default();
-                crate::typed_c_ast::translation_unit_ast_with(&preprocessed, unit, |bytes| {
-                    let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+                crate::typed_c_ast::translation_unit_ast_read(&preprocessed, unit, |reader| {
+                    let mut deserializer =
+                        serde_json::Deserializer::from_reader(std::io::BufReader::new(reader));
                     deserializer.disable_recursion_limit();
                     TopSeed { unit: &mut read }.deserialize(&mut deserializer)
                 })?;
@@ -1133,8 +1135,9 @@ pub fn derive_written_sets_c11(
             .spawn_scoped(scope, || {
                 use serde::de::DeserializeSeed;
                 let mut read = ast::Unit::default();
-                crate::typed_c_ast::translation_unit_ast_with(&preprocessed, unit, |bytes| {
-                    let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+                crate::typed_c_ast::translation_unit_ast_read(&preprocessed, unit, |reader| {
+                    let mut deserializer =
+                        serde_json::Deserializer::from_reader(std::io::BufReader::new(reader));
                     deserializer.disable_recursion_limit();
                     TopSeed { unit: &mut read }.deserialize(&mut deserializer)
                 })?;

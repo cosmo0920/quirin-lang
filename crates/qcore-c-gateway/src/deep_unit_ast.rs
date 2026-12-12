@@ -105,6 +105,10 @@ pub(crate) fn admitted(depth: usize) -> bool {
 /// Rules 13o and 13p: `serde_json::from_slice`, and, when it fails on a
 /// document within [`ADMITTED_DEPTH`], the same parse without the default
 /// limit on a dedicated stack. Otherwise the default parse's error.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "reference parser for reader parity tests")
+)]
 pub(crate) fn from_slice<T: DeserializeOwned + Send>(bytes: &[u8]) -> Result<T, serde_json::Error> {
     let error = match serde_json::from_slice(bytes) {
         Ok(value) => return Ok(value),
@@ -185,6 +189,10 @@ pub(crate) fn from_reader<T: DeserializeOwned + Send>(
 
 /// The parse without the default limit, on its own stack. `None` when the
 /// thread cannot start or panics.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "depth-bounded retry for the reference parser")
+)]
 fn unlimited<T: DeserializeOwned + Send>(bytes: &[u8]) -> Option<Result<T, serde_json::Error>> {
     on_parse_stack(|| {
         let mut deserializer = serde_json::Deserializer::from_slice(bytes);

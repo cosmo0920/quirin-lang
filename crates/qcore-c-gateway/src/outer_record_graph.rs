@@ -427,9 +427,11 @@ pub fn read_unit(
     source: &str,
     unit: &crate::legacy_c::C11TranslationUnit<'_>,
 ) -> Result<RecordGraph, String> {
-    crate::typed_c_ast::translation_unit_ast_with(source, unit, |bytes| {
-        crate::deep_unit_ast::from_slice::<GraphRoot>(bytes)
-    })
+    crate::typed_c_ast::translation_unit_ast_read(
+        source,
+        unit,
+        crate::deep_unit_ast::from_reader::<GraphRoot>,
+    )
     .map(|GraphRoot(graph)| graph)
 }
 

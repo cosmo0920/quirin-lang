@@ -440,7 +440,6 @@ pub fn link_audit_verbose(
             &refutation_table,
             &inferred_summaries,
             &mut results,
-            &mut inferred_summaries.clone(),
             &mut stats,
         )?;
         if verbose {
@@ -516,7 +515,6 @@ pub fn link_audit_verbose(
                 &refutation_table,
                 &inferred_summaries,
                 &mut results,
-                &mut BTreeMap::new(),
                 &mut stats,
             )?;
             if verbose {
@@ -664,7 +662,6 @@ fn audit_single_component(
     refutation_table: &RefutationTable,
     inferred_summaries: &BTreeMap<String, ResourceFunctionContract>,
     results: &mut BTreeMap<String, LinkedFunctionVerdict>,
-    _unused: &mut BTreeMap<String, ResourceFunctionContract>,
     stats: &mut LinkAuditStats,
 ) -> Result<ComponentAuditOutcome, String> {
     let component = &link_plan.audit_plan().components()[comp_idx];

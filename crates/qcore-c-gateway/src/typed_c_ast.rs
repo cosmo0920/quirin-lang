@@ -261,6 +261,7 @@ fn launch_ast_read<T>(
 /// Run the same Clang transport while letting an internal reader deserialize
 /// the buffered JSON without retaining the entire translation-unit `Value`.
 /// The output buffer and Clang's own peak memory still exist during parsing.
+#[cfg(test)]
 pub(crate) fn translation_unit_ast_with<T>(
     source: &str,
     unit: &C11TranslationUnit<'_>,

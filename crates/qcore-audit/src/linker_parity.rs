@@ -222,6 +222,7 @@ pub fn extract_gated(
         Ok(gate_from_row(row, contracts))
     })()
     .unwrap_or_else(|reason| refused_gate(&reason));
+    crate::parallel::reclaim_allocator_pages();
     extract_prepared_unit_gated(
         store,
         prepared,

@@ -1957,9 +1957,11 @@ pub fn read_unit(
     source: &str,
     unit: &crate::legacy_c::C11TranslationUnit<'_>,
 ) -> Result<MemberFacts, String> {
-    let mut facts = crate::typed_c_ast::translation_unit_ast_with(source, unit, |bytes| {
-        crate::deep_unit_ast::from_slice::<FactsRoot>(bytes)
-    })
+    let mut facts = crate::typed_c_ast::translation_unit_ast_read(
+        source,
+        unit,
+        crate::deep_unit_ast::from_reader::<FactsRoot>,
+    )
     .map(|FactsRoot(facts)| facts)?;
     // Card RKO-OP-CB-RUN-SET-OPEN-THROUGH-UNION: Clang's layout of the
     // unions the unit's keys name (a failed probe leaves them unplaced).

@@ -744,21 +744,159 @@ pub fn read_unit(
     unit: &crate::legacy_c::C11TranslationUnit<'_>,
     keys: &BTreeSet<String>,
 ) -> Result<StateFacts, String> {
-    let root = crate::typed_c_ast::translation_unit_ast_with(source, unit, |bytes| {
-        crate::deep_unit_ast::from_slice::<Value>(bytes)
-    })?;
-    if kind(&root) != "TranslationUnitDecl" {
+    struct StateDeclarations {
+        facts: MemberFacts,
+        functions: Vec<(String, Value)>,
+    }
+
+    impl<'de> Deserialize<'de> for StateDeclarations {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct Declarations;
+            impl<'de> serde::de::Visitor<'de> for Declarations {
+                type Value = StateDeclarations;
+
+                fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    formatter.write_str("a Clang translation-unit declaration array")
+                }
+
+                fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                    self,
+                    mut seq: A,
+                ) -> Result<Self::Value, A::Error> {
+                    let mut facts = MemberFacts::default();
+                    let mut functions = Vec::new();
+                    while let Some(node) = seq.next_element::<Value>()? {
+                        facts.collect(&node);
+                        if kind(&node) == "FunctionDecl"
+                            && let Some(name) = node["name"].as_str()
+                        {
+                            functions.push((name.to_owned(), node));
+                        }
+                    }
+                    Ok(StateDeclarations { facts, functions })
+                }
+
+                fn visit_map<A: serde::de::MapAccess<'de>>(
+                    self,
+                    mut map: A,
+                ) -> Result<Self::Value, A::Error> {
+                    while map.next_entry::<String, Value>()?.is_some() {}
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_u64<E: serde::de::Error>(self, _: u64) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_str<E: serde::de::Error>(self, _: &str) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_string<E: serde::de::Error>(self, _: String) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+
+                fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+                    Ok(StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    })
+                }
+            }
+            deserializer.deserialize_any(Declarations)
+        }
+    }
+
+    struct StateRoot {
+        is_translation_unit: bool,
+        declarations: StateDeclarations,
+    }
+
+    impl<'de> Deserialize<'de> for StateRoot {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct Root;
+            impl<'de> serde::de::Visitor<'de> for Root {
+                type Value = StateRoot;
+
+                fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    formatter.write_str("a Clang translation-unit AST object")
+                }
+
+                fn visit_map<A: serde::de::MapAccess<'de>>(
+                    self,
+                    mut map: A,
+                ) -> Result<Self::Value, A::Error> {
+                    let mut root_kind = Value::Null;
+                    let mut declarations = StateDeclarations {
+                        facts: MemberFacts::default(),
+                        functions: Vec::new(),
+                    };
+                    while let Some(key) = map.next_key::<String>()? {
+                        if key == "inner" {
+                            declarations = map.next_value::<StateDeclarations>()?;
+                        } else if key == "kind" {
+                            root_kind = map.next_value::<Value>()?;
+                        } else {
+                            map.next_value::<Value>()?;
+                        }
+                    }
+                    Ok(StateRoot {
+                        is_translation_unit: root_kind.as_str() == Some("TranslationUnitDecl"),
+                        declarations,
+                    })
+                }
+            }
+            deserializer.deserialize_map(Root)
+        }
+    }
+
+    let root = crate::typed_c_ast::translation_unit_ast_read(
+        source,
+        unit,
+        crate::deep_unit_ast::from_reader::<StateRoot>,
+    )?;
+    if !root.is_translation_unit {
         return Err("expected Clang TranslationUnitDecl".to_owned());
     }
-    let mut facts = MemberFacts::default();
-    for node in children(&root) {
-        facts.collect(node);
-    }
-    let functions = children(&root)
+    let functions = root
+        .declarations
+        .functions
         .iter()
-        .filter(|node| kind(node) == "FunctionDecl")
-        .filter_map(|node| node["name"].as_str().map(|name| (name, node)));
-    Ok(collect(&facts, functions, keys))
+        .map(|(name, node)| (name.as_str(), node));
+    Ok(collect(&root.declarations.facts, functions, keys))
 }
 
 /// What the stores of a member let a stated state carry: the rewrites and

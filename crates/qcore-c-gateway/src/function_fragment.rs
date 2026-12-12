@@ -318,6 +318,19 @@ struct FunctionFragmentWire {
     typed_audit: Option<BinaryValue>,
 }
 
+#[derive(Serialize)]
+struct FunctionFragmentWireRef<'a> {
+    unit_identity: &'a UnitIdentity,
+    function: &'a str,
+    linkage: FunctionLinkage,
+    definition_line: usize,
+    direct_callees: &'a [String],
+    tokens: &'a [FragmentToken],
+    cfg: Option<BinaryValue>,
+    cfg_refusal: Option<&'a str>,
+    typed_audit: Option<BinaryValue>,
+}
+
 /// Content-addressed binary `.qc` fragment store using `postcard` encoding.
 #[derive(Clone, Debug)]
 pub struct BinaryFragmentStore {
@@ -370,18 +383,19 @@ impl BinaryFragmentStore {
             )?),
             None => None,
         };
-        let wire = FunctionFragmentWire {
-            unit_identity: fragment.unit_identity.clone(),
-            function: fragment.function.clone(),
+        let wire = FunctionFragmentWireRef {
+            unit_identity: &fragment.unit_identity,
+            function: &fragment.function,
             linkage: fragment.linkage,
             definition_line: fragment.definition_line,
-            direct_callees: fragment.direct_callees.clone(),
-            tokens: fragment.tokens.clone(),
+            direct_callees: &fragment.direct_callees,
+            tokens: &fragment.tokens,
             cfg: cfg_wire,
-            cfg_refusal: fragment.cfg_refusal.clone(),
+            cfg_refusal: fragment.cfg_refusal.as_deref(),
             typed_audit: typed_audit_wire,
         };
         let bytes = self.encode_frame(BinaryObjectKind::FunctionFragment, &wire)?;
+        drop(wire);
         let len = bytes.len() as u64;
         let id = ObjectId::try_from(qcore_schemas::sha256_hex(&bytes))?;
         let directory = self.root.join("objects");
@@ -395,6 +409,7 @@ impl BinaryFragmentStore {
         let bytes = self.read_checked_bytes(&self.object_path(id), id)?;
         let wire: FunctionFragmentWire =
             self.decode_frame(&bytes, BinaryObjectKind::FunctionFragment)?;
+        drop(bytes);
         let cfg = match wire.cfg {
             Some(value) => {
                 let parsed: LegacyCfg = serde_json::from_value(value.into_json()?)
@@ -597,20 +612,17 @@ impl BinaryFragmentStore {
         kind: BinaryObjectKind,
         value: &T,
     ) -> Result<Vec<u8>, String> {
-        let payload = postcard::to_stdvec(value).map_err(|e| format!("binary .qc encode: {e}"))?;
-        let total = PRELUDE_LEN
-            .checked_add(payload.len())
-            .ok_or_else(|| "binary .qc size overflow".to_owned())?;
-        if total > self.max_bytes {
-            return Err("binary .qc object exceeds byte limit".into());
-        }
-        let mut frame = Vec::with_capacity(total);
+        let mut frame = Vec::with_capacity(PRELUDE_LEN);
         frame.extend_from_slice(&BINARY_MAGIC);
         frame.extend_from_slice(&BINARY_FORMAT_VERSION.to_be_bytes());
         frame.extend_from_slice(&BINARY_GUARD);
         frame.push(kind as u8);
         frame.extend_from_slice(&FRAGMENT_SCHEMA_VERSION.to_le_bytes());
-        frame.extend_from_slice(&payload);
+        let frame =
+            postcard::to_extend(value, frame).map_err(|e| format!("binary .qc encode: {e}"))?;
+        if frame.len() > self.max_bytes {
+            return Err("binary .qc object exceeds byte limit".into());
+        }
         Ok(frame)
     }
 

@@ -177,7 +177,7 @@ struct LaunchKey {
     environment: (Option<OsString>, Option<OsString>),
     program: OsString,
     arguments: Vec<OsString>,
-    input: String,
+    input: Arc<str>,
 }
 
 impl LaunchKey {
@@ -194,7 +194,7 @@ impl LaunchKey {
                 .iter()
                 .map(OsString::as_os_str)
                 .eq(command.get_args())
-            && self.input == input
+            && self.input.as_ref() == input
     }
 }
 
@@ -232,11 +232,16 @@ impl<T: Clone> LaunchCache<T> {
         {
             return Ok(value.as_ref().clone());
         }
+        let shared_input = self
+            .entries
+            .borrow()
+            .iter()
+            .find_map(|(key, _)| (key.input.as_ref() == input).then(|| Arc::clone(&key.input)));
         let key = LaunchKey {
             environment,
             program: command.get_program().to_owned(),
             arguments: command.get_args().map(ToOwned::to_owned).collect(),
-            input: input.to_owned(),
+            input: shared_input.unwrap_or_else(|| Arc::<str>::from(input)),
         };
         let value = launch(command)?;
         let mut entries = self.entries.borrow_mut();
@@ -309,6 +314,19 @@ mod tests {
         let mut with_env = command("a");
         with_env.env("X", "1");
         assert_eq!(cache.get_or_launch(with_env, "int x;\n", launch), Ok(7));
+        // Distinct launches over the same preprocessed input share one Arc<str>
+        // backing allocation instead of duplicating the unit text per filter.
+        let entries = cache.entries.borrow();
+        let first = entries
+            .iter()
+            .find(|(k, _)| k.input.as_ref() == "int x;\n")
+            .expect("first int x entry");
+        let second = entries
+            .iter()
+            .rev()
+            .find(|(k, _)| k.input.as_ref() == "int x;\n")
+            .expect("second int x entry");
+        assert!(Arc::ptr_eq(&first.0.input, &second.0.input));
     }
 
     #[test]

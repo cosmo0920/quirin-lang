@@ -234,17 +234,55 @@ fn read_cgroup_levels(
     tightest
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn read_proc_meminfo(text: &str) -> Option<MemoryObservation> {
+    let mut total_kib = None;
+    let mut available_kib = None;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kib = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u64>().ok());
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            available_kib = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u64>().ok());
+        }
+    }
+    let limit_bytes = total_kib?.saturating_mul(1024);
+    let available_bytes = available_kib?.saturating_mul(1024);
+    Some(MemoryObservation {
+        path: "/proc/meminfo".to_owned(),
+        limit_bytes,
+        current_bytes: limit_bytes.saturating_sub(available_bytes),
+    })
+}
+
 fn observe_memory() -> Option<MemoryObservation> {
     #[cfg(target_os = "linux")]
     {
-        let membership = std::fs::read_to_string("/proc/self/cgroup").ok()?;
-        let relative = membership
-            .lines()
-            .find_map(|line| line.strip_prefix("0::"))?;
-        read_cgroup_levels(
-            std::path::Path::new("/sys/fs/cgroup"),
-            std::path::Path::new(relative.trim_start_matches('/')),
-        )
+        let cgroup = std::fs::read_to_string("/proc/self/cgroup")
+            .ok()
+            .and_then(|membership| {
+                let relative = membership
+                    .lines()
+                    .find_map(|line| line.strip_prefix("0::"))?;
+                read_cgroup_levels(
+                    std::path::Path::new("/sys/fs/cgroup"),
+                    std::path::Path::new(relative.trim_start_matches('/')),
+                )
+            });
+        let host = std::fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|text| read_proc_meminfo(&text));
+        match (cgroup, host) {
+            (Some(c), Some(h)) => Some(if c.available() <= h.available() { c } else { h }),
+            (Some(c), None) => Some(c),
+            (None, Some(h)) => Some(h),
+            (None, None) => None,
+        }
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -292,6 +330,21 @@ fn admit_phase(requested: usize, tasks: usize) -> usize {
     admitted
 }
 
+pub(crate) fn reclaim_allocator_pages() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        unsafe extern "C" {
+            fn malloc_trim(pad: usize) -> std::ffi::c_int;
+        }
+        // SAFETY: glibc's thread-safe allocator operation accepts a
+        // size_t pad and only releases already free pages; it cannot
+        // invalidate live Rust allocations, including the result.
+        unsafe {
+            malloc_trim(0);
+        }
+    }
+}
+
 /// Release optional unit caches before asking the allocator to return free
 /// pages. Results and active Rc/Arc leases remain live and must stay valid.
 /// This is an allocation policy only: it cannot establish any audit result.
@@ -299,18 +352,7 @@ pub(crate) fn scoped_work<R>(work: impl FnOnce() -> R) -> R {
     struct ReclaimOnExit;
     impl Drop for ReclaimOnExit {
         fn drop(&mut self) {
-            #[cfg(all(target_os = "linux", target_env = "gnu"))]
-            {
-                unsafe extern "C" {
-                    fn malloc_trim(pad: usize) -> std::ffi::c_int;
-                }
-                // SAFETY: glibc's thread-safe allocator operation accepts a
-                // size_t pad and only releases already free pages; it cannot
-                // invalidate live Rust allocations, including the result.
-                unsafe {
-                    malloc_trim(0);
-                }
-            }
+            reclaim_allocator_pages();
         }
     }
     let _reclaim = ReclaimOnExit;
@@ -540,6 +582,18 @@ mod tests {
         std::fs::write(root.join("memory.max"), "unavailable").unwrap();
         assert!(read_cgroup_levels(&root, std::path::Path::new("parent/leaf")).is_none());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn proc_meminfo_observation_reads_total_and_available_kib() {
+        let sample = "MemTotal:       16384000 kB\nMemFree:         1000000 kB\nMemAvailable:    6291456 kB\n";
+        let obs = read_proc_meminfo(sample).expect("parsed meminfo");
+        assert_eq!(obs.path, "/proc/meminfo");
+        assert_eq!(obs.limit_bytes, 16_384_000 * 1024);
+        assert_eq!(obs.available(), 6_291_456 * 1024);
+        assert_eq!(headroom_jobs(8, obs.available()), 2);
+        assert!(read_proc_meminfo("MemTotal: 100 kB\n").is_none());
+        assert!(read_proc_meminfo("MemAvailable: 100 kB\n").is_none());
     }
 
     #[test]

@@ -4049,8 +4049,9 @@ fn selected_ast(
 ) -> Result<Value, String> {
     use serde::de::DeserializeSeed;
     let mut kept = Vec::new();
-    crate::typed_c_ast::translation_unit_ast_with(source, unit, |bytes| {
-        let mut deserializer = serde_json::Deserializer::from_slice(bytes);
+    crate::typed_c_ast::translation_unit_ast_read(source, unit, |reader| {
+        let mut deserializer =
+            serde_json::Deserializer::from_reader(std::io::BufReader::new(reader));
         deserializer.disable_recursion_limit();
         TopSeed {
             wanted,

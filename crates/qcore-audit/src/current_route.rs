@@ -797,9 +797,8 @@ pub fn run_current_route_with_options(
                         slice_tasks.clone(),
                         route.jobs,
                         Some(slice_dispatch.clone()),
-                        |task| (task.group, evaluate_task(&audit, &task)),
-                        |(group, outcome): (usize, EntryOutcome)| {
-                            let outcome = outcome.park();
+                        |task| (task.group, evaluate_task(&audit, &task).park()),
+                        |(group, outcome): (usize, crate::current::ParkedEntryOutcome)| {
                             let failed = outcome.result.is_err();
                             outcomes.push((group, outcome));
                             if failed { Err(()) } else { Ok(()) }
@@ -882,12 +881,12 @@ pub fn run_current_route_with_options(
                 route.jobs,
                 Some(dispatch.clone()),
                 |task| {
-                    let outcome =
-                        progress.unit(&task_label(&root, &task), || evaluate_task(&audit, &task));
+                    let outcome = progress
+                        .unit(&task_label(&root, &task), || evaluate_task(&audit, &task))
+                        .park();
                     (task.group, outcome)
                 },
-                |(group, outcome): (usize, EntryOutcome)| {
-                    let outcome = outcome.park();
+                |(group, outcome): (usize, crate::current::ParkedEntryOutcome)| {
                     let failed = outcome.result.is_err();
                     outcomes.push((group, outcome));
                     if failed { Err(()) } else { Ok(()) }
@@ -994,12 +993,12 @@ pub fn run_current_route_with_options(
                 route.jobs,
                 Some(dispatch.clone()),
                 |task| {
-                    let outcome =
-                        progress.unit(&task_label(&root, &task), || evaluate_task(&audit, &task));
+                    let outcome = progress
+                        .unit(&task_label(&root, &task), || evaluate_task(&audit, &task))
+                        .park();
                     (task.group, outcome)
                 },
-                |(group, outcome): (usize, EntryOutcome)| {
-                    let outcome = outcome.park();
+                |(group, outcome): (usize, crate::current::ParkedEntryOutcome)| {
                     let failed = outcome.result.is_err();
                     promoted.push((group, outcome));
                     if failed { Err(()) } else { Ok(()) }
@@ -1856,7 +1855,9 @@ fn run_function_linker_route(
     };
     let (mut report, mut reused_units) = run_phase(audit.contracts(), "")?;
     if !report.refutation_table.is_empty() {
-        let table = report.refutation_table.clone();
+        let table = std::mem::take(&mut report.refutation_table);
+        drop(report);
+        crate::parallel::reclaim_allocator_pages();
         let refuted = crate::refuted_contracts::with_table(audit.contracts(), &table);
         let digest = qcore_schemas::sha256_hex(
             &serde_json::to_vec(&table).map_err(|error| error.to_string())?,

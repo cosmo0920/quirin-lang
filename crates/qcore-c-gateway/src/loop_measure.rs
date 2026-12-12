@@ -558,15 +558,21 @@ pub fn analyze_loop_measures_preprocessed_with_library(
                 let mut reader = UnitReader::new(&model, &wanted);
                 reader.list = list;
                 reader.library = library;
-                crate::typed_c_ast::translation_unit_ast_with(preprocessed, unit, |bytes| {
-                    use serde::de::DeserializeSeed;
-                    let mut deserializer = serde_json::Deserializer::from_slice(bytes);
-                    deserializer.disable_recursion_limit();
-                    TopSeed {
-                        reader: &mut reader,
-                    }
-                    .deserialize(&mut deserializer)
-                })?;
+                crate::typed_c_ast::translation_unit_ast_read(
+                    preprocessed,
+                    unit,
+                    |reader_input| {
+                        use serde::de::DeserializeSeed;
+                        let mut deserializer = serde_json::Deserializer::from_reader(
+                            std::io::BufReader::new(reader_input),
+                        );
+                        deserializer.disable_recursion_limit();
+                        TopSeed {
+                            reader: &mut reader,
+                        }
+                        .deserialize(&mut deserializer)
+                    },
+                )?;
                 Ok::<_, String>(reader.finish())
             })
             .map_err(|error| format!("cannot start the loop-measure reader: {error}"))?

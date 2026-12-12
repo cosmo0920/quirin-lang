@@ -713,12 +713,18 @@ pub(crate) fn dialect_of(entry: &CompileEntry) -> qcore_c_gateway::legacy_c::CCo
 /// compile command is one the gateway reads (the analysis's input), and
 /// otherwise from the text its recorded command preprocesses (`-E -P`).
 pub fn read_facts(entry: &CompileEntry) -> Result<MemberFacts, String> {
-    read_facts_in(entry, None)
+    read_facts_in(entry, None, None)
+}
+
+struct HandoffRetain<'a> {
+    functions: &'a BTreeSet<String>,
+    constants: &'a BTreeSet<String>,
 }
 
 fn read_facts_in(
     entry: &CompileEntry,
     lifetime: Option<&ResourceContracts>,
+    handoff_retain: Option<&HandoffRetain<'_>>,
 ) -> Result<MemberFacts, String> {
     let read = |source: &str, unit: &C11TranslationUnit<'_>| -> Result<MemberFacts, String> {
         let mut facts = read_unit(source, unit)?;
@@ -728,6 +734,20 @@ fn read_facts_in(
             )?);
         }
         facts.clear_build_state();
+        if let Some(retain) = handoff_retain {
+            // `RunMemberFacts::units` never consults `parameter_types` (parameter
+            // guards read the analysing unit's own AST) and only consults
+            // `result_types` / `typed_constants` for declared hand-off guards.
+            // Dropping unreferenced header prototypes/enumerators avoids retaining
+            // thousands of duplicated system-header declarations per unit.
+            facts.parameter_types.clear();
+            facts
+                .result_types
+                .retain(|name, _| retain.functions.contains(name));
+            facts
+                .typed_constants
+                .retain(|constant, _| retain.constants.contains(constant));
+        }
         Ok(facts)
     };
     let source = fs::read_to_string(&entry.file).map_err(|error| error.to_string())?;
@@ -796,6 +816,18 @@ pub fn run(
     if members.is_empty() && lifetime.is_empty() {
         return None;
     }
+    let mut handoff_functions = BTreeSet::new();
+    let mut handoff_constants = BTreeSet::new();
+    for (name, declared) in contracts.retaining() {
+        if let Some(handoff) = &declared.handoff {
+            handoff_functions.insert(name.clone());
+            handoff_constants.insert(handoff.guard.constant.clone());
+        }
+    }
+    let handoff_retain = HandoffRetain {
+        functions: &handoff_functions,
+        constants: &handoff_constants,
+    };
     let declared = crate::callback_member_fold::declared_stores(contracts);
     let declarations = declarations_unit(&declared);
     let label = |entry: &CompileEntry| entry.file.to_string_lossy().replace('\\', "/");
@@ -862,6 +894,14 @@ pub fn run(
     );
     let mut dropped: BTreeMap<String, String> = BTreeMap::new();
     let mut read: BTreeMap<usize, MemberFacts> = BTreeMap::new();
+    let mut seen_records: std::collections::HashMap<
+        String,
+        Vec<Option<qcore_c_gateway::callback_member_closure::RecordKeys>>,
+    > = std::collections::HashMap::new();
+    let mut seen_layouts: std::collections::HashMap<
+        String,
+        Vec<qcore_c_gateway::callback_member_closure::UnionLayout>,
+    > = std::collections::HashMap::new();
     let mut unread: BTreeMap<String, String> = BTreeMap::new();
     let mut outside = BTreeMap::new();
     let mut tokens;
@@ -966,12 +1006,39 @@ pub fn run(
             |index| {
                 (
                     index,
-                    read_facts_in(&entries[index], (!lifetime.is_empty()).then_some(contracts)),
+                    read_facts_in(
+                        &entries[index],
+                        (!lifetime.is_empty()).then_some(contracts),
+                        Some(&handoff_retain),
+                    ),
                 )
             },
             |(index, result)| {
                 match result {
-                    Ok(facts) => {
+                    Ok(mut facts) => {
+                        // `Tables::of` folds `records` and `union_layouts` by
+                        // distinct readings per tag/union across units. Keep
+                        // every new reading and drop exact duplicates already
+                        // recorded by an earlier unit so ~1,000+ units do not
+                        // retain identical copies of every system-header struct.
+                        facts.records.retain(|tag, keys| {
+                            let seen = seen_records.entry(tag.clone()).or_default();
+                            if seen.contains(keys) {
+                                false
+                            } else {
+                                seen.push(keys.clone());
+                                true
+                            }
+                        });
+                        facts.union_layouts.retain(|union, layout| {
+                            let seen = seen_layouts.entry(union.clone()).or_default();
+                            if seen.contains(layout) {
+                                false
+                            } else {
+                                seen.push(layout.clone());
+                                true
+                            }
+                        });
                         read.insert(index, facts);
                     }
                     Err(why) => {
@@ -1024,10 +1091,16 @@ pub fn run(
         unread.insert(label(&entries[index]), why);
         read.remove(&index);
     }
+    drop(seen_records);
+    drop(seen_layouts);
+    drop(readings);
+    drop(evidence);
+    drop(file_ids);
     let mut units = read.into_values().collect::<Vec<_>>();
     units.push(declarations);
     let read_count = units.len() - 1;
     let facts = Arc::new(RunMemberFacts::new(units, unread).with_scoped(tokens.clone(), scoped));
+    crate::parallel::reclaim_allocator_pages();
     // Card CALLBACK-MEMBER-NON-C-UNITS: which unread units open each invoked
     // member (evidence; the closure reads the same `opens`).
     let non_c = json!({
@@ -1079,20 +1152,226 @@ pub fn run(
 /// # Errors
 /// A serialisation failure.
 pub fn facts_sha256(facts: &RunMemberFacts) -> Result<String, String> {
-    // Card CALLBACK-MEMBER-NON-C-UNITS: the scoped units and their checked
-    // tokens are part of the facts (a run without any keeps its digest).
-    let value = if facts.scoped.is_empty() {
-        json!({"units": facts.units, "unread": facts.unread})
-    } else {
-        json!({
-            "units": facts.units,
-            "unread": facts.unread,
-            "scoped": facts.scoped,
-            "checked": facts.checked,
-        })
+    use std::io::Write;
+    struct Sha256Writer {
+        state: [u32; 8],
+        block: [u8; 64],
+        buffered: usize,
+        total_len: u64,
+    }
+    impl Sha256Writer {
+        const K: [u32; 64] = [
+            0x428a_2f98,
+            0x7137_4491,
+            0xb5c0_fbcf,
+            0xe9b5_dba5,
+            0x3956_c25b,
+            0x59f1_11f1,
+            0x923f_82a4,
+            0xab1c_5ed5,
+            0xd807_aa98,
+            0x1283_5b01,
+            0x2431_85be,
+            0x550c_7dc3,
+            0x72be_5d74,
+            0x80de_b1fe,
+            0x9bdc_06a7,
+            0xc19b_f174,
+            0xe49b_69c1,
+            0xefbe_4786,
+            0x0fc1_9dc6,
+            0x240c_a1cc,
+            0x2de9_2c6f,
+            0x4a74_84aa,
+            0x5cb0_a9dc,
+            0x76f9_88da,
+            0x983e_5152,
+            0xa831_c66d,
+            0xb003_27c8,
+            0xbf59_7fc7,
+            0xc6e0_0bf3,
+            0xd5a7_9147,
+            0x06ca_6351,
+            0x1429_2967,
+            0x27b7_0a85,
+            0x2e1b_2138,
+            0x4d2c_6dfc,
+            0x5338_0d13,
+            0x650a_7354,
+            0x766a_0abb,
+            0x81c2_c92e,
+            0x9272_2c85,
+            0xa2bf_e8a1,
+            0xa81a_664b,
+            0xc24b_8b70,
+            0xc76c_51a3,
+            0xd192_e819,
+            0xd699_0624,
+            0xf40e_3585,
+            0x106a_a070,
+            0x19a4_c116,
+            0x1e37_6c08,
+            0x2748_774c,
+            0x34b0_bcb5,
+            0x391c_0cb3,
+            0x4ed8_aa4a,
+            0x5b9c_ca4f,
+            0x682e_6ff3,
+            0x748f_82ee,
+            0x78a5_636f,
+            0x84c8_7814,
+            0x8cc7_0208,
+            0x90be_fffa,
+            0xa450_6ceb,
+            0xbef9_a3f7,
+            0xc671_78f2,
+        ];
+        fn new() -> Self {
+            Self {
+                state: [
+                    0x6a09_e667,
+                    0xbb67_ae85,
+                    0x3c6e_f372,
+                    0xa54f_f53a,
+                    0x510e_527f,
+                    0x9b05_688c,
+                    0x1f83_d9ab,
+                    0x5be0_cd19,
+                ],
+                block: [0; 64],
+                buffered: 0,
+                total_len: 0,
+            }
+        }
+        fn compress(&mut self, block: &[u8; 64]) {
+            let mut w = [0_u32; 64];
+            for (i, chunk) in block.chunks_exact(4).enumerate() {
+                w[i] = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            }
+            for i in 16..64 {
+                let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+                let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+                w[i] = w[i - 16]
+                    .wrapping_add(s0)
+                    .wrapping_add(w[i - 7])
+                    .wrapping_add(s1);
+            }
+            let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = self.state;
+            for i in 0..64 {
+                let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+                let ch = (e & f) ^ ((!e) & g);
+                let temp1 = h
+                    .wrapping_add(s1)
+                    .wrapping_add(ch)
+                    .wrapping_add(Self::K[i])
+                    .wrapping_add(w[i]);
+                let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+                let maj = (a & b) ^ (a & c) ^ (b & c);
+                let temp2 = s0.wrapping_add(maj);
+                h = g;
+                g = f;
+                f = e;
+                e = d.wrapping_add(temp1);
+                d = c;
+                c = b;
+                b = a;
+                a = temp1.wrapping_add(temp2);
+            }
+            for (slot, delta) in self.state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
+                *slot = slot.wrapping_add(delta);
+            }
+        }
+        fn update(&mut self, mut bytes: &[u8]) {
+            self.total_len = self.total_len.wrapping_add(bytes.len() as u64);
+            if self.buffered > 0 {
+                let take = (64 - self.buffered).min(bytes.len());
+                self.block[self.buffered..self.buffered + take].copy_from_slice(&bytes[..take]);
+                self.buffered += take;
+                bytes = &bytes[take..];
+                if self.buffered == 64 {
+                    let block = self.block;
+                    self.compress(&block);
+                    self.buffered = 0;
+                }
+            }
+            for chunk in bytes.chunks_exact(64) {
+                let block: &[u8; 64] = chunk.try_into().expect("64-byte chunk");
+                self.compress(block);
+            }
+            let rem = bytes.chunks_exact(64).remainder();
+            if !rem.is_empty() {
+                self.block[..rem.len()].copy_from_slice(rem);
+                self.buffered = rem.len();
+            }
+        }
+        fn finish_hex(mut self) -> String {
+            let bit_length = self.total_len.wrapping_mul(8);
+            self.update(&[0x80]);
+            let pad = if self.buffered <= 56 {
+                56 - self.buffered
+            } else {
+                120 - self.buffered
+            };
+            let zeros = [0_u8; 64];
+            let mut left = pad;
+            while left > 0 {
+                let take = left.min(64);
+                self.update(&zeros[..take]);
+                left -= take;
+            }
+            self.update(&bit_length.to_be_bytes());
+            let mut out = String::with_capacity(64);
+            for word in self.state {
+                use std::fmt::Write as _;
+                let _ = write!(out, "{word:08x}");
+            }
+            out
+        }
+    }
+    impl Write for Sha256Writer {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.update(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // Stream the exact canonical `serde_json::Value` layout of `json!({...})`
+    // (alphabetical top-level keys; each `MemberFacts` converted to `Value`
+    // one unit at a time) so the digest matches byte-for-byte without holding
+    // a full multi-unit JSON DOM or serialized byte vector in memory.
+    let mut hasher = Sha256Writer::new();
+    let write_raw = |hasher: &mut Sha256Writer, text: &[u8]| {
+        hasher.update(text);
     };
-    let bytes = serde_json::to_vec(&value).map_err(|error| error.to_string())?;
-    Ok(qcore_contract::profile_loader::sha256_hex(&bytes))
+    let write_value = |hasher: &mut Sha256Writer, value: &Value| -> Result<(), String> {
+        serde_json::to_writer(hasher, value).map_err(|error| error.to_string())
+    };
+    write_raw(&mut hasher, b"{");
+    if !facts.scoped.is_empty() {
+        write_raw(&mut hasher, b"\"checked\":");
+        let checked = serde_json::to_value(&facts.checked).map_err(|error| error.to_string())?;
+        write_value(&mut hasher, &checked)?;
+        write_raw(&mut hasher, b",\"scoped\":");
+        let scoped = serde_json::to_value(&facts.scoped).map_err(|error| error.to_string())?;
+        write_value(&mut hasher, &scoped)?;
+        write_raw(&mut hasher, b",");
+    }
+    write_raw(&mut hasher, b"\"units\":[");
+    for (index, unit) in facts.units.iter().enumerate() {
+        if index > 0 {
+            write_raw(&mut hasher, b",");
+        }
+        let unit_value = serde_json::to_value(unit).map_err(|error| error.to_string())?;
+        write_value(&mut hasher, &unit_value)?;
+    }
+    write_raw(&mut hasher, b"],\"unread\":");
+    let unread = serde_json::to_value(&facts.unread).map_err(|error| error.to_string())?;
+    write_value(&mut hasher, &unread)?;
+    write_raw(&mut hasher, b"}");
+    Ok(hasher.finish_hex())
 }
 
 /// Card MEMBER-PREPASS-OTHER-ROUTES: what every route does with a pre-pass
@@ -1301,5 +1580,35 @@ mod tests {
         let mut sorted = ids.clone();
         sorted.dedup();
         assert_eq!(sorted, ids);
+    }
+
+    #[test]
+    fn streaming_facts_sha256_matches_materialized_json_exactly() {
+        let mut unit = MemberFacts::default();
+        unit.internal.insert("helper".into());
+        unit.result_types.insert("fn_a".into(), "int".into());
+        let plain = RunMemberFacts::new(
+            vec![unit.clone(), MemberFacts::default()],
+            BTreeMap::from([("x.cpp".into(), "not C".into())]),
+        );
+        let plain_ref = qcore_contract::profile_loader::sha256_hex(
+            &serde_json::to_vec(&json!({"units": plain.units, "unread": plain.unread})).unwrap(),
+        );
+        assert_eq!(facts_sha256(&plain).unwrap(), plain_ref);
+
+        let scoped = plain.with_scoped(
+            BTreeSet::from(["tok_a".into(), "tok_b".into()]),
+            BTreeMap::from([("x.cpp".into(), BTreeSet::from(["tok_a".into()]))]),
+        );
+        let scoped_ref = qcore_contract::profile_loader::sha256_hex(
+            &serde_json::to_vec(&json!({
+                "units": scoped.units,
+                "unread": scoped.unread,
+                "scoped": scoped.scoped,
+                "checked": scoped.checked,
+            }))
+            .unwrap(),
+        );
+        assert_eq!(facts_sha256(&scoped).unwrap(), scoped_ref);
     }
 }
