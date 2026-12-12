@@ -46,3 +46,6 @@ toml = "1.1.6"
 # subcommand (the version `qcore-verifier-host` already uses).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.189"
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.2.0", default-features = false }
