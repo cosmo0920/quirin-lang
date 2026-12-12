@@ -158,6 +158,8 @@ impl ConfinementSelection {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExecutionPolicyError {
     UnsupportedVersion(u16),
+    /// The admission profile accepts only its own immutable policy.
+    FixedAdmissionPolicy,
     /// A confining profile with neither a named base nor an admitted path.
     NoPolicy(ProcessExecutionProfile),
     /// A policy under a profile that installs no confinement.
@@ -169,6 +171,8 @@ pub enum ExecutionPolicyError {
 impl fmt::Display for ExecutionPolicyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::FixedAdmissionPolicy => formatter
+                .write_str("linux-admitted-v1 has a fixed policy and accepts no confinement block"),
             Self::UnsupportedVersion(version) => write!(
                 formatter,
                 "unsupported execution policy version {version}; this host accepts \
@@ -211,6 +215,13 @@ impl ExecutionPolicy {
     pub fn validate(&self) -> Result<(), ExecutionPolicyError> {
         if self.version != EXECUTION_POLICY_VERSION {
             return Err(ExecutionPolicyError::UnsupportedVersion(self.version));
+        }
+        if self.profile == ProcessExecutionProfile::LinuxAdmittedV1 {
+            return if self.confinement.is_some() {
+                Err(ExecutionPolicyError::FixedAdmissionPolicy)
+            } else {
+                Ok(())
+            };
         }
         match (&self.confinement, self.profile.confines()) {
             (None, true) => return Err(ExecutionPolicyError::NoPolicy(self.profile)),

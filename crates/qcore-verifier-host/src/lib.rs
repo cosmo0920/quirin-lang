@@ -56,6 +56,7 @@ pub use qcore_schemas::witness::{
     ObservedRun, PLUGIN_EVIDENCE_VERSION_V2, SemanticWitness, SourceSite, UserContractCheckWitness,
 };
 
+mod admitted_isolation;
 pub mod confinement;
 pub use confinement::{AdmittedPath, Confinement, ConfinementPolicy, PathAccess, PathState};
 
@@ -345,12 +346,10 @@ pub const PROVIDER_STDERR_BYTES: usize = 64 * 1024;
 /// silently changing what an existing package runs under would change what
 /// existing evidence means.
 ///
-/// No profile is a general OS sandbox.
-/// [`ProcessExecutionProfile::LinuxConfinedV1`] confines two named resource
-/// classes — the filesystem, with Landlock, and the network, with a network
-/// namespace — and its [`Confinement::unconfined`] inventory states what it
-/// leaves reachable. The other two profiles confine neither, and no profile
-/// installs a seccomp filter or a cgroup.
+/// [`ProcessExecutionProfile::LinuxConfinedV1`] confines filesystem and
+/// network access. [`ProcessExecutionProfile::LinuxAdmittedV1`] is the
+/// stricter, single-process checker profile with a fixed seccomp allowlist.
+/// See [`Confinement::unconfined`] for each profile's remaining assumptions.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
@@ -375,6 +374,10 @@ pub enum ProcessExecutionProfile {
     /// replacing it, and requires a policy — a caller that supplies none is
     /// refused before spawning, because this profile admits nothing by default.
     LinuxConfinedV1,
+    /// Linux x86-64 only. Read-only checker files and fixed runtime paths,
+    /// bounded resources, seccomp allowlist, no new processes or sockets.
+    /// Unsupported targets and unavailable kernel mechanisms refuse execution.
+    LinuxAdmittedV1,
 }
 
 impl ProcessExecutionProfile {
@@ -383,19 +386,21 @@ impl ProcessExecutionProfile {
             Self::UnenforcedLegacy => "unenforced-legacy",
             Self::LinuxRlimitV1 => "linux-rlimit-v1",
             Self::LinuxConfinedV1 => "linux-confined-v1",
+            Self::LinuxAdmittedV1 => "linux-admitted-v1",
         }
     }
 
-    /// Whether this profile installs `setrlimit` bounds. Both Linux profiles
-    /// do; the confined profile composes with the limit profile instead of
-    /// replacing it.
+    /// Whether this profile installs `setrlimit` bounds.
     pub const fn installs_rlimits(self) -> bool {
-        matches!(self, Self::LinuxRlimitV1 | Self::LinuxConfinedV1)
+        matches!(
+            self,
+            Self::LinuxRlimitV1 | Self::LinuxConfinedV1 | Self::LinuxAdmittedV1
+        )
     }
 
     /// Whether this profile installs filesystem and network confinement.
     pub const fn confines(self) -> bool {
-        matches!(self, Self::LinuxConfinedV1)
+        matches!(self, Self::LinuxConfinedV1 | Self::LinuxAdmittedV1)
     }
 }
 
@@ -550,7 +555,7 @@ pub enum ProcessOutcome {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProcessExecutionRecord {
     pub profile: ProcessExecutionProfile,
-    /// `None` exactly when the profile refused before spawning.
+    /// Only a successfully spawned process can have enforced limits.
     pub enforced: Option<EnforcedLimits>,
     pub outcome: ProcessOutcome,
     pub wall_time_ms: u64,
@@ -621,11 +626,15 @@ const LINUX_RLIMIT_V1_KINDS: [(&str, &str); 6] = [
     ("max_processes", "RLIMIT_NPROC"),
 ];
 
-/// The `setrlimit` kind names, sorted. Both Linux profiles install exactly
+/// The `setrlimit` kind names, sorted. The Linux profiles share
 /// this table, so the confined profile's composed plan is the limit profile's
 /// plan (`docs/reports/remaining-p03/README.md` §2.3).
 pub fn enforceable_rlimit_kinds(profile: ProcessExecutionProfile) -> Vec<&'static str> {
-    if !profile.installs_rlimits() || !cfg!(target_os = "linux") {
+    if !profile.installs_rlimits()
+        || !cfg!(target_os = "linux")
+        || (profile == ProcessExecutionProfile::LinuxAdmittedV1
+            && !cfg!(all(target_arch = "x86_64", target_pointer_width = "64")))
+    {
         return Vec::new();
     }
     let mut kinds = LINUX_RLIMIT_V1_KINDS
@@ -745,12 +754,22 @@ impl ProcessProvider {
         }
     }
 
-    /// Selects the execution profile. Additive: the default is unchanged, and
-    /// no existing caller's behavior moves without this call.
+    /// Selects the execution profile. Once admission is selected, a later
+    /// builder call cannot downgrade it, including via an execution policy.
     #[must_use]
     pub fn with_execution_profile(mut self, profile: ProcessExecutionProfile) -> Self {
-        self.profile = profile;
+        if self.profile != ProcessExecutionProfile::LinuxAdmittedV1 {
+            self.profile = profile;
+        }
         self
+    }
+
+    /// Pin this checker to the host's mandatory admission policy. Neither a
+    /// supplied policy nor manifest inputs can grant additional filesystem
+    /// access. Incompatible selections fail closed in [`Self::enforced_limits`].
+    #[must_use]
+    pub fn with_admitted_isolation(self) -> Self {
+        self.with_execution_profile(ProcessExecutionProfile::LinuxAdmittedV1)
     }
 
     pub const fn execution_profile(&self) -> ProcessExecutionProfile {
@@ -840,6 +859,7 @@ impl ProcessProvider {
                 })
             }
             ProcessExecutionProfile::LinuxRlimitV1 => self.linux_rlimit_v1_limits(self.profile),
+            ProcessExecutionProfile::LinuxAdmittedV1 => self.admitted_limits(),
             ProcessExecutionProfile::LinuxConfinedV1 => {
                 // The confinement is checked first so an unavailable mechanism
                 // names the mechanism, not the composed limit profile.
@@ -1609,13 +1629,9 @@ impl ProcessProvider {
         };
         self.record_execution(ProcessExecutionRecord {
             profile: self.profile,
-            // A refused identity spawned nothing, so it reports no enforced
-            // limits, exactly as a refused profile does.
-            enforced: if observed.identity_refused {
-                None
-            } else {
-                Some(enforced)
-            },
+            // A prepared plan is not evidence of enforcement. This includes
+            // refusals in pre_exec and failed execs.
+            enforced: observed.spawned.then_some(enforced),
             outcome,
             wall_time_ms: started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
             stdout_bytes: output.len(),
@@ -1793,11 +1809,18 @@ impl ProcessProvider {
         #[cfg(target_os = "linux")]
         if let Some(ruleset) = confinement {
             use std::os::fd::AsRawFd;
+            let admitted = enforced.profile == ProcessExecutionProfile::LinuxAdmittedV1;
             // SAFETY: this runs in the forked child before `exec`. It allocates
             // nothing, acquires no lock and makes only syscalls; `ruleset` is
             // owned by the closure and stays open until the spawn completes.
             unsafe {
-                command.pre_exec(move || confinement::linux::apply(ruleset.as_raw_fd()));
+                command.pre_exec(move || {
+                    confinement::linux::restrict_filesystem(ruleset.as_raw_fd())?;
+                    if !admitted {
+                        confinement::linux::isolate_network()?;
+                    }
+                    Ok(())
+                });
             }
         }
         #[cfg(target_os = "linux")]
@@ -1830,6 +1853,12 @@ impl ProcessProvider {
                     Ok(())
                 });
             }
+        }
+        // Install the allowlist last. In particular the untrusted program
+        // cannot issue the configuration syscalls used by the earlier steps.
+        #[cfg(target_os = "linux")]
+        if enforced.profile == ProcessExecutionProfile::LinuxAdmittedV1 {
+            admitted_isolation::install_filter(&mut command)?;
         }
         // Last act before the spawn: confirm the file about to be executed is
         // still the file that was verified. A provider without a verified

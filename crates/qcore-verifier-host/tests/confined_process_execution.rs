@@ -718,3 +718,7 @@ fn the_default_profile_still_confines_nothing() {
     );
     assert!(provider.enforced_limits().unwrap().confinement.is_none());
 }
+
+#[cfg(all(target_arch = "x86_64", target_pointer_width = "64"))]
+#[path = "support/admitted_isolation.rs"]
+mod admitted_isolation;
