@@ -3345,3 +3345,7 @@ mod tests {
         assert_eq!(same, copy);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/callback_body_validation.rs"]
+mod callback_body_validation_tests;

@@ -4109,3 +4109,7 @@ pub fn check_bounds_report(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/bounds_frame_and_byte_view.rs"]
+mod bounds_frame_and_byte_view_tests;

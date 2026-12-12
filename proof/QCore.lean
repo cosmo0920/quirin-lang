@@ -45,6 +45,7 @@ import QCore.BoundFieldRead
 import QCore.BoundUntracked
 import QCore.BoundUntrackedStoreAndAddress
 import QCore.BoundsBodyStanding
+import QCore.BoundsFrameAndByteView
 import QCore.BoundsPinHold
 import QCore.BoundsTransport
 import QCore.BranchArms
@@ -66,6 +67,7 @@ import QCore.CallNotDeclarator
 import QCore.CallResultUse
 import QCore.CallUseAdmission
 import QCore.CallbackBinding
+import QCore.CallbackBodyValidation
 import QCore.CallbackCandidatePremise
 import QCore.CallbackCandidateScope
 import QCore.CallbackContracts
@@ -511,6 +513,7 @@ import QCore.ReasonCarrier
 import QCore.ReasonCategory
 import QCore.Reclamation
 import QCore.RecordObjectPlace
+import QCore.ReferenceBodyValidation
 import QCore.ReferenceCount
 import QCore.ReferenceResult
 import QCore.RefusedBindingPoison
@@ -705,9 +708,11 @@ import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.BoundsFrameAndByteViewVectors
 import QCore.Vectors.BranchConditionCallVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
+import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
@@ -715,6 +720,7 @@ import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
