@@ -2205,6 +2205,9 @@ fn derive_stage_plan(
     plan.insert(
         "proof",
         match PROOF_GATED_CASES.iter().find(|(case, _)| *case == case_id) {
+            Some((_, executor)) if case_id == "CT09" => {
+                StagePlan::executed(executor, 1, None).needing("clang")
+            }
             Some((_, executor)) => StagePlan::executed(executor, 1, None),
             None => StagePlan::absent("unassessed"),
         },
@@ -4335,6 +4338,12 @@ const EVIDENCE_FILES: [&str; 36] = [
     // `ct24-cleanup-task-composition/ct_stage_evidence.json` by declaration
     // without editing it (constraint 21).
     "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+    // Card `PR-NATIVE`: CT09 C struct layout proof binding (`QCore.Ct09RecordLayout`,
+    // `tool_gate: ["clang"]`, discharging `CT09-PROOF-LAYOUT-UNPROVED`) and CT50
+    // address-reuse custody non-confusion theorem + `REUSED_ADDRESS` transcript
+    // binding (`QCore.Ct50AddressReuse`), superseding CTP-4 (CT09) and
+    // CT-PROOF-LEG-3 (CT50) by declaration without editing them (constraint 21).
+    "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

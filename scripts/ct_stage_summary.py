@@ -210,6 +210,11 @@ EVIDENCE_FILES = [
     # `ct24-cleanup-task-composition/ct_stage_evidence.json` by declaration
     # without editing it (constraint 21).
     "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+    # Card `PR-NATIVE`: CT09 Clang layout proof binding (`tool_gate: ["clang"]`)
+    # and CT50 address-reuse custody non-confusion + transcript binding,
+    # superseding CTP-4 (CT09) and CT-PROOF-LEG-3 (CT50) by declaration without
+    # editing them (constraint 21).
+    "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

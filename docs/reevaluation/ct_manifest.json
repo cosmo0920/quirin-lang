@@ -1042,7 +1042,7 @@
       "mapping_status": "mapped",
       "route": "sequential",
       "source_fixture": "compiler/tests/fixtures/ct/CT09/case.qr",
-      "semantic_profile": "StandardBufferV1 with source.record.v1 (card AGGREGATES-V1): three declared record fields constructed with three different check-time-constant values, all three read back and printed, plus a second value of the same type read in another order. The ACCESS proof is supplied - construction totality, projection soundness and distinctness are checked, and the bad_field control refuses a read outside the declaration at Q052 - but the LAYOUT leg is an executed sanitized byte-comparison OBSERVATION, not a proof (AGGREGATE-CT09-LAYOUT): that a C compiler's designated initializer and member reads agree with the model is cross-checked by the per-stream comparison of the case's own emitted C under ASan/UBSan/LSan, nothing proves it, and the proof stage stays unassessed. A record is a plain value of scalars with no custody; nothing here measures aggregates holding resources, nested aggregates, or concurrent field access.",
+      "semantic_profile": "StandardBufferV1 with source.record.v1 (card AGGREGATES-V1): three declared record fields constructed with three different check-time-constant values, all three read back and printed, plus a second value of the same type read in another order. Both the ACCESS proof (QCore.Ct09RecordFields: construction totality, projection soundness and distinctness; bad_field control refused at Q052) and the C struct LAYOUT and designated-initializer separation proof (QCore.Ct09RecordLayout, card PR-NATIVE: pairwise disjointness of f_x [0,4), f_y [4,8), f_weight [8,12) within sizeof=12, align=4, identical across LP64 and LLP64, bound to Clang's -fdump-record-layouts-complete output on CT09's emitted C under tool_gate [clang]) are proved and bound to CT09's artifact; Clang's layout report is a constraint-28 trust premise, and run_sequential_sanitized provides independent sanitized byte-comparison observation. A record is a plain value of scalars with no custody; nothing here measures aggregates holding resources, nested aggregates, or concurrent field access.",
       "stages": {
         "parse": {
           "status": "executed",
@@ -1140,7 +1140,10 @@
           "status": "executed",
           "executor": "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
           "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
-          "observations": 1
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -5077,7 +5080,7 @@
       "mapping_status": "mapped",
       "route": "task",
       "source_fixture": "compiler/tests/fixtures/ct/CT50/case.qr",
-      "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement.",
+      "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. The proof leg binds QCore.Ct50LifetimeIdentity (disjoint generation lifetimes, zero stale uses, singleton F02 closure) together with QCore.Ct50AddressReuse (card PR-NATIVE: numeric address equality across disjoint generations cannot confuse custody for any shared address, bound to expected.json's pinned REUSED_ADDRESS native stderr transcript); actual OS-level MAP_FIXED_NOREPLACE address reuse and C-to-Lean correspondence remain a Linux native observation and constraint-28 trust-boundary premise (CT50-PROOF-ADDRESS-REUSE-UNPROVED). This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement.",
       "harness_verdict_mode": "native_task_scenarios",
       "stages": {
         "parse": {
