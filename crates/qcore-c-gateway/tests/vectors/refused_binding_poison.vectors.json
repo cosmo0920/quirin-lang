@@ -1,0 +1,273 @@
+{
+  "lean_audit": "AuditRefusedBindingPoison.lean",
+  "lean_module": "QCore.RefusedBindingPoison",
+  "module": "refused_binding_poison",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_plain_name"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared_or_formal"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_static_duration"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_file_scope"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "address_taken"
+        }
+      ],
+      "lean_fn": "isFrameProtected",
+      "lean_output_type": "Bool",
+      "name": "frame_protected",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "fp_automatic_local",
+          "input": {
+            "address_taken": false,
+            "declared_or_formal": true,
+            "is_file_scope": false,
+            "is_plain_name": true,
+            "is_static_duration": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "fp_non_plain_member",
+          "input": {
+            "address_taken": false,
+            "declared_or_formal": true,
+            "is_file_scope": false,
+            "is_plain_name": false,
+            "is_static_duration": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "fp_undeclared",
+          "input": {
+            "address_taken": false,
+            "declared_or_formal": false,
+            "is_file_scope": false,
+            "is_plain_name": true,
+            "is_static_duration": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "fp_static_local",
+          "input": {
+            "address_taken": false,
+            "declared_or_formal": true,
+            "is_file_scope": false,
+            "is_plain_name": true,
+            "is_static_duration": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "fp_file_scope_even_if_shadowed",
+          "input": {
+            "address_taken": false,
+            "declared_or_formal": true,
+            "is_file_scope": true,
+            "is_plain_name": true,
+            "is_static_duration": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "fp_address_taken",
+          "input": {
+            "address_taken": true,
+            "declared_or_formal": true,
+            "is_file_scope": false,
+            "is_plain_name": true,
+            "is_static_duration": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 7,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "prefix_inc_dec"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "dot_follows"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "AfterOp",
+          "name": "after_op"
+        }
+      ],
+      "lean_fn": "isWritePosition",
+      "lean_output_type": "Bool",
+      "name": "write_position",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "wp_prefix_inc_through_parens",
+          "input": {
+            "after_op": "otherNoEq",
+            "dot_follows": false,
+            "prefix_inc_dec": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "wp_dot_member",
+          "input": {
+            "after_op": "otherNoEq",
+            "dot_follows": true,
+            "prefix_inc_dec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "wp_postfix_inc",
+          "input": {
+            "after_op": "incDec",
+            "dot_follows": false,
+            "prefix_inc_dec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "wp_simple_or_compound_assign",
+          "input": {
+            "after_op": "otherWithEq",
+            "dot_follows": false,
+            "prefix_inc_dec": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "wp_comparison_eq",
+          "input": {
+            "after_op": "comparison",
+            "dot_follows": false,
+            "prefix_inc_dec": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "wp_plain_read_or_arrow",
+          "input": {
+            "after_op": "otherNoEq",
+            "dot_follows": false,
+            "prefix_inc_dec": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "wp_prefix_inc_even_before_comparison",
+          "input": {
+            "after_op": "comparison",
+            "dot_follows": false,
+            "prefix_inc_dec": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "bounded"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "frame_protected"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "written_in_refused"
+        }
+      ],
+      "lean_fn": "poisons",
+      "lean_output_type": "Bool",
+      "name": "poison_decision",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "poison_spared_when_all_three_hold",
+          "input": {
+            "bounded": true,
+            "frame_protected": true,
+            "written_in_refused": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "poison_unbounded_even_if_protected",
+          "input": {
+            "bounded": false,
+            "frame_protected": true,
+            "written_in_refused": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "poison_unprotected_place",
+          "input": {
+            "bounded": true,
+            "frame_protected": false,
+            "written_in_refused": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "poison_written_in_refused_text",
+          "input": {
+            "bounded": true,
+            "frame_protected": true,
+            "written_in_refused": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "poison_unbounded_and_written",
+          "input": {
+            "bounded": false,
+            "frame_protected": false,
+            "written_in_refused": true
+          }
+        }
+      ]
+    }
+  ]
+}

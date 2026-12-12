@@ -330,6 +330,10 @@ pub(crate) fn gate_from_row(row: &mut Value, contracts: &ResourceContracts) -> U
 }
 
 #[cfg(test)]
+#[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -377,5 +381,166 @@ mod tests {
         let gate = refused_gate("compiler differs");
         assert!(gate.functions.is_empty());
         assert_eq!(gate.unit.expect("floored").verdict, Verdict::Unknown);
+    }
+
+    fn parse_verdict_label(label: &str) -> Verdict {
+        match label {
+            "safe" => Verdict::Safe,
+            "pending" => Verdict::Pending,
+            "unknown" => Verdict::Unknown,
+            "provisionalUnsafe" => Verdict::Unsafe,
+            other => panic!("unknown Verdict label `{other}`"),
+        }
+    }
+
+    fn verdict_to_label(verdict: Verdict) -> &'static str {
+        match verdict {
+            Verdict::Safe => "safe",
+            Verdict::Pending => "pending",
+            Verdict::Unknown => "unknown",
+            Verdict::Unsafe => "provisionalUnsafe",
+        }
+    }
+
+    fn verdict_to_row_str(label: &str) -> &'static str {
+        match label {
+            "safe" => "Safe",
+            "pending" => "Pending",
+            "unknown" => "Unknown",
+            "provisionalUnsafe" => "Unsafe",
+            other => panic!("unknown Verdict label `{other}`"),
+        }
+    }
+
+    fn sensitive_contracts() -> ResourceContracts {
+        let source = "\
+module contract;
+extern fn cb_member_dispatch(obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_callback_member_invoked(obj, obj_s.cb, obj);
+    ensures normal resource_return_none();
+};
+";
+        qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
+            "glp2_sensitive.qv".to_owned(),
+            source.to_owned(),
+        )]))
+        .expect("sensitive contract fixture loads")
+    }
+
+    /// Single-source decision-vector binding for `QCore.FunctionLinkerParity`
+    /// (gateway rule 110, `tests/vectors/function_linker_parity.vectors.json`).
+    #[test]
+    fn function_linker_parity_decision_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/function_linker_parity.vectors.json"
+        ));
+        let contracts = sensitive_contracts();
+        let mut harness = vf.harness();
+
+        // Table 1: run_fold (`gate_from_row` run-fold demotion)
+        harness.assert_table(
+            "run_fold",
+            |row| {
+                let status = verdict_to_row_str(row.str("status"));
+                let relies = row.bool("relies_on_sensitive");
+                let decls = if relies {
+                    json!(["cb_member_dispatch"])
+                } else {
+                    json!([])
+                };
+                let mut unit_row = json!({
+                    "status": status,
+                    "functions": [{
+                        "function": "f",
+                        "status": status,
+                        "diagnostics": [],
+                        "contract_dependencies": { "declarations": decls }
+                    }]
+                });
+                let gate = gate_from_row(&mut unit_row, &contracts);
+                verdict_to_label(gate.functions["f"].0)
+            },
+            |row| row.expected_str(),
+        );
+
+        // Table 2: unit_floor (`gate_from_row` unit-level floor)
+        harness.assert_table(
+            "unit_floor",
+            |row| {
+                let status_ctor = row.ctor("status");
+                let any_demoted = row.bool("any_demoted");
+                let status_str = match status_ctor.ctor {
+                    "verdict" => {
+                        status_ctor.expect_arity(1, &row.id);
+                        verdict_to_row_str(status_ctor.arg_str(0, &row.id))
+                    }
+                    "gatewayFailure" => "gateway_failure",
+                    "dataOnly" => "data_only",
+                    "otherUnrecognized" => "unrecognized_status",
+                    other => panic!("unknown RowStatus `{other}`"),
+                };
+                let functions = if any_demoted {
+                    json!([{
+                        "function": "f",
+                        "status": "Safe",
+                        "diagnostics": [],
+                        "contract_dependencies": { "declarations": ["cb_member_dispatch"] }
+                    }])
+                } else {
+                    json!([])
+                };
+                let mut unit_row = json!({
+                    "status": status_str,
+                    "functions": functions
+                });
+                let gate = gate_from_row(&mut unit_row, &contracts);
+                let effective = gate.unit.map_or(Verdict::Safe, |record| record.verdict);
+                verdict_to_label(effective)
+            },
+            |row| row.expected_str(),
+        );
+
+        // Table 3: floored_verdict (`apply_gate` / `Verdict::join`)
+        harness.assert_table(
+            "floored_verdict",
+            |row| {
+                let typed = parse_verdict_label(row.str("typed"));
+                let floor_ctor = row.ctor("floor");
+                let mut unit_row = match floor_ctor.ctor {
+                    "listed" => {
+                        floor_ctor.expect_arity(1, &row.id);
+                        let row_status = verdict_to_row_str(floor_ctor.arg_str(0, &row.id));
+                        json!({
+                            "status": row_status,
+                            "functions": [{
+                                "function": "f",
+                                "status": row_status,
+                                "diagnostics": []
+                            }]
+                        })
+                    }
+                    "unprojected" => {
+                        floor_ctor.expect_arity(0, &row.id);
+                        json!({
+                            "status": "Safe",
+                            "functions": []
+                        })
+                    }
+                    other => panic!("unknown RowFloor `{other}`"),
+                };
+                let gate = gate_from_row(&mut unit_row, &ResourceContracts::default());
+                let floor = gate
+                    .functions
+                    .get("f")
+                    .map_or(Verdict::Unknown, |(verdict, _)| *verdict);
+                verdict_to_label(typed.join(floor))
+            },
+            |row| row.expected_str(),
+        );
+
+        harness.finish();
     }
 }

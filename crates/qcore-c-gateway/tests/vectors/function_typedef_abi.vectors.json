@@ -1,0 +1,222 @@
+{
+  "lean_audit": "AuditFunctionTypedefAbi.lean",
+  "lean_module": "QCore.FunctionTypedefAbi",
+  "module": "function_typedef_abi",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "FnTypedefKind",
+          "name": "target"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "stars"
+        }
+      ],
+      "lean_fn": "projectParamAbi",
+      "lean_output_type": "AbiProjection",
+      "name": "param_abi",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unread",
+          "id": "fn_typedef_0_stars_unread",
+          "input": {
+            "stars": 0,
+            "target": "function"
+          }
+        },
+        {
+          "expected": "fnptr",
+          "id": "fn_typedef_1_star_fnptr",
+          "input": {
+            "stars": 1,
+            "target": "function"
+          }
+        },
+        {
+          "expected": "unread",
+          "id": "fn_typedef_2_stars_unread",
+          "input": {
+            "stars": 2,
+            "target": "function"
+          }
+        },
+        {
+          "expected": "fnptr",
+          "id": "fnptr_typedef_0_stars_fnptr",
+          "input": {
+            "stars": 0,
+            "target": "functionPointer"
+          }
+        },
+        {
+          "expected": "unread",
+          "id": "fnptr_typedef_1_star_unread",
+          "input": {
+            "stars": 1,
+            "target": "functionPointer"
+          }
+        },
+        {
+          "expected": "unread",
+          "id": "fnptr_typedef_2_stars_unread",
+          "input": {
+            "stars": 2,
+            "target": "functionPointer"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "FnTypedefKind",
+          "name": "target"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "stars"
+        }
+      ],
+      "lean_fn": "resolveAlias",
+      "lean_output_type": "AliasResolution",
+      "name": "alias_resolution",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "function",
+          "id": "alias_fn_0_stars",
+          "input": {
+            "stars": 0,
+            "target": "function"
+          }
+        },
+        {
+          "expected": "functionPointer",
+          "id": "alias_fn_1_star",
+          "input": {
+            "stars": 1,
+            "target": "function"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "alias_fn_2_stars",
+          "input": {
+            "stars": 2,
+            "target": "function"
+          }
+        },
+        {
+          "expected": "functionPointer",
+          "id": "alias_fnptr_0_stars",
+          "input": {
+            "stars": 0,
+            "target": "functionPointer"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "alias_fnptr_1_star",
+          "input": {
+            "stars": 1,
+            "target": "functionPointer"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "ends_with_param_list"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "valid_ident_name"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "head_non_empty"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "head_has_declarator_punct"
+        }
+      ],
+      "lean_fn": "recognizeFunctionTypedef",
+      "lean_output_type": "Bool",
+      "name": "function_typedef_syntax",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "syntax_valid_fn_typedef",
+          "input": {
+            "ends_with_param_list": true,
+            "head_has_declarator_punct": false,
+            "head_non_empty": true,
+            "valid_ident_name": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "syntax_no_param_list",
+          "input": {
+            "ends_with_param_list": false,
+            "head_has_declarator_punct": false,
+            "head_non_empty": true,
+            "valid_ident_name": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "syntax_bad_name",
+          "input": {
+            "ends_with_param_list": true,
+            "head_has_declarator_punct": false,
+            "head_non_empty": true,
+            "valid_ident_name": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "syntax_empty_head",
+          "input": {
+            "ends_with_param_list": true,
+            "head_has_declarator_punct": false,
+            "head_non_empty": false,
+            "valid_ident_name": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "syntax_dirty_head_punct",
+          "input": {
+            "ends_with_param_list": true,
+            "head_has_declarator_punct": true,
+            "head_non_empty": true,
+            "valid_ident_name": true
+          }
+        }
+      ]
+    }
+  ]
+}

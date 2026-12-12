@@ -57,6 +57,7 @@ import QCore.CMetricsGetterOwnership
 import QCore.CNumeric
 import QCore.CNumericRangeTransfer
 import QCore.CProgram
+import QCore.CachedMemoryInvalidation
 import QCore.CallArgumentAccess
 import QCore.CallExits
 import QCore.CallFreeConditionReads
@@ -267,8 +268,10 @@ import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
 import QCore.FrameInteriorCustody
 import QCore.Frontend
+import QCore.FunctionLinkerParity
 import QCore.FunctionPointerDeclarators
 import QCore.FunctionPointerFormal
+import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
 import QCore.GenericSelection
 import QCore.GnuBuiltinReader
@@ -446,6 +449,7 @@ import QCore.OutSlotRelationalForwarding
 import QCore.OutSlotRewriteAfterOwnTest
 import QCore.OuterContract
 import QCore.OuterListCandidates
+import QCore.OutlivingStoreRefusal
 import QCore.OwnedFieldCopyReach
 import QCore.OwnedOutFormalDelivery
 import QCore.OwnedOutMemberSlot
@@ -509,6 +513,7 @@ import QCore.Reclamation
 import QCore.RecordObjectPlace
 import QCore.ReferenceCount
 import QCore.ReferenceResult
+import QCore.RefusedBindingPoison
 import QCore.RefusedCallHandOn
 import QCore.RefusedHandOnCustody
 import QCore.RefusedStoreHandOn
@@ -698,10 +703,15 @@ import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
 import QCore.Vectors.CNumericRangeTransferVectors
+import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.FunctionLinkerParityVectors
+import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.RefusedBindingPoisonVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.ValueConnectivesVectors

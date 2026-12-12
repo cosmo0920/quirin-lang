@@ -1,0 +1,166 @@
+{
+  "lean_audit": "AuditCachedMemoryInvalidation.lean",
+  "lean_module": "QCore.CachedMemoryInvalidation",
+  "module": "cached_memory_invalidation",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "text"
+        },
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "name"
+        }
+      ],
+      "lean_fn": "mentions",
+      "lean_output_type": "Bool",
+      "name": "mentions",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "mentions_arrow_base",
+          "input": {
+            "name": "p",
+            "text": "p->n"
+          }
+        },
+        {
+          "expected": true,
+          "id": "mentions_arrow_field",
+          "input": {
+            "name": "n",
+            "text": "p->n"
+          }
+        },
+        {
+          "expected": false,
+          "id": "mentions_prefix_not_whole_token",
+          "input": {
+            "name": "p",
+            "text": "px->n"
+          }
+        },
+        {
+          "expected": false,
+          "id": "mentions_underscore_not_whole_token",
+          "input": {
+            "name": "p",
+            "text": "p_1->n"
+          }
+        },
+        {
+          "expected": true,
+          "id": "mentions_subscript_index",
+          "input": {
+            "name": "i",
+            "text": "arr[i].ptr"
+          }
+        },
+        {
+          "expected": false,
+          "id": "mentions_disjoint_var",
+          "input": {
+            "name": "q",
+            "text": "p->n"
+          }
+        },
+        {
+          "expected": false,
+          "id": "mentions_empty_name",
+          "input": {
+            "name": "",
+            "text": "p->n"
+          }
+        },
+        {
+          "expected": true,
+          "id": "mentions_exact_self",
+          "input": {
+            "name": "p",
+            "text": "p"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_tracked"
+        },
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "assigned_name"
+        },
+        {
+          "lean_kind": "string",
+          "lean_type": "String",
+          "name": "spelling"
+        }
+      ],
+      "lean_fn": "retainAfterAssign",
+      "lean_output_type": "Bool",
+      "name": "retain_after_assign",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "retain_untracked_clears_all",
+          "input": {
+            "assigned_name": "",
+            "is_tracked": false,
+            "spelling": "q->m"
+          }
+        },
+        {
+          "expected": false,
+          "id": "retain_tracked_base_forgets_member",
+          "input": {
+            "assigned_name": "p",
+            "is_tracked": true,
+            "spelling": "p->n"
+          }
+        },
+        {
+          "expected": true,
+          "id": "retain_tracked_disjoint_keeps_member",
+          "input": {
+            "assigned_name": "q",
+            "is_tracked": true,
+            "spelling": "p->n"
+          }
+        },
+        {
+          "expected": true,
+          "id": "retain_tracked_prefix_keeps_longer_name",
+          "input": {
+            "assigned_name": "p",
+            "is_tracked": true,
+            "spelling": "px->n"
+          }
+        },
+        {
+          "expected": false,
+          "id": "retain_tracked_index_forgets_subscript",
+          "input": {
+            "assigned_name": "i",
+            "is_tracked": true,
+            "spelling": "a[i]"
+          }
+        }
+      ]
+    }
+  ]
+}
