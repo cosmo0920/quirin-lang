@@ -1171,6 +1171,14 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [plugin-premise-source-witnesses](plugin-premise-source-witnesses/README.md) | PLUGIN-PREMISE-SOURCE-WITNESSES |
 
+| [pr-boundary-partial-rows](pr-boundary-partial-rows/README.md) | `PR-BOUNDARY` — Refusal-rule completeness for CT24, CT40, CT43, and CT45 |
+
+| [pr-integration](pr-integration/README.md) | PR-INTEGRATION: integration decisions for the first partial-row batch |
+
+| [pr-native-partial-rows](pr-native-partial-rows/README.md) | `PR-NATIVE` — CT09 C struct layout proof and CT50 numeric address-reuse custody proof |
+
+| [pr-task-partial-rows](pr-task-partial-rows/README.md) | PR-TASK — Partial CT proof rows on the task route (CT16, CT44, CT47) |
+
 | [premise-contracts-integration](archive/contracts-and-premises/premise-contracts-integration/README.md) | Concrete premise contract integration |
 
 | [premise-decomposition-cycle1](premise-decomposition-cycle1/README.md) | cJSON representation premise decomposition, cycle 1 |

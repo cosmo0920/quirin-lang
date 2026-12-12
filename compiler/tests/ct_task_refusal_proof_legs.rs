@@ -66,6 +66,8 @@ const CT19_CONTROL_SOURCE: &str = include_str!("fixtures/ct/CT19/joined_sibling.
 
 const CT44_SOURCE: &str = include_str!("fixtures/ct/CT44/case.qr");
 const CT44_CONTROL_SOURCE: &str = include_str!("fixtures/ct/CT44/drop_after_join.qr");
+const CT44_MOVE_BEFORE_JOIN_CONTROL: &str = include_str!("fixtures/ct/CT44/move_before_join.qr");
+const CT44_FRAME_EXIT_CONTROL: &str = include_str!("fixtures/ct/CT44/frame_exit_before_join.qr");
 
 const CT47_SOURCE: &str = include_str!("fixtures/ct/CT47/case.qr");
 const CT47_MOVE_CONTROL: &str = include_str!("fixtures/ct/CT47/move_transfer.qr");
@@ -1056,4 +1058,221 @@ fn ct47_artifact_is_the_lean_proved_copy_capture_refusal() {
         let (c, m, p) = extract_spawn_boundary_cell(src);
         assert_eq!(admits_capture(c, m, p), Ok(expected_transfer));
     }
+}
+
+/* =========================================================================
+ * PR-TASK — CT44 second-disjunct / frame-exit refusals and CT44/CT47
+ * measured language boundaries (`QCore.Ct44Ct47Boundaries`)
+ * ========================================================================= */
+
+fn can_transfer_exclusive(
+    custody: &BTreeMap<u64, ShareAuthority>,
+    task: u64,
+    resource: u64,
+) -> bool {
+    matches!(custody.get(&resource), Some(ShareAuthority::Owned(owner)) if *owner == task)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScopeExitAttribution {
+    ScopeBusy,
+    CleanupPreempted(u64),
+}
+
+fn scope_exit_attribution(
+    busy: bool,
+    lent: &BTreeMap<u64, u64>,
+    resources: &[u64],
+) -> Option<ScopeExitAttribution> {
+    if !busy {
+        return None;
+    }
+    let preempted = resources
+        .iter()
+        .copied()
+        .find(|r| lent.get(r).copied().unwrap_or(0) > 0);
+    Some(match preempted {
+        Some(resource) => ScopeExitAttribution::CleanupPreempted(resource),
+        None => ScopeExitAttribution::ScopeBusy,
+    })
+}
+
+#[test]
+fn ct44_second_disjunct_frame_exit_and_stack_boundary_are_lean_proved() {
+    // 1. Second disjunct (`CT44/move_before_join.qr`): moving the lent buffer
+    //    to a second worker while child 2 holds a read share refuses at Q600
+    //    LoanOutstanding, matching `QCore.Ct44Ct47Boundaries.ct44_move_before_join_is_refused`.
+    let move_diags = compile_single("CT44/move_before_join.qr", CT44_MOVE_BEFORE_JOIN_CONTROL)
+        .expect_err("CT44/move_before_join.qr must be refused");
+    assert_eq!(move_diags.len(), 1);
+    assert_eq!(move_diags[0].code, "Q600");
+    assert!(
+        move_diags[0]
+            .message
+            .contains("LoanOutstanding { resource: 1, outstanding: 1024, borrowers: [2] }"),
+        "unexpected CT44 move_before_join diagnostic: {}",
+        move_diags[0].message
+    );
+    let move_module = lower_main_task_module(CT44_MOVE_BEFORE_JOIN_CONTROL);
+    assert!(check_task_module(&move_module).is_err());
+
+    let loaned_state = replay_share(&[
+        ShareStep::Alloc {
+            owner: 0,
+            resource: 1,
+        },
+        ShareStep::Lend {
+            resource: 1,
+            creator: 0,
+            borrower: 2,
+            share: FULL_READ_AUTHORITY,
+        },
+    ])
+    .expect("alloc + lend succeeds");
+    assert!(!can_transfer_exclusive(&loaned_state, 0, 1));
+
+    let reclaimed_state = replay_share(&[
+        ShareStep::Alloc {
+            owner: 0,
+            resource: 1,
+        },
+        ShareStep::Lend {
+            resource: 1,
+            creator: 0,
+            borrower: 2,
+            share: FULL_READ_AUTHORITY,
+        },
+        ShareStep::Reclaim {
+            resource: 1,
+            owner: 0,
+            borrower: 2,
+            share: FULL_READ_AUTHORITY,
+        },
+    ])
+    .expect("alloc + lend + reclaim succeeds");
+    assert!(can_transfer_exclusive(&reclaimed_state, 0, 1));
+
+    // 2. Frame exit (`CT44/frame_exit_before_join.qr`): bare return out of
+    //    `thread scope s` while buffer 1 has an outstanding read share refuses
+    //    at Q600 ScopeBusy ("cleanup preempted"), matching
+    //    `QCore.Ct44Ct47Boundaries.ct44_frame_exit_with_lent_buffer_is_cleanup_preempted`.
+    let exit_diags = compile_single("CT44/frame_exit_before_join.qr", CT44_FRAME_EXIT_CONTROL)
+        .expect_err("CT44/frame_exit_before_join.qr must be refused");
+    assert_eq!(exit_diags.len(), 1);
+    assert_eq!(exit_diags[0].code, "Q600");
+    assert!(
+        exit_diags[0].message.contains("ScopeBusy")
+            && exit_diags[0].message.contains("cleanup preempted"),
+        "unexpected CT44 frame_exit_before_join diagnostic: {}",
+        exit_diags[0].message
+    );
+    let exit_module = lower_main_task_module(CT44_FRAME_EXIT_CONTROL);
+    assert!(check_task_module(&exit_module).is_err());
+
+    let lent_map = BTreeMap::from([(1u64, FULL_READ_AUTHORITY)]);
+    assert_eq!(
+        scope_exit_attribution(true, &lent_map, &[1]),
+        Some(ScopeExitAttribution::CleanupPreempted(1))
+    );
+    assert_eq!(scope_exit_attribution(false, &lent_map, &[1]), None);
+
+    // 3. Measured stack-capture boundary (`QCore.Ct44Ct47Boundaries`):
+    //    no `Duplicated` (scalar) kind is shareable, and only `OwnedBuffer`
+    //    (heap) and `ProtectedResource` (mutex route) carry any sharing protocol.
+    for kind in TransferKind::ALL {
+        let class = qcore_core::transfer::transferable(kind);
+        if matches!(class, qcore_core::transfer::TransferClass::Duplicated) {
+            assert_eq!(class.shareable_under(), None);
+            assert_eq!(class.mutably_shareable_under(), None);
+        }
+        if class.shareable_under().is_some() || class.mutably_shareable_under().is_some() {
+            assert!(
+                matches!(
+                    kind,
+                    TransferKind::OwnedBuffer | TransferKind::ProtectedResource
+                ),
+                "unexpected shareable kind: {kind:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn ct47_raw_pointer_boundary_and_write_capture_arm_are_lean_proved() {
+    use qcore_core::transfer::{DeclaredTypeTag, TransferClass, of_declared_type, transferable};
+
+    // 1. Measured raw-pointer boundary (`QCore.Ct44Ct47Boundaries`):
+    //    `DeclaredTypeTag::Pointer` maps to `TransferKind::Unmodeled`, which is
+    //    refused for every capture mode and every parameter kind.
+    let ptr_kind = of_declared_type(DeclaredTypeTag::Pointer);
+    assert_eq!(ptr_kind, TransferKind::Unmodeled);
+    for mode in TransferMode::ALL {
+        assert!(admits(ptr_kind, mode).is_err());
+        for param in TransferKind::ALL {
+            assert!(admits_capture(ptr_kind, mode, param).is_err());
+        }
+    }
+
+    // 2. No kind is both freely duplicable (`Duplicated`) and resource-bearing.
+    for kind in TransferKind::ALL {
+        if matches!(transferable(kind), TransferClass::Duplicated) {
+            assert!(
+                matches!(kind, TransferKind::I32 | TransferKind::FixedScalar),
+                "unexpected duplicated kind: {kind:?}"
+            );
+        }
+    }
+
+    // 3. A declared `ptr<i32>` worker parameter refuses before any capture is
+    //    considered (no fixture-reachable raw pointer type exists on the task route).
+    let raw_ptr_probe = r#"
+#import std.concurrency;
+concurrency checked;
+fn reader(p: ptr<i32>) -> i32 {
+    return 0;
+}
+fn main() -> i32 {
+    return 0;
+}
+"#;
+    assert!(
+        compile_single("ct47_raw_ptr_probe.qr", raw_ptr_probe).is_err(),
+        "declared ptr<i32> must be refused"
+    );
+
+    // 4. `write` capture arm (`CT47-WRITE-CAPTURE-UNEXERCISED`): refused by name
+    //    (`WriteCaptureUnimplemented`) at Q600 on `own<Buffer>`, matching
+    //    `QCore.Ct44Ct47Boundaries.ct47_write_capture_of_owned_buffer_is_refused_by_name`.
+    assert_eq!(
+        admits(TransferKind::OwnedBuffer, TransferMode::Write),
+        Err(TransferRefusal::WriteCaptureUnimplemented)
+    );
+    let write_capture_probe = r#"
+#import std.concurrency;
+concurrency checked;
+fn reader(payload: borrow<Buffer>) -> i32 {
+    let seen = qcore_buffer_read(payload);
+    return seen;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let buffer = qcore_buffer_new(7)?;
+    thread scope s {
+        match spawn s reader(write buffer) {
+            Result::Ok { value: handle } => {
+                let seen = join move handle?;
+                drop buffer;
+                return seen;
+            }
+            Result::Err { error: failure } => {
+                drop buffer;
+                return 1;
+            }
+        }
+    }
+}
+"#;
+    let write_diags = compile_single("ct47_write_capture_probe.qr", write_capture_probe)
+        .expect_err("write capture of own<Buffer> must refuse");
+    assert_eq!(write_diags.len(), 1);
+    assert_eq!(write_diags[0].code, "Q600");
 }

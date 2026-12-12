@@ -1,0 +1,29 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PR-TASK",
+  "base": "6eb6191b3",
+  "measured_tip": "600aea9f9",
+  "profiles": [],
+  "increment_paragraph": "**PR-TASK** (task-route partial CT proof rows CT16, CT44, CT47; [report](../../reports/pr-task-partial-rows/README.md)). Probes and advances the three partial `task`-route CT proof rows with zero changes under `crates/*/src` or `compiler/src`, zero verdict moves, and zero existing digest, trace, or expected-outcome changes. Added `proof/QCore/Ct16AllScenarios.lean` (`proof/AuditCt16AllScenarios.lean`, 17 audited theorems) and `proof/QCore/Ct44Ct47Boundaries.lean` (`proof/AuditCt44Ct47Boundaries.lean`, 11 audited theorems), regenerated `proof/QCore.lean` and `proof/AuditAll.lean`, and extended `compiler/tests/ct16_proof_leg.rs` and `compiler/tests/ct_task_refusal_proof_legs.rs`. For **CT16**, all four executed scenarios of `CT16/case.qr` (`worker_typed_error`, `worker_first_allocation_failure`, `worker_second_allocation_failure`, `creation_failure`) are now Lean-proved and artifact-bound with closure over every F02-admitted rendering; loans across worker error paths remain outside CT16's profile because CT16's `scenario` text does not name loans and adding a parent-allocated loan to `CT16/case.qr` would alter `CT16/worker_allocation.h`, `CT16/expected.json`, and `CT16_LEAN_TRACE_DIGEST` (`CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE` amended). For **CT44**, the second disjunct (`move_before_join.qr`), lexical frame exit (`frame_exit_before_join.qr`), and the exhaustive `Transferability` stack-capture boundary (no `duplicated` kind is shareable; only `ownedBuffer` and `protectedResource` carry sharing protocols) are proved and bound; `\"stack\"` capture remains a measured permanent language boundary requiring stack-allocated borrowable locals (`CTP2-CT44-STACK-CAPTURE-BOUNDARY` amended). For **CT47**, `DeclaredTag.pointer` unmodeledness and universal capture refusal, the non-existence of any `duplicated` resource-bearing kind, and `aWriteCaptureIsRefusedByName` on `own<Buffer>` are proved and bound; `\"raw pointer\"` remains a measured permanent language boundary requiring a first-class raw pointer value type (`CTP2-CT47-RAW-POINTER-BOUNDARY` amended).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE",
+      "operation": "amend",
+      "text": "Amended by card PR-TASK: `QCore.Ct16AllScenarios` (`AuditCt16AllScenarios.lean`, 17 audited theorems) and `compiler/tests/ct16_proof_leg.rs::ct16_artifact_remaining_three_scenarios_are_lean_proved` now prove and bind the remaining three executed scenarios of `CT16/case.qr` (`worker_typed_error`, `worker_first_allocation_failure`, `creation_failure`), so all 4/4 executed scenarios on `CT16/case.qr` are Lean-proved with closure over every F02-admitted rendering. CT16's `scenario` text ('Worker typed error after partial local acquisition') does not name loans, while `expected` names 'return loans' and 'carry declared payload' (owned error payloads are proved on CT17). Widening `CT16/case.qr` to lend a parent-allocated buffer across the worker error path cannot be done without altering `CT16/worker_allocation.h`, `CT16/expected.json`, and `CT16_LEAN_TRACE_DIGEST`, so loans remain a profile-scope boundary unless a dedicated card revises CT16's fixture and pinned observations.",
+      "source": "docs/reports/pr-task-partial-rows/README.md"
+    },
+    {
+      "id": "CTP2-CT44-STACK-CAPTURE-BOUNDARY",
+      "operation": "amend",
+      "text": "Amended by card PR-TASK: `QCore.Ct44Ct47Boundaries` (`AuditCt44Ct47Boundaries.lean`) and `compiler/tests/ct_task_refusal_proof_legs.rs::ct44_second_disjunct_frame_exit_and_stack_boundary_are_lean_proved` now additionally prove and bind CT44's second disjunct (`CT44/move_before_join.qr`, `ct44_move_before_join_is_refused`), lexical frame exit (`CT44/frame_exit_before_join.qr`, `ct44_frame_exit_with_lent_buffer_is_cleanup_preempted`), and the exhaustive `QCore.Transferability` boundary (`no_duplicated_kind_is_shareable`, `only_owned_buffer_and_protected_resource_are_shareable`). Measured permanent language boundary: QCore's task grammar, closures, record captures, and `Transferability` judgment have no stack-allocated borrowable local at task boundaries; closing 'stack' capture requires adding stack-allocated borrowable frame locals to the language.",
+      "source": "docs/reports/pr-task-partial-rows/README.md"
+    },
+    {
+      "id": "CTP2-CT47-RAW-POINTER-BOUNDARY",
+      "operation": "amend",
+      "text": "Amended by card PR-TASK: `QCore.Ct44Ct47Boundaries` (`AuditCt44Ct47Boundaries.lean`) and `compiler/tests/ct_task_refusal_proof_legs.rs::ct47_raw_pointer_boundary_and_write_capture_arm_are_lean_proved` now additionally prove and bind `declared_pointer_tag_is_unmodeled`, `declared_pointer_is_refused_for_every_mode_and_parameter`, `no_kind_is_both_duplicated_and_resource_bearing`, and `ct47_write_capture_of_owned_buffer_is_refused_by_name`. Measured permanent language boundary: `DeclaredTypeTag::Pointer` (`ptr`) is `Unmodeled` and refuses before capture, and `FfiType::ConstRecordPointer` is FFI-only; closing 'raw pointer' requires adding a first-class raw pointer value type to QCore and classifying it in `TransferKind`.",
+      "source": "docs/reports/pr-task-partial-rows/README.md"
+    }
+  ]
+}

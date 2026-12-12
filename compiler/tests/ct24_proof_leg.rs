@@ -43,11 +43,14 @@
 //!    admitted with `cleanup_trace = [1], abandoned_credit = 3` and neither
 //!    matches `CT24_LEAN_REFUSAL_DIGEST`.
 //!
-//! Scope boundary: covers the composed cleanup-release refusal rule on CT24's
-//! artifact (erased `drop owner;` against the counted read-share task ledger).
-//! CT24 stops at `task_ledger_check` before epoch lowering or C emission, so no
-//! epoch-bound or native-execution proof is claimed, and faithful Rust-to-Lean
-//! correspondence remains evidence rule 28's review premise.
+//! Scope: `QCore.Ct24CleanupBeforeJoin` + `QCore.Ct24RefusalCompleteness`
+//! together prove that CT24's refusal at `task_ledger_check` (`Q600
+//! LoanOutstanding`) is invariant under the epoch split, that CT24 has no
+//! admissible epoch-lowered or C-emitted counterpart under any epoch plan or
+//! post-cleanup continuation (including its own later `join`), and that CT24's
+//! own declared `plan epoch` is well-accounted and admitted on both attribution
+//! controls. Faithful Rust-to-Lean correspondence remains evidence rule 28's
+//! standing review premise.
 
 use std::collections::BTreeMap;
 
@@ -520,6 +523,22 @@ fn ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal() {
         "cleanup release while read share is outstanding must refuse in the model"
     );
 
+    // 4b. Completeness (`QCore.Ct24RefusalCompleteness`): including CT24's
+    //     later `join` (`Reclaim`) after the pre-join cleanup still refuses,
+    //     matching `ct24_full_ok_arm_with_later_join_still_refuses` and
+    //     `ct24_has_no_admissible_composed_counterpart`.
+    let mut full_ok_arm_steps = artifact.steps.clone();
+    full_ok_arm_steps.push(CleanupStep::Reclaim {
+        resource: 1,
+        owner: 0,
+        borrower: 2,
+        share: FULL,
+    });
+    assert!(
+        replay(&full_ok_arm_steps).is_none(),
+        "CT24's full Ok-arm sequence including the later join must still refuse"
+    );
+
     // 5. Control 1 (`after_join.qr`): same loan, same cleanup, join moved
     //    before cleanup. Admitted by both the real pipeline and the Lean model;
     //    must not match CT24's refusal digest.
@@ -535,10 +554,15 @@ fn ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal() {
         after_join_mod.execution_profile,
         SourceExecutionProfile::ComposedEpochTasksV1
     );
-    let after_join_region = after_join_mod
+    assert!(
+        after_join_mod.c_source.is_some(),
+        "admitted composed-epoch control must produce emitted C"
+    );
+    let after_join_composed = after_join_mod
         .checked
         .as_composed_epoch_tasks()
-        .expect("composed evidence")
+        .expect("composed evidence");
+    let after_join_region = after_join_composed
         .region
         .as_ref()
         .expect("region evidence");
@@ -578,15 +602,37 @@ fn ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal() {
         independent_mod.execution_profile,
         SourceExecutionProfile::ComposedEpochTasksV1
     );
-    let independent_region = independent_mod
+    assert!(
+        independent_mod.c_source.is_some(),
+        "admitted independent-owner control must produce emitted C"
+    );
+    let independent_composed = independent_mod
         .checked
         .as_composed_epoch_tasks()
-        .expect("composed evidence")
+        .expect("composed evidence");
+    let independent_region = independent_composed
         .region
         .as_ref()
         .expect("region evidence");
     assert_eq!(independent_region.released, vec!["owner".to_owned()]);
     assert_eq!(independent_region.abandoned_credit, 3);
+
+    // Both controls carry CT24's exact epoch plan parameters and produce the
+    // exact same well-accounted FlatEpochBoundV1 certificate, binding
+    // `ct24_epoch_plan_is_well_accounted`,
+    // `ct24_after_join_admits_composed_with_same_epoch`, and
+    // `ct24_independent_owner_admits_composed_with_same_epoch`.
+    assert_eq!(
+        after_join_composed.certificate, independent_composed.certificate,
+        "both controls must share CT24's exact FlatEpochBoundV1 certificate"
+    );
+    assert!(
+        CT24_SOURCE.contains("bound 65536 effort 1000;")
+            && CT24_SOURCE.contains("overhead scope 512 thread 128;")
+            && CT24_SOURCE.contains("peak 1024;")
+            && CT24_SOURCE.contains("credit 4096 effort 100;"),
+        "CT24 case.qr must declare the exact ct24Epoch plan proved well-accounted in Lean"
+    );
 
     let independent_artifact = extract_composed_cleanup_artifact(CT24_INDEPENDENT_OWNER_CONTROL);
     assert!(check_task_module(&independent_artifact.task_module).is_ok());

@@ -1042,7 +1042,7 @@
       "mapping_status": "mapped",
       "route": "sequential",
       "source_fixture": "compiler/tests/fixtures/ct/CT09/case.qr",
-      "semantic_profile": "StandardBufferV1 with source.record.v1 (card AGGREGATES-V1): three declared record fields constructed with three different check-time-constant values, all three read back and printed, plus a second value of the same type read in another order. The ACCESS proof is supplied - construction totality, projection soundness and distinctness are checked, and the bad_field control refuses a read outside the declaration at Q052 - but the LAYOUT leg is an executed sanitized byte-comparison OBSERVATION, not a proof (AGGREGATE-CT09-LAYOUT): that a C compiler's designated initializer and member reads agree with the model is cross-checked by the per-stream comparison of the case's own emitted C under ASan/UBSan/LSan, nothing proves it, and the proof stage stays unassessed. A record is a plain value of scalars with no custody; nothing here measures aggregates holding resources, nested aggregates, or concurrent field access.",
+      "semantic_profile": "StandardBufferV1 with source.record.v1 (card AGGREGATES-V1): three declared record fields constructed with three different check-time-constant values, all three read back and printed, plus a second value of the same type read in another order. Both the ACCESS proof (QCore.Ct09RecordFields: construction totality, projection soundness and distinctness; bad_field control refused at Q052) and the C struct LAYOUT and designated-initializer separation proof (QCore.Ct09RecordLayout, card PR-NATIVE: pairwise disjointness of f_x [0,4), f_y [4,8), f_weight [8,12) within sizeof=12, align=4, identical across LP64 and LLP64, bound to Clang's -fdump-record-layouts-complete output on CT09's emitted C under tool_gate [clang]) are proved and bound to CT09's artifact; Clang's layout report is a constraint-28 trust premise, and run_sequential_sanitized provides independent sanitized byte-comparison observation. A record is a plain value of scalars with no custody; nothing here measures aggregates holding resources, nested aggregates, or concurrent field access.",
       "stages": {
         "parse": {
           "status": "executed",
@@ -1140,7 +1140,10 @@
           "status": "executed",
           "executor": "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
           "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
-          "observations": 1
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -2594,7 +2597,7 @@
       "mapping_status": "mapped",
       "route": "composed_epoch",
       "source_fixture": "compiler/tests/fixtures/ct/CT24/case.qr",
-      "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (card CTP-8): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (over QCore.ReadShare, QCore.ErrorRegion and QCore.CleanupTaskComposition) with a cross-checked refusal digest and both admitting controls verified distinct; scope is the composed cleanup-release refusal rule on CT24's artifact (no epoch-bound or native-execution refinement, and faithful Rust/Lean correspondence remains evidence rule 28's review premise).",
+      "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (cards CTP-8 and PR-BOUNDARY): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (cross-checked refusal digest 9020470589488188681) and QCore.Ct24RefusalCompleteness, proving split invariance, non-existence of any admissible epoch-lowered or C-emitted counterpart under any epoch plan or continuation (including the later join), and well-accountedness of CT24's own epoch plan on both admitting controls. Full coverage of CT24's Reject scenario under evidence rule 28's standing Rust-to-Lean correspondence premise.",
       "stages": {
         "parse": {
           "status": "executed",
@@ -4125,7 +4128,7 @@
       "mapping_status": "mapped",
       "route": "legacy_c",
       "source_fixture": "compiler/tests/fixtures/ct/CT40/case.c",
-      "semantic_profile": "UnrestrictedC11ResourceProjection",
+      "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT40/case.c and all three controls no_publication.c, plain_pointer.c, no_release.c; proves fail-closed all-paths publication refusal, §L21.2 unit join to Unknown, and _Atomic qualifier invariance, covering expected `Not certified; unsupported lifetime/publication protocol` under evidence rule 28's standing C-extraction and Rust-to-Lean correspondence premises; no whole-program C proof claimed)",
       "harness_verdict_mode": "legacy_c_twin",
       "stages": {
         "parse": {
@@ -4392,7 +4395,7 @@
       "mapping_status": "mapped",
       "route": "legacy_c",
       "source_fixture": "compiler/tests/fixtures/ct/CT43/case.c",
-      "semantic_profile": "UnrestrictedC11ResourceProjection",
+      "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT43/case.c and both controls direct_call.c, owned_local.c; proves fail-closed all-paths uncontracted-registration refusal and §L21.2 two-function unit join [on_complete=Safe, subject=Unknown] -> Unknown, covering expected `Unknown; no whole-program proof` under evidence rule 28's standing C-extraction and Rust-to-Lean correspondence premises; no whole-program C proof claimed)",
       "harness_verdict_mode": "legacy_c_twin",
       "stages": {
         "parse": {
@@ -4572,7 +4575,7 @@
       "mapping_status": "mapped",
       "route": "legacy_c",
       "source_fixture": "compiler/tests/fixtures/ct/CT45/case.c",
-      "semantic_profile": "UnrestrictedC11ResourceProjection",
+      "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT45/case.c and both controls destructor_contract.qv, known_destructor.c; proves fail-closed all-paths uncontracted-destructor refusal and the contract-required-or-unknown dichotomy under §L21.2 unit join, covering expected `Require access contract or report unknown` under evidence rule 28's standing C-extraction, Rust-to-Lean correspondence, and declared-contract premises; no whole-program C proof claimed)",
       "harness_verdict_mode": "legacy_c_twin",
       "stages": {
         "parse": {
@@ -5077,7 +5080,7 @@
       "mapping_status": "mapped",
       "route": "task",
       "source_fixture": "compiler/tests/fixtures/ct/CT50/case.qr",
-      "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement.",
+      "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. The proof leg binds QCore.Ct50LifetimeIdentity (disjoint generation lifetimes, zero stale uses, singleton F02 closure) together with QCore.Ct50AddressReuse (card PR-NATIVE: numeric address equality across disjoint generations cannot confuse custody for any shared address, bound to expected.json's pinned REUSED_ADDRESS native stderr transcript); actual OS-level MAP_FIXED_NOREPLACE address reuse and C-to-Lean correspondence remain a Linux native observation and constraint-28 trust-boundary premise (CT50-PROOF-ADDRESS-REUSE-UNPROVED). This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement.",
       "harness_verdict_mode": "native_task_scenarios",
       "stages": {
         "parse": {

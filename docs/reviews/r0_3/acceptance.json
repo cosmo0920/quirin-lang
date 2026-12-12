@@ -288,7 +288,8 @@
       "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
       "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
       "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
-      "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json"
+      "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+      "docs/reports/pr-native-partial-rows/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {

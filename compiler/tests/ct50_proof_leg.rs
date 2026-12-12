@@ -71,11 +71,17 @@ use qcore_core::task_trace_relation::{
 };
 
 const CT50_SOURCE: &str = include_str!("fixtures/ct/CT50/case.qr");
+const CT50_EXPECTED_JSON: &str = include_str!("fixtures/ct/CT50/expected.json");
 
 /// `QCore.Ct50LifetimeIdentity.ct50_trace_digest`, proved by the Lean kernel
 /// on the `referenceRun` term this artifact must reproduce. Cross-checked
 /// against the Lean source by `compiler/tests/proof_leg_digests.rs`.
 const CT50_LEAN_TRACE_DIGEST: u64 = 1699395409980170611;
+
+/// `QCore.Ct50AddressReuse.ct50_address_reuse_fingerprint`, decided by Lean on
+/// `ct50NativeTranscript` and cross-checked below against `expected.json`'s
+/// pinned `REUSED_ADDRESS` native stderr transcript.
+const CT50_LEAN_ADDRESS_REUSE_FINGERPRINT: u64 = 14332671715939105172;
 
 /// `QCore.Ct50LifetimeIdentity.stale` — the first lifetime's generation.
 const STALE: u64 = 1;
@@ -360,6 +366,168 @@ fn ct50_artifact_is_the_lean_proved_lifetime_identity_shape() {
     let admitted = admitted_linearizations(&order, 100_000)
         .expect("CT50's six-event order is well inside the search bound");
     assert_eq!(admitted, vec![reference_run()]);
+
+    // Card `PR-NATIVE` (`QCore.Ct50AddressReuse`): observation-to-model binding
+    // for CT50's pinned `REUSED_ADDRESS` native transcript and capability
+    // non-confusion across arbitrary shared numeric addresses.
+    let expected_json: serde_json::Value =
+        serde_json::from_str(CT50_EXPECTED_JSON).expect("CT50 expected.json must parse");
+    let native_stderr = expected_json["native_task_scenarios"]["scenarios"][0]["native_stderr"]
+        .as_str()
+        .expect("CT50 expected.json must pin native_stderr");
+    let transcript = parse_native_transcript(native_stderr);
+    assert!(
+        transcript_witnesses_disjoint_reuse(&transcript),
+        "CT50's pinned native transcript must satisfy transcriptWitnessesDisjointReuse"
+    );
+    assert_eq!(
+        transcript_fingerprint(&transcript),
+        CT50_LEAN_ADDRESS_REUSE_FINGERPRINT,
+        "CT50's pinned native transcript must match QCore.Ct50AddressReuse.ct50_address_reuse_fingerprint"
+    );
+    for address in [0u64, 0x1000, 0x7fff_0000_0000, u64::MAX] {
+        assert!(
+            !authorizes(
+                Capability {
+                    generation: STALE,
+                    address,
+                },
+                FRESH,
+                address,
+            ),
+            "stale capability at reused address {address:#x} must not authorize fresh generation"
+        );
+        assert!(
+            authorizes(
+                Capability {
+                    generation: FRESH,
+                    address,
+                },
+                FRESH,
+                address,
+            ),
+            "fresh capability at address {address:#x} must authorize fresh generation"
+        );
+    }
+}
+
+/* --------------------- QCore.Ct50AddressReuse transcription & controls */
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Capability {
+    generation: u64,
+    address: u64,
+}
+
+fn authorizes(cap: Capability, target_gen: u64, target_addr: u64) -> bool {
+    cap.generation == target_gen && cap.address == target_addr
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TranscriptEvent {
+    Map(u64),
+    Unmap(u64),
+    ReusedAddress,
+    RunClean(u64),
+}
+
+fn parse_native_transcript(stderr: &str) -> Vec<TranscriptEvent> {
+    stderr
+        .lines()
+        .map(|line| {
+            if let Some(rest) = line.strip_prefix("MAP ") {
+                TranscriptEvent::Map(rest.parse().expect("numeric MAP generation"))
+            } else if let Some(rest) = line.strip_prefix("UNMAP ") {
+                TranscriptEvent::Unmap(rest.parse().expect("numeric UNMAP generation"))
+            } else if line == "REUSED_ADDRESS" {
+                TranscriptEvent::ReusedAddress
+            } else if let Some(rest) = line.strip_prefix("RUN_CLEAN ") {
+                TranscriptEvent::RunClean(rest.parse().expect("numeric RUN_CLEAN count"))
+            } else {
+                panic!("unexpected CT50 native stderr line: `{line}`");
+            }
+        })
+        .collect()
+}
+
+fn transcript_sublist(needle: &[TranscriptEvent], haystack: &[TranscriptEvent]) -> bool {
+    let mut cursor = 0;
+    for item in haystack {
+        if cursor < needle.len() && needle[cursor] == *item {
+            cursor += 1;
+        }
+    }
+    cursor == needle.len()
+}
+
+fn transcript_witnesses_disjoint_reuse(tr: &[TranscriptEvent]) -> bool {
+    tr.len() == 6
+        && transcript_sublist(
+            &[
+                TranscriptEvent::Map(STALE),
+                TranscriptEvent::Unmap(STALE),
+                TranscriptEvent::Map(FRESH),
+            ],
+            tr,
+        )
+        && transcript_sublist(
+            &[
+                TranscriptEvent::Map(FRESH),
+                TranscriptEvent::ReusedAddress,
+                TranscriptEvent::Unmap(FRESH),
+                TranscriptEvent::RunClean(2),
+            ],
+            tr,
+        )
+}
+
+fn encode_transcript_event(ev: TranscriptEvent) -> u64 {
+    match ev {
+        TranscriptEvent::Map(g) => 1 + 4 * g,
+        TranscriptEvent::Unmap(g) => 2 + 4 * g,
+        TranscriptEvent::ReusedAddress => 3,
+        TranscriptEvent::RunClean(n) => 4 + 4 * n,
+    }
+}
+
+fn transcript_fingerprint(tr: &[TranscriptEvent]) -> u64 {
+    tr.iter().fold(TRACE_SEED, |acc, &ev| {
+        acc.wrapping_mul(TRACE_MUL)
+            .wrapping_add(encode_transcript_event(ev))
+            .wrapping_add(1)
+    })
+}
+
+#[test]
+fn the_address_reuse_transcript_procedure_refuses_the_lean_named_mutations() {
+    let missing_reuse = [
+        TranscriptEvent::Map(STALE),
+        TranscriptEvent::Unmap(STALE),
+        TranscriptEvent::Map(FRESH),
+        TranscriptEvent::Unmap(FRESH),
+        TranscriptEvent::RunClean(2),
+    ];
+    assert!(!transcript_witnesses_disjoint_reuse(&missing_reuse));
+
+    let overlapping = [
+        TranscriptEvent::Map(STALE),
+        TranscriptEvent::Map(FRESH),
+        TranscriptEvent::Unmap(STALE),
+        TranscriptEvent::ReusedAddress,
+        TranscriptEvent::Unmap(FRESH),
+        TranscriptEvent::RunClean(2),
+    ];
+    assert!(!transcript_witnesses_disjoint_reuse(&overlapping));
+
+    let wrong_clean = [
+        TranscriptEvent::Map(STALE),
+        TranscriptEvent::Unmap(STALE),
+        TranscriptEvent::Map(FRESH),
+        TranscriptEvent::ReusedAddress,
+        TranscriptEvent::Unmap(FRESH),
+        TranscriptEvent::RunClean(1),
+    ];
+    assert!(!transcript_witnesses_disjoint_reuse(&wrong_clean));
 }
 
 /* ----------------------------------------------------------- the mutants */

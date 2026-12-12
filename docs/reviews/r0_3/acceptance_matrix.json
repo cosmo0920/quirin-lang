@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1180
+  "named_followups": 1177
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -1060,7 +1060,8 @@
    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
    "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
    "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
-   "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json"
+   "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+   "docs/reports/pr-native-partial-rows/ct_stage_evidence.json"
   ],
   "derivation_rule": "a stage is 'executed' only where a named workspace test runs it on the case's own artifact (T00's rule), and the manifest entry must name that executor, that artifact, its invocation count, its exact target_os gate and the external tools its runner cannot start without. compiler/tests/ct_corpus.rs rederives all of it from its own dispatch and refuses any drift, so no row can claim a stage its executed evidence does not carry. Schema 2 makes the manifest entry and the stage-derived status one object; the schema-1 columns `cfg` and `type_checker`, which conflated four passes and read differently per route, are gone.",
   "totals": {
@@ -2302,13 +2303,16 @@
       "status": "executed",
       "executor": "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
       "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
-      "observations": 1
+      "observations": 1,
+      "tool_gate": [
+       "clang"
+      ]
      }
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
-    "semantic_profile": "StandardBufferV1 with source.record.v1 (card AGGREGATES-V1): three declared record fields constructed with three different check-time-constant values, all three read back and printed, plus a second value of the same type read in another order. The ACCESS proof is supplied - construction totality, projection soundness and distinctness are checked, and the bad_field control refuses a read outside the declaration at Q052 - but the LAYOUT leg is an executed sanitized byte-comparison OBSERVATION, not a proof (AGGREGATE-CT09-LAYOUT): that a C compiler's designated initializer and member reads agree with the model is cross-checked by the per-stream comparison of the case's own emitted C under ASan/UBSan/LSan, nothing proves it, and the proof stage stays unassessed. A record is a plain value of scalars with no custody; nothing here measures aggregates holding resources, nested aggregates, or concurrent field access."
+    "stage_evidence_record": "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
+    "semantic_profile": "StandardBufferV1 with source.record.v1 (card AGGREGATES-V1): three declared record fields constructed with three different check-time-constant values, all three read back and printed, plus a second value of the same type read in another order. Both the ACCESS proof (QCore.Ct09RecordFields: construction totality, projection soundness and distinctness; bad_field control refused at Q052) and the C struct LAYOUT and designated-initializer separation proof (QCore.Ct09RecordLayout, card PR-NATIVE: pairwise disjointness of f_x [0,4), f_y [4,8), f_weight [8,12) within sizeof=12, align=4, identical across LP64 and LLP64, bound to Clang's -fdump-record-layouts-complete output on CT09's emitted C under tool_gate [clang]) are proved and bound to CT09's artifact; Clang's layout report is a constraint-28 trust premise, and run_sequential_sanitized provides independent sanitized byte-comparison observation. A record is a plain value of scalars with no custody; nothing here measures aggregates holding resources, nested aggregates, or concurrent field access."
    },
    {
     "id": "CT10",
@@ -3883,7 +3887,7 @@
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
     "stage_evidence_record": "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
-    "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (card CTP-8): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (over QCore.ReadShare, QCore.ErrorRegion and QCore.CleanupTaskComposition) with a cross-checked refusal digest and both admitting controls verified distinct; scope is the composed cleanup-release refusal rule on CT24's artifact (no epoch-bound or native-execution refinement, and faithful Rust/Lean correspondence remains evidence rule 28's review premise)."
+    "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (cards CTP-8 and PR-BOUNDARY): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (cross-checked refusal digest 9020470589488188681) and QCore.Ct24RefusalCompleteness, proving split invariance, non-existence of any admissible epoch-lowered or C-emitted counterpart under any epoch plan or continuation (including the later join), and well-accountedness of CT24's own epoch plan on both admitting controls. Full coverage of CT24's Reject scenario under evidence rule 28's standing Rust-to-Lean correspondence premise."
    },
    {
     "id": "CT25",
@@ -5475,7 +5479,7 @@
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
     "stage_evidence_record": "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
-    "semantic_profile": "UnrestrictedC11ResourceProjection"
+    "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT40/case.c and all three controls no_publication.c, plain_pointer.c, no_release.c; proves fail-closed all-paths publication refusal, §L21.2 unit join to Unknown, and _Atomic qualifier invariance, covering expected `Not certified; unsupported lifetime/publication protocol` under evidence rule 28's standing C-extraction and Rust-to-Lean correspondence premises; no whole-program C proof claimed)"
    },
    {
     "id": "CT41",
@@ -5754,7 +5758,7 @@
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
     "stage_evidence_record": "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
-    "semantic_profile": "UnrestrictedC11ResourceProjection"
+    "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT43/case.c and both controls direct_call.c, owned_local.c; proves fail-closed all-paths uncontracted-registration refusal and §L21.2 two-function unit join [on_complete=Safe, subject=Unknown] -> Unknown, covering expected `Unknown; no whole-program proof` under evidence rule 28's standing C-extraction and Rust-to-Lean correspondence premises; no whole-program C proof claimed)"
    },
    {
     "id": "CT44",
@@ -5941,7 +5945,7 @@
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
     "stage_evidence_record": "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
-    "semantic_profile": "UnrestrictedC11ResourceProjection"
+    "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT45/case.c and both controls destructor_contract.qv, known_destructor.c; proves fail-closed all-paths uncontracted-destructor refusal and the contract-required-or-unknown dichotomy under §L21.2 unit join, covering expected `Require access contract or report unknown` under evidence rule 28's standing C-extraction, Rust-to-Lean correspondence, and declared-contract premises; no whole-program C proof claimed)"
    },
    {
     "id": "CT46",
@@ -6481,8 +6485,8 @@
     },
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
-    "stage_evidence_record": "docs/reports/ct-proof-leg-3/ct_stage_evidence.json",
-    "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement."
+    "stage_evidence_record": "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
+    "semantic_profile": "Linux ScopedOwnedTasksV1 Buffer lifetime identity: two successful root allocations are separated by real munmap/mmap at the same numeric address using MAP_FIXED_NOREPLACE. Native release hooks check generations 1 and 2, exact mapping identity and complete release. Stale read/drop of the first consumed binding after the new allocation reject at Q600. Native stdout agrees with reference generation events. The proof leg binds QCore.Ct50LifetimeIdentity (disjoint generation lifetimes, zero stale uses, singleton F02 closure) together with QCore.Ct50AddressReuse (card PR-NATIVE: numeric address equality across disjoint generations cannot confuse custody for any shared address, bound to expected.json's pinned REUSED_ADDRESS native stderr transcript); actual OS-level MAP_FIXED_NOREPLACE address reuse and C-to-Lean correspondence remain a Linux native observation and constraint-28 trust-boundary premise (CT50-PROOF-ADDRESS-REUSE-UNPROVED). This covers owned Buffer mappings, not arbitrary raw pointers, descriptors, allocator failures or full source/native refinement."
    }
   ],
   "executed_totals_from_t00": {
@@ -6824,11 +6828,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/ctp8. USER DECISIONS 2026-12-12: \"We must persue to fill the gap of unproven custody.\"; \"Land it when the gate passes and clean up\". Contents: CTP-8 (CT24 proof stage unassessed to executed by route b: QCore.Ct24CleanupBeforeJoin, 10 theorems, bound to CT24's own Q600 LoanOutstanding refusal with admitted controls; CT case-bound proof 49/50 to 50/50; CT24 partial, CTP8-CT24-CLEANUP-REFUSAL-SCOPE registered; stale 'withdrawn (constraint 25)' wording removed). No change under crates/*/src or compiler/src. Written by headless Antigravity from base 48dd16c47; merged with --no-ff onto main 679b1e9b1, the generated docs/reports/README.md regenerated. Full landing gate via scripts/gate_scope.py --base 679b1e9b1 --full --landing through private/toolchain/env.sh on 4716c2eee (raw record private/ctp8-gates/full/gate.json): Rust 759 units / 805 summaries, 11019 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 632 audits exit 0; Python 918 tests with 1 expected pre-records failure (matrix Lean count 631 vs 632), rerun with QUIRIN_LANDING_GATE=1 on the records commit. Provider gate not selected (no providers/ change): provider_tests 223 (1 ignored) carried from the integrate/ta-cpcard landing gate. land.py publish is owed.",
-  "workspace_tests": 11019,
+  "note": "Landing integrate/pr. USER DECISIONS 2026-12-12: \"We must persue to fill the gap of unproven custody.\"; \"Launch a card for the remaining partial CT rows\"; \"Land it when the gate passes and clean up\". Contents: PR-TASK (CT16 all four scenarios, CT44 and CT47 boundary refusals proved; rows stay partial), PR-NATIVE (CT09 full by Clang record layout bound to Lean; CT50 address-reuse non-confusion proved, reuse itself native observation), PR-BOUNDARY (CT24, CT40, CT43, CT45 full for their refusal/Unknown expected outcomes). One combined STATUS row written by the integrator; partial rows now CT16, CT44, CT47. No change under crates/*/src or compiler/src; no existing digest moved. Written by headless Antigravity from base 6eb6191b3; merged with --no-ff onto main 6eb6191b3, generated index conflicts regenerated. Full landing gate via scripts/gate_scope.py --base 6eb6191b3 --full --landing through private/toolchain/env.sh on f4c7eb0d2 (raw record private/pr-gates/full/gate.json): Rust 759 units / 805 summaries, 11023 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 638 audits exit 0; Python 918 tests with 1 expected pre-records failure (matrix Lean count 632 vs 638), rerun with QUIRIN_LANDING_GATE=1 on the records commit. Provider gate not selected (no providers/ change): provider_tests 223 (1 ignored) carried from the integrate/ta-cpcard landing gate. land.py publish is owed.",
+  "workspace_tests": 11023,
   "provider_tests": 223,
   "python_evidence_validator_tests": 918,
-  "lean_audits": 632,
+  "lean_audits": 638,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6963,25 +6967,31 @@
    "AuditCt07LeaseLedger.lean",
    "AuditCt08OverlapWrite.lean",
    "AuditCt09RecordFields.lean",
+   "AuditCt09RecordLayout.lean",
    "AuditCt10BitfieldWrites.lean",
    "AuditCt11SharedAliasWrite.lean",
    "AuditCt12CreationFailure.lean",
    "AuditCt13SecondCreateFailure.lean",
    "AuditCt14CompletedUnjoinedCustody.lean",
    "AuditCt15JoinFailure.lean",
+   "AuditCt16AllScenarios.lean",
    "AuditCt16WorkerErrorCleanup.lean",
    "AuditCt17ErrorPayloadTransfer.lean",
    "AuditCt20HandlerSiblingJoin.lean",
    "AuditCt21UndischargedPack.lean",
    "AuditCt24CleanupBeforeJoin.lean",
+   "AuditCt24RefusalCompleteness.lean",
    "AuditCt37CompletionCapsule.lean",
    "AuditCt41VolatilePublication.lean",
    "AuditCt42SharedProtocolCell.lean",
+   "AuditCt44Ct47Boundaries.lean",
    "AuditCt49PartialOrder.lean",
+   "AuditCt50AddressReuse.lean",
    "AuditCt50LifetimeIdentity.lean",
    "AuditCtComposedEpochProofLegs.lean",
    "AuditCtEpochProofLegs.lean",
    "AuditCtLegacyCProofLegs.lean",
+   "AuditCtLegacyCRefusalCompleteness.lean",
    "AuditCtMutexGuardProofs.lean",
    "AuditCtReasons.lean",
    "AuditCtTaskRefusals.lean",
@@ -7467,9 +7477,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 4716c2eee (base 679b1e9b1): Rust 11019 passed, Lean 632 audits, fmt/Clippy/probes exit 0; Python 918 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected, provider count (223 passed / 1 ignored) carried from the integrate/ta-cpcard landing gate",
+  "standing_gate": "full landing gate on f4c7eb0d2 (base 6eb6191b3): Rust 11023 passed, Lean 638 audits, fmt/Clippy/probes exit 0; Python 918 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected, provider count (223 passed / 1 ignored) carried from the integrate/ta-cpcard landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/ctp8-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/pr-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -8895,8 +8905,8 @@
   {
    "id": "CT50-PROOF-ADDRESS-REUSE-UNPROVED",
    "title": "CT50's proof row covers the capability half of its scenario; the numeric address reuse the scenario is named after is native observation only",
-   "why": "Registered by card CT-PROOF-LEG-3 (wave 41) with the row it created, so the row cannot be over-read. CT50's scenario is 'New lifetime reuses old numeric address/descriptor' and its native evidence places the second mapping at the first one's address with MAP_FIXED_NOREPLACE (run_native_task_scenarios, the pinned stderr transcript MAP 1 / UNMAP 1 / MAP 2 / REUSED_ADDRESS / UNMAP 2 / RUN_CLEAN 2). The F02 observation alphabet carries GENERATIONS and not addresses, so the reuse is invisible to it: QCore.Ct50LifetimeIdentity proves that the two generation lifetimes are disjoint, that no fact of the run uses the old generation, and that the one read names the new generation with the new allocation's own payload -- all of which would hold equally if the second mapping landed somewhere else. The address-level fact is therefore observed and not proved, in exactly constraint 15n's 'separate the proved side from the observed side' sense. DISCHARGE: either an alphabet that carries a mapping identity beside the generation (an extension on CT03-PROOF-ALPHABET's method, with the same conservativity obligation), or an explicit decision that address identity stays native evidence, recorded in the manifest's CT50 semantic profile rather than only here. Until then the row reads: the scenario property proved of the checked artifact's reference run and its admitted renderings, address reuse covered by observation only.",
-   "source": "docs/reports/ct-proof-leg-3/README.md",
+   "why": "Registered by card CT-PROOF-LEG-3 (wave 41) with the row it created, so the row cannot be over-read. CT50's scenario is 'New lifetime reuses old numeric address/descriptor' and its native evidence places the second mapping at the first one's address with MAP_FIXED_NOREPLACE (run_native_task_scenarios, the pinned stderr transcript MAP 1 / UNMAP 1 / MAP 2 / REUSED_ADDRESS / UNMAP 2 / RUN_CLEAN 2). The F02 observation alphabet carries GENERATIONS and not addresses, so the reuse is invisible to it: QCore.Ct50LifetimeIdentity proves that the two generation lifetimes are disjoint, that no fact of the run uses the old generation, and that the one read names the new generation with the new allocation's own payload -- all of which would hold equally if the second mapping landed somewhere else. The address-level fact is therefore observed and not proved, in exactly constraint 15n's 'separate the proved side from the observed side' sense. DISCHARGE: either an alphabet that carries a mapping identity beside the generation (an extension on CT03-PROOF-ALPHABET's method, with the same conservativity obligation), or an explicit decision that address identity stays native evidence, recorded in the manifest's CT50 semantic profile rather than only here. Until then the row reads: the scenario property proved of the checked artifact's reference run and its admitted renderings, address reuse covered by observation only. PR-NATIVE (2026-12-12) added `QCore.Ct50AddressReuse` (`AuditCt50AddressReuse.lean`) beside `QCore.Ct50LifetimeIdentity` without altering F02 or any existing digest, proving that for any numeric address `a` shared by `stale` and `fresh` across CT50's disjoint lifetimes, no capability of the first lifetime authorizes an access in the second (`distinct_generations_never_confuse_custody_at_same_address`, `disjoint_lifetimes_with_reused_address_forbid_stale_access`, `ct50_admitted_renderings_preserve_custody_under_address_reuse`), and bound it in `compiler/tests/ct50_proof_leg.rs` to CT50's pinned `REUSED_ADDRESS` native stderr transcript (`ct50_address_reuse_fingerprint = 14332671715939105172`). PERMANENT BOUNDARY: what remains unproved is that the Linux kernel's `mmap(MAP_FIXED_NOREPLACE)` actually reuses the numeric address at runtime and that the emitted C + `reused_mapping.h` faithfully implement the model — a native OS observation (`run_native_task_scenarios`, Linux-only) and constraint-28 trust-boundary premise.",
+   "source": "docs/reports/ct-proof-leg-3/README.md, docs/reports/pr-native-partial-rows/README.md",
    "recorded_by": "CT-PROOF-LEG-3"
   },
   {
@@ -15607,42 +15617,21 @@
   {
    "id": "CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE",
    "title": "CT16's proof leg covers worker-local buffer cleanup and typed error propagation; loans and owned error payloads stay outside CT16's semantic profile",
-   "why": "Registered by card CTP-1 with CT16's proof row. `QCore.Ct16WorkerErrorCleanup` proves worker-local buffer cleanup on partial acquisition failure (`worker_allocation_outcomes: {1: [true, false]}`) and `AllocError` propagation across join. Loans and owned error payloads remain outside CT16's semantic profile (owned error payloads are proved separately on CT17). DISCHARGE: widen CT16's profile and artifact to include a loan across the worker error path and re-bind, or keep this boundary permanent.",
-   "source": "docs/reports/ctp-1-task-failure-alphabet/README.md",
+   "why": "Registered by card CTP-1 with CT16's proof row. `QCore.Ct16WorkerErrorCleanup` proves worker-local buffer cleanup on partial acquisition failure (`worker_allocation_outcomes: {1: [true, false]}`) and `AllocError` propagation across join. Loans and owned error payloads remain outside CT16's semantic profile (owned error payloads are proved separately on CT17). DISCHARGE: widen CT16's profile and artifact to include a loan across the worker error path and re-bind, or keep this boundary permanent. Amended by card PR-TASK: `QCore.Ct16AllScenarios` (`AuditCt16AllScenarios.lean`, 17 audited theorems) and `compiler/tests/ct16_proof_leg.rs::ct16_artifact_remaining_three_scenarios_are_lean_proved` now prove and bind the remaining three executed scenarios of `CT16/case.qr` (`worker_typed_error`, `worker_first_allocation_failure`, `creation_failure`), so all 4/4 executed scenarios on `CT16/case.qr` are Lean-proved with closure over every F02-admitted rendering. CT16's `scenario` text ('Worker typed error after partial local acquisition') does not name loans, while `expected` names 'return loans' and 'carry declared payload' (owned error payloads are proved on CT17). Widening `CT16/case.qr` to lend a parent-allocated buffer across the worker error path cannot be done without altering `CT16/worker_allocation.h`, `CT16/expected.json`, and `CT16_LEAN_TRACE_DIGEST`, so loans remain a profile-scope boundary unless a dedicated card revises CT16's fixture and pinned observations.",
+   "source": "docs/reports/ctp-1-task-failure-alphabet/README.md, docs/reports/pr-task-partial-rows/README.md",
    "recorded_by": "CTP-1"
   },
   {
    "id": "CTP2-CT44-STACK-CAPTURE-BOUNDARY",
    "title": "CT44 proof leg covers frame-owned heap-buffer drop; stack capture remains a boundary",
-   "why": "Partial-coverage disclosure for CT44's proof leg (QCore.CtTaskRefusals.ct44_drop_before_join_is_refused, compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal): binds the frame-owned heap-buffer drop-before-join refusal under QCore.ReadShare. QCore has no stack-allocated capturable resource, so the word 'stack' in CT44's scenario remains an unmodeled boundary. Discharge: if QCore adds stack-allocated capturable resources, bind a stack-capture expiry theorem to that construct.",
-   "source": "CTP-2"
+   "why": "Partial-coverage disclosure for CT44's proof leg (QCore.CtTaskRefusals.ct44_drop_before_join_is_refused, compiler/tests/ct_task_refusal_proof_legs.rs::ct44_artifact_is_the_lean_proved_drop_before_join_refusal): binds the frame-owned heap-buffer drop-before-join refusal under QCore.ReadShare. QCore has no stack-allocated capturable resource, so the word 'stack' in CT44's scenario remains an unmodeled boundary. Discharge: if QCore adds stack-allocated capturable resources, bind a stack-capture expiry theorem to that construct. Amended by card PR-TASK: `QCore.Ct44Ct47Boundaries` (`AuditCt44Ct47Boundaries.lean`) and `compiler/tests/ct_task_refusal_proof_legs.rs::ct44_second_disjunct_frame_exit_and_stack_boundary_are_lean_proved` now additionally prove and bind CT44's second disjunct (`CT44/move_before_join.qr`, `ct44_move_before_join_is_refused`), lexical frame exit (`CT44/frame_exit_before_join.qr`, `ct44_frame_exit_with_lent_buffer_is_cleanup_preempted`), and the exhaustive `QCore.Transferability` boundary (`no_duplicated_kind_is_shareable`, `only_owned_buffer_and_protected_resource_are_shareable`). Measured permanent language boundary: QCore's task grammar, closures, record captures, and `Transferability` judgment have no stack-allocated borrowable local at task boundaries; closing 'stack' capture requires adding stack-allocated borrowable frame locals to the language.",
+   "source": "CTP-2, docs/reports/pr-task-partial-rows/README.md"
   },
   {
    "id": "CTP2-CT47-RAW-POINTER-BOUNDARY",
    "title": "CT47 proof leg covers own<Buffer> copy refusal; raw pointer remains a type-system boundary",
-   "why": "Partial-coverage disclosure for CT47's proof leg (QCore.CtTaskRefusals.ct47_copy_capture_is_refused_for_its_mode, compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal): binds the bit-copy ('copy') refusal of own<Buffer> at the spawn boundary under QCore.Transferability. QCore has no raw pointer type (DeclaredTypeTag::Pointer is Unmodeled), so 'raw pointer' in CT47's scenario remains a type-system boundary. Discharge: if QCore adds a first-class raw pointer type at task boundaries, bind a theorem to that type's transferability cell.",
-   "source": "CTP-2"
-  },
-  {
-   "id": "CT09-PROOF-LAYOUT-UNPROVED",
-   "title": "CT09's proof row covers the record access proof only; C struct layout stays sanitized native observation",
-   "why": "Registered by card CTP-4 beside CT09's executed proof row (`QCore.Ct09RecordFields`, `AuditCt09RecordFields.lean`). Consistent with `AGGREGATE-CT09-LAYOUT`, the bound Lean theorems prove type formation (`admitType`), total construction (`construct`), and distinct field projection (`two_distinct_fields_read_their_own_values`) on `CT09/case.qr`'s `Point` values `p` and `q`; they do not prove that a C compiler's struct layout or designated initializer preserves field separation, which stays covered by `run_sequential_sanitized`'s byte comparison only. DISCHARGE: either a target-ABI C layout proof bound to CT09's emitted C, or an explicit decision that layout stays native observation.",
-   "source": "docs/reports/ctp-4-sequential-bitfield-atomic/README.md",
-   "recorded_by": "CTP-4"
-  },
-  {
-   "id": "CTP5-LEGACY-C-GATEWAY-PREMISE",
-   "title": "CT40, CT43, and CT45 proof rows cover the gateway refusal rules only, never whole-program C proofs",
-   "why": "Registered by card CTP-5-EPOCH-LEGACY with the proof rows for CT40, CT43, and CT45 so they cannot be over-read. Each leg binds the case's own published gateway verdict and ordered diagnostic inventory from analyze_unrestricted_c11 to the abstract Lean gateway refusal theorem (QCore.PublicationCustody for CT40; QCore.LegacyCAnalyzer for CT43 and CT45) under tool_gate [clang]. Faithful C token/type extraction and Lean-model-to-Rust correspondence remain constraint-28 review premises, and no whole-program proof of the C translation unit is claimed.",
-   "source": "docs/reports/ctp-5-epoch-legacy/README.md",
-   "recorded_by": "CTP-5-EPOCH-LEGACY"
-  },
-  {
-   "id": "CTP8-CT24-CLEANUP-REFUSAL-SCOPE",
-   "title": "CT24 proof leg covers the composed cleanup-release refusal rule on the erased task IR; epoch lowering and native execution are not reached",
-   "why": "Partial-coverage disclosure registered by card CTP-8 beside CT24's executed proof row (`QCore.Ct24CleanupBeforeJoin`, `AuditCt24CleanupBeforeJoin.lean`, `compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal`). The leg binds CT24's own lowered erased `TaskModule` and `ComposedRegion` (`case.qr`) to the counted read-share cleanup-release refusal theorem over `QCore.ReadShare`, `QCore.ErrorRegion`, and `QCore.CleanupTaskComposition` (`ct24_refusal_digest = 9020470589488188681`), with both admitting controls (`after_join.qr`, `independent_owner.qr`) verified distinct. Because CT24 is refused at `task_ledger_check` (`Q600 LoanOutstanding`) before `lower_composed_epoch` or C emission, no epoch-bound or native-execution proof is claimed, and faithful Rust-to-Lean correspondence remains evidence rule 28's review premise. DISCHARGE: permanent scope boundary for this refused composed-epoch fixture unless a future extraction/refinement proof replaces the constraint-28 correspondence premise.",
-   "source": "docs/reports/ctp-8-ct24-proof/README.md",
-   "recorded_by": "CTP-8"
+   "why": "Partial-coverage disclosure for CT47's proof leg (QCore.CtTaskRefusals.ct47_copy_capture_is_refused_for_its_mode, compiler/tests/ct_task_refusal_proof_legs.rs::ct47_artifact_is_the_lean_proved_copy_capture_refusal): binds the bit-copy ('copy') refusal of own<Buffer> at the spawn boundary under QCore.Transferability. QCore has no raw pointer type (DeclaredTypeTag::Pointer is Unmodeled), so 'raw pointer' in CT47's scenario remains a type-system boundary. Discharge: if QCore adds a first-class raw pointer type at task boundaries, bind a theorem to that type's transferability cell. Amended by card PR-TASK: `QCore.Ct44Ct47Boundaries` (`AuditCt44Ct47Boundaries.lean`) and `compiler/tests/ct_task_refusal_proof_legs.rs::ct47_raw_pointer_boundary_and_write_capture_arm_are_lean_proved` now additionally prove and bind `declared_pointer_tag_is_unmodeled`, `declared_pointer_is_refused_for_every_mode_and_parameter`, `no_kind_is_both_duplicated_and_resource_bearing`, and `ct47_write_capture_of_owned_buffer_is_refused_by_name`. Measured permanent language boundary: `DeclaredTypeTag::Pointer` (`ptr`) is `Unmodeled` and refuses before capture, and `FfiType::ConstRecordPointer` is FFI-only; closing 'raw pointer' requires adding a first-class raw pointer value type to QCore and classifying it in `TransferKind`.",
+   "source": "CTP-2, docs/reports/pr-task-partial-rows/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

@@ -492,6 +492,8 @@ mod ct08 {
 }
 
 mod ct09 {
+    use qcore_c_gateway::legacy_c::{CCompilerDialect, CSourceInput, LegacyCertificateRequest};
+    use qcore_c_gateway::link_call_type;
     use qcore_compiler::{CheckedSourceModule, CompileOptions, SourceFile, compile_files};
     use qcore_core::source_record::{self, FieldType, FieldValue, RecordField, RecordType};
     use qcore_core::std_buffer::{BufferEvent, FieldOperand};
@@ -503,6 +505,150 @@ mod ct09 {
     /// `QCore.Ct09RecordFields.ct09_record_digest`, cross-checked against Lean by
     /// `compiler/tests/proof_leg_digests.rs`.
     const CT09_LEAN_RECORD_DIGEST: u64 = 280867379245354406;
+
+    /// `QCore.Ct09RecordLayout.ct09_layout_fingerprint`, decided by Lean on
+    /// `ct09PointLayout` and recomputed below from Clang's
+    /// `-fdump-record-layouts-complete` output on CT09's emitted C.
+    const CT09_LEAN_LAYOUT_FINGERPRINT: u64 = 9307735255504017746;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct FieldLayout {
+        name: String,
+        offset: u64,
+        size: u64,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct RecordLayout {
+        tag: String,
+        total_size: u64,
+        align: u64,
+        fields: Vec<FieldLayout>,
+    }
+
+    fn overlap(a: (u64, u64), b: (u64, u64)) -> bool {
+        a.0 < b.0 + b.1 && b.0 < a.0 + a.1
+    }
+
+    fn nodup(names: &[&str]) -> bool {
+        for (idx, name) in names.iter().enumerate() {
+            if names[idx + 1..].contains(name) {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn field_within(total_size: u64, field: &FieldLayout) -> bool {
+        field.size > 0 && field.offset + field.size <= total_size
+    }
+
+    fn pairwise_disjoint(fields: &[FieldLayout]) -> bool {
+        for (idx, f) in fields.iter().enumerate() {
+            for g in &fields[idx + 1..] {
+                if overlap((f.offset, f.size), (g.offset, g.size)) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Mirrors `QCore.Ct09RecordLayout.layoutValid`.
+    fn layout_valid(layout: &RecordLayout) -> bool {
+        let names: Vec<&str> = layout.fields.iter().map(|f| f.name.as_str()).collect();
+        !layout.fields.is_empty()
+            && nodup(&names)
+            && layout
+                .fields
+                .iter()
+                .all(|f| field_within(layout.total_size, f))
+            && pairwise_disjoint(&layout.fields)
+    }
+
+    /// Mirrors `QCore.Ct09RecordLayout.layoutFingerprint`.
+    fn layout_fingerprint(layout: &RecordLayout) -> u64 {
+        let field_hashes: Vec<u64> = layout
+            .fields
+            .iter()
+            .map(|f| mix_nats(&[mix_str(&f.name), f.offset, f.size]))
+            .collect();
+        mix_nats(&[
+            mix_str(&layout.tag),
+            layout.total_size,
+            layout.align,
+            mix_nats(&field_hashes),
+        ])
+    }
+
+    /// Parse Clang's `-fdump-record-layouts-complete -fdump-record-layouts-canonical`
+    /// block for `struct qcore_record_Point`, fail-closed.
+    fn parse_point_layout(block: &str) -> RecordLayout {
+        let mut lines = block.lines();
+        let header = lines
+            .next()
+            .expect("Clang layout block must have a header line");
+        assert_eq!(
+            header.split_once('|').map(|(_, rest)| rest.trim()),
+            Some("struct qcore_record_Point"),
+            "unexpected Clang layout header: {header}"
+        );
+        let mut fields = Vec::new();
+        let mut size_align = None;
+        for line in lines {
+            let (left, right) = line
+                .split_once('|')
+                .unwrap_or_else(|| panic!("unreadable Clang layout line: {line}"));
+            if let Some(tail) = right.trim().strip_prefix("[sizeof=") {
+                let mut parts = tail.trim_end_matches(']').split(", ");
+                let size = parts
+                    .next()
+                    .and_then(|p| p.parse::<u64>().ok())
+                    .unwrap_or_else(|| panic!("unreadable sizeof in: {line}"));
+                let align = parts
+                    .find_map(|p| p.strip_prefix("align="))
+                    .and_then(|p| p.trim_end_matches(']').parse::<u64>().ok())
+                    .unwrap_or_else(|| panic!("unreadable align in: {line}"));
+                size_align = Some((size, align));
+                break;
+            }
+            let rest = right
+                .strip_prefix(' ')
+                .unwrap_or_else(|| panic!("unreadable Clang member line: {line}"));
+            if !(rest.starts_with("  ") && !rest.starts_with("   ")) {
+                continue;
+            }
+            let offset: u64 = left
+                .trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("non-byte offset in Clang layout: {line}"));
+            let tokens: Vec<&str> = rest.split_whitespace().collect();
+            assert!(
+                tokens.len() >= 2,
+                "expected canonical type and member name in: {line}"
+            );
+            let name = (*tokens.last().unwrap()).to_owned();
+            let canonical_type = tokens[..tokens.len() - 1].join(" ");
+            // `int32_t` is 4 bytes on both LP64 and LLP64 (`int` canonically).
+            assert_eq!(
+                canonical_type, "int",
+                "CT09 Point member {name} must have canonical 32-bit int type, got `{canonical_type}`"
+            );
+            fields.push(FieldLayout {
+                name,
+                offset,
+                size: 4,
+            });
+        }
+        let (total_size, align) =
+            size_align.expect("Clang layout block must report [sizeof=..., align=...]");
+        RecordLayout {
+            tag: "qcore_record_Point".to_owned(),
+            total_size,
+            align,
+            fields,
+        }
+    }
 
     const DIGEST_SEED: u64 = 1469598103934665603;
     const DIGEST_MUL: u64 = 1000003;
@@ -688,6 +834,158 @@ mod ct09 {
             )
             .is_err(),
             "incomplete construction must fail construct"
+        );
+
+        // 6. Negative layout controls (unconditional, mirroring `QCore.Ct09RecordLayout`).
+        assert!(!layout_valid(&RecordLayout {
+            tag: "qcore_record_Point".into(),
+            total_size: 12,
+            align: 4,
+            fields: vec![
+                FieldLayout {
+                    name: "f_x".into(),
+                    offset: 0,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_y".into(),
+                    offset: 2,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_weight".into(),
+                    offset: 8,
+                    size: 4
+                },
+            ],
+        }));
+        assert!(!layout_valid(&RecordLayout {
+            tag: "qcore_record_Point".into(),
+            total_size: 10,
+            align: 4,
+            fields: vec![
+                FieldLayout {
+                    name: "f_x".into(),
+                    offset: 0,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_y".into(),
+                    offset: 4,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_weight".into(),
+                    offset: 8,
+                    size: 4
+                },
+            ],
+        }));
+        assert!(!layout_valid(&RecordLayout {
+            tag: "qcore_record_Point".into(),
+            total_size: 12,
+            align: 4,
+            fields: vec![
+                FieldLayout {
+                    name: "f_x".into(),
+                    offset: 0,
+                    size: 0
+                },
+                FieldLayout {
+                    name: "f_y".into(),
+                    offset: 4,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_weight".into(),
+                    offset: 8,
+                    size: 4
+                },
+            ],
+        }));
+        assert!(!layout_valid(&RecordLayout {
+            tag: "qcore_record_Point".into(),
+            total_size: 12,
+            align: 4,
+            fields: vec![
+                FieldLayout {
+                    name: "f_x".into(),
+                    offset: 0,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_x".into(),
+                    offset: 4,
+                    size: 4
+                },
+                FieldLayout {
+                    name: "f_weight".into(),
+                    offset: 8,
+                    size: 4
+                },
+            ],
+        }));
+
+        // 7. Clang-gated C struct layout proof binding (`QCore.Ct09RecordLayout`,
+        //    `tool_gate: ["clang"]`, discharging `CT09-PROOF-LAYOUT-UNPROVED`).
+        //    Trust premise (constraint 28): Clang's `-fdump-record-layouts-complete`
+        //    report is trusted to match the layout Clang uses when compiling CT09's C.
+        let emitted_c = module
+            .c_source
+            .as_deref()
+            .expect("CT09 must emit C for layout binding");
+        assert!(
+            emitted_c.contains("struct qcore_record_Point {"),
+            "CT09 emitted C must define struct qcore_record_Point"
+        );
+        for needle in [
+            "int32_t f_x;",
+            "int32_t f_y;",
+            "int32_t f_weight;",
+            ".f_x = ",
+            ".f_y = ",
+            ".f_weight = ",
+            ".f_x",
+            ".f_y",
+            ".f_weight",
+        ] {
+            assert!(
+                emitted_c.contains(needle),
+                "CT09 emitted C must contain `{needle}`"
+            );
+        }
+
+        if qcore_c_gateway::clang_command().is_err() {
+            assert!(
+                std::env::var_os("QCORE_CLANG").is_none(),
+                "CT09: explicit QCORE_CLANG must be usable"
+            );
+            return;
+        }
+
+        let (_compiler, _triple) = qcore_c_gateway::ffi_layout::running_compiler()
+            .expect("CT09: running Clang identity must be readable");
+        let request = LegacyCertificateRequest {
+            include_paths: Vec::new(),
+            definitions: Vec::new(),
+            preprocessor_options: Vec::new(),
+            input: CSourceInput::AnonymousText,
+        };
+        let layouts = link_call_type::record_layouts(emitted_c, &request, CCompilerDialect::C11)
+            .expect("Clang must report record layouts for CT09's emitted C");
+        let point_block = layouts
+            .get("struct qcore_record_Point")
+            .and_then(Option::as_deref)
+            .expect("Clang must report a single complete layout for `struct qcore_record_Point`");
+        let point_layout = parse_point_layout(point_block);
+        assert!(
+            layout_valid(&point_layout),
+            "Clang's layout for CT09 `struct qcore_record_Point` must satisfy `layoutValid`: {point_layout:?}"
+        );
+        assert_eq!(
+            layout_fingerprint(&point_layout),
+            CT09_LEAN_LAYOUT_FINGERPRINT,
+            "Clang's layout for CT09 `struct qcore_record_Point` must match `QCore.Ct09RecordLayout.ct09_layout_fingerprint`"
         );
     }
 }
