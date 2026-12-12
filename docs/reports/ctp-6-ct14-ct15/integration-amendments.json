@@ -2,16 +2,16 @@
   "schema": "quirin-amendments/2",
   "card": "CTP-6",
   "base": "9bda386d5",
-  "measured_tip": "PENDING",
+  "measured_tip": "66fb18f87",
   "increment_paragraph": "Card **CTP-6** binds the two remaining unassessed CT proof stages — **CT14** (`CT14-PROOF-UNASSESSED-NO-REF-ARM`, route c) and **CT15** (`CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION`, route b) — moving the CT case-bound proof count from **47/50** to **49/50** (CT24 remains withdrawn under constraint 25) with zero changes under `crates/*/src` or `compiler/src`. `CT14/case.qr` is given its own distinct artifact whose worker writes `42` into the moved buffer (`7 -> 42`) before completing into the completion capsule, yielding an 8-event F02 trace (`5713052221730004585`) while keeping CT14's verdict and native observations unchanged; `artifact_identity.distinct_source_fixture_digests` moves from **48** to **49** and CT14 leaves shared group G1. `QCore.Ct14CompletedUnjoinedCustody` (`AuditCt14CompletedUnjoinedCustody.lean`, 18 audited theorems) and `QCore.Ct15JoinFailure` (`AuditCt15JoinFailure.lean`, 19 audited theorems) are bound by host-unconditional Rust proof legs (`compiler/tests/ct14_proof_leg.rs`, `compiler/tests/ct15_proof_leg.rs`) with cross-checked digests in `compiler/tests/proof_leg_digests.rs` (49 Lean theorems / 50 Rust constants).",
   "status_edits": [
     {
-      "section": "Conformance, proof and corpus",
+      "section": "### Conformance, proof and corpus",
       "old": "| CT independent artifacts | **48** distinct source-fixture programs behind the 50 mapped cases; **9** reviewed byte-identical fixture groups | Same manifest, `artifact_identity`; [disclosure](reports/ct-shared-fixture-disclosure/README.md) |",
       "new": "| CT independent artifacts | **49** distinct source-fixture programs behind the 50 mapped cases; **9** reviewed byte-identical fixture groups | Same manifest, `artifact_identity`; [disclosure](reports/ct-shared-fixture-disclosure/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md) |"
     },
     {
-      "section": "Conformance, proof and corpus",
+      "section": "### Conformance, proof and corpus",
       "old": "| CT case-bound proof | **47/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **3** read `unassessed`: CT14 (`CT14-PROOF-UNASSESSED-NO-REF-ARM`), CT15 (`CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION`), and CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md) |",
       "new": "| CT case-bound proof | **49/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT15 (`CT15-PROOF-REFERENCE-TRANSITION-UNMODELED`), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **1** reads `unassessed`: CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md) |"
     }

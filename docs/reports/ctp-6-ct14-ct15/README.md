@@ -1,6 +1,6 @@
 # CTP-6 — CT14 and CT15 case-bound proof legs
 
-Card `CTP-6`, branch `card/ctp-6-ct14-ct15`, base `9bda386d5`.
+Card `CTP-6`, branch `card/ctp-6-ct14-ct15`, base `9bda386d5`, measured tip `66fb18f87`.
 
 ## Increment paragraph
 
@@ -159,6 +159,22 @@ places `QCORE_TASK_JOIN(...) != thrd_success` abort strictly before both
 
 ---
 
-## 6. Gate evidence
+## 6. Gate evidence (measured at tip `66fb18f87`)
 
-_Pending scoped gate run after commit._
+| Step / Command | Exit | Counts / Result | Log / Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_scope.py --base 9bda386d5 --out <worktree>/private/gate-1` | **1** (see `python` note below) | `mode: scoped`, 10 of 11 steps exited 0; `python` exited 1 solely on uncommitted `measured_tip: "PENDING"` in `integration-amendments.json` (fixed immediately after) | `private/gate-1/gate.json` |
+| ↳ `submodules` | 0 | `submodules: 1`, clean | `private/gate-1/submodules.log` |
+| ↳ `fmt` | 0 | clean | `private/gate-1/fmt.log` |
+| ↳ `clippy-qcore-audit` | 0 | clean | `private/gate-1/clippy-qcore-audit.log` |
+| ↳ `clippy-qcore-compiler` | 0 | clean (10 test targets) | `private/gate-1/clippy-qcore-compiler.log` |
+| ↳ `clippy-qcorec` | 0 | clean | `private/gate-1/clippy-qcorec.log` |
+| ↳ `clippy-quirin-audit-plugin-measure` | 0 | clean (7 test targets) | `private/gate-1/clippy-quirin-audit-plugin-measure.log` |
+| ↳ `lean` (`gate_slot.py lean -- check_lean_audits.py`) | **0** | **629 Lean audits** (627 base + 2 new) | `private/gate-1/lean.log`, `private/gate-1/slots/lean.json` |
+| ↳ `rust-suite` (`run_test_binaries.py`, 19 scoped targets) | **0** | **19 units, 19 summaries; 122 passed; 0 failed; 2 ignored** | `private/gate-1/rust-suite/summary.json` |
+| ↳ `python` (`unittest discover -s scripts/tests`) | 1 | **914 tests**, 913 passed, 1 error (`test_apply_amendments`: `measured_tip 'PENDING'` before tip SHA was filled in) | `private/gate-1/python.log` |
+| `python3 -m unittest scripts/tests/test_apply_amendments.py` (after setting `measured_tip: "66fb18f87"`) | **0** | **37 tests**, OK | stdout |
+| `python3 scripts/apply_amendments.py docs/reports/ctp-6-ct14-ct15/integration-amendments.json --check` | **0** | valid (`retire` CT14/CT15, `register` `CT15-PROOF-REFERENCE-TRANSITION-UNMODELED`, 2 `status_edits`) | stdout |
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-compiler --test ct14_proof_leg --test ct15_proof_leg --test proof_leg_digests --test ct12_ct14_proof_reach --test ct_corpus -- -D warnings` | **0** | clean | `private/gate-slot/20261212T000921Z-3039421-build.json` |
+| `python3 scripts/check_report_hygiene.py` | **0** | Report hygiene checks passed | stdout |
+| `python3 scripts/build_docs_index.py --check` | **0** | index matches | stdout |
