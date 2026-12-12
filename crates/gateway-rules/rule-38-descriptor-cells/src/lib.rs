@@ -37,8 +37,7 @@
 //! Card CELL-PROTOCOL-CLOSE-ACTUAL (rule 38d): [`close_actual`] decides which
 //! refused `close(r->CELL)` actual the access gate admits, and what rule 38c's
 //! close makes of it on one path, bound by
-//! `tests/vectors/cell_protocol_close_actual.vectors.json` and
-//! [`close_actual::READING_VECTORS`].
+//! `tests/vectors/cell_protocol_close_actual.vectors.json`.
 //!
 //! Card CELL-PROTOCOL-RELEASE-WINDOW-FRAMES (rule 38g): [`frame`] decides a
 //! callee frame's standing from a unit's bodies and what a call that may

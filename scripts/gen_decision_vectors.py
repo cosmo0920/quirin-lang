@@ -63,6 +63,7 @@ ALLOWED_FIELD_KINDS = frozenset({
     "bool",
     "option_bool",
     "enum",
+    "ctor",
     "nat",
     "int",
     "pair_int",
@@ -74,6 +75,7 @@ ALLOWED_FIELD_KINDS = frozenset({
 ALLOWED_OUTPUT_KINDS = frozenset({
     "bool",
     "enum",
+    "ctor",
     "nat",
     "int",
     "pair_int",
@@ -167,7 +169,117 @@ def output_lean_filename(lean_module: str) -> str:
     return f"{lean_module_stem(lean_module)}Vectors.lean"
 
 
-def format_lean_value(value: Any, kind: str, context: str) -> str:
+def validate_ctor_arities(raw: Any, context: str) -> dict[str, int]:
+    """Validate an optional `ctor_arities` / `output_ctor_arities` map."""
+    if not isinstance(raw, dict) or not raw:
+        raise VectorSpecError(
+            f"{context}: expected non-empty object mapping constructor names to arities"
+        )
+    result: dict[str, int] = {}
+    for name, arity in raw.items():
+        check_lean_identifier(name, f"{context}.{name}")
+        if isinstance(arity, bool) or not isinstance(arity, int) or arity < 0:
+            raise VectorSpecError(
+                f"{context}.{name}: expected non-negative int arity, got {arity!r}"
+            )
+        result[name] = arity
+    return result
+
+
+def format_lean_ctor(
+    value: Any,
+    context: str,
+    *,
+    nested: bool = False,
+    parent_path: tuple[Any, ...] = (),
+    seen_arities: dict[tuple[tuple[Any, ...], str], int] | None = None,
+    declared_arities: dict[str, int] | None = None,
+) -> str:
+    """Format a tagged constructor (`ctor`) JSON value into a pure Lean expression."""
+    if isinstance(value, str):
+        check_lean_identifier(value, context)
+        ctor = value
+        args: list[Any] = []
+    elif isinstance(value, dict):
+        extra = sorted(set(value.keys()) - {"ctor", "args"})
+        if extra:
+            raise VectorSpecError(f"{context}: unknown ctor keys {extra}")
+        if "ctor" not in value or "args" not in value:
+            raise VectorSpecError(
+                f"{context}: ctor object must contain both `ctor` and `args` keys"
+            )
+        ctor = value["ctor"]
+        check_lean_identifier(ctor, f"{context}.ctor")
+        raw_args = value["args"]
+        if not isinstance(raw_args, list):
+            raise VectorSpecError(f"{context}.args: expected list, got {raw_args!r}")
+        args = raw_args
+    else:
+        raise VectorSpecError(
+            f"{context}: expected ctor identifier string or "
+            f'{{"ctor": ..., "args": [...]}} object, got {value!r}'
+        )
+
+    arity = len(args)
+    if not nested and declared_arities is not None:
+        if ctor not in declared_arities:
+            raise VectorSpecError(
+                f"{context}: constructor `{ctor}` is not in declared ctor_arities "
+                f"{sorted(declared_arities)}"
+            )
+        expected_arity = declared_arities[ctor]
+        if arity != expected_arity:
+            raise VectorSpecError(
+                f"{context}: constructor `{ctor}` expects {expected_arity} arg(s), got {arity}"
+            )
+
+    if seen_arities is not None:
+        key = (parent_path, ctor)
+        if key in seen_arities and seen_arities[key] != arity:
+            raise VectorSpecError(
+                f"{context}: constructor `{ctor}` arity mismatch "
+                f"(previously saw {seen_arities[key]} arg(s), got {arity})"
+            )
+        seen_arities[key] = arity
+
+    formatted_args: list[str] = []
+    for idx, arg in enumerate(args):
+        arg_ctx = f"{context}.args[{idx}]"
+        if isinstance(arg, bool):
+            formatted_args.append("true" if arg else "false")
+        elif isinstance(arg, int):
+            formatted_args.append(f"({arg})" if arg < 0 else str(arg))
+        elif isinstance(arg, (str, dict)):
+            formatted_args.append(
+                format_lean_ctor(
+                    arg,
+                    arg_ctx,
+                    nested=True,
+                    parent_path=parent_path + (ctor, idx),
+                    seen_arities=seen_arities,
+                    declared_arities=None,
+                )
+            )
+        else:
+            raise VectorSpecError(
+                f"{arg_ctx}: unsupported ctor arg {arg!r} "
+                "(expected enum identifier string, nested ctor object, bool, or int)"
+            )
+
+    if not formatted_args:
+        return f".{ctor}"
+    expr = f".{ctor} " + " ".join(formatted_args)
+    return f"({expr})" if nested else expr
+
+
+def format_lean_value(
+    value: Any,
+    kind: str,
+    context: str,
+    *,
+    seen_arities: dict[tuple[tuple[Any, ...], str], int] | None = None,
+    declared_arities: dict[str, int] | None = None,
+) -> str:
     """Format a JSON value into a pure Lean literal expression."""
     if kind == "bool":
         if not isinstance(value, bool):
@@ -222,6 +334,13 @@ def format_lean_value(value: Any, kind: str, context: str) -> str:
     if kind == "enum":
         check_lean_identifier(value, context)
         return f".{value}"
+    if kind == "ctor":
+        return format_lean_ctor(
+            value,
+            context,
+            seen_arities=seen_arities,
+            declared_arities=declared_arities,
+        )
     if kind == "list_enum":
         if not isinstance(value, list):
             raise VectorSpecError(f"{context}: expected list of enum strings, got {value!r}")
@@ -294,6 +413,7 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
             "lean_output_type",
             "fields",
             "output_kind",
+            "output_ctor_arities",
             "expected_count",
             "vectors",
         }
@@ -340,16 +460,27 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
                 f"(expected one of {sorted(ALLOWED_OUTPUT_KINDS)})"
             )
 
+        output_ctor_arities: dict[str, int] | None = None
+        if "output_ctor_arities" in table and table["output_ctor_arities"] is not None:
+            if output_kind != "ctor":
+                raise VectorSpecError(
+                    f"{t_ctx}.output_ctor_arities: only valid when output_kind is `ctor`"
+                )
+            output_ctor_arities = validate_ctor_arities(
+                table["output_ctor_arities"], f"{t_ctx}.output_ctor_arities"
+            )
+
         fields = table.get("fields")
         if not isinstance(fields, list) or not fields:
             raise VectorSpecError(f"{t_ctx}.fields: must be a non-empty list")
 
         seen_fields: set[str] = set()
+        field_ctor_arities: dict[str, dict[str, int] | None] = {}
         for f_idx, field in enumerate(fields):
             f_ctx = f"{t_ctx}.fields[{f_idx}]"
             if not isinstance(field, dict):
                 raise VectorSpecError(f"{f_ctx}: field must be an object")
-            extra_field = sorted(set(field.keys()) - {"name", "lean_kind", "lean_type"})
+            extra_field = sorted(set(field.keys()) - {"name", "lean_kind", "lean_type", "ctor_arities"})
             if extra_field:
                 raise VectorSpecError(f"{f_ctx}: unknown field keys {extra_field}")
             f_name = field.get("name")
@@ -363,6 +494,16 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
                     f"{f_ctx}.lean_kind: unsupported `{f_kind}` "
                     f"(expected one of {sorted(ALLOWED_FIELD_KINDS)})"
                 )
+            if "ctor_arities" in field and field["ctor_arities"] is not None:
+                if f_kind != "ctor":
+                    raise VectorSpecError(
+                        f"{f_ctx}.ctor_arities: only valid when lean_kind is `ctor`"
+                    )
+                field_ctor_arities[f_name] = validate_ctor_arities(
+                    field["ctor_arities"], f"{f_ctx}.ctor_arities"
+                )
+            else:
+                field_ctor_arities[f_name] = None
             if call_style in ("args", "data"):
                 check_lean_type_expr(field.get("lean_type"), f"{f_ctx}.lean_type")
             elif "lean_type" in field and field["lean_type"] is not None:
@@ -390,6 +531,10 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
 
         seen_vec_ids: set[str] = set()
         expected_field_names = {f["name"] for f in fields}
+        seen_field_arities: dict[str, dict[tuple[tuple[Any, ...], str], int]] = {
+            f["name"]: {} for f in fields
+        }
+        seen_output_arities: dict[tuple[tuple[Any, ...], str], int] = {}
         for v_idx, vec in enumerate(vectors):
             v_ctx = f"{t_ctx}.vectors[{v_idx}]"
             if not isinstance(vec, dict):
@@ -418,8 +563,16 @@ def validate_spec(spec: dict[str, Any], source_label: str) -> None:
                     inp[field["name"]],
                     field["lean_kind"],
                     f"{v_ctx}.input.{field['name']}",
+                    seen_arities=seen_field_arities[field["name"]],
+                    declared_arities=field_ctor_arities[field["name"]],
                 )
-            format_lean_value(vec.get("expected"), output_kind, f"{v_ctx}.expected")
+            format_lean_value(
+                vec.get("expected"),
+                output_kind,
+                f"{v_ctx}.expected",
+                seen_arities=seen_output_arities,
+                declared_arities=output_ctor_arities,
+            )
 
 
 def _wrap_product_factor(type_expr: str) -> str:
