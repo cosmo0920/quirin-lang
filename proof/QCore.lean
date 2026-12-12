@@ -171,6 +171,7 @@ import QCore.Ct12CreationFailure
 import QCore.Ct13SecondCreateFailure
 import QCore.Ct14CompletedUnjoinedCustody
 import QCore.Ct15JoinFailure
+import QCore.Ct16AllScenarios
 import QCore.Ct16WorkerErrorCleanup
 import QCore.Ct17ErrorPayloadTransfer
 import QCore.Ct20HandlerSiblingJoin
@@ -179,6 +180,7 @@ import QCore.Ct24CleanupBeforeJoin
 import QCore.Ct37CompletionCapsule
 import QCore.Ct41VolatilePublication
 import QCore.Ct42SharedProtocolCell
+import QCore.Ct44Ct47Boundaries
 import QCore.Ct49PartialOrder
 import QCore.Ct50LifetimeIdentity
 import QCore.CtComposedEpochProofLegs
