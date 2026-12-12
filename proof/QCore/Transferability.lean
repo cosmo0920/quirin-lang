@@ -94,8 +94,26 @@ inductive Kind where
   | mutexGeneration
   | guard
   | protectedFact
+  /-- Card `PR2-LANG` (CT44): a frame-local stack cell `stack<T>`. Moves
+  custody when no borrow is live and shares for reading under
+  `countedReadShares`, delivering `stackBorrow`. -/
+  | stackLocal
+  /-- Card `PR2-LANG` (CT44): a scoped read-only borrow `borrow<stack<T>>` of a
+  parent frame's `stackLocal`. Product of a crossing, never a source of one. -/
+  | stackBorrow
+  /-- Card `PR2-LANG` (CT47): a raw, unowned pointer `ptr<const, T>` /
+  `ptr<mut, T>`. `Copy` locally as a bit pattern, but carries no declared
+  cross-thread transfer or share contract. -/
+  | rawPointer
   | unmodeled
   deriving DecidableEq, Repr
+
+/-- The original 17 kinds prior to card `PR2-LANG`, pinned for the
+conservativity theorem. -/
+def priorSeventeenKinds : List Kind :=
+  [.unit, .i32, .fixedScalar, .ownedBuffer, .readLoan, .writeLease, .threadScope, .taskHandle,
+   .taskResult, .errorValue, .knownErrorTag, .protectedResource, .mutexShare,
+   .mutexGeneration, .guard, .protectedFact, .unmodeled]
 
 /-- The whole kind vocabulary, in declaration order. Totality below is stated
 against this list, so a constructor missing from it is caught by
@@ -103,7 +121,7 @@ against this list, so a constructor missing from it is caught by
 def allKinds : List Kind :=
   [.unit, .i32, .fixedScalar, .ownedBuffer, .readLoan, .writeLease, .threadScope, .taskHandle,
    .taskResult, .errorValue, .knownErrorTag, .protectedResource, .mutexShare,
-   .mutexGeneration, .guard, .protectedFact, .unmodeled]
+   .mutexGeneration, .guard, .protectedFact, .stackLocal, .stackBorrow, .rawPointer, .unmodeled]
 
 /-- The declared-type tag set of the source grammar: fifteen tags, of which
 this profile elaborates spellings under three. -/
@@ -165,6 +183,7 @@ inductive NotTransferable where
   | owedToCreatingFrame
   | unmodeledType
   | resultPositionOnly
+  | noTransferOrShareContract
   deriving DecidableEq, Repr
 
 /-- The transfer class of a kind. `movedOnly` with `some p` in its first field
@@ -209,6 +228,9 @@ def transferable : Kind → Class
   | .mutexGeneration => .never .notAValue
   | .guard => .never .notAValue
   | .protectedFact => .never .notAValue
+  | .stackLocal => .movedOnly (some .countedReadShares) none
+  | .stackBorrow => .never .notAValue
+  | .rawPointer => .never .noTransferOrShareContract
   | .unmodeled => .never .unmodeledType
 
 /-- The "Send" direction: may a value of this kind cross carrying anything? -/
@@ -291,7 +313,9 @@ worker's declared parameter kind differ on purpose. -/
 def receivedKind (source : Kind) : Transfer → Kind
   | .duplicate => source
   | .moveCustody => source
-  | .lendShare _ => .readLoan
+  | .lendShare _ => match source with
+    | .stackLocal => .stackBorrow
+    | _ => .readLoan
   | .lendWriteRange _ => .writeLease
   | .shareUnderMutex _ => .mutexShare
 
@@ -322,7 +346,7 @@ theorem kindInventoryIsComplete : ∀ k : Kind, k ∈ allKinds := by
 
 theorem kindInventoryHasNoDuplicates : allKinds.Nodup := by decide
 
-theorem kindInventoryHasSeventeenEntries : allKinds.length = 17 := by decide
+theorem kindInventoryHasTwentyEntries : allKinds.length = 20 := by decide
 
 theorem tagInventoryIsComplete : ∀ t : DeclaredTag, t ∈ allTags := by
   intro t; cases t <;> simp [allTags]
@@ -368,16 +392,20 @@ theorem theClassificationIsPinned :
        (.mutexGeneration, .never .notAValue),
        (.guard, .never .notAValue),
        (.protectedFact, .never .notAValue),
+       (.stackLocal, .movedOnly (some .countedReadShares) none),
+       (.stackBorrow, .never .notAValue),
+       (.rawPointer, .never .noTransferOrShareContract),
        (.unmodeled, .never .unmodeledType)] := by decide
 
-/-- CT46's own vocabulary. Exactly two kinds cross carrying anything, and
-exactly one of them is shareable under a protocol: that one is the Buffer, the
-"Send but not Sync" kind the case is about. -/
+/-- CT46's own vocabulary (extended by `stackLocal` under `PR2-LANG`): scalars,
+owned Buffer, protected resource, and stack local are sendable; `ownedBuffer`
+and `stackLocal` share under `countedReadShares`, while `protectedResource`
+shares under `checkedMutex`. -/
 theorem exactlyOneKindIsSendableButNotFreelyShareable :
     allKinds.filter (fun k => sendable (transferable k))
-        = [.i32, .fixedScalar, .ownedBuffer, .protectedResource] ∧
+        = [.i32, .fixedScalar, .ownedBuffer, .protectedResource, .stackLocal] ∧
       allKinds.filter (fun k => (shareableUnder (transferable k)).isSome)
-        = [.ownedBuffer, .protectedResource] ∧
+        = [.ownedBuffer, .protectedResource, .stackLocal] ∧
       shareableUnder (transferable .ownedBuffer) = some .countedReadShares ∧
       shareableUnder (transferable .protectedResource) = some .checkedMutex ∧
       shareableUnder (transferable .ownedBuffer)
@@ -401,19 +429,20 @@ theorem guardsFactsAndMutexesNeverCross :
 
 /-! ### The admission matrices, decided whole -/
 
-/-- The 17 x 6 kind/mode matrix: exactly seven cells admit. -/
+/-- The 20 x 6 kind/mode matrix: exactly nine cells admit. -/
 theorem theAdmissionMatrixIsPinned :
     (allKinds.flatMap (fun k => allModes.map (fun m => (k, m)))).filter
         (fun p => (admits p.1 p.2).isSome) =
       [(.i32, .copy), (.fixedScalar, .copy), (.ownedBuffer, .move), (.ownedBuffer, .lend),
        (.ownedBuffer, .lendWrite), (.protectedResource, .move),
-       (.protectedResource, .shareUnderMutex)] := by decide
+       (.protectedResource, .shareUnderMutex), (.stackLocal, .move),
+       (.stackLocal, .lend)] := by decide
 
 /-- A `write` capture is refused for every kind, the admitted ones included. -/
 theorem noKindAdmitsAWriteCapture : ∀ k ∈ allKinds, admits k .write = none := by decide
 
-set_option maxRecDepth 16000 in
-/-- The 17 x 6 x 17 boundary matrix: exactly seven cells admit out of 1,734. -/
+set_option maxRecDepth 32000 in
+/-- The 20 x 6 x 20 boundary matrix: exactly nine cells admit out of 2,400. -/
 theorem theCaptureMatrixIsPinned :
     (allKinds.flatMap (fun place =>
       allModes.flatMap (fun mode =>
@@ -425,9 +454,11 @@ theorem theCaptureMatrixIsPinned :
        (.ownedBuffer, .lend, .readLoan),
        (.ownedBuffer, .lendWrite, .writeLease),
        (.protectedResource, .move, .protectedResource),
-       (.protectedResource, .shareUnderMutex, .mutexShare)] := by decide
+       (.protectedResource, .shareUnderMutex, .mutexShare),
+       (.stackLocal, .move, .stackLocal),
+       (.stackLocal, .lend, .stackBorrow)] := by decide
 
-set_option maxRecDepth 16000 in
+set_option maxRecDepth 32000 in
 /-- The boundary decision never admits more than the kind judgment, and what it
 admits is exactly what the kind judgment admitted. -/
 theorem captureAdmissionRefinesKindAdmission :
@@ -574,8 +605,8 @@ and decided exactly once. This is what makes moving the refusal's attribution
 theorem refusalComplementsAdmission :
     ∀ k ∈ allKinds, ∀ m ∈ allModes, (refuse k m).isSome = (admits k m).isNone := by decide
 
-set_option maxRecDepth 8000 in
-/-- The same partition over the whole 17 x 6 x 17 boundary matrix. -/
+set_option maxRecDepth 32000 in
+/-- The same partition over the whole 20 x 6 x 20 boundary matrix. -/
 theorem theBoundaryIsDecidedExactlyOnce :
     ∀ place ∈ allKinds, ∀ mode ∈ allModes, ∀ parameter ∈ allKinds,
       (refuseCapture place mode parameter).isSome =
@@ -592,7 +623,7 @@ generic subset. -/
 theorem aNeverKindRefusesWithItsClassReason :
     ∀ k ∈ allKinds, ∀ m ∈ [Mode.copy, .move, .lend, .lendWrite, .shareUnderMutex],
       ∀ reason ∈ [NotTransferable.notAValue, .owedToCreatingFrame,
-                  .unmodeledType, .resultPositionOnly],
+                  .unmodeledType, .resultPositionOnly, .noTransferOrShareContract],
         transferable k = .never reason → refuse k m = some (.kindNotTransferable reason) := by
   decide
 
@@ -1083,5 +1114,70 @@ theorem theTaskRoutesRecordsCrossAsTheirLeavesDecide :
       refuseAggregate [.ownedBuffer, .taskHandle] .move =
         some (.leaf 1 (.kindNotTransferable .owedToCreatingFrame)) := by
   decide
+
+/-! ### Card `PR2-LANG`: raw pointers (CT47), stack locals (CT44), and conservativity -/
+
+/-- No raw pointer is ever automatically transferable or shareable in any capture mode. -/
+theorem rawPointerIsNeverTransferable :
+    sendable (transferable .rawPointer) = false ∧
+      shareableUnder (transferable .rawPointer) = none ∧
+      mutablyShareableUnder (transferable .rawPointer) = none ∧
+      ∀ m ∈ allModes, admits .rawPointer m = none := by
+  refine ⟨rfl, rfl, rfl, by decide⟩
+
+/-- No raw pointer ever admits a boundary capture for any mode or parameter kind. -/
+theorem rawPointerNeverAdmitsAnyCapture :
+    ∀ m ∈ allModes, ∀ p ∈ allKinds, admitsCapture .rawPointer m p = none := by
+  decide
+
+/-- Every non-`write` capture mode of a raw pointer refuses by name with
+`noTransferOrShareContract`. -/
+theorem rawPointerRefusalNamesMissingContract :
+    ∀ m ∈ allModes, m ≠ .write →
+      refuse .rawPointer m = some (.kindNotTransferable .noTransferOrShareContract) := by
+  decide
+
+/-- A frame-local stack cell (`stack<T>`) crosses only by `move` (delivering
+`stackLocal`) or `read ... share` (delivering `stackBorrow`); every other mode
+is refused. -/
+theorem stackLocalOnlyMovesOrLendsReadShare :
+    admitsCapture .stackLocal .move .stackLocal = some .moveCustody ∧
+      admitsCapture .stackLocal .lend .stackBorrow = some (.lendShare .countedReadShares) ∧
+      admits .stackLocal .copy = none ∧
+      admits .stackLocal .lendWrite = none ∧
+      admits .stackLocal .shareUnderMutex = none ∧
+      admits .stackLocal .write = none := by
+  decide
+
+/-- A scoped stack borrow (`borrow<stack<T>>`) is never transferable in any mode. -/
+theorem stackBorrowIsNeverTransferable :
+    transferable .stackBorrow = .never .notAValue ∧
+      ∀ m ∈ allModes, admits .stackBorrow m = none := by
+  refine ⟨rfl, by decide⟩
+
+set_option maxRecDepth 32000 in
+/-- **Conservativity (`PR2-LANG`):** restricted to the prior 17 kinds and 15
+declared-type tags, the classification, tag map, admission matrix, and capture
+matrix are identically preserved (exact 7 admitted cells, exact tag map). -/
+theorem conservativity_over_prior_seventeen_kinds :
+    priorSeventeenKinds.length = 17 ∧
+      (priorSeventeenKinds.flatMap (fun k => allModes.map (fun m => (k, m)))).filter
+          (fun p => (admits p.1 p.2).isSome) =
+        [(.i32, .copy), (.fixedScalar, .copy), (.ownedBuffer, .move), (.ownedBuffer, .lend),
+         (.ownedBuffer, .lendWrite), (.protectedResource, .move),
+         (.protectedResource, .shareUnderMutex)] ∧
+      (priorSeventeenKinds.flatMap (fun place =>
+        allModes.flatMap (fun mode =>
+          priorSeventeenKinds.map (fun param => (place, mode, param))))).filter
+          (fun t => (admitsCapture t.1 t.2.1 t.2.2).isSome) =
+        [(.i32, .copy, .i32),
+         (.fixedScalar, .copy, .fixedScalar),
+         (.ownedBuffer, .move, .ownedBuffer),
+         (.ownedBuffer, .lend, .readLoan),
+         (.ownedBuffer, .lendWrite, .writeLease),
+         (.protectedResource, .move, .protectedResource),
+         (.protectedResource, .shareUnderMutex, .mutexShare)] ∧
+      (∀ t ∈ allTags, ofDeclaredTag t ∈ priorSeventeenKinds) := by
+  refine ⟨by decide, by decide, by decide, by decide⟩
 
 end QCore.Transferability

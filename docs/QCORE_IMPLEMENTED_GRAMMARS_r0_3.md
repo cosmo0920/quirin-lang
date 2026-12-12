@@ -2046,6 +2046,9 @@ worker_fn     = "fn", NAME, "(", [ worker_params ], ")", "->", worker_ret,
 worker_params = worker_param, { ",", worker_param } ;
 worker_param  = NAME, ":", SCALAR_TYPE
               | NAME, ":", RECORD_NAME, [ "use", "one" ]
+              | NAME, ":", "stack", "<", SCALAR_TYPE, ">", "use", "one"
+              | NAME, ":", "borrow", "<", "stack", "<", SCALAR_TYPE, ">", ">"
+              | NAME, ":", "ptr", "<", ( "const" | "mut" ), ",", SCALAR_TYPE, ">"
               | G02b_buffer_param ;                          (* §G02b–§G02bc *)
 worker_ret    = "unit" | SCALAR_TYPE | RECORD_NAME | owned_buf ;
 
@@ -2087,6 +2090,9 @@ err_arm       = "Result::Err", "{", "error", ":", NAME, "}", "=>", "{", { scope_
   - **Whole-record vs. field captures:** Copyable scalar records cross `spawn` via `copy r` (into `param: R`); records containing any `own<Buffer<T>>` leaf cross via `move r` (into `param: R use one`, transferring every owned leaf and duplicating scalar leaves; restored whole on spawn failure). `write` captures and whole-record `read`/`lend` shares refuse by name at `Q600`.
   - **Per-field captures & holes:** `copy r.f` copies a scalar leaf; `move r.buf` moves out one owned leaf, leaving a **hole** in `r` that refuses reads/drops until refilled by `r.buf = fresh_buf;` (deriving `mut`). Two distinct `own<Buffer<T>>` fields of `r` are independent resources and may be leased (`lend r.a ...`, `lend r.b ...`) to two concurrent workers simultaneously.
   - **Record results:** `return r;` (copyable) or `return move r;` (owned-bearing) packs leaves through `join` (`QCORE_TASK_RESULT TASK RECORD N`; F02 reference encoding refuses record entry outcomes rather than flattening them, `W48-QR-TASK-RECORD-F02`).
+- **Stack-capturable locals and raw pointers (`PR2-LANG`, CT44/CT47):**
+  - **Stack locals (`stack<T>`, `borrow<stack<T>>`):** `let x = qcore_stack_local(val);` binds an infallible frame-local stack cell (`stack<T>`, no `alloc` effect) reclaimed automatically at frame exit once every child borrow is joined. `read x share S` delivers `borrow<stack<T>>` (readable via `qcore_stack_read`); `move x` delivers `stack<T> use one` only when zero borrows are outstanding. Exiting the frame (`ScopeBusy` / `cleanup preempted`), moving (`LoanOutstanding`), or dropping (`LoanOutstanding`) before join refuses at `Q600`; returning `stack<T>` or `borrow<stack<T>>` refuses at `Q020`.
+  - **Raw pointers (`ptr<const, T>`, `ptr<mut, T>`):** `let p = qcore_raw_ptr(place);` derives an unowned raw pointer that is `Copy` locally (`let q = p;`) within one thread, but classified as `TransferKind::RawPointer` (`Never(NoTransferOrShareContract)`) so every capture mode across a `spawn` boundary refuses at `Q600` (and modeless capture refuses at `Q000`).
 - **Native host support:** Emits C11 threads on Linux, pthread adapter on macOS, and winpthreads-derived C11 subset on Windows (other targets refuse explicitly).
 
 ### Example

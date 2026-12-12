@@ -4613,6 +4613,11 @@ fn is_reserved_source_word(word: &str) -> bool {
             | "qcore_buffer_new"
             | "qcore_buffer_read"
             | "qcore_buffer_write"
+            // Card `PR2-LANG` (CT44, CT47): stack-local and raw-pointer
+            // intrinsics, censused at 0 occurrences across all tracked files.
+            | "qcore_stack_local"
+            | "qcore_stack_read"
+            | "qcore_raw_ptr"
             // Card T06's payload intrinsic. Reserving it keeps a local binding
             // from shadowing the take form, exactly as the buffer intrinsics
             // above are protected.

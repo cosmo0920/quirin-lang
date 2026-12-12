@@ -620,6 +620,7 @@ import QCore.SourceReviewObservations
 import QCore.SourceRootAdmission
 import QCore.SourceValidation
 import QCore.Sr5Soundness
+import QCore.StackCapture
 import QCore.StagedCheckpoints
 import QCore.StatementExpressions
 import QCore.StaticConstantFormal

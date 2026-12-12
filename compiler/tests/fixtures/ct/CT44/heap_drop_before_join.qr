@@ -1,0 +1,25 @@
+#import std.concurrency;
+concurrency checked;
+
+// CT44 prior heap-buffer drop-before-join control (preserved verbatim from
+// wave 32 CT-WIRE-LANE-4 when PR2-LANG widened CT44/case.qr to stack<i32>).
+fn reader(payload: borrow<Buffer>) -> i32 {
+  let seen = qcore_buffer_read(payload);
+  return seen;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+  let buffer = qcore_buffer_new(7)?;
+  thread scope s {
+    match spawn s reader(read buffer share FULL) {
+      Result::Ok { value: handle } => {
+        drop buffer;
+        let seen = join move handle?;
+        return seen;
+      }
+      Result::Err { error: failure } => {
+        drop buffer;
+        return 1;
+      }
+    }
+  }
+}

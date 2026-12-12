@@ -275,7 +275,7 @@ def ct44Steps : List ShareStep :=
 def ct44ControlSteps : List ShareStep :=
   [.alloc 0 1, .lend 1 0 2 1024, .reclaim 1 0 2 1024, .release 0 1]
 
-theorem ct44_refusal_digest : mixShareSteps ct44Steps = 9020470589489090381 := by decide
+theorem heap_buffer_drop_control_digest_ct44 : mixShareSteps ct44Steps = 9020470589489090381 := by decide
 
 theorem ct44_drop_before_join_is_refused : replayShare ct44Steps = none := by
   have hSome : (replayShare (ct44Steps.take 2)).isSome = true := by decide
@@ -426,6 +426,9 @@ def encodeKind : QCore.Transferability.Kind → Nat
   | .mutexGeneration => 13
   | .guard => 14
   | .protectedFact => 15
+  | .stackLocal => 17
+  | .stackBorrow => 18
+  | .rawPointer => 19
   | .unmodeled => 16
 
 def encodeMode : QCore.Transferability.Mode → Nat
@@ -454,7 +457,7 @@ def ct47ReadShareControl : CaptureBoundaryCell :=
 def ct47WriteLeaseControl : CaptureBoundaryCell :=
   { captured := .ownedBuffer, mode := .lendWrite, parameter := .writeLease }
 
-theorem ct47_refusal_digest : mixBoundaryCell ct47Cell = 223256952846867414 := by decide
+theorem owned_buffer_copy_control_digest_ct47 : mixBoundaryCell ct47Cell = 223256952846867414 := by decide
 
 theorem ct47_copy_capture_is_refused_for_its_mode :
     QCore.Transferability.refuse ct47Cell.captured ct47Cell.mode = some .modeNotAdmittedForKind ∧

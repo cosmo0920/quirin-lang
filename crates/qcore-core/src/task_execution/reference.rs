@@ -812,6 +812,54 @@ impl Runtime<'_> {
                                 },
                             );
                         }
+                        TaskInstructionKind::InitStackLocal {
+                            value_slot,
+                            payload,
+                            value,
+                        } => {
+                            let Some((_, init_val)) = scalar_payload(&scalar(&slots, value)?)
+                            else {
+                                return Err("reference stack local requires scalar".into());
+                            };
+                            let resource = buffer_identity(task, next_buffer)?;
+                            next_buffer += 1;
+                            self.ledger
+                                .acquire(task, resource)
+                                .map_err(|e| format!("{e:?}"))?;
+                            self.buffers.insert(resource, (*payload, init_val));
+                            slots.insert(
+                                *value_slot,
+                                Value::Scalar(ScalarValue::OwnedBuffer(resource)),
+                            );
+                        }
+                        TaskInstructionKind::ReadStackLocal { local, value_slot } => {
+                            let resource = readable(&slots, *local)?;
+                            self.ledger
+                                .read_resource(task, resource)
+                                .map_err(|e| format!("{e:?}"))?;
+                            let (ty, value) = *self
+                                .buffers
+                                .get(&resource)
+                                .ok_or("reference stack local payload missing")?;
+                            let read = payload_scalar(ty, value)?;
+                            slots.insert(*value_slot, Value::Scalar(read));
+                        }
+                        TaskInstructionKind::DropStackLocal { local } => {
+                            let ScalarValue::OwnedBuffer(resource) =
+                                take(&mut slots, &ScalarOperand::Move(*local))?
+                            else {
+                                return Err("reference stack local drop requires owner".into());
+                            };
+                            self.ledger
+                                .drop_resource(task, resource)
+                                .map_err(|e| format!("{e:?}"))?;
+                            self.buffers
+                                .remove(&resource)
+                                .ok_or("reference stack local payload missing")?;
+                        }
+                        TaskInstructionKind::TakeRawPtr { value_slot, .. } => {
+                            slots.insert(*value_slot, Value::Scalar(ScalarValue::Unit));
+                        }
                         TaskInstructionKind::BindScalar { slot, value } => {
                             let value = take(&mut slots, value)?;
                             slots.insert(*slot, Value::Scalar(value));

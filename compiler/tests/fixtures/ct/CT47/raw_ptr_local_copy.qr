@@ -1,0 +1,25 @@
+#import std.concurrency;
+concurrency checked;
+
+// CT47 positive control: `ptr<const, i32>` IS `Copy` locally within one thread
+// (`let q = p;`) while a task scope runs a scalar worker without capturing `p`.
+fn worker(v: i32) -> i32 {
+  return v;
+}
+fn main() -> i32 effects { spawn, join, may_block } {
+  let local = qcore_stack_local(7);
+  let p: ptr<const, i32> = qcore_raw_ptr(local);
+  let q = p;
+  let n = qcore_stack_read(local);
+  thread scope s {
+    match spawn s worker(copy n) {
+      Result::Ok { value: handle } => {
+        let seen = join move handle?;
+        return seen;
+      }
+      Result::Err { error: failure } => {
+        return 1;
+      }
+    }
+  }
+}

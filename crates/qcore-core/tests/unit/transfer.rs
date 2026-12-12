@@ -41,7 +41,9 @@ fn kind_inventory_is_complete_and_duplicate_free() {
     // payload (`ProtectedResource`) and what a mutex-mediated crossing
     // delivers (`MutexShare`). Card `W48-QR-SCALAR-TYPES-R4`: 16 -> 17,
     // adding the fixed-width scalars other than `i32` (`FixedScalar`).
-    assert_eq!(TransferKind::ALL.len(), 17);
+    // Card `PR2-LANG`: 17 -> 20, adding `StackLocal`, `StackBorrow`, and
+    // `RawPointer`.
+    assert_eq!(TransferKind::ALL.len(), 20);
 }
 
 #[test]
@@ -133,6 +135,15 @@ fn per_kind_classification_is_pinned() {
         (TransferKind::MutexGeneration, Never(NotAValue)),
         (TransferKind::Guard, Never(NotAValue)),
         (TransferKind::ProtectedFact, Never(NotAValue)),
+        (
+            TransferKind::StackLocal,
+            MovedOnly {
+                shareable_under: Some(ShareProtocol::CountedReadShares),
+                mutably_shareable_under: None,
+            },
+        ),
+        (TransferKind::StackBorrow, Never(NotAValue)),
+        (TransferKind::RawPointer, Never(NoTransferOrShareContract)),
         (TransferKind::Unmodeled, Never(UnmodeledType)),
     ];
     assert_eq!(expected.len(), TransferKind::ALL.len());
@@ -162,8 +173,10 @@ fn send_and_sync_directions_separate_exactly_one_kind() {
             // the second sendable kind. Custody of it really moves in the
             // model, over a derivable synchronization edge.
             TransferKind::ProtectedResource,
+            // Card `PR2-LANG`: frame-local stack cell (`stack<T>`).
+            TransferKind::StackLocal,
         ],
-        "a scalar, a Buffer and a protected resource cross carrying something"
+        "scalars, Buffer, protected resource, and stack local cross carrying something"
     );
 
     let shareable: Vec<_> = TransferKind::ALL
@@ -172,8 +185,12 @@ fn send_and_sync_directions_separate_exactly_one_kind() {
         .collect();
     assert_eq!(
         shareable,
-        vec![TransferKind::OwnedBuffer, TransferKind::ProtectedResource],
-        "two kinds a protocol can share, and they share under different ones"
+        vec![
+            TransferKind::OwnedBuffer,
+            TransferKind::ProtectedResource,
+            TransferKind::StackLocal,
+        ],
+        "three kinds a protocol can share"
     );
 
     // The CT46 shape itself, now in both of its forms — and the point of the
@@ -218,8 +235,12 @@ fn admission_matrix_is_pinned() {
             // is a stated boundary, not an exercised admission.
             (TransferKind::ProtectedResource, Move),
             (TransferKind::ProtectedResource, ShareUnderMutex),
+            // Card `PR2-LANG`: frame-local stack cell (`stack<T>`) moves or
+            // lends a counted read share; never copies, write-leases, or mutex-shares.
+            (TransferKind::StackLocal, Move),
+            (TransferKind::StackLocal, Lend),
         ],
-        "exactly the seven admitted capture forms"
+        "exactly the nine admitted capture forms"
     );
     assert_eq!(
         admits(TransferKind::ProtectedResource, ShareUnderMutex),
@@ -474,8 +495,18 @@ fn capture_admission_matrix_is_pinned() {
                 TransferMode::ShareUnderMutex,
                 TransferKind::MutexShare
             ),
+            (
+                TransferKind::StackLocal,
+                TransferMode::Move,
+                TransferKind::StackLocal
+            ),
+            (
+                TransferKind::StackLocal,
+                TransferMode::Lend,
+                TransferKind::StackBorrow
+            ),
         ],
-        "exactly the seven admitted capture forms, and nothing else in 1,734 cells"
+        "exactly the nine admitted capture forms, and nothing else in 2,400 cells"
     );
 }
 
@@ -728,7 +759,8 @@ fn short_leaf_lists() -> Vec<Vec<TransferKind>> {
 #[test]
 fn the_aggregate_judgment_is_the_conjunction_of_its_leaves() {
     let lists = short_leaf_lists();
-    assert_eq!(lists.len(), 307);
+    // 1 + 20 + 20 * 20 = 421 (was 307 for 17 kinds before card `PR2-LANG`).
+    assert_eq!(lists.len(), 421);
     for leaves in lists {
         let copy = admits_aggregate(&leaves, TransferMode::Copy);
         let every_leaf_copies = leaves

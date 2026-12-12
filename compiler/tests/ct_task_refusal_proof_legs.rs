@@ -65,25 +65,41 @@ const CT19_SOURCE: &str = include_str!("fixtures/ct/CT19/case.qr");
 const CT19_CONTROL_SOURCE: &str = include_str!("fixtures/ct/CT19/joined_sibling.qr");
 
 const CT44_SOURCE: &str = include_str!("fixtures/ct/CT44/case.qr");
+const CT44_HEAP_DROP_CONTROL: &str = include_str!("fixtures/ct/CT44/heap_drop_before_join.qr");
+const CT44_STACK_JOIN_CONTROL: &str = include_str!("fixtures/ct/CT44/stack_join_before_exit.qr");
+const CT44_STACK_MOVE_CONTROL: &str = include_str!("fixtures/ct/CT44/stack_move_before_join.qr");
+const CT44_STACK_DROP_CONTROL: &str = include_str!("fixtures/ct/CT44/stack_drop_before_join.qr");
 const CT44_CONTROL_SOURCE: &str = include_str!("fixtures/ct/CT44/drop_after_join.qr");
 const CT44_MOVE_BEFORE_JOIN_CONTROL: &str = include_str!("fixtures/ct/CT44/move_before_join.qr");
 const CT44_FRAME_EXIT_CONTROL: &str = include_str!("fixtures/ct/CT44/frame_exit_before_join.qr");
 
 const CT47_SOURCE: &str = include_str!("fixtures/ct/CT47/case.qr");
+const CT47_OWNED_COPY_CONTROL: &str = include_str!("fixtures/ct/CT47/owned_buffer_copy.qr");
+const CT47_LOCAL_COPY_CONTROL: &str = include_str!("fixtures/ct/CT47/raw_ptr_local_copy.qr");
+const CT47_WRITE_CAPTURE_CONTROL: &str = include_str!("fixtures/ct/CT47/write_capture.qr");
 const CT47_MOVE_CONTROL: &str = include_str!("fixtures/ct/CT47/move_transfer.qr");
 const CT47_READ_SHARE_CONTROL: &str = include_str!("fixtures/ct/CT47/read_share.qr");
 const CT47_WRITE_LEASE_CONTROL: &str = include_str!("fixtures/ct/CT47/write_lease.qr");
 
-/// Lean-proved digest pins (`QCore.CtTaskRefusals.ct<N>_refusal_digest`),
-/// cross-checked against `proof/QCore/CtTaskRefusals.lean` by
+/// Lean-proved digest pins (`QCore.CtTaskRefusals.ct<N>_refusal_digest` and
+/// `QCore.StackCapture.ct44_refusal_digest` / `ct47_refusal_digest`),
+/// cross-checked against `proof/QCore/*.lean` by
 /// `compiler/tests/proof_leg_digests.rs`.
 const CT02_LEAN_REFUSAL_DIGEST: u64 = 9018323067133542641;
 const CT04_LEAN_REFUSAL_DIGEST: u64 = 18325425717855086559;
 const CT05_LEAN_REFUSAL_DIGEST: u64 = 13615006610560772852;
 const CT18_LEAN_REFUSAL_DIGEST: u64 = 2214846155721839451;
 const CT19_LEAN_REFUSAL_DIGEST: u64 = 9017819031349439321;
-const CT44_LEAN_REFUSAL_DIGEST: u64 = 9020470589489090381;
-const CT47_LEAN_REFUSAL_DIGEST: u64 = 223256952846867414;
+// Re-pinned by card `PR2-LANG`: CT44/case.qr widened to stack-capturable local
+// (`stack<i32>` frame exit before join, `QCore.StackCapture.ct44_refusal_digest`).
+// Prior heap-buffer drop control digest (9020470589489090381) is retained below.
+const CT44_LEAN_REFUSAL_DIGEST: u64 = 10223856989970973659;
+const HEAP_DROP_CONTROL_DIGEST_CT44: u64 = 9020470589489090381;
+// Re-pinned by card `PR2-LANG`: CT47/case.qr widened to raw pointer
+// (`ptr<const, i32>` copy capture, `QCore.StackCapture.ct47_refusal_digest`).
+// Prior own<Buffer> copy control digest (223256952846867414) is retained below.
+const CT47_LEAN_REFUSAL_DIGEST: u64 = 223272952942867573;
+const OWNED_COPY_CONTROL_DIGEST_CT47: u64 = 223256952846867414;
 
 const DIGEST_SEED: u64 = 1469598103934665603;
 const DIGEST_MUL: u64 = 1000003;
@@ -639,16 +655,157 @@ fn ct05_artifact_is_the_lean_proved_excess_share_refusal() {
     assert!(replay_share(&control_steps).is_some());
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+enum StackStep {
+    InitStack {
+        frame: u64,
+        resource: u64,
+    },
+    LendStack {
+        frame: u64,
+        child: u64,
+        resource: u64,
+    },
+    ReadStack {
+        actor: u64,
+        resource: u64,
+    },
+    ReclaimStack {
+        frame: u64,
+        child: u64,
+        resource: u64,
+    },
+    MoveStack {
+        frame: u64,
+        resource: u64,
+    },
+    DropStack {
+        frame: u64,
+        resource: u64,
+    },
+    ExitFrame {
+        frame: u64,
+    },
+}
+
+fn encode_stack_step(step: StackStep) -> u64 {
+    match step {
+        StackStep::InitStack { frame, resource } => 1 + 8 * (frame + 64 * resource),
+        StackStep::LendStack {
+            frame,
+            child,
+            resource,
+        } => 2 + 8 * (frame + 64 * (child + 64 * resource)),
+        StackStep::ReadStack { actor, resource } => 3 + 8 * (actor + 64 * resource),
+        StackStep::ReclaimStack {
+            frame,
+            child,
+            resource,
+        } => 4 + 8 * (frame + 64 * (child + 64 * resource)),
+        StackStep::MoveStack { frame, resource } => 5 + 8 * (frame + 64 * resource),
+        StackStep::DropStack { frame, resource } => 6 + 8 * (frame + 64 * resource),
+        StackStep::ExitFrame { frame } => 7 + 8 * frame,
+    }
+}
+
+fn mix_stack_steps(steps: &[StackStep]) -> u64 {
+    let mut codes = Vec::with_capacity(steps.len() + 1);
+    codes.push(30);
+    codes.extend(steps.iter().copied().map(encode_stack_step));
+    mix_codes(&codes)
+}
+
+fn extract_stack_steps(module: &TaskModule) -> Vec<StackStep> {
+    let entry = module.functions.get(&module.entry).expect("entry function");
+    let mut steps = Vec::new();
+    let mut slot_to_resource: BTreeMap<SlotId, u64> = BTreeMap::new();
+    let mut handle_to_lent: BTreeMap<SlotId, (u64, u64)> = BTreeMap::new();
+    let mut next_resource = 1u64;
+    let mut next_child = 2u64;
+    let mut block_id: BlockId = entry.entry;
+
+    loop {
+        let block = entry.blocks.get(&block_id).expect("valid block");
+        for inst in &block.instructions {
+            match &inst.kind {
+                TaskInstructionKind::InitStackLocal { value_slot, .. } => {
+                    let resource = next_resource;
+                    next_resource += 1;
+                    slot_to_resource.insert(*value_slot, resource);
+                    steps.push(StackStep::InitStack { frame: 0, resource });
+                }
+                TaskInstructionKind::DropStackLocal { local } => {
+                    if let Some(&resource) = slot_to_resource.get(local) {
+                        steps.push(StackStep::DropStack { frame: 0, resource });
+                    }
+                }
+                TaskInstructionKind::Join { handle, .. } => {
+                    if let Some((child, resource)) = handle_to_lent.remove(handle) {
+                        steps.push(StackStep::ReclaimStack {
+                            frame: 0,
+                            child,
+                            resource,
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+        match &block.terminator.kind {
+            TaskTerminatorKind::TrySpawn {
+                arguments,
+                handle_slot,
+                success,
+                ..
+            } => {
+                for arg in arguments {
+                    match arg {
+                        ScalarOperand::Loan { slot, .. } => {
+                            if let Some(&resource) = slot_to_resource.get(slot) {
+                                let child = next_child;
+                                next_child += 1;
+                                handle_to_lent.insert(*handle_slot, (child, resource));
+                                steps.push(StackStep::LendStack {
+                                    frame: 0,
+                                    child,
+                                    resource,
+                                });
+                            }
+                        }
+                        ScalarOperand::Move(slot) => {
+                            if let Some(&resource) = slot_to_resource.get(slot) {
+                                steps.push(StackStep::MoveStack { frame: 0, resource });
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                block_id = *success;
+            }
+            TaskTerminatorKind::Goto { target } => block_id = *target,
+            TaskTerminatorKind::TryOutcome { success, .. } => block_id = *success,
+            TaskTerminatorKind::Return { .. } => {
+                steps.push(StackStep::ExitFrame { frame: 0 });
+                return steps;
+            }
+            TaskTerminatorKind::Raise { .. }
+            | TaskTerminatorKind::TryAllocateBuffer { .. }
+            | TaskTerminatorKind::TryCompute { .. } => return steps,
+        }
+    }
+}
+
 #[test]
 fn ct44_artifact_is_the_lean_proved_drop_before_join_refusal() {
+    // 1. Widened CT44/case.qr (stack<i32> frame exit before join -> Q600 ScopeBusy).
     let diagnostics = compile_single("CT44/case.qr", CT44_SOURCE)
         .expect_err("CT44 must be refused by compile_files");
     assert_eq!(diagnostics.len(), 1);
     assert_eq!(diagnostics[0].code, "Q600");
     assert!(
-        diagnostics[0]
-            .message
-            .contains("LoanOutstanding { resource: 1, outstanding: 1024, borrowers: [2] }"),
+        diagnostics[0].message.contains("ScopeBusy")
+            && diagnostics[0].message.contains("cleanup preempted"),
         "unexpected CT44 diagnostic: {}",
         diagnostics[0].message
     );
@@ -656,14 +813,60 @@ fn ct44_artifact_is_the_lean_proved_drop_before_join_refusal() {
     let module = lower_main_task_module(CT44_SOURCE);
     assert!(check_task_module(&module).is_err());
 
-    let steps = extract_share_steps(&module);
-    assert_eq!(mix_share_steps(&steps), CT44_LEAN_REFUSAL_DIGEST);
+    let stack_steps = extract_stack_steps(&module);
+    assert_eq!(
+        stack_steps,
+        vec![
+            StackStep::InitStack {
+                frame: 0,
+                resource: 1
+            },
+            StackStep::LendStack {
+                frame: 0,
+                child: 2,
+                resource: 1
+            },
+            StackStep::ExitFrame { frame: 0 },
+        ]
+    );
+    assert_eq!(mix_stack_steps(&stack_steps), CT44_LEAN_REFUSAL_DIGEST);
+
+    // 2. Stack-local controls: join before exit (accept), move before join (reject),
+    //    drop before join (reject).
+    compile_single("CT44/stack_join_before_exit.qr", CT44_STACK_JOIN_CONTROL)
+        .expect("CT44 stack_join_before_exit control must compile");
+    let stack_move_diags =
+        compile_single("CT44/stack_move_before_join.qr", CT44_STACK_MOVE_CONTROL)
+            .expect_err("CT44 stack_move_before_join must refuse");
+    assert_eq!(stack_move_diags[0].code, "Q600");
+    assert!(stack_move_diags[0].message.contains("LoanOutstanding"));
+    let stack_drop_diags =
+        compile_single("CT44/stack_drop_before_join.qr", CT44_STACK_DROP_CONTROL)
+            .expect_err("CT44 stack_drop_before_join must refuse");
+    assert_eq!(stack_drop_diags[0].code, "Q600");
+    assert!(stack_drop_diags[0].message.contains("LoanOutstanding"));
+
+    // 3. Preserved heap-buffer drop-before-join control and its admitting control.
+    let heap_diags = compile_single("CT44/heap_drop_before_join.qr", CT44_HEAP_DROP_CONTROL)
+        .expect_err("CT44 heap_drop_before_join control must be refused");
+    assert_eq!(heap_diags.len(), 1);
+    assert_eq!(heap_diags[0].code, "Q600");
+    assert!(
+        heap_diags[0]
+            .message
+            .contains("LoanOutstanding { resource: 1, outstanding: 1024, borrowers: [2] }"),
+        "unexpected CT44 heap control diagnostic: {}",
+        heap_diags[0].message
+    );
+    let heap_module = lower_main_task_module(CT44_HEAP_DROP_CONTROL);
+    assert!(check_task_module(&heap_module).is_err());
+    let steps = extract_share_steps(&heap_module);
+    assert_eq!(mix_share_steps(&steps), HEAP_DROP_CONTROL_DIGEST_CT44);
     assert!(replay_share(&steps[..2]).is_some());
     assert!(replay_share(&steps).is_none());
 
-    // Control: CT44/drop_after_join.qr drops buffer after join.
     compile_single("CT44/drop_after_join.qr", CT44_CONTROL_SOURCE)
-        .expect("CT44 control must compile");
+        .expect("CT44 drop_after_join control must compile");
     let control_module = lower_main_task_module(CT44_CONTROL_SOURCE);
     let control_steps = extract_share_steps(&control_module);
     assert!(replay_share(&control_steps).is_some());
@@ -926,6 +1129,9 @@ fn encode_transfer_kind(kind: TransferKind) -> u64 {
         TransferKind::MutexGeneration => 13,
         TransferKind::Guard => 14,
         TransferKind::ProtectedFact => 15,
+        TransferKind::StackLocal => 17,
+        TransferKind::StackBorrow => 18,
+        TransferKind::RawPointer => 19,
         TransferKind::Unmodeled => 16,
     }
 }
@@ -983,6 +1189,7 @@ fn extract_spawn_boundary_cell(source: &str) -> (TransferKind, TransferMode, Tra
     let param_kind = match worker.parameters[0].type_kind {
         SourceTypeKind::Owned => TransferKind::OwnedBuffer,
         SourceTypeKind::Borrow => TransferKind::ReadLoan,
+        SourceTypeKind::Pointer => TransferKind::RawPointer,
         SourceTypeKind::Named => {
             if worker.parameters[0].type_source.starts_with("lend<") {
                 TransferKind::WriteLease
@@ -993,16 +1200,22 @@ fn extract_spawn_boundary_cell(source: &str) -> (TransferKind, TransferMode, Tra
         _ => TransferKind::Unmodeled,
     };
 
-    // Captured local `buffer` is allocated via `qcore_buffer_new(...)` -> `own<Buffer>`.
-    assert!(
-        source.contains("qcore_buffer_new("),
-        "fixture allocates own<Buffer>"
-    );
-    (TransferKind::OwnedBuffer, mode, param_kind)
+    let captured_kind = if source.contains("qcore_raw_ptr(") {
+        TransferKind::RawPointer
+    } else {
+        assert!(
+            source.contains("qcore_buffer_new("),
+            "fixture allocates own<Buffer>"
+        );
+        TransferKind::OwnedBuffer
+    };
+    (captured_kind, mode, param_kind)
 }
 
 #[test]
 fn ct47_artifact_is_the_lean_proved_copy_capture_refusal() {
+    // 1. Widened CT47/case.qr: raw pointer (`ptr<const, i32>`) is Copy locally,
+    //    refused at Q600 across spawn naming `NoTransferOrShareContract`.
     let diagnostics = compile_single("CT47/case.qr", CT47_SOURCE)
         .expect_err("CT47 must be refused by compile_files");
     assert_eq!(diagnostics.len(), 1);
@@ -1010,7 +1223,7 @@ fn ct47_artifact_is_the_lean_proved_copy_capture_refusal() {
     assert!(
         diagnostics[0]
             .message
-            .contains("the transferability judgment refuses this capture"),
+            .contains("carries no declared cross-thread transfer or share contract"),
         "unexpected CT47 diagnostic: {}",
         diagnostics[0].message
     );
@@ -1019,9 +1232,9 @@ fn ct47_artifact_is_the_lean_proved_copy_capture_refusal() {
     assert_eq!(
         (captured, mode, param),
         (
-            TransferKind::OwnedBuffer,
+            TransferKind::RawPointer,
             TransferMode::Copy,
-            TransferKind::ReadLoan
+            TransferKind::RawPointer
         )
     );
     assert_eq!(
@@ -1030,9 +1243,49 @@ fn ct47_artifact_is_the_lean_proved_copy_capture_refusal() {
     );
     assert_eq!(
         admits(captured, mode),
-        Err(TransferRefusal::ModeNotAdmittedForKind)
+        Err(TransferRefusal::KindNotTransferable(
+            qcore_core::transfer::NotTransferable::NoTransferOrShareContract
+        ))
     );
     assert!(admits_capture(captured, mode, param).is_err());
+
+    // 2. Positive local-Copy control: raw pointer duplicates locally within one thread.
+    compile_single("CT47/raw_ptr_local_copy.qr", CT47_LOCAL_COPY_CONTROL)
+        .expect("CT47 raw_ptr_local_copy control must compile");
+
+    // 3. `write` capture control (`CT47-WRITE-CAPTURE-UNEXERCISED` discharged).
+    let write_diags = compile_single("CT47/write_capture.qr", CT47_WRITE_CAPTURE_CONTROL)
+        .expect_err("CT47 write_capture control must refuse");
+    assert_eq!(write_diags.len(), 1);
+    assert_eq!(write_diags[0].code, "Q600");
+
+    // 4. Preserved own<Buffer> copy-capture control and its three admitted contracts.
+    let owned_copy_diags = compile_single("CT47/owned_buffer_copy.qr", CT47_OWNED_COPY_CONTROL)
+        .expect_err("CT47 owned_buffer_copy control must be refused");
+    assert_eq!(owned_copy_diags.len(), 1);
+    assert_eq!(owned_copy_diags[0].code, "Q600");
+    assert!(
+        owned_copy_diags[0]
+            .message
+            .contains("the transferability judgment refuses this capture"),
+        "unexpected CT47 owned_buffer_copy diagnostic: {}",
+        owned_copy_diags[0].message
+    );
+    let (oc, om, op) = extract_spawn_boundary_cell(CT47_OWNED_COPY_CONTROL);
+    assert_eq!(
+        (oc, om, op),
+        (
+            TransferKind::OwnedBuffer,
+            TransferMode::Copy,
+            TransferKind::ReadLoan
+        )
+    );
+    assert_eq!(
+        mix_boundary_cell(oc, om, op),
+        OWNED_COPY_CONTROL_DIGEST_CT47
+    );
+    assert_eq!(admits(oc, om), Err(TransferRefusal::ModeNotAdmittedForKind));
+    assert!(admits_capture(oc, om, op).is_err());
 
     // Controls: all three contracts named by the refusal admit the program.
     for (name, src, expected_transfer) in [
@@ -1189,7 +1442,9 @@ fn ct44_second_disjunct_frame_exit_and_stack_boundary_are_lean_proved() {
             assert!(
                 matches!(
                     kind,
-                    TransferKind::OwnedBuffer | TransferKind::ProtectedResource
+                    TransferKind::OwnedBuffer
+                        | TransferKind::ProtectedResource
+                        | TransferKind::StackLocal
                 ),
                 "unexpected shareable kind: {kind:?}"
             );

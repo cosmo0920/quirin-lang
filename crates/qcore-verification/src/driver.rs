@@ -4615,7 +4615,7 @@ fn task_route(
         function
             .parameters
             .iter()
-            .any(|(_, kind)| matches!(kind, ScalarType::ReadLoan(_)))
+            .any(|(_, kind)| matches!(kind, ScalarType::ReadLoan(_) | ScalarType::StackBorrow(_)))
     });
     let read_share_profile = checked.module().functions.values().any(|function| {
         function.blocks.values().any(|block| {
@@ -4699,7 +4699,10 @@ fn task_route(
                     }
                     // Card `W48-QR-TASK-RECORD-CAPTURES`: a record result is a
                     // worker's, collected by join, never one a caller runs.
-                    ScalarType::Record(_) => return None,
+                    ScalarType::Record(_)
+                    | ScalarType::StackLocal(_)
+                    | ScalarType::StackBorrow(_)
+                    | ScalarType::RawPointer { .. } => return None,
                 };
                 Some((function.name.clone(), scalar))
             })
