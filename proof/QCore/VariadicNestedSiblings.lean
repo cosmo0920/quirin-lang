@@ -27,6 +27,10 @@ namespace QCore.VariadicNestedSiblings
 
 open QCore.VariadicNested
 
+abbrev ParamMode := QCore.VariadicNested.ParamMode
+abbrev ResultMode := QCore.VariadicNested.ResultMode
+abbrev Slot := QCore.VariadicNested.Slot
+
 /-- Individual admission outcome of one nested sibling call (rule 5f). -/
 inductive SiblingCheck where
   | admitted
