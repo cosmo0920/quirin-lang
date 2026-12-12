@@ -103,4 +103,22 @@ All 29 theorems compile with zero warnings under `-DwarningAsError=true`, zero `
 
 ## 7. Gate table
 
-*(Populated after scoped gate run on the committed implementation.)*
+Measured on implementation commit `dae294d18` against base `6eb6191b3`:
+
+| Step | Command | Exit | Counts / result | Log / receipt |
+|---|---|---|---|---|
+| Focused Lean build & audit (CT24) | `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/gate_lean.py --module QCore.Ct24RefusalCompleteness --audit AuditCt24RefusalCompleteness.lean` | `0` | 1 target built, 1 audit passed (9 theorems, standard axioms only) | `private/gate-slot/20261212T071339Z-979829-lean.json` |
+| Focused Lean build & audit (Legacy-C) | `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/gate_lean.py --module QCore.CtLegacyCRefusalCompleteness --audit AuditCtLegacyCRefusalCompleteness.lean` | `0` | 1 target built, 1 audit passed (20 theorems, standard axioms only) | `private/gate-slot/20261212T071444Z-981036-lean.json` |
+| Focused Rust tests | `sh .../env.sh python3 scripts/gate_slot.py rust-suite -- cargo test -p qcore-compiler --test ct24_proof_leg --test ct_legacy_c_proof_legs --test proof_leg_digests --test ct_corpus --no-fail-fast` | `0` | 16 passed (2 + 3 + 3 + 8), 0 failed | `private/gate-slot/20261212T071550Z-983979-rust-suite.json` |
+| Windows-target Clippy | `sh .../env.sh python3 scripts/gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-compiler --test ct24_proof_leg --test ct_legacy_c_proof_legs -- -D warnings` | `0` | 0 warnings | `private/gate-slot/20261212T071724Z-994312-build.json` |
+| Scoped card gate (7 steps) | `sh .../env.sh python3 scripts/gate_scope.py --base 6eb6191b3 --out private/gate` | `0` | **7/7 steps passed** | `private/gate/gate.json` (committed copy: `docs/reports/pr-boundary-partial-rows/gate.json`) |
+| — `submodules` | `git submodule status --recursive` | `0` | 1 submodule clean | `private/gate/submodules.log` |
+| — `fmt` | `cargo fmt --all -- --check` | `0` | clean | `private/gate/slots/fmt.json` |
+| — `clippy-qcore-audit` | `cargo clippy -p qcore-audit --test rule_switch_entry_points -- -D warnings` | `0` | 0 warnings | `private/gate/slots/clippy-qcore-audit.json` |
+| — `clippy-qcore-compiler` | `cargo clippy -p qcore-compiler --test ct24_proof_leg --test ct_corpus --test ct_legacy_c_proof_legs --test float_ieee_vectors --test proof_leg_digests -- -D warnings` | `0` | 0 warnings | `private/gate/slots/clippy-qcore-compiler.json` |
+| — `lean` | `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | `0` | **634** Lean audits passed (including `AuditCt24RefusalCompleteness.lean`, `AuditCtLegacyCRefusalCompleteness.lean`, and `AuditAll.lean`) | `private/gate/slots/lean.json` |
+| — `python` | `python3 -m unittest discover -s scripts/tests` | `0` | **918** tests passed, 0 skipped | `private/gate/python.log` |
+| — `rust-suite` (scoped) | `run_test_binaries.py --targets ...` (6 targets) | `0` | **6** units, 6 summaries, **23** passed, 0 failed, 0 ignored | `private/gate/rust-suite/summary.json` |
+| Amendments check | `python3 scripts/apply_amendments.py docs/reports/pr-boundary-partial-rows/integration-amendments.json --check` | `0` | valid (`quirin-amendments/2`, retires `CTP8-CT24-CLEANUP-REFUSAL-SCOPE` and `CTP5-LEGACY-C-GATEWAY-PREMISE`) | stdout |
+| Report hygiene | `python3 scripts/check_report_hygiene.py` | `0` | clean | stdout |
+| Docs index | `python3 scripts/build_docs_index.py` | `0` | 10 report index files written | stdout |
