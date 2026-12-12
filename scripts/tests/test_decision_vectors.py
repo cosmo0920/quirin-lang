@@ -68,14 +68,14 @@ RETIRED_LEAN_VECTOR_TABLES: dict[str, tuple[str, ...]] = {
         "regionVectors",
     ),
     "proof/QCore/StatementExpressions.lean": ("admissionVectors",),
-    "proof/QCore/CellProtocolCloseActual.lean": ("admissionVectors",),
+    "proof/QCore/CellProtocolCloseActual.lean": ("admissionVectors", "readingVectors"),
 }
 
-# Retired hand-copied Rust `const *_VECTORS` items whose enclosing module still
-# stays in `LEGACY_UNMIGRATED_VECTOR_MODULES` because another legacy table remains.
+# Retired hand-copied Rust `const *_VECTORS` items guarded by name so they stay gone.
 RETIRED_RUST_VECTOR_CONSTANTS: dict[str, tuple[str, ...]] = {
     "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs": (
         "ADMISSION_VECTORS",
+        "READING_VECTORS",
     ),
 }
 
@@ -94,6 +94,7 @@ RETIRED_HAND_WRITTEN_JSON_READERS: dict[str, tuple[str, ...]] = {
 # to `decision-vectors/1` and must neither re-declare `const *_VECTORS` nor
 # reappear in `LEGACY_UNMIGRATED_VECTOR_MODULES`.
 RETIRED_RUST_VECTOR_MODULES = frozenset({
+    "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs",
     "crates/qcore-c-gateway/src/borrowed_actual_decay_cast.rs",
     "crates/qcore-c-gateway/src/connective_footprints.rs",
     "crates/qcore-c-gateway/src/custody_free_copy.rs",
@@ -102,11 +103,12 @@ RETIRED_RUST_VECTOR_MODULES = frozenset({
     "crates/qcore-c-gateway/src/value_connective.rs",
 })
 
-# Frozen set of 102 tracked Rust modules declaring `const *_VECTORS`
+# Frozen set of 101 tracked Rust modules declaring `const *_VECTORS`
 # (shrunk from 108 in card TA-5 after retiring 3 pilot modules, from 105
 # in card TA-VCV after retiring `value_connective.rs` and
-# `connective_footprints.rs`, and to 102 in card TA-SEAV after retiring
-# `statement_expression.rs`).
+# `connective_footprints.rs`, to 102 in card TA-SEAV after retiring
+# `statement_expression.rs`, and to 101 in card TA-CPCA-READING after
+# retiring `close_actual.rs`).
 #
 # Do NOT append new modules to this allowlist. New decision modules must use
 # `tests/vectors/<module>.vectors.json` + `python3 scripts/gen_decision_vectors.py`.
@@ -118,7 +120,6 @@ LEGACY_UNMIGRATED_VECTOR_MODULES = frozenset({
     "crates/gateway-rules/rule-35-literal-decay/src/literal_read.rs",
     "crates/gateway-rules/rule-36-exact-formal-return/src/flow.rs",
     "crates/gateway-rules/rule-38-descriptor-cells/src/cells.rs",
-    "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs",
     "crates/gateway-rules/rule-38-descriptor-cells/src/frame.rs",
     "crates/gateway-rules/rule-38-descriptor-cells/src/initial_member.rs",
     "crates/gateway-rules/rule-38-descriptor-cells/src/protocol.rs",
@@ -766,28 +767,41 @@ class DecisionVectorsTests(unittest.TestCase):
         self.assertEqual(errors, [], "\n".join(errors))
 
     def test_self_check_retired_cpca_reappearance_fails_closed(self):
-        fake_lean = (
-            "namespace QCore.CellProtocolCloseActual\n"
-            "def admissionVectors : List (Site × Bool) := []\n"
-            "end QCore.CellProtocolCloseActual\n"
-        )
-        lean_errors = check_retired_lean_tables(
-            {"proof/QCore/CellProtocolCloseActual.lean": fake_lean},
-            {"proof/QCore/CellProtocolCloseActual.lean": ("admissionVectors",)},
-        )
-        self.assertTrue(
-            any("admissionVectors" in e and "CellProtocolCloseActual.lean" in e for e in lean_errors),
-            f"expected retired Lean table error naming admissionVectors, got: {lean_errors}",
-        )
+        for def_name in ("admissionVectors", "readingVectors"):
+            fake_lean = (
+                "namespace QCore.CellProtocolCloseActual\n"
+                f"def {def_name} : List Bool := []\n"
+                "end QCore.CellProtocolCloseActual\n"
+            )
+            lean_errors = check_retired_lean_tables(
+                {"proof/QCore/CellProtocolCloseActual.lean": fake_lean},
+                RETIRED_LEAN_VECTOR_TABLES,
+            )
+            self.assertTrue(
+                any(def_name in e and "CellProtocolCloseActual.lean" in e for e in lean_errors),
+                f"expected retired Lean table error naming {def_name}, got: {lean_errors}",
+            )
 
-        fake_rust = "pub const ADMISSION_VECTORS: &[(Site, bool)] = &[];\n"
-        rust_errors = check_retired_rust_constants(
-            {"crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs": fake_rust},
-            RETIRED_RUST_VECTOR_CONSTANTS,
+        rel_path = "crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs"
+        for const_name in ("ADMISSION_VECTORS", "READING_VECTORS"):
+            fake_rust = f"pub const {const_name}: &[(bool, bool)] = &[];\n"
+            rust_errors = check_retired_rust_constants(
+                {rel_path: fake_rust},
+                RETIRED_RUST_VECTOR_CONSTANTS,
+            )
+            self.assertTrue(
+                any(const_name in e and "close_actual.rs" in e for e in rust_errors),
+                f"expected retired Rust constant error naming {const_name}, got: {rust_errors}",
+            )
+
+        self.assertNotIn(rel_path, LEGACY_UNMIGRATED_VECTOR_MODULES)
+        self.assertEqual(len(LEGACY_UNMIGRATED_VECTOR_MODULES), 101)
+        enrollment_errors = check_enrollment(
+            self.hand_copied | {rel_path}, LEGACY_UNMIGRATED_VECTOR_MODULES
         )
         self.assertTrue(
-            any("ADMISSION_VECTORS" in e and "close_actual.rs" in e for e in rust_errors),
-            f"expected retired Rust constant error naming ADMISSION_VECTORS, got: {rust_errors}",
+            any(rel_path in e and "vectors.json" in e for e in enrollment_errors),
+            f"expected retired module enrollment error naming {rel_path}, got: {enrollment_errors}",
         )
 
     def test_retired_hand_written_json_readers_stay_gone(self):

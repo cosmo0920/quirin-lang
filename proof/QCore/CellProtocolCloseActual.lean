@@ -21,7 +21,7 @@ USER DECISION 2026-11-02 (verbatim): "B as recommended"; its Q3: a close of a
 declared cell member is that cell's `#stale`. Abstract rule theorems, not an
 extraction of the Rust analyzer
 (`crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs`:
-`admits`, `reading`, `READING_VECTORS`; single-source admission vectors in
+`admits`, `reading`; single-source admission and reading vectors in
 `crates/gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json`;
 the host is `legacy_call_argument_access.rs`'s `cell_close_actual` and
 `legacy_descriptor_cells.rs`'s close step).
@@ -55,8 +55,8 @@ exactly one more actual there, and its custody effect is rule 38c's close.
   dead store, for both sentinel guards
   (`admitted_closes_and_the_sentinel_restore_the_protocol`).
 * **Vectors.** `QCore.Vectors.CellProtocolCloseActualVectors.admission_vectors_hold`
-  (single-source JSON `cell_protocol_close_actual.vectors.json`) and
-  `reading_vectors_hold` (Rust `close_actual::READING_VECTORS`).
+  and `QCore.Vectors.CellProtocolCloseActualVectors.reading_vectors_hold`
+  (single-source JSON `cell_protocol_close_actual.vectors.json`).
 -/
 
 namespace QCore.CellProtocolCloseActual
@@ -293,25 +293,5 @@ theorem a_close_of_the_joined_identity_refuses (f : Fact) (t : Table) (k : Key)
     (h : (adopt f t k).2 k = some (joinedIdentity, .live)) :
     admittedClose joinedIdentity (some f) t k = none := by
   simp [admittedClose, h, reading, cellOf]
-
-/-! ## The shared vectors -/
-
-/-- Rust `close_actual::READING_VECTORS`, entry for entry. -/
-def readingVectors : List (Bool × Cell × Reading) := [
-  (true, .live, .stale),
-  (true, .stale, .refused .doubleRelease),
-  (true, .joinedLive, .refused .undecided),
-  (true, .maybe, .refused .undecided),
-  (true, .absent, .refused .undecided),
-  (false, .live, .gate),
-  (false, .stale, .gate),
-  (false, .joinedLive, .gate),
-  (false, .maybe, .gate),
-  (false, .absent, .gate)
-]
-
-theorem reading_vectors_hold :
-    readingVectors.all (fun (f, c, r) => reading f c == r) = true := by
-  decide
 
 end QCore.CellProtocolCloseActual

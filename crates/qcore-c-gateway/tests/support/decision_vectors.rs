@@ -304,9 +304,10 @@ impl VectorRow {
     /// Read a required `ctor` input field.
     #[allow(dead_code)]
     pub fn ctor(&self, field: &str) -> CtorValue<'_> {
-        let val = self.input.get(field).unwrap_or_else(|| {
-            panic!("vector `{}`: missing ctor field `{field}`", self.id)
-        });
+        let val = self
+            .input
+            .get(field)
+            .unwrap_or_else(|| panic!("vector `{}`: missing ctor field `{field}`", self.id));
         parse_ctor_value(val, &format!("vector `{}`: field `{field}`", self.id))
     }
 
@@ -377,13 +378,8 @@ fn value_as_i128(v: &Value) -> Option<i128> {
         .or_else(|| v.as_u64().map(i128::from))
 }
 
-const FORBIDDEN_LEAN_435_NAMES: &[&str] = &[
-    "given",
-    "requires",
-    "ensures",
-    "recall",
-    "monotonicity_by",
-];
+const FORBIDDEN_LEAN_435_NAMES: &[&str] =
+    &["given", "requires", "ensures", "recall", "monotonicity_by"];
 
 fn assert_valid_lean_ident(s: &str, ctx: &str) {
     let mut chars = s.chars();
@@ -436,31 +432,31 @@ fn parse_ctor_value<'a>(v: &'a Value, ctx: &str) -> CtorValue<'a> {
     }
 }
 
+type CtorArityMap = BTreeMap<(Vec<(String, usize)>, String), usize>;
+
 fn validate_ctor_value(
     v: &Value,
     ctx: &str,
     nested: bool,
     parent_path: &[(String, usize)],
-    seen_arities: &mut BTreeMap<(Vec<(String, usize)>, String), usize>,
+    seen_arities: &mut CtorArityMap,
     declared_arities: Option<&BTreeMap<String, usize>>,
 ) {
     let parsed = parse_ctor_value(v, ctx);
     let arity = parsed.args.len();
-    if !nested {
-        if let Some(declared) = declared_arities {
-            let expected_arity = declared.get(parsed.ctor).unwrap_or_else(|| {
-                let keys: Vec<&str> = declared.keys().map(String::as_str).collect();
-                panic!(
-                    "{ctx}: constructor `{}` is not in declared ctor_arities {keys:?}",
-                    parsed.ctor
-                )
-            });
-            assert_eq!(
-                arity, *expected_arity,
-                "{ctx}: constructor `{}` expects {expected_arity} arg(s), got {arity}",
+    if !nested && let Some(declared) = declared_arities {
+        let expected_arity = declared.get(parsed.ctor).unwrap_or_else(|| {
+            let keys: Vec<&str> = declared.keys().map(String::as_str).collect();
+            panic!(
+                "{ctx}: constructor `{}` is not in declared ctor_arities {keys:?}",
                 parsed.ctor
-            );
-        }
+            )
+        });
+        assert_eq!(
+            arity, *expected_arity,
+            "{ctx}: constructor `{}` expects {expected_arity} arg(s), got {arity}",
+            parsed.ctor
+        );
     }
 
     let key = (parent_path.to_vec(), parsed.ctor.to_owned());
@@ -571,7 +567,8 @@ impl VectorFile {
                 assert!(
                     !arities.is_empty(),
                     "table `{}` in `{}`: output_ctor_arities must be non-empty",
-                    table.name, parsed.module
+                    table.name,
+                    parsed.module
                 );
                 for name in arities.keys() {
                     assert_valid_lean_ident(
@@ -609,7 +606,8 @@ impl VectorFile {
                     assert!(
                         !arities.is_empty(),
                         "table `{}` field `{}`: ctor_arities must be non-empty",
-                        table.name, field.name
+                        table.name,
+                        field.name
                     );
                     for name in arities.keys() {
                         assert_valid_lean_ident(
@@ -649,10 +647,8 @@ impl VectorFile {
             let expected_fields: BTreeSet<&str> =
                 table.fields.iter().map(|f| f.name.as_str()).collect();
             let mut seen_ids = BTreeSet::new();
-            let mut seen_field_arities: BTreeMap<&str, BTreeMap<(Vec<(String, usize)>, String), usize>> =
-                BTreeMap::new();
-            let mut seen_output_arities: BTreeMap<(Vec<(String, usize)>, String), usize> =
-                BTreeMap::new();
+            let mut seen_field_arities: BTreeMap<&str, CtorArityMap> = BTreeMap::new();
+            let mut seen_output_arities: CtorArityMap = BTreeMap::new();
             for row in &table.vectors {
                 assert!(
                     seen_ids.insert(row.id.as_str()),
@@ -668,12 +664,13 @@ impl VectorFile {
                 );
                 for field in &table.fields {
                     if field.lean_kind == "ctor" {
-                        let seen = seen_field_arities
-                            .entry(field.name.as_str())
-                            .or_default();
+                        let seen = seen_field_arities.entry(field.name.as_str()).or_default();
                         validate_ctor_value(
                             &row.input[&field.name],
-                            &format!("table `{}` vector `{}`.input.{}", table.name, row.id, field.name),
+                            &format!(
+                                "table `{}` vector `{}`.input.{}",
+                                table.name, row.id, field.name
+                            ),
                             false,
                             &[],
                             seen,
