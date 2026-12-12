@@ -1,0 +1,25 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-8",
+  "base": "48dd16c47",
+  "measured_tip": "cf5744d19",
+  "profiles": [],
+  "increment_paragraph": "**CTP-8** (CT24 case-bound proof leg; [report](../../reports/ctp-8-ct24-proof/README.md)). Binds the last unassessed CT case — **CT24** (\"Cleanup destroys an owner before child join\", `composed_epoch` route, expected Reject) — on route (b), moving CT case-bound proof from **49/50** to **50/50** (**0** unassessed) and removing the stale \"stays withdrawn (constraint 25)\" label from `docs/STATUS.md` with zero changes under `crates/*/src` or `compiler/src`. Added `proof/QCore/Ct24CleanupBeforeJoin.lean` and `proof/AuditCt24CleanupBeforeJoin.lean` (10 audited theorems over `QCore.ReadShare`, `QCore.ErrorRegion`, and `QCore.CleanupTaskComposition`), regenerated `proof/QCore.lean`, and added the host-unconditional artifact-bound Rust proof leg `compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal` with cross-checked refusal digest `9020470589488188681` in `compiler/tests/proof_leg_digests.rs` (50 Lean digest theorems / 51 Rust constants) and both admitting controls (`after_join.qr`, `independent_owner.qr`) verified distinct. Flipped CT24's `proof` stage to `executed` in `docs/reevaluation/ct_manifest.json`, `compiler/tests/fixtures/ct/CT24/expected.json`, `compiler/tests/ct_corpus.rs`, `scripts/ct_stage_summary.py`, and `docs/reviews/r0_3/acceptance.json`, superseding `docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json` by declaration without editing it (constraint 21). Scope disclosed as `CTP8-CT24-CLEANUP-REFUSAL-SCOPE`: covers the composed cleanup-release refusal rule on CT24's erased task IR; CT24 stops at `task_ledger_check` before epoch lowering or C emission, and faithful Rust-to-Lean correspondence remains evidence rule 28's review premise.",
+  "status_edits": [
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| CT case-bound proof | **49/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **1** reads `unassessed`: CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md), [CTP-7](reports/ctp-7-join-failure-transition/README.md) |",
+      "new": "| CT case-bound proof | **50/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT16, CT24 (composed cleanup-release refusal rule on the erased task IR; stops before epoch lowering/emission), CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **0** read `unassessed`; this is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md), [CTP-7](reports/ctp-7-join-failure-transition/README.md), [CTP-8](reports/ctp-8-ct24-proof/README.md) |"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CTP8-CT24-CLEANUP-REFUSAL-SCOPE",
+      "operation": "register",
+      "title": "CT24 proof leg covers the composed cleanup-release refusal rule on the erased task IR; epoch lowering and native execution are not reached",
+      "text": "Partial-coverage disclosure registered by card CTP-8 beside CT24's executed proof row (`QCore.Ct24CleanupBeforeJoin`, `AuditCt24CleanupBeforeJoin.lean`, `compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal`). The leg binds CT24's own lowered erased `TaskModule` and `ComposedRegion` (`case.qr`) to the counted read-share cleanup-release refusal theorem over `QCore.ReadShare`, `QCore.ErrorRegion`, and `QCore.CleanupTaskComposition` (`ct24_refusal_digest = 9020470589488188681`), with both admitting controls (`after_join.qr`, `independent_owner.qr`) verified distinct. Because CT24 is refused at `task_ledger_check` (`Q600 LoanOutstanding`) before `lower_composed_epoch` or C emission, no epoch-bound or native-execution proof is claimed, and faithful Rust-to-Lean correspondence remains evidence rule 28's review premise. DISCHARGE: permanent scope boundary for this refused composed-epoch fixture unless a future extraction/refinement proof replaces the constraint-28 correspondence premise.",
+      "source": "docs/reports/ctp-8-ct24-proof/README.md",
+      "recorded_by": "CTP-8"
+    }
+  ]
+}
