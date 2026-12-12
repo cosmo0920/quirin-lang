@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.BranchConditionCall
+import QCore.Vectors.BranchConditionCallVectors
 
 /-! Audited Lean companion to card B02-BRANCH-CONDITION.
 
@@ -38,3 +39,4 @@ correspondence on the bounded shapes.
   QCore.BranchConditionCall.an_exactly_once_modeled_call_with_a_neutral_residual_is_admitted
 #print axioms QCore.BranchConditionCall.both_unknown_result_arms_receive_the_post_call_state
 #print axioms QCore.BranchConditionCall.the_transfer_occurs_before_either_successor
+#print axioms QCore.Vectors.BranchConditionCallVectors.admits_vectors_hold

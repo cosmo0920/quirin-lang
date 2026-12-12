@@ -334,6 +334,17 @@ which is not a second authority.
    containment, or pointer binding follows from the admission.
 <!-- preserved:constraint-5:end -->
 
+**Lean parity.** `QCore.ScalarNoOpAliasRead` (`AuditScalarNoOpAliasRead.lean`):
+`a_released_undischarged_peer_refuses_the_scalar_read`,
+`resource_projection_unchanged`, `unrelated_binding_unchanged`,
+`a_refused_single_read_is_not_safe`, `a_resolved_single_read_adds_no_diagnostic`,
+`a_bound_base_is_never_admitted`, `a_non_scalar_field_is_never_admitted`,
+`a_call_statement_is_never_admitted`, `a_direct_record_value_has_no_pointer_base`,
+`a_record_pointer_access_carries_its_base`, and
+`every_admitted_whitelist_access_keeps_all_premises`; bound to
+`typed_field_access::scalar_field_noop_pointer_bases` via
+`scalar_noop_alias_read.vectors.json` (`QCore.Vectors.ScalarNoOpAliasReadVectors.whitelist_vectors_hold`).
+
 <a id="constraint-5a"></a>
 
 <!-- preserved:constraint-5a:start -->
@@ -352,6 +363,22 @@ which is not a second authority.
 Amended by [rule 11b](#constraint-11b): a type query's operand is read
 by its evaluation class from Clang's node; the marker still never
 reaches a bound or a branch.
+
+**Lean parity.** `QCore.TypeQueryAndScalarForget`
+(`AuditTypeQueryAndScalarForget.lean`):
+`unreadable_declarations_refuse_type_query`, `alignof_without_parens_refuses`,
+`alignof_variable_operand_refuses`, `non_scalar_operand_refuses`,
+`sizeof_scalar_type_admitted`, `sizeof_declared_scalar_admitted`,
+`alignof_scalar_type_admitted`, `admitted_query_yields_marker_not_refused`,
+`multiple_scalar_writes_stay_refused`, `expression_position_mutation_stays_refused`,
+`non_scalar_mutation_stays_refused`, `every_admitted_scalar_mutation_forgets`,
+`standalone_scalar_inc_dec_forgets`, and `single_scalar_assign_forgets`; bound to
+`type_query::scalar_operands` and `legacy_c` scalar-mutation classification via
+`type_query_and_scalar_forget.vectors.json`
+(`QCore.Vectors.TypeQueryAndScalarForgetVectors.type_query_operand_vectors_hold`,
+`scalar_mutation_vectors_hold`). Also covered by `QCore.SizeofOperand`
+(`AuditSizeofOperand.lean`: `the_marker_is_not_an_access_or_a_literal`) and
+rule 11b's `QCore.CastRepresentation` (`AuditCastRepresentation.lean`).
 
 <a id="constraint-5b"></a>
 
@@ -492,6 +519,31 @@ reaches a bound or a branch.
     a resource-free call result, and uses a `NoOp` exit, never a synthetic
     custody escape. Existing exact whole-call return behavior is preserved.
     [B-series implementation and evidence](../reports/b-series-integration/README.md).
+    **Lean parity.** `QCore.BranchConditionCall` (`AuditBranchConditionCall.lean`:
+    `an_admitted_candidate_has_exactly_one_evaluation`,
+    `short_circuit_evaluation_refuses`, `conditional_evaluation_refuses`,
+    `a_type_operator_refuses`, `two_calls_refuse`,
+    `a_locally_defined_call_refuses`, `an_unmodeled_call_refuses`,
+    `a_non_neutral_residual_refuses`,
+    `both_unknown_result_arms_receive_the_post_call_state`,
+    `the_transfer_occurs_before_either_successor`; bound via
+    `branch_condition_call.vectors.json` /
+    `QCore.Vectors.BranchConditionCallVectors.admits_vectors_hold`),
+    `QCore.LoopSwitchCallEvaluation` (`AuditLoopSwitchCallEvaluation.lean`:
+    `pre_test_normal_exit_has_one_final_evaluation`,
+    `pre_test_abrupt_exit_has_no_final_evaluation`,
+    `post_test_normal_exit_evaluates_after_every_body`,
+    `post_test_abrupt_exit_skips_the_last_evaluation`,
+    `a_modeled_call_never_removes_the_loop_exit`,
+    `every_continue_route_revisits_the_call`,
+    `switch_dispatch_applies_the_effect_once`), and
+    `QCore.ReturnExpressionEvaluation` (`AuditReturnExpressionEvaluation.lean`:
+    `an_admitted_call_is_unconditional`, `a_conditional_call_stays_refused`,
+    `a_collision_stays_refused`, `a_local_summary_stays_refused`,
+    `an_admitted_return_is_exactly_the_call_effect`,
+    `admitScalarReturn_iff_Admitted`; bound via
+    `return_expression_evaluation.vectors.json` /
+    `QCore.Vectors.ReturnExpressionEvaluationVectors.scalar_return_vectors_hold`).
 
 <a id="constraint-5e"></a>
 
@@ -502,6 +554,16 @@ reaches a bound or a branch.
     admission. It evaluates the read and uses a `NoOp` exit. It must not escape a
     canonical spelling whose resource identity the classifier did not establish.
     These are maintained extraction/correspondence premises, not a whole-C proof.
+    **Lean parity.** `QCore.ReturnExpressionEvaluation`
+    (`AuditReturnExpressionEvaluation.lean`:
+    `an_admitted_opaque_read_changes_no_custody`,
+    `an_unvalidated_alias_read_stays_refused`, `a_tracked_base_stays_refused`,
+    `a_conditional_opaque_result_stays_refused`,
+    `an_opaque_collision_stays_refused`, `admitOpaqueReturn_iff_OpaqueAdmitted`;
+    bound via `return_expression_evaluation.vectors.json` /
+    `QCore.Vectors.ReturnExpressionEvaluationVectors.opaque_return_vectors_hold`);
+    refined for `->` vs `.` dereferences by rule 74v's
+    `QCore.ReturnStrictMemberNull` (`AuditReturnStrictMemberNull.lean`).
 
 <a id="constraint-5f"></a>
 
@@ -518,6 +580,15 @@ reaches a bound or a branch.
     make C's unspecified sibling order unobservable in this resource model;
     they do not establish arbitrary runtime purity or whole-C correctness.
     [B04 evidence](../reports/archive/language-and-tooling/b04-nested-call-argument/README.md).
+    **Lean parity.** `QCore.VariadicNested` (`AuditVariadicNested.lean`:
+    `admitted_sibling_calls_are_the_identity`,
+    `sibling_evaluation_order_is_unobservable`,
+    `a_refused_sibling_refuses_the_whole_set`,
+    `every_member_of_an_admitted_sibling_set_is_admitted`, plus the per-premise
+    fail-closed theorems N0–N9); bound to `variadic_nested::admitted_nested_calls`
+    via `variadic_nested.vectors.json`
+    (`QCore.Vectors.VariadicNestedVectors.nested_admission_vectors_hold`,
+    `sibling_set_vectors_hold`).
 
 <a id="constraint-5g"></a>
 
@@ -977,6 +1048,13 @@ Rule 6 is amended by [rule 43](#constraint-43) (card
 FORGET-PUBLISHED-STALE-MARK): rule 43's forget marks every may-published
 site, so it is monotone and its marks no longer depend on which arm reaches
 a drain first.
+
+**Lean parity.** The original observation is recorded rather than repaired; the
+settled-leak and monotone-forget decisions amending it are audited in
+`QCore.NullableGuardedRelease` (`AuditNullableGuardedRelease.lean`, rule 74c),
+`QCore.SettledLeakJoined` (`AuditSettledLeakJoined.lean`, rule 84),
+`QCore.SettledLeakLeafless` (`AuditSettledLeakLeafless.lean`, rule 84), and
+`QCore.ForgetPublishedJoin` (`AuditForgetPublishedJoin.lean`, rules 43 and 84).
 
 <a id="constraint-7"></a>
 

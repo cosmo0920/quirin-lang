@@ -163,4 +163,28 @@ theorem a_conditional_opaque_result_stays_refused (st : State) :
     lowerOpaque true true false false st = none := by
   simp [lowerOpaque, OpaqueAdmitted]
 
+/-- A reserved return-place collision stays refused on the opaque route. -/
+theorem an_opaque_collision_stays_refused (st : State) :
+    lowerOpaque true true true true st = none := by
+  simp [lowerOpaque, OpaqueAdmitted]
+
+/-- Computable Bool decision for the B01 scalar-call return route (rule 5d). -/
+def admitScalarReturn (s : Shape) : Bool :=
+  (s.calls == 1) && !s.conditional && !s.shortCircuit && !s.assignment &&
+    !s.mutation && !s.typeOperator && !s.collision && !s.resultCarriesCustody &&
+    s.residualNeutral && s.externallyDeclared
+
+theorem admitScalarReturn_iff_Admitted (s : Shape) :
+    admitScalarReturn s = true ↔ Admitted s := by
+  cases s
+  simp [admitScalarReturn, Admitted]
+
+/-- Computable Bool decision for the B01 opaque member-read return route (rule 5e). -/
+def admitOpaqueReturn (baseUntracked aliasValid completeRead collision : Bool) : Bool :=
+  baseUntracked && aliasValid && completeRead && !collision
+
+theorem admitOpaqueReturn_iff_OpaqueAdmitted (b a r c : Bool) :
+    admitOpaqueReturn b a r c = true ↔ OpaqueAdmitted b a r c := by
+  cases b <;> cases a <;> cases r <;> cases c <;> simp [admitOpaqueReturn, OpaqueAdmitted]
+
 end QCore.ReturnExpressionEvaluation

@@ -13,9 +13,17 @@
 -- limitations under the License.
 
 import QCore.ScalarNoOpAliasRead
+import QCore.Vectors.ScalarNoOpAliasReadVectors
 
 #print axioms QCore.ScalarNoOpAliasRead.resource_projection_unchanged
 #print axioms QCore.ScalarNoOpAliasRead.a_released_undischarged_peer_refuses_the_scalar_read
 #print axioms QCore.ScalarNoOpAliasRead.unrelated_binding_unchanged
 #print axioms QCore.ScalarNoOpAliasRead.a_refused_single_read_is_not_safe
 #print axioms QCore.ScalarNoOpAliasRead.a_resolved_single_read_adds_no_diagnostic
+#print axioms QCore.ScalarNoOpAliasRead.a_bound_base_is_never_admitted
+#print axioms QCore.ScalarNoOpAliasRead.a_non_scalar_field_is_never_admitted
+#print axioms QCore.ScalarNoOpAliasRead.a_call_statement_is_never_admitted
+#print axioms QCore.ScalarNoOpAliasRead.a_direct_record_value_has_no_pointer_base
+#print axioms QCore.ScalarNoOpAliasRead.a_record_pointer_access_carries_its_base
+#print axioms QCore.ScalarNoOpAliasRead.every_admitted_whitelist_access_keeps_all_premises
+#print axioms QCore.Vectors.ScalarNoOpAliasReadVectors.whitelist_vectors_hold

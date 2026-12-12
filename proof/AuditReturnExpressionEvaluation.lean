@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ReturnExpressionEvaluation
+import QCore.Vectors.ReturnExpressionEvaluationVectors
 
 -- Card B01-RETURN-EXPRESSION. Rust model:
 -- `Parser::return_expression_instruction` in
@@ -32,3 +33,8 @@ import QCore.ReturnExpressionEvaluation
 #print axioms QCore.ReturnExpressionEvaluation.an_unvalidated_alias_read_stays_refused
 #print axioms QCore.ReturnExpressionEvaluation.a_tracked_base_stays_refused
 #print axioms QCore.ReturnExpressionEvaluation.a_conditional_opaque_result_stays_refused
+#print axioms QCore.ReturnExpressionEvaluation.an_opaque_collision_stays_refused
+#print axioms QCore.ReturnExpressionEvaluation.admitScalarReturn_iff_Admitted
+#print axioms QCore.ReturnExpressionEvaluation.admitOpaqueReturn_iff_OpaqueAdmitted
+#print axioms QCore.Vectors.ReturnExpressionEvaluationVectors.scalar_return_vectors_hold
+#print axioms QCore.Vectors.ReturnExpressionEvaluationVectors.opaque_return_vectors_hold

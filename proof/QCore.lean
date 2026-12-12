@@ -662,6 +662,7 @@ import QCore.TranslationValidation
 import QCore.TransparentUnionReader
 import QCore.TwoDerivationAdmission
 import QCore.TypeGroupQualifiedPointer
+import QCore.TypeQueryAndScalarForget
 import QCore.TypeQueryPositions
 import QCore.TypedAccessPathPositionResiduals
 import QCore.TypedAccessPathPositions
@@ -697,14 +698,19 @@ import QCore.VariadicNested
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.BranchConditionCallVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
+import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.TypeQueryAndScalarForgetVectors
 import QCore.Vectors.ValueConnectivesVectors
+import QCore.Vectors.VariadicNestedVectors
 import QCore.VerdictSemigroup
 import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin

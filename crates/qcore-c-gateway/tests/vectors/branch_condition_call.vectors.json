@@ -1,0 +1,120 @@
+{
+  "lean_audit": "AuditBranchConditionCall.lean",
+  "lean_module": "QCore.BranchConditionCall",
+  "module": "branch_condition_call",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Frequency",
+          "name": "frequency"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "externally_declared"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "call_modeled"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "residual_neutral"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_input_type": "Candidate",
+      "lean_output_type": "Bool",
+      "name": "admits",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "exactly_once_external_modeled_neutral_admitted",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "exactlyOnce",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "short_circuit_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "shortCircuit",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "conditional_ternary_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "conditional",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "type_operator_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "typeOperator",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "multiple_calls_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "multipleCalls",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "locally_defined_callee_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": false,
+            "frequency": "exactlyOnce",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "unmodeled_call_refused",
+          "input": {
+            "call_modeled": false,
+            "externally_declared": true,
+            "frequency": "exactlyOnce",
+            "residual_neutral": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "non_neutral_residual_refused",
+          "input": {
+            "call_modeled": true,
+            "externally_declared": true,
+            "frequency": "exactlyOnce",
+            "residual_neutral": false
+          }
+        }
+      ]
+    }
+  ]
+}
