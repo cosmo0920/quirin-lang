@@ -1,8 +1,10 @@
 # PR2-LANG — Stack-Capturable Locals (CT44) and Raw Pointers (CT47)
 
-Card `PR2-LANG`, branch `card/pr2-lang`, base `55ed2ccf3`.
+Card `PR2-LANG`, branch `card/pr2-lang`, base `55ed2ccf3`, measured tip `1ad0c2eec`.
 
-*(Part A design committed first; Parts B and C and gate evidence follow in subsequent commits on this branch.)*
+## Increment paragraph
+
+**PR2-LANG** (stack-capturable locals for CT44 and raw pointers for CT47). Implements both missing language features on the scoped-task route (`source.tasks.copy.v1` / `ScopedOwnedTasksV1` / `ScopedReadLoansV1`), allocates zero new `Q` diagnostic codes (documented condition widenings on `Q020` and `Q600` in §L21), and binds **CT44** and **CT47** directly to them. For **CT44**, adds frame-local stack cells (`stack<T>`, `borrow<stack<T>>`, `qcore_stack_local`, `qcore_stack_read`) classified as `TransferKind::StackLocal` / `StackBorrow` with automatic frame-exit reclamation once all borrows are joined, refusing frame exit (`Q600 ScopeBusy` / `cleanup preempted`), environment move (`Q600 LoanOutstanding`), and explicit drop (`Q600 LoanOutstanding`) before join, proved sound in `QCore.StackCapture` (`AuditStackCapture.lean`, 16 audited theorems) and bound to widened `CT44/case.qr` (re-pinned `CT44_LEAN_REFUSAL_DIGEST = 10223856989970973659`, prior heap-buffer controls preserved). For **CT47**, adds first-class raw pointers (`ptr<const, T>`, `ptr<mut, T>`, `qcore_raw_ptr`) that are locally `Copy` within one thread (`let q = p;`) and classified as `TransferKind::RawPointer` (`Never(NoTransferOrShareContract)`), refusing every cross-thread capture mode at `Q600` (proved in `QCore.Transferability` with conservativity over all prior 17 kinds and 15 tags, and bound to widened `CT47/case.qr`, re-pinned `CT47_LEAN_REFUSAL_DIGEST = 223272952942867573`, prior `own<Buffer>` controls preserved plus `write_capture.qr`). Retires `CTP2-CT44-STACK-CAPTURE-BOUNDARY`, `CTP2-CT47-RAW-POINTER-BOUNDARY`, and `CT47-WRITE-CAPTURE-UNEXERCISED`, and moves CT44 and CT47 from partial to full on the CT case-bound proof row.
 
 ---
 
@@ -150,3 +152,130 @@ Modeless capture (`spawn s reader(p)`) remains refused at `Q000` (grammar).
   - `rawPointerRefusalNamesMissingContract`: `∀ m ∈ allModes, m ≠ .write → refuse .rawPointer m = some (.kindNotTransferable .noTransferOrShareContract)`;
   - **Conservativity (`conservativity_over_prior_seventeen_kinds`)**: every existing `transferable`, `ofDeclaredTag`, `admits`, and `admitsCapture` cell over the prior 17 kinds and 15 tags is identically preserved.
 - Artifact-bound CT47 theorem and digest in `proof/QCore/StackCapture.lean` / `proof/QCore/CtTaskRefusals.lean`.
+
+---
+
+## Part B — Implementation
+
+### B.1. File-by-file changes
+
+#### Runtime, core IR, frontend, and verification (`crates/*/src`)
+
+Every change under `crates/*/src` is strictly additive for the two new language features (`stack<T>`/`borrow<stack<T>>` and `ptr<const|mut, T>`); existing programs without these constructs follow the exact prior code paths and produce identical verdicts and digests:
+
+- `crates/qcore-core/src/transfer.rs`: added `TransferKind::{StackLocal, StackBorrow, RawPointer}` (20 kinds total) and `NotTransferable::NoTransferOrShareContract`; set `received_kind(StackLocal, LendShare(_)) = StackBorrow`; kept `of_declared_type(DeclaredTypeTag::Pointer) = TransferKind::Unmodeled` for exact conservativity.
+- `crates/qcore-core/src/task_execution.rs`: added `ScalarType::{StackLocal, StackBorrow, RawPointer}`, `TaskInstructionKind::{InitStackLocal, ReadStackLocal, DropStackLocal, TakeRawPtr}`, automatic frame-exit reclamation for unborrowed `StackLocal` slots in `State::exit`, and defense-in-depth refusal of `RawPointer` across `TrySpawn` and `Return`.
+- `crates/qcore-core/src/task_execution/reference.rs`: added reference-interpreter semantics for `InitStackLocal`, `ReadStackLocal`, `DropStackLocal`, and `TakeRawPtr`.
+- `crates/qcore-core/src/composed_tasks.rs`: handled the new `TaskInstructionKind` variants in composed-task IR projection.
+- `crates/qcore-core/src/task_c_emit.rs`: lowered `StackLocal(T)` to C11 stack-local storage (no `malloc`/`free`), `StackBorrow(T)` to `const T *`, and local-only `RawPointer` to `const T *`/`T *`; skipped `buffer->generation` logging on stack-local loans so C emission never dereferences a stack pointer as `struct qcore_buffer *`.
+- `crates/qcore-frontend/src/frontend.rs`: added `qcore_stack_local`, `qcore_stack_read`, and `qcore_raw_ptr` to `is_reserved_source_word` (each censused at 0 occurrences across tracked files; `stack` and `ptr` remain contextual).
+- `crates/qcore-frontend/src/source_tasks.rs`: added contextual parsing for `stack<T>`, `borrow<stack<T>>`, and `ptr<const|mut, T>` with angle-bracket-depth-aware parameter splitting; lowering for `qcore_stack_local`, `qcore_stack_read`, `qcore_raw_ptr`, `drop` on `StackLocal`, and local `Copy` bind (`let q = p;`) for `RawPointer`; formatted `TransferRefusal::KindNotTransferable(NoTransferOrShareContract)` at `Q600`.
+- `crates/qcore-verification/src/driver.rs`: handled `ScalarType::{StackLocal, StackBorrow, RawPointer}` in `result_profile` and `read_loan_profile`.
+
+No files under `compiler/src` were modified.
+
+#### Specifications and documentation
+
+- `docs/QCORE_SPEC_r0_3.md`: added normative §L16.4 items 5 (`stack<T>` / `borrow<stack<T>>`) and 6 (`ptr<const|mut, T>`), and documented §L21 condition widenings on `Q020` and `Q600`.
+- `docs/QCORE_IMPLEMENTED_GRAMMARS_r0_3.md`: updated §G02a EBNF and semantic side conditions for `stack<T>`, `borrow<stack<T>>`, `ptr<const|mut, T>`, `qcore_stack_local`, `qcore_stack_read`, and `qcore_raw_ptr`.
+
+#### Tests and unit coverage
+
+- `crates/qcore-core/tests/unit/transfer.rs`: added unit tests for `StackLocal`, `StackBorrow`, and `RawPointer` transferability and conservativity over all prior 17 kinds and 15 tags; updated `short_leaf_lists()` length assertion (`1 + 20 + 20*20 = 421`).
+- `crates/qcore-frontend/tests/stack_and_raw_pointer.rs`: added 9 frontend tests covering positive and negative controls for every new diagnostic and capture mode (stack join before exit, frame exit before join, move before join, drop before join, return-escape refusal, local raw-pointer `Copy`, raw-pointer refusal across every capture mode, malformed `ptr<i32>` refusal, and `ptr<mut, T>` from read-only borrow refusal).
+- `compiler/tests/qr_lexical_selector_census.rs`: updated pinned function-header `effects { spawn, join }` file counts from 154 to 161 to account for the 7 newly tracked `.qr` control fixtures under `compiler/tests/fixtures/ct/CT44/` and `CT47/`.
+
+### B.2. Lean theorems added and audit count
+
+All Lean modules compile cleanly under Lean 4.35.0 with `-DwarningAsError=true`, zero `sorry`/`admit`, and zero project axioms. Total audited theorems across the repository: **639** (`check_lean_audits.py` exit 0).
+
+1. **`proof/QCore/Transferability.lean` (`proof/AuditTransferability.lean`)** — 6 new audited theorems:
+   - `rawPointerIsNeverTransferable`: `∀ m ∈ allModes, admits .rawPointer m = none`.
+   - `rawPointerNeverAdmitsAnyCapture`: `∀ m ∈ allModes, ∀ p ∈ allKinds, admitsCapture .rawPointer m p = none`.
+   - `rawPointerRefusalNamesMissingContract`: every non-`write` mode on `.rawPointer` refuses with `.kindNotTransferable .noTransferOrShareContract`.
+   - `stackLocalOnlyMovesOrLendsReadShare`: `.stackLocal` admits only `.move` and `.readShare`.
+   - `stackBorrowIsNeverTransferable`: `∀ m ∈ allModes, admits .stackBorrow m = none`.
+   - `conservativity_over_prior_seventeen_kinds`: every `transferable`, `ofDeclaredTag`, `admits`, and `admitsCapture` cell over all prior 17 kinds and 15 `DeclaredTag`s is identically preserved.
+2. **`proof/QCore/StackCapture.lean` (`proof/AuditStackCapture.lean`)** — 16 new audited theorems:
+   - Safety invariant & soundness: `initialState_safe`, `stepStack_preserves_safe`, `replayStack_preserves_safe`, `admitted_stack_capture_never_accesses_after_frame_exit`.
+   - Expiring shapes refused: `frame_exit_before_join_is_refused`, `environment_move_before_join_is_refused`, `explicit_drop_before_join_is_refused`, `ct44_stack_capture_frame_exit_is_refused`, `ct44_stack_capture_move_before_join_is_refused`, `ct44_stack_capture_drop_before_join_is_refused`.
+   - Admitting controls: `join_before_frame_exit_is_admitted`, `move_after_join_is_admitted`.
+   - CT47 raw-pointer refusal theorems: `ct47_raw_pointer_copy_capture_is_refused_by_name`, `ct47_raw_pointer_every_mode_refused`.
+   - Artifact-bound refusal digests: `ct44_refusal_digest` (`= 10223856989970973659`) and `ct47_refusal_digest` (`= 223272952942867573`).
+3. **Supporting updates to existing Lean modules** (regenerated `proof/QCore.lean` via `scripts/gen_lean_roots.py`):
+   - `proof/QCore/CtTaskRefusals.lean` (`proof/AuditCtTaskRefusals.lean`): added `.stackLocal`, `.stackBorrow`, `.rawPointer` to `encodeKind`; renamed prior control digest theorems to `heap_buffer_drop_control_digest_ct44` and `owned_buffer_copy_control_digest_ct47` so `proof_leg_digests.rs` sees one authoritative digest per case while preserving all prior control proofs.
+   - `proof/QCore/Ct44Ct47Boundaries.lean` (`proof/AuditCt44Ct47Boundaries.lean`): updated the shareable-kinds theorem to include `.stackLocal`.
+   - `proof/QCore/Closures.lean`: updated `closureKind` so `.stackLocal` under `.lend` yields `.stackBorrow` (preserving closure-transferability soundness).
+
+---
+
+## Part C — CT44 and CT47 Bindings
+
+### C.1. Widened artifacts and preserved controls
+
+Neither CT44 nor CT47 belongs to any `artifact_identity.shared_fixture_groups` entry in `docs/reevaluation/ct_manifest.json`. Both artifacts were widened via route c while preserving all prior controls:
+
+- **CT44 (`compiler/tests/fixtures/ct/CT44/`)**:
+  - `case.qr`: widened to a `stack<i32>` local borrowed (`read local share FULL` → `borrow<stack<i32>>`) by a spawned worker whose owning frame exits before join (`Q600 ScopeBusy` / `cleanup preempted`).
+  - New stack-capture controls in `CT44/expected.json`: `stack_join_before_exit.qr` (admitted positive control), `stack_move_before_join.qr` (refused `Q600 LoanOutstanding`), `stack_drop_before_join.qr` (refused `Q600 LoanOutstanding`).
+  - Preserved heap-buffer controls: `heap_drop_before_join.qr` (the prior `CT44/case.qr`), plus all prior heap-buffer drop, move, and frame-exit refusal checks in `compiler/tests/ct_task_refusal_proof_legs.rs`.
+- **CT47 (`compiler/tests/fixtures/ct/CT47/`)**:
+  - `case.qr`: widened to a `ptr<const, i32>` raw pointer (`qcore_raw_ptr`) captured with `copy` across a spawn boundary with no transfer/share contract (`Q600 KindNotTransferable(NoTransferOrShareContract)`).
+  - New controls in `CT47/expected.json`: `raw_ptr_local_copy.qr` (admitted positive control demonstrating local `Copy` `let q = p;` within one thread alongside a scalar worker) and `write_capture.qr` (refused `Q600 WriteCaptureUnimplemented`, exercising the `write` capture arm).
+  - Preserved `own<Buffer>` controls: `owned_buffer_copy.qr` (the prior `CT47/case.qr`), plus all prior `own<Buffer>` copy and write refusal checks in `compiler/tests/ct_task_refusal_proof_legs.rs`.
+
+### C.2. Digest re-pins (allowed by card brief) and Rust proof legs
+
+- `compiler/tests/ct_task_refusal_proof_legs.rs`:
+  - Re-pinned `CT44_LEAN_REFUSAL_DIGEST = 10223856989970973659` (reason: `CT44/case.qr` widened from heap `own<Buffer>` drop-before-join to `stack<i32>` frame-exit-before-join, bound to `QCore.StackCapture.ct44_refusal_digest`).
+  - Re-pinned `CT47_LEAN_REFUSAL_DIGEST = 223272952942867573` (reason: `CT47/case.qr` widened from `own<Buffer>` copy capture to `ptr<const, i32>` raw-pointer copy capture, bound to `QCore.StackCapture.ct47_refusal_digest`).
+  - Retained all prior heap-buffer and `own<Buffer>` control assertions (`heap_buffer_drop_control_digest_ct44` and `owned_buffer_copy_control_digest_ct47` remain checked).
+  - No other case's digest, fixture, expected outcome, or stage moved (`compiler/tests/proof_leg_digests.rs` 3/3 passed; `compiler/tests/ct_corpus.rs` 8/8 passed).
+- `docs/reevaluation/ct_manifest.json`: updated `semantic_profile` on CT44 and CT47 only.
+
+### C.3. Discharged follow-ups and open items
+
+- **Retired** (via `integration-amendments.json`):
+  - `CTP2-CT44-STACK-CAPTURE-BOUNDARY` — discharged by `stack<T>` / `borrow<stack<T>>`, `QCore.StackCapture`, and widened `CT44/case.qr`.
+  - `CTP2-CT47-RAW-POINTER-BOUNDARY` — discharged by `ptr<const|mut, T>`, `TransferKind::RawPointer` / `QCore.Transferability`, and widened `CT47/case.qr`.
+  - `CT47-WRITE-CAPTURE-UNEXERCISED` — discharged by `CT47/write_capture.qr` driving `WriteCaptureUnimplemented` through `ct_corpus` and `ct_task_refusal_proof_legs`.
+- **Status update** (via `status_edits` in `integration-amendments.json`, without editing `docs/STATUS.md` directly): moves CT44 and CT47 from partial to full on the CT case-bound proof row.
+- **Open items:** none remaining for CT44 or CT47.
+
+---
+
+## Findings
+
+1. **`ptr` must remain contextual:** `ptr` is used as a parameter identifier in existing `.qv` files, so it was not added to `is_reserved_source_word`; malformed `ptr<i32>` (missing `const`/`mut`) continues to refuse at `Q020`.
+2. **Exact conservativity of `of_declared_type(DeclaredTypeTag::Pointer)`:** keeping `of_declared_type(DeclaredTypeTag::Pointer) = TransferKind::Unmodeled` preserves all 15 existing `DeclaredTypeTag` mappings (including `Ct44Ct47Boundaries.declared_pointer_tag_is_unmodeled`) while elaborated `ptr<const|mut, T>` maps to `TransferKind::RawPointer`.
+3. **C11 emission guard on stack-local loans:** `task_c_emit.rs` logs `s_{slot}.value.buffer->generation` on `Loan` at `TrySpawn`/`Join`; stack-local slots must be excluded from buffer-generation logging so emitted C never dereferences a stack pointer as `struct qcore_buffer *`.
+4. **Closure-transferability parity (`proof/QCore/Closures.lean`):** extending `Kind` with `.stackLocal` and `.stackBorrow` required updating `closureKind .stackLocal .lend = .stackBorrow` so closure-capture soundness stays aligned with `Transferability.receivedKind`.
+
+## Files likely to conflict with `PR2-CT16`
+
+- `proof/QCore.lean` (regenerated by `scripts/gen_lean_roots.py`)
+- `compiler/tests/qr_lexical_selector_census.rs` (function-header `spawn`/`join` file count updated +7 for the new CT44/CT47 control fixtures)
+- `docs/reevaluation/ct_manifest.json` (this card touched CT44 and CT47 entries only)
+- `docs/reports/INDEX.md`, `docs/reports/README.md`, and category index files (regenerated by `scripts/build_docs_index.py`)
+- `docs/STATUS.md` (via `status_edits` in `integration-amendments.json`)
+
+## Gate evidence
+
+All gate runs were executed on measured tip `1ad0c2eec` (plus Windows-target Clippy on `9d2747054`, with only the two integer literal updates in `compiler/tests/qr_lexical_selector_census.rs` between `9d2747054` and `1ad0c2eec`):
+
+| Command | Exit | Counts / Result | Log / Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_scope.py --base 55ed2ccf3 --out <wt>/private/gate-3` | `0` | 8/8 steps passed (auto-selected `full` because diff reaches `qcore-core`) | `private/gate-3/gate.json` |
+| ↳ `submodules` | `0` | 1 submodule, 0 drifted (0.0s) | `private/gate-3/submodules.log` |
+| ↳ `fmt` (`cargo fmt --all -- --check`) | `0` | clean (5.7s) | `private/gate-3/fmt.log` |
+| ↳ `clippy` (`cargo clippy --all-targets -- -D warnings`) | `0` | clean (3.7s) | `private/gate-3/clippy.log` |
+| ↳ `lean` (`scripts/check_lean_audits.py`) | `0` | **639 audits** (16.2s) | `private/gate-3/lean.log` |
+| ↳ `python` (`unittest discover -s scripts/tests`) | `0` | **918 tests**, 0 skipped (132.0s) | `private/gate-3/python.log` |
+| ↳ `rust-suite` (`scripts/run_test_binaries.py`) | `0` | **760 units, 11,032 passed, 0 failed**, 25 ignored, 152 filtered, 806 summaries (905.8s) | `private/gate-3/rust-suite/summary.json` |
+| ↳ `probe-reevaluation_probe` | `0` | pass (0.2s) | `private/gate-3/probe-reevaluation_probe.log` |
+| ↳ `probe-reevaluation_followup` | `0` | pass (0.5s) | `private/gate-3/probe-reevaluation_followup.log` |
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-core -p qcore-frontend -p qcore-verification -p qcore-compiler --all-targets -- -D warnings` | `0` | clean (36.08s, on `9d2747054`) | `private/gate-slot/20261212T081756Z-1450195-build.json` |
+| `python3 docs/reports/archive/language-and-tooling/windows-ci-llp64-fixtures-2/scripts/llp64_fixture_scan.py compiler/tests/qr_lexical_selector_census.rs compiler/tests/ct_task_refusal_proof_legs.rs crates/qcore-frontend/tests/stack_and_raw_pointer.rs crates/qcore-core/tests/unit/transfer.rs` | `0` | `0 counted, 0 found` | stdout |
+| `python3 scripts/apply_amendments.py docs/reports/pr2-lang-stack-and-raw-pointer/integration-amendments.json --check` | `0` | valid; retires 3 follow-ups; `status_edits` matches base `55ed2ccf3` | stdout |
+| `python3 scripts/check_report_hygiene.py` | `0` | pass | stdout |
+| `python3 scripts/build_docs_index.py --check` | `0` | pass | stdout |
