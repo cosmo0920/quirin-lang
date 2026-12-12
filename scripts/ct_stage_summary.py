@@ -205,6 +205,11 @@ EVIDENCE_FILES = [
     # direct non-reclamation binding) proof-stage flips, superseding T00's
     # frozen archive by declaration without editing it (constraint 21).
     "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
+    # Card `CTP-8`: CT24 composed cleanup-before-join refusal proof-stage flip
+    # (route b, QCore.Ct24CleanupBeforeJoin), superseding
+    # `ct24-cleanup-task-composition/ct_stage_evidence.json` by declaration
+    # without editing it (constraint 21).
+    "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

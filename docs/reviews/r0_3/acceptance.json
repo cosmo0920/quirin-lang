@@ -287,7 +287,8 @@
       "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
       "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
       "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
-      "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json"
+      "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
+      "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json"
     ],
     "reporting_host": "linux",
     "stage_histogram": {
@@ -369,13 +370,11 @@
         "not_applicable": 49
       },
       "proof": {
-        "executed": 49,
-        "unassessed": 1
+        "executed": 50
       }
     },
     "depth_profile": {
-      "proof": 49,
-      "task_ledger_check": 1
+      "proof": 50
     },
     "observation_counts": {
       "atomic_publication_check": 1,
@@ -392,7 +391,7 @@
       "native_execution": 51,
       "native_sanitized": 32,
       "parse": 50,
-      "proof": 49,
+      "proof": 50,
       "sequential_reference_execution": 1,
       "sequential_whole_program": 2,
       "task_ledger_check": 23,
@@ -510,7 +509,7 @@
       "CT21": "proof",
       "CT22": "proof",
       "CT23": "proof",
-      "CT24": "task_ledger_check",
+      "CT24": "proof",
       "CT25": "proof",
       "CT26": "proof",
       "CT27": "proof",

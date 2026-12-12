@@ -251,14 +251,28 @@ class SummaryTest(unittest.TestCase):
             "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
         )
         self.assertEqual(merged["CT34"]["supersedes"], self.SUPERSEDING)
-        # An unsuperseded record is still read for every case it alone claims.
-        # CT41 was the example until card CTP-4 superseded it; CT24 is claimed
-        # by its own mapping record alone (it is withdrawn, constraint 25).
+        # Card CTP-8 superseded CT24's mapping record with its proof-leg record,
+        # leaving every mapped case superseded by a later lane record.
         self.assertEqual(
             merged["CT24"]["source"],
+            "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+        )
+        self.assertEqual(
+            merged["CT24"]["supersedes"],
             "docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json",
         )
-        self.assertNotIn("supersedes", merged["CT24"])
+        # An unsuperseded record is still read for every case it alone claims.
+        with MutableRoot() as scratch:
+            ctp8 = "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json"
+            data = scratch.read_evidence(ctp8)
+            del data["mapped_case_stage_matrix"]["CT24"]
+            scratch.write_evidence(ctp8, data)
+            unsuperseded = summary.merge_evidence(scratch.directory)
+            self.assertEqual(
+                unsuperseded["CT24"]["source"],
+                "docs/reports/ct24-cleanup-task-composition/ct_stage_evidence.json",
+            )
+            self.assertNotIn("supersedes", unsuperseded["CT24"])
 
     def test_an_undeclared_second_claim_on_a_case_fails_closed(self):
         with MutableRoot() as scratch:
