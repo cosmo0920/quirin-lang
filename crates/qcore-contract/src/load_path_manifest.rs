@@ -102,9 +102,11 @@
 //! its own crates ([`LoadPathExtension`]).
 
 mod admission;
+mod replay;
 use admission::ProviderInclude;
 pub use admission::{CheckerIdentity, ProviderAdmission, admission_candidate};
 use qcore_schemas::taint::{TaintFlag, TaintMask};
+pub use replay::{ReplaySnapshot, ReplaySource};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -209,6 +211,8 @@ struct Manifest {
     overrides: Option<Vec<OverrideRecord>>,
     #[serde(default)]
     checkers: Option<Vec<CheckerRecord>>,
+    #[serde(default)]
+    replay_sources: Option<Vec<ReplaySource>>,
 }
 
 #[derive(Deserialize)]
@@ -260,6 +264,8 @@ pub struct CheckerBinding {
     pub package: PathBuf,
     /// Operator-approved identity for an external checker.
     pub approved: Option<CheckerIdentity>,
+    /// Held by the operator, never read from provider settings.
+    pub replay: Option<std::sync::Arc<ReplaySnapshot>>,
     /// From the catalog, independent of what the checker reports.
     pub taint: TaintMask,
 }
@@ -491,6 +497,12 @@ fn read_manifest(
         return Err(refuse(
             &origin,
             "unsupported load-path manifest schema or no crates".into(),
+        ));
+    }
+    if manifest.replay_sources.is_some() && manifest.extends.is_none() {
+        return Err(refuse(
+            &origin,
+            "replay_sources requires an extending catalog".into(),
         ));
     }
     let base = path.parent().unwrap_or_else(|| Path::new("."));
@@ -1158,6 +1170,15 @@ fn read_manifest(
         )
         .map_err(|e| refuse(&origin, e))?;
     }
+    let catalog_sha256 = sha256_hex(text.as_bytes());
+    let replay = replay::capture(
+        base,
+        &catalog_sha256,
+        manifest.replay_sources.unwrap_or_default(),
+        &admissions,
+        &crates,
+    )
+    .map_err(|e| refuse(&origin, e))?;
     let mut checkers = Vec::new();
     for (checker_base, record) in raw_checkers {
         let owner = crates
@@ -1203,6 +1224,9 @@ fn read_manifest(
             .transpose()?;
         checkers.push(CheckerBinding {
             approved,
+            replay: replay
+                .get(&(record.user_crate.clone(), record.module.clone()))
+                .cloned(),
             taint: provider_taint
                 .get(&record.user_crate)
                 .cloned()
@@ -1270,7 +1294,7 @@ fn read_manifest(
         extension_elements: all_extensions,
         taint: total_taint,
         extension: Some(LoadPathExtension {
-            catalog_sha256: sha256_hex(text.as_bytes()),
+            catalog_sha256,
             admissions,
             base: base_path,
             base_sha256,

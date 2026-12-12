@@ -51,6 +51,11 @@ fn package(template: &str) -> Result<PluginManifest, String> {
     let mut expected: PluginManifest =
         serde_json::from_str(embedded(template)?).map_err(|e| e.to_string())?;
     expected.validate().map_err(|e| e.to_string())?;
+    // The admitted Linux profile denies readlink. Open the running image
+    // directly, without resolving a mutable pathname or trusting argv[0].
+    #[cfg(target_os = "linux")]
+    let executable = "/proc/self/exe";
+    #[cfg(not(target_os = "linux"))]
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     expected.package_digest = sha256_hex(&std::fs::read(executable).map_err(|e| e.to_string())?);
     let mut bytes = Vec::new();

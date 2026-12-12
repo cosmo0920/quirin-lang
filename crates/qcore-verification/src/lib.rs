@@ -21,6 +21,7 @@ pub(crate) use qcore_verifier_host as verifier_plugin;
 
 pub mod atomic_publication_source;
 pub mod obligation_derivation;
+pub mod user_contract_replay;
 pub mod verify_dispatch;
 pub mod witness_replay;
 

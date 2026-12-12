@@ -201,7 +201,11 @@ impl Tree {
         fs::create_dir_all(&package).unwrap();
         let mut template = manifest();
         let body = match checker {
-            Checker::Answer(..) => "/bin/cat > /dev/null\n/bin/cat response.bin",
+            Checker::Answer(..) => {
+                r#"while IFS= read -r line; do :; done
+IFS= read -r answer < response.bin
+printf "$answer""#
+            }
             Checker::Sleep => {
                 template.limits.timeout_ms = 300;
                 "/bin/cat > /dev/null\nsleep 5"
@@ -241,12 +245,19 @@ impl Tree {
                 evidence: evidence.then(|| proposal(&request, &installed)),
                 taint: Default::default(),
             };
-            fs::write(
-                package.join("response.bin"),
-                encode_protocol_frame(&response, DEFAULT_MAX_FRAME_BYTES).unwrap(),
-            )
-            .unwrap();
+            self.write_response(&response);
         }
+    }
+
+    // Use only shell builtins. Admitted processes cannot launch a child,
+    // and binary protocol frames can contain NUL bytes.
+    fn write_response(&self, response: &VerificationResponseV2) {
+        use std::fmt::Write;
+        let mut octal = String::new();
+        for byte in encode_protocol_frame(response, DEFAULT_MAX_FRAME_BYTES).unwrap() {
+            write!(&mut octal, "\\{byte:03o}").unwrap();
+        }
+        fs::write(self.package().join("response.bin"), format!("{octal}\n")).unwrap();
     }
 
     fn quirin(&self, args: &[&str]) -> Output {
@@ -891,8 +902,23 @@ fn preview_settings(tree: &Tree, settings: &str) -> Output {
         .unwrap()
 }
 
+#[path = "user_contract_plugins/body_replay.rs"]
+mod body_replay;
+
 fn reviewed_tree() -> (Tree, Value) {
+    reviewed_module(None)
+}
+
+fn reviewed_module(declarations: Option<&str>) -> (Tree, Value) {
     let tree = Tree::new(true);
+    if let Some(module) = declarations {
+        fs::write(
+            tree.0
+                .join("user/quirin-provider-acme/contracts/acme/pool.qv"),
+            module,
+        )
+        .unwrap();
+    }
     tree.install(&Checker::Answer(ProposedVerdict::Safe, true));
     succeeded(&tree.quirin(&[
         "plugin",
@@ -1088,7 +1114,7 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
     template.plugin_id = PluginId::new("beta.pool_check").unwrap();
     template.targets[0].library = "beta".into();
     let script = format!(
-        "#!/bin/sh\n/bin/cat >/dev/null\nprintf malformed\nexit 0\n{}\n",
+        "#!/bin/sh\nwhile IFS= read -r line; do :; done\nprintf malformed\nexit 0\n{}\n",
         envelope(&serde_json::to_string(&template).unwrap())
     );
     write_executable(&package.join("check.sh"), script.as_bytes());

@@ -1,0 +1,14 @@
+module contract;
+extern fn acme_pool_get() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};
+extern fn acme_pool_put(item: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(item);
+    ensures normal resource_return_none();
+};

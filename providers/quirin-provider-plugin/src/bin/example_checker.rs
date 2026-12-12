@@ -14,16 +14,15 @@
 
 //! A worked checker plugin written with the SDK (card
 //! W45-USER-CONTRACT-PLUGINS): it answers every request for the `acme`
-//! library's pool contracts with a `Safe` **claim** and no certificate.
-//!
-//! The audit's firewall reads that as `Pending` (`plugin-claim-uncertified`):
-//! a claim with nothing the audit can check is not a proof. A checker that
-//! wants its `Safe` to count must return evidence a trusted-core checker in
-//! the audit replays, and no such checker exists for user contracts yet.
+//! library's pool contracts with a claim. The ordinary fixture has no
+//! certificate. For the body-replay fixture the plugin proposes specific
+//! modes. The host checks these against the declarations and C body.
 
+use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
 use qcore_schemas::plugin::{
     PluginManifest, ProposedVerdict, VerificationRequestV2, VerificationResponseV2,
 };
+use qcore_schemas::witness::{USER_CONTRACT_BODY_PROFILE, UserContractMode};
 use quirin_provider_plugin::checker;
 
 fn propose(
@@ -33,6 +32,28 @@ fn propose(
     let functions = checker::requested_functions(request);
     if functions.is_empty() || !functions.iter().all(|name| name.starts_with("acme_pool_")) {
         return None;
+    }
+    if request.assumptions.get(USER_CONTRACT_BODY_PROFILE) == Some(&true) {
+        let modes = vec![
+            UserContractMode {
+                function: "acme_pool_get".into(),
+                parameters: vec![],
+                result: ResourceReturnMode::None,
+            },
+            UserContractMode {
+                function: "acme_pool_put".into(),
+                parameters: vec![ResourceParameterMode::Borrowed],
+                result: ResourceReturnMode::None,
+            },
+        ];
+        let evidence = checker::user_contract_body_evidence(request, manifest, modes)?;
+        return Some(checker::respond(
+            request,
+            manifest,
+            ProposedVerdict::Safe,
+            "proposing resource modes for the example pool implementation",
+            Some(evidence),
+        ));
     }
     Some(checker::respond(
         request,

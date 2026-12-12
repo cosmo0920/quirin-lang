@@ -324,6 +324,28 @@ pub struct UserContractCheckWitness {
     pub discharged_functions: BTreeSet<String>,
 }
 
+/// A checker can request independent replay only for an operator-selected
+/// implementation. The digest identifies the held C text, never a path the
+/// checker can ask the host to open.
+pub const USER_CONTRACT_BODY_PROFILE: &str = "quirin.user-contract-body.v2";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UserContractBodyWitness {
+    pub task_digest: String,
+    pub implementation_sha256: String,
+    /// Exactly one per bound symbol, in strictly increasing symbol order.
+    pub modes: Vec<UserContractMode>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UserContractMode {
+    pub function: String,
+    pub parameters: Vec<crate::contract::ResourceParameterMode>,
+    pub result: crate::contract::ResourceReturnMode,
+}
+
 /// The witness carried by an evidence-v2 proposal. Adding a kind is an
 /// additive schema change; changing a kind's meaning needs a version bump.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -365,6 +387,9 @@ pub enum SemanticWitness {
     Composition(Box<crate::composition_summary::CompositionWitness>),
     /// A bound user-contract checker witness (`quirin.user-contract-check.v1`).
     UserContractCheck(UserContractCheckWitness),
+    /// Plain resource modes, checked against both independently inferred
+    /// summaries and the exact declarations the operator selected.
+    UserContractBody(UserContractBodyWitness),
 }
 
 impl SemanticWitness {
@@ -384,6 +409,7 @@ impl SemanticWitness {
             Self::CleanupReplay(witness) => &witness.task_digest,
             Self::Composition(witness) => &witness.task_digest,
             Self::UserContractCheck(witness) => &witness.task_digest,
+            Self::UserContractBody(witness) => &witness.task_digest,
         }
     }
 
@@ -400,6 +426,7 @@ impl SemanticWitness {
             Self::CleanupReplay(_) => "cleanup_replay",
             Self::Composition(_) => "composition",
             Self::UserContractCheck(_) => "user_contract_check",
+            Self::UserContractBody(_) => "user_contract_body",
         }
     }
 }
