@@ -2594,7 +2594,7 @@
       "mapping_status": "mapped",
       "route": "composed_epoch",
       "source_fixture": "compiler/tests/fixtures/ct/CT24/case.qr",
-      "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (card CTP-8): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (over QCore.ReadShare, QCore.ErrorRegion and QCore.CleanupTaskComposition) with a cross-checked refusal digest and both admitting controls verified distinct; scope is the composed cleanup-release refusal rule on CT24's artifact (no epoch-bound or native-execution refinement, and faithful Rust/Lean correspondence remains evidence rule 28's review premise).",
+      "semantic_profile": "ComposedEpochTasksV1 (source.epoch.tasks.v1, card CT24-CLEANUP-TASK-COMPOSITION): a flat-epoch plan over a checked scoped-task region whose parent owns `owner`, lends its worker a counted read share at the spawn, and then directly in the exact Result::Ok arm executes a handled region that adopts the same owner. The discharge erases to a real `drop owner;` at the region's own source position, before the later join; the unedited task ledger refuses that release at Q600 LoanOutstanding. The case's own artifact executes parse, elaboration, task lowering and task-ledger checking, then returns from compile_task_source before epoch lowering or epoch-bound checking. Accepted controls do not confer stage credit: the same cleanup after join admits and publishes released=[owner], abandoned=3, and cleanup of an independent owner before join does the same, proving the case is neither a blanket placement refusal nor an unsupported-region fallback. Refused controls pin missing join [Q600], arbitrary nested if/loop and spawn-error-arm placement [Q302], double cleanup-pack use [Q304], and unsupported region-body syntax [Q302]. Direct task-scope regions retain the prior after-every-creation-and-join gate; only this exact success-arm statement receives the conditional placement. Region strict credit remains creator-local and does not settle or abandon the child's epoch grant. No native evidence: the case is refused before emission. Proof stage (cards CTP-8 and PR-BOUNDARY): compiler/tests/ct24_proof_leg.rs::ct24_artifact_is_the_lean_proved_cleanup_before_join_refusal binds CT24's own lowered erased TaskModule and ComposedRegion to QCore.Ct24CleanupBeforeJoin (cross-checked refusal digest 9020470589488188681) and QCore.Ct24RefusalCompleteness, proving split invariance, non-existence of any admissible epoch-lowered or C-emitted counterpart under any epoch plan or continuation (including the later join), and well-accountedness of CT24's own epoch plan on both admitting controls. Full coverage of CT24's Reject scenario under evidence rule 28's standing Rust-to-Lean correspondence premise.",
       "stages": {
         "parse": {
           "status": "executed",
@@ -4125,7 +4125,7 @@
       "mapping_status": "mapped",
       "route": "legacy_c",
       "source_fixture": "compiler/tests/fixtures/ct/CT40/case.c",
-      "semantic_profile": "UnrestrictedC11ResourceProjection",
+      "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT40/case.c and all three controls no_publication.c, plain_pointer.c, no_release.c; proves fail-closed all-paths publication refusal, §L21.2 unit join to Unknown, and _Atomic qualifier invariance, covering expected `Not certified; unsupported lifetime/publication protocol` under evidence rule 28's standing C-extraction and Rust-to-Lean correspondence premises; no whole-program C proof claimed)",
       "harness_verdict_mode": "legacy_c_twin",
       "stages": {
         "parse": {
@@ -4392,7 +4392,7 @@
       "mapping_status": "mapped",
       "route": "legacy_c",
       "source_fixture": "compiler/tests/fixtures/ct/CT43/case.c",
-      "semantic_profile": "UnrestrictedC11ResourceProjection",
+      "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT43/case.c and both controls direct_call.c, owned_local.c; proves fail-closed all-paths uncontracted-registration refusal and §L21.2 two-function unit join [on_complete=Safe, subject=Unknown] -> Unknown, covering expected `Unknown; no whole-program proof` under evidence rule 28's standing C-extraction and Rust-to-Lean correspondence premises; no whole-program C proof claimed)",
       "harness_verdict_mode": "legacy_c_twin",
       "stages": {
         "parse": {
@@ -4572,7 +4572,7 @@
       "mapping_status": "mapped",
       "route": "legacy_c",
       "source_fixture": "compiler/tests/fixtures/ct/CT45/case.c",
-      "semantic_profile": "UnrestrictedC11ResourceProjection",
+      "semantic_profile": "UnrestrictedC11ResourceProjection (proof completeness, cards CTP-5 and PR-BOUNDARY: QCore.CtLegacyCProofLegs + QCore.CtLegacyCRefusalCompleteness bound to CT45/case.c and both controls destructor_contract.qv, known_destructor.c; proves fail-closed all-paths uncontracted-destructor refusal and the contract-required-or-unknown dichotomy under §L21.2 unit join, covering expected `Require access contract or report unknown` under evidence rule 28's standing C-extraction, Rust-to-Lean correspondence, and declared-contract premises; no whole-program C proof claimed)",
       "harness_verdict_mode": "legacy_c_twin",
       "stages": {
         "parse": {

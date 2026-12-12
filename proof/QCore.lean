@@ -176,6 +176,7 @@ import QCore.Ct17ErrorPayloadTransfer
 import QCore.Ct20HandlerSiblingJoin
 import QCore.Ct21UndischargedPack
 import QCore.Ct24CleanupBeforeJoin
+import QCore.Ct24RefusalCompleteness
 import QCore.Ct37CompletionCapsule
 import QCore.Ct41VolatilePublication
 import QCore.Ct42SharedProtocolCell
@@ -184,6 +185,7 @@ import QCore.Ct50LifetimeIdentity
 import QCore.CtComposedEpochProofLegs
 import QCore.CtEpochProofLegs
 import QCore.CtLegacyCProofLegs
+import QCore.CtLegacyCRefusalCompleteness
 import QCore.CtMutexGuardProofs
 import QCore.CtReasons
 import QCore.CtTaskRefusals
