@@ -73,6 +73,26 @@ The first Lean build exited 1 on simplification errors. The corrected build
 passed (`lean-1.log`, `lean-2.log`). The LLP64 fixture scan found no hazards
 (`fixture-scan.log`, exit 0).
 
+### Scoped gate
+
+The [command record](scoped/gate.json) preserves the selection and step
+exits with worktree-relative log paths. The initial
+`python3 scripts/gate_scope.py --base 9b36d51bb --out private/provider-launch-isolation/gate`
+started on `e3fc68f9f` and exited 1 solely because the Python report-index
+check failed (one failure in 922 tests). While the Rust suite was queued,
+`python3 scripts/build_docs_index.py` regenerated the indexes (exit 0,
+`index.log`, commit `b00ad815b`). The full Python step with the card base
+then passed all 922 tests (exit 0, `python-corrected.log`).
+
+The remaining eight steps exited 0. The Rust runner selected eight packages
+and seven measure targets and reported 307 units, 314 summaries, 3,768
+passed, 0 failed, 10 ignored, 0 measured and 0 filtered out. The 17
+confined-process tests include all five new cases. The standalone-host
+closed-input deadline and large-response control passed. All 651 Lean
+audits, both reevaluation probes, submodule status, formatting and both
+Clippy steps passed. No provider workspace gate was selected on this card.
+Raw logs remain in `private/provider-launch-isolation/gate/`.
+
 ## Follow-ons
 
 `W45-PLUGIN-EXECUTION-PROFILE` retains the question of configurable policies
