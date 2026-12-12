@@ -949,6 +949,20 @@ fn review_with_signature(tree: &Tree, settings: &str, key: &str, signature: &str
         .unwrap()
 }
 
+const NATIVE_ISOLATION: bool = cfg!(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    target_pointer_width = "64"
+));
+
+fn uncertified_admission() -> &'static str {
+    if NATIVE_ISOLATION {
+        "Pending"
+    } else {
+        "Unknown"
+    }
+}
+
 #[path = "user_contract_plugins/body_replay.rs"]
 mod body_replay;
 
@@ -1050,7 +1064,22 @@ fn reviewed_external_provider_runs_through_selection_and_manifest_only_with_its_
             catalog["includes"][0]
         );
         let binding = &sidecar["plugin_checks"]["bindings"][0];
-        assert_eq!(binding["verdict"], "Pending", "{binding}");
+        assert_eq!(binding["execution_profile"], "linux-admitted-v1");
+        assert_eq!(binding["publisher"], catalog["includes"][0]["publisher"]);
+        if NATIVE_ISOLATION {
+            assert_eq!(binding["isolation"]["outcome"], "completed", "{binding}");
+            assert_eq!(binding["isolation"]["filesystem"], "landlock");
+            assert!(
+                binding["isolation"]["network"]
+                    .as_str()
+                    .unwrap()
+                    .contains("seccomp")
+            );
+        } else {
+            assert_eq!(binding["isolation"]["outcome"], "refused-by-profile");
+            assert!(binding["isolation"]["filesystem"].is_null());
+        }
+        assert_eq!(binding["verdict"], uncertified_admission(), "{binding}");
         assert_eq!(
             binding["taint"],
             json!(["out_of_tree_provider", "unpinned_contract"])
@@ -1058,7 +1087,7 @@ fn reviewed_external_provider_runs_through_selection_and_manifest_only_with_its_
         let report = tree.read(&format!("{name}.json"));
         let unit = Tree::unit(&report, "pool_user.c");
         assert_eq!(unit["taint"], binding["taint"]);
-        assert_eq!(Tree::status(unit, "use_pool"), "Pending");
+        assert_eq!(Tree::status(unit, "use_pool"), uncertified_admission());
         assert_rollup(&report);
     }
     // Even a valid replacement package must not run against old approval.
@@ -1204,7 +1233,10 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
     let sidecar = tree.read("both.contracts.json");
     let rows = &sidecar["plugin_checks"]["bindings"];
     assert_eq!(rows.as_array().unwrap().len(), 2);
-    assert_eq!(rows[0]["verdict"], "Pending");
+    assert_eq!(rows[0]["verdict"], uncertified_admission());
+    for row in rows.as_array().unwrap() {
+        assert_eq!(row["execution_profile"], "linux-admitted-v1");
+    }
     assert_eq!(rows[1]["verdict"], "Unknown");
     assert_eq!(rows[1]["code"], "QP006");
     assert_eq!(
@@ -1212,7 +1244,7 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
             Tree::unit(&tree.read("both.json"), "pool_user.c"),
             "use_pool"
         ),
-        "Pending"
+        uncertified_admission()
     );
     catalog["includes"].as_array_mut().unwrap().pop();
     fs::write(tree.load_path(), catalog.to_string()).unwrap();
@@ -1365,4 +1397,36 @@ fn external_releases_need_valid_signatures_and_the_owner_pinned_key() {
     assert_eq!(fs::read(&settings).unwrap(), original);
     fs::write(&path, catalog.to_string()).unwrap();
     assert!(load_contract_load_path_manifest(&path).is_ok());
+}
+
+#[test]
+fn isolation_refusal_and_lost_approval_never_run_a_legacy_checker() {
+    let (tree, _) = reviewed_tree();
+    let mut ext = load_contract_load_path_manifest(&tree.load_path())
+        .unwrap()
+        .extension
+        .unwrap();
+    let run = |extension: &qcore_contract::load_path_manifest::LoadPathExtension| {
+        qcore_audit::user_plugins::run(Some(extension), PluginCheckers::default())
+            .unwrap()
+            .section["bindings"][0]
+            .clone()
+    };
+    let link = tree.package().join("unapproved-link");
+    std::os::unix::fs::symlink("check.sh", &link).unwrap();
+    let refused = run(&ext);
+    assert_eq!(
+        refused["isolation"]["outcome"], "refused-by-profile",
+        "{refused}"
+    );
+    assert!(refused["isolation"]["filesystem"].is_null());
+    assert_eq!(refused["code"], "QP006");
+    assert_eq!(refused["verdict"], "Unknown");
+    fs::remove_file(link).unwrap();
+    let approved = ext.checkers[0].approved.take();
+    let missing = run(&ext);
+    assert_eq!(missing["code"], "package");
+    assert_eq!(missing["verdict"], "Unknown");
+    ext.checkers[0].approved = approved;
+    assert_eq!(run(&ext)["verdict"], uncertified_admission());
 }

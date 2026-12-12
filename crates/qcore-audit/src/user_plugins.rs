@@ -312,6 +312,7 @@ pub fn run(
     }
     for binding in &extension.checkers {
         let task = checker_task(binding);
+        let admission = extension.admissions.get(&binding.user_crate);
         let mut row = json!({
             "crate": binding.user_crate,
             "module": binding.module,
@@ -332,10 +333,22 @@ pub fn run(
                 }),
             ),
             Ok(provider)
-                if binding
-                    .approved
-                    .as_ref()
-                    .is_some_and(|pin| pin != &CheckerIdentity::of(provider.manifest())) =>
+                if !match (admission, &binding.approved) {
+                    (None, None) => binding.replay.is_none(),
+                    (Some(pin), Some(approved)) => {
+                        pin.publisher.is_some()
+                            && pin.owner == binding.user_crate
+                            && pin.version == binding.crate_version
+                            && pin.modules_sha256.get(&binding.module)
+                                == Some(&binding.module_sha256)
+                            && pin.packages.get(&binding.package_spelling) == Some(approved)
+                            && approved == &CheckerIdentity::of(provider.manifest())
+                            && binding.replay.as_ref().is_none_or(|body| {
+                                body.catalog_sha256() == extension.catalog_sha256
+                            })
+                    }
+                    _ => false,
+                } =>
             {
                 (
                     binding.package_spelling.clone(),
@@ -347,6 +360,12 @@ pub fn run(
                 )
             }
             Ok(provider) => {
+                let provider = Arc::new(if let Some(pin) = admission {
+                    row["publisher"] = json!(pin.publisher);
+                    provider.with_admitted_isolation()
+                } else {
+                    provider
+                });
                 let manifest = provider.manifest().clone();
                 row["plugin_id"] = json!(manifest.plugin_id);
                 row["package_digest"] = json!(manifest.package_digest);
@@ -369,7 +388,7 @@ pub fn run(
                     }
                 });
                 let mut registry = VerifierRegistry::default();
-                let answer = match registry.register(Arc::new(provider)) {
+                let mut answer = match registry.register(provider.clone()) {
                     Ok(()) => registry.verify_plugin_answer(
                         &checker_request(&manifest.plugin_id, &task),
                         &task,
@@ -383,6 +402,32 @@ pub fn run(
                         reason: error.to_string(),
                     }),
                 };
+                if admission.is_some() {
+                    // Keep evidence stable across repeated runs for checkpoints.
+                    // A requested policy or a failed spawn is no enforcement receipt.
+                    let record = provider.last_execution();
+                    let limits = record.as_ref().and_then(|r| r.enforced.as_ref());
+                    let confinement = limits.and_then(|l| l.confinement.as_ref());
+                    row["isolation"] = json!({
+                        "outcome": record.as_ref().map(|r| r.outcome),
+                        "filesystem": confinement.map(|c| &c.filesystem_mechanism),
+                        "landlock_abi": confinement.map(|c| c.landlock_abi),
+                        "network": confinement.map(|c| &c.network_mechanism),
+                        "rlimits": limits.map(|l| &l.rlimits),
+                    });
+                    if answer.proposed.is_some()
+                        && (confinement.is_none() || !record.as_ref().is_some_and(|r| {
+                            r.outcome == qcore_verifier_host::ProcessOutcome::Completed
+                                && r.profile
+                                    == qcore_verifier_host::ProcessExecutionProfile::LinuxAdmittedV1
+                        }))
+                    {
+                        answer.claim = PluginClaim::Failure {
+                            code: "QP006".into(),
+                            reason: "missing enforcement receipt for admitted checker".into(),
+                        };
+                    }
+                }
                 (manifest.plugin_id.to_string(), answer)
             }
         };

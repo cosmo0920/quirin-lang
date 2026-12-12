@@ -84,7 +84,7 @@ fn assert_refuted(tree: &Tree) {
 
 #[test]
 fn only_independently_replayed_modes_can_certify_a_caller() {
-    if !clang_available() {
+    if !NATIVE_ISOLATION || !clang_available() {
         return;
     }
     let (tree, mut catalog) = reviewed_module(Some(CONTRACT));
@@ -169,7 +169,7 @@ fn only_independently_replayed_modes_can_certify_a_caller() {
 
 #[test]
 fn matching_claim_and_declaration_cannot_replace_inference() {
-    if !clang_available() {
+    if !NATIVE_ISOLATION || !clang_available() {
         return;
     }
     let released = CONTRACT.replace(
