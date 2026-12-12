@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/provider-architecture merges PROVIDER-ARCHITECTURE 4ea47be24. Base 7bab43572, measured merge b20bcd8dfd6310ad4f42152cc9fc7c1f734e205b, tree 42c0bd0979fad90726f9ea2b5f3d3b89c5947f6d. Full gate via scripts/gate_scope.py --base 7bab43572 --full --landing with the provider gate and separate Lean audits. The scheduler order failure on the earlier ffdbb3ca4 base passed in isolation, on that records commit and in this landing suite. Live baseline publication outstanding. The required prepared input root is absent and the local corpus databases differ from their pins.",
+  "workspace_tests": 11034,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 918,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "Full landing gate on b20bcd8df from 7bab43572. Rust 11034 passed, 25 ignored. Provider 223 passed, 1 ignored. Lean 639 audits. Python 918 passed. Both reevaluation probes passed.",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 639
+}

@@ -44,3 +44,26 @@ Each row is a follow-on to this report. The named items also refer to the [accep
 ## Validation
 
 The private run directory is `private/provider-architecture/` in the isolated checkout. The baseline is `7bab43572596763a314a1c374f9f30859d5bc811`. No audit coverage or native observation is claimed.
+
+The [landing record](integration/gate.json) covers merge `b20bcd8df` on that base. Paths in this table are relative to the private run directory. See `pr2/gate/gate.json` for exact command arguments, per-step exits and counts.
+
+| Command or step | Result | Log |
+|---|---|---|
+| `git submodule update --init --recursive` with the local libevent mirror | Exit 0, libevent `d82464a2` | `submodule.log`, `pr2/gate/submodules.log` |
+| `python3 providers/contracts.py sync-users` and `check-users` | Both exit 0, no tracked diff, twelve providers | `pr2/sync-users.log`, `pr2/check-users.log` |
+| `python3 providers/package.py checkers` | Exit 0, twelve distinct checker packages, views and locks verified | `pr2/checker-install.log` |
+| `python3 scripts/check_lean_audits.py` | Exit 0, Lean 4.35.0, 639 audits. No new semantic rule or proof claim. | `pr2/lean.log` |
+| `python3 scripts/gate_scope.py --base 7bab43572 --full --landing --out private/provider-architecture/pr2/gate` | Exit 0, all 13 steps passed | `pr2/full.log` |
+| `python3 scripts/run_test_binaries.py` | Exit 0, 760 units, 806 summaries, 11,034 passed, 0 failed, 25 ignored, 0 measured, 152 filtered. The closed-input timeout guard and large-response control passed. | `pr2/gate/rust-suite.log`, `pr2/gate/rust-suite/` |
+| Provider build, verify-all, verify libevent and locked offline workspace tests | Exits 0, five bundles verified, 82 summaries, 223 passed, 0 failed, 1 ignored | `pr2/gate/provider-*.log` |
+| Root and provider fmt and Clippy, reevaluation probe and followup | All six exits 0 | `pr2/gate/` |
+| `QUIRIN_LANDING_GATE=1 python3 -m unittest discover -s scripts/tests` | Exit 0, 918 passed. The records commit has its own run. | `pr2/gate/python.log`, `pr2/python.log` |
+| LLP64 fixture scan on changed tests | Exit 0, zero findings | `pr2/fixtures.log` |
+
+Before the final rebase, `python3 providers/contracts.py sync` produced no tracked changes on `ffdbb3ca4` and `python3 -m unittest discover -s providers/tests` passed 42 tests (both exit 0, `rebased/sync.log`, `rebased/provider-python.log`). The offline source rehearsal `python3 providers/check_sdk_release.py private/provider-architecture/release --audit-bin target/debug/quirin-audit` exited 0 with four archives, 13 SDK tests, a verified checker and ten pinned declarations (`release.log`). Neither upstream update touched those four source crates or the compared catalogs.
+
+Earlier attempts are excluded from the landing totals. A registry patch applied to the original workspace hit a locked dependency update (101, `archives-1/quirin-plugin-runtime.log`). The next archive exposed the missing example manifest, now shipped as a template. Stopping the superseded per-module probes before switching to batch loading produced exit 1 for both initial jobs (`sync-first.log`, `provider-python.log`). A gate, sync and checker install were stopped for the first rebase (143, `full.log`, `sync.log`, `checker-install.log`). Both rebases conflicted only in the generated reports hub. Regenerating the index resolved them.
+
+On `ffdbb3ca4`, `--full` returned 1 from one Python failure. The scheduler test observed p2 before p1. The unchanged assertion passed in isolation and all 918 tests passed on the records commit (`rebased/gate/python.log`, `rebased/queue-isolated.log`, `landing/python.log`). Follow up under `PYTHON-EVIDENCE-SUITE-INTERMITTENT-ROW` by distinguishing the point of admission from the order in which threads append to the test log. No assertion or timeout was changed. The pre-merge revision check then stopped the old landing before merge or push when origin advanced to `7bab43572`.
+
+Live-route baseline publication remains outstanding. The namespace preflight succeeded. The documented input directory was absent and the local corpus and Monkey databases differed from their pinned digests (`landing/input-availability.log`). No benchmark pin changed. Git publication and Cargo registry uploads are separate operations.
