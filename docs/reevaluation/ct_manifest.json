@@ -1783,7 +1783,7 @@
       "mapping_status": "mapped",
       "route": "task",
       "source_fixture": "compiler/tests/fixtures/ct/CT16/case.qr",
-      "semantic_profile": "Linux ScopedOwnedTasksV1 worker-local allocation: a real child acquires up to two Buffers, explicitly drops all acquired locals before raising WorkerError::Failed or a bound AllocError, and the creator joins before receiving the error. Four native/reference scenarios cover success, either allocation failure and creation failure with exact pointer/thread checks. Missing cleanup in either worker error arm rejects at Q600. The earlier sequential implicit-cleanup control remains separately executed. Loans, owned error payloads, arbitrary handlers and native refinement proofs remain open.",
+      "semantic_profile": "Linux ScopedOwnedTasksV1 + ScopedReadSharesV1 worker-local allocation with parent read loan across error paths: the creator allocates a parent-owned Buffer, lends it via read share to a real child, the child reads the loan and acquires up to two local Buffers, explicitly drops all acquired locals before raising WorkerError::Failed or a bound AllocError, and the creator joins, regains exclusive write authority over the returned loan (writing, reading, and dropping it), and propagates the declared error. Four native/reference scenarios cover typed worker error, either worker allocation failure, and creation failure with exact pointer/thread checks. Missing cleanup in either worker error arm rejects at Q600. The earlier sequential implicit-cleanup control remains separately executed. Owned error payloads are proved on CT17; arbitrary handlers and native refinement proofs remain open.",
       "harness_verdict_mode": "native_task_scenarios",
       "stages": {
         "parse": {

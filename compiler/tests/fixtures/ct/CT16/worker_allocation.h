@@ -1,25 +1,45 @@
-/* Fixed one-worker allocation failures and exact cleanup identities. */
+/* Fixed parent-loan + one-worker allocation failures and exact cleanup identities. */
 #include <stdint.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <threads.h>
-static void *ct16_buffers[2], *ct16_record;
+static void *ct16_parent_buffer, *ct16_buffers[2], *ct16_record;
 static thrd_t ct16_thread;
-static int ct16_created;
+static int ct16_created, ct16_atexit_registered;
 static atomic_int ct16_ready;
 static void ct16_finish(void) {
-    if (ct16_buffers[0] || ct16_buffers[1] || ct16_record || ct16_created) _Exit(91);
+    if (ct16_parent_buffer || ct16_buffers[0] || ct16_buffers[1] || ct16_record || ct16_created) _Exit(91);
     fputs("RUN_CLEAN\n", stderr);
 }
+static void ct16_register_finish(void) {
+    if (!ct16_atexit_registered) {
+        if (atexit(ct16_finish) != 0) abort();
+        ct16_atexit_registered = 1;
+    }
+}
 static void *ct16_environment(size_t count, size_t size) {
-    if (ct16_record || atexit(ct16_finish) != 0) abort();
+    if (ct16_record) abort();
+    ct16_register_finish();
     ct16_record=calloc(count,size);
     if (!ct16_record) abort();
     fputs("ENV_ALLOC\n", stderr);
     return ct16_record;
 }
 static void *ct16_allocate(size_t size, uint64_t task, uint64_t attempt) {
+    if (task == 0) {
+        if (attempt != 1 || ct16_parent_buffer) abort();
+        ct16_register_finish();
+        if (task == QCORE_CT_ALLOC_TASK && attempt == QCORE_CT_FAIL_ALLOC) {
+            fputs("PARENT_BUFFER_FAILED\n", stderr);
+            return NULL;
+        }
+        void *pointer=malloc(size);
+        if (!pointer) abort();
+        ct16_parent_buffer=pointer;
+        fputs("PARENT_BUFFER_ALLOC\n", stderr);
+        return pointer;
+    }
     if (task != 1 || attempt < 1 || attempt > 2) abort();
     while (!atomic_load_explicit(&ct16_ready,memory_order_acquire)) thrd_yield();
     if (task == QCORE_CT_ALLOC_TASK && attempt == QCORE_CT_FAIL_ALLOC) {
@@ -33,6 +53,12 @@ static void *ct16_allocate(size_t size, uint64_t task, uint64_t attempt) {
     return pointer;
 }
 static void ct16_buffer_free(void *pointer) {
+    if (pointer && pointer == ct16_parent_buffer) {
+        ct16_parent_buffer = NULL;
+        fputs("PARENT_BUFFER_FREE\n", stderr);
+        free(pointer);
+        return;
+    }
     int index=-1;
     for (int i=0;i<2;i++) if(pointer && pointer==ct16_buffers[i]) index=i;
     if(index<0) abort();

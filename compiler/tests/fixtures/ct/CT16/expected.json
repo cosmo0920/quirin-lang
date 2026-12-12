@@ -16,7 +16,7 @@
     "proof"
   ],
   "evidence_target": "linux",
-  "notes": "Linux ScopedOwnedTasksV1 worker-local allocation: a real child acquires up to two Buffers, explicitly drops all acquired locals before raising WorkerError::Failed or a bound AllocError, and the creator joins before receiving the error. Four native/reference scenarios cover success, either allocation failure and creation failure with exact pointer/thread checks. Missing cleanup in either worker error arm rejects at Q600. The earlier sequential implicit-cleanup control remains separately executed. Loans, owned error payloads, arbitrary handlers and native refinement proofs remain open.",
+  "notes": "Linux ScopedOwnedTasksV1 + ScopedReadSharesV1 worker-local allocation with parent read loan across error paths: the creator allocates a parent-owned Buffer, lends it via read share to a real child, the child reads the loan and acquires up to two local Buffers, explicitly drops all acquired locals before raising WorkerError::Failed or a bound AllocError, and the creator joins, regains exclusive write authority over the returned loan (writing, reading, and dropping it), and propagates the declared error. Four native/reference scenarios cover typed worker error, either worker allocation failure, and creation failure with exact pointer/thread checks. Missing cleanup in either worker error arm rejects at Q600. The earlier sequential implicit-cleanup control remains separately executed. Owned error payloads are proved on CT17; arbitrary handlers and native refinement proofs remain open.",
   "native_task_scenarios": {
     "header": "worker_allocation.h",
     "rejection_controls": [
@@ -47,7 +47,9 @@
           ]
         },
         "failed_create": 0,
-        "allocation_outcomes": [],
+        "allocation_outcomes": [
+          true
+        ],
         "spawn_outcomes": [
           true
         ],
@@ -58,7 +60,7 @@
         },
         "joined_children": 1,
         "owned_child_results": [],
-        "native_stderr": "ENV_ALLOC\nCREATE_OK\nBUFFER_ALLOC:1\nBUFFER_ALLOC:2\nBUFFER_FREE:2\nBUFFER_FREE:1\nJOIN_OK\nENV_FREE\nRUN_CLEAN\n"
+        "native_stderr": "PARENT_BUFFER_ALLOC\nENV_ALLOC\nCREATE_OK\nBUFFER_ALLOC:1\nBUFFER_ALLOC:2\nBUFFER_FREE:2\nBUFFER_FREE:1\nJOIN_OK\nENV_FREE\nPARENT_BUFFER_FREE\nRUN_CLEAN\n"
       },
       {
         "name": "worker_first_allocation_failure",
@@ -70,7 +72,9 @@
           ]
         },
         "failed_create": 0,
-        "allocation_outcomes": [],
+        "allocation_outcomes": [
+          true
+        ],
         "spawn_outcomes": [
           true
         ],
@@ -81,7 +85,7 @@
         },
         "joined_children": 1,
         "owned_child_results": [],
-        "native_stderr": "ENV_ALLOC\nCREATE_OK\nBUFFER_FAILED:1\nJOIN_OK\nENV_FREE\nRUN_CLEAN\n"
+        "native_stderr": "PARENT_BUFFER_ALLOC\nENV_ALLOC\nCREATE_OK\nBUFFER_FAILED:1\nJOIN_OK\nENV_FREE\nPARENT_BUFFER_FREE\nRUN_CLEAN\n"
       },
       {
         "name": "worker_second_allocation_failure",
@@ -94,7 +98,9 @@
           ]
         },
         "failed_create": 0,
-        "allocation_outcomes": [],
+        "allocation_outcomes": [
+          true
+        ],
         "spawn_outcomes": [
           true
         ],
@@ -105,7 +111,7 @@
         },
         "joined_children": 1,
         "owned_child_results": [],
-        "native_stderr": "ENV_ALLOC\nCREATE_OK\nBUFFER_ALLOC:1\nBUFFER_FAILED:2\nBUFFER_FREE:1\nJOIN_OK\nENV_FREE\nRUN_CLEAN\n"
+        "native_stderr": "PARENT_BUFFER_ALLOC\nENV_ALLOC\nCREATE_OK\nBUFFER_ALLOC:1\nBUFFER_FAILED:2\nBUFFER_FREE:1\nJOIN_OK\nENV_FREE\nPARENT_BUFFER_FREE\nRUN_CLEAN\n"
       },
       {
         "name": "creation_failure",
@@ -113,7 +119,9 @@
         "allocation_task": 0,
         "worker_allocation_outcomes": {},
         "failed_create": 1,
-        "allocation_outcomes": [],
+        "allocation_outcomes": [
+          true
+        ],
         "spawn_outcomes": [
           false
         ],
@@ -124,7 +132,7 @@
         },
         "joined_children": 0,
         "owned_child_results": [],
-        "native_stderr": "ENV_ALLOC\nCREATE_FAILED\nENV_FREE\nRUN_CLEAN\n"
+        "native_stderr": "PARENT_BUFFER_ALLOC\nENV_ALLOC\nCREATE_FAILED\nENV_FREE\nPARENT_BUFFER_FREE\nRUN_CLEAN\n"
       }
     ]
   }
