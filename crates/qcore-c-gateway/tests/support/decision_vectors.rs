@@ -128,6 +128,15 @@ impl VectorRow {
             .unwrap_or_else(|| panic!("vector `{}`: missing or non-u64 field `{field}`", self.id))
     }
 
+    /// Read a required signed/unsigned integer (`int`) input field into `i128`.
+    #[allow(dead_code)]
+    pub fn int(&self, field: &str) -> i128 {
+        self.input
+            .get(field)
+            .and_then(value_as_i128)
+            .unwrap_or_else(|| panic!("vector `{}`: missing or non-int field `{field}`", self.id))
+    }
+
     /// Read a required `list_enum` input field (`Vec<&str>`).
     #[allow(dead_code)]
     pub fn str_list(&self, field: &str) -> Vec<&str> {
@@ -218,6 +227,42 @@ impl VectorRow {
             .as_u64()
             .unwrap_or_else(|| panic!("vector `{}`: expected value must be a u64", self.id))
     }
+
+    /// Read a signed/unsigned integer (`int`) `expected` value into `i128`.
+    #[allow(dead_code)]
+    pub fn expected_int(&self) -> i128 {
+        value_as_i128(&self.expected)
+            .unwrap_or_else(|| panic!("vector `{}`: expected value must be an int", self.id))
+    }
+
+    /// Read a `[lo, hi]` integer pair (`pair_int`) `expected` value.
+    #[allow(dead_code)]
+    pub fn expected_pair_int(&self) -> (i128, i128) {
+        let pair = self.expected.as_array().unwrap_or_else(|| {
+            panic!(
+                "vector `{}`: expected value must be a 2-element int array",
+                self.id
+            )
+        });
+        assert_eq!(
+            pair.len(),
+            2,
+            "vector `{}`: expected value must have 2 elements",
+            self.id
+        );
+        let lo = value_as_i128(&pair[0])
+            .unwrap_or_else(|| panic!("vector `{}`: expected[0] must be an int", self.id));
+        let hi = value_as_i128(&pair[1])
+            .unwrap_or_else(|| panic!("vector `{}`: expected[1] must be an int", self.id));
+        (lo, hi)
+    }
+}
+
+#[allow(dead_code)]
+fn value_as_i128(v: &Value) -> Option<i128> {
+    v.as_i64()
+        .map(i128::from)
+        .or_else(|| v.as_u64().map(i128::from))
 }
 
 impl VectorFile {
@@ -282,7 +327,10 @@ impl VectorFile {
                 );
             }
             assert!(
-                matches!(table.output_kind.as_str(), "bool" | "enum" | "nat"),
+                matches!(
+                    table.output_kind.as_str(),
+                    "bool" | "enum" | "nat" | "int" | "pair_int"
+                ),
                 "table `{}` in `{}` has unsupported output_kind `{}`",
                 table.name,
                 parsed.module,
@@ -296,6 +344,8 @@ impl VectorFile {
                             | "option_bool"
                             | "enum"
                             | "nat"
+                            | "int"
+                            | "pair_int"
                             | "string"
                             | "list_enum"
                             | "list_pair_bool_enum"
