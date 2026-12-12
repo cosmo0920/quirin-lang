@@ -16,6 +16,7 @@
 -- A card adds its module under proof/QCore/ and reruns the generator.
 import QCore.AbiEnumConstPointer
 import QCore.AddressArrowPlace
+import QCore.AdmittedIsolation
 import QCore.AdvancedControl
 import QCore.AggregateComposition
 import QCore.AggregateOwnedField

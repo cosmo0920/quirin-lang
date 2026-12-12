@@ -468,7 +468,7 @@ pub(crate) mod linux {
         pub(crate) kernel_release: String,
     }
 
-    fn kernel_release() -> String {
+    pub(crate) fn kernel_release() -> String {
         // SAFETY: `uname` fills a caller-owned `utsname`; the buffer is
         // zero-initialized so the release field is NUL-terminated either way.
         unsafe {
@@ -481,7 +481,7 @@ pub(crate) mod linux {
         }
     }
 
-    fn landlock_abi() -> Result<u32, String> {
+    pub(crate) fn landlock_abi() -> Result<u32, String> {
         // SAFETY: the version query passes a null attribute pointer with a zero
         // size, which is the documented way to ask for the ABI number.
         let abi = unsafe {
@@ -753,7 +753,7 @@ pub(crate) mod linux {
     ///
     /// Must be called in a forked child before `exec`, with `ruleset` a live
     /// Landlock ruleset descriptor.
-    pub(crate) unsafe fn apply(ruleset: RawFd) -> std::io::Result<()> {
+    pub(crate) unsafe fn restrict_filesystem(ruleset: RawFd) -> std::io::Result<()> {
         unsafe {
             // Landlock without `CAP_SYS_ADMIN` requires `no_new_privs`, which
             // also stops a set-user-ID `exec` from re-acquiring privilege.
@@ -764,6 +764,15 @@ pub(crate) mod linux {
             if libc::syscall(libc::SYS_landlock_restrict_self, ruleset, 0_u32) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
+        }
+        Ok(())
+    }
+
+    /// # Safety
+    ///
+    /// Called only in the forked child before exec under linux-confined-v1.
+    pub(crate) unsafe fn isolate_network() -> std::io::Result<()> {
+        unsafe {
             // A fresh network namespace has one interface, `lo`, and it is
             // down. The user namespace is what makes the network unshare
             // available to an unprivileged process; it installs no UID map, so
