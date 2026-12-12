@@ -138,6 +138,7 @@ fn predicate_for(property: ObligationProperty) -> FactPredicate {
         | ObligationProperty::CleanupReplayContract
         | ObligationProperty::CompositionContract
         | ObligationProperty::CustodyDischarged
+        | ObligationProperty::UserContractBodyModes
         | ObligationProperty::ParameterModeRespected
         | ObligationProperty::NoUnknownCallEffect => FactPredicate::ResourceBalanced,
         ObligationProperty::ContextDischarged

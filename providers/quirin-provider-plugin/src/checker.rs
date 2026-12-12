@@ -47,7 +47,10 @@ use qcore_schemas::plugin::{
     PluginDiagnostic, PluginManifest, ProposedEvidenceV2, ProposedVerdict, Reproducibility,
     VerificationRequestV2, VerificationResponseV2,
 };
-use qcore_schemas::witness::{SemanticWitness, UserContractCheckWitness};
+use qcore_schemas::witness::{
+    SemanticWitness, USER_CONTRACT_BODY_PROFILE, UserContractBodyWitness, UserContractCheckWitness,
+    UserContractMode,
+};
 
 /// The semantic profile checked by the trusted-core `UserContractWitnessChecker`.
 pub const USER_CONTRACT_SEMANTIC_PROFILE: &str = "quirin.user-contract-check.v1";
@@ -154,6 +157,38 @@ pub fn user_contract_evidence(
             discharged_functions: discharged_functions.clone(),
         }),
     })
+}
+
+/// Propose plain parameter and result modes for independent body replay.
+///
+/// Only an operator-pinned body request carries this profile. Supply exactly
+/// one mode per bound function. The host replays the full held C11 unit
+/// against an empty contract environment before comparing any proposal.
+#[must_use]
+pub fn user_contract_body_evidence(
+    request: &VerificationRequestV2,
+    manifest: &PluginManifest,
+    mut modes: Vec<UserContractMode>,
+) -> Option<ProposedEvidenceV2> {
+    if request.assumptions.get(USER_CONTRACT_BODY_PROFILE) != Some(&true)
+        || request.capability != qcore_schemas::plugin::VerifierCapability::ResourceContracts
+        || request.obligations.iter().any(|obligation| {
+            obligation.property
+                != qcore_schemas::obligation::ObligationProperty::UserContractBodyModes
+        })
+        || modes.len() != request.obligations.len()
+    {
+        return None;
+    }
+    modes.sort_by(|a, b| a.function.cmp(&b.function));
+    let symbols = modes.iter().map(|m| m.function.clone()).collect();
+    let mut evidence = user_contract_evidence(request, manifest, &symbols)?;
+    evidence.witness = SemanticWitness::UserContractBody(UserContractBodyWitness {
+        task_digest: request.task_digest.clone(),
+        implementation_sha256: request.unit.source_digest.clone(),
+        modes,
+    });
+    Some(evidence)
 }
 
 /// Convenience wrapper around [`respond`] that attaches
@@ -268,6 +303,38 @@ mod tests {
             composition_source: None,
         };
         (request, manifest)
+    }
+
+    #[test]
+    fn body_proposals_require_the_profile_and_exact_unique_modes() {
+        use qcore_schemas::contract::ResourceReturnMode;
+        let (mut request, manifest) = sample_request_and_manifest();
+        let mode = |symbol: &str| UserContractMode {
+            function: symbol.into(),
+            parameters: vec![],
+            result: ResourceReturnMode::None,
+        };
+        let a = mode("curl_easy_init");
+        let b = mode("curl_easy_cleanup");
+        let propose =
+            |req: &VerificationRequestV2, modes| user_contract_body_evidence(req, &manifest, modes);
+        assert!(propose(&request, vec![a.clone(), b.clone()]).is_none());
+        request
+            .assumptions
+            .insert(USER_CONTRACT_BODY_PROFILE.into(), true);
+        assert!(propose(&request, vec![a.clone(), b.clone()]).is_none());
+        for obligation in &mut request.obligations {
+            obligation.property = ObligationProperty::UserContractBodyModes;
+        }
+        assert!(propose(&request, vec![a.clone()]).is_none());
+        assert!(propose(&request, vec![a.clone(), a.clone()]).is_none());
+        let evidence = propose(&request, vec![a.clone(), b.clone()]).unwrap();
+        let SemanticWitness::UserContractBody(body) = evidence.witness else {
+            panic!("wrong witness")
+        };
+        assert_eq!(body.modes, [b, a]);
+        assert_eq!(body.implementation_sha256, request.unit.source_digest);
+        assert_eq!(body.task_digest, request.task_digest);
     }
 
     #[test]

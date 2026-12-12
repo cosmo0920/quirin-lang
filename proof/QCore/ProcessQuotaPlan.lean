@@ -45,7 +45,7 @@ Rust code really uses — the enumeration is a transcription, pinned on the Rust
 side by `crates/qcore-verifier-host/tests/execution_quota.rs`. -/
 namespace QCore.ProcessQuotaPlan
 
-/-- The three execution profiles the verifier host offers. -/
+/-- The execution profiles the verifier host offers. -/
 inductive Profile where
   /-- The historical path: a wall-clock deadline, output caps and a
   process-group kill, and no `setrlimit` at all. -/
@@ -55,22 +55,27 @@ inductive Profile where
   /-- Linux only: everything the limit profile installs, plus filesystem and
   network confinement and a per-execution process quota. -/
   | linuxConfined
+  /-- Single-process checker. Uses the rlimit table and denies task creation in seccomp.
+  The additional target and launch conditions are in QCore.AdmittedIsolation. -/
+  | linuxAdmitted
   deriving DecidableEq, Repr
 
 namespace Profile
 
-def all : List Profile := [.unenforcedLegacy, .linuxRlimit, .linuxConfined]
+def all : List Profile := [.unenforcedLegacy, .linuxRlimit, .linuxConfined, .linuxAdmitted]
 
 /-- Mirrors `ProcessExecutionProfile::name`. -/
 def name : Profile → String
   | .unenforcedLegacy => "unenforced-legacy"
   | .linuxRlimit => "linux-rlimit-v1"
   | .linuxConfined => "linux-confined-v1"
+  | .linuxAdmitted => "linux-admitted-v1"
 
 /-- Mirrors `ProcessExecutionProfile::installs_rlimits`. -/
 def installsRlimits : Profile → Bool
   | .unenforcedLegacy => false
   | .linuxRlimit => true
+  | .linuxAdmitted => true
   | .linuxConfined => true
 
 /-- Mirrors `process_quota::profile_installs_quota`. -/

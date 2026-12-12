@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use ed25519_dalek::{Signer, SigningKey};
 use qcore_audit::no_build::{AssumedConfiguration, NoBuildAudit, select_units};
 use qcore_audit::providers::{ContractInput, SelectionSource, resolve_providers};
 use qcore_audit::user_plugins::{PluginCheckers, checker_request, checker_task};
@@ -201,7 +202,11 @@ impl Tree {
         fs::create_dir_all(&package).unwrap();
         let mut template = manifest();
         let body = match checker {
-            Checker::Answer(..) => "/bin/cat > /dev/null\n/bin/cat response.bin",
+            Checker::Answer(..) => {
+                r#"while IFS= read -r line; do :; done
+IFS= read -r answer < response.bin
+printf "$answer""#
+            }
             Checker::Sleep => {
                 template.limits.timeout_ms = 300;
                 "/bin/cat > /dev/null\nsleep 5"
@@ -241,12 +246,19 @@ impl Tree {
                 evidence: evidence.then(|| proposal(&request, &installed)),
                 taint: Default::default(),
             };
-            fs::write(
-                package.join("response.bin"),
-                encode_protocol_frame(&response, DEFAULT_MAX_FRAME_BYTES).unwrap(),
-            )
-            .unwrap();
+            self.write_response(&response);
         }
+    }
+
+    // Use only shell builtins. Admitted processes cannot launch a child,
+    // and binary protocol frames can contain NUL bytes.
+    fn write_response(&self, response: &VerificationResponseV2) {
+        use std::fmt::Write;
+        let mut octal = String::new();
+        for byte in encode_protocol_frame(response, DEFAULT_MAX_FRAME_BYTES).unwrap() {
+            write!(&mut octal, "\\{byte:03o}").unwrap();
+        }
+        fs::write(self.package().join("response.bin"), format!("{octal}\n")).unwrap();
     }
 
     fn quirin(&self, args: &[&str]) -> Output {
@@ -872,11 +884,53 @@ fn a_bound_contract_applied_in_a_return_expression_joins_its_binding() {
 
 const SETTINGS: &str = "quirin-provider-acme/quirin-provider-settings.json";
 
-fn preview_admission(tree: &Tree) -> Output {
-    preview_settings(tree, SETTINGS)
+// Fixed, public test seeds only. The catalog gets the independent public
+// key and the publisher signs precisely the bytes produced by the CLI.
+const ACME: u8 = 11;
+const BETA: u8 = 23;
+
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for byte in bytes {
+        write!(out, "{byte:02x}").unwrap();
+    }
+    out
 }
 
-fn preview_settings(tree: &Tree, settings: &str) -> Output {
+fn public_key(seed: u8) -> String {
+    hex(SigningKey::from_bytes(&[seed; 32])
+        .verifying_key()
+        .as_bytes())
+}
+
+fn publisher_key(name: &str, seed: u8) -> Value {
+    json!({"crate":name,"ed25519":public_key(seed)})
+}
+
+fn preview_admission(tree: &Tree) -> Output {
+    preview_settings(tree, SETTINGS, ACME)
+}
+
+fn preview_settings(tree: &Tree, settings: &str, seed: u8) -> Output {
+    let payload = Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+        .current_dir(tree.0.join("user"))
+        .args(["plugin", "signing-payload", "--settings", settings])
+        .output()
+        .unwrap();
+    if !payload.status.success() {
+        return payload;
+    }
+    let signature = SigningKey::from_bytes(&[seed; 32]).sign(&payload.stdout);
+    review_with_signature(
+        tree,
+        settings,
+        &public_key(seed),
+        &hex(&signature.to_bytes()),
+    )
+}
+
+fn review_with_signature(tree: &Tree, settings: &str, key: &str, signature: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
         .current_dir(tree.0.join("user"))
         .args([
@@ -886,13 +940,46 @@ fn preview_settings(tree: &Tree, settings: &str) -> Output {
             settings,
             "--reason",
             "reviewed pool release",
+            "--publisher-key",
+            key,
+            "--signature",
+            signature,
         ])
         .output()
         .unwrap()
 }
 
+const NATIVE_ISOLATION: bool = cfg!(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    target_pointer_width = "64"
+));
+
+fn uncertified_admission() -> &'static str {
+    if NATIVE_ISOLATION {
+        "Pending"
+    } else {
+        "Unknown"
+    }
+}
+
+#[path = "user_contract_plugins/body_replay.rs"]
+mod body_replay;
+
 fn reviewed_tree() -> (Tree, Value) {
+    reviewed_module(None)
+}
+
+fn reviewed_module(declarations: Option<&str>) -> (Tree, Value) {
     let tree = Tree::new(true);
+    if let Some(module) = declarations {
+        fs::write(
+            tree.0
+                .join("user/quirin-provider-acme/contracts/acme/pool.qv"),
+            module,
+        )
+        .unwrap();
+    }
     tree.install(&Checker::Answer(ProposedVerdict::Safe, true));
     succeeded(&tree.quirin(&[
         "plugin",
@@ -910,6 +997,7 @@ fn reviewed_tree() -> (Tree, Value) {
     let catalog = json!({
         "schema_version": 1,
         "extends": repository().join("providers/contract-load-path.json"),
+        "publisher_keys": [publisher_key("quirin-provider-acme", ACME)],
         "includes": [admission],
     });
     fs::write(tree.load_path(), catalog.to_string()).unwrap();
@@ -976,7 +1064,22 @@ fn reviewed_external_provider_runs_through_selection_and_manifest_only_with_its_
             catalog["includes"][0]
         );
         let binding = &sidecar["plugin_checks"]["bindings"][0];
-        assert_eq!(binding["verdict"], "Pending", "{binding}");
+        assert_eq!(binding["execution_profile"], "linux-admitted-v1");
+        assert_eq!(binding["publisher"], catalog["includes"][0]["publisher"]);
+        if NATIVE_ISOLATION {
+            assert_eq!(binding["isolation"]["outcome"], "completed", "{binding}");
+            assert_eq!(binding["isolation"]["filesystem"], "landlock");
+            assert!(
+                binding["isolation"]["network"]
+                    .as_str()
+                    .unwrap()
+                    .contains("seccomp")
+            );
+        } else {
+            assert_eq!(binding["isolation"]["outcome"], "refused-by-profile");
+            assert!(binding["isolation"]["filesystem"].is_null());
+        }
+        assert_eq!(binding["verdict"], uncertified_admission(), "{binding}");
         assert_eq!(
             binding["taint"],
             json!(["out_of_tree_provider", "unpinned_contract"])
@@ -984,7 +1087,7 @@ fn reviewed_external_provider_runs_through_selection_and_manifest_only_with_its_
         let report = tree.read(&format!("{name}.json"));
         let unit = Tree::unit(&report, "pool_user.c");
         assert_eq!(unit["taint"], binding["taint"]);
-        assert_eq!(Tree::status(unit, "use_pool"), "Pending");
+        assert_eq!(Tree::status(unit, "use_pool"), uncertified_admission());
         assert_rollup(&report);
     }
     // Even a valid replacement package must not run against old approval.
@@ -1088,7 +1191,7 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
     template.plugin_id = PluginId::new("beta.pool_check").unwrap();
     template.targets[0].library = "beta".into();
     let script = format!(
-        "#!/bin/sh\n/bin/cat >/dev/null\nprintf malformed\nexit 0\n{}\n",
+        "#!/bin/sh\nwhile IFS= read -r line; do :; done\nprintf malformed\nexit 0\n{}\n",
         envelope(&serde_json::to_string(&template).unwrap())
     );
     write_executable(&package.join("check.sh"), script.as_bytes());
@@ -1101,9 +1204,17 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
     // External is the default. A fresh sync cannot opt a provider into
     // the repository's bare-path trust convention.
     succeeded(&tree.quirin(&["plugin", "sync", "--crate-dir", "user/quirin-provider-beta"]));
-    let preview = preview_settings(&tree, &SETTINGS.replace("acme", "beta"));
+    let preview = preview_settings(&tree, &SETTINGS.replace("acme", "beta"), BETA);
     succeeded(&preview);
     let second: Value = serde_json::from_slice(&preview.stdout).unwrap();
+    catalog["publisher_keys"]
+        .as_array_mut()
+        .unwrap()
+        .push(publisher_key("quirin-provider-beta", BETA));
+    assert_ne!(
+        catalog["includes"][0]["publisher"]["ed25519_sha256"],
+        second["publisher"]["ed25519_sha256"]
+    );
     catalog["includes"].as_array_mut().unwrap().push(second);
     fs::write(tree.load_path(), catalog.to_string()).unwrap();
     succeeded(&tree.quirin(&[
@@ -1122,7 +1233,10 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
     let sidecar = tree.read("both.contracts.json");
     let rows = &sidecar["plugin_checks"]["bindings"];
     assert_eq!(rows.as_array().unwrap().len(), 2);
-    assert_eq!(rows[0]["verdict"], "Pending");
+    assert_eq!(rows[0]["verdict"], uncertified_admission());
+    for row in rows.as_array().unwrap() {
+        assert_eq!(row["execution_profile"], "linux-admitted-v1");
+    }
     assert_eq!(rows[1]["verdict"], "Unknown");
     assert_eq!(rows[1]["code"], "QP006");
     assert_eq!(
@@ -1130,7 +1244,7 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
             Tree::unit(&tree.read("both.json"), "pool_user.c"),
             "use_pool"
         ),
-        "Pending"
+        uncertified_admission()
     );
     catalog["includes"].as_array_mut().unwrap().pop();
     fs::write(tree.load_path(), catalog.to_string()).unwrap();
@@ -1197,4 +1311,122 @@ fn only_the_operator_can_override_an_actual_shipped_collision() {
     assert!(load_contract_load_path_manifest(&path).is_err());
     fs::remove_file(lock).unwrap();
     assert!(load_contract_load_path_manifest(&path).is_ok());
+}
+
+#[test]
+fn external_releases_need_valid_signatures_and_the_owner_pinned_key() {
+    let (tree, catalog) = reviewed_tree();
+    let path = tree.load_path();
+    let pin = &catalog["includes"][0];
+    let signature = pin["publisher"]["signature"].as_str().unwrap();
+    let key = public_key(ACME);
+    assert_eq!(
+        pin["publisher"]["ed25519_sha256"],
+        sha256_hex(
+            SigningKey::from_bytes(&[ACME; 32])
+                .verifying_key()
+                .as_bytes()
+        )
+    );
+    for (candidate_key, candidate_signature) in [
+        (public_key(BETA), signature.into()),
+        (key.clone(), "00".repeat(64)),
+        (key.clone(), "ab".repeat(63)),
+        (key.clone(), signature.to_uppercase()),
+        (key.clone(), "zz".repeat(64)),
+        ("00".repeat(32), signature.into()),
+    ] {
+        let rejected = review_with_signature(&tree, SETTINGS, &candidate_key, &candidate_signature);
+        assert!(!rejected.status.success());
+        assert!(rejected.stdout.is_empty());
+    }
+    let mut unsigned = pin.clone();
+    unsigned.as_object_mut().unwrap().remove("publisher");
+    let mut altered = pin.clone();
+    altered["publisher"]["signature"] = json!("00".repeat(64));
+    let mut misbound = pin.clone();
+    misbound["publisher"]["ed25519_sha256"] = json!("00".repeat(32));
+    // Even a valid signature and matching fingerprint from a different
+    // key cannot enroll that key by copying the review into the catalog.
+    let other = preview_settings(&tree, SETTINGS, BETA);
+    succeeded(&other);
+    for rejected in [
+        unsigned,
+        altered,
+        misbound,
+        serde_json::from_slice(&other.stdout).unwrap(),
+    ] {
+        let mut invalid = catalog.clone();
+        invalid["includes"] = json!([rejected]);
+        fs::write(&path, invalid.to_string()).unwrap();
+        assert!(
+            load_contract_load_path_manifest(&path).is_err(),
+            "{invalid}"
+        );
+    }
+    let acme = &catalog["publisher_keys"][0];
+    for keys in [
+        json!([]),
+        json!([acme, acme]),
+        json!([publisher_key("quirin-provider-beta", ACME)]),
+        json!([publisher_key("quirin-provider-acme", BETA)]),
+        json!([{"crate":"quirin-provider-acme","ed25519":"short"}]),
+    ] {
+        let mut invalid = catalog.clone();
+        invalid["publisher_keys"] = keys;
+        fs::write(&path, invalid.to_string()).unwrap();
+        assert!(
+            load_contract_load_path_manifest(&path).is_err(),
+            "{invalid}"
+        );
+    }
+    // Test the signature itself after a local actor recomputes all hash
+    // pins, rather than stopping at the stale hash check.
+    let settings = tree.0.join("user").join(SETTINGS);
+    let original = fs::read(&settings).unwrap();
+    let changed = [&original[..], b"\n"].concat();
+    fs::write(&settings, &changed).unwrap();
+    let mut repinned = catalog.clone();
+    repinned["includes"][0]["settings_sha256"] = json!(sha256_hex(&changed));
+    fs::write(&path, repinned.to_string()).unwrap();
+    let err = load_contract_load_path_manifest(&path)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("publisher signature"), "{err}");
+    fs::write(&settings, &original).unwrap();
+    assert_eq!(fs::read(&settings).unwrap(), original);
+    fs::write(&path, catalog.to_string()).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_ok());
+}
+
+#[test]
+fn isolation_refusal_and_lost_approval_never_run_a_legacy_checker() {
+    let (tree, _) = reviewed_tree();
+    let mut ext = load_contract_load_path_manifest(&tree.load_path())
+        .unwrap()
+        .extension
+        .unwrap();
+    let run = |extension: &qcore_contract::load_path_manifest::LoadPathExtension| {
+        qcore_audit::user_plugins::run(Some(extension), PluginCheckers::default())
+            .unwrap()
+            .section["bindings"][0]
+            .clone()
+    };
+    let link = tree.package().join("unapproved-link");
+    std::os::unix::fs::symlink("check.sh", &link).unwrap();
+    let refused = run(&ext);
+    assert_eq!(
+        refused["isolation"]["outcome"], "refused-by-profile",
+        "{refused}"
+    );
+    assert!(refused["isolation"]["filesystem"].is_null());
+    assert_eq!(refused["code"], "QP006");
+    assert_eq!(refused["verdict"], "Unknown");
+    fs::remove_file(link).unwrap();
+    let approved = ext.checkers[0].approved.take();
+    let missing = run(&ext);
+    assert_eq!(missing["code"], "package");
+    assert_eq!(missing["verdict"], "Unknown");
+    ext.checkers[0].approved = approved;
+    assert_eq!(run(&ext)["verdict"], uncertified_admission());
 }

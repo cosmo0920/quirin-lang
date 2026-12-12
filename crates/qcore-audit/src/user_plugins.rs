@@ -34,8 +34,8 @@
 //!   registry, and its answer is classified by the plugin firewall
 //!   (`qcore_verifier_host::plugin_firewall`) into a four-value verdict
 //!   ([`run`]). The request is evidence v2 over a core-derived task: one
-//!   `parameter_mode_respected` obligation per bound function, bound to the
-//!   module's text digest.
+//!   obligation per bound function. Operator-held C11 sources enable
+//!   independent replay of both parameter and result modes.
 //! * **Chains.** A function's published status is the fold of its own
 //!   analysis and the verdicts of the checkers attached to every contract it
 //!   applies — a callee chain ([`fold_unit`]). A unit's status is joined with
@@ -59,29 +59,24 @@ use std::sync::Arc;
 use qcore_c_gateway::legacy_c::{
     LegacyCError, LegacyFunctionSummary, LegacyInstruction, UnrestrictedLegacyResult,
 };
-use qcore_contract::load_path_manifest::{
-    CheckerBinding, CheckerIdentity, LoadPathExtension, LoadPathManifest,
-};
-use qcore_schemas::sha256_hex;
+use qcore_contract::load_path_manifest::{CheckerIdentity, LoadPathExtension, LoadPathManifest};
 use qcore_schemas::taint::TaintMask;
 use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
 use qcore_verifier_host::{
-    CounterexampleChecker, Obligation, ObligationProperty, ObligationScope, ObligationSubject,
-    PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION, PluginAnswer, PluginClaim,
-    ProcessProvider, TargetProfile, TaskBounds, UnitIdentity, UserContractWitnessChecker,
-    VERIFICATION_TASK_VERSION, VerificationRequestV2, VerificationTask, VerifierCapability,
-    VerifierProvider, VerifierRegistry, WitnessChecker,
+    CounterexampleChecker, PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION, PluginAnswer,
+    PluginClaim, ProcessProvider, UserContractWitnessChecker, VerificationRequestV2,
+    VerificationTask, VerifierCapability, VerifierProvider, VerifierRegistry, WitnessChecker,
 };
 use serde_json::{Value, json};
 
 use crate::plugin_verdicts::Answer;
 use crate::providers::SelectedModule;
 
-/// The semantic profile of a user-contract check task.
-pub const SEMANTIC_PROFILE: &str = "quirin.user-contract-check.v1";
+use qcore_verification::user_contract_replay::AdmittedReplay;
+pub use qcore_verification::user_contract_replay::{SEMANTIC_PROFILE, checker_task};
 
 /// What the `plugin_checks` sidecar section means, carried in it.
-pub const MEANING: &str = "checker plugins attached to user contracts (card W45-USER-CONTRACT-PLUGINS, contract spec C11.1): each binding runs once, out of process, as a verified package, on an evidence-v2 task the core derives (one parameter_mode_respected obligation per bound function, bound to the module's text digest); a plugin's Safe counts only with a certificate the registry issued from a trusted-core witness replay, and without one it is Pending (plugin-claim-uncertified); its Unsafe counts, provisionally, only with a witness a trusted-core counterexample checker validated, and without one it is Pending; a crash, timeout, quota breach, protocol error, mismatch or refuted evidence is Unknown; every function that applies a bound contract publishes the join of its own status and the binding's verdict (Safe < Pending < Unknown < Unsafe), and every unit the join of its functions'; nothing is erased (card W48-PLUGIN-VERDICT-PRESERVATION): each binding keeps the plugin's own answer (its proposal and diagnostics), each linked function its own status (host_status) and each link's answer, and each linked unit its own verdict and reason (host_verdict), so qcore_audit::plugin_verdicts recovers every contributor's verdict and reasons from a published row";
+pub const MEANING: &str = "checker plugins attached to user contracts (card W45-USER-CONTRACT-PLUGINS, contract spec C11.1): each binding runs once, out of process, as a verified package, on an evidence-v2 task the core derives (one obligation per bound function, parameter_mode_respected for v1 claims or user_contract_body_modes for independent replay on operator-held C11); a plugin's Safe counts only with a certificate the registry issued from a trusted-core witness replay, and without one it is Pending (plugin-claim-uncertified); its Unsafe counts, provisionally, only with a witness a trusted-core counterexample checker validated, and without one it is Pending; a crash, timeout, quota breach, protocol error, mismatch or refuted evidence is Unknown; every function that applies a bound contract publishes the join of its own status and the binding's verdict (Safe < Pending < Unknown < Unsafe), and every unit the join of its functions'; nothing is erased (card W48-PLUGIN-VERDICT-PRESERVATION): each binding keeps the plugin's own answer (its proposal and diagnostics), each linked function its own status (host_status) and each link's answer, and each linked unit its own verdict and reason (host_verdict), so qcore_audit::plugin_verdicts recovers every contributor's verdict and reasons from a published row";
 
 pub use qcore_contract::load_path_manifest::declared_functions;
 
@@ -198,6 +193,8 @@ static USER_CONTRACT_WITNESS_CHECKER: UserContractWitnessChecker = UserContractW
 
 /// The trusted-core checkers a run may certify with.
 ///
+/// Reviewed third-party bindings always use the built-in checker when
+/// witnesses are enabled. An injected implementation cannot bypass body replay.
 /// The default validator checks the binding of a user-contract v1 response.
 /// It cannot certify a provider's assertion about a C body. A complete,
 /// bound assertion stays Pending and mismatched evidence is Unknown.
@@ -260,65 +257,6 @@ pub struct PluginRun {
     pub section: Value,
 }
 
-/// The core-derived task of one binding.
-#[must_use]
-pub fn checker_task(binding: &CheckerBinding) -> VerificationTask {
-    let translation_unit = format!("{}:{}", binding.user_crate, binding.module);
-    let mut task = VerificationTask {
-        task_version: VERIFICATION_TASK_VERSION,
-        unit: UnitIdentity {
-            source_digest: binding.module_sha256.clone(),
-            build_digest: sha256_hex(
-                format!("{}@{}", binding.user_crate, binding.crate_version).as_bytes(),
-            ),
-            translation_unit: translation_unit.clone(),
-        },
-        target: TargetProfile {
-            library: binding.crate_namespace.clone(),
-            revision: binding.crate_version.clone(),
-            profile: "user-contract".into(),
-            dialect: "qcore-resource-v1".into(),
-            platform: "any".into(),
-            backend: "quirin-audit".into(),
-        },
-        semantic_profile: SEMANTIC_PROFILE.into(),
-        contract_sources: BTreeMap::from([(
-            translation_unit.clone(),
-            binding.module_sha256.clone(),
-        )]),
-        bounds: TaskBounds::single_path(),
-        assumptions: BTreeMap::new(),
-        evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
-        obligations: Vec::new(),
-        derivation_incomplete: Vec::new(),
-    };
-    for symbol in &binding.functions {
-        let subject = ObligationSubject::Function {
-            symbol: symbol.clone(),
-            translation_unit: translation_unit.clone(),
-        };
-        let obligation_id = task.obligation_id(
-            VerifierCapability::ResourceContracts,
-            ObligationProperty::ParameterModeRespected,
-            &subject,
-        );
-        task.obligations.push(Obligation {
-            obligation_id,
-            capability: VerifierCapability::ResourceContracts,
-            property: ObligationProperty::ParameterModeRespected,
-            subject,
-            scope: ObligationScope::Functions {
-                symbols: BTreeSet::from([symbol.clone()]),
-            },
-            bounds: TaskBounds::single_path(),
-            assumptions: BTreeMap::new(),
-            evidence_version: PLUGIN_EVIDENCE_VERSION_V2,
-        });
-    }
-    task.obligations.sort();
-    task
-}
-
 /// The evidence-v2 request for `task` to `plugin`.
 #[must_use]
 pub fn checker_request(
@@ -374,6 +312,7 @@ pub fn run(
     }
     for binding in &extension.checkers {
         let task = checker_task(binding);
+        let admission = extension.admissions.get(&binding.user_crate);
         let mut row = json!({
             "crate": binding.user_crate,
             "module": binding.module,
@@ -394,10 +333,22 @@ pub fn run(
                 }),
             ),
             Ok(provider)
-                if binding
-                    .approved
-                    .as_ref()
-                    .is_some_and(|pin| pin != &CheckerIdentity::of(provider.manifest())) =>
+                if !match (admission, &binding.approved) {
+                    (None, None) => binding.replay.is_none(),
+                    (Some(pin), Some(approved)) => {
+                        pin.publisher.is_some()
+                            && pin.owner == binding.user_crate
+                            && pin.version == binding.crate_version
+                            && pin.modules_sha256.get(&binding.module)
+                                == Some(&binding.module_sha256)
+                            && pin.packages.get(&binding.package_spelling) == Some(approved)
+                            && approved == &CheckerIdentity::of(provider.manifest())
+                            && binding.replay.as_ref().is_none_or(|body| {
+                                body.catalog_sha256() == extension.catalog_sha256
+                            })
+                    }
+                    _ => false,
+                } =>
             {
                 (
                     binding.package_spelling.clone(),
@@ -409,6 +360,12 @@ pub fn run(
                 )
             }
             Ok(provider) => {
+                let provider = Arc::new(if let Some(pin) = admission {
+                    row["publisher"] = json!(pin.publisher);
+                    provider.with_admitted_isolation()
+                } else {
+                    provider
+                });
                 let manifest = provider.manifest().clone();
                 row["plugin_id"] = json!(manifest.plugin_id);
                 row["package_digest"] = json!(manifest.package_digest);
@@ -422,14 +379,20 @@ pub fn run(
                     "memory_bytes": manifest.limits.memory_bytes,
                     "output_bytes": manifest.limits.output_bytes,
                 });
+                let replay = AdmittedReplay::new(binding);
+                let checker = checkers.witness.map(|existing| -> &dyn WitnessChecker {
+                    if binding.approved.is_some() {
+                        &replay
+                    } else {
+                        existing
+                    }
+                });
                 let mut registry = VerifierRegistry::default();
-                let answer = match registry.register(Arc::new(provider)) {
+                let mut answer = match registry.register(provider.clone()) {
                     Ok(()) => registry.verify_plugin_answer(
                         &checker_request(&manifest.plugin_id, &task),
                         &task,
-                        checkers
-                            .witness
-                            .map(|checker| checker as &dyn WitnessChecker),
+                        checker,
                         checkers
                             .counterexample
                             .map(|checker| checker as &dyn CounterexampleChecker),
@@ -439,9 +402,45 @@ pub fn run(
                         reason: error.to_string(),
                     }),
                 };
+                if admission.is_some() {
+                    // Keep evidence stable across repeated runs for checkpoints.
+                    // A requested policy or a failed spawn is no enforcement receipt.
+                    let record = provider.last_execution();
+                    let limits = record.as_ref().and_then(|r| r.enforced.as_ref());
+                    let confinement = limits.and_then(|l| l.confinement.as_ref());
+                    row["isolation"] = json!({
+                        "outcome": record.as_ref().map(|r| r.outcome),
+                        "filesystem": confinement.map(|c| &c.filesystem_mechanism),
+                        "landlock_abi": confinement.map(|c| c.landlock_abi),
+                        "network": confinement.map(|c| &c.network_mechanism),
+                        "rlimits": limits.map(|l| &l.rlimits),
+                    });
+                    if answer.proposed.is_some()
+                        && (confinement.is_none() || !record.as_ref().is_some_and(|r| {
+                            r.outcome == qcore_verifier_host::ProcessOutcome::Completed
+                                && r.profile
+                                    == qcore_verifier_host::ProcessExecutionProfile::LinuxAdmittedV1
+                        }))
+                    {
+                        answer.claim = PluginClaim::Failure {
+                            code: "QP006".into(),
+                            reason: "missing enforcement receipt for admitted checker".into(),
+                        };
+                    }
+                }
                 (manifest.plugin_id.to_string(), answer)
             }
         };
+        if let Some(held) = &binding.replay {
+            row["replay"] = json!({
+                "source": held.pin(),
+                "task": task,
+                "scope": "operator-linked implementation, anonymous C11, one path per function, resource modes only",
+            });
+            if let PluginClaim::CertifiedSafe(certificate) = &answer.claim {
+                row["replay"]["witness"] = json!(certificate.witness());
+            }
+        }
         let verdict = answer.claim.verdict(&plugin);
         let taint = answer.taint.join(&binding.taint);
         let answer = Answer::of_checker(&answer);

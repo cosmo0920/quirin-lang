@@ -6,6 +6,7 @@ license = "MIT OR Apache-2.0"
 description = "Declarative .qcore contract loading and observation interpretation over the published schema surface."
 
 [dependencies]
+ed25519-dalek = { version = "2.2.0", default-features = false }
 qcore-core = { path = "../qcore-core", version = "0.1.0" }
 qcore-frontend = { path = "../qcore-frontend", version = "0.1.0" }
 qcore-schemas = { path = "../qcore-schemas", version = "30.0.0" }

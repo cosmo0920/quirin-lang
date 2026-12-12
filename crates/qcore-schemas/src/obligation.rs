@@ -149,6 +149,9 @@ pub enum ObligationProperty {
     // concurrency (reserved: no derivation, no witness kind)
     MutexGuardReleased,
     JoinBeforeExit,
+    /// The operator-linked C11 body has exactly the declared parameter and
+    /// result resource modes. Validated independently of the declared environment.
+    UserContractBodyModes,
 }
 
 impl ObligationProperty {
@@ -177,6 +180,7 @@ impl ObligationProperty {
             Self::EventGenerationDischarged => "event_generation_discharged",
             Self::CallbackQuiescentAtTeardown => "callback_quiescent_at_teardown",
             Self::MutexGuardReleased => "mutex_guard_released",
+            Self::UserContractBodyModes => "user_contract_body_modes",
             Self::JoinBeforeExit => "join_before_exit",
         }
     }
