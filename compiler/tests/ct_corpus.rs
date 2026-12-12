@@ -472,6 +472,18 @@ const PROOF_GATED_CASES: &[(&str, &str)] = &[
         "CT42",
         "compiler/tests/ctp4_proof_legs.rs::ct42_artifact_is_the_lean_proved_shared_protocol_cell_shape",
     ),
+    // Card `CTP-6`: CT14 completed-but-unjoined custody proof leg (route c,
+    // distinct artifact, QCore.Ct14CompletedUnjoinedCustody) and CT15 join-
+    // failure non-reclamation proof leg (route b, zero production change,
+    // QCore.Ct15JoinFailure).
+    (
+        "CT14",
+        "compiler/tests/ct14_proof_leg.rs::ct14_artifact_is_the_lean_proved_completed_unjoined_custody_shape",
+    ),
+    (
+        "CT15",
+        "compiler/tests/ct15_proof_leg.rs::ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape",
+    ),
 ];
 /// The `source.epoch.tasks.v1` composed cases, whose verdict mode pins
 /// published credit quantities wholesale because an epoch that merely checks
@@ -791,6 +803,10 @@ const RUNNER_REGISTRY: &[&str] = &[
     // rows that cite it are the integrator's lockstep edit with
     // `derive_stage_plan`'s composed-epoch arm, per this card's boundary.
     "compiler/tests/ct_corpus.rs::run_composed_native",
+    // Card `CTP-6`: CT14 completed-but-unjoined custody and CT15 join-failure
+    // non-reclamation proof-stage runners.
+    "compiler/tests/ct14_proof_leg.rs::ct14_artifact_is_the_lean_proved_completed_unjoined_custody_shape",
+    "compiler/tests/ct15_proof_leg.rs::ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape",
 ];
 /// The only external tools a stage entry may be gated on. A `tool_gate` is not
 /// a `host_gate`: the C-twin stages run on every target this workspace builds
@@ -4223,7 +4239,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 34] = [
+const EVIDENCE_FILES: [&str; 35] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4301,6 +4317,10 @@ const EVIDENCE_FILES: [&str; 34] = [
     // Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
     // route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
     "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
+    // Card `CTP-6`: CT14 (route c, distinct artifact) and CT15 (route b,
+    // direct non-reclamation binding) proof-stage flips, superseding T00's
+    // frozen archive by declaration without editing it (constraint 21).
+    "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

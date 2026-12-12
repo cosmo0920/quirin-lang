@@ -163,44 +163,56 @@ fn reference_order(
     AdmittedCausalOrder::derive(&observation)
 }
 
-/// The measurement that withdrew both proposed proof rows: CT12 and CT14 are
-/// CT01's artifact under two more names, at three levels of identity — the
-/// fixture's bytes, the derived reference trace, and the Lean-proved digest
-/// over that trace's term.
+/// Card `CTP-6`: tripwire 1 above was flipped deliberately for CT14 (route c).
+/// `CT12/case.qr` remains byte-identical to `CT01/case.qr` (its proof leg binds
+/// the distinct creation-failure script `spawn_outcomes: [false]`).
+/// `CT14/case.qr` now carries its own distinct artifact whose worker writes
+/// `42` into the moved buffer (`7 -> 42`) before completing into the completion
+/// capsule; its default reference run is an 8-event trace with a digest
+/// distinct from CT01's 7-event `roundTrip`.
 #[test]
-fn ct12_and_ct14_are_ct01s_artifact_under_two_more_names() {
-    // 1. The source bytes. Not "equivalent programs": the same file contents.
+fn ct12_shares_ct01_bytes_while_ct14_has_distinct_artifact_after_ctp6() {
+    // 1. CT12 still shares CT01's bytes; CT14 now has its own distinct bytes.
     assert_eq!(
         CT12_SOURCE, CT01_SOURCE,
-        "CT12's fixture is byte-identical to CT01's"
+        "CT12's fixture remains byte-identical to CT01's"
     );
-    assert_eq!(
+    assert_ne!(
         CT14_SOURCE, CT01_SOURCE,
-        "CT14's fixture is byte-identical to CT01's"
+        "CT14's fixture diverged from CT01's in card CTP-6 (route c)"
     );
 
-    // 2. The derived reference runs, event for event, against the recorded F02
-    //    trace fixture that `QCore.TaskTraceRelation.roundTrip` transcribes.
+    // 2. CT12's default run is still CT01's `roundTrip` (CT12 is bound on its
+    //    creation-failure arm in `ct12_proof_leg.rs`).
     let recorded = parse_observed_trace(CT01_TRACE).expect("the recorded F02 trace parses");
     let script = TaskExecutionScript::default();
-    for (case, source) in [("CT12", CT12_SOURCE), ("CT14", CT14_SOURCE)] {
-        let order = reference_order(source, &script)
-            .unwrap_or_else(|error| panic!("{case}'s default reference run derives: {error:?}"));
-        assert_eq!(
-            order.events(),
-            recorded.as_slice(),
-            "{case}'s reference run is CT01's `roundTrip`, event for event"
-        );
-        // 3. The Lean-proved transcription pin, recomputed from this case's own
-        //    artifact. Equality here is what makes the point exact: there is
-        //    one trace term, so there is one theorem, so a proof row for this
-        //    case would publish CT01's proof a second time.
-        assert_eq!(
-            mix_trace(order.events()),
-            CT01_LEAN_TRACE_DIGEST,
-            "{case}'s reference run carries CT01's proved digest"
-        );
-    }
+    let ct12_order = reference_order(CT12_SOURCE, &script)
+        .unwrap_or_else(|error| panic!("CT12's default reference run derives: {error:?}"));
+    assert_eq!(
+        ct12_order.events(),
+        recorded.as_slice(),
+        "CT12's default reference run is CT01's `roundTrip`, event for event"
+    );
+    assert_eq!(
+        mix_trace(ct12_order.events()),
+        CT01_LEAN_TRACE_DIGEST,
+        "CT12's default reference run carries CT01's proved digest"
+    );
+
+    // 3. CT14's default run is now its own 8-event trace with a digest distinct
+    //    from CT01's `roundTrip` (bound in `ct14_proof_leg.rs`).
+    let ct14_order = reference_order(CT14_SOURCE, &script)
+        .unwrap_or_else(|error| panic!("CT14's default reference run derives: {error:?}"));
+    assert_eq!(
+        ct14_order.events().len(),
+        8,
+        "CT14's default reference run has 8 events (including child write)"
+    );
+    assert_ne!(
+        mix_trace(ct14_order.events()),
+        CT01_LEAN_TRACE_DIGEST,
+        "CT14's default reference run carries a digest distinct from CT01's"
+    );
 }
 
 /// Card `CTP-1`: tripwire 2 above was flipped deliberately. `CreationFailed`
