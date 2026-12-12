@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1182
+  "named_followups": 1180
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -1058,7 +1058,8 @@
    "docs/reports/ctp-3-mutex-guard/ct_stage_evidence.json",
    "docs/reports/ctp-5-epoch-legacy/ct_stage_evidence.json",
    "docs/reports/ctp-1-task-failure-alphabet/ct_stage_evidence.json",
-   "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json"
+   "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
+   "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json"
   ],
   "derivation_rule": "a stage is 'executed' only where a named workspace test runs it on the case's own artifact (T00's rule), and the manifest entry must name that executor, that artifact, its invocation count, its exact target_os gate and the external tools its runner cannot start without. compiler/tests/ct_corpus.rs rederives all of it from its own dispatch and refuses any drift, so no row can claim a stage its executed evidence does not carry. Schema 2 makes the manifest entry and the stage-derived status one object; the schema-1 columns `cfg` and `type_checker`, which conflated four passes and read differently per route, are gone.",
   "totals": {
@@ -1289,13 +1290,12 @@
     "not_applicable": 49
    },
    "proof": {
-    "executed": 47,
-    "unassessed": 3
+    "executed": 49,
+    "unassessed": 1
    }
   },
   "depth_profile": {
-   "native_execution": 2,
-   "proof": 47,
+   "proof": 49,
    "task_ledger_check": 1
   },
   "case_depth": {
@@ -1312,8 +1312,8 @@
    "CT11": "proof",
    "CT12": "proof",
    "CT13": "proof",
-   "CT14": "native_execution",
-   "CT15": "native_execution",
+   "CT14": "proof",
+   "CT15": "proof",
    "CT16": "proof",
    "CT17": "proof",
    "CT18": "proof",
@@ -1365,7 +1365,7 @@
    "native_execution": 51,
    "native_sanitized": 32,
    "parse": 50,
-   "proof": 47,
+   "proof": 49,
    "sequential_reference_execution": 1,
    "sequential_whole_program": 2,
    "task_ledger_check": 23,
@@ -2728,7 +2728,7 @@
     "route": "task",
     "harness_verdict_mode": "native_task_scenarios",
     "manifest_evidence_target": "linux",
-    "source_reject_controls_executed": 2,
+    "source_reject_controls_executed": null,
     "epoch_controls_executed": null,
     "legacy_c_controls_executed": null,
     "stage_derived_status": {
@@ -2827,12 +2827,15 @@
       "status": "not_applicable"
      },
      "proof": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct14_proof_leg.rs::ct14_artifact_is_the_lean_proved_completed_unjoined_custody_shape",
+      "artifact": "compiler/tests/fixtures/ct/CT14/case.qr",
+      "observations": 1
      }
     },
     "auxiliary_executed_stages": {},
-    "deepest_executed_stage": "native_execution",
-    "stage_evidence_record": "docs/reports/remaining-t00/coverage.json",
+    "deepest_executed_stage": "proof",
+    "stage_evidence_record": "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedOwnedTasksV1: the native adapter waits for the actual worker body and completion-record write before creation returns to the parent. Parent read/drop of the moved Buffer before join reject at Q600 despite worker completion. The accepted control joins, consumes the owned Result and drops the original generation. Exact pointers and join-before-reclamation checks retain the allocation and environment while completed but unjoined. This is one owned Buffer, not loan/share restoration or a general scheduler proof."
    },
    {
@@ -2842,7 +2845,7 @@
     "route": "task",
     "harness_verdict_mode": "native_join_failure",
     "manifest_evidence_target": "linux",
-    "source_reject_controls_executed": 0,
+    "source_reject_controls_executed": null,
     "epoch_controls_executed": null,
     "legacy_c_controls_executed": null,
     "stage_derived_status": {
@@ -2940,12 +2943,15 @@
       "status": "not_applicable"
      },
      "proof": {
-      "status": "unassessed"
+      "status": "executed",
+      "executor": "compiler/tests/ct15_proof_leg.rs::ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape",
+      "artifact": "compiler/tests/fixtures/ct/CT15/case.qr",
+      "observations": 1
      }
     },
     "auxiliary_executed_stages": {},
-    "deepest_executed_stage": "native_execution",
-    "stage_evidence_record": "docs/reports/remaining-t00/coverage.json",
+    "deepest_executed_stage": "proof",
+    "stage_evidence_record": "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
     "semantic_profile": "Linux ScopedCopyTasksV1 native fault evidence: a real i32-copy worker is created; successful control joins then frees the environment and returns 42. An injected native join failure establishes no quiescence and aborts before result publication or environment reclamation. The fault is supplied only by a test runtime adapter. Reference execution covers the successful control; native join failure has no returning reference transition. No source-owned payload/loan restoration, full runtime refinement or other-platform native conformance is claimed."
    },
    {
@@ -6511,7 +6517,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 228,
+  "contract_modules": 235,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6816,11 +6822,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/ta-vec2. USER DECISIONS 2026-12-11/12: \"Launch a card to migrate the remaining ValueConnectives vectors\"; \"Launch a card to migrate StatementExpressions admissionVectors\"; \"Launch a card to migrate CellProtocolCloseActual admissionVectors\"; \"Land it when the gate passes and clean up\". Contents: TA-VCV (the six remaining QCore.ValueConnectives tables, 39 rows, moved to value_connectives.vectors.json; decision-vectors/1 gains lean_kind option_bool and expected_count; ADMISSION_VECTORS, COMPOSED_VECTORS and FOOTPRINT_VECTORS retired), TA-SEAV (QCore.StatementExpressions.admissionVectors, 10 rows, and its Rust copy retired), TA-CPCA (QCore.CellProtocolCloseActual.admissionVectors, 10 rows, moved to rule-38's tests/vectors; the Rust copy retired and its test reads the JSON). Parity archived before deletion as Parts E, F and G of docs/reports/test-arch-pilot-parity (0 diffs); generated theorems restate admission_vectors_hold, composed_vectors_hold and footprint_vectors_count over the same functions; legacy vector allowlist 105 to 102. Written by headless Antigravity from base 0253d0df8; merged with --no-ff onto main 79319ed52, conflicts in the vector meta-test and parity report resolved as a union. Full landing gate via scripts/gate_scope.py --base origin/main --full --landing through private/toolchain/env.sh on 5d1c8796d (raw record private/ta-vec2-gates/full/gate.json): 8 of 8 steps exit 0. Rust 756 units / 802 summaries, 11003 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 914 tests exit 0 (with QUIRIN_LANDING_GATE=1); Lean 627 audits exit 0. The provider gate was not selected (no providers/ change); provider_tests 223 (1 ignored) is carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
-  "workspace_tests": 11003,
+  "note": "Landing integrate/cgp. USER DECISIONS 2026-12-12: \"Launch a card to fill conformance of missing CG proofs\" (scoped: \"Both, two cards\"); \"Land it when the gate passes and clean up\". Contents: CTP-6 (CT14 and CT15 proof stages unassessed to executed, CT case-bound proof 47/50 to 49/50; CT14 given a distinct artifact, distinct source-fixture programs 48 to 49; CT15 bound to its lowered CFG and emitted C, reference transition registered as CT15-PROOF-REFERENCE-TRANSITION-UNMODELED) and CG20-LEAN (binary/unary/convert interval result ranges proved in Lean for all widths, bound by 71 decision-vectors/1 rows; CG20-RESULT-RANGE-TRANSFER-LEAN retired). No change under crates/*/src or compiler/src. Written by headless Antigravity from base 9bda386d5; merged with --no-ff onto main 9bda386d5 without conflicts. Full landing gate via scripts/gate_scope.py --base 9bda386d5 --full --landing through private/toolchain/env.sh on a4755810a (raw record private/cgp-gates/full/gate.json): Rust 758 units / 804 summaries, 11008 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 630 audits exit 0; Python 915 tests with 2 expected pre-records failures (matrix Lean count 627 vs 630, stale report index), rerun with QUIRIN_LANDING_GATE=1 on the records commit. The provider gate was not selected (no providers/ change); provider_tests 223 (1 ignored) is carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
+  "workspace_tests": 11008,
   "provider_tests": 223,
-  "python_evidence_validator_tests": 914,
-  "lean_audits": 627,
+  "python_evidence_validator_tests": 915,
+  "lean_audits": 630,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -6860,6 +6866,7 @@
    "AuditCGatewayRefinements.lean",
    "AuditCMetricsGetterOwnership.lean",
    "AuditCNumeric.lean",
+   "AuditCNumericRangeTransfer.lean",
    "AuditCProgram.lean",
    "AuditCallArgumentAccess.lean",
    "AuditCallExits.lean",
@@ -6958,6 +6965,8 @@
    "AuditCt11SharedAliasWrite.lean",
    "AuditCt12CreationFailure.lean",
    "AuditCt13SecondCreateFailure.lean",
+   "AuditCt14CompletedUnjoinedCustody.lean",
+   "AuditCt15JoinFailure.lean",
    "AuditCt16WorkerErrorCleanup.lean",
    "AuditCt17ErrorPayloadTransfer.lean",
    "AuditCt20HandlerSiblingJoin.lean",
@@ -7454,9 +7463,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 5d1c8796d (base 79319ed52): 8 of 8 steps exit 0 (Rust 11003 passed, Python 914, Lean 627 audits); provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
+  "standing_gate": "full landing gate on a4755810a (base 9bda386d5): Rust 11008 passed, Lean 630 audits, fmt/Clippy/probes exit 0; Python 915 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/ta-vec2-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/cgp-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -11784,13 +11793,6 @@
    "recorded_by": "CG20-NUMERIC-DOMAIN"
   },
   {
-   "id": "CG20-RESULT-RANGE-TRANSFER-LEAN",
-   "title": "The arithmetic property's result-range transfer is tested, not proved",
-   "why": "Registered by CG20-NUMERIC-DOMAIN. QCore.CNumeric proves the discharge rules (add, sub, mul, div/rem, shift count, negative shifts, shl overflow, signed conversion) sound for operands in their ranges, but that each operation's value lies in the interval binary_interval / unary_interval / convert_interval return (which later sites' discharges rely on) is checked only exhaustively at width 8 in Rust (cg20_discharge_is_sound_exhaustively_at_width_eight). DISCHARGE: Lean theorems for each transfer's result range, bound to the Rust kernel by vectors.",
-   "source": "docs/reports/archive/gateway-and-clang/cg20-numeric-domain/README.md",
-   "recorded_by": "CG20-NUMERIC-DOMAIN"
-  },
-  {
    "id": "CG20-NUMERIC-CORPUS-CENSUS",
    "title": "The C integer arithmetic property has no corpus-wide census or pinned route",
    "why": "Registered by CG20-NUMERIC-DOMAIN: the property (gateway rule 11q) runs per unit through c_numeric_obligations::analyze_numeric_obligations and per recorded compile command through examples/numeric_obligations.rs (measured on flb_scheduler.c's random_uniform and backoff_full_jitter only). No corpus, system or slice census of its verdicts or open obligations exists, and the pinned arbiter does not run it, so no coverage figure is published. DISCHARGE: a census over the corpus arbiter's units (functions Safe / Unknown under the property, open and violated obligations by fault) recorded beside the custody figures, never folded into them.",
@@ -15599,20 +15601,6 @@
    "recorded_by": "MISSING-CONTRACTS-47-LIBC-PTHREAD"
   },
   {
-   "id": "CT14-PROOF-UNASSESSED-NO-REF-ARM",
-   "title": "CT14 stays unassessed: its distinguishing completed-but-unjoined arm has no reference script on CT14/case.qr",
-   "why": "Measured by card CTP-1. `compiler/tests/fixtures/ct/CT14/case.qr` is byte-identical to `CT01/case.qr` and `CT12/case.qr`; its default script derives CT01's 7-event `roundTrip` and its `spawn_outcomes: [false]` script derives CT12's 5-event creation-failure trace. CT14's distinguishing scenario ('Child finishes but parent has not joined — No restored parent authority') is realized by the native adapter `completion_before_join.h` plus Q600 refusal controls (`read_before_join.qr`, `drop_before_join.qr`), which are controls rather than the case artifact. DISCHARGE: either give CT14 a distinct artifact exhibiting its scenario or bind a dedicated theorem to the refusal/adapter property.",
-   "source": "docs/reports/ctp-1-task-failure-alphabet/README.md",
-   "recorded_by": "CTP-1"
-  },
-  {
-   "id": "CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION",
-   "title": "CT15 stays unassessed: backend join failure has no TaskEvent or TaskExecutionScript transition",
-   "why": "Measured by card CTP-1. `TaskEvent`, `TaskExecutionScript`, and `execute_task_module` have no join-failure transition or event; CT15's default run is the successful-join control, and backend join failure ('No quiescence, no environment reclamation') exists only in the native C test adapter `join_failure.h`, which aborts before returning. DISCHARGE: model a non-quiescent join-failure transition in `task_execution` and F02, or bind a theorem about the non-reclamation invariant directly.",
-   "source": "docs/reports/ctp-1-task-failure-alphabet/README.md",
-   "recorded_by": "CTP-1"
-  },
-  {
    "id": "CT16-PROOF-LOANS-AND-OWNED-ERROR-PAYLOADS-OUTSIDE-PROFILE",
    "title": "CT16's proof leg covers worker-local buffer cleanup and typed error propagation; loans and owned error payloads stay outside CT16's semantic profile",
    "why": "Registered by card CTP-1 with CT16's proof row. `QCore.Ct16WorkerErrorCleanup` proves worker-local buffer cleanup on partial acquisition failure (`worker_allocation_outcomes: {1: [true, false]}`) and `AllocError` propagation across join. Loans and owned error payloads remain outside CT16's semantic profile (owned error payloads are proved separately on CT17). DISCHARGE: widen CT16's profile and artifact to include a loan across the worker error path and re-bind, or keep this boundary permanent.",
@@ -15644,6 +15632,13 @@
    "why": "Registered by card CTP-5-EPOCH-LEGACY with the proof rows for CT40, CT43, and CT45 so they cannot be over-read. Each leg binds the case's own published gateway verdict and ordered diagnostic inventory from analyze_unrestricted_c11 to the abstract Lean gateway refusal theorem (QCore.PublicationCustody for CT40; QCore.LegacyCAnalyzer for CT43 and CT45) under tool_gate [clang]. Faithful C token/type extraction and Lean-model-to-Rust correspondence remain constraint-28 review premises, and no whole-program proof of the C translation unit is claimed.",
    "source": "docs/reports/ctp-5-epoch-legacy/README.md",
    "recorded_by": "CTP-5-EPOCH-LEGACY"
+  },
+  {
+   "id": "CT15-PROOF-REFERENCE-TRANSITION-UNMODELED",
+   "title": "CT15's proof leg binds the non-reclamation invariant over the lowered CFG and emitted C; TaskExecutionScript still has no join-failure transition",
+   "why": "Registered by card CTP-6 with CT15's proof row. `QCore.Ct15JoinFailure` proves that a failing backend join establishes no quiescence, reclaims no worker environment, and publishes no result, bound to `CT15/case.qr`'s lowered `TaskModule` CFG (`ct15_join_failure_digest = 9017819030837437776`) and emitted C `qcore_task_collect` abort-before-read-and-free ordering. `TaskEvent` and `TaskExecutionScript` in `qcore-core` still model only returning runs, and native `join_failure.h` execution remains observation-only (constraint 28). DISCHARGE: add a conservative non-returning join-failure transition to `task_execution` and F02 if needed, or keep this boundary permanent.",
+   "source": "docs/reports/ctp-6-ct14-ct15/README.md",
+   "recorded_by": "CTP-6"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

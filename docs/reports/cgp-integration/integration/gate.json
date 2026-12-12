@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/cgp. USER DECISIONS 2026-12-12: \"Launch a card to fill conformance of missing CG proofs\" (scoped: \"Both, two cards\"); \"Land it when the gate passes and clean up\". Contents: CTP-6 (CT14 and CT15 proof stages unassessed to executed, CT case-bound proof 47/50 to 49/50; CT14 given a distinct artifact, distinct source-fixture programs 48 to 49; CT15 bound to its lowered CFG and emitted C, reference transition registered as CT15-PROOF-REFERENCE-TRANSITION-UNMODELED) and CG20-LEAN (binary/unary/convert interval result ranges proved in Lean for all widths, bound by 71 decision-vectors/1 rows; CG20-RESULT-RANGE-TRANSFER-LEAN retired). No change under crates/*/src or compiler/src. Written by headless Antigravity from base 9bda386d5; merged with --no-ff onto main 9bda386d5 without conflicts. Full landing gate via scripts/gate_scope.py --base 9bda386d5 --full --landing through private/toolchain/env.sh on a4755810a (raw record private/cgp-gates/full/gate.json): Rust 758 units / 804 summaries, 11008 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 630 audits exit 0; Python 915 tests with 2 expected pre-records failures (matrix Lean count 627 vs 630, stale report index), rerun with QUIRIN_LANDING_GATE=1 on the records commit. The provider gate was not selected (no providers/ change); provider_tests 223 (1 ignored) is carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
+  "workspace_tests": 11008,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 915,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on a4755810a (base 9bda386d5): Rust 11008 passed, Lean 630 audits, fmt/Clippy/probes exit 0; Python 915 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 630
+}

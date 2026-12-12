@@ -287,6 +287,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cg30-type-identity-fixture](archive/gateway-and-clang/cg30-type-identity-fixture/README.md) | CG30 type-identity fixture correction |
 
+| [cgp-integration](cgp-integration/README.md) | CGP-INTEGRATION: integration decisions for two missing-proof cards |
+
 | [chained-assignment-inner-destination](archive/language-and-tooling/chained-assignment-inner-destination/README.md) | CHAINED-ASSIGNMENT-INNER-DESTINATION |
 
 | [chunkio-meta-len-bounds-contracts](archive/contracts-and-premises/chunkio-meta-len-bounds-contracts/README.md) | CHUNKIO-META-LEN-BOUNDS-CONTRACTS |
