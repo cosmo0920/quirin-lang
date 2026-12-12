@@ -1171,6 +1171,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [plugin-premise-source-witnesses](plugin-premise-source-witnesses/README.md) | PLUGIN-PREMISE-SOURCE-WITNESSES |
 
+| [pr-native-partial-rows](pr-native-partial-rows/README.md) | `PR-NATIVE` — CT09 C struct layout proof and CT50 numeric address-reuse custody proof |
+
 | [pr-task-partial-rows](pr-task-partial-rows/README.md) | PR-TASK — Partial CT proof rows on the task route (CT16, CT44, CT47) |
 
 | [premise-contracts-integration](archive/contracts-and-premises/premise-contracts-integration/README.md) | Concrete premise contract integration |

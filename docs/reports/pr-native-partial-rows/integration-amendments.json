@@ -1,0 +1,34 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PR-NATIVE",
+  "base": "6eb6191b3",
+  "measured_tip": "36dc7ab14",
+  "profiles": [],
+  "increment_paragraph": "**PR-NATIVE** (CT09 C struct layout proof and CT50 numeric address-reuse custody proof; [report](../../reports/pr-native-partial-rows/README.md)). Closes **CT09**'s partial-row gap (`CT09-PROOF-LAYOUT-UNPROVED`, retired) and narrows **CT50**'s (`CT50-PROOF-ADDRESS-REUSE-UNPROVED`, amended to the OS-level `MAP_FIXED_NOREPLACE` / C-to-Lean constraint-28 trust boundary) with zero changes under `crates/*/src` or `compiler/src` and zero existing digests moved. Added `proof/QCore/Ct09RecordLayout.lean` + `AuditCt09RecordLayout.lean` (16 audited theorems over `QCore.SourceRecord`, `QCore.Ct09RecordFields`, and `QCore.UnionArmLayout` proving pairwise byte-range disjointness, spatial containment, and endianness-independent designated-initializer separation on Clang's layout of CT09's emitted `struct qcore_record_Point`, identical across LP64 and LLP64: `sizeof = 12`, `align = 4`, `f_x [0,4)`, `f_y [4,8)`, `f_weight [8,12)`, fingerprint `9307735255504017746`) and bound it to Clang's `-fdump-record-layouts-complete -fdump-record-layouts-canonical` output on CT09's actual emitted C in `compiler/tests/ctp4_proof_legs.rs` via `qcore_c_gateway::link_call_type::record_layouts` under `tool_gate: [\"clang\"]` (Clang's layout report is a constraint-28 trust premise). Added `proof/QCore/Ct50AddressReuse.lean` + `AuditCt50AddressReuse.lean` (11 audited theorems over `QCore.Ct50LifetimeIdentity` proving that numeric address equality across disjoint generation lifetimes cannot confuse custody for any shared address `a`, and modeling CT50's pinned `REUSED_ADDRESS` native stderr transcript, fingerprint `14332671715939105172`) and bound it in `compiler/tests/ct50_proof_leg.rs` without extending F02's `Event` alphabet. Regenerated `proof/QCore.lean`, updated `docs/reevaluation/ct_manifest.json` (CT09 and CT50 only), `compiler/tests/ct_corpus.rs`, `scripts/ct_stage_summary.py`, and `docs/reviews/r0_3/acceptance.json`, superseding `docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json` (CT09) and `docs/reports/ct-proof-leg-3/ct_stage_evidence.json` (CT50) by declaration without editing them (constraint 21).",
+  "status_edits": [
+    {
+      "section": "## Evidence boundaries",
+      "old": "Every proof row is evidence about one case's\n  artifact; **CT50's covers the capability half of its scenario only**,\n  because the numeric address reuse that case is named after is invisible to\n  an alphabet carrying generations and stays native observation\n  (`CT50-PROOF-ADDRESS-REUSE-UNPROVED`).",
+      "new": "Every proof row is evidence about one case's\n  artifact; **CT50's proves disjoint generation lifetimes and that numeric\n  address equality across disjoint lifetimes cannot confuse custody** for any\n  shared address (`QCore.Ct50AddressReuse`, bound to the pinned\n  `REUSED_ADDRESS` transcript), while actual OS-level `MAP_FIXED_NOREPLACE`\n  address reuse and C-to-Lean correspondence stay Linux native observation and\n  a constraint-28 trust-boundary premise (`CT50-PROOF-ADDRESS-REUSE-UNPROVED`)."
+    },
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "CT09 (record access, not C layout), ",
+      "new": ""
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CT09-PROOF-LAYOUT-UNPROVED",
+      "operation": "retire",
+      "why": "Discharged by card PR-NATIVE (`QCore.Ct09RecordLayout`, `AuditCt09RecordLayout.lean`, `compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape` under `tool_gate: [\"clang\"]`): Clang's `-fdump-record-layouts-complete -fdump-record-layouts-canonical` layout of CT09's emitted `struct qcore_record_Point` (`sizeof=12`, `align=4`, `f_x` `[0,4)`, `f_y` `[4,8)`, `f_weight` `[8,12)`, identical across LP64 and LLP64) is bound via `qcore_c_gateway::link_call_type::record_layouts` and fingerprint `9307735255504017746` to Lean theorems proving pairwise byte-range disjointness, spatial containment within 12 bytes, and endianness-independent designated-initializer separation for both `p` and `q`. Clang's layout report and Rust-to-Lean correspondence remain constraint-28 trust premises.",
+      "source": "docs/reports/pr-native-partial-rows/README.md"
+    },
+    {
+      "id": "CT50-PROOF-ADDRESS-REUSE-UNPROVED",
+      "operation": "amend",
+      "text": "PR-NATIVE (2026-12-12) added `QCore.Ct50AddressReuse` (`AuditCt50AddressReuse.lean`) beside `QCore.Ct50LifetimeIdentity` without altering F02 or any existing digest, proving that for any numeric address `a` shared by `stale` and `fresh` across CT50's disjoint lifetimes, no capability of the first lifetime authorizes an access in the second (`distinct_generations_never_confuse_custody_at_same_address`, `disjoint_lifetimes_with_reused_address_forbid_stale_access`, `ct50_admitted_renderings_preserve_custody_under_address_reuse`), and bound it in `compiler/tests/ct50_proof_leg.rs` to CT50's pinned `REUSED_ADDRESS` native stderr transcript (`ct50_address_reuse_fingerprint = 14332671715939105172`). PERMANENT BOUNDARY: what remains unproved is that the Linux kernel's `mmap(MAP_FIXED_NOREPLACE)` actually reuses the numeric address at runtime and that the emitted C + `reused_mapping.h` faithfully implement the model — a native OS observation (`run_native_task_scenarios`, Linux-only) and constraint-28 trust-boundary premise.",
+      "source": "docs/reports/pr-native-partial-rows/README.md"
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "card": "PR-NATIVE",
+  "generated": "2026-12-12",
+  "report": "docs/reports/pr-native-partial-rows/README.md",
+  "purpose": "Card PR-NATIVE: close CT09's C struct layout and designated-initializer separation gap (`QCore.Ct09RecordLayout`, `tool_gate: [\"clang\"]`, discharging `CT09-PROOF-LAYOUT-UNPROVED`) and prove CT50's custody non-confusion under arbitrary numeric address reuse bound to the pinned `REUSED_ADDRESS` native transcript (`QCore.Ct50AddressReuse`, narrowing `CT50-PROOF-ADDRESS-REUSE-UNPROVED` to the OS `mmap` / C-to-Lean constraint-28 trust boundary), superseding `docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json` (CT09) and `docs/reports/ct-proof-leg-3/ct_stage_evidence.json` (CT50) by declaration without editing them (constraint 21). Proof numerator stays 50/50.",
+  "mapped_case_stage_matrix": {
+    "CT09": {
+      "supersedes": "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
+      "harness_verdict_mode": "sequential_sanitized",
+      "manifest_evidence_target": "linux",
+      "verified_stages": {
+        "parse": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1
+        },
+        "elaborate": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1
+        },
+        "footprint_lowering": {
+          "status": "not_applicable"
+        },
+        "footprint_check": {
+          "status": "not_applicable"
+        },
+        "task_lowering": {
+          "status": "not_applicable"
+        },
+        "task_ledger_check": {
+          "status": "not_applicable"
+        },
+        "mutex_lowering": {
+          "status": "not_applicable"
+        },
+        "mutex_invariant_check": {
+          "status": "not_applicable"
+        },
+        "epoch_lowering": {
+          "status": "not_applicable"
+        },
+        "epoch_bound_check": {
+          "status": "not_applicable"
+        },
+        "sequential_whole_program": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1
+        },
+        "sequential_reference_execution": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
+        },
+        "task_reference_execution": {
+          "status": "not_applicable"
+        },
+        "mutex_reference_execution": {
+          "status": "not_applicable"
+        },
+        "c_emission": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
+        },
+        "native_execution": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
+        },
+        "native_sanitized": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_sequential_sanitized",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos"
+          ]
+        },
+        "legacy_c_twin": {
+          "status": "not_applicable"
+        },
+        "proof": {
+          "status": "executed",
+          "executor": "compiler/tests/ctp4_proof_legs.rs::ct09_artifact_is_the_lean_proved_record_access_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT09/case.qr",
+          "observations": 1,
+          "tool_gate": [
+            "clang"
+          ]
+        },
+        "atomic_publication_check": {
+          "status": "not_applicable"
+        }
+      }
+    },
+    "CT50": {
+      "supersedes": "docs/reports/ct-proof-leg-3/ct_stage_evidence.json",
+      "harness_verdict_mode": "native_task_scenarios",
+      "manifest_evidence_target": "linux",
+      "verified_stages": {
+        "parse": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1
+        },
+        "elaborate": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1
+        },
+        "footprint_lowering": {
+          "status": "not_applicable"
+        },
+        "footprint_check": {
+          "status": "not_applicable"
+        },
+        "task_lowering": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1
+        },
+        "task_ledger_check": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_mapped_case",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1
+        },
+        "mutex_lowering": {
+          "status": "not_applicable"
+        },
+        "mutex_invariant_check": {
+          "status": "not_applicable"
+        },
+        "epoch_lowering": {
+          "status": "not_applicable"
+        },
+        "epoch_bound_check": {
+          "status": "not_applicable"
+        },
+        "sequential_whole_program": {
+          "status": "not_applicable"
+        },
+        "sequential_reference_execution": {
+          "status": "not_applicable"
+        },
+        "task_reference_execution": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
+        },
+        "mutex_reference_execution": {
+          "status": "not_applicable"
+        },
+        "c_emission": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux",
+            "macos",
+            "windows"
+          ]
+        },
+        "native_execution": {
+          "status": "executed",
+          "executor": "compiler/tests/ct_corpus.rs::run_native_task_scenarios",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1,
+          "host_gate": [
+            "linux"
+          ]
+        },
+        "native_sanitized": {
+          "status": "recorded_not_gated",
+          "record": "docs/reports/w6-reused-address/README.md"
+        },
+        "legacy_c_twin": {
+          "status": "not_applicable"
+        },
+        "proof": {
+          "status": "executed",
+          "executor": "compiler/tests/ct50_proof_leg.rs::ct50_artifact_is_the_lean_proved_lifetime_identity_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT50/case.qr",
+          "observations": 1
+        },
+        "atomic_publication_check": {
+          "status": "not_applicable"
+        }
+      }
+    }
+  },
+  "unmapped_reasons": {},
+  "retired_unmapped_reasons": {},
+  "inventory": {
+    "added_mapped_ids": [],
+    "mapped_before": 50,
+    "mapped_after": 50,
+    "unmapped_after": 0,
+    "total": 50,
+    "proof_before": 50,
+    "proof_after": 50,
+    "sanitized_native_before": 10,
+    "sanitized_native_after": 10
+  }
+}

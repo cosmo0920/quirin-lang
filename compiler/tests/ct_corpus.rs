@@ -2205,6 +2205,9 @@ fn derive_stage_plan(
     plan.insert(
         "proof",
         match PROOF_GATED_CASES.iter().find(|(case, _)| *case == case_id) {
+            Some((_, executor)) if case_id == "CT09" => {
+                StagePlan::executed(executor, 1, None).needing("clang")
+            }
             Some((_, executor)) => StagePlan::executed(executor, 1, None),
             None => StagePlan::absent("unassessed"),
         },
@@ -4248,7 +4251,7 @@ fn ct_stage_summary(manifest: &Manifest) -> serde_json::Value {
 /// `ct_evidence.derived_from` is asserted against this array below, and the
 /// Python generator asserts the same field against its own list, so neither
 /// derivation can quietly read a different file set (card CT-LABELS).
-const EVIDENCE_FILES: [&str; 36] = [
+const EVIDENCE_FILES: [&str; 37] = [
     "docs/reports/remaining-t00/coverage.json",
     "docs/reports/remaining-t03-ct-integration/ct_stage_evidence.json",
     "docs/reports/remaining-wave3-ct-integration/ct_stage_evidence.json",
@@ -4335,6 +4338,12 @@ const EVIDENCE_FILES: [&str; 36] = [
     // `ct24-cleanup-task-composition/ct_stage_evidence.json` by declaration
     // without editing it (constraint 21).
     "docs/reports/ctp-8-ct24-proof/ct_stage_evidence.json",
+    // Card `PR-NATIVE`: CT09 C struct layout proof binding (`QCore.Ct09RecordLayout`,
+    // `tool_gate: ["clang"]`, discharging `CT09-PROOF-LAYOUT-UNPROVED`) and CT50
+    // address-reuse custody non-confusion theorem + `REUSED_ADDRESS` transcript
+    // binding (`QCore.Ct50AddressReuse`), superseding CTP-4 (CT09) and
+    // CT-PROOF-LEG-3 (CT50) by declaration without editing them (constraint 21).
+    "docs/reports/pr-native-partial-rows/ct_stage_evidence.json",
 ];
 
 /// The `label_source` of a case no CT lane measured: card T00's frozen archive.

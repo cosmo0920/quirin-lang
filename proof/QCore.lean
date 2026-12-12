@@ -165,6 +165,7 @@ import QCore.Ct06AliasIdentity
 import QCore.Ct07LeaseLedger
 import QCore.Ct08OverlapWrite
 import QCore.Ct09RecordFields
+import QCore.Ct09RecordLayout
 import QCore.Ct10BitfieldWrites
 import QCore.Ct11SharedAliasWrite
 import QCore.Ct12CreationFailure
@@ -182,6 +183,7 @@ import QCore.Ct41VolatilePublication
 import QCore.Ct42SharedProtocolCell
 import QCore.Ct44Ct47Boundaries
 import QCore.Ct49PartialOrder
+import QCore.Ct50AddressReuse
 import QCore.Ct50LifetimeIdentity
 import QCore.CtComposedEpochProofLegs
 import QCore.CtEpochProofLegs
