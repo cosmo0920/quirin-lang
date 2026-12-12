@@ -38,4 +38,23 @@ theorem admission_vectors_hold :
     admissionVectors.all (fun (i, expected) => admits i == expected) = true := by
   decide
 
+def readingVectors : List (Bool × Cell × Reading) :=
+  [ (true, .live, .stale)
+  , (true, .stale, .refused .doubleRelease)
+  , (true, .joinedLive, .refused .undecided)
+  , (true, .maybe, .refused .undecided)
+  , (true, .absent, .refused .undecided)
+  , (false, .live, .gate)
+  , (false, .stale, .gate)
+  , (false, .joinedLive, .gate)
+  , (false, .maybe, .gate)
+  , (false, .absent, .gate)
+  ]
+
+theorem reading_vectors_hold :
+    readingVectors.all (fun (a0, a1, expected) => reading a0 a1 == expected) = true := by
+  decide
+
+theorem reading_vectors_count : readingVectors.length = 10 := by decide
+
 end QCore.Vectors.CellProtocolCloseActualVectors

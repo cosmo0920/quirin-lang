@@ -28,8 +28,7 @@
 //! release). Which statement is rule 38c's close, which callee is in force and
 //! which actual is the member read stay the host's. The Lean model is
 //! `QCore.CellProtocolCloseActual`, bound by
-//! `tests/vectors/cell_protocol_close_actual.vectors.json` and
-//! [`READING_VECTORS`].
+//! `tests/vectors/cell_protocol_close_actual.vectors.json`.
 
 use crate::cells::{JOINED, Refusal, Status};
 
@@ -183,28 +182,14 @@ pub fn reading(fact: bool, cell: Cell) -> Reading {
     }
 }
 
-/// [`reading`]'s table, shared with
-/// `QCore.CellProtocolCloseActual.readingVectors` entry for entry.
-pub const READING_VECTORS: &[(bool, Cell, Reading)] = &[
-    (true, Cell::Live, Reading::Stale),
-    (true, Cell::Stale, Reading::Refused(Refusal::DoubleRelease)),
-    (true, Cell::JoinedLive, Reading::Refused(Refusal::Undecided)),
-    (true, Cell::Maybe, Reading::Refused(Refusal::Undecided)),
-    (true, Cell::Absent, Reading::Refused(Refusal::Undecided)),
-    (false, Cell::Live, Reading::Gate),
-    (false, Cell::Stale, Reading::Gate),
-    (false, Cell::JoinedLive, Reading::Gate),
-    (false, Cell::Maybe, Reading::Gate),
-    (false, Cell::Absent, Reading::Gate),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     // Note: `tests/vectors/cell_protocol_close_actual.vectors.json` is checked
-    // against [`admits`] and [`ADMITTED`] through the shared `decision_vectors`
-    // harness in `qcore-c-gateway::rule_hosts::tests` (card TA-CPCA-READER).
+    // against [`admits`], [`ADMITTED`], and [`reading`] through the shared
+    // `decision_vectors` harness in `qcore-c-gateway::rule_hosts::tests`
+    // (cards TA-CPCA-READER / TA-CPCA-READING).
 
     /// The admission set is exactly [`ADMITTED`], over every site.
     #[test]
@@ -234,13 +219,6 @@ mod tests {
                     }
                 }
             }
-        }
-    }
-
-    #[test]
-    fn reading_vectors_hold() {
-        for (fact, cell, expected) in READING_VECTORS {
-            assert_eq!(reading(*fact, *cell), *expected, "{fact} {cell:?}");
         }
     }
 

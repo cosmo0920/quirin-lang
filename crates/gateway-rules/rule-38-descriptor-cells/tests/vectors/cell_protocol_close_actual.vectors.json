@@ -165,6 +165,133 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "fact"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Cell",
+          "name": "cell"
+        }
+      ],
+      "lean_fn": "reading",
+      "lean_output_type": "Reading",
+      "name": "reading",
+      "output_ctor_arities": {
+        "gate": 0,
+        "refused": 1,
+        "stale": 0
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": "stale",
+          "id": "fact_live_stale",
+          "input": {
+            "cell": "live",
+            "fact": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "doubleRelease"
+            ],
+            "ctor": "refused"
+          },
+          "id": "fact_stale_double_release",
+          "input": {
+            "cell": "stale",
+            "fact": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "undecided"
+            ],
+            "ctor": "refused"
+          },
+          "id": "fact_joined_live_undecided",
+          "input": {
+            "cell": "joinedLive",
+            "fact": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "undecided"
+            ],
+            "ctor": "refused"
+          },
+          "id": "fact_maybe_undecided",
+          "input": {
+            "cell": "maybe",
+            "fact": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "undecided"
+            ],
+            "ctor": "refused"
+          },
+          "id": "fact_absent_undecided",
+          "input": {
+            "cell": "absent",
+            "fact": true
+          }
+        },
+        {
+          "expected": "gate",
+          "id": "no_fact_live_gate",
+          "input": {
+            "cell": "live",
+            "fact": false
+          }
+        },
+        {
+          "expected": "gate",
+          "id": "no_fact_stale_gate",
+          "input": {
+            "cell": "stale",
+            "fact": false
+          }
+        },
+        {
+          "expected": "gate",
+          "id": "no_fact_joined_live_gate",
+          "input": {
+            "cell": "joinedLive",
+            "fact": false
+          }
+        },
+        {
+          "expected": "gate",
+          "id": "no_fact_maybe_gate",
+          "input": {
+            "cell": "maybe",
+            "fact": false
+          }
+        },
+        {
+          "expected": "gate",
+          "id": "no_fact_absent_gate",
+          "input": {
+            "cell": "absent",
+            "fact": false
+          }
+        }
+      ]
     }
   ]
 }

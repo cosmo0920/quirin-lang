@@ -58,6 +58,8 @@ pub struct VectorTable {
     pub fields: Vec<VectorField>,
     pub output_kind: String,
     #[serde(default)]
+    pub output_ctor_arities: Option<BTreeMap<String, usize>>,
+    #[serde(default)]
     pub expected_count: Option<usize>,
     pub vectors: Vec<VectorRow>,
 }
@@ -71,6 +73,101 @@ pub struct VectorField {
     #[serde(default)]
     #[allow(dead_code)]
     pub lean_type: Option<String>,
+    #[serde(default)]
+    pub ctor_arities: Option<BTreeMap<String, usize>>,
+}
+
+/// A parsed tagged constructor value (`ctor` kind), e.g. `"stale"` or
+/// `{"ctor": "refused", "args": ["doubleRelease"]}`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+pub struct CtorValue<'a> {
+    pub ctor: &'a str,
+    pub args: &'a [Value],
+}
+
+impl<'a> CtorValue<'a> {
+    /// Assert that this constructor carries exactly `expected` arguments.
+    #[allow(dead_code)]
+    pub fn expect_arity(&self, expected: usize, id: &str) {
+        assert_eq!(
+            self.args.len(),
+            expected,
+            "vector `{id}`: constructor `{}` expects {expected} arg(s), got {}",
+            self.ctor,
+            self.args.len()
+        );
+    }
+
+    /// Read argument `index` as an enum/identifier string.
+    #[allow(dead_code)]
+    pub fn arg_str(&self, index: usize, id: &str) -> &'a str {
+        let val = self.args.get(index).unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` missing arg[{index}] (arity {})",
+                self.ctor,
+                self.args.len()
+            )
+        });
+        val.as_str().unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` arg[{index}] must be a string",
+                self.ctor
+            )
+        })
+    }
+
+    /// Read argument `index` as a boolean.
+    #[allow(dead_code)]
+    pub fn arg_bool(&self, index: usize, id: &str) -> bool {
+        let val = self.args.get(index).unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` missing arg[{index}] (arity {})",
+                self.ctor,
+                self.args.len()
+            )
+        });
+        val.as_bool().unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` arg[{index}] must be a bool",
+                self.ctor
+            )
+        })
+    }
+
+    /// Read argument `index` as an integer (`i128`).
+    #[allow(dead_code)]
+    pub fn arg_int(&self, index: usize, id: &str) -> i128 {
+        let val = self.args.get(index).unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` missing arg[{index}] (arity {})",
+                self.ctor,
+                self.args.len()
+            )
+        });
+        value_as_i128(val).unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` arg[{index}] must be an int",
+                self.ctor
+            )
+        })
+    }
+
+    /// Read argument `index` as a nested tagged constructor.
+    #[allow(dead_code)]
+    pub fn arg_ctor(&self, index: usize, id: &str) -> CtorValue<'a> {
+        let val = self.args.get(index).unwrap_or_else(|| {
+            panic!(
+                "vector `{id}`: constructor `{}` missing arg[{index}] (arity {})",
+                self.ctor,
+                self.args.len()
+            )
+        });
+        parse_ctor_value(
+            val,
+            &format!("vector `{id}`: constructor `{}` arg[{index}]", self.ctor),
+        )
+    }
 }
 
 /// One test vector row inside a decision table.
@@ -204,6 +301,16 @@ impl VectorRow {
             .collect()
     }
 
+    /// Read a required `ctor` input field.
+    #[allow(dead_code)]
+    pub fn ctor(&self, field: &str) -> CtorValue<'_> {
+        let val = self
+            .input
+            .get(field)
+            .unwrap_or_else(|| panic!("vector `{}`: missing ctor field `{field}`", self.id));
+        parse_ctor_value(val, &format!("vector `{}`: field `{field}`", self.id))
+    }
+
     /// Read a boolean `expected` value.
     #[allow(dead_code)]
     pub fn expected_bool(&self) -> bool {
@@ -235,6 +342,12 @@ impl VectorRow {
             .unwrap_or_else(|| panic!("vector `{}`: expected value must be an int", self.id))
     }
 
+    /// Read a tagged constructor (`ctor`) `expected` value.
+    #[allow(dead_code)]
+    pub fn expected_ctor(&self) -> CtorValue<'_> {
+        parse_ctor_value(&self.expected, &format!("vector `{}`: expected", self.id))
+    }
+
     /// Read a `[lo, hi]` integer pair (`pair_int`) `expected` value.
     #[allow(dead_code)]
     pub fn expected_pair_int(&self) -> (i128, i128) {
@@ -263,6 +376,115 @@ fn value_as_i128(v: &Value) -> Option<i128> {
     v.as_i64()
         .map(i128::from)
         .or_else(|| v.as_u64().map(i128::from))
+}
+
+const FORBIDDEN_LEAN_435_NAMES: &[&str] =
+    &["given", "requires", "ensures", "recall", "monotonicity_by"];
+
+fn assert_valid_lean_ident(s: &str, ctx: &str) {
+    let mut chars = s.chars();
+    let valid = match chars.next() {
+        Some(first) if first.is_ascii_alphabetic() || first == '_' => {
+            chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        }
+        _ => false,
+    };
+    assert!(valid, "{ctx}: `{s}` is not a valid Lean identifier");
+    assert!(
+        !FORBIDDEN_LEAN_435_NAMES.contains(&s),
+        "{ctx}: `{s}` is a Lean 4.35 forbidden identifier"
+    );
+}
+
+fn parse_ctor_value<'a>(v: &'a Value, ctx: &str) -> CtorValue<'a> {
+    match v {
+        Value::String(s) => {
+            assert_valid_lean_ident(s, ctx);
+            CtorValue {
+                ctor: s.as_str(),
+                args: &[],
+            }
+        }
+        Value::Object(map) => {
+            for key in map.keys() {
+                assert!(
+                    key == "ctor" || key == "args",
+                    "{ctx}: unknown ctor key `{key}` (expected only `ctor` and `args`)"
+                );
+            }
+            let ctor = map
+                .get("ctor")
+                .and_then(Value::as_str)
+                .unwrap_or_else(|| panic!("{ctx}: ctor object must have string `ctor` key"));
+            assert_valid_lean_ident(ctor, &format!("{ctx}.ctor"));
+            let args = map
+                .get("args")
+                .and_then(Value::as_array)
+                .unwrap_or_else(|| panic!("{ctx}: ctor object must have array `args` key"));
+            CtorValue {
+                ctor,
+                args: args.as_slice(),
+            }
+        }
+        other => panic!(
+            "{ctx}: expected ctor identifier string or {{\"ctor\": ..., \"args\": [...]}} object, got {other}"
+        ),
+    }
+}
+
+type CtorArityMap = BTreeMap<(Vec<(String, usize)>, String), usize>;
+
+fn validate_ctor_value(
+    v: &Value,
+    ctx: &str,
+    nested: bool,
+    parent_path: &[(String, usize)],
+    seen_arities: &mut CtorArityMap,
+    declared_arities: Option<&BTreeMap<String, usize>>,
+) {
+    let parsed = parse_ctor_value(v, ctx);
+    let arity = parsed.args.len();
+    if !nested && let Some(declared) = declared_arities {
+        let expected_arity = declared.get(parsed.ctor).unwrap_or_else(|| {
+            let keys: Vec<&str> = declared.keys().map(String::as_str).collect();
+            panic!(
+                "{ctx}: constructor `{}` is not in declared ctor_arities {keys:?}",
+                parsed.ctor
+            )
+        });
+        assert_eq!(
+            arity, *expected_arity,
+            "{ctx}: constructor `{}` expects {expected_arity} arg(s), got {arity}",
+            parsed.ctor
+        );
+    }
+
+    let key = (parent_path.to_vec(), parsed.ctor.to_owned());
+    if let Some(&prev) = seen_arities.get(&key) {
+        assert_eq!(
+            arity, prev,
+            "{ctx}: constructor `{}` arity mismatch (previously saw {prev} arg(s), got {arity})",
+            parsed.ctor
+        );
+    } else {
+        seen_arities.insert(key, arity);
+    }
+
+    for (idx, arg) in parsed.args.iter().enumerate() {
+        let arg_ctx = format!("{ctx}.args[{idx}]");
+        match arg {
+            Value::Bool(_) => {}
+            Value::Number(_) if value_as_i128(arg).is_some() => {}
+            Value::String(_) | Value::Object(_) => {
+                let mut child_path = parent_path.to_vec();
+                child_path.push((parsed.ctor.to_owned(), idx));
+                validate_ctor_value(arg, &arg_ctx, true, &child_path, seen_arities, None);
+            }
+            other => panic!(
+                "{arg_ctx}: unsupported ctor arg {other} (expected enum identifier string, nested ctor object, bool, or int)"
+            ),
+        }
+    }
 }
 
 impl VectorFile {
@@ -329,13 +551,32 @@ impl VectorFile {
             assert!(
                 matches!(
                     table.output_kind.as_str(),
-                    "bool" | "enum" | "nat" | "int" | "pair_int"
+                    "bool" | "enum" | "ctor" | "nat" | "int" | "pair_int"
                 ),
                 "table `{}` in `{}` has unsupported output_kind `{}`",
                 table.name,
                 parsed.module,
                 table.output_kind
             );
+            if let Some(arities) = &table.output_ctor_arities {
+                assert_eq!(
+                    table.output_kind, "ctor",
+                    "table `{}` in `{}`: output_ctor_arities is only valid when output_kind is `ctor`",
+                    table.name, parsed.module
+                );
+                assert!(
+                    !arities.is_empty(),
+                    "table `{}` in `{}`: output_ctor_arities must be non-empty",
+                    table.name,
+                    parsed.module
+                );
+                for name in arities.keys() {
+                    assert_valid_lean_ident(
+                        name,
+                        &format!("table `{}`.output_ctor_arities", table.name),
+                    );
+                }
+            }
             for field in &table.fields {
                 assert!(
                     matches!(
@@ -343,6 +584,7 @@ impl VectorFile {
                         "bool"
                             | "option_bool"
                             | "enum"
+                            | "ctor"
                             | "nat"
                             | "int"
                             | "pair_int"
@@ -355,6 +597,25 @@ impl VectorFile {
                     field.name,
                     field.lean_kind
                 );
+                if let Some(arities) = &field.ctor_arities {
+                    assert_eq!(
+                        field.lean_kind, "ctor",
+                        "table `{}` field `{}`: ctor_arities is only valid when lean_kind is `ctor`",
+                        table.name, field.name
+                    );
+                    assert!(
+                        !arities.is_empty(),
+                        "table `{}` field `{}`: ctor_arities must be non-empty",
+                        table.name,
+                        field.name
+                    );
+                    for name in arities.keys() {
+                        assert_valid_lean_ident(
+                            name,
+                            &format!("table `{}` field `{}`.ctor_arities", table.name, field.name),
+                        );
+                    }
+                }
             }
             assert!(
                 seen_tables.insert(table.name.as_str()),
@@ -386,6 +647,8 @@ impl VectorFile {
             let expected_fields: BTreeSet<&str> =
                 table.fields.iter().map(|f| f.name.as_str()).collect();
             let mut seen_ids = BTreeSet::new();
+            let mut seen_field_arities: BTreeMap<&str, CtorArityMap> = BTreeMap::new();
+            let mut seen_output_arities: CtorArityMap = BTreeMap::new();
             for row in &table.vectors {
                 assert!(
                     seen_ids.insert(row.id.as_str()),
@@ -399,6 +662,32 @@ impl VectorFile {
                     "vector `{}` in table `{}` has field mismatch",
                     row.id, table.name
                 );
+                for field in &table.fields {
+                    if field.lean_kind == "ctor" {
+                        let seen = seen_field_arities.entry(field.name.as_str()).or_default();
+                        validate_ctor_value(
+                            &row.input[&field.name],
+                            &format!(
+                                "table `{}` vector `{}`.input.{}",
+                                table.name, row.id, field.name
+                            ),
+                            false,
+                            &[],
+                            seen,
+                            field.ctor_arities.as_ref(),
+                        );
+                    }
+                }
+                if table.output_kind == "ctor" {
+                    validate_ctor_value(
+                        &row.expected,
+                        &format!("table `{}` vector `{}`.expected", table.name, row.id),
+                        false,
+                        &[],
+                        &mut seen_output_arities,
+                        table.output_ctor_arities.as_ref(),
+                    );
+                }
             }
         }
         parsed

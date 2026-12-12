@@ -30,4 +30,5 @@ import QCore.Vectors.CellProtocolCloseActualVectors
 #print axioms QCore.CellProtocolCloseActual.a_close_on_the_dead_edge_refuses
 #print axioms QCore.CellProtocolCloseActual.a_close_of_the_joined_identity_refuses
 #print axioms QCore.Vectors.CellProtocolCloseActualVectors.admission_vectors_hold
-#print axioms QCore.CellProtocolCloseActual.reading_vectors_hold
+#print axioms QCore.Vectors.CellProtocolCloseActualVectors.reading_vectors_hold
+#print axioms QCore.Vectors.CellProtocolCloseActualVectors.reading_vectors_count

@@ -481,7 +481,36 @@ Both the legacy `close_actual::tests::parse_admission_vectors` reader and the sh
 | Bad field type check | Replace `"rule_on": true` with `"rule_on": "true"` | `Err` (`expected JSON bool`) | `cell_protocol_close_actual_vectors_rejects_bad_field_type` (`VectorRow::bool`) | Panics fail-closed (`missing or non-bool field`) |
 | Unused table check | Omit a table from `VectorHarness` | Single-table length check | `decision_vectors_harness_rejects_unexercised_table` (`VectorHarness::finish`, called in `check_cpca_admission_vectors`) | Panics fail-closed (`unexercised table`) |
 
+## Part I: TA-CPCA-READING `QCore.CellProtocolCloseActual.readingVectors` parity (1 table, 10 rows, 0 diffs)
 
+**Base revision:** `05c74f310`  
+**Card:** `TA-CPCA-READING` (discharges `TA-CPCA-READING-VECTORS`; Hard Invariant 3: parity archived before any deletion)
 
+Migrates `QCore.CellProtocolCloseActual.readingVectors` (`proof/QCore/CellProtocolCloseActual.lean`, theorem `reading_vectors_hold`) and `READING_VECTORS` (`crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs`, test `reading_vectors_hold`) to a second table (`reading`, `call_style: "args"`, `output_kind: "ctor"`, `expected_count: 10`) in the existing `crates/gateway-rules/rule-38-descriptor-cells/tests/vectors/cell_protocol_close_actual.vectors.json` and generated `proof/QCore/Vectors/CellProtocolCloseActualVectors.lean`, checked in `crates/qcore-c-gateway/tests/unit/rule_hosts.rs` through the shared `decision_vectors` harness.
 
+### Side-by-side verification commands on `05c74f310` (before any deletion)
+
+| Command | Exit | Result | Receipt |
+|---|---|---|---|
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test -p rule-38-descriptor-cells` (legacy `READING_VECTORS`) | 0 | 29 passed, 0 failed (includes `close_actual::tests::reading_vectors_hold`) | `private/gate-slot/20261212T050226Z-90759-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` (baseline) | 0 | 631 Lean audits passed | `private/gate-slot/20261212T050243Z-91744-lean.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py build -- cargo test --lib -p qcore-c-gateway -- rule_hosts::tests` (new shared-harness `reading` table + self-tests) | 0 | 16 passed, 0 failed (includes `cell_protocol_close_actual_admission_vectors_hold` exercising both `admission` and `reading` tables + 5 new `ctor` / reading self-tests) | `private/gate-slot/20261212T050533Z-114331-build.json` |
+| `sh .../env.sh python3 scripts/gate_slot.py lean -- python3 scripts/gate_lean.py --module QCore.Vectors.CellProtocolCloseActualVectors --audit AuditCellProtocolCloseActual.lean` (both old and generated Lean `readingVectors` compiled side by side) | 0 | Built 2 Lean targets, Passed 1 Lean audit (`reading_vectors_hold` & generated `CellProtocolCloseActualVectors` both compile with 0 warnings) | `private/gate-slot/20261212T050554Z-116152-lean.json` |
+| `python3 scripts/gen_decision_vectors.py --check` (before adding `reading` table) | 0 | `9 vector file(s), 9 generated Lean module(s)` — 0 diffs on all existing generated modules | stdout |
+| `python3 -m unittest -v scripts/tests/test_decision_vectors.py` | 0 | 23 tests, OK | stdout |
+
+### Side-by-side `readingVectors` inventory (10 rows, 0 diffs)
+
+| Row | `id` | `fact` | `cell` | Legacy Lean row (`CellProtocolCloseActual.readingVectors`) | Generated Lean row (`CellProtocolCloseActualVectors.readingVectors`) | Legacy Rust row (`READING_VECTORS`) | Shared harness `reading(fact, cell)` / decoded expected | Diffs |
+|---:|---|---:|---|---|---|---|---|---:|
+| 1 | `fact_live_stale` | `true` | `live` | `(true, .live, .stale)` | `(true, .live, .stale)` | `(true, Cell::Live, Reading::Stale)` | `Reading::Stale` / `Reading::Stale` | 0 |
+| 2 | `fact_stale_double_release` | `true` | `stale` | `(true, .stale, .refused .doubleRelease)` | `(true, .stale, .refused .doubleRelease)` | `(true, Cell::Stale, Reading::Refused(Refusal::DoubleRelease))` | `Reading::Refused(Refusal::DoubleRelease)` / `Reading::Refused(Refusal::DoubleRelease)` | 0 |
+| 3 | `fact_joined_live_undecided` | `true` | `joinedLive` | `(true, .joinedLive, .refused .undecided)` | `(true, .joinedLive, .refused .undecided)` | `(true, Cell::JoinedLive, Reading::Refused(Refusal::Undecided))` | `Reading::Refused(Refusal::Undecided)` / `Reading::Refused(Refusal::Undecided)` | 0 |
+| 4 | `fact_maybe_undecided` | `true` | `maybe` | `(true, .maybe, .refused .undecided)` | `(true, .maybe, .refused .undecided)` | `(true, Cell::Maybe, Reading::Refused(Refusal::Undecided))` | `Reading::Refused(Refusal::Undecided)` / `Reading::Refused(Refusal::Undecided)` | 0 |
+| 5 | `fact_absent_undecided` | `true` | `absent` | `(true, .absent, .refused .undecided)` | `(true, .absent, .refused .undecided)` | `(true, Cell::Absent, Reading::Refused(Refusal::Undecided))` | `Reading::Refused(Refusal::Undecided)` / `Reading::Refused(Refusal::Undecided)` | 0 |
+| 6 | `no_fact_live_gate` | `false` | `live` | `(false, .live, .gate)` | `(false, .live, .gate)` | `(false, Cell::Live, Reading::Gate)` | `Reading::Gate` / `Reading::Gate` | 0 |
+| 7 | `no_fact_stale_gate` | `false` | `stale` | `(false, .stale, .gate)` | `(false, .stale, .gate)` | `(false, Cell::Stale, Reading::Gate)` | `Reading::Gate` / `Reading::Gate` | 0 |
+| 8 | `no_fact_joined_live_gate` | `false` | `joinedLive` | `(false, .joinedLive, .gate)` | `(false, .joinedLive, .gate)` | `(false, Cell::JoinedLive, Reading::Gate)` | `Reading::Gate` / `Reading::Gate` | 0 |
+| 9 | `no_fact_maybe_gate` | `false` | `maybe` | `(false, .maybe, .gate)` | `(false, .maybe, .gate)` | `(false, Cell::Maybe, Reading::Gate)` | `Reading::Gate` / `Reading::Gate` | 0 |
+| 10 | `no_fact_absent_gate` | `false` | `absent` | `(false, .absent, .gate)` | `(false, .absent, .gate)` | `(false, Cell::Absent, Reading::Gate)` | `Reading::Gate` / `Reading::Gate` | 0 |
 
