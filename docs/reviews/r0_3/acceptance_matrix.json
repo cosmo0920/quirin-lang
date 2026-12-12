@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1180
+  "named_followups": 1179
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -6517,7 +6517,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 237,
+  "contract_modules": 247,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6822,10 +6822,10 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/ta-cpcar. USER DECISIONS 2026-12-12: \"Launch a card to retire the CellProtocolCloseActual JSON reader duplicate\"; \"Land it when the gate passes and clean up\". Contents: TA-CPCA-READER (rule 38's hand-written JSON parser and decision-vectors reader retired from close_actual.rs; the admission-vector check moved to qcore-c-gateway tests/unit/rule_hosts.rs on the shared serde harness; parity Part H, 0 diffs; net -315 Rust lines; no production, manifest, lockfile or layering change). Follow-up TA-CPCA-READING-VECTORS registered by this integration. Written by headless Antigravity from base 13be7f2d2; merged with --no-ff onto main 13be7f2d2 without conflicts. Full landing gate via scripts/gate_scope.py --base 13be7f2d2 --full --landing through private/toolchain/env.sh on 9b11ac8cd (raw record private/ta-cpcar-gates/full/gate.json): 7 of 7 steps exit 0. Rust 758 units / 804 summaries, 11013 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 917 tests exit 0, rerun with QUIRIN_LANDING_GATE=1 on the records commit. Lean not selected (no proof/ change): lean_audits 631 carried from the integrate/ctp7 landing gate. Provider gate not selected (no providers/ change): provider_tests 223 (1 ignored) carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
-  "workspace_tests": 11013,
+  "note": "Landing integrate/ta-cpcard. USER DECISIONS 2026-12-12: \"Launch a card to migrate CellProtocolCloseActual readingVectors\"; \"Land it when the gate passes and clean up\". Contents: TA-CPCA-READING (decision-vectors/1 gains a ctor kind for enum constructors with arguments; QCore.CellProtocolCloseActual.readingVectors, 10 rows, moved to cell_protocol_close_actual.vectors.json; hand-copied Lean readingVectors/reading_vectors_hold and Rust READING_VECTORS retired after parity Part I, 0 diffs; legacy allowlist 102 to 101; TA-CPCA-READING-VECTORS retired). Written by headless Antigravity from base 05c74f310 (first session ended on a refused command, second resumed from its staged work); merged with --no-ff onto main 48dd16c47 without conflicts. Full landing gate via scripts/gate_scope.py --base 05c74f310 --full --landing through private/toolchain/env.sh on b919ffa45 (raw record private/ta-cpcard-gates/full/gate.json): 14 of 14 steps exit 0. Rust 758 units / 804 summaries, 11017 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 918 tests exit 0, rerun with QUIRIN_LANDING_GATE=1 on the records commit; Lean scoped audit exit 0, total 631 from the card's full check_lean_audits.py run; provider gate 223 passed, 0 failed, 1 ignored. land.py publish is owed.",
+  "workspace_tests": 11017,
   "provider_tests": 223,
-  "python_evidence_validator_tests": 917,
+  "python_evidence_validator_tests": 918,
   "lean_audits": 631,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
@@ -7464,9 +7464,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on 9b11ac8cd (base 13be7f2d2): 7 of 7 steps exit 0 (Rust 11013 passed, Python 917); Lean not selected (no proof/ change), 631 audits carried from the integrate/ctp7 landing gate; provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
+  "standing_gate": "full landing gate on b919ffa45 (base 05c74f310): 14 of 14 steps exit 0 (Rust 11017 passed, Python 918, provider 223 passed / 1 ignored, Lean scoped audit exit 0; 631 total audits)",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/ta-cpcar-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/ta-cpcard-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -15633,13 +15633,6 @@
    "why": "Registered by card CTP-5-EPOCH-LEGACY with the proof rows for CT40, CT43, and CT45 so they cannot be over-read. Each leg binds the case's own published gateway verdict and ordered diagnostic inventory from analyze_unrestricted_c11 to the abstract Lean gateway refusal theorem (QCore.PublicationCustody for CT40; QCore.LegacyCAnalyzer for CT43 and CT45) under tool_gate [clang]. Faithful C token/type extraction and Lean-model-to-Rust correspondence remain constraint-28 review premises, and no whole-program proof of the C translation unit is claimed.",
    "source": "docs/reports/ctp-5-epoch-legacy/README.md",
    "recorded_by": "CTP-5-EPOCH-LEGACY"
-  },
-  {
-   "id": "TA-CPCA-READING-VECTORS",
-   "title": "QCore.CellProtocolCloseActual.readingVectors and rule 38's READING_VECTORS stay hand-copied: decision-vectors/1 has no enum constructor with arguments",
-   "why": "Registered at the TA-CPCAR integration. TA-CPCA moved CellProtocolCloseActual's admissionVectors to decision-vectors/1 and TA-CPCA-READER retired rule 38's hand-written JSON reader, but readingVectors (Lean) and READING_VECTORS (crates/gateway-rules/rule-38-descriptor-cells/src/close_actual.rs) remain hand-copied tables, so close_actual.rs stays in LEGACY_UNMIGRATED_VECTOR_MODULES. Their expected outputs are enum constructors that take arguments, which the schema's output kinds cannot state. DISCHARGE: extend decision-vectors/1 (scripts/gen_decision_vectors.py and tests/support/decision_vectors.rs) with a fail-closed parameterized-constructor output kind, migrate the reading rows with archived parity, and retire both copies.",
-   "source": "docs/reports/test-arch-cpca-reader/README.md",
-   "recorded_by": "TA-CPCAR-INTEGRATION"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

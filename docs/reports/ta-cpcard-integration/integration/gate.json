@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ta-cpcard. USER DECISIONS 2026-12-12: \"Launch a card to migrate CellProtocolCloseActual readingVectors\"; \"Land it when the gate passes and clean up\". Contents: TA-CPCA-READING (decision-vectors/1 gains a ctor kind for enum constructors with arguments; QCore.CellProtocolCloseActual.readingVectors, 10 rows, moved to cell_protocol_close_actual.vectors.json; hand-copied Lean readingVectors/reading_vectors_hold and Rust READING_VECTORS retired after parity Part I, 0 diffs; legacy allowlist 102 to 101; TA-CPCA-READING-VECTORS retired). Written by headless Antigravity from base 05c74f310 (first session ended on a refused command, second resumed from its staged work); merged with --no-ff onto main 48dd16c47 without conflicts. Full landing gate via scripts/gate_scope.py --base 05c74f310 --full --landing through private/toolchain/env.sh on b919ffa45 (raw record private/ta-cpcard-gates/full/gate.json): 14 of 14 steps exit 0. Rust 758 units / 804 summaries, 11017 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Python 918 tests exit 0, rerun with QUIRIN_LANDING_GATE=1 on the records commit; Lean scoped audit exit 0, total 631 from the card's full check_lean_audits.py run; provider gate 223 passed, 0 failed, 1 ignored. land.py publish is owed.",
+  "workspace_tests": 11017,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 918,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on b919ffa45 (base 05c74f310): 14 of 14 steps exit 0 (Rust 11017 passed, Python 918, provider 223 passed / 1 ignored, Lean scoped audit exit 0; 631 total audits)",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 631
+}
