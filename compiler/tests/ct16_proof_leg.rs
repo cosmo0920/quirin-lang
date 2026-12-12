@@ -316,3 +316,260 @@ fn the_procedure_refuses_the_lean_named_mutations_and_full_alloc_arm() {
         );
     }
 }
+
+/* =========================================================================
+ * PR-TASK — remaining three executed scenarios on CT16/case.qr
+ * (`QCore.Ct16AllScenarios`)
+ * ========================================================================= */
+
+const LOCAL_BUFFER_2: u64 = 4_294_967_298;
+
+fn local_alloc_2() -> ObservedEvent {
+    ObservedEvent::Allocated {
+        task: 1,
+        buffer: LOCAL_BUFFER_2,
+        payload: 9,
+    }
+}
+
+fn local_drop_2() -> ObservedEvent {
+    ObservedEvent::Dropped {
+        task: 1,
+        buffer: LOCAL_BUFFER_2,
+    }
+}
+
+fn worker_typed_error() -> ObservedEvent {
+    ObservedEvent::Completed {
+        task: 1,
+        outcome: ObservedOutcome::Error("WorkerError::Failed".into()),
+    }
+}
+
+fn root_typed_error() -> ObservedEvent {
+    ObservedEvent::Completed {
+        task: 0,
+        outcome: ObservedOutcome::Error("WorkerError::Failed".into()),
+    }
+}
+
+fn creation_failed() -> ObservedEvent {
+    ObservedEvent::CreationFailed { worker: 1 }
+}
+
+fn root_spawn_error() -> ObservedEvent {
+    ObservedEvent::Completed {
+        task: 0,
+        outcome: ObservedOutcome::Error("SpawnError".into()),
+    }
+}
+
+fn typed_error_run() -> Vec<ObservedEvent> {
+    vec![
+        spawn_worker(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        local_drop(),
+        worker_typed_error(),
+        join_worker(),
+        root_typed_error(),
+    ]
+}
+
+fn typed_error_parent_order() -> Vec<ObservedEvent> {
+    vec![spawn_worker(), join_worker(), root_typed_error()]
+}
+
+fn typed_error_worker_order() -> Vec<ObservedEvent> {
+    vec![
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        local_drop(),
+        worker_typed_error(),
+    ]
+}
+
+/// Transcribes `QCore.Ct16AllScenarios.dischargesTypedErrorCleanup`.
+fn discharges_typed_error_cleanup(trace: &[ObservedEvent]) -> bool {
+    let a1 = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == LOCAL_BUFFER))
+        .count();
+    let r1 = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == LOCAL_BUFFER))
+        .count();
+    let a2 = trace
+        .iter()
+        .filter(
+            |e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == LOCAL_BUFFER_2),
+        )
+        .count();
+    let r2 = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == LOCAL_BUFFER_2))
+        .count();
+    let completions = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Completed { task: 1, .. }))
+        .count();
+    let joins = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
+        .count();
+    trace.len() == 8
+        && projection(trace, 0) == typed_error_parent_order()
+        && projection(trace, 1) == typed_error_worker_order()
+        && a1 == 1
+        && r1 == 1
+        && a2 == 1
+        && r2 == 1
+        && completions == 1
+        && joins == 1
+}
+
+fn first_alloc_fail_run() -> Vec<ObservedEvent> {
+    vec![
+        spawn_worker(),
+        local_alloc_failed(),
+        worker_error(),
+        join_worker(),
+        root_error(),
+    ]
+}
+
+/// Transcribes `QCore.Ct16AllScenarios.dischargesFirstAllocFailure`.
+fn discharges_first_alloc_failure(trace: &[ObservedEvent]) -> bool {
+    let a1 = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Allocated { buffer, .. } if *buffer == LOCAL_BUFFER))
+        .count();
+    let r1 = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Dropped { buffer, .. } if *buffer == LOCAL_BUFFER))
+        .count();
+    let completions = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Completed { task: 1, .. }))
+        .count();
+    let joins = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
+        .count();
+    trace.len() == 5
+        && projection(trace, 0) == parent_order()
+        && projection(trace, 1) == vec![local_alloc_failed(), worker_error()]
+        && a1 == 0
+        && r1 == 0
+        && completions == 1
+        && joins == 1
+}
+
+fn creation_fail_run() -> Vec<ObservedEvent> {
+    vec![creation_failed(), root_spawn_error()]
+}
+
+/// Transcribes `QCore.Ct16AllScenarios.dischargesCreationFailure`.
+fn discharges_creation_failure(trace: &[ObservedEvent]) -> bool {
+    let completions = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Completed { task: 1, .. }))
+        .count();
+    let joins = trace
+        .iter()
+        .filter(|e| matches!(e, ObservedEvent::Joined { child: 1 }))
+        .count();
+    trace.len() == 2
+        && projection(trace, 0) == creation_fail_run()
+        && projection(trace, 1).is_empty()
+        && completions == 0
+        && joins == 0
+}
+
+#[test]
+fn ct16_artifact_remaining_three_scenarios_are_lean_proved() {
+    // Scenario 1: `worker_typed_error` (`{1: [true, true]}` -> WorkerError::Failed).
+    let spawn_ok = TaskExecutionScript {
+        spawn_outcomes: vec![true],
+        allocation_outcomes: Vec::new(),
+        join_outcomes: vec![],
+    };
+    let typed_events = ct16_events(&spawn_ok, &BTreeMap::from([(1u64, vec![true, true])]));
+    assert_eq!(typed_events, typed_error_run());
+    assert!(discharges_typed_error_cleanup(&typed_events));
+    let typed_order = AdmittedCausalOrder::declare(typed_events.clone()).unwrap();
+    assert!(relate(&typed_order, &typed_events).is_ok());
+    assert_eq!(
+        admitted_linearizations(&typed_order, 10_000).unwrap(),
+        vec![typed_error_run()]
+    );
+    // Refusal mutants matching `QCore.Ct16AllScenarios`.
+    assert!(!discharges_typed_error_cleanup(&[
+        spawn_worker(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop(),
+        worker_typed_error(),
+        join_worker(),
+        root_typed_error(),
+    ]));
+    assert!(!discharges_typed_error_cleanup(&[
+        spawn_worker(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        worker_typed_error(),
+        join_worker(),
+        root_typed_error(),
+    ]));
+    assert!(!discharges_typed_error_cleanup(&[
+        spawn_worker(),
+        local_alloc(),
+        local_alloc_2(),
+        local_drop_2(),
+        local_drop(),
+        worker_typed_error(),
+        join_worker(),
+        root_error(),
+    ]));
+
+    // Scenario 2: `worker_first_allocation_failure` (`{1: [false]}` -> AllocError).
+    let first_fail_events = ct16_events(&spawn_ok, &BTreeMap::from([(1u64, vec![false])]));
+    assert_eq!(first_fail_events, first_alloc_fail_run());
+    assert!(discharges_first_alloc_failure(&first_fail_events));
+    let first_fail_order = AdmittedCausalOrder::declare(first_fail_events.clone()).unwrap();
+    assert!(relate(&first_fail_order, &first_fail_events).is_ok());
+    assert_eq!(
+        admitted_linearizations(&first_fail_order, 10_000).unwrap(),
+        vec![first_alloc_fail_run()]
+    );
+    assert!(!discharges_first_alloc_failure(&[
+        spawn_worker(),
+        local_alloc_failed(),
+        worker_error(),
+        root_error(),
+    ]));
+
+    // Scenario 4: `creation_failure` (`spawn_outcomes: [false]` -> SpawnError).
+    let spawn_fail = TaskExecutionScript {
+        spawn_outcomes: vec![false],
+        allocation_outcomes: Vec::new(),
+        join_outcomes: vec![],
+    };
+    let creation_fail_events = ct16_events(&spawn_fail, &BTreeMap::new());
+    assert_eq!(creation_fail_events, creation_fail_run());
+    assert!(discharges_creation_failure(&creation_fail_events));
+    let creation_fail_order = AdmittedCausalOrder::declare(creation_fail_events.clone()).unwrap();
+    assert!(relate(&creation_fail_order, &creation_fail_events).is_ok());
+    assert_eq!(
+        admitted_linearizations(&creation_fail_order, 10_000).unwrap(),
+        vec![creation_fail_run()]
+    );
+    assert!(!discharges_creation_failure(&[
+        creation_failed(),
+        join_worker(),
+        root_spawn_error(),
+    ]));
+}
