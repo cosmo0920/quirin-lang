@@ -93,3 +93,34 @@ override additions each passed in a separate filtered run (exit 0,
 Clippy exited 0 (`check1.log`, `clippy-dev.log`). The first Lean build
 exited 1 on a projection and namespace error in the new model
 (`lean-dev.log`). The corrected module built with exit 0 (`lean-dev-2.log`).
+
+## Landing results
+
+Upstream advanced after the first passing gate on `565e2ffaa`
+(`private/provider-admission/gate/gate.json`). The rebase includes the
+gateway proofs from `d7f3f5f1c`.
+The [integration record](integration/gate.json) covers `f9b96e328`.
+The [gate runner](../../../scripts/gate_scope.py) ran with
+`--base d7f3f5f1c --full --landing --out private/provider-admission/landing-glp/gate`
+and exited 0. All 14 steps exited 0. Full arguments and logs are in
+`private/provider-admission/landing-glp/gate/gate.json` and its sibling files.
+
+| Command or step | Result | Log under `private/provider-admission/landing-glp/gate/` |
+|---|---|---|
+| Submodule update and status | libevent d82464a2 | `submodules.log` |
+| `python3 scripts/run_test_binaries.py` | 760 units, 806 summaries, 11,051 passed, 0 failed, 25 ignored, 0 measured, 152 filtered | `rust-suite.log`, `rust-suite/` |
+| Provider package build, verify-all, verify libevent and locked offline provider tests | Five bundles, 82 summaries, 223 passed, 0 failed, 1 ignored | `provider-*.log` |
+| Root and provider fmt and Clippy, both reevaluation probes | All passed | `*fmt.log`, `*clippy.log`, `probe-*.log` |
+| `python3 scripts/check_lean_audits.py` | 650 audits | `lean.log` |
+| `QUIRIN_LANDING_GATE=1 python3 -m unittest discover -s scripts/tests` | 922 tests passed | `python.log` |
+
+The LLP64 fixture scan found no hazards (exit 0, `fixtures.log`). On the initial base
+`python3 scripts/land.py check` exited 1 on two obsolete ignored bytecode
+directories whose names shadowed archived reports (`pre-check.log`).
+Moving those caches to `stale-bytecode/` in `private/provider-admission/` cleared
+the check (`pre-check-clean.log`, exit 0). The post-gate generation logs
+and the records-commit Python run are under `private/provider-admission/landing-glp/`.
+
+The prepared benchmark input root is missing and local compile databases
+do not match the pinned identities (`private/provider-admission/inputs.log`). Live baseline publication
+remains outstanding. This landing makes no corpus measurement claim.

@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/provider-admission merges PROVIDER-ADMISSION 6f3f2730f. Base d7f3f5f1c, measured merge f9b96e3286ec0df347108fb680d71eed4c948dce, tree 5313dc7fc0841219b9310ab0dae470c0c149450a. Full gate via scripts/gate_scope.py --base d7f3f5f1c --full --landing with the provider gate and Lean audits. Live baseline publication remains outstanding. The prepared input root is absent and the available local databases differ from the pinned inputs.",
+  "workspace_tests": 11051,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 922,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "Full landing gate on f9b96e328 from d7f3f5f1c. Rust 11051 passed, 25 ignored. Provider 223 passed, 1 ignored. Lean 650 audits. Python 922 passed. Both reevaluation probes passed.",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 650
+}

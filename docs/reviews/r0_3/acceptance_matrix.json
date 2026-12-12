@@ -6829,8 +6829,8 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/glp. USER DECISIONS 2026-12-12: \"Launch a card for the gateway rules' Lean parity\"; \"Land it when the gate passes and clean up\". Contents: GLP-1, GLP-2, GLP-3 classify the 20 gateway rules that named no QCore module; 15 decision rules (5, 5a, 5d, 5e, 5f, 6, 10, 10a, 110, 12p, 15u, 13c, 13i, 13y, 14g) gain Lean parity bound to the Rust decisions by decision-vectors/1; 5 process rules (7, 9, 11-series, 12q, 13z) are exempt with reasons in scripts/tests/test_gateway_lean_parity.py. No Lean/Rust disagreement; behaviour-identical extraction in null_deref/witness.rs. Written by headless Antigravity from base ffdbb3ca4; merged with --no-ff onto main 26908e123; legacy_c.rs merge repaired by union in a498cd87a. Full landing gate via scripts/gate_scope.py --base ffdbb3ca4 --full --landing through private/toolchain/env.sh on a498cd87a (raw record private/glp-gates/full/gate.json): Rust 760 units / 806 summaries, 11047 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 649 audits exit 0; provider gate 223 passed, 0 failed, 1 ignored; Python 922 tests with 1 expected pre-records failure (matrix Lean count 639 vs 649), rerun with QUIRIN_LANDING_GATE=1 on the records commit. land.py publish is owed.",
-  "workspace_tests": 11047,
+  "note": "Landing integrate/provider-admission merges PROVIDER-ADMISSION 6f3f2730f. Base d7f3f5f1c, measured merge f9b96e3286ec0df347108fb680d71eed4c948dce, tree 5313dc7fc0841219b9310ab0dae470c0c149450a. Full gate via scripts/gate_scope.py --base d7f3f5f1c --full --landing with the provider gate and Lean audits. Live baseline publication remains outstanding. The prepared input root is absent and the available local databases differ from the pinned inputs.",
+  "workspace_tests": 11051,
   "provider_tests": 223,
   "python_evidence_validator_tests": 922,
   "lean_audits": 650,
@@ -7490,9 +7490,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on a498cd87a (base ffdbb3ca4): Rust 11047 passed, Lean 649 audits, provider 223 passed / 1 ignored, fmt/Clippy/probes exit 0; Python 922 rerun with QUIRIN_LANDING_GATE=1 after the records commit",
+  "standing_gate": "Full landing gate on f9b96e328 from d7f3f5f1c. Rust 11051 passed, 25 ignored. Provider 223 passed, 1 ignored. Lean 650 audits. Python 922 passed. Both reevaluation probes passed.",
   "full_language_conformance": false,
-  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
+  "measurement_provenance": "integrator_supplied (docs/reports/provider-admission/integration/gate.json)"
  },
  "named_followups": [
   {
