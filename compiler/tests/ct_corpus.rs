@@ -7373,6 +7373,7 @@ fn run_native_heap_scenarios(
                 &TaskExecutionScript {
                     spawn_outcomes: scenario.spawn_outcomes.clone(),
                     allocation_outcomes: scenario.allocation_outcomes.clone(),
+                    join_outcomes: vec![],
                 },
                 &scenario.worker_allocation_outcomes,
             )
@@ -8020,6 +8021,7 @@ fn run_native_create_recovery(
             &TaskExecutionScript {
                 spawn_outcomes: decisions,
                 allocation_outcomes: vec![],
+                join_outcomes: vec![],
             },
         )
         .unwrap();
@@ -8085,6 +8087,7 @@ fn run_native_owned_transfer(
             &TaskExecutionScript {
                 spawn_outcomes: vec![succeeds],
                 allocation_outcomes: vec![true],
+                join_outcomes: vec![],
             },
         )
         .unwrap();
@@ -8196,6 +8199,7 @@ fn run_native_task_scenarios(
             &TaskExecutionScript {
                 spawn_outcomes: scenario.spawn_outcomes.clone(),
                 allocation_outcomes: scenario.allocation_outcomes.clone(),
+                join_outcomes: vec![],
             },
             &scenario.worker_allocation_outcomes,
         )

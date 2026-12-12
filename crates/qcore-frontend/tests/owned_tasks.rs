@@ -38,6 +38,7 @@ fn actual_source_moves_return_the_original_generation_and_failed_create_restores
             &TaskExecutionScript {
                 spawn_outcomes: vec![succeeds],
                 allocation_outcomes: vec![true],
+                join_outcomes: vec![],
             },
         )
         .unwrap();
@@ -136,6 +137,7 @@ fn explicit_second_allocation_failure_releases_prior_owner() {
             &TaskExecutionScript {
                 spawn_outcomes: vec![],
                 allocation_outcomes: allocations,
+                join_outcomes: vec![],
             },
         )
         .unwrap();

@@ -150,6 +150,7 @@ fn matches_reference(
         &TaskExecutionScript {
             spawn_outcomes: decisions,
             allocation_outcomes: vec![],
+            join_outcomes: vec![],
         },
     )
     .unwrap();

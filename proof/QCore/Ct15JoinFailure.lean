@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.TaskExecution
+import QCore.TaskTraceJoinFailure
 
 /-!
 # CT15 proof leg — backend join failure: no quiescence, no environment reclamation
@@ -344,5 +345,160 @@ theorem read_before_abort_is_refused :
 theorem missing_abort_is_refused :
     dischargesJoinCollectOrder [.joinCall, .readResult, .freeEnv] = false := by
   decide
+
+/-! ## Connection to the extended F02 reference-executor model (`CTP-7`)
+
+Card `CTP-7` adds `TaskExecutionScript.join_outcomes`, `TaskEvent.JoinFailed`,
+and `TaskOutcome.JoinAborted` to `qcore-core` and extends F02 conservatively
+in `QCore.TaskTraceJoinFailure`. Below we connect CT15's real reference-run
+trace (`ct15ReferenceRun`) and successful-join control trace (`ct15ControlRun`)
+directly to the `EnvState` state machine above, proving they agree on both
+arms and that every F02-admitted rendering of CT15's reference run discharges
+non-quiescence / non-reclamation / non-publication. -/
+
+def ct15ReferenceRun : List TaskTraceJoinFailure.JEvent :=
+  [.spawned 1 0, .joinFailed 1]
+
+def ct15ControlRun : List TaskTraceJoinFailure.JEvent :=
+  [.spawned 1 0, .completed 1 (.i32 42), .joined 1, .completed 0 (.i32 42)]
+
+theorem ct15_reference_run_is_an_admitted_causal_order :
+    TaskTraceJoinFailure.declare ct15ReferenceRun = 0 := by decide
+
+theorem ct15_control_run_is_an_admitted_causal_order :
+    TaskTraceJoinFailure.declare ct15ControlRun = 0 := by decide
+
+theorem ct15_reference_trace_digest_pin :
+    TaskTraceJoinFailure.mixTrace ct15ReferenceRun = 8876998356960765300 := by decide
+
+def isAnyDrop : TaskTraceJoinFailure.JEvent → Bool
+  | .dropped _ _ => true
+  | _ => false
+
+def isAnyCompletion : TaskTraceJoinFailure.JEvent → Bool
+  | .completed _ _ => true
+  | _ => false
+
+/-- Total decision procedure for CT15's join-failure F02 trace:
+exactly `[.spawned 1 0, .joinFailed 1]`, no `joined` (no quiescence),
+no `dropped` (no reclamation), and no `completed` (no result published). -/
+def dischargesCt15JoinFailureTrace (trace : List TaskTraceJoinFailure.JEvent) : Bool :=
+  trace.length == 2
+    && TaskTraceJoinFailure.projection trace 0 == ct15ReferenceRun
+    && trace.countP (TaskTraceJoinFailure.isCreationOf 1) == 1
+    && trace.countP TaskTraceJoinFailure.isJoinFailed == 1
+    && trace.countP (TaskTraceJoinFailure.isJoinOf 1) == 0
+    && trace.countP isAnyDrop == 0
+    && trace.countP isAnyCompletion == 0
+
+theorem ct15_reference_run_discharges_join_failure_trace :
+    dischargesCt15JoinFailureTrace ct15ReferenceRun = true := by decide
+
+/-- Step the `EnvState` machine along one F02 `JEvent`. -/
+def stepEvent (state : EnvState) : TaskTraceJoinFailure.JEvent → Option EnvState
+  | .spawned child worker => step .succeeded state (.spawn child worker)
+  | .joinFailed child => step .failed state (.join child)
+  | .joined child => step .succeeded state (.join child)
+  | .dropped _ buffer => step .succeeded state (.reclaimEnv buffer)
+  | .completed 0 _ => step .succeeded state (.ret 0)
+  | .completed _ _ => if state.aborted then none else some state
+  | _ => if state.aborted then none else some state
+
+def replayTrace (state : EnvState) : List TaskTraceJoinFailure.JEvent → Option EnvState
+  | [] => some state
+  | event :: rest =>
+      match stepEvent state event with
+      | some next => replayTrace next rest
+      | none => none
+
+theorem stepEvent_preserves_join_failure_invariant
+    {state next : EnvState} {event : TaskTraceJoinFailure.JEvent}
+    (hinv : preservesJoinFailureInvariant state = true)
+    (hstep : stepEvent state event = some next) :
+    preservesJoinFailureInvariant next = true := by
+  cases event with
+  | spawned child worker =>
+      dsimp [stepEvent] at hstep
+      exact step_preserves_join_failure_invariant hstep
+  | joinFailed child =>
+      dsimp [stepEvent] at hstep
+      exact step_preserves_join_failure_invariant hstep
+  | joined child =>
+      dsimp [stepEvent] at hstep
+      exact step_preserves_join_failure_invariant hstep
+  | dropped _ buffer =>
+      dsimp [stepEvent] at hstep
+      exact step_preserves_join_failure_invariant hstep
+  | completed task _ =>
+      cases task with
+      | zero =>
+          dsimp [stepEvent] at hstep
+          exact step_preserves_join_failure_invariant hstep
+      | succ _ =>
+          unfold stepEvent at hstep
+          cases hab : state.aborted
+          · simp [hab] at hstep; cases hstep; exact hinv
+          · simp [hab] at hstep
+  | _ =>
+      unfold stepEvent at hstep
+      cases hab : state.aborted
+      · simp [hab] at hstep; cases hstep; exact hinv
+      · simp [hab] at hstep
+
+theorem replayTrace_preserves_join_failure_invariant
+    {state final : EnvState} {trace : List TaskTraceJoinFailure.JEvent}
+    (hinv : preservesJoinFailureInvariant state = true)
+    (hrep : replayTrace state trace = some final) :
+    preservesJoinFailureInvariant final = true := by
+  induction trace generalizing state with
+  | nil => cases hrep; exact hinv
+  | cons event rest ih =>
+      unfold replayTrace at hrep
+      cases hstep : stepEvent state event with
+      | none => rw [hstep] at hrep; contradiction
+      | some next =>
+          rw [hstep] at hrep
+          exact ih (stepEvent_preserves_join_failure_invariant hinv hstep) hrep
+
+theorem ct15_reference_trace_agrees_with_state_machine :
+    replayTrace initialState ct15ReferenceRun
+      = replay .failed initialState [.spawn 1 0, .join 1] := by decide
+
+theorem ct15_control_trace_agrees_with_state_machine :
+    replayTrace initialState ct15ControlRun
+      = replay .succeeded initialState ct15Steps := by decide
+
+private theorem ct15_ref_all_root :
+    ∀ e ∈ ct15ReferenceRun, TaskTraceJoinFailure.actorOf e = some 0 := by
+  intro e he
+  simp only [ct15ReferenceRun, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> rfl
+
+theorem an_admitted_ct15_rendering_is_the_reference_run
+    {observed : List TaskTraceJoinFailure.JEvent}
+    (hrel : TaskTraceJoinFailure.relate ct15ReferenceRun observed = 0) :
+    observed = ct15ReferenceRun :=
+  TaskTraceJoinFailure.single_actor_admitted_rendering_eq hrel ct15_ref_all_root (by decide)
+
+theorem every_admitted_ct15_rendering_discharges_and_agrees
+    {observed : List TaskTraceJoinFailure.JEvent}
+    (hrel : TaskTraceJoinFailure.relate ct15ReferenceRun observed = 0) :
+    dischargesCt15JoinFailureTrace observed = true
+      ∧ replayTrace initialState observed = some ct15FailedState := by
+  rw [an_admitted_ct15_rendering_is_the_reference_run hrel]
+  decide
+
+theorem ct15_control_trace_is_refused_as_join_failure :
+    dischargesCt15JoinFailureTrace ct15ControlRun = false := by decide
+
+theorem ct15_reclamation_after_join_failure_trace_is_refused :
+    dischargesCt15JoinFailureTrace [.spawned 1 0, .joinFailed 1, .dropped 0 1] = false := by decide
+
+theorem ct15_post_join_return_trace_is_refused :
+    dischargesCt15JoinFailureTrace [.spawned 1 0, .joinFailed 1, .completed 0 (.i32 42)] = false := by
+  decide
+
+theorem ct15_reclamation_after_join_failure_refused_by_state_machine :
+    replayTrace initialState [.spawned 1 0, .joinFailed 1, .dropped 0 1] = none := by decide
 
 end QCore.Ct15JoinFailure

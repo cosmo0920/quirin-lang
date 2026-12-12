@@ -214,6 +214,7 @@ fn reference(module: &CompiledModule) -> (String, String) {
     let script = TaskExecutionScript {
         spawn_outcomes: vec![true, true],
         allocation_outcomes: vec![true],
+        join_outcomes: vec![],
     };
     // A module with no source lines (card `TSAN-ROWS-2` compares the
     // lease-free companion too) travels the task route's own entry point,
@@ -519,6 +520,7 @@ fn a_real_exercised_program_refuses_at_its_lease_before_its_byte_write() {
         &TaskExecutionScript {
             spawn_outcomes: vec![true, true],
             allocation_outcomes: vec![true],
+            join_outcomes: vec![],
         },
     )
     .unwrap();
