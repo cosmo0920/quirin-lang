@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/ctp8. USER DECISIONS 2026-12-12: \"We must persue to fill the gap of unproven custody.\"; \"Land it when the gate passes and clean up\". Contents: CTP-8 (CT24 proof stage unassessed to executed by route b: QCore.Ct24CleanupBeforeJoin, 10 theorems, bound to CT24's own Q600 LoanOutstanding refusal with admitted controls; CT case-bound proof 49/50 to 50/50; CT24 partial, CTP8-CT24-CLEANUP-REFUSAL-SCOPE registered; stale 'withdrawn (constraint 25)' wording removed). No change under crates/*/src or compiler/src. Written by headless Antigravity from base 48dd16c47; merged with --no-ff onto main 679b1e9b1, the generated docs/reports/README.md regenerated. Full landing gate via scripts/gate_scope.py --base 679b1e9b1 --full --landing through private/toolchain/env.sh on 4716c2eee (raw record private/ctp8-gates/full/gate.json): Rust 759 units / 805 summaries, 11019 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 632 audits exit 0; Python 918 tests with 1 expected pre-records failure (matrix Lean count 631 vs 632), rerun with QUIRIN_LANDING_GATE=1 on the records commit. Provider gate not selected (no providers/ change): provider_tests 223 (1 ignored) carried from the integrate/ta-cpcard landing gate. land.py publish is owed.",
+  "workspace_tests": 11019,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 918,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 4716c2eee (base 679b1e9b1): Rust 11019 passed, Lean 632 audits, fmt/Clippy/probes exit 0; Python 918 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected, provider count (223 passed / 1 ignored) carried from the integrate/ta-cpcard landing gate",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 632
+}

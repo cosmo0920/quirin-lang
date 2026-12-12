@@ -437,6 +437,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ctp7-integration](ctp7-integration/README.md) | CTP7-INTEGRATION: integration decisions for the CT15 join-failure transition |
 
+| [ctp8-integration](ctp8-integration/README.md) | CTP8-INTEGRATION: integration decisions for the CT24 case-bound proof |
+
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 
 | [current-context-new-triage](archive/language-and-tooling/current-context-new-triage/README.md) | CURRENT-CONTEXT-NEW-TRIAGE |
