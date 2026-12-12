@@ -1,0 +1,22 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-7",
+  "base": "7c20cbb64",
+  "measured_tip": "c2035260c",
+  "increment_paragraph": "Card **CTP-7** discharges `CT15-PROOF-REFERENCE-TRANSITION-UNMODELED` by conservatively adding a non-returning backend join-failure transition to `qcore-core` (`TaskExecutionScript.join_outcomes`, `TaskEvent::JoinFailed`, fail-closed `TaskOutcome::JoinAborted`) and F02 (`ObservedEvent::JoinFailed`, `TraceRelationViolation::JoinFailureNotTerminal`, code `21`) with zero existing digest or verdict movement. `QCore.TaskTraceJoinFailure` (`AuditTaskTraceJoinFailure.lean`, 21 audited theorems) proves conservativity over `QCore.TaskTraceFailures` (carrying D1 verdict digest `6242011289262393457`) and non-vacuity in both directions while keeping `CT07-PROOF-LEG-F02-PREMISE-PIN` green. `QCore.Ct15JoinFailure` (`AuditCt15JoinFailure.lean`, 14 new audited theorems alongside all 19 existing theorems untouched) connects `EnvState` to CT15's 2-event F02 trace (`8876998356960765300`), proving agreement on both failure and control arms. After side-by-side parity verification, `compiler/tests/ct15_proof_leg.rs` deletes its test-local mirror and runs `execute_task_module` on CT15's fixture alongside its CFG (`9017819030837437776`) and emitted-C `qcore_task_collect` checks and controls; native `join_failure.h` stays observation-only (constraint 28).",
+  "status_edits": [
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| CT case-bound proof | **49/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT15 (`CT15-PROOF-REFERENCE-TRANSITION-UNMODELED`), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **1** reads `unassessed`: CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md) |",
+      "new": "| CT case-bound proof | **49/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **1** reads `unassessed`: CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md), [CTP-7](reports/ctp-7-join-failure-transition/README.md) |"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CT15-PROOF-REFERENCE-TRANSITION-UNMODELED",
+      "operation": "retire",
+      "why": "Discharged by card CTP-7: `TaskExecutionScript.join_outcomes`, `TaskEvent::JoinFailed`, and fail-closed `TaskOutcome::JoinAborted` model the non-returning backend join-failure transition in `qcore-core`, conservatively extended into F02 (`QCore.TaskTraceJoinFailure`, 21 audited theorems) and connected to `QCore.Ct15JoinFailure` (14 new audited theorems). `compiler/tests/ct15_proof_leg.rs` now executes CT15's fixture through the real `execute_task_module` (deleting its test-local mirror after side-by-side parity) while keeping CFG and emitted-C checks; native `join_failure.h` stays observation-only (constraint 28).",
+      "source": "docs/reports/ctp-7-join-failure-transition/README.md"
+    }
+  ]
+}
