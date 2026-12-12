@@ -49,18 +49,9 @@ QCORE_MODULE_RE = re.compile(r"\bQCore\.[A-Za-z0-9_.]+\b")
 EXEMPT_GATEWAY_RULES: dict[str, str] = {
     "7": "(P) Pinned corpus leak-diagnostic count (34 across 185 units) and re-pin attribution taxonomy; not an analyzer decision.",
     "9": "(P) Fixture-prelude vs production-declaration reporting discipline; not an analyzer decision.",
-    "10": "Pending GLP-2 classification/parity.",
-    "10a": "Pending GLP-2 classification/parity.",
-    "11-series": "Pending GLP-2 classification/parity.",
-    "12p": "Pending GLP-2 classification/parity.",
-    "12q": "Pending GLP-2 classification/parity.",
-    "13c": "Pending GLP-3 classification/parity.",
-    "13i": "Pending GLP-3 classification/parity.",
-    "13y": "Pending GLP-3 classification/parity.",
-    "13z": "Pending GLP-3 classification/parity.",
-    "14g": "Pending GLP-3 classification/parity.",
-    "15u": "Pending GLP-2 classification/parity.",
-    "110": "Pending GLP-2 classification/parity.",
+    "11-series": "(P) Documentation router note explaining rule numbering after 10z; decides no verdict, refusal, admission or published fact (GLP-2).",
+    "12q": "(P) Implementation-hygiene and RAII state-lifetime invariant for consultation bookkeeping and drop guards; decides no verdict, refusal, admission or published fact (GLP-2).",
+    "13z": "(P) Declaration and measurement rule listing re-declared callback contracts and pinned corpus/system/slice counts; callback decisions are modeled under rules 13u-13y (GLP-3).",
 }
 
 

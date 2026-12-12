@@ -2126,7 +2126,6 @@ fn the_protected_alias_closure_keeps_the_suffix_reader() {
     assert!(protected.contains("q"), "{protected:?}");
 }
 
-<<<<<<< HEAD
 /// Card GLP-1: single-source `decision-vectors/1` bindings for gateway rules
 /// 5, 5a, 5d, 5e and 5f, exercising the real Rust gateway functions on every
 /// admitted and refused arm.
@@ -2771,7 +2770,8 @@ mod glp1_decision_vectors {
         assert_eq!(s_results.len(), 3);
         harness.finish();
     }
-=======
+}
+
 /// Single-source decision-vector binding for `QCore.RefusedBindingPoison`
 /// (gateway rule 10a, `tests/vectors/refused_binding_poison.vectors.json`).
 #[test]
@@ -2872,5 +2872,4 @@ fn refused_binding_poison_decision_vectors_hold() {
     );
 
     harness.finish();
->>>>>>> card/glp-2
 }
