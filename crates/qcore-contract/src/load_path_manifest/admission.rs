@@ -30,6 +30,10 @@ pub(super) enum ProviderInclude {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderAdmission {
+    /// Absent only while preparing a candidate. Every reviewed include
+    /// must authenticate its release against the operator's pinned key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<super::PublisherSignature>,
     pub settings: String,
     #[serde(rename = "crate")]
     pub owner: String,
@@ -207,6 +211,7 @@ pub(super) fn inspect(
         );
     }
     Ok(ProviderAdmission {
+        publisher: None,
         settings: settings.into(),
         owner: record.name.clone(),
         version: record.version.clone(),

@@ -30,12 +30,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qcore_contract::load_path_manifest::{
-    CheckerIdentity, PROVIDER_SETTINGS_SCHEMA, ProviderClass, ProviderFunctionSignature,
-    admission_candidate,
+    CheckerIdentity, PROVIDER_SETTINGS_SCHEMA, ProviderAdmission, ProviderClass,
+    ProviderFunctionSignature, admission_candidate,
 };
 use qcore_schemas::sha256_hex;
 use qcore_verifier_host::{ProcessProvider, VerifierProvider};
@@ -44,7 +45,8 @@ use serde_json::{Value, json};
 /// Usage text of `quirin-audit plugin`.
 pub const USAGE: &str = "usage: quirin-audit plugin views --load-path USER.json [--write] | \
                          quirin-audit plugin sync --crate-dir DIR [--stdout] [--provider-class repository_provider|third_party_user] | \
-                         quirin-audit plugin admission --settings RELATIVE_PATH --reason TEXT";
+                         quirin-audit plugin signing-payload --settings RELATIVE_PATH | \
+                         quirin-audit plugin admission --settings RELATIVE_PATH --reason TEXT --publisher-key KEYHEX --signature SIGHEX";
 
 /// The probed views of the user crates, and whether the file declares them.
 ///
@@ -580,9 +582,9 @@ fn read_contract_tree(root: &Path) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
-// Only print a candidate. Trust belongs to the operator who checks these
-// values against the release and adds the object to the selected catalog.
-fn admission(settings: &str, reason: &str) -> Result<(), String> {
+// Verify the packaged checker independently at signing and admission.
+// Reading the package and its embedded template does not run the checker.
+fn verified_release(settings: &str, reason: &str) -> Result<ProviderAdmission, String> {
     let pin = admission_candidate(Path::new("."), settings, reason)?;
     let root = Path::new(settings)
         .parent()
@@ -594,6 +596,38 @@ fn admission(settings: &str, reason: &str) -> Result<(), String> {
             return Err(format!("{package}: checker changed during review"));
         }
     }
+    Ok(pin)
+}
+
+fn signing_payload(settings: &str) -> Result<(), String> {
+    let release = verified_release(settings, "unsigned publisher payload")?;
+    // Exact bytes, no newline. Private keys never reach the audit host.
+    std::io::stdout()
+        .write_all(&release.signing_payload()?)
+        .map_err(|e| e.to_string())
+}
+
+// Only print a candidate. The operator's extending catalog controls both
+// the trusted key for this owner and the decision to accept the release.
+fn admission(args: &[String]) -> Result<(), String> {
+    let mut flags = BTreeMap::new();
+    let mut pairs = args.chunks_exact(2);
+    for pair in &mut pairs {
+        if flags.insert(pair[0].as_str(), pair[1].as_str()).is_some() {
+            return Err(USAGE.into());
+        }
+    }
+    if !pairs.remainder().is_empty() || flags.len() != 4 {
+        return Err(USAGE.into());
+    }
+    let flag = |name: &str| flags.get(name).copied().ok_or_else(|| USAGE.to_string());
+    let (settings, reason, key, signature) = (
+        flag("--settings")?,
+        flag("--reason")?,
+        flag("--publisher-key")?,
+        flag("--signature")?,
+    );
+    let pin = verified_release(settings, reason)?.authenticate(key, signature)?;
     println!(
         "{}",
         serde_json::to_string_pretty(&pin).map_err(|e| e.to_string())?
@@ -605,21 +639,17 @@ fn admission(settings: &str, reason: &str) -> Result<(), String> {
 pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut iter = arguments.into_iter();
     match iter.next().as_deref() {
-        Some("admission") => {
+        Some(command @ ("admission" | "signing-payload")) => {
             let args = iter.collect::<Vec<_>>();
-            let result = match args.as_slice() {
-                [s, path, r, reason] if s == "--settings" && r == "--reason" => {
-                    admission(path, reason)
-                }
-                [r, reason, s, path] if s == "--settings" && r == "--reason" => {
-                    admission(path, reason)
-                }
+            let result = match (command, args.as_slice()) {
+                ("admission", _) => admission(&args),
+                ("signing-payload", [s, path]) if s == "--settings" => signing_payload(path),
                 _ => Err(USAGE.into()),
             };
             match result {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
-                    eprintln!("plugin admission refused: {error}");
+                    eprintln!("plugin {command} refused: {error}");
                     ExitCode::FAILURE
                 }
             }

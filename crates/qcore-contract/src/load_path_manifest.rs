@@ -102,8 +102,10 @@
 //! its own crates ([`LoadPathExtension`]).
 
 mod admission;
+mod publisher;
 use admission::ProviderInclude;
 pub use admission::{CheckerIdentity, ProviderAdmission, admission_candidate};
+pub use publisher::PublisherSignature;
 use qcore_schemas::taint::{TaintFlag, TaintMask};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -205,6 +207,8 @@ struct Manifest {
     extends: Option<String>,
     #[serde(default)]
     includes: Option<Vec<ProviderInclude>>,
+    #[serde(default)]
+    publisher_keys: Vec<publisher::PublisherKey>,
     #[serde(default)]
     overrides: Option<Vec<OverrideRecord>>,
     #[serde(default)]
@@ -534,6 +538,14 @@ fn read_manifest(
         }
         None => None,
     };
+    if extended.is_none() && !manifest.publisher_keys.is_empty() {
+        return Err(refuse(
+            &origin,
+            "publisher keys require an extending catalog".into(),
+        ));
+    }
+    let publisher_keys =
+        publisher::keyring(manifest.publisher_keys).map_err(|e| refuse(&origin, e))?;
     // Compose any per-provider settings files listed in `includes`. Each
     // provider settings file resolves its own `contracts` and `checkers`
     // paths relative to its own directory. A reviewed object cannot fall
@@ -611,6 +623,13 @@ fn read_manifest(
                     "settings differ from the reviewed SHA-256".into(),
                 ));
             }
+            let key = publisher_keys
+                .get(name)
+                .ok_or_else(|| refuse(name, "missing operator-pinned publisher key".into()))?;
+            let proof = pin
+                .publisher
+                .as_ref()
+                .ok_or_else(|| refuse(name, "missing publisher signature".into()))?;
             let observed = admission::inspect(
                 base,
                 &include_spelling,
@@ -618,6 +637,7 @@ fn read_manifest(
                 settings_text.as_bytes(),
                 &settings,
             )
+            .and_then(|release| release.verify_publisher(key, &proof.signature))
             .map_err(|e| refuse(name, e))?;
             if observed != pin {
                 return Err(refuse(

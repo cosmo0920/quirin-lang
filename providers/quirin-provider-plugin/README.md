@@ -66,39 +66,73 @@ your policy.
    A package digest identifies bytes. The default execution profile has no
    OS sandbox. Keep release trees read-only to publishers and checkers during
    audits. Build untrusted code in an isolated environment.
-2. Package the checker as above. Bind every resource declaration in
-   `quirin-plugin.json`. Use a distinct plugin ID for each package. Use
-   `plugin sync` to generate the release settings. Its default class is now
-   `third_party_user`. The repository generator passes
-   `--provider-class repository_provider` explicitly.
-3. From the directory that will hold your own load path, generate a candidate
-   without running the checker or writing approval.
+2. **Publisher.** Package the checker and bind each resource declaration in
+   `quirin-plugin.json`. Give each package a distinct plugin ID. Run `plugin
+   sync` for the default `third_party_user` settings. The repository
+   generator requests `--provider-class repository_provider` explicitly.
+   Generate the exact signing bytes and sign them with the publisher's
+   Ed25519 private key. For example, with OpenSSL 3 and a key held on the
+   signing host, run the following from the parent of the release directory.
 
    ```sh
-   cd work
+   set -e
    quirin-audit plugin sync --crate-dir quirin-provider-acme
+   quirin-audit plugin signing-payload \
+     --settings quirin-provider-acme/quirin-provider-settings.json > acme.payload
+   openssl pkeyutl -sign -rawin -inkey "$ACME_SIGNING_KEY" \
+     -in acme.payload -out acme.sig
+   ```
+
+   Distribute `acme.sig` with the exact staged release. Keep the private
+   key off the audit host. The payload covers the crate name and version,
+   exact settings, all contract modules, lock contents or absence, and
+   checker IDs, versions and executable digests. Re-sign after any change.
+   Local staging paths and review reasons stay under operator control.
+3. **Operator.** Obtain the raw 32-byte Ed25519 public key for each crate
+   through an authenticated channel independent of the release. Set
+   `ACME_KEY` and `BETA_KEY` to their 64-character lowercase hex encodings.
+   From the directory that will hold the catalog, verify the detached
+   signature and generate a candidate without executing a checker or
+   writing approval. The following uses `od` to encode the 64-byte signature.
+
+   ```sh
+   set -e
+   cd work
+   signature=$(od -An -v -tx1 acme.sig | tr -d '[:space:]')
    quirin-audit plugin admission \
      --settings quirin-provider-acme/quirin-provider-settings.json \
+     --publisher-key "$ACME_KEY" --signature "$signature" \
      --reason "Reviewed Acme pool 0.1.0 for this build" > acme.review.json
    ```
 
-4. Compare the emitted owner, version, settings and module digests, lock
-   digest (or explicit absence) and checker identities with the reviewed
-   release. After approval, put the **object** in the `includes` array of an
-   extending user catalog. For example, from `work/` use the following for
-   two reviewed objects, adjusting the base and file names to your releases.
+4. Compare the emitted owner, version, key fingerprint, settings, modules,
+   lock and checker identities with the release you reviewed. Only after
+   approval, put the **object** in the `includes` array and pin the key
+   independently in `publisher_keys`. Repeat step 3 for Beta. For example,
+   from `work/` compose two reviewed releases as follows.
 
    ```sh
    set -e
    jq -n --arg base /opt/quirin/providers/contract-load-path.json \
+     --arg acme_key "$ACME_KEY" --arg beta_key "$BETA_KEY" \
      --slurpfile acme acme.review.json --slurpfile beta beta.review.json \
-     '{schema_version: 1, extends: $base, includes: [$acme[0], $beta[0]]}' > candidate.json
+     '{schema_version: 1, extends: $base,
+       publisher_keys: [{crate: "quirin-provider-acme", ed25519: $acme_key},
+                        {crate: "quirin-provider-beta", ed25519: $beta_key}],
+       includes: [$acme[0], $beta[0]]}' > candidate.json
    quirin-audit plugin views --load-path candidate.json
    mv candidate.json user-load-path.json
    quirin-audit contracts --load-path user-load-path.json \
      --provider quirin-provider-acme --provider quirin-provider-beta \
      --source-root SOURCE --report out/r.json
    ```
+
+Each load checks the signature again against the one pinned key for that
+crate. Removing or rotating the key invalidates prior approvals. For a
+rotation, authenticate the replacement key separately and replace the key
+and signed include together. Migrate unsigned approvals by repeating the
+signing and review steps. A signature identifies a key holder. The operator
+still decides whether to trust that publisher and the contract assumptions.
 
 Use only reviewed, relative, slash-separated paths beneath the catalog.
 No symlinks, traversal, nested extensions, standalone admission or

@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use ed25519_dalek::{Signer, SigningKey};
 use qcore_audit::no_build::{AssumedConfiguration, NoBuildAudit, select_units};
 use qcore_audit::providers::{ContractInput, SelectionSource, resolve_providers};
 use qcore_audit::user_plugins::{PluginCheckers, checker_request, checker_task};
@@ -872,11 +873,53 @@ fn a_bound_contract_applied_in_a_return_expression_joins_its_binding() {
 
 const SETTINGS: &str = "quirin-provider-acme/quirin-provider-settings.json";
 
-fn preview_admission(tree: &Tree) -> Output {
-    preview_settings(tree, SETTINGS)
+// Fixed, public test seeds only. The catalog gets the independent public
+// key and the publisher signs precisely the bytes produced by the CLI.
+const ACME: u8 = 11;
+const BETA: u8 = 23;
+
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for byte in bytes {
+        write!(out, "{byte:02x}").unwrap();
+    }
+    out
 }
 
-fn preview_settings(tree: &Tree, settings: &str) -> Output {
+fn public_key(seed: u8) -> String {
+    hex(SigningKey::from_bytes(&[seed; 32])
+        .verifying_key()
+        .as_bytes())
+}
+
+fn publisher_key(name: &str, seed: u8) -> Value {
+    json!({"crate":name,"ed25519":public_key(seed)})
+}
+
+fn preview_admission(tree: &Tree) -> Output {
+    preview_settings(tree, SETTINGS, ACME)
+}
+
+fn preview_settings(tree: &Tree, settings: &str, seed: u8) -> Output {
+    let payload = Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+        .current_dir(tree.0.join("user"))
+        .args(["plugin", "signing-payload", "--settings", settings])
+        .output()
+        .unwrap();
+    if !payload.status.success() {
+        return payload;
+    }
+    let signature = SigningKey::from_bytes(&[seed; 32]).sign(&payload.stdout);
+    review_with_signature(
+        tree,
+        settings,
+        &public_key(seed),
+        &hex(&signature.to_bytes()),
+    )
+}
+
+fn review_with_signature(tree: &Tree, settings: &str, key: &str, signature: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
         .current_dir(tree.0.join("user"))
         .args([
@@ -886,6 +929,10 @@ fn preview_settings(tree: &Tree, settings: &str) -> Output {
             settings,
             "--reason",
             "reviewed pool release",
+            "--publisher-key",
+            key,
+            "--signature",
+            signature,
         ])
         .output()
         .unwrap()
@@ -910,6 +957,7 @@ fn reviewed_tree() -> (Tree, Value) {
     let catalog = json!({
         "schema_version": 1,
         "extends": repository().join("providers/contract-load-path.json"),
+        "publisher_keys": [publisher_key("quirin-provider-acme", ACME)],
         "includes": [admission],
     });
     fs::write(tree.load_path(), catalog.to_string()).unwrap();
@@ -1101,9 +1149,17 @@ fn two_external_providers_compose_and_one_can_be_removed_independently() {
     // External is the default. A fresh sync cannot opt a provider into
     // the repository's bare-path trust convention.
     succeeded(&tree.quirin(&["plugin", "sync", "--crate-dir", "user/quirin-provider-beta"]));
-    let preview = preview_settings(&tree, &SETTINGS.replace("acme", "beta"));
+    let preview = preview_settings(&tree, &SETTINGS.replace("acme", "beta"), BETA);
     succeeded(&preview);
     let second: Value = serde_json::from_slice(&preview.stdout).unwrap();
+    catalog["publisher_keys"]
+        .as_array_mut()
+        .unwrap()
+        .push(publisher_key("quirin-provider-beta", BETA));
+    assert_ne!(
+        catalog["includes"][0]["publisher"]["ed25519_sha256"],
+        second["publisher"]["ed25519_sha256"]
+    );
     catalog["includes"].as_array_mut().unwrap().push(second);
     fs::write(tree.load_path(), catalog.to_string()).unwrap();
     succeeded(&tree.quirin(&[
@@ -1196,5 +1252,91 @@ fn only_the_operator_can_override_an_actual_shipped_collision() {
     fs::write(&lock, b"{}").unwrap();
     assert!(load_contract_load_path_manifest(&path).is_err());
     fs::remove_file(lock).unwrap();
+    assert!(load_contract_load_path_manifest(&path).is_ok());
+}
+
+#[test]
+fn external_releases_need_valid_signatures_and_the_owner_pinned_key() {
+    let (tree, catalog) = reviewed_tree();
+    let path = tree.load_path();
+    let pin = &catalog["includes"][0];
+    let signature = pin["publisher"]["signature"].as_str().unwrap();
+    let key = public_key(ACME);
+    assert_eq!(
+        pin["publisher"]["ed25519_sha256"],
+        sha256_hex(
+            SigningKey::from_bytes(&[ACME; 32])
+                .verifying_key()
+                .as_bytes()
+        )
+    );
+    for (candidate_key, candidate_signature) in [
+        (public_key(BETA), signature.into()),
+        (key.clone(), "00".repeat(64)),
+        (key.clone(), "ab".repeat(63)),
+        (key.clone(), signature.to_uppercase()),
+        (key.clone(), "zz".repeat(64)),
+        ("00".repeat(32), signature.into()),
+    ] {
+        let rejected = review_with_signature(&tree, SETTINGS, &candidate_key, &candidate_signature);
+        assert!(!rejected.status.success());
+        assert!(rejected.stdout.is_empty());
+    }
+    let mut unsigned = pin.clone();
+    unsigned.as_object_mut().unwrap().remove("publisher");
+    let mut altered = pin.clone();
+    altered["publisher"]["signature"] = json!("00".repeat(64));
+    let mut misbound = pin.clone();
+    misbound["publisher"]["ed25519_sha256"] = json!("00".repeat(32));
+    // Even a valid signature and matching fingerprint from a different
+    // key cannot enroll that key by copying the review into the catalog.
+    let other = preview_settings(&tree, SETTINGS, BETA);
+    succeeded(&other);
+    for rejected in [
+        unsigned,
+        altered,
+        misbound,
+        serde_json::from_slice(&other.stdout).unwrap(),
+    ] {
+        let mut invalid = catalog.clone();
+        invalid["includes"] = json!([rejected]);
+        fs::write(&path, invalid.to_string()).unwrap();
+        assert!(
+            load_contract_load_path_manifest(&path).is_err(),
+            "{invalid}"
+        );
+    }
+    let acme = &catalog["publisher_keys"][0];
+    for keys in [
+        json!([]),
+        json!([acme, acme]),
+        json!([publisher_key("quirin-provider-beta", ACME)]),
+        json!([publisher_key("quirin-provider-acme", BETA)]),
+        json!([{"crate":"quirin-provider-acme","ed25519":"short"}]),
+    ] {
+        let mut invalid = catalog.clone();
+        invalid["publisher_keys"] = keys;
+        fs::write(&path, invalid.to_string()).unwrap();
+        assert!(
+            load_contract_load_path_manifest(&path).is_err(),
+            "{invalid}"
+        );
+    }
+    // Test the signature itself after a local actor recomputes all hash
+    // pins, rather than stopping at the stale hash check.
+    let settings = tree.0.join("user").join(SETTINGS);
+    let original = fs::read(&settings).unwrap();
+    let changed = [&original[..], b"\n"].concat();
+    fs::write(&settings, &changed).unwrap();
+    let mut repinned = catalog.clone();
+    repinned["includes"][0]["settings_sha256"] = json!(sha256_hex(&changed));
+    fs::write(&path, repinned.to_string()).unwrap();
+    let err = load_contract_load_path_manifest(&path)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("publisher signature"), "{err}");
+    fs::write(&settings, &original).unwrap();
+    assert_eq!(fs::read(&settings).unwrap(), original);
+    fs::write(&path, catalog.to_string()).unwrap();
     assert!(load_contract_load_path_manifest(&path).is_ok());
 }
