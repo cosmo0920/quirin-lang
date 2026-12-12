@@ -1,0 +1,345 @@
+{
+  "lean_audit": "AuditVariadicNestedSiblings.lean",
+  "lean_module": "QCore.VariadicNestedSiblings",
+  "module": "variadic_nested_siblings",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declarations_read"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "one_level"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "whole_argument"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "inner_arguments_call_free"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "callee_contracted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "outer_contracted"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List ParamMode",
+          "name": "inner_modes"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ResultMode",
+          "name": "inner_result"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Slot",
+          "name": "slot"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "outer_declared_tail"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "inner_arity_exact"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "inner_actuals_denotable"
+        }
+      ],
+      "lean_fn": "admitsNestedFlat",
+      "lean_output_type": "Bool",
+      "name": "nested_admission",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "neutral_nested_in_tail_admitted",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "neutral_nested_in_borrowed_slot_admitted",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": false,
+            "slot": "borrowedParameter",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "tail_slot_without_declared_tail_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": false,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_slot_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "custodyParameter",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "owned_inner_result_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "owned",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "releasing_inner_param_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "released"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "uncontracted_inner_callee_refused",
+          "input": {
+            "callee_contracted": false,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_level_nesting_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": false,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": false,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "partial_argument_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "inner_arity_mismatch_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": true,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": false,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "undenotable_inner_actual_refused",
+          "input": {
+            "callee_contracted": true,
+            "declarations_read": true,
+            "inner_actuals_denotable": false,
+            "inner_arguments_call_free": true,
+            "inner_arity_exact": true,
+            "inner_modes": [
+              "borrowed"
+            ],
+            "inner_result": "none",
+            "one_level": true,
+            "outer_contracted": true,
+            "outer_declared_tail": true,
+            "slot": "beyondNamedVector",
+            "whole_argument": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List SiblingCheck",
+          "name": "siblings"
+        }
+      ],
+      "lean_fn": "admitSiblingSet",
+      "lean_output_type": "Bool",
+      "name": "sibling_set",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "two_admitted_siblings_admitted",
+          "input": {
+            "siblings": [
+              "admitted",
+              "admitted"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_refused_sibling_refuses_set",
+          "input": {
+            "siblings": [
+              "admitted",
+              "refused"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "first_refused_sibling_refuses_set",
+          "input": {
+            "siblings": [
+              "refused",
+              "admitted"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

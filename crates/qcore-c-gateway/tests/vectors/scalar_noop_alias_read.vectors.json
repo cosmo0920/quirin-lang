@@ -1,0 +1,89 @@
+{
+  "lean_audit": "AuditScalarNoOpAliasRead.lean",
+  "lean_module": "QCore.ScalarNoOpAliasRead",
+  "module": "scalar_noop_alias_read",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "base_never_bound"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "record_ptr"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "scalar_field"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_call"
+        }
+      ],
+      "lean_fn": "classifyScalarFieldWhitelist",
+      "lean_output_type": "WhitelistOutcome",
+      "name": "whitelist",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admittedPointerBase",
+          "id": "never_bound_record_pointer_scalar_admitted",
+          "input": {
+            "base_never_bound": true,
+            "has_call": false,
+            "record_ptr": true,
+            "scalar_field": true
+          }
+        },
+        {
+          "expected": "admittedDirect",
+          "id": "never_bound_direct_record_scalar_admitted",
+          "input": {
+            "base_never_bound": true,
+            "has_call": false,
+            "record_ptr": false,
+            "scalar_field": true
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "bound_record_pointer_refused",
+          "input": {
+            "base_never_bound": false,
+            "has_call": false,
+            "record_ptr": true,
+            "scalar_field": true
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "non_scalar_pointer_field_refused",
+          "input": {
+            "base_never_bound": true,
+            "has_call": false,
+            "record_ptr": true,
+            "scalar_field": false
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "call_statement_with_scalar_field_refused",
+          "input": {
+            "base_never_bound": true,
+            "has_call": true,
+            "record_ptr": true,
+            "scalar_field": true
+          }
+        }
+      ]
+    }
+  ]
+}

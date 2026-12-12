@@ -1,0 +1,223 @@
+{
+  "lean_audit": "AuditTypeQueryAndScalarForget.lean",
+  "lean_module": "QCore.TypeQueryAndScalarForget",
+  "module": "type_query_and_scalar_forget",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "readable"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_sizeof"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "parenthesised"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "scalar_type_name"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared_scalar_name"
+        }
+      ],
+      "lean_fn": "admitTypeQueryOperand",
+      "lean_output_type": "Bool",
+      "name": "type_query_operand",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "sizeof_scalar_type_admitted",
+          "input": {
+            "declared_scalar_name": false,
+            "is_sizeof": true,
+            "parenthesised": true,
+            "readable": true,
+            "scalar_type_name": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "sizeof_declared_scalar_bare_admitted",
+          "input": {
+            "declared_scalar_name": true,
+            "is_sizeof": true,
+            "parenthesised": false,
+            "readable": true,
+            "scalar_type_name": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "sizeof_declared_scalar_parens_admitted",
+          "input": {
+            "declared_scalar_name": true,
+            "is_sizeof": true,
+            "parenthesised": true,
+            "readable": true,
+            "scalar_type_name": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "alignof_scalar_type_admitted",
+          "input": {
+            "declared_scalar_name": false,
+            "is_sizeof": false,
+            "parenthesised": true,
+            "readable": true,
+            "scalar_type_name": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "alignof_without_parens_refused",
+          "input": {
+            "declared_scalar_name": true,
+            "is_sizeof": false,
+            "parenthesised": false,
+            "readable": true,
+            "scalar_type_name": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "alignof_variable_operand_refused",
+          "input": {
+            "declared_scalar_name": true,
+            "is_sizeof": false,
+            "parenthesised": true,
+            "readable": true,
+            "scalar_type_name": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "sizeof_pointer_type_refused",
+          "input": {
+            "declared_scalar_name": false,
+            "is_sizeof": true,
+            "parenthesised": true,
+            "readable": true,
+            "scalar_type_name": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unreadable_declarations_refused",
+          "input": {
+            "declared_scalar_name": false,
+            "is_sizeof": true,
+            "parenthesised": true,
+            "readable": false,
+            "scalar_type_name": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared_scalar"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "standalone_unary_inc_dec"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "single_simple_assign"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "multiple_writes"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "expr_position_mutation"
+        }
+      ],
+      "lean_fn": "classifyScalarMutation",
+      "lean_output_type": "ScalarMutationOutcome",
+      "name": "scalar_mutation",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "forgetScalar",
+          "id": "standalone_scalar_increment_forgets",
+          "input": {
+            "declared_scalar": true,
+            "expr_position_mutation": false,
+            "multiple_writes": false,
+            "single_simple_assign": false,
+            "standalone_unary_inc_dec": true
+          }
+        },
+        {
+          "expected": "forgetScalar",
+          "id": "single_scalar_assign_forgets",
+          "input": {
+            "declared_scalar": true,
+            "expr_position_mutation": false,
+            "multiple_writes": false,
+            "single_simple_assign": true,
+            "standalone_unary_inc_dec": false
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "multiple_scalar_writes_refused",
+          "input": {
+            "declared_scalar": true,
+            "expr_position_mutation": false,
+            "multiple_writes": true,
+            "single_simple_assign": true,
+            "standalone_unary_inc_dec": false
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "expr_position_increment_refused",
+          "input": {
+            "declared_scalar": true,
+            "expr_position_mutation": true,
+            "multiple_writes": false,
+            "single_simple_assign": true,
+            "standalone_unary_inc_dec": false
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "pointer_increment_refused",
+          "input": {
+            "declared_scalar": false,
+            "expr_position_mutation": false,
+            "multiple_writes": false,
+            "single_simple_assign": false,
+            "standalone_unary_inc_dec": true
+          }
+        }
+      ]
+    }
+  ]
+}

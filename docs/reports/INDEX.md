@@ -751,6 +751,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [generated-roots](generated-roots/README.md) | GENERATED-ROOTS: generated Lean roots and rule documents |
 
+| [glp-1-gateway-lean-parity](glp-1-gateway-lean-parity/README.md) | GLP-1: Gateway Lean parity for rules 5, 5a, 5d, 5e, 5f, 6, 7, 9 |
+
 | [guarded-contract-adoption](guarded-contract-adoption/README.md) | Guarded production contract adoption |
 
 ## H
