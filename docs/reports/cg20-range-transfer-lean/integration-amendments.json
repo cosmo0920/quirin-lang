@@ -1,0 +1,16 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CG20-LEAN",
+  "base": "9bda386d5",
+  "measured_tip": "c70427c1b",
+  "increment_paragraph": "**`CG20-LEAN` (2026-12-12, base `9bda386d5`).** Proved soundness of CG20's C integer result-range transfers (`binary_interval`, `unary_interval`, `convert_interval` in `crates/qcore-c-gateway/src/c_numeric.rs`) for all widths and signednesses in `QCore.CNumericRangeTransfer` and bound the Lean model to the Rust kernel through single-source `decision-vectors/1` vectors, retiring `CG20-RESULT-RANGE-TRANSFER-LEAN` ([report](../../reports/cg20-range-transfer-lean/README.md)). Added `proof/QCore/CNumericRangeTransfer.lean` and `proof/AuditCNumericRangeTransfer.lean` with 12 audited theorems (plus 6 generated vector theorems in `proof/QCore/Vectors/CNumericRangeTransferVectors.lean`, 18 `#print axioms` checks total, standard axioms `propext`/`Classical.choice`/`Quot.sound` only, zero `sorry`, zero warnings under `-DwarningAsError=true`): fallback range soundness (`binary_eval_in_range`), master transfer soundness for every operator, signedness, conversion, and fallback arm (`binary_interval_sound`, `unary_interval_sound`, `convert_interval_sound`), result containment (`binary_interval_within`), and 7 composed discharge-chain theorems connecting transfers to `QCore.CNumeric`'s discharge rules (including `div_rem_seven_add_discharge_sound` for `a / 7 + a % 7`). Extended `decision-vectors/1` backward-compatibly (`scripts/gen_decision_vectors.py`, `crates/qcore-c-gateway/tests/support/decision_vectors.rs`, `scripts/tests/test_decision_vectors.py`) with `int` and `pair_int` kinds plus Python and Rust fail-closed self-tests, added 71 transfer vectors across 3 tables (`binary_interval`: 49, `unary_interval`: 10, `convert_interval`: 12) in `crates/qcore-c-gateway/tests/vectors/c_numeric_range_transfer.vectors.json`, and bound them to the real Rust functions in `crates/qcore-c-gateway/tests/unit/c_numeric.rs::cg20_range_transfer_vectors_match_lean` (0 diffs, retaining `cg20_discharge_is_sound_exhaustively_at_width_eight`). Zero changes under `crates/*/src` or `compiler/src`. Scoped card gate (`gate_scope.py --base 9bda386d5` on `c70427c1b`): 11 steps passed (`submodules`: 1 ok; `fmt`: ok; 6 scoped `clippy` steps: ok; `lean` full `check_lean_audits.py`: **628 audits**, up from 627; `python`: **915 tests / 0 skipped**; `rust-suite`: **15 units, 15 summaries, 1816 passed / 0 failed / 2 ignored**); `x86_64-pc-windows-msvc` Clippy exit 0; LLP64 scan `0 counted, 5 found`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CG20-RESULT-RANGE-TRANSFER-LEAN",
+      "operation": "retire",
+      "why": "Discharged by CG20-LEAN: QCore.CNumericRangeTransfer proves binary_eval_in_range, binary_interval_sound, unary_interval_sound, convert_interval_sound, binary_interval_within, and 7 composed discharge-chain theorems for all widths and signednesses (12 theorems + 6 generated vector theorems audited in AuditCNumericRangeTransfer.lean, standard axioms only), bound to the real Rust binary_interval / unary_interval / convert_interval functions via 71 single-source decision-vectors/1 rows in crates/qcore-c-gateway/tests/vectors/c_numeric_range_transfer.vectors.json and cg20_range_transfer_vectors_match_lean.",
+      "source": "docs/reports/cg20-range-transfer-lean/README.md"
+    }
+  ]
+}

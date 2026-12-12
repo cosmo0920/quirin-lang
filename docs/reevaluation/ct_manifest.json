@@ -106,7 +106,7 @@
     "report": "docs/reports/ct-shared-fixture-disclosure/README.md",
     "scan_root": "compiler/tests/fixtures",
     "mapped_cases": 50,
-    "distinct_source_fixture_digests": 48,
+    "distinct_source_fixture_digests": 49,
     "shared_fixture_groups": [
       {
         "sha256": "e086c7ab0b5e3ab39e2dc85288312ee08bed1a31d1ab1d261b857541b1a2d58a",
@@ -120,13 +120,9 @@
           {
             "path": "compiler/tests/fixtures/ct/CT12/case.qr",
             "role": "case"
-          },
-          {
-            "path": "compiler/tests/fixtures/ct/CT14/case.qr",
-            "role": "case"
           }
         ],
-        "note": "One program under three case scenarios; the scenarios that distinguish CT12 (creation failure) and CT14 (completed but unjoined child) live in their native harness data, not in the program. W6-OWNED-SOURCE-TASKS rewrote CT12's program and created CT01's with the same bytes in one commit; W6-COMPLETED-CHILD-CUSTODY added CT14's. CT01 is proof-bound through the F02 trace/digest relation, so no side is edited. Known since PROOF-LEG-BATCH, which withdrew CT12 and CT14 proof rows on this identity; compiler/tests/ct12_ct14_proof_reach.rs asserts it independently."
+        "note": "One program under two case scenarios (originally three with CT14; card CTP-6 gave CT14 its own distinct artifact with worker buffer write 7 -> 42, moving distinct_source_fixture_digests from 48 to 49). CT01 is proof-bound on the default script; CT12 is proof-bound on its creation-failure script (`spawn_outcomes: [false]`, card CTP-1). compiler/tests/ct12_ct14_proof_reach.rs asserts both identities independently."
       },
       {
         "sha256": "b5e74449cef4fc3616194be01812c83d2cb59105938eda9ec86b11d0c26cfc63",
@@ -1652,7 +1648,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct14_proof_leg.rs::ct14_artifact_is_the_lean_proved_completed_unjoined_custody_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT14/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"
@@ -1762,7 +1761,10 @@
           "status": "not_applicable"
         },
         "proof": {
-          "status": "unassessed"
+          "status": "executed",
+          "executor": "compiler/tests/ct15_proof_leg.rs::ct15_artifact_is_the_lean_proved_join_failure_non_reclamation_shape",
+          "artifact": "compiler/tests/fixtures/ct/CT15/case.qr",
+          "observations": 1
         },
         "atomic_publication_check": {
           "status": "not_applicable"

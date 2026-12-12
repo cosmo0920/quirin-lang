@@ -1,0 +1,484 @@
+{
+  "lean_audit": "AuditCNumericRangeTransfer.lean",
+  "lean_module": "QCore.CNumericRangeTransfer",
+  "module": "c_numeric_range_transfer",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 49,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "TransferOp",
+          "name": "op"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "width"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "signed"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "a_lo"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "a_hi"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "b_lo"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "b_hi"
+        }
+      ],
+      "lean_fn": "binaryIntervalBounds",
+      "lean_output_type": "Int × Int",
+      "name": "binary_interval",
+      "output_kind": "pair_int",
+      "vectors": [
+        {
+          "expected": [30, 30],
+          "id": "const_add_signed_ok",
+          "input": {"a_hi": 10, "a_lo": 10, "b_hi": 20, "b_lo": 20, "op": "add", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "const_add_signed_overflow_fallback",
+          "input": {"a_hi": 2147483647, "a_lo": 2147483647, "b_hi": 1, "b_lo": 1, "op": "add", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 0],
+          "id": "const_add_unsigned_wrap",
+          "input": {"a_hi": 4294967295, "a_lo": 4294967295, "b_hi": 1, "b_lo": 1, "op": "add", "signed": false, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "const_div_by_zero_fallback",
+          "input": {"a_hi": 7, "a_lo": 7, "b_hi": 0, "b_lo": 0, "op": "div", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "const_div_min_neg1_fallback",
+          "input": {"a_hi": -128, "a_lo": -128, "b_hi": -1, "b_lo": -1, "op": "div", "signed": true, "width": 8}
+        },
+        {
+          "expected": [15, 15],
+          "id": "const_bitand_signed_neg",
+          "input": {"a_hi": -1, "a_lo": -1, "b_hi": 15, "b_lo": 15, "op": "bitAnd", "signed": true, "width": 8}
+        },
+        {
+          "expected": [-11, -11],
+          "id": "const_bitor_signed_neg",
+          "input": {"a_hi": -16, "a_lo": -16, "b_hi": 5, "b_lo": 5, "op": "bitOr", "signed": true, "width": 8}
+        },
+        {
+          "expected": [-6, -6],
+          "id": "const_bitxor_signed_neg",
+          "input": {"a_hi": -1, "a_lo": -1, "b_hi": 5, "b_lo": 5, "op": "bitXor", "signed": true, "width": 8}
+        },
+        {
+          "expected": [1, 256],
+          "id": "add_signed_exact",
+          "input": {"a_hi": 255, "a_lo": 0, "b_hi": 1, "b_lo": 1, "op": "add", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "add_signed_overflow_fallback",
+          "input": {"a_hi": 2147483647, "a_lo": -2147483648, "b_hi": 1, "b_lo": 1, "op": "add", "signed": true, "width": 32}
+        },
+        {
+          "expected": [15, 35],
+          "id": "add_unsigned_exact",
+          "input": {"a_hi": 20, "a_lo": 10, "b_hi": 15, "b_lo": 5, "op": "add", "signed": false, "width": 16}
+        },
+        {
+          "expected": [0, 255],
+          "id": "add_unsigned_wrap_fallback",
+          "input": {"a_hi": 255, "a_lo": 200, "b_hi": 100, "b_lo": 100, "op": "add", "signed": false, "width": 8}
+        },
+        {
+          "expected": [1, 2147483648],
+          "id": "add_64_signed_exact",
+          "input": {"a_hi": 2147483647, "a_lo": 0, "b_hi": 1, "b_lo": 1, "op": "add", "signed": true, "width": 64}
+        },
+        {
+          "expected": [5, 19],
+          "id": "sub_signed_exact",
+          "input": {"a_hi": 20, "a_lo": 10, "b_hi": 5, "b_lo": 1, "op": "sub", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "sub_signed_underflow_fallback",
+          "input": {"a_hi": 0, "a_lo": -128, "b_hi": 10, "b_lo": 1, "op": "sub", "signed": true, "width": 8}
+        },
+        {
+          "expected": [5, 19],
+          "id": "sub_unsigned_exact",
+          "input": {"a_hi": 20, "a_lo": 10, "b_hi": 5, "b_lo": 1, "op": "sub", "signed": false, "width": 8}
+        },
+        {
+          "expected": [0, 255],
+          "id": "sub_unsigned_underflow_fallback",
+          "input": {"a_hi": 5, "a_lo": 0, "b_hi": 10, "b_lo": 1, "op": "sub", "signed": false, "width": 8}
+        },
+        {
+          "expected": [0, 20000],
+          "id": "mul_signed_nonneg_exact",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": 200, "b_lo": 0, "op": "mul", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-30, 30],
+          "id": "mul_signed_mixed_exact",
+          "input": {"a_hi": 5, "a_lo": -10, "b_hi": 3, "b_lo": 2, "op": "mul", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "mul_signed_overflow_fallback",
+          "input": {"a_hi": 65536, "a_lo": 0, "b_hi": 65536, "b_lo": 0, "op": "mul", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 18446744073709551615],
+          "id": "mul_unsigned_64_huge_fallback",
+          "input": {"a_hi": 18446744073709551615, "a_lo": 0, "b_hi": 18446744073709551615, "b_lo": 0, "op": "mul", "signed": false, "width": 64}
+        },
+        {
+          "expected": [0, 200],
+          "id": "mul_unsigned_exact",
+          "input": {"a_hi": 10, "a_lo": 0, "b_hi": 20, "b_lo": 0, "op": "mul", "signed": false, "width": 16}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "div_contains_zero_fallback",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": 2, "b_lo": -1, "op": "div", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 50],
+          "id": "div_nonneg_pos_exact",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": 5, "b_lo": 2, "op": "div", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-306783378, 306783378],
+          "id": "div_signed_full_by_7",
+          "input": {"a_hi": 2147483647, "a_lo": -2147483648, "b_hi": 7, "b_lo": 7, "op": "div", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-50, 50],
+          "id": "div_signed_neg_divisor",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": -2, "b_lo": -5, "op": "div", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "div_signed_min_neg1_clamp_fallback",
+          "input": {"a_hi": 0, "a_lo": -128, "b_hi": -1, "b_lo": -1, "op": "div", "signed": true, "width": 8}
+        },
+        {
+          "expected": [0, 100],
+          "id": "div_unsigned_pos",
+          "input": {"a_hi": 1000, "a_lo": 0, "b_hi": 20, "b_lo": 10, "op": "div", "signed": false, "width": 64}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "rem_contains_zero_fallback",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": 5, "b_lo": 0, "op": "rem", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 6],
+          "id": "rem_nonneg_dividend",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": 7, "b_lo": 7, "op": "rem", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-6, 0],
+          "id": "rem_nonpos_dividend",
+          "input": {"a_hi": 0, "a_lo": -100, "b_hi": 7, "b_lo": 7, "op": "rem", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-6, 6],
+          "id": "rem_mixed_dividend",
+          "input": {"a_hi": 2147483647, "a_lo": -2147483648, "b_hi": 7, "b_lo": 7, "op": "rem", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 3],
+          "id": "rem_small_dividend_tight",
+          "input": {"a_hi": 3, "a_lo": 0, "b_hi": 20, "b_lo": 10, "op": "rem", "signed": true, "width": 32}
+        },
+        {
+          "expected": [2, 32],
+          "id": "shr_nonneg_exact",
+          "input": {"a_hi": 64, "a_lo": 16, "b_hi": 3, "b_lo": 1, "op": "shr", "signed": true, "width": 32}
+        },
+        {
+          "expected": [1, 256],
+          "id": "shr_unsigned_exact",
+          "input": {"a_hi": 1024, "a_lo": 16, "b_hi": 4, "b_lo": 2, "op": "shr", "signed": false, "width": 64}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "shr_neg_lhs_fallback",
+          "input": {"a_hi": 16, "a_lo": -16, "b_hi": 2, "b_lo": 1, "op": "shr", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 4294967295],
+          "id": "shr_bad_count_fallback",
+          "input": {"a_hi": 100, "a_lo": 0, "b_hi": 32, "b_lo": 0, "op": "shr", "signed": false, "width": 32}
+        },
+        {
+          "expected": [2, 80],
+          "id": "shl_signed_exact",
+          "input": {"a_hi": 10, "a_lo": 1, "b_hi": 3, "b_lo": 1, "op": "shl", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "shl_signed_overflow_fallback",
+          "input": {"a_hi": 10, "a_lo": 1, "b_hi": 30, "b_lo": 0, "op": "shl", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "shl_signed_neg_lhs_fallback",
+          "input": {"a_hi": 5, "a_lo": -1, "b_hi": 2, "b_lo": 1, "op": "shl", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-2147483648, 2147483647],
+          "id": "shl_signed_bad_count_fallback",
+          "input": {"a_hi": 5, "a_lo": 1, "b_hi": 2, "b_lo": -1, "op": "shl", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 4294967295],
+          "id": "shl_unsigned_always_fallback",
+          "input": {"a_hi": 10, "a_lo": 1, "b_hi": 3, "b_lo": 1, "op": "shl", "signed": false, "width": 32}
+        },
+        {
+          "expected": [0, 15],
+          "id": "bitand_nonneg_exact",
+          "input": {"a_hi": 255, "a_lo": 0, "b_hi": 15, "b_lo": 0, "op": "bitAnd", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "bitand_signed_neg_fallback",
+          "input": {"a_hi": 10, "a_lo": -10, "b_hi": 15, "b_lo": 0, "op": "bitAnd", "signed": true, "width": 8}
+        },
+        {
+          "expected": [0, 7],
+          "id": "bitor_nonneg_exact",
+          "input": {"a_hi": 5, "a_lo": 0, "b_hi": 3, "b_lo": 0, "op": "bitOr", "signed": true, "width": 32}
+        },
+        {
+          "expected": [0, 1],
+          "id": "bitor_zero_one_exact",
+          "input": {"a_hi": 1, "a_lo": 0, "b_hi": 0, "b_lo": 0, "op": "bitOr", "signed": false, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "bitor_signed_neg_fallback",
+          "input": {"a_hi": 5, "a_lo": -1, "b_hi": 3, "b_lo": 0, "op": "bitOr", "signed": true, "width": 8}
+        },
+        {
+          "expected": [0, 15],
+          "id": "bitxor_nonneg_exact",
+          "input": {"a_hi": 10, "a_lo": 0, "b_hi": 6, "b_lo": 0, "op": "bitXor", "signed": false, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "bitxor_signed_neg_fallback",
+          "input": {"a_hi": 5, "a_lo": -5, "b_hi": 3, "b_lo": 0, "op": "bitXor", "signed": true, "width": 8}
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "UnOp",
+          "name": "op"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "width"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "signed"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "a_lo"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "a_hi"
+        }
+      ],
+      "lean_fn": "unaryIntervalBounds",
+      "lean_output_type": "Int × Int",
+      "name": "unary_interval",
+      "output_kind": "pair_int",
+      "vectors": [
+        {
+          "expected": [-5, 10],
+          "id": "plus_signed",
+          "input": {"a_hi": 10, "a_lo": -5, "op": "plus", "signed": true, "width": 32}
+        },
+        {
+          "expected": [3, 9],
+          "id": "plus_unsigned",
+          "input": {"a_hi": 9, "a_lo": 3, "op": "plus", "signed": false, "width": 16}
+        },
+        {
+          "expected": [-6, -1],
+          "id": "bitnot_signed",
+          "input": {"a_hi": 5, "a_lo": 0, "op": "bitNot", "signed": true, "width": 8}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "bitnot_signed_full",
+          "input": {"a_hi": 127, "a_lo": -128, "op": "bitNot", "signed": true, "width": 8}
+        },
+        {
+          "expected": [250, 255],
+          "id": "bitnot_unsigned",
+          "input": {"a_hi": 5, "a_lo": 0, "op": "bitNot", "signed": false, "width": 8}
+        },
+        {
+          "expected": [-5, 10],
+          "id": "neg_signed_exact",
+          "input": {"a_hi": 5, "a_lo": -10, "op": "neg", "signed": true, "width": 32}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "neg_signed_min_overflow_fallback",
+          "input": {"a_hi": 0, "a_lo": -128, "op": "neg", "signed": true, "width": 8}
+        },
+        {
+          "expected": [0, 0],
+          "id": "neg_unsigned_zero",
+          "input": {"a_hi": 0, "a_lo": 0, "op": "neg", "signed": false, "width": 8}
+        },
+        {
+          "expected": [255, 255],
+          "id": "neg_unsigned_const_wrap",
+          "input": {"a_hi": 1, "a_lo": 1, "op": "neg", "signed": false, "width": 8}
+        },
+        {
+          "expected": [0, 255],
+          "id": "neg_unsigned_range_fallback",
+          "input": {"a_hi": 5, "a_lo": 1, "op": "neg", "signed": false, "width": 8}
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 12,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "to_width"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "to_signed"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "a_lo"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "a_hi"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "to_bool"
+        }
+      ],
+      "lean_fn": "convertIntervalBounds",
+      "lean_output_type": "Int × Int",
+      "name": "convert_interval",
+      "output_kind": "pair_int",
+      "vectors": [
+        {
+          "expected": [1, 1],
+          "id": "to_bool_strictly_pos",
+          "input": {"a_hi": 10, "a_lo": 1, "to_bool": true, "to_signed": false, "to_width": 1}
+        },
+        {
+          "expected": [1, 1],
+          "id": "to_bool_strictly_neg",
+          "input": {"a_hi": -1, "a_lo": -10, "to_bool": true, "to_signed": false, "to_width": 1}
+        },
+        {
+          "expected": [0, 0],
+          "id": "to_bool_zero_const",
+          "input": {"a_hi": 0, "a_lo": 0, "to_bool": true, "to_signed": false, "to_width": 1}
+        },
+        {
+          "expected": [0, 1],
+          "id": "to_bool_spans_zero",
+          "input": {"a_hi": 5, "a_lo": -5, "to_bool": true, "to_signed": false, "to_width": 1}
+        },
+        {
+          "expected": [-5, 5],
+          "id": "signed_fits",
+          "input": {"a_hi": 5, "a_lo": -5, "to_bool": false, "to_signed": true, "to_width": 8}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "signed_overflow_fallback",
+          "input": {"a_hi": 2147483647, "a_lo": -2147483648, "to_bool": false, "to_signed": true, "to_width": 8}
+        },
+        {
+          "expected": [-128, 127],
+          "id": "signed_const_overflow_fallback",
+          "input": {"a_hi": 128, "a_lo": 128, "to_bool": false, "to_signed": true, "to_width": 8}
+        },
+        {
+          "expected": [0, 255],
+          "id": "unsigned_fits",
+          "input": {"a_hi": 255, "a_lo": 0, "to_bool": false, "to_signed": false, "to_width": 32}
+        },
+        {
+          "expected": [4294967295, 4294967295],
+          "id": "unsigned_const_neg_wrap",
+          "input": {"a_hi": -1, "a_lo": -1, "to_bool": false, "to_signed": false, "to_width": 32}
+        },
+        {
+          "expected": [44, 44],
+          "id": "unsigned_const_large_wrap",
+          "input": {"a_hi": 300, "a_lo": 300, "to_bool": false, "to_signed": false, "to_width": 8}
+        },
+        {
+          "expected": [18446744073709551615, 18446744073709551615],
+          "id": "unsigned_64_const_neg_wrap",
+          "input": {"a_hi": -1, "a_lo": -1, "to_bool": false, "to_signed": false, "to_width": 64}
+        },
+        {
+          "expected": [0, 255],
+          "id": "unsigned_range_fallback",
+          "input": {"a_hi": 5, "a_lo": -5, "to_bool": false, "to_signed": false, "to_width": 8}
+        }
+      ]
+    }
+  ]
+}

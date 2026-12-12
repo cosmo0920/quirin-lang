@@ -55,6 +55,7 @@ import QCore.BuiltinExpectCondition
 import QCore.CGatewayRefinements
 import QCore.CMetricsGetterOwnership
 import QCore.CNumeric
+import QCore.CNumericRangeTransfer
 import QCore.CProgram
 import QCore.CallArgumentAccess
 import QCore.CallExits
@@ -168,6 +169,8 @@ import QCore.Ct10BitfieldWrites
 import QCore.Ct11SharedAliasWrite
 import QCore.Ct12CreationFailure
 import QCore.Ct13SecondCreateFailure
+import QCore.Ct14CompletedUnjoinedCustody
+import QCore.Ct15JoinFailure
 import QCore.Ct16WorkerErrorCleanup
 import QCore.Ct17ErrorPayloadTransfer
 import QCore.Ct20HandlerSiblingJoin
@@ -686,6 +689,7 @@ import QCore.VariadicNested
 import QCore.VariadicTailActuals
 import QCore.Variadics
 import QCore.Vectors.BorrowedActualArrayDecayAndScalarCastVectors
+import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors

@@ -201,6 +201,10 @@ EVIDENCE_FILES = [
     # Card `CTP-4`: sequential, bitfield_concurrency and atomic_publication
     # route (b) proof-stage flips (CT06, CT08, CT09, CT10, CT11, CT21, CT41, CT42).
     "docs/reports/ctp-4-sequential-bitfield-atomic/ct_stage_evidence.json",
+    # Card `CTP-6`: CT14 (route c, distinct artifact) and CT15 (route b,
+    # direct non-reclamation binding) proof-stage flips, superseding T00's
+    # frozen archive by declaration without editing it (constraint 21).
+    "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
 ]
 
 ACCEPTANCE = "docs/reviews/r0_3/acceptance.json"

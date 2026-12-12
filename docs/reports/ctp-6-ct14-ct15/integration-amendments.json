@@ -1,0 +1,41 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CTP-6",
+  "base": "9bda386d5",
+  "measured_tip": "66fb18f87",
+  "increment_paragraph": "Card **CTP-6** binds the two remaining unassessed CT proof stages — **CT14** (`CT14-PROOF-UNASSESSED-NO-REF-ARM`, route c) and **CT15** (`CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION`, route b) — moving the CT case-bound proof count from **47/50** to **49/50** (CT24 remains withdrawn under constraint 25) with zero changes under `crates/*/src` or `compiler/src`. `CT14/case.qr` is given its own distinct artifact whose worker writes `42` into the moved buffer (`7 -> 42`) before completing into the completion capsule, yielding an 8-event F02 trace (`5713052221730004585`) while keeping CT14's verdict and native observations unchanged; `artifact_identity.distinct_source_fixture_digests` moves from **48** to **49** and CT14 leaves shared group G1. `QCore.Ct14CompletedUnjoinedCustody` (`AuditCt14CompletedUnjoinedCustody.lean`, 18 audited theorems) and `QCore.Ct15JoinFailure` (`AuditCt15JoinFailure.lean`, 19 audited theorems) are bound by host-unconditional Rust proof legs (`compiler/tests/ct14_proof_leg.rs`, `compiler/tests/ct15_proof_leg.rs`) with cross-checked digests in `compiler/tests/proof_leg_digests.rs` (49 Lean theorems / 50 Rust constants).",
+  "status_edits": [
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| CT independent artifacts | **48** distinct source-fixture programs behind the 50 mapped cases; **9** reviewed byte-identical fixture groups | Same manifest, `artifact_identity`; [disclosure](reports/ct-shared-fixture-disclosure/README.md) |",
+      "new": "| CT independent artifacts | **49** distinct source-fixture programs behind the 50 mapped cases; **9** reviewed byte-identical fixture groups | Same manifest, `artifact_identity`; [disclosure](reports/ct-shared-fixture-disclosure/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md) |"
+    },
+    {
+      "section": "### Conformance, proof and corpus",
+      "old": "| CT case-bound proof | **47/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **3** read `unassessed`: CT14 (`CT14-PROOF-UNASSESSED-NO-REF-ARM`), CT15 (`CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION`), and CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md) |",
+      "new": "| CT case-bound proof | **49/50** bound, each to a Lean theorem over the case's own artifact. Partial rows state their scope: CT09 (record access, not C layout), CT15 (`CT15-PROOF-REFERENCE-TRANSITION-UNMODELED`), CT16, CT44, CT47, and the three C cases CT40, CT43, CT45 (the gateway refusal rule only, never a whole-program proof). **1** reads `unassessed`: CT24, which stays withdrawn (constraint 25). That is missing evidence, not a failed or refused proof, and it is a separate measure from the gateway rules' Lean parity | Same manifest, per-case `proof` stage; [integration](reports/ta-ctp-integration/README.md), [CTP-6](reports/ctp-6-ct14-ct15/README.md) |"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "CT14-PROOF-UNASSESSED-NO-REF-ARM",
+      "operation": "retire",
+      "why": "Discharged by card CTP-6 taking route (c): `CT14/case.qr` is now a distinct artifact whose worker writes `42` into the moved buffer (`7 -> 42`) before returning it into the completion capsule, producing an 8-event F02 trace (`5713052221730004585`) bound to `QCore.Ct14CompletedUnjoinedCustody` (18 audited theorems, including `QCore.ScopedTasks` capsule custody theorems) by `compiler/tests/ct14_proof_leg.rs`.",
+      "source": "docs/reports/ctp-6-ct14-ct15/README.md"
+    },
+    {
+      "id": "CT15-PROOF-UNASSESSED-NO-JOIN-FAILURE-TRANSITION",
+      "operation": "retire",
+      "why": "Discharged by card CTP-6 taking route (b) with zero production changes: `QCore.Ct15JoinFailure` (19 audited theorems) proves the non-quiescence / non-reclamation / non-publication invariant on the join-failure state machine and `qcore_task_collect` abort-before-reclaim ordering, bound to CT15's own lowered `TaskModule` CFG (`9017819030837437776`) and emitted C by `compiler/tests/ct15_proof_leg.rs`.",
+      "source": "docs/reports/ctp-6-ct14-ct15/README.md"
+    },
+    {
+      "id": "CT15-PROOF-REFERENCE-TRANSITION-UNMODELED",
+      "operation": "register",
+      "title": "CT15's proof leg binds the non-reclamation invariant over the lowered CFG and emitted C; TaskExecutionScript still has no join-failure transition",
+      "text": "Registered by card CTP-6 with CT15's proof row. `QCore.Ct15JoinFailure` proves that a failing backend join establishes no quiescence, reclaims no worker environment, and publishes no result, bound to `CT15/case.qr`'s lowered `TaskModule` CFG (`ct15_join_failure_digest = 9017819030837437776`) and emitted C `qcore_task_collect` abort-before-read-and-free ordering. `TaskEvent` and `TaskExecutionScript` in `qcore-core` still model only returning runs, and native `join_failure.h` execution remains observation-only (constraint 28). DISCHARGE: add a conservative non-returning join-failure transition to `task_execution` and F02 if needed, or keep this boundary permanent.",
+      "source": "docs/reports/ctp-6-ct14-ct15/README.md",
+      "recorded_by": "CTP-6"
+    }
+  ]
+}

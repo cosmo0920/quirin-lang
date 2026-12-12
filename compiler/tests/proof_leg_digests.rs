@@ -55,9 +55,10 @@ use std::path::{Path, PathBuf};
 /// `ct_corpus.rs::PROOF_GATED_CASES`.
 const CASES_WITH_A_DIGEST_PIN: &[&str] = &[
     "CT01", "CT02", "CT03", "CT04", "CT05", "CT06", "CT07", "CT08", "CT09", "CT10", "CT11", "CT12",
-    "CT13", "CT16", "CT17", "CT18", "CT19", "CT20", "CT21", "CT22", "CT23", "CT25", "CT26", "CT27",
-    "CT28", "CT29", "CT30", "CT31", "CT32", "CT33", "CT34", "CT35", "CT36", "CT37", "CT38", "CT39",
-    "CT40", "CT41", "CT42", "CT43", "CT44", "CT45", "CT46", "CT47", "CT48", "CT49", "CT50",
+    "CT13", "CT14", "CT15", "CT16", "CT17", "CT18", "CT19", "CT20", "CT21", "CT22", "CT23", "CT25",
+    "CT26", "CT27", "CT28", "CT29", "CT30", "CT31", "CT32", "CT33", "CT34", "CT35", "CT36", "CT37",
+    "CT38", "CT39", "CT40", "CT41", "CT42", "CT43", "CT44", "CT45", "CT46", "CT47", "CT48", "CT49",
+    "CT50",
 ];
 
 #[path = "../../tests/support/tracked_files.rs"]

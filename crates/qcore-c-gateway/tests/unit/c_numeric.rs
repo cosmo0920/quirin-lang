@@ -567,3 +567,138 @@ fn cg20_portable_constant_per_cast_and_operator() {
         None
     );
 }
+
+/// Single-source decision vectors (`c_numeric_range_transfer.vectors.json`)
+/// binding `QCore.CNumericRangeTransfer` to the real Rust `binary_interval`,
+/// `unary_interval`, and `convert_interval` transfers (card CG20-LEAN).
+#[test]
+fn cg20_range_transfer_vectors_match_lean() {
+    const VECTORS_JSON: &str = include_str!("../vectors/c_numeric_range_transfer.vectors.json");
+    let file = crate::decision_vectors::VectorFile::from_json(VECTORS_JSON);
+    assert_eq!(file.lean_module, "QCore.CNumericRangeTransfer");
+    let mut harness = file.harness();
+
+    let bin_results = harness.assert_table(
+        "binary_interval",
+        |row| {
+            let op = match row.str("op") {
+                "add" => BinOp::Add,
+                "sub" => BinOp::Sub,
+                "mul" => BinOp::Mul,
+                "div" => BinOp::Div,
+                "rem" => BinOp::Rem,
+                "shl" => BinOp::Shl,
+                "shr" => BinOp::Shr,
+                "bitAnd" => BinOp::And,
+                "bitOr" => BinOp::Or,
+                "bitXor" => BinOp::Xor,
+                other => panic!("unknown TransferOp `{other}` in vector `{}`", row.id),
+            };
+            let ty = CType {
+                width: u32::try_from(row.nat("width")).expect("width fits in u32"),
+                signed: row.bool("signed"),
+            };
+            let a = Interval {
+                lo: row.int("a_lo"),
+                hi: row.int("a_hi"),
+            };
+            let b = Interval {
+                lo: row.int("b_lo"),
+                hi: row.int("b_hi"),
+            };
+            let (res, _) = binary_interval(op, ty, a, b);
+            (res.lo, res.hi)
+        },
+        |row| row.expected_pair_int(),
+    );
+    assert_eq!(bin_results.len(), 49);
+
+    let un_results = harness.assert_table(
+        "unary_interval",
+        |row| {
+            let op = match row.str("op") {
+                "neg" => UnOp::Neg,
+                "bitNot" => UnOp::Not,
+                "plus" => UnOp::Plus,
+                other => panic!("unknown UnOp `{other}` in vector `{}`", row.id),
+            };
+            let ty = CType {
+                width: u32::try_from(row.nat("width")).expect("width fits in u32"),
+                signed: row.bool("signed"),
+            };
+            let a = Interval {
+                lo: row.int("a_lo"),
+                hi: row.int("a_hi"),
+            };
+            let (res, _) = unary_interval(op, ty, a);
+            (res.lo, res.hi)
+        },
+        |row| row.expected_pair_int(),
+    );
+    assert_eq!(un_results.len(), 10);
+
+    let conv_results = harness.assert_table(
+        "convert_interval",
+        |row| {
+            let to = CType {
+                width: u32::try_from(row.nat("to_width")).expect("to_width fits in u32"),
+                signed: row.bool("to_signed"),
+            };
+            let a = Interval {
+                lo: row.int("a_lo"),
+                hi: row.int("a_hi"),
+            };
+            let to_bool = row.bool("to_bool");
+            let (res, _, _) = convert_interval(to, a, to_bool);
+            (res.lo, res.hi)
+        },
+        |row| row.expected_pair_int(),
+    );
+    assert_eq!(conv_results.len(), 12);
+
+    harness.finish();
+}
+
+#[test]
+#[should_panic(expected = "non-int field `a_lo`")]
+fn decision_vectors_rejects_invalid_int_field() {
+    let bad = r#"{
+        "schema_version": 1,
+        "module": "bad_int",
+        "lean_module": "QCore.CNumericRangeTransfer",
+        "lean_audit": "AuditCNumericRangeTransfer.lean",
+        "tables": [{
+            "name": "t",
+            "lean_fn": "f",
+            "call_style": "args",
+            "lean_output_type": "Int",
+            "output_kind": "int",
+            "fields": [{"name": "a_lo", "lean_kind": "int", "lean_type": "Int"}],
+            "vectors": [{"id": "v1", "input": {"a_lo": "not_an_int"}, "expected": 0}]
+        }]
+    }"#;
+    let file = crate::decision_vectors::VectorFile::from_json(bad);
+    let _ = file.table("t").vectors[0].int("a_lo");
+}
+
+#[test]
+#[should_panic(expected = "expected value must have 2 elements")]
+fn decision_vectors_rejects_invalid_pair_int_expected() {
+    let bad = r#"{
+        "schema_version": 1,
+        "module": "bad_pair",
+        "lean_module": "QCore.CNumericRangeTransfer",
+        "lean_audit": "AuditCNumericRangeTransfer.lean",
+        "tables": [{
+            "name": "t",
+            "lean_fn": "f",
+            "call_style": "args",
+            "lean_output_type": "Int × Int",
+            "output_kind": "pair_int",
+            "fields": [{"name": "a_lo", "lean_kind": "int", "lean_type": "Int"}],
+            "vectors": [{"id": "v1", "input": {"a_lo": 0}, "expected": [1, 2, 3]}]
+        }]
+    }"#;
+    let file = crate::decision_vectors::VectorFile::from_json(bad);
+    let _ = file.table("t").vectors[0].expected_pair_int();
+}

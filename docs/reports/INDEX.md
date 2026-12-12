@@ -247,6 +247,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cg20-numeric-domain](archive/gateway-and-clang/cg20-numeric-domain/README.md) | CG20-NUMERIC-DOMAIN: the C integer domain per target identity |
 
+| [cg20-range-transfer-lean](cg20-range-transfer-lean/README.md) | CG20-LEAN: CG20 result-range transfer proved in Lean |
+
 | [cg21-call-exits-and-boundaries](archive/gateway-and-clang/cg21-call-exits-and-boundaries/README.md) | CG21-CALL-EXITS-AND-BOUNDARIES |
 
 | [cg22-callback-candidate-contracts](archive/gateway-and-clang/cg22-callback-candidate-contracts/README.md) | CG22-CALLBACK-CANDIDATE-CONTRACTS: callback candidates in force |
@@ -284,6 +286,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [cg30-dialects-flags-types](archive/gateway-and-clang/cg30-dialects-flags-types/README.md) | CG30-DIALECTS-FLAGS-TYPES: dialect, target and type identities, and refused extensions |
 
 | [cg30-type-identity-fixture](archive/gateway-and-clang/cg30-type-identity-fixture/README.md) | CG30 type-identity fixture correction |
+
+| [cgp-integration](cgp-integration/README.md) | CGP-INTEGRATION: integration decisions for two missing-proof cards |
 
 | [chained-assignment-inner-destination](archive/language-and-tooling/chained-assignment-inner-destination/README.md) | CHAINED-ASSIGNMENT-INNER-DESTINATION |
 
@@ -424,6 +428,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [ctp-4-sequential-bitfield-atomic](ctp-4-sequential-bitfield-atomic/README.md) | CTP-4: Sequential, Bit-field Concurrency, and Atomic Publication Proof Legs |
 
 | [ctp-5-epoch-legacy](ctp-5-epoch-legacy/README.md) | `CTP-5` — CT case-bound proof legs for `epoch`, `composed_epoch`, and `legacy_c` routes |
+
+| [ctp-6-ct14-ct15](ctp-6-ct14-ct15/README.md) | CTP-6 — CT14 and CT15 case-bound proof legs |
 
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 

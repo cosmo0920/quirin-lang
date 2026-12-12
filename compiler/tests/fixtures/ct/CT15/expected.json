@@ -12,7 +12,8 @@
     "task_ledger_check",
     "task_reference_execution",
     "c_emission",
-    "native_execution"
+    "native_execution",
+    "proof"
   ],
   "evidence_target": "linux",
   "native_join_failure": {
