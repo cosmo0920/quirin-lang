@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/pr2. USER DECISIONS 2026-12-12: \"Launch a card for the remaining partial CT rows\" (scoped \"CT16 + implement 44/47\"); \"Land it when the gate passes and clean up\". Contents: PR2-CT16 (CT16 artifact widened to return a parent read loan across every worker error path; CT16 digest re-pinned; row full) and PR2-LANG (stack-capturable locals stack<T>/borrow<stack<T>> and raw pointers ptr<const|mut, T>, spec L16.4 and grammar G02a; TransferKind 17 to 20 with Lean conservativity over the prior kinds; CT44 and CT47 widened, own digests re-pinned; rows full). CT case-bound proof 50/50 with no partial rows; one combined STATUS row written by the integrator. Written by headless Antigravity from base 55ed2ccf3; merged with --no-ff onto main ffdbb3ca4, generated index regenerated. Full landing gate via scripts/gate_scope.py --base 55ed2ccf3 --full --landing through private/toolchain/env.sh on 3168a3ddb (raw record private/pr2-gates/full/gate.json): Rust 760 units / 806 summaries, 11032 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 639 audits exit 0; provider gate 223 passed, 0 failed, 1 ignored; Python 918 tests with 1 expected pre-records failure (matrix Lean count 638 vs 639), rerun with QUIRIN_LANDING_GATE=1 on the records commit. land.py publish is owed.",
+  "workspace_tests": 11032,
+  "provider_tests": 223,
+  "python_evidence_validator_tests": 918,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on 3168a3ddb (base 55ed2ccf3): Rust 11032 passed, Lean 639 audits, provider 223 passed / 1 ignored, fmt/Clippy/probes exit 0; Python 918 rerun with QUIRIN_LANDING_GATE=1 after the records commit",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 639
+}
