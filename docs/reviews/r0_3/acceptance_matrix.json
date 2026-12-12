@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1180
+  "named_followups": 1179
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -2952,7 +2952,7 @@
     "auxiliary_executed_stages": {},
     "deepest_executed_stage": "proof",
     "stage_evidence_record": "docs/reports/ctp-6-ct14-ct15/ct_stage_evidence.json",
-    "semantic_profile": "Linux ScopedCopyTasksV1 native fault evidence: a real i32-copy worker is created; successful control joins then frees the environment and returns 42. An injected native join failure establishes no quiescence and aborts before result publication or environment reclamation. The fault is supplied only by a test runtime adapter. Reference execution covers the successful control; native join failure has no returning reference transition. No source-owned payload/loan restoration, full runtime refinement or other-platform native conformance is claimed."
+    "semantic_profile": "Linux ScopedCopyTasksV1 native fault evidence and reference join-failure proof leg (CTP-7): a real i32-copy worker is created; successful control joins then frees the environment and returns 42. Under `TaskExecutionScript { join_outcomes: [false] }`, `execute_task_module` models the non-returning backend join-failure abort (`TaskOutcome::JoinAborted`, `TaskEvent::JoinFailed`) with no quiescence, no environment reclamation or buffer drop, no result publication, and no further parent steps, bound through F02 (`QCore.TaskTraceJoinFailure`, `QCore.Ct15JoinFailure`) alongside lowered-CFG and emitted-C `qcore_task_collect` checks. Native `join_failure.h` execution remains observation-only (constraint 28); no source-owned payload/loan restoration, full runtime refinement or other-platform native conformance is claimed."
    },
    {
     "id": "CT16",
@@ -6517,7 +6517,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 235,
+  "contract_modules": 237,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -6822,11 +6822,11 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/cgp. USER DECISIONS 2026-12-12: \"Launch a card to fill conformance of missing CG proofs\" (scoped: \"Both, two cards\"); \"Land it when the gate passes and clean up\". Contents: CTP-6 (CT14 and CT15 proof stages unassessed to executed, CT case-bound proof 47/50 to 49/50; CT14 given a distinct artifact, distinct source-fixture programs 48 to 49; CT15 bound to its lowered CFG and emitted C, reference transition registered as CT15-PROOF-REFERENCE-TRANSITION-UNMODELED) and CG20-LEAN (binary/unary/convert interval result ranges proved in Lean for all widths, bound by 71 decision-vectors/1 rows; CG20-RESULT-RANGE-TRANSFER-LEAN retired). No change under crates/*/src or compiler/src. Written by headless Antigravity from base 9bda386d5; merged with --no-ff onto main 9bda386d5 without conflicts. Full landing gate via scripts/gate_scope.py --base 9bda386d5 --full --landing through private/toolchain/env.sh on a4755810a (raw record private/cgp-gates/full/gate.json): Rust 758 units / 804 summaries, 11008 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 630 audits exit 0; Python 915 tests with 2 expected pre-records failures (matrix Lean count 627 vs 630, stale report index), rerun with QUIRIN_LANDING_GATE=1 on the records commit. The provider gate was not selected (no providers/ change); provider_tests 223 (1 ignored) is carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
-  "workspace_tests": 11008,
+  "note": "Landing integrate/ctp7. USER DECISIONS 2026-12-12: \"Launch a card to model the CT15 join-failure transition\"; \"Land it when the gate passes and clean up\". Contents: CTP-7 (reference executor gains a non-returning join failure: TaskExecutionScript.join_outcomes, TaskEvent::JoinFailed, fail-closed TaskOutcome::JoinAborted; F02 gains ObservedEvent::JoinFailed with conservativity theorems in QCore.TaskTraceJoinFailure; CT15's leg replays the failure through execute_task_module; CT15-PROOF-REFERENCE-TRANSITION-UNMODELED retired, CT15 leaves the partial rows, count stays 49/50). No pinned digest changed. Written by headless Antigravity from base 7c20cbb64; merged with --no-ff onto main 7c20cbb64 without conflicts. Full landing gate via scripts/gate_scope.py --base 7c20cbb64 --full --landing through private/toolchain/env.sh on eb9cd768d (raw record private/ctp7-gates/full/gate.json): Rust 758 units / 804 summaries, 11010 passed, 0 failed, 25 ignored; fmt, Clippy and both reevaluation examples exit 0; Lean 631 audits exit 0; Python 915 tests with 1 expected pre-records failure (matrix Lean count 630 vs 631), rerun with QUIRIN_LANDING_GATE=1 on the records commit. The provider gate was not selected (no providers/ change); provider_tests 223 (1 ignored) is carried from the integrate/ta-cg06 landing gate. land.py publish is owed.",
+  "workspace_tests": 11010,
   "provider_tests": 223,
   "python_evidence_validator_tests": 915,
-  "lean_audits": 630,
+  "lean_audits": 631,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7407,6 +7407,7 @@
    "AuditTaskRecordCaptures.lean",
    "AuditTaskTraceFailures.lean",
    "AuditTaskTraceFixedOutcomes.lean",
+   "AuditTaskTraceJoinFailure.lean",
    "AuditTaskTraceLeaseBoundary.lean",
    "AuditTaskTraceRelation.lean",
    "AuditTeardownAdmission.lean",
@@ -7463,9 +7464,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "full landing gate on a4755810a (base 9bda386d5): Rust 11008 passed, Lean 630 audits, fmt/Clippy/probes exit 0; Python 915 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
+  "standing_gate": "full landing gate on eb9cd768d (base 7c20cbb64): Rust 11010 passed, Lean 631 audits, fmt/Clippy/probes exit 0; Python 915 rerun with QUIRIN_LANDING_GATE=1 after the records commit; provider gate not selected (no providers/ change), provider count (223 passed / 1 ignored) carried from the integrate/ta-cg06 landing gate",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/cgp-integration/integration/gate.json)"
+  "measurement_provenance": "integrator_supplied (docs/reports/ctp7-integration/integration/gate.json)"
  },
  "named_followups": [
   {
@@ -15632,13 +15633,6 @@
    "why": "Registered by card CTP-5-EPOCH-LEGACY with the proof rows for CT40, CT43, and CT45 so they cannot be over-read. Each leg binds the case's own published gateway verdict and ordered diagnostic inventory from analyze_unrestricted_c11 to the abstract Lean gateway refusal theorem (QCore.PublicationCustody for CT40; QCore.LegacyCAnalyzer for CT43 and CT45) under tool_gate [clang]. Faithful C token/type extraction and Lean-model-to-Rust correspondence remain constraint-28 review premises, and no whole-program proof of the C translation unit is claimed.",
    "source": "docs/reports/ctp-5-epoch-legacy/README.md",
    "recorded_by": "CTP-5-EPOCH-LEGACY"
-  },
-  {
-   "id": "CT15-PROOF-REFERENCE-TRANSITION-UNMODELED",
-   "title": "CT15's proof leg binds the non-reclamation invariant over the lowered CFG and emitted C; TaskExecutionScript still has no join-failure transition",
-   "why": "Registered by card CTP-6 with CT15's proof row. `QCore.Ct15JoinFailure` proves that a failing backend join establishes no quiescence, reclaims no worker environment, and publishes no result, bound to `CT15/case.qr`'s lowered `TaskModule` CFG (`ct15_join_failure_digest = 9017819030837437776`) and emitted C `qcore_task_collect` abort-before-read-and-free ordering. `TaskEvent` and `TaskExecutionScript` in `qcore-core` still model only returning runs, and native `join_failure.h` execution remains observation-only (constraint 28). DISCHARGE: add a conservative non-returning join-failure transition to `task_execution` and F02 if needed, or keep this boundary permanent.",
-   "source": "docs/reports/ctp-6-ct14-ct15/README.md",
-   "recorded_by": "CTP-6"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

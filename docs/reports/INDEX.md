@@ -433,6 +433,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ctp-7-join-failure-transition](ctp-7-join-failure-transition/README.md) | CTP-7 — CT15 join-failure transition in the reference executor and F02 |
 
+| [ctp7-integration](ctp7-integration/README.md) | CTP7-INTEGRATION: integration decisions for the CT15 join-failure transition |
+
 | [current-access-alias-census](archive/language-and-tooling/current-access-alias-census/README.md) | CURRENT-ACCESS-ALIAS-CENSUS: the IND, ALIAS, COND and RET leaves of the user's `current` run, by shape |
 
 | [current-context-new-triage](archive/language-and-tooling/current-context-new-triage/README.md) | CURRENT-CONTEXT-NEW-TRIAGE |
