@@ -6829,9 +6829,9 @@
   "note": "providers/ is a separate Cargo workspace, excluded from the core workspace; P01 verified empirically that the core workspace builds and passes its full suite with providers/ moved out of the tree."
  },
  "validation": {
-  "note": "Landing integrate/provider-admission merges PROVIDER-ADMISSION 6f3f2730f. Base d7f3f5f1c, measured merge f9b96e3286ec0df347108fb680d71eed4c948dce, tree 5313dc7fc0841219b9310ab0dae470c0c149450a. Full gate via scripts/gate_scope.py --base d7f3f5f1c --full --landing with the provider gate and Lean audits. Live baseline publication remains outstanding. The prepared input root is absent and the available local databases differ from the pinned inputs.",
-  "workspace_tests": 11051,
-  "provider_tests": 223,
+  "note": "Landing integrate/provider-launch merges PROVIDER-LAUNCH 7b223b1aa, PROVIDER-LAUNCH-AUTH 233771d26, PROVIDER-LAUNCH-ISOLATION c6fde205f. Base 9b36d51bb, measured merge e24f8560ee0e5afc88b341ca8806c5d77f315335, tree 736642c6aae16b268ff337605ab2d16a337dda11. Full gate via scripts/gate_scope.py --base 9b36d51bb --full --landing with the provider gate and Lean audits. The prepared benchmark root is absent. No live baseline publication.",
+  "workspace_tests": 11062,
+  "provider_tests": 224,
   "python_evidence_validator_tests": 922,
   "lean_audits": 652,
   "lean_audit_files": [
@@ -7492,9 +7492,9 @@
   "reevaluation_followup_exit": 0,
   "cargo_fmt": "clean",
   "cargo_clippy": "clean",
-  "standing_gate": "Full landing gate on f9b96e328 from d7f3f5f1c. Rust 11051 passed, 25 ignored. Provider 223 passed, 1 ignored. Lean 650 audits. Python 922 passed. Both reevaluation probes passed.",
+  "standing_gate": "Full landing gate on e24f8560e from 9b36d51bb. Rust 11062 passed, 25 ignored. Provider 224 passed, 1 ignored. Lean 652 audits. Python 922 passed. Both reevaluation probes passed.",
   "full_language_conformance": false,
-  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
+  "measurement_provenance": "integrator_supplied (docs/reports/provider-launch/integration/gate.json)"
  },
  "named_followups": [
   {

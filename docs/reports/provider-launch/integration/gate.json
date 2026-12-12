@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/provider-launch merges PROVIDER-LAUNCH 7b223b1aa, PROVIDER-LAUNCH-AUTH 233771d26, PROVIDER-LAUNCH-ISOLATION c6fde205f. Base 9b36d51bb, measured merge e24f8560ee0e5afc88b341ca8806c5d77f315335, tree 736642c6aae16b268ff337605ab2d16a337dda11. Full gate via scripts/gate_scope.py --base 9b36d51bb --full --landing with the provider gate and Lean audits. The prepared benchmark root is absent. No live baseline publication.",
+  "workspace_tests": 11062,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 922,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "Full landing gate on e24f8560e from 9b36d51bb. Rust 11062 passed, 25 ignored. Provider 224 passed, 1 ignored. Lean 652 audits. Python 922 passed. Both reevaluation probes passed.",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 652
+}

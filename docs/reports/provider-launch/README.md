@@ -125,3 +125,28 @@ trusted execution profiles and the separate audit subcommand launcher
 remain outside this admission route. Other platforms need independently
 tested isolation policies. Existing providers and shipped inventory locks
 are unchanged. This cycle makes no registry release or corpus coverage claim.
+
+## Landing results
+
+The initial non-fast-forward merge was `486599ef6` on `9b36d51bb`.
+The [integration record](integration/gate.json) covers `e24f8560e`.
+The [gate runner](../../../scripts/gate_scope.py) ran with
+`--base 9b36d51bb --full --landing --out private/provider-launch/gate`
+and exited 0. All 14 steps exited 0. Full arguments and logs are in
+`private/provider-launch/gate/gate.json` and its sibling files.
+
+| Command or step | Result | Log under `private/provider-launch/gate/` |
+|---|---|---|
+| Submodule update and status | libevent d82464a2 | `submodules.log` |
+| `python3 scripts/run_test_binaries.py` | 760 units, 806 summaries, 11,062 passed, 0 failed, 25 ignored, 0 measured, 152 filtered | `rust-suite.log`, `rust-suite/` |
+| Provider package build, verify-all, verify libevent and locked offline provider tests | Five bundles, 82 summaries, 224 passed, 0 failed, 1 ignored | `provider-*.log` |
+| Root and provider fmt and Clippy, both reevaluation probes | All passed | `*fmt.log`, `*clippy.log`, `probe-*.log` |
+| `python3 scripts/check_lean_audits.py` | 652 audits | `lean.log` |
+| `QUIRIN_LANDING_GATE=1 python3 -m unittest discover -s scripts/tests` | 922 tests passed | `python.log` |
+
+The LLP64 fixture scan found no hazards (exit 0, `fixtures.log`). The post-gate
+generation logs and records-commit Python run are under `private/provider-launch/`.
+
+The prepared benchmark input root is missing and local compile databases
+do not match the pinned identities (`private/provider-launch/inputs-final.log`). Live baseline publication
+remains outstanding. This landing makes no corpus measurement claim.
