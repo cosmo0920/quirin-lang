@@ -172,6 +172,46 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/file_net_socket.qv"),
     ),
     (
+        "fluent_bit/flb_downstream.qv",
+        include_str!("../contracts/fluent_bit/flb_downstream.qv"),
+    ),
+    (
+        "fluent_bit/flb_event.qv",
+        include_str!("../contracts/fluent_bit/flb_event.qv"),
+    ),
+    (
+        "fluent_bit/flb_input.qv",
+        include_str!("../contracts/fluent_bit/flb_input.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_chunk.qv",
+        include_str!("../contracts/fluent_bit/flb_input_chunk.qv"),
+    ),
+    (
+        "fluent_bit/flb_mp.qv",
+        include_str!("../contracts/fluent_bit/flb_mp.qv"),
+    ),
+    (
+        "fluent_bit/flb_output.qv",
+        include_str!("../contracts/fluent_bit/flb_output.qv"),
+    ),
+    (
+        "fluent_bit/flb_output_thread.qv",
+        include_str!("../contracts/fluent_bit/flb_output_thread.qv"),
+    ),
+    (
+        "fluent_bit/flb_pipe.qv",
+        include_str!("../contracts/fluent_bit/flb_pipe.qv"),
+    ),
+    (
+        "fluent_bit/flb_ring_buffer.qv",
+        include_str!("../contracts/fluent_bit/flb_ring_buffer.qv"),
+    ),
+    (
+        "fluent_bit/flb_upstream.qv",
+        include_str!("../contracts/fluent_bit/flb_upstream.qv"),
+    ),
+    (
         "fluent_bit/fstore_storage.qv",
         include_str!("../contracts/fluent_bit/fstore_storage.qv"),
     ),

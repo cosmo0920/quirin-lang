@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `src/flb_event.c` — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_event_chunk_update` (`src/flb_event.c:60-67`): updates non-owning
+//   buffer view `evc->data` / `evc->size`; borrows all arguments.
+
+extern fn flb_event_chunk_update(evc: ptr<mut, u8>,
+                                 buf_data: ptr<mut, u8>,
+                                 buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evc);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};

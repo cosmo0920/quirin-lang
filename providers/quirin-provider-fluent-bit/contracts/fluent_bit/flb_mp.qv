@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Fluent Bit `src/flb_mp.c` — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_mp_validate_{metric,trace,log}_chunk` (`src/flb_mp.c:1388,1432,1459`):
+//   validate msgpack chunks into scalar out-params (`out_*`, `processed_bytes`),
+//   destroying any temporary decoded contexts; borrow all 4 arguments.
+
+extern fn flb_mp_validate_metric_chunk(data: ptr<const, u8>,
+                                       bytes: usize,
+                                       out_series: ptr<mut, u8>,
+                                       processed_bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(out_series);
+    ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_validate_trace_chunk(data: ptr<const, u8>,
+                                      bytes: usize,
+                                      out_contexts: ptr<mut, u8>,
+                                      processed_bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(out_contexts);
+    ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_validate_log_chunk(data: ptr<const, u8>,
+                                    bytes: usize,
+                                    out_records: ptr<mut, u8>,
+                                    processed_bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(out_records);
+    ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_return_none();
+};
