@@ -1,0 +1,10 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ-07",
+ "base": "56f0bf31b",
+ "measured_tip": "56f0bf31b",
+ "increment_paragraph": "**FQ-07 (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS)** draft: tip device runs pending.",
+ "status_edits": [],
+ "ledger": [],
+ "profiles": []
+}

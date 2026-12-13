@@ -710,6 +710,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
+| [fq-07-audit-dispatch-window-serialises-heavy-u](fq-07-audit-dispatch-window-serialises-heavy-u/README.md) | FQ-07: AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (tip device runs) |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |

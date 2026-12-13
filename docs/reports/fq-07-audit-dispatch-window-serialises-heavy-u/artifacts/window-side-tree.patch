@@ -1,0 +1,13 @@
+--- side-tip/crates/qcore-audit/src/parallel/dispatch_window.rs
++++ side-window/crates/qcore-audit/src/parallel/dispatch_window.rs
+@@ -63,8 +63,9 @@
+     /// Whether unconsumed task `index` may start while `frontier` tasks are
+     /// consumed and `unconsumed` tasks are started but not consumed.
+     pub(super) fn may_start(&self, index: usize, frontier: usize, unconsumed: usize) -> bool {
++        // fq-07 measurement side tree only: the pre-change window rule.
++        let _ = unconsumed;
+         index < frontier.saturating_add(self.jobs)
+-            || unconsumed < self.jobs.saturating_mul(BEYOND_WINDOW_BUDGET_PER_JOB)
+     }
+ 
+     /// The most tasks started but not yet consumed at once (running or
