@@ -78,5 +78,5 @@ None beyond the generated `docs/reports/INDEX.md`.
 | --- | --- | --- |
 | `cargo test -p quirin-provider-plugin --test sdk` (providers workspace, build slot) | 0 | 7 passed; log `private/fq09-sdk-test.log` |
 | `python3 scripts/apply_amendments.py <amendments> --check` | 0 | retires the follow-up |
-| `python3 scripts/check_report_hygiene.py` | see hand-back | |
-| `python3 scripts/gate_scope.py --base bfdd25118 --out private/gate` | see hand-back | scoped; no `--full` or `--landing` |
+| `python3 scripts/check_report_hygiene.py` | 0 | passed |
+| `python3 scripts/gate_scope.py --base bfdd25118 --out private/gate` | 0 | scoped, 3 steps (submodules, fmt, Python 922 tests, 0 skipped); no Rust, Lean or provider step planned; log `private/gate-scope.log` |
