@@ -675,15 +675,22 @@ pub fn operands(
                         formal,
                     }
                 }
-                ContainerEffect::Unpublished => Operand::Unpublished {
-                    entry: entry(argument(index)),
-                    foreign: None,
-                    link: contract
-                        .link_members
-                        .get(&index)
-                        .cloned()
-                        .or_else(|| entry_member(argument(index))),
-                },
+                ContainerEffect::Unpublished => {
+                    let is_destroyer = matches!(
+                        contract.parameters.get(index),
+                        Some(ResourceParameterMode::Released { .. })
+                    );
+                    Operand::Unpublished {
+                        entry: entry(argument(index)),
+                        foreign: None,
+                        link: link_member::unlink_link(
+                            is_destroyer,
+                            contract.link_members.get(&index).map(String::as_str),
+                            entry_member(argument(index)).as_deref(),
+                        )
+                        .map(str::to_owned),
+                    }
+                }
                 ContainerEffect::ElementsReleased => {
                     let container = container(argument(index), formals);
                     let root = match &container {
@@ -947,12 +954,19 @@ fn apply_with(
                         // an admitted container, holding no binding here,
                         // becomes this body's custody at a fresh site.
                         // Card LERI-HELD-AND-LINK-MEMBER-PREMISES (gateway rule
-                        // 46): an element destroyer takes the element only when
-                        // it unlinks the member the element's list links
-                        // (P-LERI-LINK-MEMBER, checked).
-                        Ok(None) if destroyer && !link_member::admits(foreign.as_ref(), link) => {
-                            let description =
-                                link_member::foreign_refusal(called, name, foreign.as_ref(), link);
+                        // 46) and card LERI-PLAIN-UNLINK-MEMBER (gateway rule
+                        // 10f(2)): both an element destroyer (declared member)
+                        // and a plain foreign unlink (`&E->F`, spelled member)
+                        // take the element only when every `container_of`
+                        // binding of it names that member.
+                        Ok(None) if !link_member::admits(foreign.as_ref(), link) => {
+                            let description = link_member::foreign_refusal(
+                                called,
+                                name,
+                                foreign.as_ref(),
+                                link,
+                                destroyer,
+                            );
                             refuse(function, line, description, Some(name), state, diagnostics);
                             true
                         }

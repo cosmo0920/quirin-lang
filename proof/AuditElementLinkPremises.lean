@@ -66,3 +66,11 @@ P-CRR-MEMBER and the Rust correspondence are trust boundary 28's, pinned by
 
 -- The Rust vectors.
 #print axioms QCore.ElementLinkPremises.vectors_hold
+
+-- Card LERI-PLAIN-UNLINK-MEMBER: plain foreign unlink member check.
+#print axioms QCore.ElementLinkPremises.plain_unlink_only_refuses
+#print axioms QCore.ElementLinkPremises.an_admitted_plain_unlink_removes_the_element
+#print axioms QCore.ElementLinkPremises.a_plain_unlink_of_another_member_refuses_and_leaves_linked
+#print axioms QCore.ElementLinkPremises.a_plain_unlink_without_member_refuses
+#print axioms QCore.ElementLinkPremises.a_memberless_destroyer_ignores_spelled_member
+#print axioms QCore.ElementLinkPremises.plain_unlink_vectors_hold

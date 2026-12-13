@@ -85,11 +85,50 @@ pub(crate) fn initialised_member<'a>(path: &'a [String], writes: &[String]) -> O
     }
 }
 
-/// P-LERI-LINK-MEMBER: a destroyer takes a foreign element only when it
-/// names its link member and every `container_of` binding of the element
-/// names that member.
+/// The link member an unlink names (`QCore.ElementLinkPremises.unlinkLink`):
+/// for an element destroyer, its declared `resource_unpublished(p, MEMBER)`;
+/// for a plain unlink (`mk_list_del(&E->F)`), the entry actual's spelled
+/// member `F` (card **LERI-PLAIN-UNLINK-MEMBER**, gateway rules 10f(2) and 46).
+pub(crate) fn unlink_link<'a>(
+    destroyer: bool,
+    declared: Option<&'a str>,
+    spelled: Option<&'a str>,
+) -> Option<&'a str> {
+    if destroyer { declared } else { spelled }
+}
+
+/// P-LERI-LINK-MEMBER / P-CRR-MEMBER: an element destroyer or plain unlink
+/// takes a foreign element only when it names its link member and every
+/// `container_of` binding of the element names that member.
 pub(crate) fn foreign_admits(link: Option<&str>, members: &BTreeSet<String>) -> bool {
     link.is_some_and(|link| !members.is_empty() && members.iter().all(|member| member == link))
+}
+
+/// Rule 10f(2) + rule 46's foreign-element decision before
+/// **LERI-PLAIN-UNLINK-MEMBER**: checked for element destroyers only.
+#[cfg(test)]
+pub(crate) fn foreign_unlink_before(
+    destroyer: bool,
+    declared: Option<&str>,
+    members: &BTreeSet<String>,
+) -> bool {
+    if destroyer {
+        foreign_admits(declared, members)
+    } else {
+        true
+    }
+}
+
+/// Rule 10f(2) + rule 46's foreign-element decision after
+/// **LERI-PLAIN-UNLINK-MEMBER** (`QCore.ElementLinkPremises.foreignUnlinkAdmits`).
+#[cfg(test)]
+pub(crate) fn foreign_unlink_admits(
+    destroyer: bool,
+    declared: Option<&str>,
+    spelled: Option<&str>,
+    members: &BTreeSet<String>,
+) -> bool {
+    foreign_admits(unlink_link(destroyer, declared, spelled), members)
 }
 
 /// [`foreign_admits`] for a foreign element, when there is one (`None`: no
@@ -98,12 +137,13 @@ pub(crate) fn admits(foreign: Option<&super::Foreign>, link: Option<&str>) -> bo
     foreign.is_none_or(|foreign| foreign_admits(link, &foreign.members))
 }
 
-/// The refusal of a foreign element a destroyer may not take.
+/// The refusal of a foreign element a destroyer or plain unlink may not take.
 pub(crate) fn foreign_refusal(
     called: &str,
     name: &str,
     foreign: Option<&super::Foreign>,
     link: Option<&str>,
+    destroyer: bool,
 ) -> String {
     let members = foreign
         .map(|foreign| {
@@ -115,12 +155,13 @@ pub(crate) fn foreign_refusal(
                 .join(", ")
         })
         .unwrap_or_default();
-    let declared = link.map_or_else(
+    let source = if destroyer { "declaration" } else { "call" };
+    let named = link.map_or_else(
         || "names no link member".to_owned(),
         |link| format!("unlinks `{link}`"),
     );
     format!(
-        "unlink by `{called}` of `{name}`, whose list links it through {members}, while the declaration {declared}"
+        "unlink by `{called}` of `{name}`, whose list links it through {members}, while the {source} {named}"
     )
 }
 
@@ -602,6 +643,41 @@ pub(crate) const HELD_VECTORS: &[HeldVector] = &[
     (None, &["_head"], false),
 ];
 
+/// The vectors `QCore.ElementLinkPremises.plain_unlink_vectors_hold` checks:
+/// `(destroyer, declared_member, spelled_member, binding_members, before, after)`.
+#[cfg(test)]
+pub(crate) type PlainUnlinkVector = (
+    bool,
+    Option<&'static str>,
+    Option<&'static str>,
+    &'static [&'static str],
+    bool,
+    bool,
+);
+
+#[cfg(test)]
+pub(crate) const PLAIN_UNLINK_VECTORS: &[PlainUnlinkVector] = &[
+    // Plain unlink (`mk_list_del(&e->_head)`): matching binding member admitted.
+    (false, None, Some("_head"), &["_head"], true, true),
+    // Plain unlink of another member: previously admitted, now refused.
+    (false, None, Some("_head"), &["_rotate"], true, false),
+    // Plain unlink with mixed binding members: previously admitted, now refused.
+    (
+        false,
+        None,
+        Some("_head"),
+        &["_head", "_rotate"],
+        true,
+        false,
+    ),
+    // Plain unlink with no spelled member (`mk_list_del(e)`): previously admitted, now refused.
+    (false, None, None, &["_head"], true, false),
+    // Element destroyer: unchanged, reads declared member only.
+    (true, Some("_head"), None, &["_head"], true, true),
+    (true, Some("_head"), None, &["_rotate"], false, false),
+    (true, None, Some("_head"), &["_head"], false, false),
+];
+
 /// The vectors `QCore.ScalarCallKillPolicy.vectors_hold` checks: a call's
 /// actuals, its nested calls' actuals, and whether its writes are decided
 /// before and after the refinement.
@@ -718,6 +794,19 @@ mod tests {
                 held_decides(*link, &set(ready)),
                 *admitted,
                 "{link:?} {ready:?}"
+            );
+        }
+        for (destroyer, declared, spelled, members, before, after) in PLAIN_UNLINK_VECTORS {
+            let members = set(members);
+            assert_eq!(
+                foreign_unlink_before(*destroyer, *declared, &members),
+                *before,
+                "before: {destroyer} {declared:?} {spelled:?} {members:?}"
+            );
+            assert_eq!(
+                foreign_unlink_admits(*destroyer, *declared, *spelled, &members),
+                *after,
+                "after: {destroyer} {declared:?} {spelled:?} {members:?}"
             );
         }
     }

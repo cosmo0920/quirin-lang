@@ -47,6 +47,7 @@ static void mk_list_init(struct mk_list *list) { list->next = list; list->prev =
 static void mk_list_half_init(struct mk_list *list) { list->next = list; }
 void mk_list_add(struct mk_list *entry, struct mk_list *head);
 void mk_list_del(struct mk_list *entry);
+void raw_del(void *entry);
 void *q_alloc(void); void q_free(void *); void q_use(void *);
 struct item { int close; struct mk_list _head; void *payload; };
 struct pair { struct mk_list _head; struct mk_list _rotate; };
@@ -60,6 +61,8 @@ const LIST: &str = "module contract;
 extern fn mk_list_add(entry: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
 contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_borrowed(head); ensures normal resource_published(entry, head); ensures normal resource_return_none(); };
 extern fn mk_list_del(entry: ptr<mut, u8>) -> unit
+contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_unpublished(entry); ensures normal resource_return_none(); };
+extern fn raw_del(entry: ptr<mut, u8>) -> unit
 contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_unpublished(entry); ensures normal resource_return_none(); };
 extern fn q_use(p: ptr<mut, u8>) -> unit
 contract { requires resource_contract_v1; ensures normal resource_borrowed(p); ensures normal resource_return_none(); };
@@ -239,6 +242,49 @@ const FIXTURES: &[(&str, &str, AnalysisStatus, Option<&str>)] = &[
         AnalysisStatus::Unknown,
         Some(
             "unlink by `bare_destroy` of `e`, whose list links it through `_head`, while the declaration names no link member",
+        ),
+    ),
+    // Card LERI-PLAIN-UNLINK-MEMBER (gateway rules 10f(2) and 46): a plain
+    // foreign unlink (`mk_list_del(&E->F)`) compares `F` against every
+    // `container_of` binding member of `E`.
+    (
+        "plain-foreign-unlink-same-member",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->items) { p = mk_list_entry(it, struct pair, _head);
+         mk_list_del(&p->_head); q_free(p); } }",
+        AnalysisStatus::Safe,
+        None,
+    ),
+    (
+        "plain-foreign-unlink-other-member",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->rotated) { p = mk_list_entry(it, struct pair, _rotate);
+         mk_list_del(&p->_head); q_free(p); } }",
+        AnalysisStatus::Unknown,
+        Some(
+            "unlink by `mk_list_del` of `p`, whose list links it through `_rotate`, while the call unlinks `_head`",
+        ),
+    ),
+    (
+        "plain-foreign-unlink-mixed-binding-members",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->items) { p = mk_list_entry(it, struct pair, _head);
+         mk_list_del(&p->_head); q_free(p); }
+         mk_list_foreach_safe(it, tmp, &q->rotated) { p = mk_list_entry(it, struct pair, _rotate);
+         mk_list_del(&p->_head); q_free(p); } }",
+        AnalysisStatus::Unknown,
+        Some(
+            "unlink by `mk_list_del` of `p`, whose list links it through `_head`, `_rotate`, while the call unlinks `_head`",
+        ),
+    ),
+    (
+        "plain-foreign-unlink-no-member-spelled",
+        "void subject(struct queue *q) { struct mk_list *it, *tmp; struct pair *p;
+         mk_list_foreach_safe(it, tmp, &q->items) { p = mk_list_entry(it, struct pair, _head);
+         raw_del(p); q_free(p); } }",
+        AnalysisStatus::Unknown,
+        Some(
+            "unlink by `raw_del` of `p`, whose list links it through `_head`, while the call names no link member",
         ),
     ),
 ];

@@ -1458,6 +1458,11 @@ decided with no identity refusal; every other unknown binding keeps it.
     custody is rooted at its formals publishes its summary with an
     `ElementsReleased` clause there, and a caller applying it forgets the
     sites it published (the caller-side rule (3) asked for).
+    Amended by card LERI-PLAIN-UNLINK-MEMBER ([rule 46](#constraint-46)):
+    (2)'s plain foreign unlink `mk_list_del(&E->F)` keeps the entry's
+    spelled member `F` and admits the element only when every
+    `container_of` binding of `E` names `F` (`foreign_admits`); a
+    mismatched member or a plain unlink naming no member refuses.
 
 <a id="constraint-10g"></a>
 
@@ -13025,6 +13030,21 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `a_kill_is_removed_only_for_scalar_calls`, `vectors_hold`), bound to
     `KILL_VECTORS`; measured in the
     [report](../reports/link-record-kill-policy-scalar-calls/README.md).
+    Amended in place by card LERI-PLAIN-UNLINK-MEMBER: (2)'s foreign-element
+    member check (`foreign_admits`) also runs on [rule 10f(2)](#constraint-10f)'s
+    plain foreign unlink (`mk_list_del(&E->F)`), comparing the entry's
+    spelled member `F` (`entry_member`, `unlink_link`) against every
+    `container_of` binding member of `E`; a mismatched member or a plain
+    unlink naming no member refuses (`while the call unlinks M` / `names no
+    link member`), and a memberless destroyer still reads only its
+    declaration. `QCore.ElementLinkPremises`
+    (`plain_unlink_only_refuses`,
+    `an_admitted_plain_unlink_removes_the_element`,
+    `a_plain_unlink_of_another_member_refuses_and_leaves_linked`,
+    `a_plain_unlink_without_member_refuses`,
+    `a_memberless_destroyer_ignores_spelled_member`,
+    `plain_unlink_vectors_hold`), bound to `PLAIN_UNLINK_VECTORS` and
+    `crates/qcore-c-gateway/tests/link_member_premises.rs`.
 
 <a id="constraint-48"></a>
 

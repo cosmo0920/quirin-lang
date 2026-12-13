@@ -324,4 +324,99 @@ theorem vectors_hold :
     heldVectors.all (fun (l, r, out) => heldDecides l r == out) = true := by
   decide
 
+-- Card LERI-PLAIN-UNLINK-MEMBER (gateway rules 10f(2) and 46): a plain
+-- foreign unlink (`mk_list_del(&E->F)`) keeps its entry's spelled member
+-- and requires it to equal every `container_of` binding member of `E`.
+
+/-- An entry actual's spelling as `entry_member` reads it: `&base->field`
+names `field`; a plain name `base` or any other spelling names none. -/
+inductive EntrySpelling where
+  | memberOf (base field : String)
+  | plain (base : String)
+  | other
+  deriving DecidableEq, Repr
+
+/-- The link member spelled by an entry actual (`entry_member`). -/
+def entryMember : EntrySpelling → Option String
+  | .memberOf _ field => some field
+  | .plain _ => none
+  | .other => none
+
+/-- The link member an unlink names (`unlink_link`): for an element
+destroyer, its declared member; for a plain unlink, its entry's spelled
+member. -/
+def unlinkLink (destroyer : Bool) (declared spelled : Option String) : Option String :=
+  if destroyer then declared else spelled
+
+/-- Foreign-element admission before LERI-PLAIN-UNLINK-MEMBER: checked for
+element destroyers only, unconditional for plain unlinks. -/
+def foreignUnlinkBefore (destroyer : Bool) (declared : Option String)
+    (members : List String) : Bool :=
+  if destroyer then foreignAdmits declared members else true
+
+/-- Foreign-element admission after LERI-PLAIN-UNLINK-MEMBER: both element
+destroyers and plain unlinks require `foreignAdmits` on their link member. -/
+def foreignUnlinkAdmits (destroyer : Bool) (declared spelled : Option String)
+    (members : List String) : Bool :=
+  foreignAdmits (unlinkLink destroyer declared spelled) members
+
+/-- Fail-closed monotonicity: the plain-unlink member check never admits an
+entry that was previously refused. -/
+theorem plain_unlink_only_refuses (destroyer : Bool) (declared spelled : Option String)
+    (members : List String)
+    (h : foreignUnlinkAdmits destroyer declared spelled members = true) :
+    foreignUnlinkBefore destroyer declared members = true := by
+  cases destroyer with
+  | false => rfl
+  | true => simpa [foreignUnlinkAdmits, foreignUnlinkBefore, unlinkLink] using h
+
+/-- An admitted plain foreign unlink removes the element from the iterated
+list under P-CRR-MEMBER. -/
+theorem an_admitted_plain_unlink_removes_the_element (mem : Memberships) (L : Nat)
+    (f : String) (members : List String) (declared : Option String)
+    (spelling : EntrySpelling) (hthrough : throughOnly mem L f) (hf : f ∈ members)
+    (hadm : foreignUnlinkAdmits false declared (entryMember spelling) members = true) :
+    ∃ m, entryMember spelling = some m ∧ ¬ linkedIn (unlinkMember mem m) L :=
+  an_admitted_unlink_removes_the_element mem L f members (entryMember spelling) hthrough hf
+    (by simpa [foreignUnlinkAdmits, unlinkLink] using hadm)
+
+/-- A plain foreign unlink naming another member was admitted before, leaves
+the element linked in the iterated list, and now refuses. -/
+theorem a_plain_unlink_of_another_member_refuses_and_leaves_linked (mem : Memberships) (L : Nat)
+    (f m : String) (hthrough : throughOnly mem L f) (hne : f ≠ m) :
+    linkedIn (unlinkMember mem m) L ∧
+      foreignUnlinkBefore false none [f] = true ∧
+      foreignUnlinkAdmits false none (some m) [f] = false := by
+  have h := a_mismatched_member_leaves_the_element_linked mem L f m hthrough hne
+  exact ⟨h.1, rfl, by simpa [foreignUnlinkAdmits, unlinkLink] using h.2⟩
+
+/-- A plain foreign unlink whose entry names no member fails closed. -/
+theorem a_plain_unlink_without_member_refuses (declared : Option String)
+    (members : List String) :
+    foreignUnlinkAdmits false declared none members = false := rfl
+
+/-- A memberless element destroyer still fails closed even if its entry
+spells a member. -/
+theorem a_memberless_destroyer_ignores_spelled_member (spelled : Option String)
+    (members : List String) :
+    foreignUnlinkAdmits true none spelled members = false := rfl
+
+/-- The Rust vectors (`PLAIN_UNLINK_VECTORS`, checked by
+`crates/qcore-c-gateway/src/legacy_link_member.rs`). -/
+def plainUnlinkVectors :
+    List (Bool × Option String × Option String × List String × Bool × Bool) :=
+  [ (false, none, some "_head", ["_head"], true, true),
+    (false, none, some "_head", ["_rotate"], true, false),
+    (false, none, some "_head", ["_head", "_rotate"], true, false),
+    (false, none, none, ["_head"], true, false),
+    (true, some "_head", none, ["_head"], true, true),
+    (true, some "_head", none, ["_rotate"], false, false),
+    (true, none, some "_head", ["_head"], false, false) ]
+
+theorem plain_unlink_vectors_hold :
+    plainUnlinkVectors.all (fun (d, decl, sp, ms, before, after) =>
+      foreignUnlinkBefore d decl ms == before &&
+      foreignUnlinkAdmits d decl sp ms == after) = true := by
+  decide
+
 end QCore.ElementLinkPremises
