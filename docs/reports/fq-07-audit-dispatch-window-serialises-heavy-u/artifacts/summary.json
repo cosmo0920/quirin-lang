@@ -1,0 +1,179 @@
+{
+ "run-window-j16": {
+  "wall_seconds": 7421.094,
+  "exit": 0,
+  "peak_rss_mib": 8240.3,
+  "unit_phase": {
+   "wall_seconds": 7142.2,
+   "unit_seconds_sum": 21550.2,
+   "mean_busy_workers": 3.02,
+   "done": 187,
+   "top": [
+    [
+     "rdkafka_admin.c",
+     3969.1,
+     511.882
+    ],
+    [
+     "rdkafka_mock_handlers.c",
+     2254.2,
+     4481.23
+    ],
+    [
+     "rdkafka_metadata.c",
+     1274.2,
+     4481.23
+    ],
+    [
+     "rdkafka_cgrp.c",
+     1264.9,
+     648.705
+    ],
+    [
+     "rdkafka_fetcher.c",
+     1264.0,
+     1399.132
+    ],
+    [
+     "rdkafka.c",
+     1177.4,
+     511.881
+    ]
+   ]
+  },
+  "spools": {
+   "count": 186,
+   "total_bytes": 131284096,
+   "median_bytes": 213033.0,
+   "largest_bytes": 10008629
+  },
+  "sha256": {
+   "monkey-source.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "resource-diagnostics.chunk-contracts.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "resource-diagnostics.components.json": "67db287c595eacce881eee33c86430bd8ef98e8393861235b21fc5d17405e8d2",
+   "resource-diagnostics.contracts.json": "d2524749d314f3dc0d9a42bc23027d1892a5f5015c4ea622ebbd797f861b933a",
+   "resource-diagnostics.invocation.json": "eb4a0e7c20c3545d6dbe7736e5bd2f698bd097cbd4a578fd341f4d57558267a5",
+   "resource-diagnostics.json": "e76c8775dc147a535fd858bca55fcf3dfd89d281a3daa10d4431a11bfa178d25",
+   "resource-diagnostics.source-effects.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "run.stdout": "88de352d0d6449ceb32b75d61e525a14f157da34589df1e989fec13a737d755f"
+  }
+ },
+ "run-tip-j16": {
+  "wall_seconds": 3312.978,
+  "exit": 0,
+  "peak_rss_mib": 12013.2,
+  "unit_phase": {
+   "wall_seconds": 3082.5,
+   "unit_seconds_sum": 20733.9,
+   "mean_busy_workers": 6.73,
+   "done": 187,
+   "top": [
+    [
+     "rdkafka_admin.c",
+     2832.4,
+     221.264
+    ],
+    [
+     "rdkafka_mock_handlers.c",
+     2621.0,
+     221.268
+    ],
+    [
+     "rdkafka_metadata.c",
+     1469.7,
+     221.268
+    ],
+    [
+     "rdkafka_request.c",
+     1378.9,
+     221.264
+    ],
+    [
+     "rdkafka_fetcher.c",
+     1169.9,
+     221.273
+    ],
+    [
+     "rdkafka_cgrp.c",
+     932.3,
+     221.264
+    ]
+   ]
+  },
+  "spools": {
+   "count": 183,
+   "total_bytes": 121610035,
+   "median_bytes": 223938,
+   "largest_bytes": 10008368
+  },
+  "sha256": {
+   "monkey-source.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "resource-diagnostics.chunk-contracts.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "resource-diagnostics.components.json": "13b1e2cde586c78c204a4f9777923cd94696ede9f67352f73d9954378261cd11",
+   "resource-diagnostics.contracts.json": "97c8567183b2db377f69eb5eb6961ae669530c004b5b192a811560d246f173ee",
+   "resource-diagnostics.invocation.json": "7a75a8a08df22e75711487dd403adaa3fbf680795ceb082727aaf40e91e27320",
+   "resource-diagnostics.json": "ff3bf68c81b8c3203c4a4a52298be6d274172ef000a709f91393e40cbc3dd6de",
+   "resource-diagnostics.source-effects.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "run.stdout": "d596bee4186e264799647b8ad188b4e746917bbd550df343353a1d55ab332d33"
+  }
+ },
+ "run-tip-j8": {
+  "wall_seconds": 3589.61,
+  "exit": 0,
+  "peak_rss_mib": 9224.5,
+  "unit_phase": {
+   "wall_seconds": 3358.3,
+   "unit_seconds_sum": 17092.8,
+   "mean_busy_workers": 5.09,
+   "done": 187,
+   "top": [
+    [
+     "rdkafka_admin.c",
+     2845.5,
+     222.156
+    ],
+    [
+     "rdkafka_mock_handlers.c",
+     2600.5,
+     222.156
+    ],
+    [
+     "rdkafka_metadata.c",
+     1244.5,
+     966.293
+    ],
+    [
+     "rdkafka_request.c",
+     1239.8,
+     222.156
+    ],
+    [
+     "rdkafka_fetcher.c",
+     984.4,
+     575.138
+    ],
+    [
+     "rdkafka_cgrp.c",
+     750.2,
+     222.156
+    ]
+   ]
+  },
+  "spools": {
+   "count": 181,
+   "total_bytes": 130941428,
+   "median_bytes": 229243,
+   "largest_bytes": 10008368
+  },
+  "sha256": {
+   "monkey-source.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "resource-diagnostics.chunk-contracts.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "resource-diagnostics.components.json": "13b1e2cde586c78c204a4f9777923cd94696ede9f67352f73d9954378261cd11",
+   "resource-diagnostics.contracts.json": "97c8567183b2db377f69eb5eb6961ae669530c004b5b192a811560d246f173ee",
+   "resource-diagnostics.invocation.json": "4752925dfd1d03f0394ab85f436da6a269b5e16e48477ab26de4b9a54fec02a8",
+   "resource-diagnostics.json": "ff3bf68c81b8c3203c4a4a52298be6d274172ef000a709f91393e40cbc3dd6de",
+   "resource-diagnostics.source-effects.json": "3827725f163775b23db05a1be0783521070cab4be8872f9c5768e0f98b6406e4",
+   "run.stdout": "2e92ea1651d27028b07d91ffdabd81dd9864a8f01da42ffae82d7d2f69374bce"
+  }
+ }
+}

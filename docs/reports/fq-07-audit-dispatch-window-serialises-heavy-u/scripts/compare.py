@@ -8,13 +8,24 @@
 Each run's own directory and its side tree (the release binary's tree, from
 run.json's argv[0]) are the only bytes that legitimately differ between runs,
 so both are replaced by RUN and SIDE before comparing; `raw_identical` says
-whether the unreplaced bytes also match. A differing JSON file lists its
-differing JSON paths (at most 40).
+whether the unreplaced bytes also match. Two fields are host observations,
+not products of the analysis, and differ between any two runs: the
+invocation sidecar's `memory_admission.phases[*].observation.current_bytes`
+(a /proc/meminfo reading at each phase's admission) and the console's
+`preparation:` line (Clang timings in microseconds). A file whose only
+differences are those is listed under `identical_except_host_observations`
+with the differing paths or lines; any other difference is listed under
+`differing` (at most 40 JSON paths or line numbers).
 """
 
 import json
+import re
 import sys
 from pathlib import Path
+
+
+HOST_PATH = re.compile(r"^\.memory_admission\.phases\[\d+\]\.observation\.current_bytes$")
+HOST_LINE = re.compile(rb"^preparation: \d+ unit\(s\), \d+ Clang invocation\(s\); ")
 
 
 def leaves(a, b, path=""):
@@ -55,7 +66,8 @@ def main() -> int:
     document = {"base": base.name, "runs": {}}
     for run in runs[1:]:
         files = artifacts(run)
-        record = {"identical": [], "raw_identical": [], "differing": {},
+        record = {"identical": [], "raw_identical": [],
+                  "identical_except_host_observations": {}, "differing": {},
                   "missing": sorted(set(base_files) - set(files)),
                   "extra": sorted(set(files) - set(base_files))}
         for name in sorted(set(base_files) & set(files)):
@@ -66,16 +78,26 @@ def main() -> int:
                 record["identical"].append(name)
                 continue
             try:
-                record["differing"][name] = leaves(json.loads(a), json.loads(b))[:40]
+                paths = leaves(json.loads(a), json.loads(b))
+                other = [p for p in paths if not HOST_PATH.match(p)]
             except ValueError:
                 lines_a, lines_b = a.splitlines(), b.splitlines()
-                record["differing"][name] = [
-                    f"line {i + 1}" for i, (x, y) in enumerate(zip(lines_a, lines_b)) if x != y
-                ][:40] + ([f"line count {len(lines_a)} vs {len(lines_b)}"]
-                          if len(lines_a) != len(lines_b) else [])
+                paths = [f"line {i + 1}: {x.decode(errors='replace')}"
+                         for i, (x, y) in enumerate(zip(lines_a, lines_b)) if x != y]
+                other = [f"line {i + 1}" for i, (x, y) in enumerate(zip(lines_a, lines_b))
+                         if x != y and not (HOST_LINE.match(x) and HOST_LINE.match(y))]
+                if len(lines_a) != len(lines_b):
+                    other.append(f"line count {len(lines_a)} vs {len(lines_b)}")
+            if other:
+                record["differing"][name] = other[:40]
+            else:
+                record["identical_except_host_observations"][name] = paths
         document["runs"][run.name] = record
     out.write_text(json.dumps(document, indent=1) + "\n")
-    print(json.dumps(document, indent=1)[:6000])
+    for name, record in document["runs"].items():
+        print(name, "identical", len(record["identical"]),
+              "host-observations-only", sorted(record["identical_except_host_observations"]),
+              "differing", sorted(record["differing"]))
     return 0
 
 

@@ -3,8 +3,21 @@
  "card": "FQ-07",
  "base": "56f0bf31b",
  "measured_tip": "56f0bf31b",
- "increment_paragraph": "**FQ-07 (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS)** draft: tip device runs pending.",
+ "increment_paragraph": "**FQ-07 (AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS)** ([report](../../reports/fq-07-audit-dispatch-window-serialises-heavy-u/README.md)). The dispatch-window budget of `857b7895b` is now measured on the timing device (opt-in `current` without the two sync-declaring modules, Fluent Bit 1a9b0d53, base `56f0bf31b`, the pre-change window rule rebuilt in a side tree): at 16 jobs the unit phase falls from 7,142.2 s to 3,082.5 s (mean busy workers 3.02 to 6.73), wall 7,421 s to 3,313 s, and the tip takes 3,358.3 s at 8 jobs; `rdkafka_admin.c` (about 2,830 s) now bounds the phase. Peak RSS rises from 8,240 MiB to 12,013 MiB at 16 jobs (9,225 MiB at 8); parked spools stay under 130 MiB. The tip's report artifacts are byte-identical across 8 and 16 jobs apart from the job-count record and host readings, and base vs tip are equal once the separately built checker packages' digests are removed. A one-tree base/tip byte comparison and the base rule's 8-job phase stay open (about two hours per window-rule run and a ten-deep audit slot queue). Measurement only: no verdict, rule, contract or Lean change.",
  "status_edits": [],
- "ledger": [],
+ "ledger": [
+  {
+   "id": "AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS",
+   "operation": "amend",
+   "text": "AMENDED by FQ-07 (base 56f0bf31b, timing device, the window rule rebuilt in a side tree of the same archive): unit phase 16 jobs window 7,142.2 s vs tip 3,082.5 s (mean busy 3.02 vs 6.73), tip 8 jobs 3,358.3 s; rdkafka_admin.c (2,832 s tip, 3,969 s window) now bounds the phase; peak RSS 8,240 MiB window vs 12,013 MiB tip at 16 jobs, 9,225 MiB tip at 8; parked spools under 130 MiB. Tip 8 vs 16 jobs: every report artifact and the console byte-identical after run-directory/side-tree replacement except the invocation sidecar's job count, admitted workers and /proc/meminfo readings and the console's Clang timing line (host observations). Window vs tip at 16 ran over separate side trees whose separately built checker packages hash differently; with those digests removed (digest_blind.py) the main, components and contracts reports are equal. The f1ddac93f digests (artifacts/base-j16-digests.txt) are of another base and run directory; only the three trivial artifacts match. What remains: run the window binary over side-tip at 16 jobs (window-j16t) and at 8 jobs (window-j8) with the report's scripts, compare each byte for byte with tip-j16 and tip-j8 under compare.py, record the base rule's 8-job phase, then retire.",
+   "source": "docs/reports/fq-07-audit-dispatch-window-serialises-heavy-u/README.md"
+  },
+  {
+   "id": "W44-AUDIT-CRITICAL-UNIT",
+   "operation": "amend",
+   "text": "AMENDED by FQ-07 (base 56f0bf31b, timing device, 16 jobs): with the dispatch budget the unit phase (3,082.5 s) is bounded by rdkafka_admin.c alone (2,832.4 s; 3,969.1 s under the old window rule) with rdkafka_mock_handlers.c 2,621.0 s and rdkafka_metadata.c 1,469.7 s; at f1ddac93f the same units took 937.5 s and 899.2 s, so their per-unit cost has roughly tripled since (not attributed to a commit here).",
+   "source": "docs/reports/fq-07-audit-dispatch-window-serialises-heavy-u/README.md"
+  }
+ ],
  "profiles": []
 }
