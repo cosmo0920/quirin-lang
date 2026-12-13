@@ -154,7 +154,7 @@ not read `quirin-provider-onigmo` (a user-load-path crate, rule 53; see
 ONIGMO-PROVIDER-PLUGIN §1). The retention is therefore never consulted on
 that route, and no move is predicted there.
 
-The change-side run was queued for an audit slot when this section was written; its result follows below.
+Both sides exited 0 ([run/moved-rows.json](run/moved-rows.json)). The unit is Unknown on both, with 24 unsupported operations and 12 unresolved aliases. Its 13 function rows are 2 Safe and 11 Unknown on both sides, and no row changed its status or leaves. `str_to_regex` keeps `call to uncontracted function onig_new`, which matches the prediction for the shipped route. The report digests differ only in the build and evidence identities. Raw outputs are in `private/measure/run-{base,change}/`.
 
 **Fluent Bit, opt-in (user load path).** Not run. ONIGMO-PROVIDER-PLUGIN's
 `evidence/callers.sh` needs the installed checker packages and the
