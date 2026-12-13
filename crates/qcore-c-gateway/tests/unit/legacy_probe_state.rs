@@ -169,6 +169,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         literal_premises: super::super::literal_premise::LiteralPremises::default(),
         frame_protected: BTreeSet::new(),
         collection_types: Default::default(),
+        alias_bases: Default::default(),
         sizeof_operands: Default::default(),
         element_lowerings: 2,
         descriptor_names: Default::default(),

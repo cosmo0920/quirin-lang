@@ -343,28 +343,25 @@ fn the_refusal_text_is_the_gates() {
 }
 
 #[test]
-fn a_writer_base_spelled_through_a_defining_typedef_keeps_w44s_refusal() {
+fn a_writer_base_spelled_through_a_defining_typedef_is_read_by_rule_61a() {
     if !clang_available() {
         return;
     }
     // The measured residual (report section 4): librdkafka's writer is
-    // `typedef struct rd_kafka_msgset_writer_s { ... } rd_kafka_msgset_writer_t;`,
-    // so rule W44 does not read `msetw->msetw_rkb` at its borrowed position and
-    // the statement keeps the gate's refusal although rule 72 reads the slot
-    // (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL). With the base read elsewhere the
-    // same call is `Safe`.
-    let refused = run(
+    // `typedef struct rd_kafka_msgset_writer_s { ... } rd_kafka_msgset_writer_t;`.
+    // Before card FQ-12 rule W44 did not read `msetw->msetw_rkb` at its
+    // borrowed position and the statement kept the gate's refusal although
+    // rule 72 reads the slot (CG10-W44-TYPEDEF-DEFINING-BASE-ACTUAL). Rule 61a
+    // reads the base as its `struct` spelling, so the call is `Safe` exactly as
+    // with the base read elsewhere.
+    let aliased = run(
         "int subject(msetw_t *msetw, rd_slice_t *slice, struct iovec *ciov) { \
            rd_kafka_resp_err_t err; \
            err = rd_kafka_gzip_compress(msetw->msetw_rkb, 1, slice, &ciov->iov_base, &ciov->iov_len); \
            return (err ? -1 : 0); }",
         &production(),
     );
-    assert_eq!(refused.status, AnalysisStatus::Unknown, "{refused:?}");
-    assert!(
-        refused.descriptions.iter().all(|text| text == GATE),
-        "{refused:?}"
-    );
+    assert_eq!(aliased.status, AnalysisStatus::Safe, "{aliased:?}");
     let read = run(
         "int subject(struct msetw *msetw, rd_slice_t *slice, struct iovec *ciov) { \
            rd_kafka_broker_t *b = msetw->msetw_rkb; rd_kafka_resp_err_t err; \
