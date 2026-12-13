@@ -204,8 +204,13 @@ fn every_bound_resource_contract_manifest_loads_as_committed() {
     assert_eq!(
         bound,
         BTreeSet::from(
-            ["chunkio-core", "cmetrics-counter", "fluent-bit", "libevent-core"]
-                .map(str::to_owned)
+            [
+                "chunkio-core",
+                "cmetrics-counter",
+                "fluent-bit",
+                "libevent-core"
+            ]
+            .map(str::to_owned)
         )
     );
 }
@@ -229,7 +234,10 @@ fn a_manifest_naming_the_retired_qcore_spelling_refuses() {
         &fs::read_to_string(original.join("contracts.json")).expect("manifest"),
     )
     .expect("valid JSON");
-    assert_eq!(manifest["modules"], serde_json::json!(["libevent_memory.qv"]));
+    assert_eq!(
+        manifest["modules"],
+        serde_json::json!(["libevent_memory.qv"])
+    );
     manifest["modules"] = serde_json::json!(["libevent_memory.qcore"]);
     fs::write(
         directory.join("contracts.json"),
