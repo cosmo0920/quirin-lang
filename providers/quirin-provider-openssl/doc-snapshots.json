@@ -3815,6 +3815,44 @@
    "argument_null_sentences": [],
    "page": "EVP_md5",
    "fetched_on": "2026-12-07"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/X509_cmp/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "26182a1dd53c8a905b69278534d69231b8c475c311f221ae0f889a6e06436723",
+   "bytes": 1080090,
+   "name": "X509_cmp, X509_NAME_cmp, X509_issuer_and_serial_cmp, X509_issuer_name_cmp, X509_subject_name_cmp, X509_CRL_cmp, X509_CRL_match - compare X509 certificates and related values",
+   "history": null,
+   "null_sentences": [
+    "The X509_NAME_cmp() function compares two X509_NAME objects indicated by parameters a and b , any of which may be NULL."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "X509_cmp",
+   "fetched_on": "2026-12-13"
+  },
+  {
+   "url": "https://docs.openssl.org/1.1.1/man3/X509_cmp/",
+   "series": "1.1.1",
+   "fetched": true,
+   "sha256": "dec9dffcc7ed1e440ba9d6b4e677d840a4eb7d233c1894eb64bed5489a199868",
+   "bytes": 673215,
+   "name": "X509_cmp, X509_NAME_cmp, X509_issuer_and_serial_cmp, X509_issuer_name_cmp, X509_subject_name_cmp, X509_CRL_cmp, X509_CRL_match - compare X509 certificates and related values",
+   "history": null,
+   "null_sentences": [],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "X509_cmp",
+   "fetched_on": "2026-12-13"
+  },
+  {
+   "url": "https://docs.openssl.org/1.0.2/man3/X509_cmp/",
+   "series": "1.0.2",
+   "fetched": false,
+   "error": "curl: (22) The requested URL returned error: 404",
+   "page": "X509_cmp",
+   "fetched_on": "2026-12-13"
   }
  ]
 }

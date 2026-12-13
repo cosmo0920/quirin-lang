@@ -303,6 +303,13 @@
     },
     {
       "functions": [
+        "SSL_CTX_check_private_key"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "SSL_CTX_get_cert_store"
       ],
       "module": "openssl/ssl_ctx.qv",
@@ -985,6 +992,13 @@
         "X509_LOOKUP_meth_set_get_by_alias"
       ],
       "module": "openssl/x509_lookup_slots.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_NAME_cmp"
+      ],
+      "module": "openssl/x509_store.qv",
       "package": "checkers/openssl-check"
     },
     {
@@ -1805,6 +1819,16 @@
         "ptr<mut, u8>",
         "fnptr",
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_check_private_key",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<const, u8>"
       ],
       "result": "i32",
       "variadic": false
@@ -2720,6 +2744,17 @@
       "parameters": [
         "ptr<mut, u8>",
         "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_NAME_cmp",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
       ],
       "result": "i32",
       "variadic": false
