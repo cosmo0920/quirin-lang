@@ -23,10 +23,15 @@ import QCore.PremiseFlowConsumer
 #print axioms QCore.PremiseFlowConsumer.non_observed_atom_warrant_refuses
 #print axioms QCore.PremiseFlowConsumer.non_observed_guarded_warrant_refuses
 #print axioms QCore.PremiseFlowConsumer.foreign_atom_context_refuses
+#print axioms QCore.PremiseFlowConsumer.classify_refuted_wins
+#print axioms QCore.PremiseFlowConsumer.classifyFlags_discharged_all
+#print axioms QCore.PremiseFlowConsumer.classifyFlags_discharged_flow
 #print axioms QCore.PremiseFlowConsumer.discharged_implies_flow_supported
 #print axioms QCore.PremiseFlowConsumer.verdict_contribution_never_unsafe
 #print axioms QCore.PremiseFlowConsumer.open_or_refuted_contributes_unknown
+#print axioms QCore.PremiseFlowConsumer.uncorresponded_contributes_unknown
 #print axioms QCore.PremiseFlowConsumer.revoked_or_stale_epoch_contributes_unknown
+#print axioms QCore.PremiseFlowConsumer.safe_contribution_requires_all
 #print axioms QCore.PremiseFlowConsumer.discharged_cannot_rescue_non_safe
 #print axioms QCore.PremiseFlowConsumer.invalidation_foreign_context_refuses
 #print axioms QCore.PremiseFlowConsumer.invalidation_non_advancing_epoch_refuses

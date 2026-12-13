@@ -223,14 +223,14 @@ extern fn gw_free(p: ptr<mut, u8>) -> unit contract {
     .unwrap();
     assert_eq!(discharge.outcome(), CheckedOutcome::Discharged);
     assert_eq!(
-        discharge.compose_verdict(Verdict::Safe, &ctx, 1, &BTreeSet::new()),
-        Verdict::Safe
+        discharge.compose_verdict(Verdict::Safe, None, &ctx, 1, &BTreeSet::new()),
+        Verdict::Unknown
     );
 
     let receipt = consumer::invalidate(&discharge, &ctx, 2, &["detach_no_writer".into()]).unwrap();
     assert_eq!(receipt.post_invalidation_outcome(), CheckedOutcome::Open);
     assert_eq!(
-        discharge.compose_verdict(Verdict::Safe, &ctx, 2, &BTreeSet::new()),
+        discharge.compose_verdict(Verdict::Safe, None, &ctx, 2, &BTreeSet::new()),
         Verdict::Unknown
     );
     assert_eq!(summary, before);

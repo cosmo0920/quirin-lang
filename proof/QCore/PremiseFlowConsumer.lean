@@ -20,7 +20,14 @@ import QCore.VerdictSemigroup
 for bounded production premise flows (`PREMISE-FLOW-PRODUCTION-DISCHARGE`,
 first sound slice). All source/model extraction correspondences remain
 explicitly maintained assumptions; neither refutation nor invalidation ever
-constructs `VerdictSemigroup.V.provisionalUnsafe`. -/
+constructs `VerdictSemigroup.V.provisionalUnsafe`.
+
+Held atom and guarded evidence is antecedent evidence, not source truth: a
+`discharged` outcome contributes `safe` only together with an independent
+source/prose/environment/feasible-path correspondence (`corresponded`), which
+no Rust producer supplies in this slice. `safeAdmitted` and `classifyFlags` are
+bound to Rust (`safe_admitted`, `classify_outcome`) by the decision-vector
+tables in `crates/qcore-contract/tests/vectors/premise_flow_consumer.vectors.json`. -/
 namespace QCore.PremiseFlowConsumer
 open HypothesisGraph
 
@@ -83,6 +90,17 @@ def guardDischarged (v : Nat → Disposition) (g : GuardedDecomposition.Guard) :
   else
     decide (GuardedDecomposition.evalGuard v g = .satisfied)
 
+/-- Outcome classification over the five obligation flags; mirrors Rust
+`premise_flow_consumer::classify_outcome`. -/
+def classifyFlags (anyRefuted flowSupported guardsOk altsOk termsOk : Bool) :
+    ConsumerOutcome :=
+  if anyRefuted then
+    .refuted
+  else if flowSupported && guardsOk && altsOk && termsOk then
+    .discharged
+  else
+    .open
+
 def classify (req : ConsumerRequest) : ConsumerOutcome :=
   let flowDisp := PremiseFlow.evaluate req.atomValuation req.flowExpr
   let guardStatuses := req.lowered.guards.map (GuardedDecomposition.evalGuard req.guardedValuation)
@@ -98,12 +116,7 @@ def classify (req : ConsumerRequest) : ConsumerOutcome :=
   let termsOk :=
     termStatuses.all (fun s => decide (s = .satisfied) || decide (s = .inactive)) &&
     termStatuses.any (fun s => decide (s = .satisfied))
-  if anyRefuted then
-    .refuted
-  else if decide (flowDisp = .supported) && guardsOk && altsOk && termsOk then
-    .discharged
-  else
-    .open
+  classifyFlags anyRefuted (decide (flowDisp = .supported)) guardsOk altsOk termsOk
 
 def atomEvidenceOk (held : Context) (e : AtomEvidence) : Bool :=
   decide (e.context = held) && admissibleWarrant e.warrant && e.digestOk
@@ -124,20 +137,27 @@ def consume (req : ConsumerRequest) : Option ConsumerOutcome :=
   else if !req.guardedEvidence.all (guardedEvidenceOk req.heldContext) then none
   else some (classify req)
 
-def verdictContribution (outcome : ConsumerOutcome) (held expected : Context)
-    (dischargeEpoch activeEpoch : Nat) (revoked : Bool) : VerdictSemigroup.V :=
-  if decide (outcome = .discharged) && decide (activeEpoch > 0) &&
-      decide (dischargeEpoch = activeEpoch) && complete9 expected &&
-      decide (held = expected) && !revoked then
+/-- Safe-admission decision; mirrors Rust `premise_flow_consumer::safe_admitted`. -/
+def safeAdmitted (discharged corresponded activeEpochPositive epochMatches
+    contextComplete contextMatches revoked : Bool) : Bool :=
+  discharged && corresponded && activeEpochPositive && epochMatches &&
+    contextComplete && contextMatches && !revoked
+
+def verdictContribution (outcome : ConsumerOutcome) (corresponded : Bool)
+    (held expected : Context) (dischargeEpoch activeEpoch : Nat) (revoked : Bool) :
+    VerdictSemigroup.V :=
+  if safeAdmitted (decide (outcome = .discharged)) corresponded (decide (activeEpoch > 0))
+      (decide (dischargeEpoch = activeEpoch)) (complete9 expected)
+      (decide (held = expected)) revoked then
     .safe
   else
     .unknown
 
 def composeVerdict (caller : VerdictSemigroup.V) (outcome : ConsumerOutcome)
-    (held expected : Context) (dischargeEpoch activeEpoch : Nat) (revoked : Bool) :
-    VerdictSemigroup.V :=
+    (corresponded : Bool) (held expected : Context) (dischargeEpoch activeEpoch : Nat)
+    (revoked : Bool) : VerdictSemigroup.V :=
   VerdictSemigroup.V.join caller
-    (verdictContribution outcome held expected dischargeEpoch activeEpoch revoked)
+    (verdictContribution outcome corresponded held expected dischargeEpoch activeEpoch revoked)
 
 def invalidate (dischargeEpoch nextEpoch : Nat) (held presented : Context)
     (edges : Nat → List Nat) (changed : List Nat) : Option (ConsumerOutcome × List Nat) :=
@@ -263,6 +283,22 @@ theorem foreign_atom_context_refuses (req : ConsumerRequest) (e : AtomEvidence)
   split <;> try rfl
   simp [hall]
 
+/-- A refuted antecedent or obligation always wins the classification. -/
+theorem classify_refuted_wins (f g a t : Bool) :
+    classifyFlags true f g a t = .refuted := by
+  simp [classifyFlags]
+
+/-- `discharged` needs every obligation family discharged and none refuted. -/
+theorem classifyFlags_discharged_all (r f g a t : Bool)
+    (h : classifyFlags r f g a t = .discharged) :
+    r = false ∧ f = true ∧ g = true ∧ a = true ∧ t = true := by
+  cases r <;> cases f <;> cases g <;> cases a <;> cases t <;>
+    simp_all [classifyFlags]
+
+theorem classifyFlags_discharged_flow (r f g a t : Bool)
+    (h : classifyFlags r f g a t = .discharged) : f = true :=
+  (classifyFlags_discharged_all r f g a t h).2.1
+
 theorem discharged_implies_flow_supported (req : ConsumerRequest)
     (h : consume req = some .discharged) :
     PremiseFlow.evaluate req.atomValuation req.flowExpr = .supported := by
@@ -272,42 +308,57 @@ theorem discharged_implies_flow_supported (req : ConsumerRequest)
     exact Option.some.inj h
   unfold classify at hcls
   dsimp only at hcls
-  split at hcls
-  · contradiction
-  · split at hcls
-    next hcond =>
-      have h1 := (Bool.and_eq_true_iff.mp hcond).1
-      have h2 := (Bool.and_eq_true_iff.mp h1).1
-      have h3 := (Bool.and_eq_true_iff.mp h2).1
-      exact of_decide_eq_true h3
-    next => contradiction
+  exact of_decide_eq_true (classifyFlags_discharged_flow _ _ _ _ _ hcls)
 
-theorem verdict_contribution_never_unsafe (outcome : ConsumerOutcome)
+theorem verdict_contribution_never_unsafe (outcome : ConsumerOutcome) (corresponded : Bool)
     (held expected : Context) (dEpoch aEpoch : Nat) (revoked : Bool) :
-    verdictContribution outcome held expected dEpoch aEpoch revoked ≠ .provisionalUnsafe := by
+    verdictContribution outcome corresponded held expected dEpoch aEpoch revoked ≠
+      .provisionalUnsafe := by
   unfold verdictContribution
   split <;> simp
 
-theorem open_or_refuted_contributes_unknown (outcome : ConsumerOutcome)
+theorem open_or_refuted_contributes_unknown (outcome : ConsumerOutcome) (corresponded : Bool)
     (held expected : Context) (dEpoch aEpoch : Nat) (revoked : Bool)
     (h : outcome ≠ .discharged) :
-    verdictContribution outcome held expected dEpoch aEpoch revoked = .unknown := by
-  simp [verdictContribution, h]
+    verdictContribution outcome corresponded held expected dEpoch aEpoch revoked = .unknown := by
+  simp [verdictContribution, safeAdmitted, h]
+
+/-- Held evidence alone never yields `safe`: without an independent
+source/prose/environment/feasible-path correspondence the contribution is
+`unknown`, whatever the outcome. -/
+theorem uncorresponded_contributes_unknown (outcome : ConsumerOutcome)
+    (held expected : Context) (dEpoch aEpoch : Nat) (revoked : Bool) :
+    verdictContribution outcome false held expected dEpoch aEpoch revoked = .unknown := by
+  simp [verdictContribution, safeAdmitted]
 
 theorem revoked_or_stale_epoch_contributes_unknown (outcome : ConsumerOutcome)
-    (held expected : Context) (dEpoch aEpoch : Nat) (revoked : Bool)
+    (corresponded : Bool) (held expected : Context) (dEpoch aEpoch : Nat) (revoked : Bool)
     (h : revoked = true ∨ dEpoch ≠ aEpoch) :
-    verdictContribution outcome held expected dEpoch aEpoch revoked = .unknown := by
+    verdictContribution outcome corresponded held expected dEpoch aEpoch revoked = .unknown := by
   rcases h with rfl | hne
-  · simp [verdictContribution]
-  · simp [verdictContribution, hne]
+  · simp [verdictContribution, safeAdmitted]
+  · simp [verdictContribution, safeAdmitted, hne]
+
+/-- `safe` is contributed only when every admission condition holds. -/
+theorem safe_contribution_requires_all (outcome : ConsumerOutcome) (corresponded : Bool)
+    (held expected : Context) (dEpoch aEpoch : Nat) (revoked : Bool)
+    (h : verdictContribution outcome corresponded held expected dEpoch aEpoch revoked = .safe) :
+    outcome = .discharged ∧ corresponded = true ∧ aEpoch > 0 ∧ dEpoch = aEpoch ∧
+      complete9 expected = true ∧ held = expected ∧ revoked = false := by
+  unfold verdictContribution at h
+  split at h
+  next hs =>
+    simp only [safeAdmitted, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hs
+    obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := hs
+    exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  next => contradiction
 
 theorem discharged_cannot_rescue_non_safe (caller : VerdictSemigroup.V)
-    (outcome : ConsumerOutcome) (held expected : Context)
+    (outcome : ConsumerOutcome) (corresponded : Bool) (held expected : Context)
     (dEpoch aEpoch : Nat) (revoked : Bool) (hc : caller ≠ .safe) :
-    composeVerdict caller outcome held expected dEpoch aEpoch revoked ≠ .safe := by
+    composeVerdict caller outcome corresponded held expected dEpoch aEpoch revoked ≠ .safe := by
   unfold composeVerdict
-  cases h : verdictContribution outcome held expected dEpoch aEpoch revoked <;>
+  cases h : verdictContribution outcome corresponded held expected dEpoch aEpoch revoked <;>
     cases caller <;> simp_all [VerdictSemigroup.V.join, VerdictSemigroup.V.rank]
 
 theorem invalidation_foreign_context_refuses (dEpoch nEpoch : Nat)

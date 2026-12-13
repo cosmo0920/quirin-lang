@@ -15,6 +15,9 @@
 //! Positive, negative, 9-coordinate, refutation, and invalidation controls for
 //! the bounded production checked premise-flow consumer (`FL-04`).
 
+#[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
+
 use qcore_contract::{
     contract_loader,
     guarded_decomposition::{self as guarded, Inline, Lowered},
@@ -159,7 +162,7 @@ fn mutate_coordinate(base: &Context, index: usize, value: &str) -> Context {
 }
 
 #[test]
-fn positive_complete_observed_evidence_discharges_and_composes_verdict_soundly() {
+fn positive_complete_observed_evidence_discharges_but_contributes_unknown_without_correspondence() {
     let f = ProductionFixture::load();
     let atoms = f.atom_evidence(&[]);
     let guarded = f.guarded_evidence(&[]);
@@ -186,24 +189,27 @@ fn positive_complete_observed_evidence_discharges_and_composes_verdict_soundly()
 
     let revoked = BTreeSet::new();
     assert_eq!(
-        discharge.verdict_contribution(&f.context, 1, &revoked),
-        Verdict::Safe
+        discharge.verdict_contribution(None, &f.context, 1, &revoked),
+        Verdict::Unknown
     );
-    // Discharged is the join identity: preserves Safe, never rescues non-Safe.
+    // Caller-presented `Warrant::Observed` evidence is held antecedent
+    // evidence, not source truth: without a `SourceCorrespondence` (no producer
+    // exists in this slice) a discharge never contributes `Safe`, so a Safe
+    // caller is demoted to Unknown and no non-Safe caller is rescued.
     assert_eq!(
-        discharge.compose_verdict(Verdict::Safe, &f.context, 1, &revoked),
-        Verdict::Safe
-    );
-    assert_eq!(
-        discharge.compose_verdict(Verdict::Pending, &f.context, 1, &revoked),
-        Verdict::Pending
-    );
-    assert_eq!(
-        discharge.compose_verdict(Verdict::Unknown, &f.context, 1, &revoked),
+        discharge.compose_verdict(Verdict::Safe, None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
     assert_eq!(
-        discharge.compose_verdict(Verdict::Unsafe, &f.context, 1, &revoked),
+        discharge.compose_verdict(Verdict::Pending, None, &f.context, 1, &revoked),
+        Verdict::Unknown
+    );
+    assert_eq!(
+        discharge.compose_verdict(Verdict::Unknown, None, &f.context, 1, &revoked),
+        Verdict::Unknown
+    );
+    assert_eq!(
+        discharge.compose_verdict(Verdict::Unsafe, None, &f.context, 1, &revoked),
         Verdict::Unsafe
     );
 
@@ -273,7 +279,7 @@ fn every_nine_coordinate_mismatch_or_blank_refuses_and_never_contributes_safe() 
 
         // Foreign context on verdict_contribution fails closed to Unknown.
         assert_eq!(
-            discharge.verdict_contribution(&foreign, 1, &revoked),
+            discharge.verdict_contribution(None, &foreign, 1, &revoked),
             Verdict::Unknown
         );
     }
@@ -427,7 +433,7 @@ fn open_and_refuted_antecedents_fail_closed_and_never_mint_unsafe() {
     .unwrap();
     assert_eq!(res.outcome(), CheckedOutcome::Open);
     assert_eq!(
-        res.verdict_contribution(&f.context, 1, &revoked),
+        res.verdict_contribution(None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
 
@@ -449,7 +455,7 @@ fn open_and_refuted_antecedents_fail_closed_and_never_mint_unsafe() {
     .unwrap();
     assert_eq!(res.outcome(), CheckedOutcome::Open);
     assert_eq!(
-        res.verdict_contribution(&f.context, 1, &revoked),
+        res.verdict_contribution(None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
 
@@ -472,11 +478,11 @@ fn open_and_refuted_antecedents_fail_closed_and_never_mint_unsafe() {
     .unwrap();
     assert_eq!(res.outcome(), CheckedOutcome::Refuted);
     assert_eq!(
-        res.verdict_contribution(&f.context, 1, &revoked),
+        res.verdict_contribution(None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
     assert_eq!(
-        res.compose_verdict(Verdict::Safe, &f.context, 1, &revoked),
+        res.compose_verdict(Verdict::Safe, None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
 
@@ -500,7 +506,7 @@ fn open_and_refuted_antecedents_fail_closed_and_never_mint_unsafe() {
     assert_eq!(res.outcome(), CheckedOutcome::Refuted);
     assert_eq!(res.flow_disposition(), Disposition::Refuted);
     assert_eq!(
-        res.verdict_contribution(&f.context, 1, &revoked),
+        res.verdict_contribution(None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
 }
@@ -568,12 +574,58 @@ fn versioned_invalidation_propagates_dependents_and_revokes_prior_epoch() {
     // Advancing epoch or recording the retired digest revokes the prior discharge.
     let empty_revoked = BTreeSet::new();
     assert_eq!(
-        discharge.verdict_contribution(&f.context, 2, &empty_revoked),
+        discharge.verdict_contribution(None, &f.context, 2, &empty_revoked),
         Verdict::Unknown
     );
     let revoked = BTreeSet::from([receipt.retired_discharge_sha256().to_string()]);
     assert_eq!(
-        discharge.verdict_contribution(&f.context, 1, &revoked),
+        discharge.verdict_contribution(None, &f.context, 1, &revoked),
         Verdict::Unknown
     );
+}
+
+/// Single-source decision-vector binding for `QCore.PremiseFlowConsumer`
+/// (`tests/vectors/premise_flow_consumer.vectors.json`, generated to
+/// `QCore.Vectors.PremiseFlowConsumerVectors`): the Rust `safe_admitted` and
+/// `classify_outcome` decisions agree with Lean `safeAdmitted` and
+/// `classifyFlags` row for row.
+#[test]
+fn premise_flow_consumer_decision_vectors_hold() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/premise_flow_consumer.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let admitted = harness.assert_table(
+        "safe_admission",
+        |row| {
+            consumer::safe_admitted(
+                row.bool("discharged"),
+                row.bool("corresponded"),
+                row.bool("active_epoch_positive"),
+                row.bool("epoch_matches"),
+                row.bool("context_complete"),
+                row.bool("context_matches"),
+                row.bool("revoked"),
+            )
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+    assert_eq!(admitted.iter().filter(|a| **a).count(), 1);
+    let classified = harness.assert_table(
+        "classify",
+        |row| match consumer::classify_outcome(
+            row.bool("any_refuted"),
+            row.bool("flow_supported"),
+            row.bool("guards_ok"),
+            row.bool("alts_ok"),
+            row.bool("terms_ok"),
+        ) {
+            CheckedOutcome::Discharged => "discharged",
+            CheckedOutcome::Open => "open",
+            CheckedOutcome::Refuted => "refuted",
+        },
+        |row| row.expected_str(),
+    );
+    assert_eq!(classified.len(), 32);
+    harness.finish();
 }

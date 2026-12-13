@@ -23,6 +23,17 @@
 //!
 //! A generic `ProposedEvaluation` or finite witness fixture cannot construct
 //! `CheckedDischarge`. Retirement or refutation never constructs `Unsafe`.
+//!
+//! Authority boundary. The atom and guarded evidence a caller presents is
+//! held antecedent evidence: its `Warrant::Observed` label is checked for
+//! shape, digest and exact Context, but this module cannot establish that it
+//! corresponds to the C source, the cJSON prose or the environment, nor that it
+//! covers every feasible program path. A `Discharged` outcome therefore states
+//! only that the frozen scoped obligation follows from that held evidence. It
+//! contributes `Safe` to a verdict only together with a [`SourceCorrespondence`]
+//! for the same discharge digest and Context, and no producer of that receipt
+//! exists in this slice (follow-up `PREMISE-FLOW-PRODUCTION-DISCHARGE`), so
+//! every contribution is `Unknown` today and no verdict moves.
 
 use crate::{
     contract_loader,
@@ -155,8 +166,10 @@ pub struct ConsumerInput<'a> {
     pub guarded_evidence: &'a [CheckedGuardedEvidence],
 }
 
-/// Checked semantic outcome for a scoped obligation.
-/// `Refuted` is a scoped obligation refutation, never a validated C `Unsafe`.
+/// Checked semantic outcome for a scoped obligation, relative to the held
+/// antecedent evidence. `Discharged` is not source truth (see
+/// [`SourceCorrespondence`]); `Refuted` is a scoped obligation refutation,
+/// never a validated C `Unsafe`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CheckedOutcome {
@@ -256,21 +269,29 @@ impl CheckedDischarge {
     }
 
     /// Fail-closed verdict contribution in `Safe < Pending < Unknown < Unsafe`.
-    /// Contributes `Safe` (join identity) ONLY when discharged, exact-context,
-    /// active-epoch, and not revoked; otherwise `Unknown`. Never returns `Unsafe`.
+    /// Contributes `Safe` (join identity) ONLY when discharged, backed by a
+    /// [`SourceCorrespondence`] for this exact discharge digest and Context,
+    /// exact-context, active-epoch, and not revoked; otherwise `Unknown`.
+    /// Never returns `Unsafe`. Mirrors `QCore.PremiseFlowConsumer.verdictContribution`.
     pub fn verdict_contribution(
         &self,
+        correspondence: Option<&SourceCorrespondence>,
         expected_context: &Context,
         active_epoch: u64,
         revoked_digests: &BTreeSet<String>,
     ) -> Verdict {
-        if self.outcome == CheckedOutcome::Discharged
-            && active_epoch > 0
-            && self.epoch == active_epoch
-            && context_complete_9(expected_context)
-            && self.context == *expected_context
-            && !revoked_digests.contains(&self.discharge_sha256)
-        {
+        let corresponded = correspondence.is_some_and(|c| {
+            c.discharge_sha256 == self.discharge_sha256 && c.context == self.context
+        });
+        if safe_admitted(
+            self.outcome == CheckedOutcome::Discharged,
+            corresponded,
+            active_epoch > 0,
+            self.epoch == active_epoch,
+            context_complete_9(expected_context),
+            self.context == *expected_context,
+            revoked_digests.contains(&self.discharge_sha256),
+        ) {
             Verdict::Safe
         } else {
             Verdict::Unknown
@@ -282,15 +303,80 @@ impl CheckedDischarge {
     pub fn compose_verdict(
         &self,
         caller_verdict: Verdict,
+        correspondence: Option<&SourceCorrespondence>,
         expected_context: &Context,
         active_epoch: u64,
         revoked_digests: &BTreeSet<String>,
     ) -> Verdict {
         caller_verdict.join(self.verdict_contribution(
+            correspondence,
             expected_context,
             active_epoch,
             revoked_digests,
         ))
+    }
+}
+
+/// Sealed receipt that a [`CheckedDischarge`]'s held antecedent evidence
+/// corresponds to the C source, the library prose and the environment in its
+/// exact Context, over every feasible program path. It is the only way a
+/// discharge contributes `Safe`.
+///
+/// It has no public constructor, no `Deserialize`, and no producer in this
+/// crate: the independent source/prose/environment/feasible-path checker is
+/// the open remainder of `PREMISE-FLOW-PRODUCTION-DISCHARGE`. Until a producer
+/// lands, every contribution is `Unknown`.
+///
+/// ```compile_fail
+/// let _: qcore_contract::premise_flow_consumer::SourceCorrespondence =
+///     serde_json::from_str("{}").unwrap();
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceCorrespondence {
+    discharge_sha256: String,
+    context: Context,
+}
+
+/// Pure Safe-admission decision behind [`CheckedDischarge::verdict_contribution`].
+/// Mirrors `QCore.PremiseFlowConsumer.safeAdmitted`; bound by the
+/// `safe_admission` decision-vector table.
+pub fn safe_admitted(
+    discharged: bool,
+    corresponded: bool,
+    active_epoch_positive: bool,
+    epoch_matches: bool,
+    context_complete: bool,
+    context_matches: bool,
+    revoked: bool,
+) -> bool {
+    discharged
+        && corresponded
+        && active_epoch_positive
+        && epoch_matches
+        && context_complete
+        && context_matches
+        && !revoked
+}
+
+/// Pure outcome classification behind [`consume`]. Any refuted antecedent or
+/// obligation wins; otherwise `Discharged` needs every obligation family
+/// discharged; anything else stays `Open`. Mirrors
+/// `QCore.PremiseFlowConsumer.classifyFlags`; bound by the `classify`
+/// decision-vector table.
+pub fn classify_outcome(
+    any_refuted: bool,
+    flow_supported: bool,
+    guards_discharged: bool,
+    alternatives_discharged: bool,
+    terminals_discharged: bool,
+) -> CheckedOutcome {
+    if any_refuted {
+        CheckedOutcome::Refuted
+    } else if flow_supported && guards_discharged && alternatives_discharged && terminals_discharged
+    {
+        CheckedOutcome::Discharged
+    } else {
+        CheckedOutcome::Open
     }
 }
 
@@ -410,7 +496,11 @@ fn eval_flow_expr(
     };
     match expr {
         Expr::Atom { atom } => values.get(atom).copied().unwrap_or(Disposition::Open),
-        Expr::Flow { flow } => eval_flow_expr(&entries[flow], entries, values),
+        // `premise_flow::declaration` admits only acyclic, resolved references;
+        // an unresolved one still fails closed to `Open` rather than panicking.
+        Expr::Flow { flow } => entries
+            .get(flow)
+            .map_or(Disposition::Open, |e| eval_flow_expr(e, entries, values)),
         Expr::And { left, right } => from(core::and(
             to(eval_flow_expr(left, entries, values)),
             to(eval_flow_expr(right, entries, values)),
@@ -627,17 +717,13 @@ pub fn consume(input: &ConsumerInput<'_>) -> Result<CheckedDischarge, String> {
             .terminal_postconditions
             .contains(&Status::Satisfied);
 
-    let outcome = if any_refuted {
-        CheckedOutcome::Refuted
-    } else if flow_disposition == Disposition::Supported
-        && guards_discharged
-        && alternatives_discharged
-        && terminals_discharged
-    {
-        CheckedOutcome::Discharged
-    } else {
-        CheckedOutcome::Open
-    };
+    let outcome = classify_outcome(
+        any_refuted,
+        flow_disposition == Disposition::Supported,
+        guards_discharged,
+        alternatives_discharged,
+        terminals_discharged,
+    );
 
     let discharge_sha256 = digest_json(&(
         1u32,
