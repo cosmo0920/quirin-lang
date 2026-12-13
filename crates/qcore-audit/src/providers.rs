@@ -483,7 +483,7 @@ pub fn probe_resource_views(load_path: &Path) -> Result<Value, String> {
     };
     let mut crates = serde_json::Map::new();
     let mut union = Vec::new();
-    let mut bounds_union = BTreeMap::new();
+    let mut bounds_union = Vec::new();
     let mut outer_union = BTreeMap::new();
     // Card W45-USER-CONTRACT-PLUGINS: on a user load path only the user's own
     // crates are probed; the extended load path's views are its own.
@@ -519,14 +519,23 @@ pub fn probe_resource_views(load_path: &Path) -> Result<Value, String> {
             .map(|entry| entry[name.len() + 1..].to_owned())
             .collect();
         union.extend(view);
-        // Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds loader's view.
+        // Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS & FL-02 (G05a): the bounds
+        // loader's view, elaborating `#include` and `contract inherit` against
+        // the published load path.
         let mut bounds_view = Vec::new();
-        for (module, text) in &krate.modules {
-            let key = format!("{name}:{module}");
-            let alone = BTreeMap::from([(key.clone(), text.clone())]);
-            if qcore_contract::bounds_contract::load_bounds_contract_sources(&alone).is_ok() {
+        for module in krate.modules.keys() {
+            let reference = qcore_contract::contract_loader::PublishedModuleRef {
+                crate_name: name.clone(),
+                module: module.clone(),
+            };
+            if qcore_contract::bounds_contract::load_published_bounds_contracts(
+                &manifest.load_path,
+                std::slice::from_ref(&reference),
+            )
+            .is_ok()
+            {
                 bounds_view.push(module.clone());
-                bounds_union.insert(key, text.clone());
+                bounds_union.push(reference);
             }
         }
         if let Some(both) = bounds_view.iter().find(|module| modules.contains(*module)) {
@@ -568,9 +577,13 @@ pub fn probe_resource_views(load_path: &Path) -> Result<Value, String> {
         )?;
     }
     if !bounds_union.is_empty() {
-        qcore_contract::bounds_contract::load_bounds_contract_sources(&bounds_union).map_err(
-            |error| format!("the bounds views of the load path do not load together: {error}"),
-        )?;
+        qcore_contract::bounds_contract::load_published_bounds_contracts(
+            &manifest.load_path,
+            &bounds_union,
+        )
+        .map_err(|error| {
+            format!("the bounds views of the load path do not load together: {error}")
+        })?;
     }
     if !union.is_empty() {
         load(&union)?.map_err(|error| {

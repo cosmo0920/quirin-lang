@@ -613,3 +613,28 @@ contract {
     ensures normal resource_callback_slot_registered(ctx, ssl_ctx_st.client_cert_cb, client_cert_cb);
     ensures normal resource_return_none();
 };
+
+// Card FL-03 (W44-CALLEE-NO-CORPUS-BODY). SSL_CTX_check_private_key:
+// https://docs.openssl.org/1.0.2/man3/SSL_CTX_use_certificate/ (also 3.5,
+// 1.1.1). NAME (1.0.2, 1.1.1, 3.5) lists SSL_CTX_check_private_key; no HISTORY
+// entry names its introduction, so the bound is the oldest series checked.
+// DESCRIPTION (3.5): it "checks the consistency of a private key with the
+// corresponding certificate loaded into ctx"; "ctx MUST NOT be NULL". RETURN
+// VALUES: 1 on success, 0 on failure. Body at 3.5.5 (ssl/ssl_lib.c:2058-2069,
+// crypto/x509/x509_cmp.c:392-424, crypto/x509/x_pubkey.c:457-471): it reads
+// the context's certificate and key and compares them with EVP_PKEY_eq; the
+// certificate's cached public key is read (X509_PUBKEY_get0 decodes nothing),
+// so the call takes or returns no custody and creates, copies or frees no
+// object of an ex_data class (no premise). The comparison runs the keys'
+// method or key management match functions, which SSL_CTX_use_certificate
+// already runs unstated through the same X509_check_private_key (follow-up
+// OPENSSL-KEY-COMPARISON-METHOD-FUNCTIONS). Pinned prototype: `int
+// SSL_CTX_check_private_key(const SSL_CTX *ctx)` (openssl/ssl.h).
+extern fn SSL_CTX_check_private_key(ctx: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FL-03",
+ "base": "56f0bf31b",
+ "measured_tip": "28ab7a973",
+ "profiles": [],
+ "increment_paragraph": "**FL-03 (W44-CALLEE-NO-CORPUS-BODY, OpenSSL slice)** (USER DIRECTION 2026-12-13: \"Launch a card for the remaining named followups\"; [report](../../reports/fl-03-w44-callee-no-corpus-body/README.md); base `56f0bf31b`). `quirin-provider-openssl` declares two OpenSSL callees with no body in any analysed unit, from their manual pages and 3.5.5 bodies: `SSL_CTX_check_private_key` (`ssl_ctx.qv`, documented 1.0.2) and `X509_NAME_cmp` (`x509_store.qv`, documented 1.1.1). Both are flexible. Every argument is borrowed and no custody is returned. Neither names a premise, because neither creates, copies nor frees an object of an ex_data class. `RAND_priv_bytes`, the only OpenSSL callee blocking a row alone, is withdrawn fail-closed. Like `RAND_bytes` (MISSING-CONTRACTS-53), it calls a global application `RAND_METHOD`'s `bytes()` (`rand_lib.c:444-452`), which no premise names. The crate's tools regenerated the evidence files, and `quirin-audit pin` added two flexible lock entries (165 flexible). `contracts.py sync`/`check` exit 0. No analyser or Lean change. Measured opt-in current base to tip: 1,163 / 7 / 3,613 / 21 at both revisions. No status moves. The two declared callees' leaves leave `rd_kafka_ssl_cert_issuer_match`, `rd_kafka_ssl_set_certs` and `tls_load_credentials`, which keep other refusals.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W44-CALLEE-NO-CORPUS-BODY",
+   "operation": "amend",
+   "source": "docs/reports/fl-03-w44-callee-no-corpus-body/README.md",
+   "text": "AMENDED (FL-03, base 56f0bf31b, tip 28ab7a973, Fluent Bit 046accf6): quirin-provider-openssl now declares SSL_CTX_check_private_key (ssl_ctx.qv) and X509_NAME_cmp (x509_store.qv), flexible, all arguments borrowed, no premise. Opt-in current has no status move (1,163 / 7 / 3,613 / 21 at both revisions); their 2 leaves leave 3 rows, which stay Unknown. RAND_priv_bytes, the OpenSSL callee blocking rd_rand_bytes_by_ossl alone, is not declarable: it calls a global application RAND_METHOD (rand_lib.c:444-452 at 3.5.5), now OPENSSL-GLOBAL-RAND-METHOD. The OpenSSL callees that remain have these reasons: OPENSSL_sk_pop_free (calls the caller's free function per element), BIO_new_mem_buf (refused by MISSING-CONTRACTS-53), BIO_ctrl/SSL_ctrl/SSL_CTX_ctrl (command-selected effect), X509_NAME_oneline (result fresh or buf by buf's nullness), ERR_get_error_all/ERR_peek_last_error_all (interior pointers into out slots), CRYPTO_free, SSL_set_fd, SSL_certs_clear, SSL_CTX_use_cert_and_key (free or replace objects; free-audit and teardown statements needed) and X509_OBJECT_get0_X509 (a getter not yet read against a manual page). The other owners this entry names are unchanged."
+  },
+  {
+   "id": "OPENSSL-GLOBAL-RAND-METHOD",
+   "operation": "register",
+   "source": "docs/reports/fl-03-w44-callee-no-corpus-body/README.md",
+   "recorded_by": "FL-03",
+   "title": "RAND_bytes and RAND_priv_bytes run a global application RAND_METHOD or random provider that no premise names",
+   "text": "RAND_bytes_ex and RAND_priv_bytes_ex (crypto/rand/rand_lib.c:439-509 at 3.5.5) return meth->bytes(buf, num) when an application has installed a RAND_METHOD other than the default (RAND_set_rand_method or an engine's default RAND), and run a random provider's function when RAND_set1_random_provider set one (3.5). That is a callback set through a global, not a slot of an argument, and quirin-provider-openssl has no premise naming it, so MISSING-CONTRACTS-53 refused RAND_bytes and FL-03 withdrew RAND_priv_bytes. RAND_priv_bytes blocks librdkafka's rd_rand_bytes_by_ossl alone on opt-in current at Fluent Bit 046accf6. DISCHARGE: a named premise for global method and random-provider functions (user decision on its form), or a measured statement that the audited run installs none, then declare both functions with controls."
+  },
+  {
+   "id": "OPENSSL-KEY-COMPARISON-METHOD-FUNCTIONS",
+   "operation": "register",
+   "source": "docs/reports/fl-03-w44-callee-no-corpus-body/README.md",
+   "recorded_by": "FL-03",
+   "title": "Key comparison runs EVP_PKEY ASN.1 method or key management match functions that no OpenSSL statement names",
+   "text": "X509_check_private_key's EVP_PKEY_eq (crypto/evp/p_lib.c:256-408 at 3.5.5) runs the keys' ASN.1 method pub_cmp/param_cmp (an application can register one with EVP_PKEY_asn1_add0 and EVP_PKEY_asn1_set_public, or an engine supplies one), or a key management's match and export functions (a loaded provider's). quirin-provider-openssl states teardown slots and named callback slots, but no non-teardown method function. SSL_CTX_use_certificate and its file and chain variants, and now SSL_CTX_check_private_key (FL-03), run these functions unstated. This is the crate's existing reading, and FL-03 recorded it without changing it. DISCHARGE: state these method functions (a premise like openssl_builtin_teardown_functions or openssl_loaded_module_functions for comparison methods) on every declaration that compares or exports keys, with controls, or record a user decision that they are out of scope."
+  }
+ ]
+}

@@ -1774,6 +1774,37 @@ decided with no identity refusal; every other unknown binding keeps it.
     `may_bind` premise reads `( & p SEL ) -> f` as its plain spelling
     `p SEL . f`, which names no address of `p`; the premise itself is
     unchanged.
+    **Amendment (FL-05 / `W44-CALL-ARGUMENT-UNTYPED-ACTUAL`):** in (3)'s typed
+    call-actual reader (`StatementIndex::argument`, pure decisions in
+    `typed_actual_cast_sizeof.rs`, Lean `QCore.TypedActualCastSizeof`,
+    `AuditTypedActualCastSizeof.lean`), which reads an actual as a `Borrowed`
+    reading whatever the callee declares; the declared position is applied
+    afterwards by the contract call the statement is re-classified into, so a
+    peeled cast at a `Consumed` or `Released` position, or at an uncontracted
+    callee, stays refused as its uncast operand does: (a) an unevaluated `sizeof` operand (C11 6.5.3.4p2,
+    `cast_representation::query_operand` `Unevaluated`) reads nothing
+    (`sizeof(*v)`, `sizeof(*p->f) * p->cnt`), while evaluated/VLA or refused
+    operands stay refused and evaluated sibling sub-expressions keep their
+    obligations; (b) an explicit `CStyleCastExpr` whose conversion class in
+    rule 12h's table is a non-punned identity-preserving object-pointer view
+    (`ByteView`, `TypedView`, or `Qualifier`, never `PunnedView`) with neither
+    `volatile` nor `_Atomic` on the result pointee and whose pointee is
+    positively classified as `void`, a character type, a builtin scalar, or a
+    tagged `struct` (`CastPointee::Byte | Scalar | TaggedStruct`, matching rule
+    71a's positive pointee boundary) is peeled to its operand, which is read by
+    the existing actual reader with all root premises (`never_bound` / rule 11d
+    / rule 121) and `ArgumentReads.pointer_places` on the peeled operand;
+    `PunnedView`, every non-identity-preserving class (`PointerToInteger`,
+    `IntegerToPointer`, `NullPointer`, `FunctionPointer`, `Scalar`, `Atomic`,
+    `AddressSpace`, `FunctionObject`, `Discard`, `Unlisted`), every
+    `volatile`/`_Atomic` pointee on either side of the cast, and every `union`
+    or opaque record typedef pointee stays refused. A chain of explicit casts
+    is peeled only when every link is admitted and so is the composed
+    conversion from the innermost operand to the outermost result
+    (`admit_cast_chain`), so `(struct list *)(void *)&c->in` (a `PunnedView`
+    laundered through `void *`) stays refused; any refused link leaves the
+    whole chain unpeeled.
+    [Report](../reports/fl-05-w44-call-argument-untyped-actual/README.md).
 
 <a id="constraint-10l"></a>
 
@@ -9842,27 +9873,51 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
 
 <a id="constraint-14j"></a>
 
-14j. **What does not transport bounds refuses rather than drops: a
-    checkpointed run refuses the bounds selection, and a bounds module that
-    includes or inherits never reaches a bounds view.** Card
-    CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (`checkpoint_run::run`). A
-    `.qo` checkpoint carries no bounds row, body evidence or bounds
-    environment, and its identity names neither the environment nor its
-    refutation table, so a reused or composed run would omit every requested
-    row; `current --checkpoint-dir` with `QCORE_BOUNDS_PROPERTY` set refuses
-    and writes no rows. G05a stays outside bounds contract v1: the bounds
-    loader refuses `#include` and `contract inherit`, so the generated views
-    leave such a module out and a load path that names one in a bounds view
-    refuses the whole selection. Transport (sections in the checkpoint, the
-    environment and table digests in its identity) and inclusion (the
-    elaboration with a bounds agreement gate over renamed quant predicates and
-    counts, and evidence replay) remain registered
-    (`CG16-BOUNDS-CONTRACT-TRANSPORT`). **Do not** compose bounds rows from
-    checkpoints or elaborate a bounds module without that gate.
-    `QCore.BoundsTransport` (`a_composition_would_omit_the_requested_rows`,
-    `a_bounds_run_is_never_composed_from_checkpoints`); controls
-    `a_checkpointed_run_refuses_the_bounds_selection`,
-    `an_inheriting_bounds_module_never_reaches_a_bounds_view`.
+14j. **Bounds declarations transport through schema-6 `.qo` checkpoints and
+    admit G05a inclusion and inheritance under a positional agreement gate and
+    evidence replay.** Originally registered as a fail-closed refusal by card
+    CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS, and discharged by card
+    FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`). (1) **Checkpoints (schema 6).**
+    `RunIdentity` carries `bounds_environment_sha256` and
+    `bounds_refuted_table_sha256` (`None` when `QCORE_BOUNDS_PROPERTY` is
+    unset; `QCORE_BOUNDS_PROPERTY` itself is an output path and stays outside
+    `environment`), `GlobalSection` carries `bounds_selection` (the installed
+    selection record and `BoundsDeclarationSpec` metadata), and
+    `ContractsSection` carries each unit's `bounds_rows` and `bounds_evidence`.
+    A cached checkpoint is reused (and two checkpoints compose) only when
+    bounds selection, bounds refutation table digest and bounds environment
+    digest all match; two-phase checkpointed runs re-run under the composed
+    bounds refutation table; composing a bounds selection from checkpoints
+    recorded without bounds refuses fail-closed. (2) **G05a inclusion and
+    inheritance.** `load_published_bounds_contracts` elaborates `#include` and
+    `contract inherit` against the published load path, enforces the bounds-v1
+    positional agreement gate (`bounds_declarations_agree`, covering renamed
+    quant check predicates, parameter counts, frames, derived relations and
+    review markers), retains `inclusion_evidence`, and replays it
+    (`verify_bounds_inclusion_evidence`); path-less loading refuses unresolved
+    inclusion (`QI013`). `probe_resource_views` and `bounds_selection::load_views`
+    use the published loader; an inherited `bounds_review_pending` marker holds
+    the child, and a changed parent changes the child's elaborated `text_sha256`
+    and takes it out of its pin (`contract-pin-mismatch`). **Do not** compose
+    bounds from checkpoints recorded without a bounds selection, reuse a
+    checkpoint across a changed bounds environment or refutation table, or
+    admit an inherited bounds declaration without the agreement gate and
+    evidence replay. `QCore.BoundsTransport`
+    (`checkpoint_reused_iff_identity_equal`,
+    `changed_bounds_env_refuses_reuse`, `changed_bounds_table_refuses_reuse`,
+    `selection_mismatch_refuses_reuse`,
+    `composition_refuses_bounds_without_carried_selection`,
+    `composition_admits_bounds_when_carried`,
+    `agreement_preserves_review_hold`, `inherited_review_marker_holds_child`,
+    `changed_parent_invalidates_child_pin`, `disagreeing_quant_pred_refused`,
+    `disagreeing_count_refused`, `dropped_review_marker_refused`,
+    `checkpoint_vectors_hold`, `checkpoint_vectors_count`); controls
+    `g05a_bounds_inclusion_inheritance_agreement_and_replay`,
+    `g05a_bounds_inherited_review_marker_holds_child`,
+    `g05a_bounds_inclusion_and_inheritance_end_to_end`,
+    `checkpoint_vectors_match_lean`,
+    `a_checkpointed_run_transports_bounds_and_resumes_identically`,
+    `a_stale_bounds_checkpoint_recomputes_on_environment_or_refutation_change`.
 
 <a id="constraint-14k"></a>
 
@@ -11097,9 +11152,38 @@ that only when every arriving edge has it.
     representation premise, borrowed-from provenance or a lookup summary;
     publish a frame as an ordinary contract; admit a frame whose detach,
     lookup or release is not exactly the checked shape; or expand any other
-    call shape. String-keyed object lookup has no checked membership frame
-    and stays refused. Every promoted row remains conditional on `D`'s
-    `DeclaredAssumption` premise and `L`'s null premise.
+    call shape. Every promoted row remains conditional on `D`'s
+    `DeclaredAssumption` premise and `L`'s null/declared premise.
+
+    **String-keyed removed-selection extension** (card
+    `FL-01-W48-BOTTOM-UP-RESIDUAL-PLAN`, `legacy_lookup::read_keyed`,
+    `legacy_lookup::read_keyed_wrapper`, `SelectionKind::Keyed` in
+    `rule-33-removed-selection` and `legacy_selection.rs`). A *keyed selection
+    detach* `F` is a function `R *F(R *P, const char * [const] K)` whose
+    complete body is `{ R *T = W(P, K); return D(P, T); }` where `W` matches
+    the exact two-parameter keyed-lookup wrapper `{ return L(P, K, 0/1); }`
+    with a two-argument borrowed-from summary/contract in force, `L` matches
+    the exact read-only `child`/`next`/`string` keyed-lookup frame
+    (`get_object_item`) over a single complete record with mutable unqualified
+    `child`, `next` and `char *string` fields and a three-argument
+    borrowed-from contract in force, `D` has the exact same-item `Removed`
+    shape and `detach_list_representation` premise, and every participating
+    definition passes `runs_this_body`. A *keyed selection release* `G` is
+    `void G(R *P, const char * [const] K) { X(F(P, K)); }` for such an `F` and
+    nullable heap release `X`. Each keyed frame's own row validates under the
+    same selection entry (`materialize` + `accept_exit`) and carries both
+    `D`'s `detach_list_representation` premise and `L`'s declared lookup
+    assumption. The frame is admitted only through `accept_keyed_frame`
+    (every one of its eight facts required). Callers of keyed frames **never
+    expand** (`caller_expands(Keyed) = false`, Lean `callerExpand`) and no
+    `ResourceFunctionContract` is published for them, so every caller keeps
+    the uncontracted-call refusal until string-key membership is tracked. The
+    two comparator calls in `L`'s loop conditions are matched by name shape
+    only: that they do not mutate the `child`/`next` chain is the same
+    body-reading trust rule 13a already places in `L`'s borrowed-from
+    declaration, not a checked effect. `QCore.KeyedRemovedSelection`
+    (15 audited theorems, `AuditKeyedRemovedSelection.lean`, shared
+    `frameVectors` and `selectionVectors`, and the `callerExpand` arms).
 
     The rule's body is the package `crates/gateway-rules/rule-33-removed-selection`
     (card RULE33-PILOT: the frame bodies' word shapes, the caller expansion,

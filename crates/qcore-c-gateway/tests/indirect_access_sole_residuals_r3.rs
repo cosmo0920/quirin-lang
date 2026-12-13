@@ -31,6 +31,9 @@
 //! `q_*` assumptions, `indirect_sole.qv` and `residual_r2.qv`: trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -87,7 +90,25 @@ struct Run {
     descriptions: Vec<String>,
 }
 
+/// Card FL-05: the analysis helper every case of this suite goes through; it
+/// reports each case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn run(source: &str) -> Run {
+    let measured = run_unrecorded(source);
+    let verdict = match measured.status {
+        AnalysisStatus::Safe => "Safe",
+        AnalysisStatus::Unsafe => "Unsafe",
+        AnalysisStatus::Unknown => "Unknown",
+        AnalysisStatus::Pending => "Pending",
+    };
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{source}\n"),
+        verdict,
+        measured.descriptions.clone(),
+    );
+    measured
+}
+
+fn run_unrecorded(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -239,16 +260,79 @@ fn rule_12h_round_3_keeps_every_other_cast_refused() {
     );
     // A cast of an offset stays rule 14d's refusal.
     assert_keeps_the_gate("int subject(struct S *a) { return is_count((char *)a->next + a->a); }");
-    // A typed member destination is rule 14a's Clang-matched reading, which
-    // the uncast spelling (no Clang node) never reaches: kept.
-    assert_keeps_the_gate("void subject(struct S *a) { a->a = is_count((const char *)a->name); }");
+    // Pin flipped deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
+    // amending rule 10k): `StatementIndex::argument` now reads the non-punned
+    // qualifier view `(const char *)a->name` directly on Clang's AST node, so
+    // rule 14a's Clang-matched typed member destination `a->a = ...` matches
+    // without token-level uncasting. BEFORE: `assert_keeps_the_gate`.
+    assert_safe("void subject(struct S *a) { a->a = is_count((const char *)a->name); }");
     // The return position: card CG10-READER-GAPS (rule 71a) placed the
     // removal at rule 12i's placement (pin flipped deliberately; its own
-    // controls are in `reader_gaps.rs`). A return inside a scalar expression
-    // still keeps a refusal.
+    // controls are in `reader_gaps.rs`). Card FL-05
+    // (W44-CALL-ARGUMENT-UNTYPED-ACTUAL, amending rule 10k) reads a
+    // non-punned identity-preserving pointer view directly in
+    // `StatementIndex::argument`, flipping the scalar-expression return row
+    // deliberately too (BEFORE: `assert_not_safe`).
     assert_safe("int subject(struct S *a) { return is_count((const char *)a->name); }");
-    assert_not_safe("int subject(struct S *a) { return 1 + is_count((const char *)a->name); }");
+    assert_safe("int subject(struct S *a) { return 1 + is_count((const char *)a->name); }");
     // A releasing position: the view hands the callee the same identity the
     // uncast place would, which no reading here discharges.
     assert_not_safe("void subject(struct S *a) { q_free((void *)a->name); }");
+}
+
+/// Card FL-05: every case above, replayed through `run` and pinned by
+/// `locks/indirect_access_sole_residuals_r3.verdicts.lock` (verdict, complete diagnostic vector, source
+/// and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+        (
+            "indirect_sole.qcore",
+            include_str!("fixtures/contracts/indirect_sole.qv"),
+        ),
+        (
+            "residual_r2.qcore",
+            include_str!("fixtures/contracts/residual_r2.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "indirect_access_sole_residuals_r3",
+        "subject",
+        "q_base+indirect_sole+residual_r2",
+        &contracts_sha,
+        &[
+            (
+                "rule_67_reads_several_sibling_borrowed_calls",
+                rule_67_reads_several_sibling_borrowed_calls as fn(),
+            ),
+            (
+                "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests",
+                rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests as fn(),
+            ),
+            (
+                "rule_68_reads_a_member_through_a_pointer_typedef",
+                rule_68_reads_a_member_through_a_pointer_typedef as fn(),
+            ),
+            (
+                "rule_68_keeps_the_refusal_for_other_typedef_members",
+                rule_68_keeps_the_refusal_for_other_typedef_members as fn(),
+            ),
+            (
+                "rule_12h_round_3_reads_a_pointer_view_of_a_member_at_an_actual",
+                rule_12h_round_3_reads_a_pointer_view_of_a_member_at_an_actual as fn(),
+            ),
+            (
+                "rule_12h_round_3_keeps_every_other_cast_refused",
+                rule_12h_round_3_keeps_every_other_cast_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/indirect_access_sole_residuals_r3.verdicts.lock"
+    ));
 }

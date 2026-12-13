@@ -1,0 +1,362 @@
+{
+  "lean_audit": "AuditTypedActualCastSizeof.lean",
+  "lean_module": "QCore.TypedActualCastSizeof",
+  "module": "typed_actual_cast_sizeof",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "is_sizeof"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "SizeofOperandEval",
+          "name": "operand_eval"
+        }
+      ],
+      "lean_fn": "admitUnevaluatedSizeof",
+      "lean_input_type": "UnevaluatedSizeofInput",
+      "lean_output_type": "Bool",
+      "name": "unevaluated_sizeof",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "borrowed_sizeof_unevaluated",
+          "input": {
+            "is_sizeof": true,
+            "operand_eval": "unevaluated",
+            "position": "borrowed"
+          }
+        },
+        {
+          "expected": true,
+          "id": "tail_sizeof_unevaluated",
+          "input": {
+            "is_sizeof": true,
+            "operand_eval": "unevaluated",
+            "position": "variadicDataTail"
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_sizeof_unevaluated",
+          "input": {
+            "is_sizeof": true,
+            "operand_eval": "unevaluated",
+            "position": "custody"
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_not_sizeof",
+          "input": {
+            "is_sizeof": false,
+            "operand_eval": "unevaluated",
+            "position": "borrowed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_sizeof_evaluated",
+          "input": {
+            "is_sizeof": true,
+            "operand_eval": "evaluated",
+            "position": "borrowed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_sizeof_refused",
+          "input": {
+            "is_sizeof": true,
+            "operand_eval": "refused",
+            "position": "borrowed"
+          }
+        },
+        {
+          "expected": false,
+          "id": "tail_sizeof_evaluated",
+          "input": {
+            "is_sizeof": true,
+            "operand_eval": "evaluated",
+            "position": "variadicDataTail"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastClass",
+          "name": "cast_class"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "volatile_or_atomic"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastPointee",
+          "name": "pointee"
+        }
+      ],
+      "lean_fn": "admitPointerCastActual",
+      "lean_input_type": "PointerCastActualInput",
+      "lean_output_type": "Bool",
+      "name": "pointer_cast",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "borrowed_byte_view",
+          "input": {
+            "cast_class": "byteView",
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "borrowed_typed_view_struct",
+          "input": {
+            "cast_class": "typedView",
+            "pointee": "taggedStruct",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_punned_view",
+          "input": {
+            "cast_class": "punnedView",
+            "pointee": "scalar",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "borrowed_qualifier",
+          "input": {
+            "cast_class": "qualifier",
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "tail_byte_view",
+          "input": {
+            "cast_class": "byteView",
+            "pointee": "byte",
+            "position": "variadicDataTail",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "custody_byte_view",
+          "input": {
+            "cast_class": "byteView",
+            "pointee": "byte",
+            "position": "custody",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_volatile_byte_view",
+          "input": {
+            "cast_class": "byteView",
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_typed_view_other_pointee",
+          "input": {
+            "cast_class": "typedView",
+            "pointee": "other",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_scalar_cast",
+          "input": {
+            "cast_class": "scalar",
+            "pointee": "scalar",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_pointer_to_integer",
+          "input": {
+            "cast_class": "pointerToInteger",
+            "pointee": "other",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_integer_to_pointer",
+          "input": {
+            "cast_class": "integerToPointer",
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_null_pointer",
+          "input": {
+            "cast_class": "nullPointer",
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_function_pointer",
+          "input": {
+            "cast_class": "functionPointer",
+            "pointee": "other",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "borrowed_other_class",
+          "input": {
+            "cast_class": "other",
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "links_admitted"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ActualPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastClass",
+          "name": "cast_class"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "volatile_or_atomic"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CastPointee",
+          "name": "pointee"
+        }
+      ],
+      "lean_fn": "admitCastChain",
+      "lean_input_type": "CastChainInput",
+      "lean_output_type": "Bool",
+      "name": "cast_chain",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "links_and_byte_view_composition",
+          "input": {
+            "cast_class": "byteView",
+            "links_admitted": true,
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "links_and_punned_composition",
+          "input": {
+            "cast_class": "punnedView",
+            "links_admitted": true,
+            "pointee": "taggedStruct",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "refused_link_qualifier_composition",
+          "input": {
+            "cast_class": "qualifier",
+            "links_admitted": false,
+            "pointee": "byte",
+            "position": "borrowed",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "links_custody_composition",
+          "input": {
+            "cast_class": "qualifier",
+            "links_admitted": true,
+            "pointee": "byte",
+            "position": "custody",
+            "volatile_or_atomic": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "links_volatile_composition",
+          "input": {
+            "cast_class": "typedView",
+            "links_admitted": true,
+            "pointee": "taggedStruct",
+            "position": "borrowed",
+            "volatile_or_atomic": true
+          }
+        }
+      ]
+    }
+  ]
+}

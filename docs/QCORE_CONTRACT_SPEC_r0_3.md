@@ -3665,9 +3665,9 @@ A complete resource contract `SHOULD` specify its identity-bearing pre-state, op
   | Unresolved extent/index/alias/preservation step, unread C construct, contradicted declaration, or hypothetical violation under a held declaration | `Unknown` *(retaining specific reason codes)* |
   | Reachable out-of-bounds access independently validated under the recorded target and in-force premises | `Unsafe` *(provisional bounds finding)* |
 
-**Open residuals (`CG16-BOUNDS-CONTRACT-TRANSPORT`, `CG20`):** `#include`/`inherit` and `.qo` checkpoint transport for bounds modules, symbolic index ranges beyond `[0, f)`, VLA/flexible-array extents (`CG17`), and callback-spanning extent relations.
+**Open residuals (`CG20`):** symbolic index ranges beyond `[0, f)`, VLA/flexible-array extents (`CG17`), and callback-spanning extent relations. `#include`/`inherit` for bounds modules and `.qo` checkpoint transport of bounds rows and the bounds environment landed with card FL-02 (gateway rule 14j); the pinned route's checkpoints still refuse the bounds selection (`CORPUS-CHECKPOINT-BOUNDS-SELECTION`).
 
-**Implementation & Provenance.** `crates/qcore-contract/src/bounds_loader.rs`, `crates/qcore-core/src/index_extent.rs`, `crates/qcore-c-gateway/src/index_extent.rs`. Lean: `QCore.IndexExtent`. Cards: `CG16-INDEX-AND-OFFSET-EXTENTS`, `CG24-ALIAS-EXTENT-FRAME-VOCABULARY`, `CHUNKIO-META-LEN-BOUNDS-CONTRACTS`, `CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS`.
+**Implementation & Provenance.** `crates/qcore-contract/src/bounds_loader.rs`, `crates/qcore-core/src/index_extent.rs`, `crates/qcore-c-gateway/src/index_extent.rs`. Lean: `QCore.IndexExtent`. Cards: `CG16-INDEX-AND-OFFSET-EXTENTS`, `CG24-ALIAS-EXTENT-FRAME-VOCABULARY`, `CHUNKIO-META-LEN-BOUNDS-CONTRACTS`, `CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS`, `FL-02`.
 
 ---
 

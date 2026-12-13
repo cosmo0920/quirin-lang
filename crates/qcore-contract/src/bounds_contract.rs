@@ -131,12 +131,20 @@
 use std::collections::BTreeMap;
 
 use qcore_core::index_extent_frames::FrameMode;
+use qcore_core::index_quant::{BoundTerm, QuantPredicate, Relation};
 use qcore_frontend::frontend::{
     DeclarationKind, SourceContractClauseKind, SourceContractExitSelector, SourceDeclaration,
     SourceModuleMode, parse_source_program,
 };
 use qcore_frontend::lexer::{Symbol, TokenKind, lex};
+use qcore_schemas::contract::ContractInclusionEvidence;
 use qcore_schemas::digest::sha256_hex;
+
+use crate::contract_inclusion::{
+    ContractInclusionError, ContractLoadPath, Elaborated, Elaborator, InclusionCode,
+    LoadPathResolver, module_key, reject_unresolved_inclusion, replay_evidence,
+};
+use crate::contract_loader::PublishedModuleRef;
 
 /// The selector.
 pub const BOUNDS_CONTRACT_MARKER: &str = "bounds_contract_v1";
@@ -676,11 +684,17 @@ impl BoundsFunctionContract {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BoundsContracts {
     pub functions: BTreeMap<String, BoundsFunctionContract>,
-    /// SHA-256 of each selected module's text, by path.
+    /// SHA-256 of each selected module's elaborated text, by path.
     pub sources: BTreeMap<String, String>,
     /// Declarations an analysed body refutes: withdrawn from every dependent
     /// use ([`Self::contract`]); the defining body still reads its own.
     pub refuted: std::collections::BTreeSet<String>,
+    /// Elaborated text of each selected module, by path (for evidence replay).
+    pub source_assumptions: BTreeMap<String, String>,
+    /// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): retained inclusion
+    /// and inheritance provenance for every module that used `#include` or
+    /// `contract inherit`.
+    pub inclusion_evidence: BTreeMap<String, ContractInclusionEvidence>,
 }
 
 impl BoundsContracts {
@@ -715,6 +729,10 @@ impl BoundsContracts {
             .filter(|module| !kept_modules.contains(module))
             .collect::<std::collections::BTreeSet<_>>();
         view.sources.retain(|path, _| !null_only.contains(path));
+        view.source_assumptions
+            .retain(|path, _| !null_only.contains(path));
+        view.inclusion_evidence
+            .retain(|path, _| !null_only.contains(path));
         view
     }
 
@@ -2046,6 +2064,9 @@ fn frame_conditions(
 }
 
 /// Load every selected module, total-or-reject.
+///
+/// Modules using `#include` or `contract inherit` (G05a) require a load path
+/// and are refused here with `QI013`; use [`load_published_bounds_contracts`].
 pub fn load_bounds_contract_sources(
     sources: &BTreeMap<String, String>,
 ) -> Result<BoundsContracts, String> {
@@ -2054,6 +2075,7 @@ pub fn load_bounds_contract_sources(
     }
     let mut contracts = BoundsContracts::default();
     for (path, source) in sources {
+        reject_unresolved_inclusion(path, source)?;
         let parsed = parse_source_program(source).map_err(|e| format!("{path}: {e}"))?;
         if parsed.mode != SourceModuleMode::Contract || parsed.declarations.is_empty() {
             return Err(format!("{path}: expected a nonempty module contract"));
@@ -2070,6 +2092,416 @@ pub fn load_bounds_contract_sources(
         contracts
             .sources
             .insert(path.clone(), sha256_hex(source.as_bytes()));
+        contracts
+            .source_assumptions
+            .insert(path.clone(), source.clone());
     }
+    Ok(contracts)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PositionalCount {
+    Const(u128),
+    Parameter(usize),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PositionalBoundTerm {
+    constant: i128,
+    formal: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PositionalQuantPredicate {
+    Compare {
+        relation: Relation,
+        bound: PositionalBoundTerm,
+    },
+    And(Box<Self>, Box<Self>),
+    Or(Box<Self>, Box<Self>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PositionalBoundsClause {
+    Extent {
+        parameter: usize,
+        count: PositionalCount,
+        unit: BoundsUnit,
+    },
+    Index {
+        parameter: usize,
+        count: PositionalCount,
+    },
+    GlobalExtent {
+        object: String,
+        count: u128,
+        unit: BoundsUnit,
+    },
+    ReturnExtent {
+        count: PositionalCount,
+        unit: BoundsUnit,
+    },
+    PreservesExtents,
+    Frame {
+        parameter: usize,
+        mode: FrameMode,
+    },
+    ReturnDerived {
+        parameter: usize,
+        offset: PositionalCount,
+        length: PositionalCount,
+        unit: BoundsUnit,
+    },
+    QuantCheck {
+        parameter: usize,
+        predicate: PositionalQuantPredicate,
+    },
+    NullDeref {
+        parameter: usize,
+    },
+    Live {
+        parameter: usize,
+    },
+    NonnullMember {
+        tag: String,
+        field: String,
+    },
+    NonnullResult,
+    NonnullMemberStable {
+        tag: String,
+        field: String,
+    },
+    NonnullMemberScope {
+        tag: String,
+        field: String,
+        parameter: usize,
+    },
+    NonnullResultRange {
+        lo: i128,
+        hi: i128,
+    },
+    ResultSet {
+        set: qcore_core::result_set::ResultSet,
+    },
+    WrittenSet {
+        parameter: usize,
+        index: u32,
+        set: qcore_core::result_set::ResultSet,
+        class: i128,
+    },
+    Premise {
+        name: String,
+        statement: String,
+    },
+    Wellformed {
+        parameter: usize,
+        count: Option<usize>,
+    },
+    WellformedResult,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PositionalBoundsContract {
+    parameters: Vec<ParameterKind>,
+    result: Option<ParameterKind>,
+    result_type: Option<String>,
+    flexible: bool,
+    contract_review: Option<ReviewNote>,
+    clauses: Vec<(Option<ReviewNote>, PositionalBoundsClause)>,
+}
+
+fn positional_count(
+    contract: &BoundsFunctionContract,
+    count: &BoundsCount,
+) -> Option<PositionalCount> {
+    match count {
+        BoundsCount::Const(value) => Some(PositionalCount::Const(*value)),
+        BoundsCount::Parameter(name) => contract
+            .parameter(name)
+            .map(|(index, _)| PositionalCount::Parameter(index)),
+    }
+}
+
+fn positional_bound_term(
+    contract: &BoundsFunctionContract,
+    term: &BoundTerm,
+) -> Option<PositionalBoundTerm> {
+    let formal = match &term.formal {
+        None => None,
+        Some(name) => Some(contract.parameter(name)?.0),
+    };
+    Some(PositionalBoundTerm {
+        constant: term.constant,
+        formal,
+    })
+}
+
+fn positional_quant_predicate(
+    contract: &BoundsFunctionContract,
+    predicate: &QuantPredicate,
+) -> Option<PositionalQuantPredicate> {
+    Some(match predicate {
+        QuantPredicate::Compare { relation, bound } => PositionalQuantPredicate::Compare {
+            relation: *relation,
+            bound: positional_bound_term(contract, bound)?,
+        },
+        QuantPredicate::And(left, right) => PositionalQuantPredicate::And(
+            Box::new(positional_quant_predicate(contract, left)?),
+            Box::new(positional_quant_predicate(contract, right)?),
+        ),
+        QuantPredicate::Or(left, right) => PositionalQuantPredicate::Or(
+            Box::new(positional_quant_predicate(contract, left)?),
+            Box::new(positional_quant_predicate(contract, right)?),
+        ),
+    })
+}
+
+fn positional_contract(contract: &BoundsFunctionContract) -> Option<PositionalBoundsContract> {
+    let param = |name: &str| contract.parameter(name).map(|(index, _)| index);
+    let mut clauses = Vec::with_capacity(contract.clauses.len());
+    for entry in &contract.clauses {
+        let clause = match &entry.clause {
+            BoundsClause::Extent {
+                parameter,
+                count,
+                unit,
+            } => PositionalBoundsClause::Extent {
+                parameter: param(parameter)?,
+                count: positional_count(contract, count)?,
+                unit: *unit,
+            },
+            BoundsClause::Index { parameter, count } => PositionalBoundsClause::Index {
+                parameter: param(parameter)?,
+                count: positional_count(contract, count)?,
+            },
+            BoundsClause::GlobalExtent {
+                object,
+                count,
+                unit,
+            } => PositionalBoundsClause::GlobalExtent {
+                object: object.clone(),
+                count: *count,
+                unit: *unit,
+            },
+            BoundsClause::ReturnExtent { count, unit } => PositionalBoundsClause::ReturnExtent {
+                count: positional_count(contract, count)?,
+                unit: *unit,
+            },
+            BoundsClause::PreservesExtents => PositionalBoundsClause::PreservesExtents,
+            BoundsClause::Frame { parameter, mode } => PositionalBoundsClause::Frame {
+                parameter: param(parameter)?,
+                mode: *mode,
+            },
+            BoundsClause::ReturnDerived {
+                parameter,
+                offset,
+                length,
+                unit,
+            } => PositionalBoundsClause::ReturnDerived {
+                parameter: param(parameter)?,
+                offset: positional_count(contract, offset)?,
+                length: positional_count(contract, length)?,
+                unit: *unit,
+            },
+            BoundsClause::QuantCheck {
+                parameter,
+                predicate,
+                ..
+            } => PositionalBoundsClause::QuantCheck {
+                parameter: param(parameter)?,
+                predicate: positional_quant_predicate(contract, predicate)?,
+            },
+            BoundsClause::NullDeref { parameter } => PositionalBoundsClause::NullDeref {
+                parameter: param(parameter)?,
+            },
+            BoundsClause::Live { parameter } => PositionalBoundsClause::Live {
+                parameter: param(parameter)?,
+            },
+            BoundsClause::NonnullMember { tag, field } => PositionalBoundsClause::NonnullMember {
+                tag: tag.clone(),
+                field: field.clone(),
+            },
+            BoundsClause::NonnullResult => PositionalBoundsClause::NonnullResult,
+            BoundsClause::NonnullMemberStable { tag, field } => {
+                PositionalBoundsClause::NonnullMemberStable {
+                    tag: tag.clone(),
+                    field: field.clone(),
+                }
+            }
+            BoundsClause::NonnullMemberScope {
+                tag,
+                field,
+                parameter,
+            } => PositionalBoundsClause::NonnullMemberScope {
+                tag: tag.clone(),
+                field: field.clone(),
+                parameter: param(parameter)?,
+            },
+            BoundsClause::NonnullResultRange { lo, hi } => {
+                PositionalBoundsClause::NonnullResultRange { lo: *lo, hi: *hi }
+            }
+            BoundsClause::ResultSet { set } => {
+                PositionalBoundsClause::ResultSet { set: set.clone() }
+            }
+            BoundsClause::WrittenSet {
+                parameter,
+                index,
+                set,
+                class,
+            } => PositionalBoundsClause::WrittenSet {
+                parameter: param(parameter)?,
+                index: *index,
+                set: set.clone(),
+                class: *class,
+            },
+            BoundsClause::Premise { name, statement } => PositionalBoundsClause::Premise {
+                name: name.clone(),
+                statement: statement.clone(),
+            },
+            BoundsClause::Wellformed { parameter, count } => PositionalBoundsClause::Wellformed {
+                parameter: param(parameter)?,
+                count: match count {
+                    None => None,
+                    Some(name) => Some(param(name)?),
+                },
+            },
+            BoundsClause::WellformedResult => PositionalBoundsClause::WellformedResult,
+        };
+        clauses.push((entry.review.clone(), clause));
+    }
+    Some(PositionalBoundsContract {
+        parameters: contract.parameters.iter().map(|p| p.kind).collect(),
+        result: contract.result,
+        result_type: contract.result_type.clone(),
+        flexible: contract.flexible,
+        contract_review: contract.contract_review.clone(),
+        clauses,
+    })
+}
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): whether a child bounds
+/// declaration means exactly what its parent means under positional parameter
+/// renaming — covering every bounds clause (including renamed `quant checks`
+/// predicates and parameter counts), review markers, and flexibility.
+#[must_use]
+pub fn bounds_declarations_agree(
+    child: &BoundsFunctionContract,
+    parent: &BoundsFunctionContract,
+) -> bool {
+    match (positional_contract(child), positional_contract(parent)) {
+        (Some(c), Some(p)) => c == p,
+        _ => false,
+    }
+}
+
+/// The bounds-v1 consumer's agreement gate for every inherited declaration of
+/// one elaborated module: the loaded child equals the loaded immediate parent
+/// up to positional parameter renaming (covering renamed quant predicates,
+/// counts, frames, derived relations, and review markers).
+fn bounds_inherited_declarations_agree(elaborated: &Elaborated) -> Result<(), String> {
+    let key = module_key(&elaborated.identity);
+    if !elaborated.trait_bindings.is_empty() {
+        return Err(ContractInclusionError {
+            code: InclusionCode::Qi012,
+            module: key,
+            message: "bounds contract v1 does not admit custody trait bindings (`quant #via`)"
+                .into(),
+        }
+        .into());
+    }
+    for child_name in elaborated.chains.keys() {
+        let refuse = |message: String| -> String {
+            ContractInclusionError {
+                code: InclusionCode::Qi012,
+                module: key.clone(),
+                message,
+            }
+            .into()
+        };
+        let child = elaborated
+            .declaration(child_name)
+            .ok_or_else(|| refuse(format!("`{child_name}` is missing after elaboration")))?;
+        let parent = elaborated
+            .parent_declaration(child_name)
+            .ok_or_else(|| refuse(format!("the parent of `{child_name}` is missing")))?;
+        let child_loaded = load_function(&key, child)
+            .map_err(|e| refuse(format!("`{child_name}` does not load as bounds v1: {e}")))?;
+        let parent_loaded = load_function(&key, parent).map_err(|e| {
+            refuse(format!(
+                "the parent `{}` of `{child_name}` does not load as bounds v1: {e}",
+                parent.name
+            ))
+        })?;
+        if !bounds_declarations_agree(&child_loaded, &parent_loaded) {
+            return Err(refuse(format!(
+                "`{child_name}` would not mean what its parent `{}` means under the bounds-v1 \
+                 reading: the renamed contract loads differently",
+                parent.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): replay every module's
+/// retained inclusion evidence against its elaborated source assumption and
+/// re-check the bounds-v1 agreement gate.
+pub fn verify_bounds_inclusion_evidence(contracts: &BoundsContracts) -> Result<(), String> {
+    for (key, source) in &contracts.source_assumptions {
+        reject_unresolved_inclusion(key, source)?;
+    }
+    for (key, evidence) in &contracts.inclusion_evidence {
+        let Some(elaborated_source) = contracts.source_assumptions.get(key) else {
+            return Err(ContractInclusionError {
+                code: InclusionCode::Qi016,
+                module: key.clone(),
+                message: "inclusion evidence is recorded for a module absent from the environment"
+                    .into(),
+            }
+            .into());
+        };
+        let elaborated = replay_evidence(key, evidence, elaborated_source)?;
+        bounds_inherited_declarations_agree(&elaborated)?;
+    }
+    Ok(())
+}
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, G05a): load bounds modules
+/// selected on a published load path, elaborating `#include` and `contract
+/// inherit`, enforcing the bounds-v1 agreement gate over renamed quant
+/// predicates, counts and review markers, and verifying the retained evidence.
+pub fn load_published_bounds_contracts(
+    load_path: &ContractLoadPath,
+    selection: &[PublishedModuleRef],
+) -> Result<BoundsContracts, String> {
+    if selection.is_empty() {
+        return Err("no bounds contract inputs selected".into());
+    }
+    let resolver = LoadPathResolver(load_path);
+    let mut elaborator = Elaborator::new(&resolver);
+    let mut sources = BTreeMap::new();
+    let mut evidence = BTreeMap::new();
+    let mut elaborated_modules = Vec::new();
+    for reference in selection {
+        let (identity, text) = load_path.owned_module(&reference.crate_name, &reference.module)?;
+        let key = module_key(&identity);
+        let elaborated = elaborator.elaborate(identity, &text)?;
+        if sources
+            .insert(key.clone(), elaborated.text.clone())
+            .is_some()
+        {
+            return Err(format!("duplicate bounds contract input {key}"));
+        }
+        if elaborated.uses_inclusion {
+            evidence.insert(key, elaborated.evidence());
+        }
+        elaborated_modules.push(elaborated);
+    }
+    for elaborated in &elaborated_modules {
+        bounds_inherited_declarations_agree(elaborated)?;
+    }
+    let mut contracts = load_bounds_contract_sources(&sources)?;
+    contracts.inclusion_evidence = evidence;
+    verify_bounds_inclusion_evidence(&contracts)?;
     Ok(contracts)
 }

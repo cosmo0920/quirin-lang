@@ -65,7 +65,7 @@ whole-run report bytes without storing pretty JSON in the `.qo`.
 | 44+*H* | Σ lengths | the sections, concatenated in manifest order; the file ends exactly after the last |
 
 Every section is its schema type encoded with [postcard](https://postcard.jamesmunns.com/wire-format)
-1.x and must decode with no bytes left over. Schema **5** has exactly the ten
+1.x and must decode with no bytes left over. Schema **6** has exactly the ten
 sections above. Postcard encodes unsigned integers and enum discriminants as
 base-128 varints, signed integers as zigzag varints, Booleans as one byte,
 strings as a varint byte length followed by UTF-8, and arrays/maps as a
@@ -79,7 +79,10 @@ The recursive `BinaryValue` tags are stable since schema 3 (schema 4, card
 W47-REVIEW-HOLD-CONCRETE-REASON, adds only each pending-review marker's
 `category` to the `global` section; schema 5, card MEMBER-PREPASS-OTHER-ROUTES,
 adds only the run's member facts: `member_facts_sha256` to the run identity,
-`member_fold` to `global` and `callback_members` to `contracts`):
+`member_fold` to `global` and `callback_members` to `contracts`; schema 6, card
+FL-02, adds only the bounds selection: `bounds_environment_sha256` and
+`bounds_refuted_table_sha256` to the run identity, `bounds_selection` to
+`global` and `bounds_rows` and `bounds_evidence` to `contracts`):
 
 | Code | Payload |
 |---:|---|
@@ -97,9 +100,9 @@ adds only the run's member facts: `member_facts_sha256` to the run identity,
 `CertificateRecord.outcome` uses 0 PublishedSafe, 1 BindingRefused,
 2 NotPublished. Unknown codes are refused. Schema 2 files, which held pretty
 JSON strings and group-level checkpoints, and schema 3 files, whose markers
-carry no category, and schema 4 files, which carry no member facts, are
-deliberately refused by this reader; `--resume` recomputes their units as
-schema 5 files and leaves the old files untouched. Schema 1 was already
+carry no category, schema 4 files, which carry no member facts, and schema 5
+files, which carry no bounds selection, are deliberately refused by this
+reader; `--resume` recomputes their units as schema 6 files and leaves the old files untouched. Schema 1 was already
 refused.
 
 The **content digest** of a checkpoint is the SHA-256 of the postcard encoding
@@ -212,6 +215,21 @@ rows, so a fold that would demote a row is refused (with the run's facts
 installed every unit decided over the carried closures and the member part
 demotes nothing, `QCore.MemberPrepassRoutes`). A run whose contracts invoke a
 member and whose checkpoints carry no run closures is refused, as before.
+
+**The bounds selection (gateway rule 14j; card FL-02).** With
+`QCORE_BOUNDS_PROPERTY` set, a checkpointed `current` run records the bounds
+environment digest (module digests, pin holds and the selection record) and the
+bounds refutation table digest in the run identity, the selection record and
+each declaration's metadata in `global`, and each unit's bounds rows and body
+evidence in its `contracts` section. A checkpoint is reused, and two compose,
+only when the selection, the table digest and the environment digest are
+equal (`bounds selection`, `bounds refutation table`, `bounds environment`
+differ otherwise). The composer writes the bounds rows, their summary and the
+`.contracts.json` record with `body_evidence` byte for byte as the whole run
+does, and runs the second phase when either the custody or the bounds table is
+not empty. Composing a bounds selection from checkpoints recorded without one
+is refused and writes no bounds file. The pinned route's checkpoints still
+refuse the selection (`CORPUS-CHECKPOINT-BOUNDS-SELECTION`).
 
 **Unit verdicts.** A row's status maps to the four-value verdict of
 §L21.2: `Safe`, `Pending`, `Unknown` and `Unsafe` are themselves; a

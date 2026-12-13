@@ -235,3 +235,24 @@ contract {
     ensures normal resource_borrowed(x);
     ensures normal resource_return_none();
 };
+
+// Card FL-03 (W44-CALLEE-NO-CORPUS-BODY). X509_NAME_cmp:
+// https://docs.openssl.org/1.1.1/man3/X509_cmp/ (also 3.5; no page at 1.0.2).
+// No HISTORY entry names its introduction, so the bound is the oldest series
+// checked. DESCRIPTION (3.5): "The X509_NAME_cmp() function compares two
+// X509_NAME objects indicated by parameters a and b, any of which may be
+// NULL." Body at 3.5.5 (crypto/x509/x509_cmp.c:255-288): it refreshes each
+// name's cached canonical encoding inside the name (i2d_X509_NAME with a NULL
+// output) and compares the encodings; it takes or returns no custody and
+// creates, copies or frees no object of an ex_data class.
+// Pinned prototype: `int X509_NAME_cmp(const X509_NAME *a, const X509_NAME
+// *b)` (openssl/x509.h).
+extern fn X509_NAME_cmp(a: ptr<const, u8>, b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};

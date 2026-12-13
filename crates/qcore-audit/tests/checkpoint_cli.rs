@@ -364,8 +364,9 @@ fn per_configuration_checkpoints_match_whole_and_resume_independently() {
     let summary = fixture.dump(&[sample_path]);
     succeeded(&summary);
     let summary: serde_json::Value = serde_json::from_slice(&summary.stdout).unwrap();
-    // Card MEMBER-PREPASS-OTHER-ROUTES: schema 5 carries the run's member facts.
-    assert_eq!(summary["schema_version"], 5);
+    // Card MEMBER-PREPASS-OTHER-ROUTES: schema 5 carries the run's member facts;
+    // card FL-02: schema 6 carries the bounds selection.
+    assert_eq!(summary["schema_version"], 6);
     assert_eq!(summary["units"].as_array().unwrap().len(), 1);
     let full = fixture.dump(&["--full", sample_path]);
     succeeded(&full);
@@ -787,27 +788,405 @@ fn interrupted_run_preserves_completed_units_for_resume() {
     assert_eq!(fixture.outputs("resumed"), fixture.outputs("whole"));
 }
 
-/// Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (gateway rule 14j): a
-/// `.qo` checkpoint carries no bounds rows, body evidence or bounds
-/// environment, so a checkpointed run refuses the bounds selection instead of
-/// omitting the rows it asks for; the whole run under the selection writes
-/// them, and its custody report is the one the run without the selection
-/// writes.
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, gateway rule 14j, schema 6):
+/// a checkpointed `current` run with `QCORE_BOUNDS_PROPERTY` transports bounds
+/// rows, body evidence and the bounds environment, producing outputs
+/// byte-identical to the non-checkpointed run (and reusing checkpoints on
+/// `--resume`, even when directed to a new bounds output path). Composing
+/// checkpoints recorded without `QCORE_BOUNDS_PROPERTY` when
+/// `QCORE_BOUNDS_PROPERTY` is set refuses fail-closed.
 #[test]
-fn a_checkpointed_run_refuses_the_bounds_selection() {
+fn a_checkpointed_run_transports_bounds_and_resumes_identically() {
     let Some(clang) = clang() else { return };
     let fixture = Fixture::new(&clang);
-    let rows = fixture.path("bounds.jsonl");
-    let refused_run = fixture.run_with("qo-bounds", &["--checkpoint-dir", "qo"], Some(&rows));
-    refused(&refused_run, "checkpoints refuse the bounds selection");
-    assert!(!rows.exists(), "no partial bounds rows are written");
-    let whole = fixture.run_with("whole-bounds", &["--jobs", "1"], Some(&rows));
+    let qo_rows = fixture.path("qo-bounds/bounds.jsonl");
+    let whole_rows = fixture.path("whole-bounds/bounds.jsonl");
+    let resumed_rows = fixture.path("resumed-bounds/bounds.jsonl");
+
+    let qo = fixture.run_with(
+        "qo-bounds",
+        &["--jobs", "2", "--checkpoint-dir", "qo"],
+        Some(&qo_rows),
+    );
+    succeeded(&qo);
+    let whole = fixture.run_with("whole-bounds", &["--jobs", "2"], Some(&whole_rows));
     succeeded(&whole);
-    assert!(rows.exists());
-    let plain = fixture.run("plain", &["--jobs", "1"]);
-    succeeded(&plain);
     assert_eq!(
-        fs::read(fixture.path("whole-bounds/report.json")).unwrap(),
-        fs::read(fixture.path("plain/report.json")).unwrap()
+        fs::read(&qo_rows).unwrap(),
+        fs::read(&whole_rows).unwrap(),
+        "bounds.jsonl must match byte for byte"
+    );
+    assert_eq!(
+        fs::read(qo_rows.with_extension("summary.json")).unwrap(),
+        fs::read(whole_rows.with_extension("summary.json")).unwrap(),
+        "bounds.summary.json must match byte for byte"
+    );
+    assert_eq!(
+        fs::read(qo_rows.with_extension("contracts.json")).unwrap(),
+        fs::read(whole_rows.with_extension("contracts.json")).unwrap(),
+        "bounds.contracts.json must match byte for byte"
+    );
+    assert_eq!(
+        fixture.outputs("qo-bounds"),
+        fixture.outputs("whole-bounds")
+    );
+
+    // `--resume` reuses every checkpoint even when writing to a new bounds path.
+    let resumed = fixture.run_with(
+        "resumed-bounds",
+        &["--jobs", "2", "--checkpoint-dir", "qo", "--resume"],
+        Some(&resumed_rows),
+    );
+    succeeded(&resumed);
+    let stderr = String::from_utf8_lossy(&resumed.stderr);
+    assert!(stderr.contains("reused (identity equal)"), "{stderr}");
+    assert!(!stderr.contains("recomputed"), "{stderr}");
+    assert_eq!(
+        fs::read(&resumed_rows).unwrap(),
+        fs::read(&whole_rows).unwrap()
+    );
+    assert_eq!(
+        fs::read(resumed_rows.with_extension("contracts.json")).unwrap(),
+        fs::read(whole_rows.with_extension("contracts.json")).unwrap()
+    );
+
+    // Negative control: composing checkpoints recorded without bounds when
+    // QCORE_BOUNDS_PROPERTY is set refuses fail-closed.
+    let plain_qo = fixture.run("plain-qo", &["--jobs", "1", "--checkpoint-dir", "qo-plain"]);
+    succeeded(&plain_qo);
+    let plain_files = checkpoint_paths(&fixture, "qo-plain");
+    let mut compose_cmd = Command::new(env!("CARGO_BIN_EXE_quirin-audit"));
+    compose_cmd
+        .current_dir(&fixture.0)
+        .env("QCORE_BOUNDS_PROPERTY", fixture.path("bad-bounds.jsonl"))
+        .args(["checkpoint", "compose", "--report", "bad/report.json"])
+        .args(&plain_files);
+    let bad = compose_cmd.output().unwrap();
+    refused(&bad, "cannot compose the bounds selection");
+    assert!(!fixture.path("bad-bounds.jsonl").exists());
+}
+
+/// Card FL-02 (`CG16-BOUNDS-CONTRACT-TRANSPORT`, gateway rule 14j, schema 6):
+/// negative controls for stale bounds checkpoints:
+///
+/// 1. Changing the bounds environment (a contract clause) recomputes cached
+///    checkpoints (`bounds environment differs`), and mixing old and new
+///    checkpoints in `checkpoint compose` refuses (`bounds environment`).
+/// 2. A unit body refuting its bounds declaration triggers phase two under a
+///    non-empty bounds refutation table, recomputing cached checkpoints
+///    (`bounds refutation table differs`) and withdrawing the declaration from
+///    callers in other units (`Safe` → `Unknown`), byte-identical to a
+///    non-checkpointed two-phase run.
+#[test]
+fn a_stale_bounds_checkpoint_recomputes_on_environment_or_refutation_change() {
+    let Some(clang) = clang() else { return };
+    let root = std::env::temp_dir().join(format!(
+        "qcore-checkpoint-bounds-stale-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let checkout = root.join("checkout");
+    fs::create_dir_all(checkout.join("alpha")).unwrap();
+    let pick_keeps = "unsigned char pick(char *p) { return (unsigned char) p[1]; }\n";
+    let pick_refutes = "unsigned char pick(char *p) { return (unsigned char) p[5]; }\n";
+    let use_pick = "unsigned char pick(char *p);\n\
+         unsigned char pick_caller(void) { char two[2]; two[0] = 1; two[1] = 2; return pick(two); }\n";
+    fs::write(checkout.join("alpha/pick.c"), pick_keeps).unwrap();
+    fs::write(checkout.join("alpha/use_pick.c"), use_pick).unwrap();
+    git(&checkout, &["init", "--quiet"]);
+    git(&checkout, &["add", "alpha"]);
+    git(
+        &checkout,
+        &[
+            "-c",
+            "user.name=Checkpoint Bounds Fixture",
+            "-c",
+            "user.email=checkpoint@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "base",
+        ],
+    );
+    let head = || {
+        String::from_utf8(
+            Command::new("git")
+                .current_dir(&checkout)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap()
+        .trim()
+        .to_owned()
+    };
+
+    let contracts_dir = root.join("providers/quirin-provider-alpha/contracts/alpha");
+    fs::create_dir_all(&contracts_dir).unwrap();
+    let bounds_v1 = "module contract;\n\
+         extern fn pick(p: ptr<mut, u8>) -> u8\n\
+         contract {\n\
+             requires bounds_contract_v1;\n\
+             quant checks p, Idx #i: 0 <= #i && #i < 2;\n\
+             ensures normal bounds_frame_reads(p);\n\
+         };\n";
+    // The same admitted indices in other text: the pin no longer matches
+    // (`contract-changed`), so the hold is the caller's only obstacle.
+    let bounds_v2 = bounds_v1.replace("0 <= #i && #i < 2", "0 <= #i && #i <= 1");
+    let resource = "module contract;\n\
+         extern fn dispose(p: ptr<mut, u8>) -> unit\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             requires resource_revision(flexible);\n\
+             ensures normal resource_released(p, nonnull);\n\
+             ensures normal resource_return_none();\n\
+         };\n";
+    fs::write(contracts_dir.join("meta.qv"), bounds_v1).unwrap();
+    fs::write(contracts_dir.join("heap.qv"), resource).unwrap();
+    fs::write(
+        root.join("providers/contract-load-path.json"),
+        serde_json::to_string_pretty(&json!({
+            "schema_version": 1,
+            "crates": [{
+                "name": "quirin-provider-alpha",
+                "namespace": "alpha",
+                "version": "0.1.0",
+                "contracts": "quirin-provider-alpha/contracts",
+                "dependencies": [],
+                "modules": ["alpha/heap.qv", "alpha/meta.qv"],
+                "published": {},
+                "resource_view": ["alpha/heap.qv"],
+                "bounds_view": ["alpha/meta.qv"],
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        root.join("contracts.json"),
+        json!({
+            "schema_version": 2,
+            "load_path": "providers/contract-load-path.json",
+            "modules": ["quirin-provider-alpha:alpha/heap.qv"],
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let write_profile = |commit: &str, pick_src: &str| {
+        let profile = root.join("profiles/sample");
+        fs::create_dir_all(&profile).unwrap();
+        fs::write(
+            profile.join("profile.json"),
+            json!({
+                "schema_version": 1,
+                "source_set": "sample",
+                "pins": {"sample": {"git_commit": commit, "clean_paths": [], "description": "bounds checkpoint fixture"}},
+                "libraries": {"alpha": {
+                    "pin": "sample",
+                    "source_roots": [{"root": "alpha", "selection": "top_level"}],
+                    "audited_files": [
+                        {"path": "alpha/pick.c", "sha256": sha256_hex(pick_src.as_bytes())},
+                        {"path": "alpha/use_pick.c", "sha256": sha256_hex(use_pick.as_bytes())},
+                    ],
+                    "source_witnesses": [], "permitted_mechanisms": [], "operation_summaries": {},
+                    "api_dispositions": {}, "accepted_builds": [], "required_evidence": [], "typed_import": null,
+                    "callback_summaries": {}, "boolean_field_models": [], "provider": null,
+                }},
+                "resource_contract_manifest": "../../contracts.json",
+                "provider_manifests": [],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        fs::write(
+            profile.join("audit.json"),
+            json!({"schema_version": 1, "libraries": [{"library": "alpha", "label": null}]})
+                .to_string(),
+        )
+        .unwrap();
+    };
+    write_profile(&head(), pick_keeps);
+    fs::write(
+        root.join("compile_commands.json"),
+        json!([
+            {
+                "directory": checkout,
+                "file": "alpha/pick.c",
+                "arguments": [&clang, "-std=c11", "-c", "alpha/pick.c", "-o", "alpha/pick.o"],
+            },
+            {
+                "directory": checkout,
+                "file": "alpha/use_pick.c",
+                "arguments": [&clang, "-std=c11", "-c", "alpha/use_pick.c", "-o", "alpha/use_pick.o"],
+            },
+        ])
+        .to_string(),
+    )
+    .unwrap();
+
+    let pin_bounds = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+            .current_dir(&root)
+            .args([
+                "pin",
+                "--bounds",
+                "--source-root",
+                "checkout",
+                "--load-path",
+                "providers/contract-load-path.json",
+            ])
+            .output()
+            .unwrap();
+        succeeded(&out);
+    };
+    let run_current = |out_dir: &str, extra: &[&str], bounds_file: &str| {
+        Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+            .current_dir(&root)
+            .env("QCORE_BOUNDS_PROPERTY", root.join(bounds_file))
+            .args([
+                "current",
+                "--checkout",
+                "checkout",
+                "--profile-directory",
+                "profiles/sample",
+                "--compile-database",
+                "compile_commands.json",
+                "--report",
+                &format!("{out_dir}/report.json"),
+                "--monkey-source-report",
+                &format!("{out_dir}/monkey-source.json"),
+            ])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let verdict_of = |bounds_file: &str, func: &str| -> String {
+        fs::read_to_string(root.join(bounds_file))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+            .find(|row| row["function"] == func)
+            .unwrap()["bounds"]["verdict"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+
+    // 1. Clean pinned run: `pick_caller` is Safe, byte-identical to whole run.
+    pin_bounds();
+    succeeded(&run_current(
+        "clean-qo",
+        &["--jobs", "1", "--checkpoint-dir", "qo"],
+        "clean-qo/bounds.jsonl",
+    ));
+    succeeded(&run_current(
+        "clean-whole",
+        &["--jobs", "1"],
+        "clean-whole/bounds.jsonl",
+    ));
+    assert_eq!(verdict_of("clean-qo/bounds.jsonl", "pick_caller"), "Safe");
+    assert_eq!(
+        fs::read(root.join("clean-qo/bounds.jsonl")).unwrap(),
+        fs::read(root.join("clean-whole/bounds.jsonl")).unwrap()
+    );
+
+    // Save one v1 checkpoint to test cross-environment compose refusal.
+    // The files the run record names, never a directory walk.
+    let record: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("qo/checkpoint-run.json")).unwrap()).unwrap();
+    let v1_files: Vec<PathBuf> = record["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| root.join(format!("qo/{}.qo", group["group"].as_str().unwrap())))
+        .collect();
+    assert_eq!(v1_files.len(), 2);
+    let saved_v1 = root.join("saved-v1.qo");
+    fs::copy(&v1_files[0], &saved_v1).unwrap();
+
+    // 2. Changed bounds environment (contract clause edited without re-pin):
+    //    `--resume` recomputes (`bounds environment differs`) and `pick_caller`
+    //    drops from Safe to Pending; composing a v1 checkpoint with a v2 one
+    //    refuses (`bounds environment`).
+    fs::write(contracts_dir.join("meta.qv"), &bounds_v2).unwrap();
+    let changed = run_current(
+        "changed-qo",
+        &["--jobs", "1", "--checkpoint-dir", "qo", "--resume"],
+        "changed-qo/bounds.jsonl",
+    );
+    succeeded(&changed);
+    let stderr = String::from_utf8_lossy(&changed.stderr);
+    assert!(
+        stderr.contains("recomputed (bounds environment differs)"),
+        "{stderr}"
+    );
+    assert_eq!(
+        verdict_of("changed-qo/bounds.jsonl", "pick_caller"),
+        "Pending"
+    );
+
+    let mut mix_cmd = Command::new(env!("CARGO_BIN_EXE_quirin-audit"));
+    mix_cmd
+        .current_dir(&root)
+        .env("QCORE_BOUNDS_PROPERTY", root.join("mixed/bounds.jsonl"))
+        .args(["checkpoint", "compose", "--report", "mixed/report.json"])
+        .arg(&saved_v1)
+        .arg(&v1_files[1]);
+    let mixed = mix_cmd.output().unwrap();
+    refused(&mixed, "bounds environment");
+
+    // 3. Cross-unit bounds refutation under checkpoints: restore bounds_v1,
+    //    make `pick.c` refute its declaration, commit and re-pin. Phase one
+    //    finds the refutation; phase two recomputes cached checkpoints under
+    //    the non-empty bounds refutation table (`bounds refutation table
+    //    differs`), withdrawing `pick` from `pick_caller` (`Safe` -> `Unknown`),
+    //    byte-identical to the non-checkpointed two-phase run.
+    fs::write(contracts_dir.join("meta.qv"), bounds_v1).unwrap();
+    fs::write(checkout.join("alpha/pick.c"), pick_refutes).unwrap();
+    git(&checkout, &["add", "alpha/pick.c"]);
+    git(
+        &checkout,
+        &[
+            "-c",
+            "user.name=Checkpoint Bounds Fixture",
+            "-c",
+            "user.email=checkpoint@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "refute",
+        ],
+    );
+    write_profile(&head(), pick_refutes);
+    pin_bounds();
+    let refuted_qo = run_current(
+        "refute-qo",
+        &["--jobs", "1", "--checkpoint-dir", "qo-refute", "--resume"],
+        "refute-qo/bounds.jsonl",
+    );
+    succeeded(&refuted_qo);
+    let stderr = String::from_utf8_lossy(&refuted_qo.stderr);
+    assert!(
+        stderr.contains("recomputed (bounds refutation table differs)"),
+        "{stderr}"
+    );
+    succeeded(&run_current(
+        "refute-whole",
+        &["--jobs", "1"],
+        "refute-whole/bounds.jsonl",
+    ));
+    assert_eq!(
+        verdict_of("refute-qo/bounds.jsonl", "pick_caller"),
+        "Unknown"
+    );
+    assert_eq!(
+        fs::read(root.join("refute-qo/bounds.jsonl")).unwrap(),
+        fs::read(root.join("refute-whole/bounds.jsonl")).unwrap()
+    );
+    assert_eq!(
+        fs::read(root.join("refute-qo/bounds.contracts.json")).unwrap(),
+        fs::read(root.join("refute-whole/bounds.contracts.json")).unwrap()
     );
 }

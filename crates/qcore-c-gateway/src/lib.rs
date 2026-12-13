@@ -296,6 +296,10 @@ mod function_reading_reuse;
 // Card W47-ACCESS-PATH-POSITIONS: the typed reader in condition operands,
 // returns and call actuals.
 mod typed_access_positions;
+// Card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL, amending rule 10k): pure
+// decisions for explicit identity-preserving pointer casts and unevaluated
+// `sizeof` operands in typed call actuals.
+pub mod typed_actual_cast_sizeof;
 // Card W47-ACCESS-PATH-POSITION-RESIDUALS (rule 10n).
 mod typed_position_shapes;
 // Card MEMBER-ACCESS-PROJECTION (rule 38h): an uninitialized declaration the

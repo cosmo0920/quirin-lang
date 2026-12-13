@@ -192,6 +192,306 @@ pub(super) fn read(tokens: &[Token], function: &str) -> Option<Frame> {
     })
 }
 
+/// Exact read-only string-keyed `child`/`next` lookup frame (`get_object_item`).
+/// Establishes only that every non-NULL return is reached from `parent->child`
+/// along `->next` links without mutating the list; caller string-key membership
+/// remains separate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct KeyedFrame {
+    pub record: String,
+    pub parent: String,
+    pub key: String,
+    pub case_sensitive: String,
+    pub cursor: String,
+}
+
+/// Exact two-parameter wrapper over a checked [`KeyedFrame`]
+/// (`cJSON_GetObjectItem` / `cJSON_GetObjectItemCaseSensitive`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct KeyedWrapper {
+    pub record: String,
+    pub callee: String,
+    pub case_sensitive: bool,
+}
+
+const KEYED_BODY: &str = "{ TYPE * C = 0; \
+    if ((P == 0) || (N == 0)) { return 0; } \
+    C = P->child; \
+    if (CS) { \
+        while ((C != 0) && (C->string != 0) && (CMP_S(N, C->string) != 0)) { \
+            C = C->next; \
+        } \
+    } else { \
+        while ((C != 0) && (CMP_I((const unsigned char *)N, (const unsigned char *)(C->string)) != 0)) { \
+            C = C->next; \
+        } \
+    } \
+    if ((C == 0) || (C->string == 0)) { return 0; } \
+    return C; }";
+
+fn record_pointer_parameter<'a>(group: &[&'a str], name: &str) -> Option<Vec<&'a str>> {
+    let group = group.strip_prefix(&["const"]).unwrap_or(group);
+    match group {
+        [alias, "*", n] if *n == name && super::is_identifier(alias) => Some(vec![*alias]),
+        [alias, "*", "const", n] if *n == name && super::is_identifier(alias) => Some(vec![*alias]),
+        ["struct", tag, "*", n] if *n == name && super::is_identifier(tag) => {
+            Some(vec!["struct", *tag])
+        }
+        ["struct", tag, "*", "const", n] if *n == name && super::is_identifier(tag) => {
+            Some(vec!["struct", *tag])
+        }
+        _ => None,
+    }
+}
+
+fn const_char_pointer_parameter(group: &[&str], name: &str) -> bool {
+    matches!(
+        group,
+        ["const", "char", "*", n] | ["const", "char", "*", "const", n] if *n == name
+    )
+}
+
+fn has_record_pointer_return(tokens: &[Token], open: usize, type_words: &[&str]) -> bool {
+    let Some(function_at) = open.checked_sub(1) else {
+        return false;
+    };
+    let mut ret = type_words.to_vec();
+    ret.push("*");
+    let Some(before) = function_at.checked_sub(ret.len()) else {
+        return false;
+    };
+    if !tokens[before..function_at]
+        .iter()
+        .map(|t| t.text.as_str())
+        .eq(ret)
+    {
+        return false;
+    }
+    before == 0 || matches!(tokens[before - 1].text.as_str(), ";" | "}" | "static")
+}
+
+pub(super) fn read_keyed(tokens: &[Token], function: &str) -> Option<KeyedFrame> {
+    let parameters = function_parameters(tokens, function)?;
+    let [Some(parent), Some(key), Some(case_sensitive)] = parameters.as_slice() else {
+        return None;
+    };
+    let (start, _) = find_function_body(tokens, function)?;
+    let end = matching(tokens, start, "{", "}")?;
+    let (open, close) = function_parameter_range(tokens, function, start)?;
+    let parameter_words = tokens[open + 1..close]
+        .iter()
+        .map(|t| t.text.as_str())
+        .collect::<Vec<_>>();
+    let groups = parameter_words.split(|w| *w == ",").collect::<Vec<_>>();
+    let [first, second, third] = groups.as_slice() else {
+        return None;
+    };
+    let type_words = record_pointer_parameter(first, parent)?;
+    if !const_char_pointer_parameter(second, key) {
+        return None;
+    }
+    let (cs_name, cs_specs) = third.split_last()?;
+    if cs_name != case_sensitive {
+        return None;
+    }
+    let cs_specs = cs_specs.strip_prefix(&["const"]).unwrap_or(cs_specs);
+    if cs_specs.is_empty() || !has_record_pointer_return(tokens, open, &type_words) {
+        return None;
+    }
+    let body = tokens[start..=end]
+        .iter()
+        .map(|t| t.text.as_str())
+        .collect::<Vec<_>>();
+    let mut declaration = vec!["{"];
+    declaration.extend_from_slice(&type_words);
+    declaration.push("*");
+    if !body.starts_with(&declaration) {
+        return None;
+    }
+    let cursor = *body.get(declaration.len())?;
+    let reserved = ["child", "next", "string"];
+    if !super::is_identifier(cursor)
+        || [parent.as_str(), key.as_str(), case_sensitive.as_str()].contains(&cursor)
+        || reserved.contains(&cursor)
+        || parent == key
+        || parent == case_sensitive
+        || key == case_sensitive
+        || reserved.contains(&parent.as_str())
+        || reserved.contains(&key.as_str())
+        || reserved.contains(&case_sensitive.as_str())
+    {
+        return None;
+    }
+    let mut normalized = vec!["{".to_owned(), "TYPE".to_owned()];
+    normalized.extend(body[1 + type_words.len()..].iter().map(|word| {
+        if *word == parent {
+            "P"
+        } else if *word == key {
+            "N"
+        } else if *word == case_sensitive {
+            "CS"
+        } else if *word == cursor {
+            "C"
+        } else {
+            word
+        }
+        .to_string()
+    }));
+    let mut actual = nulls(normalized);
+    let expected: Vec<String> = super::tokenize(KEYED_BODY)
+        .into_iter()
+        .map(|t| t.text)
+        .collect();
+    let expected = nulls(expected);
+    if actual.len() != expected.len() {
+        return None;
+    }
+    let cmp_s_at = expected.iter().position(|w| w == "CMP_S")?;
+    let cmp_i_at = expected.iter().position(|w| w == "CMP_I")?;
+    let cmp_s = actual.get(cmp_s_at)?.clone();
+    let cmp_i = actual.get(cmp_i_at)?.clone();
+    for cmp in [&cmp_s, &cmp_i] {
+        if !super::is_identifier(cmp)
+            || [
+                parent.as_str(),
+                key.as_str(),
+                case_sensitive.as_str(),
+                cursor,
+                function,
+                "child",
+                "next",
+                "string",
+            ]
+            .contains(&cmp.as_str())
+        {
+            return None;
+        }
+    }
+    actual[cmp_s_at] = "CMP_S".to_owned();
+    actual[cmp_i_at] = "CMP_I".to_owned();
+    if actual != expected {
+        return None;
+    }
+    // Check record completeness, integer flag type, and exact mutable unqualified
+    // `child`, `next`, and `string` field declarations.
+    let words = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+    let model = crate::typed_field_access::TypedAccessModel::read(&words);
+    let tag = match type_words.as_slice() {
+        [alias] => model.defining_struct_alias(alias)?,
+        ["struct", tag] if model.record_definition_is_complete(tag) => tag,
+        _ => return None,
+    };
+    model.integer_class(cs_specs)?;
+    for member in ["child", "next"] {
+        if model.record_pointer_field(tag, member) != Some(tag) {
+            return None;
+        }
+    }
+    let definitions = words
+        .windows(3)
+        .enumerate()
+        .filter_map(|(at, w)| (w == ["struct", tag, "{"]).then_some(at + 2))
+        .collect::<Vec<_>>();
+    let [record_open] = definitions.as_slice() else {
+        return None;
+    };
+    let record_close = matching(tokens, *record_open, "{", "}")?;
+    for member in ["child", "next"] {
+        let declarations = words[record_open + 1..record_close]
+            .split(|word| *word == ";")
+            .filter(|group| group.last() == Some(&member))
+            .collect::<Vec<_>>();
+        if declarations.as_slice() != [&["struct", tag, "*", member][..]] {
+            return None;
+        }
+    }
+    let string_declarations = words[record_open + 1..record_close]
+        .split(|word| *word == ";")
+        .filter(|group| group.last() == Some(&"string"))
+        .collect::<Vec<_>>();
+    if string_declarations.as_slice() != [&["char", "*", "string"][..]] {
+        return None;
+    }
+    Some(KeyedFrame {
+        record: tag.to_owned(),
+        parent: parent.clone(),
+        key: key.clone(),
+        case_sensitive: case_sensitive.clone(),
+        cursor: cursor.to_owned(),
+    })
+}
+
+pub(super) fn read_keyed_wrapper(tokens: &[Token], function: &str) -> Option<KeyedWrapper> {
+    let parameters = function_parameters(tokens, function)?;
+    let [Some(parent), Some(key)] = parameters.as_slice() else {
+        return None;
+    };
+    let (start, _) = find_function_body(tokens, function)?;
+    let end = matching(tokens, start, "{", "}")?;
+    let (open, close) = function_parameter_range(tokens, function, start)?;
+    let parameter_words = tokens[open + 1..close]
+        .iter()
+        .map(|t| t.text.as_str())
+        .collect::<Vec<_>>();
+    let groups = parameter_words.split(|w| *w == ",").collect::<Vec<_>>();
+    let [first, second] = groups.as_slice() else {
+        return None;
+    };
+    let type_words = record_pointer_parameter(first, parent)?;
+    if !const_char_pointer_parameter(second, key)
+        || parent == key
+        || !has_record_pointer_return(tokens, open, &type_words)
+    {
+        return None;
+    }
+    let body = tokens[start..=end]
+        .iter()
+        .map(|t| t.text.as_str())
+        .collect::<Vec<_>>();
+    let ["{", "return", callee, "(", p, ",", k, ",", rest @ ..] = body.as_slice() else {
+        return None;
+    };
+    let [flag @ .., ")", ";", "}"] = rest else {
+        return None;
+    };
+    if *p != parent || *k != key || !super::is_identifier(callee) || *callee == function {
+        return None;
+    }
+    let words = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+    let model = crate::typed_field_access::TypedAccessModel::read(&words);
+    // The flag is a literal `0`/`1`, or that literal cast to an integer type
+    // as the preprocessor prints cJSON's `false`/`true`
+    // (`((cJSON_bool)0)`, `cJSON_bool` an `int` typedef).
+    let literal = match flag {
+        [literal] => *literal,
+        ["(", "(", cast, ")", literal, ")"]
+            if super::is_identifier(cast) && model.integer_class(&[*cast]).is_some() =>
+        {
+            *literal
+        }
+        _ => return None,
+    };
+    let case_sensitive = match literal {
+        "0" => false,
+        "1" => true,
+        _ => return None,
+    };
+    let inner = read_keyed(tokens, callee)?;
+    let tag = match type_words.as_slice() {
+        [alias] => model.defining_struct_alias(alias)?,
+        ["struct", tag] if model.record_definition_is_complete(tag) => tag,
+        _ => return None,
+    };
+    if tag != inner.record {
+        return None;
+    }
+    Some(KeyedWrapper {
+        record: inner.record,
+        callee: (*callee).to_owned(),
+        case_sensitive,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

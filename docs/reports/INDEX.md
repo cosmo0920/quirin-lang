@@ -710,6 +710,18 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fba-integration](fba-integration/README.md) | FBA-INTEGRATION: FT-4 Batch A, immediate soundness fixes |
 
+| [fl-01-w48-bottom-up-residual-plan](fl-01-w48-bottom-up-residual-plan/README.md) | FL-01: string-keyed removed-selection frames (W48-BOTTOM-UP-RESIDUAL-PLAN, first slice) |
+
+| [fl-02-cg16-bounds-contract-transport](fl-02-cg16-bounds-contract-transport/README.md) | FL-02: bounds checkpoint transport and G05a inclusion (CG16-BOUNDS-CONTRACT-TRANSPORT) |
+
+| [fl-03-w44-callee-no-corpus-body](fl-03-w44-callee-no-corpus-body/README.md) | FL-03: W44-CALLEE-NO-CORPUS-BODY, OpenSSL slice |
+
+| [fl-04-premise-flow-production-discharge](fl-04-premise-flow-production-discharge/README.md) | FL-04: PREMISE-FLOW-PRODUCTION-DISCHARGE (first slice) |
+
+| [fl-05-w44-call-argument-untyped-actual](fl-05-w44-call-argument-untyped-actual/README.md) | FL-05: casts and unevaluated `sizeof` in typed call actuals |
+
+| [fl-integration](fl-integration/README.md) | FL-INTEGRATION: five named follow-ups (FL batch) |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

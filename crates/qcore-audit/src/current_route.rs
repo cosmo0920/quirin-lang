@@ -743,16 +743,21 @@ pub fn run_current_route_with_options(
             unresolved,
             tasks,
         };
-        // Card W45-REFUTED-CONTRACT-WITHDRAWAL: phase one under the loaded
-        // contracts; when the composed rows refute a declaration, every group
-        // again under that table, whose digest joins each group's identity.
+        // Card W45-REFUTED-CONTRACT-WITHDRAWAL & FL-02: phase one under the
+        // loaded contracts (custody and bounds); when either table is not
+        // empty, every group again under both tables, whose digests join each
+        // group's identity.
         audit.set_refuted_table(&qcore_schemas::contract_refutation::RefutationTable::new());
-        let (failed, found) = crate::checkpoint_run::run(route, &audit, plan.clone(), options)?;
-        if found.is_empty() {
+        crate::bounds_selection::apply_refutation_table(&std::collections::BTreeSet::new());
+        let (failed, found, bounds_found) =
+            crate::checkpoint_run::run(route, &audit, plan.clone(), options)?;
+        if found.is_empty() && bounds_found.is_empty() {
             return Ok(failed);
         }
         audit.set_refuted_table(&found);
-        return crate::checkpoint_run::run(route, &audit, plan, options).map(|(failed, _)| failed);
+        crate::bounds_selection::apply_refutation_table(&bounds_found);
+        return crate::checkpoint_run::run(route, &audit, plan, options)
+            .map(|(failed, _, _)| failed);
     }
     if let Some(library_table) = route.library_providers {
         if opted {

@@ -64,18 +64,27 @@ const DECLARATIONS: &str = "struct cJSON *dt_alloc(void); void dt_free(struct cJ
 const CALLER: &str = "struct cJSON *p=dt_alloc(); struct cJSON *i=dt_alloc(); dt_store(p,i); p->child=i; cJSON_DeleteItemFromArray(p,0); dt_free(p);";
 const ARRAY_WRAPPERS: [&str; 2] = ["cJSON_DetachItemFromArray", "cJSON_DeleteItemFromArray"];
 
-/// The rows rule 33 makes `Safe` in this unit.
-const ADMITTED_BY_RULE_33: [&str; 3] = [
+/// The rows rule 33 makes `Safe` in this unit: both array wrappers, all four
+/// keyed object wrappers, and the decimal-constant array caller.
+const ADMITTED_BY_RULE_33: [&str; 7] = [
     "cJSON_DetachItemFromArray",
     "cJSON_DeleteItemFromArray",
+    "cJSON_DetachItemFromObject",
+    "cJSON_DetachItemFromObjectCaseSensitive",
+    "cJSON_DeleteItemFromObject",
+    "cJSON_DeleteItemFromObjectCaseSensitive",
     "subject",
 ];
 
-/// Every row that is `Safe` in this unit with rule 33 on: rule 33's three and
+/// Every row that is `Safe` in this unit with rule 33 on: rule 33's seven and
 /// the lookups, which no rule-33 reading decides.
-const SAFE_WITH_RULE_33: [&str; 7] = [
+const SAFE_WITH_RULE_33: [&str; 11] = [
     "cJSON_DetachItemFromArray",
     "cJSON_DeleteItemFromArray",
+    "cJSON_DetachItemFromObject",
+    "cJSON_DetachItemFromObjectCaseSensitive",
+    "cJSON_DeleteItemFromObject",
+    "cJSON_DeleteItemFromObjectCaseSensitive",
     "subject",
     "cJSON_GetArrayItem",
     "cJSON_GetObjectItem",
@@ -83,12 +92,22 @@ const SAFE_WITH_RULE_33: [&str; 7] = [
     "get_array_item",
 ];
 
-/// The pre-rule-33 refusals (rule 33's report, BASE column): `F`'s return
-/// nests the lookup, `G` nests `F`, and the caller calls an uncontracted
-/// function.
-const PRE_RULE_33_REFUSALS: [(&str, &str); 3] = [
+/// The pre-rule-33 refusals: array `F`'s return nests the lookup, object `F`'s
+/// return calls detach in return expression, `G` nests `F`, and the caller
+/// calls an uncontracted function.
+const PRE_RULE_33_REFUSALS: [(&str, &str); 7] = [
     ("cJSON_DetachItemFromArray", "get_array_item"),
     ("cJSON_DeleteItemFromArray", "cJSON_DetachItemFromArray"),
+    ("cJSON_DetachItemFromObject", "return expression"),
+    (
+        "cJSON_DetachItemFromObjectCaseSensitive",
+        "return expression",
+    ),
+    ("cJSON_DeleteItemFromObject", "cJSON_DetachItemFromObject"),
+    (
+        "cJSON_DeleteItemFromObjectCaseSensitive",
+        "cJSON_DetachItemFromObjectCaseSensitive",
+    ),
     ("subject", "cJSON_DeleteItemFromArray"),
 ];
 
