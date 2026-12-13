@@ -22,7 +22,7 @@ exact-Context `Warrant::Observed` evidence, classifies `Discharged`, `Open` or
 Held evidence is not source truth: a `Discharged` outcome contributes `Safe`
 only with a sealed `SourceCorrespondence` for the same discharge digest and
 Context, and nothing produces one yet, so every contribution is `Unknown`.
-`QCore.PremiseFlowConsumer` (24 audited theorems, no project axioms) is bound
+`QCore.PremiseFlowConsumer` (24 theorems, plus 4 generated vector theorems; 28 audited, no project axioms) is bound
 to Rust by 42 decision vectors. No verdict, lock or pinned expectation moves.
 The follow-up is amended to the correspondence producer, route adoption,
 wider scope and lifecycle lowering.
@@ -92,7 +92,7 @@ invariant 2 (Safe only after all obligations discharge). The fix:
 
 No other `crates/*/src` file changes, and no analyzer route calls the consumer.
 
-## 4. Theorems (QCore.PremiseFlowConsumer, 24 audited)
+## 4. Theorems (QCore.PremiseFlowConsumer 24, vectors 4; AuditPremiseFlowConsumer prints 28)
 
 Admission refusals (`consume = none`): `zero_epoch_refuses`,
 `out_of_scope_refuses`, `stale_identity_refuses`, `erased_legacy_refuses`,
@@ -163,6 +163,10 @@ contract, contract lock or pinned expectation changes.
 - The `3ca1509cf` Safe path (section 2) was reachable only from tests, so it
   moved no verdict. It would have become a Safe-from-fixture route as soon as
   a caller adopted it.
+- The first scoped gate (`private/gate-2`, tip `7c46d8250`) failed one Python
+  test, `test_every_vector_file_is_audited_in_lean`: the audit must import the
+  generated vectors module and print its theorems' axioms. Fixed in
+  `b8360bf79` (audit 24 -> 28 theorems); the gate was rerun.
 - The old gate output directory `private/gate` from the earlier session made
   `gate_scope.py --out` refuse (it creates the directory exclusively). This
   gate used `private/gate-2`.
@@ -181,7 +185,7 @@ Logs are under the worktree's `private/`.
 |---|---|---|
 | `gate_slot.py build -- cargo test -p qcore-contract --test premise_flow_consumer` | 0 | 6 passed |
 | `cargo test -p qcore-c-gateway --test premise_flow_dependencies`; `cargo test -p qcore-contract --doc premise_flow_consumer` | 0 | 2 passed; 3 compile_fail passed |
-| `gate_lean.py --module QCore.PremiseFlowConsumer --module QCore.Vectors.PremiseFlowConsumerVectors --audit AuditPremiseFlowConsumer.lean` | 0 | 24 theorems, no project axioms |
+| `gate_lean.py --module QCore.PremiseFlowConsumer --module QCore.Vectors.PremiseFlowConsumerVectors --audit AuditPremiseFlowConsumer.lean` | 0 | 24 theorems (before the vector audit fix), no project axioms |
 | `cargo clippy -p qcore-contract -p qcore-c-gateway --all-targets -D warnings`, then `cargo fmt` | 0 | clean |
 | `cargo clippy ... --target x86_64-pc-windows-msvc --keep-going -D warnings` | 0 | clean |
 | `gen_decision_vectors.py --check` | 0 | 23 vector files |
