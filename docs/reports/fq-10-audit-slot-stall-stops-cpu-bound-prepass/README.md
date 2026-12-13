@@ -100,19 +100,63 @@ progress calls and are otherwise behaviour-preserving.
 
 ## Measurement
 
-MEASUREMENT_PENDING
+One opt-in `current` run of the card's release binary
+(`target/release/quirin-audit` at `3ecd05d14`), over the prepared Fluent Bit
+`1a9b0d532` tree (`private/fb-1a9b0d532`, 1,421 database entries), with
+AUDIT-WALL-TIME-MEASURE's own `opt-in-current.sh` (`--monkey-linked`, the
+opt-in provider selection, `QCORE_AUDIT_PROGRESS=1`, 8 jobs), in an `audit`
+slot with the default 2 h stall timeout and `--deadline 140m`. The slot
+exported its default progress file (receipt `limits.progress_file_from`:
+`default`; the file was removed at the end). Admitted 17:54:38Z after a
+2 h 17 min queue wait; stopped by the card (SIGTERM to its own `quirin-audit`,
+child exit 143) at 18:02:50Z, 8 min in and well into the unit phase, once
+the pre-pass was measured, so as not to hold an audit slot the queue was
+waiting for. No breach; peak tree RSS 8,997,968 KiB. Logs under the
+worktree's `private/measure/` (`full-j8/run.stderr`, `full-j8-slot.json`).
+
+| Sync pre-pass event (launch-relative) | s |
+|---|---:|
+| begin (after the member-facts pre-pass, 194.4 s) | 225.5 |
+| 1,391 file(s) read; 10p loop-owner census begin | 225.5 |
+| thread-entry census read (29,420 definitions) | 226.6 |
+| 10p census end | 234.5 |
+| 10q census: statements read (3,794 trees) | 236.7 |
+| 10q C5 begin, 569 test roots, 8 workers | 236.9 |
+| C5 end; 30 spawned entries | 243.0 |
+| 10q census read, 2,895 sites | 243.5 |
+| 10q census end | 251.6 |
+| end, 26.7 s | 252.2 |
+
+619 progress events inside the pre-pass; the longest gap between two is
+8.1 s (between `10q census: read` and the census's end, the site decisions),
+the next 7.9 s (inside the 10p census after its reading). Against a 2 h stall
+timeout the pre-pass now reports progress at least every 8.1 s.
+
+**The pre-pass itself is no longer long on this base.** The full-database
+sync pre-pass took 26.7 s, against more than 7,518 s in AUDIT-WALL-TIME-MEASURE
+(base `95fca963b`) and not finishing a 1,340-entry cut in 95 min in r126's
+measurement. The change is `5bf862897` (2026-12-07, "bound sync/member prepass
+memory"), which gave every C5 test root and spawned entry a step budget
+(`ROOT_STEP_BUDGET` = `ENTRY_STEP_BUDGET` = 200,000; an exhausted root reads as
+unresolved) and runs test roots on up to 8 threads. Whether its 10p/10q facts
+equal an unbudgeted reading is `SYNC-PREPASS-WALL-TIME`'s identity question,
+not this card's; the measurement is appended to that entry.
 
 ## What stays open
 
-- `SYNC-PREPASS-WALL-TIME` (unchanged): the pre-pass is still long; this card
-  makes it observable, not short.
-- A single C5 root, one file of the thread-entry read, or the statement-tree
-  stage that ran longer than the stall timeout would still show no event in
-  that window; MEASUREMENT_GAP
+- `SYNC-PREPASS-WALL-TIME` stays open with this card's measurement appended:
+  the phase is now 26.7 s on the full database, and what remains there is
+  the identity of the budgeted reading's facts and the memory bound.
+- By design a census step that itself ran longer than the stall timeout (one
+  C5 root, the 10p reading after its files, the site decisions) would show no
+  event in that window: the notes mark finished work, not a timer, so a hung
+  step is still stopped. Measured, the longest such step is 8.1 s.
 
 ## Findings
 
-- None outside scope.
+- The sync pre-pass is 26.7 s on the full Fluent Bit 1a9b0d532 database at
+  this base (above): the premise of `SYNC-PREPASS-WALL-TIME`'s title no
+  longer holds since `5bf862897`. Recorded on that entry, not retired here.
 
 ## Files likely to conflict
 
@@ -123,4 +167,25 @@ work), `docs/agents/validation.md` (Gate slots).
 
 ## Gate
 
-GATE_TABLE
+Scoped gate, `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base
+bfdd25118 --out private/gate` at head `ea17a024d` (scope: full, because the
+diff reaches qcore-c-gateway; no `--full` or `--landing`); log
+`private/gate-run.log`, record `private/gate/gate.json` (worktree-private).
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules | 0 | 1 |
+| fmt | 0 | |
+| clippy (`--all-targets -D warnings`) | 0 | |
+| python (`unittest discover -s scripts/tests`) | 0 | 926 tests |
+| rust-suite (`run_test_binaries.py`) | 0 | 762 units, 11,077 passed, 0 failed, 25 ignored (9,569 s, mostly the slot queue) |
+| probe reevaluation_probe | 0 | |
+| probe reevaluation_followup | 0 | |
+| Lean audits (`gate_slot.py lean -- check_lean_audits.py`) | 0 | 653 audits (no proof change) |
+| Windows-target Clippy (qcore-c-gateway, qcore-audit, quirin-source-analysis, `--all-targets -D warnings`) | 0 | |
+| LLP64 fixture scan over the new tests | 0 | 0 counted |
+| `apply_amendments.py --check` | 0 | |
+
+Before the gate: the five gate_slot test modules (155 tests) and the new Rust
+tests passed in their own runs. The measurement and this record commit change
+only the report and its amendments, so the gate was not rerun.
