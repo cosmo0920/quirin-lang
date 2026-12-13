@@ -141,8 +141,9 @@ theorem a_removed_view_is_its_place (transfer : Int → Int) (c : ConvClass) (ta
 The typed return reader reads a top-level explicit cast of a returned value
 as its operand only for a `qualifier`, `byte-view` or `typed-view` class with
 no `volatile` or `_Atomic` result pointee
-(`typed_access_positions::strips_return_cast`, bound to
-`RETURN_IDENTITY_CAST_VECTORS`). The operand is then read by the unchanged
+(`typed_access_positions::strips_return_cast`, bound by the single-source
+`crates/qcore-c-gateway/tests/vectors/return_identity_cast.vectors.json`,
+generated as `QCore.Vectors.ReturnCastViewVectors`). The operand is then read by the unchanged
 reader under the unchanged never-bound, not-`may_bind` root premise. -/
 
 /-- The classes a returned cast is read through. -/
@@ -156,19 +157,6 @@ def stripsReturnClass : ConvClass → Bool
 `qualifiedResult` is a `volatile` or `_Atomic` result pointee. -/
 def stripsReturnCast (c : ConvClass) (qualifiedResult : Bool) : Bool :=
   !qualifiedResult && stripsReturnClass c
-
-/-- The Rust's `RETURN_IDENTITY_CAST_VECTORS`. -/
-def returnIdentityCastVectors : List (ConvClass × Bool × Bool) :=
-  [ (.qualifier, false, true), (.byteView, false, true), (.typedView, false, true),
-    (.qualifier, true, false), (.byteView, true, false), (.punnedView, false, false),
-    (.functionPointer, false, false), (.functionObject, false, false),
-    (.integerToPointer, false, false), (.nullPointer, false, false),
-    (.pointerToInteger, false, false), (.scalar, false, false), (.atomic, false, false),
-    (.unlisted, false, false) ]
-
-theorem return_identity_cast_vectors_hold :
-    returnIdentityCastVectors.all (fun (c, q, r) => stripsReturnCast c q == r) = true := by
-  decide
 
 /-- Only the three identity-preserving classes the rule names are read
 through. -/

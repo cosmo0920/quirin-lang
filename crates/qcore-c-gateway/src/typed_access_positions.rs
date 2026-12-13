@@ -167,26 +167,6 @@ pub(crate) fn strips_return_cast(class: ConversionClass, qualified_result: bool)
         )
 }
 
-/// `(class, volatile or _Atomic result pointee, stripped)`: the vectors
-/// `QCore.ReturnCastView.returnIdentityCastVectors` restates.
-#[cfg(test)]
-pub(crate) const RETURN_IDENTITY_CAST_VECTORS: &[(ConversionClass, bool, bool)] = &[
-    (ConversionClass::Qualifier, false, true),
-    (ConversionClass::ByteView, false, true),
-    (ConversionClass::TypedView, false, true),
-    (ConversionClass::Qualifier, true, false),
-    (ConversionClass::ByteView, true, false),
-    (ConversionClass::PunnedView, false, false),
-    (ConversionClass::FunctionPointer, false, false),
-    (ConversionClass::FunctionObject, false, false),
-    (ConversionClass::IntegerToPointer, false, false),
-    (ConversionClass::NullPointer, false, false),
-    (ConversionClass::PointerToInteger, false, false),
-    (ConversionClass::Scalar, false, false),
-    (ConversionClass::Atomic, false, false),
-    (ConversionClass::Unlisted, false, false),
-];
-
 /// The operand of a returned value's top-level explicit cast (through
 /// parentheses) that [`strips_return_cast`] admits and whose result passes
 /// the positive pointer test; `None` for every other node.
@@ -559,6 +539,7 @@ impl StatementIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decision_vectors;
     use crate::legacy_c::{CCompilerDialect, tokenize};
     use crate::typed_access_path::enter_source;
 
@@ -674,15 +655,39 @@ mod tests {
         });
     }
 
+    fn parse_class(name: &str) -> ConversionClass {
+        match name {
+            "qualifier" => ConversionClass::Qualifier,
+            "byteView" => ConversionClass::ByteView,
+            "typedView" => ConversionClass::TypedView,
+            "punnedView" => ConversionClass::PunnedView,
+            "functionPointer" => ConversionClass::FunctionPointer,
+            "functionObject" => ConversionClass::FunctionObject,
+            "integerToPointer" => ConversionClass::IntegerToPointer,
+            "nullPointer" => ConversionClass::NullPointer,
+            "pointerToInteger" => ConversionClass::PointerToInteger,
+            "scalar" => ConversionClass::Scalar,
+            "atomic" => ConversionClass::Atomic,
+            "unlisted" => ConversionClass::Unlisted,
+            other => panic!("unknown ConvClass `{other}`"),
+        }
+    }
+
+    /// Card K6-RETURN-IDENTITY-CAST: the single-source vectors
+    /// `QCore.Vectors.ReturnCastViewVectors` is generated from.
     #[test]
     fn k6_return_identity_cast_vectors_hold() {
-        for (class, qualified, expected) in RETURN_IDENTITY_CAST_VECTORS {
-            assert_eq!(
-                strips_return_cast(*class, *qualified),
-                *expected,
-                "{class:?} {qualified}"
-            );
-        }
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_identity_cast.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let actuals = harness.assert_table(
+            "return_identity_cast",
+            |row| strips_return_cast(parse_class(row.str("class")), row.bool("qualified_result")),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(actuals.len(), 14);
+        harness.finish();
     }
 
     fn returned(source: &str, expression: &str, pointer_root: fn(&str) -> bool) -> bool {

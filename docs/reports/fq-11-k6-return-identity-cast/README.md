@@ -22,8 +22,9 @@ no explicit cast of a returned value before, so the reading only answers
 returns it refused. A punned view, a function-pointer or function/object
 conversion, an integer or null made a pointer, a qualified result and a cast of
 a decayed array keep the refusal. `QCore.ReturnCastView` gains
-`stripsReturnCast` and eight audited theorems bound to
-`RETURN_IDENTITY_CAST_VECTORS`. No pinned verdict, lock or expectation moved.
+`stripsReturnCast` and seven audited theorems, bound to Rust by the
+single-source `return_identity_cast.vectors.json` (generated
+`QCore.Vectors.ReturnCastViewVectors`, two more audited theorems). No pinned verdict, lock or expectation moved.
 `rd_list_elem` itself stays Unknown: its `likely` guard puts `rl` in a
 `__builtin_expect` actual, which rule 5b's closure binds, refusing the uncast
 return identically (K5-BUILTIN-EXPECT-ROOT-CLOSURE, amended with the row).
@@ -44,13 +45,17 @@ explicit cast at the top of a return refused there. The follow-up was open.
   `cast_semantics::classify_node`, no `volatile`/`_Atomic` result pointee) and
   one hook in `StatementIndex::returned`: an admitted cast's operand is read by
   the unchanged `Reader::value` and must be pointer-valued; the root premise
-  check after it is unchanged. `RETURN_IDENTITY_CAST_VECTORS` (14 rows) and two
-  unit tests. The call-actual reader (`argument`) is untouched (rule 12h (3) and
+  check after it is unchanged. Two unit tests, one of them the
+  `decision-vectors/1` harness over the vector file. The call-actual reader (`argument`) is untouched (rule 12h (3) and
   rule 71a own that position).
+- `crates/qcore-c-gateway/tests/vectors/return_identity_cast.vectors.json`
+  (14 rows) and the generated `proof/QCore/Vectors/ReturnCastViewVectors.lean`
+  and `proof/QCore.lean` (`python3 scripts/gen_decision_vectors.py`).
 - `crates/qcore-c-gateway/tests/access_path_positions.rs`: two integration
   tests (below).
 - `proof/QCore/ReturnCastView.lean`, `proof/AuditReturnCastView.lean`: the new
-  section and its eight `#print axioms` lines (the existing audit file, so the
+  section and its nine `#print axioms` lines (seven module theorems, the
+  generated vectors' `_hold` and `_count`) (the existing audit file, so the
   audit-file count is unchanged).
 - `docs/agents/rules/10k.md` (amendment paragraph) and the generated
   `docs/agents/gateway.md` (`python3 scripts/gen_rule_docs.py`).
@@ -59,7 +64,7 @@ explicit cast at the top of a return refused there. The follow-up was open.
 
 | Theorem | Statement |
 |---|---|
-| `return_identity_cast_vectors_hold` | `stripsReturnCast` agrees with the 14 rows of the Rust `RETURN_IDENTITY_CAST_VECTORS`. |
+| `Vectors.ReturnCastViewVectors.return_identity_cast_vectors_hold`, `_count` (generated) | `stripsReturnCast` agrees with the 14 rows of `return_identity_cast.vectors.json`, which the Rust harness also checks. |
 | `only_identity_classes_are_stripped` | a stripped cast is a `qualifier`, `byteView` or `typedView` conversion. |
 | `a_qualified_result_keeps_the_refusal` | a `volatile`/`_Atomic` result pointee is never stripped. |
 | `a_non_identity_cast_keeps_the_refusal` | `functionPointer`, `functionObject`, `integerToPointer`, `nullPointer` and `punnedView` are never stripped. |
@@ -74,7 +79,7 @@ review (trust boundary 28), as for the module's rule-71a section.
 ## Rust binding and controls
 
 - Unit (`typed_access_positions::tests`): `k6_return_identity_cast_vectors_hold`
-  checks every vector row; `an_identity_cast_of_a_returned_load_is_the_load`
+  checks every row of the vector file through the `decision-vectors/1` harness; `an_identity_cast_of_a_returned_load_is_the_load`
   admits `(void *)l->elems[i]` (a qualifier), its parenthesised spelling,
   `(struct S *)l->elems[i]` (typed view), `(char *)l->items[i]` (byte view) and
   `(const struct S *)l->items[i]` (qualifier), each refused when the
@@ -135,7 +140,8 @@ No corpus re-pin is therefore due from this card.
 
 - `crates/qcore-c-gateway/src/typed_access_positions.rs`,
   `crates/qcore-c-gateway/tests/access_path_positions.rs`
-- `proof/QCore/ReturnCastView.lean`, `proof/AuditReturnCastView.lean`
+- `proof/QCore/ReturnCastView.lean`, `proof/AuditReturnCastView.lean`, the
+  generated `proof/QCore.lean` (rerun `python3 scripts/gen_decision_vectors.py`)
 - `docs/agents/rules/10k.md` and the generated `docs/agents/gateway.md`
   (regenerate with `python3 scripts/gen_rule_docs.py`)
 - `docs/reports/INDEX.md`, `docs/reports/README.md` (regenerated)

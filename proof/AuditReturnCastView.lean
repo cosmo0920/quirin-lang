@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ReturnCastView
+import QCore.Vectors.ReturnCastViewVectors
 
 /-! Audited companion to CG10-READER-GAPS (gateway rule 71a) and
 K6-RETURN-IDENTITY-CAST (gateway rule 10k (2)). -/
@@ -23,7 +24,8 @@ K6-RETURN-IDENTITY-CAST (gateway rule 10k (2)). -/
 #print axioms QCore.ReturnCastView.nothing_is_left_hidden
 #print axioms QCore.ReturnCastView.the_same_identities_are_handed
 #print axioms QCore.ReturnCastView.a_removed_view_is_its_place
-#print axioms QCore.ReturnCastView.return_identity_cast_vectors_hold
+#print axioms QCore.Vectors.ReturnCastViewVectors.return_identity_cast_vectors_hold
+#print axioms QCore.Vectors.ReturnCastViewVectors.return_identity_cast_vectors_count
 #print axioms QCore.ReturnCastView.only_identity_classes_are_stripped
 #print axioms QCore.ReturnCastView.a_qualified_result_keeps_the_refusal
 #print axioms QCore.ReturnCastView.a_non_identity_cast_keeps_the_refusal
