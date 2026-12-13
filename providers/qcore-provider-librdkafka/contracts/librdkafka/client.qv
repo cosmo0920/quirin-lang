@@ -2518,6 +2518,286 @@ contract {
 
 // END OP-CONSTRUCTOR-DECLARATIONS
 
+// BEGIN FQ-16 RK-OP-ERR-DESTROY-CONTRACT
+
+// `rd_kafka_op_err_destroy(rko)` (`rdkafka_op.c:903-911`, declared
+// `rdkafka_op.h:984`; byte-identical at 046accf6, 1a9b0d532 and 66910c10):
+// `err = RD_KAFKA_RESP_ERR__TIMED_OUT; if (rko) { err = rko->rko_err;
+// rd_kafka_op_destroy(rko); } return err;`. A NULL `rko` is tolerated and
+// touched nowhere: `resource_released(rko, nullable)`. A non-NULL `rko` is
+// read once (`rko_err`, a scalar) and handed whole to `rd_kafka_op_destroy`,
+// so every other clause is that callee's, copied verbatim from its declaration
+// above (the plugin premise and its decomposition, the type switch's
+// discriminant and arms, the `rko_op_cb` member invocation): the function adds
+// no effect of its own. The result is the scalar `rd_kafka_resp_err_t` (an
+// enumeration: `i32`), owning nothing: `resource_return_none()`. Rule 12o's
+// body check finds no switch in this body, so in `rdkafka_op.c`, the one unit
+// defining it, the arms are withdrawn (`arm-withdrawn`, fail-closed);
+// elsewhere they stand as `rd_kafka_op_destroy`'s do.
+// LIBRDKAFKA-PLUGIN-PREMISE-UNSTATED: `rd_kafka_op_err_destroy` may run an
+// rk_conf callback through `rd_kafka_op_destroy` (rd_kafka_op_err_destroy ->
+// rd_kafka_op_destroy -> rd_kafka_toppar_destroy0 ->
+// rd_kafka_toppar_destroy_final -> rd_kafka_log0 -> rd_kafka_log_buf ->
+// conf->log_cb), so it names `rk_plugin_callback_closure`. No
+// `qcore-premise-binding-manifest-v1` pin is recorded for it (open binding).
+extern fn rd_kafka_op_err_destroy(rko: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_premise(rk_plugin_callback_closure, (quant all #f in #ran(#slots(#rk_conf)) \ #loaded_registered: #f in #registered | #defaults && #f in #candidates) && quant all #f in #loaded_registered: #f in #enveloped);
+    quant proposition #plugin_artifact_symbol_abi(#actual_abi: function<environment,integer,abi>, #actual_artifact: function<environment,plugin,digest>, #actual_build: function<environment,plugin,digest>, #actual_inventory: function<environment,digest>, #env: environment, #expected_abi: function<environment,integer,abi>, #expected_address: function<environment,plugin,symbol,integer>, #expected_artifact: function<environment,plugin,digest>, #expected_build: function<environment,plugin,digest>, #expected_inventory: function<environment,digest>, #loaded: predicate<environment,plugin,family>, #loader_enabled: function<environment,family,integer>, #required_symbol: predicate<environment,plugin,symbol>, #resolved_address: function<environment,plugin,symbol,integer>) = forall (#p: plugin) { (exists (#family: family) { #loaded(#env,#p,#family) } => (((((#actual_build(#env,#p) == #expected_build(#env,#p)) && (#actual_inventory(#env) == #expected_inventory(#env))) && forall (#family: family) { (#loaded(#env,#p,#family) => (#loader_enabled(#env,#family) == 1)) }) && (#actual_artifact(#env,#p) == #expected_artifact(#env,#p))) && forall (#symbol: symbol) { (#required_symbol(#env,#p,#symbol) => (((#resolved_address(#env,#p,#symbol) == #expected_address(#env,#p,#symbol)) && (#resolved_address(#env,#p,#symbol) != 0)) && (#actual_abi(#env,#resolved_address(#env,#p,#symbol)) == #expected_abi(#env,#expected_address(#env,#p,#symbol))))) })) };
+    requires resource_lifecycle_v1(introduce_plugin_artifact_symbol_abi, |^+ hypothesis(plugin_artifact_symbol_abi));
+    quant proposition #plugin_callback_candidates(#action: function<environment,event,action>, #env: environment, #function: function<environment,event,callback>, #in_trace: predicate<environment,event>, #invoke: action, #member: function<environment,event,member>, #member_candidate: predicate<environment,member,callback>, #public_setter: function<environment,event,integer>, #register: action, #result: function<environment,event,integer>, #static_default: predicate<environment,member,callback>, #time: function<environment,event,integer>) = forall (#ev: event) { ((#in_trace(#env,#ev) && (#action(#env,#ev) == #invoke)) => (#member_candidate(#env,#member(#env,#ev),#function(#env,#ev)) && (#static_default(#env,#member(#env,#ev),#function(#env,#ev)) || exists (#reg: event) { ((((((#in_trace(#env,#reg) && (#action(#env,#reg) == #register)) && (#function(#env,#reg) == #function(#env,#ev))) && (#member(#env,#reg) == #member(#env,#ev))) && (#time(#env,#reg) < #time(#env,#ev))) && (#result(#env,#reg) == 0)) && (#public_setter(#env,#reg) == 1)) }))) };
+    requires resource_lifecycle_v1(introduce_plugin_callback_candidates, |^+ hypothesis(plugin_callback_candidates));
+    quant proposition #plugin_code_context_lifetime(#action: function<environment,event,action>, #code_live: predicate<environment,callback,integer>, #context_live: predicate<environment,context,integer>, #destroy_callback: action, #env: environment, #function: function<environment,event,callback>, #in_trace: predicate<environment,event>, #invoke: action, #loaded: predicate<environment,plugin,family>, #opaque: function<environment,event,context>, #plugin: function<environment,event,plugin>, #time: function<environment,event,integer>) = forall (#p: plugin) { (exists (#family: family) { #loaded(#env,#p,#family) } => forall (#ev: event) { ((#in_trace(#env,#ev) && (#plugin(#env,#ev) == #p)) => (((#action(#env,#ev) == #invoke) || (#action(#env,#ev) == #destroy_callback)) => (#code_live(#env,#function(#env,#ev),#time(#env,#ev)) && #context_live(#env,#opaque(#env,#ev),#time(#env,#ev))))) }) };
+    requires resource_lifecycle_v1(introduce_plugin_code_context_lifetime, |^+ hypothesis(plugin_code_context_lifetime));
+    quant proposition #plugin_interceptor_custody(#acquire: action, #action: function<environment,event,action>, #activation: function<environment,event,activation>, #env: environment, #global_custody: action, #in_interceptor: function<environment,event,integer>, #in_trace: predicate<environment,event>, #loaded: predicate<environment,plugin,family>, #local_resource: function<environment,event,integer>, #plugin: function<environment,event,plugin>, #pointer_borrowed: function<environment,event,integer>, #release: action, #resource: function<environment,event,resource>, #retain: action, #return_boundary: function<environment,activation,integer>, #return_local: action, #scalar_borrowed: function<environment,event,integer>, #time: function<environment,event,integer>, #transfer: action) = forall (#p: plugin) { (exists (#family: family) { #loaded(#env,#p,#family) } => forall (#ev: event) { ((#in_trace(#env,#ev) && (#plugin(#env,#ev) == #p)) => ((#in_interceptor(#env,#ev) == 1) => (((((((#pointer_borrowed(#env,#ev) == 1) && (#scalar_borrowed(#env,#ev) == 1)) && ((#action(#env,#ev) == #release) => (#local_resource(#env,#ev) == 1))) && (#action(#env,#ev) != #retain)) && (#action(#env,#ev) != #transfer)) && (#action(#env,#ev) != #global_custody)) && ((#action(#env,#ev) == #acquire) => exists (#drop: event) { ((((((#in_trace(#env,#drop) && (#plugin(#env,#drop) == #p)) && (#resource(#env,#drop) == #resource(#env,#ev))) && (#activation(#env,#drop) == #activation(#env,#ev))) && (#action(#env,#drop) == #return_local)) && (#time(#env,#ev) < #time(#env,#drop))) && (#time(#env,#drop) < #return_boundary(#env,#activation(#env,#ev)))) })))) }) };
+    requires resource_lifecycle_v1(introduce_plugin_interceptor_custody, |^+ hypothesis(plugin_interceptor_custody));
+    quant proposition #plugin_interceptor_registration(#action: function<environment,event,action>, #conf_live: function<environment,event,integer>, #config_registration: function<environment,event,integer>, #env: environment, #exact_candidate: function<environment,event,integer>, #from_on_new: function<environment,event,integer>, #in_trace: predicate<environment,event>, #initialized: function<environment,event,integer>, #intercept: action, #loaded: predicate<environment,plugin,family>, #plugin: function<environment,event,plugin>, #public_setter: function<environment,event,integer>, #result: function<environment,event,integer>, #share_consumer: function<environment,event,integer>) = forall (#p: plugin) { (exists (#family: family) { #loaded(#env,#p,#family) } => forall (#reg: event) { ((#in_trace(#env,#reg) && (#plugin(#env,#reg) == #p)) => ((#action(#env,#reg) == #intercept) => ((((#public_setter(#env,#reg) == 1) && (#result(#env,#reg) == 0)) && (#exact_candidate(#env,#reg) == 1)) && (((#config_registration(#env,#reg) == 1) && (#conf_live(#env,#reg) == 1)) || ((((#config_registration(#env,#reg) == 0) && (#from_on_new(#env,#reg) == 1)) && (#initialized(#env,#reg) == 0)) && (#share_consumer(#env,#reg) == 0)))))) }) };
+    requires resource_lifecycle_v1(introduce_plugin_interceptor_registration, |^+ hypothesis(plugin_interceptor_registration));
+    quant proposition #plugin_lifecycle_unload(#action: function<environment,event,action>, #close: action, #copy_reference: action, #destroy_callback: action, #env: environment, #handle: function<environment,event,handle>, #handle_for: function<environment,plugin,handle>, #in_trace: predicate<environment,event>, #invoke: action, #loaded: predicate<environment,plugin,family>, #plugin: function<environment,event,plugin>, #ref_count: function<environment,handle,integer,integer>, #time: function<environment,event,integer>) = forall (#p: plugin) { (exists (#family: family) { #loaded(#env,#p,#family) } => (forall (#stop: event) { ((#in_trace(#env,#stop) && (#plugin(#env,#stop) == #p)) => ((((#action(#env,#stop) == #close) && (#handle(#env,#stop) == #handle_for(#env,#p))) && (#ref_count(#env,#handle(#env,#stop),#time(#env,#stop)) == 0)) => forall (#call: event) { ((#in_trace(#env,#call) && (#plugin(#env,#call) == #p)) => (((#action(#env,#call) == #invoke) || (#action(#env,#call) == #destroy_callback)) => (#time(#env,#call) < #time(#env,#stop)))) })) } && forall (#copy: event) { ((#in_trace(#env,#copy) && (#plugin(#env,#copy) == #p)) => ((#action(#env,#copy) == #copy_reference) => (0 < #ref_count(#env,#handle_for(#env,#p),#time(#env,#copy))))) })) };
+    requires resource_lifecycle_v1(introduce_plugin_lifecycle_unload, |^+ hypothesis(plugin_lifecycle_unload));
+    quant proposition #plugin_outer_bridge(#env: environment, #fluent_c: family, #fluent_go: family, #fluent_proposed: predicate<environment,plugin>, #loaded: predicate<environment,plugin,family>, #rk: family, #rk_proposed: predicate<environment,plugin>) = (forall (#p: plugin) { (#loaded(#env,#p,#rk) => #rk_proposed(#env,#p)) } && forall (#p: plugin) { ((#loaded(#env,#p,#fluent_c) || #loaded(#env,#p,#fluent_go)) => #fluent_proposed(#env,#p)) });
+    requires resource_lifecycle_v1(introduce_plugin_outer_bridge, |^+ hypothesis(plugin_outer_bridge));
+    requires resource_premise_decomposition(rk_plugin_callback_closure, plugin_artifact_symbol_abi, plugin_callback_candidates, plugin_code_context_lifetime, plugin_interceptor_custody, plugin_interceptor_registration, plugin_lifecycle_unload, plugin_outer_bridge);
+    requires resource_premise_flow_v1(decompose_rk_plugin_callback_closure, ((((((plugin_artifact_symbol_abi |-> plugin_callback_candidates) |-> plugin_code_context_lifetime) |-> plugin_interceptor_custody) |-> plugin_interceptor_registration) |-> plugin_lifecycle_unload) |-> plugin_outer_bridge));
+    requires resource_discriminant(rko, rko_type, 1610612736);
+    ensures normal resource_released(rko, nullable);
+    ensures normal resource_callback_member_invoked(rko, rd_kafka_op_s.rko_op_cb, _, _, rko);
+    // RD_KAFKA_OP_FETCH = 1 (rdkafka_op.h:86)
+    ensures normal resource_arm_released(rko, rko_u.fetch.rkm) when rko_type == 1;
+    // RD_KAFKA_OP_ERR = 2 (rdkafka_op.h:87)
+    ensures normal resource_arm_released(rko, rko_u.err.errstr) when rko_type == 2;
+    ensures normal resource_arm_released(rko, rko_u.err.rkm) when rko_type == 2;
+    // RD_KAFKA_OP_CONSUMER_ERR = 3 (rdkafka_op.h:88)
+    ensures normal resource_arm_released(rko, rko_u.err.errstr) when rko_type == 3;
+    ensures normal resource_arm_released(rko, rko_u.err.rkm) when rko_type == 3;
+    // RD_KAFKA_OP_DR = 4 (rdkafka_op.h:89)
+    ensures normal resource_arm_released(rko, rko_u.dr.msgq) when rko_type == 4;
+    ensures normal resource_arm_released(rko, rko_u.dr.msgq2) when rko_type == 4;
+    ensures normal resource_arm_released(rko, rko_u.dr.presult) when rko_type == 4;
+    ensures normal resource_arm_released(rko, rko_u.dr.rkt) when rko_type == 4;
+    // RD_KAFKA_OP_STATS = 5 (rdkafka_op.h:91)
+    ensures normal resource_arm_released(rko, rko_u.stats.json) when rko_type == 5;
+    // RD_KAFKA_OP_OFFSET_COMMIT = 6 (rdkafka_op.h:93)
+    ensures normal resource_arm_released(rko, rko_u.offset_commit.partitions) when rko_type == 6;
+    ensures normal resource_arm_released(rko, rko_u.offset_commit.reason) when rko_type == 6;
+    // RD_KAFKA_OP_XMIT_BUF = 8 (rdkafka_op.h:96)
+    ensures normal resource_arm_released(rko, rko_u.xbuf.rkbuf) when rko_type == 8;
+    // RD_KAFKA_OP_RECV_BUF = 9 (rdkafka_op.h:97)
+    ensures normal resource_arm_released(rko, rko_u.xbuf.rkbuf) when rko_type == 9;
+    // RD_KAFKA_OP_XMIT_RETRY = 10 (rdkafka_op.h:98)
+    ensures normal resource_arm_released(rko, rko_u.xbuf.rkbuf) when rko_type == 10;
+    // RD_KAFKA_OP_OFFSET_FETCH = 15 (rdkafka_op.h:103)
+    ensures normal resource_arm_released(rko, rko_u.offset_fetch.partitions) when rko_type == 15;
+    // RD_KAFKA_OP_REBALANCE = 18 (rdkafka_op.h:110)
+    ensures normal resource_arm_released(rko, rko_u.rebalance.partitions) when rko_type == 18;
+    // RD_KAFKA_OP_TERMINATE = 19 (rdkafka_op.h:112)
+    ensures normal resource_arm_released(rko, rko_u.terminated.ack_batches) when rko_type == 19;
+    // RD_KAFKA_OP_SUBSCRIBE = 21 (rdkafka_op.h:114)
+    ensures normal resource_arm_released(rko, rko_u.subscribe.topics) when rko_type == 21;
+    // RD_KAFKA_OP_ASSIGN = 22 (rdkafka_op.h:115)
+    ensures normal resource_arm_released(rko, rko_u.assign.partitions) when rko_type == 22;
+    // RD_KAFKA_OP_GET_SUBSCRIPTION = 23 (rdkafka_op.h:116)
+    ensures normal resource_arm_released(rko, rko_u.subscribe.topics) when rko_type == 23;
+    // RD_KAFKA_OP_GET_ASSIGNMENT = 24 (rdkafka_op.h:118)
+    ensures normal resource_arm_released(rko, rko_u.assign.partitions) when rko_type == 24;
+    // RD_KAFKA_OP_THROTTLE = 25 (rdkafka_op.h:120)
+    ensures normal resource_arm_released(rko, rko_u.throttle.nodename) when rko_type == 25;
+    // RD_KAFKA_OP_NAME = 26 (rdkafka_op.h:121)
+    ensures normal resource_arm_released(rko, rko_u.name.str) when rko_type == 26;
+    // RD_KAFKA_OP_CG_METADATA = 27 (rdkafka_op.h:122)
+    ensures normal resource_arm_released(rko, rko_u.cg_metadata) when rko_type == 27;
+    // RD_KAFKA_OP_OFFSET_RESET = 28 (rdkafka_op.h:123)
+    ensures normal resource_arm_released(rko, rko_u.offset_reset.reason) when rko_type == 28;
+    // RD_KAFKA_OP_METADATA = 29 (rdkafka_op.h:124)
+    ensures normal resource_arm_released(rko, rko_u.metadata.md) when rko_type == 29;
+    // RD_KAFKA_OP_LOG = 30 (rdkafka_op.h:125)
+    ensures normal resource_arm_released(rko, rko_u.log.str) when rko_type == 30;
+    // RD_KAFKA_OP_CREATETOPICS = 32 (rdkafka_op.h:127)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 32;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 32;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 32;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 32;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 32;
+    // RD_KAFKA_OP_DELETETOPICS = 33 (rdkafka_op.h:128)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 33;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 33;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 33;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 33;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 33;
+    // RD_KAFKA_OP_CREATEPARTITIONS = 34 (rdkafka_op.h:129)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 34;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 34;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 34;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 34;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 34;
+    // RD_KAFKA_OP_ALTERCONFIGS = 35 (rdkafka_op.h:131)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 35;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 35;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 35;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 35;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 35;
+    // RD_KAFKA_OP_INCREMENTALALTERCONFIGS = 36 (rdkafka_op.h:132)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 36;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 36;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 36;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 36;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 36;
+    // RD_KAFKA_OP_DESCRIBECONFIGS = 37 (rdkafka_op.h:135)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 37;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 37;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 37;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 37;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 37;
+    // RD_KAFKA_OP_DELETERECORDS = 38 (rdkafka_op.h:137)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 38;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 38;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 38;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 38;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 38;
+    // RD_KAFKA_OP_LISTCONSUMERGROUPS = 39 (rdkafka_op.h:139)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 39;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 39;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 39;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 39;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 39;
+    // RD_KAFKA_OP_DESCRIBECONSUMERGROUPS = 40 (rdkafka_op.h:142)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 40;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 40;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 40;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 40;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 40;
+    // RD_KAFKA_OP_DESCRIBECLUSTER = 41 (rdkafka_op.h:145)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 41;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 41;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 41;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 41;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 41;
+    // RD_KAFKA_OP_DESCRIBETOPICS = 42 (rdkafka_op.h:149)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 42;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 42;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 42;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 42;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 42;
+    // RD_KAFKA_OP_DELETEGROUPS = 43 (rdkafka_op.h:152)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 43;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 43;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 43;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 43;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 43;
+    // RD_KAFKA_OP_DELETECONSUMERGROUPOFFSETS = 44 (rdkafka_op.h:153)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 44;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 44;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 44;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 44;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 44;
+    // RD_KAFKA_OP_CREATEACLS = 45 (rdkafka_op.h:156)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 45;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 45;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 45;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 45;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 45;
+    // RD_KAFKA_OP_DESCRIBEACLS = 46 (rdkafka_op.h:157)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 46;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 46;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 46;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 46;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 46;
+    // RD_KAFKA_OP_DELETEACLS = 47 (rdkafka_op.h:158)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 47;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 47;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 47;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 47;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 47;
+    // RD_KAFKA_OP_ALTERCONSUMERGROUPOFFSETS = 48 (rdkafka_op.h:159)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 48;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 48;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 48;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 48;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 48;
+    // RD_KAFKA_OP_LISTCONSUMERGROUPOFFSETS = 49 (rdkafka_op.h:162)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 49;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 49;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 49;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 49;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 49;
+    // RD_KAFKA_OP_ADMIN_FANOUT = 50 (rdkafka_op.h:165)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 50;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 50;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.fanout.results) when rko_type == 50;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 50;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 50;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 50;
+    // RD_KAFKA_OP_ADMIN_RESULT = 51 (rdkafka_op.h:166)
+    ensures normal resource_arm_released(rko, rko_u.admin_result.args) when rko_type == 51;
+    ensures normal resource_arm_released(rko, rko_u.admin_result.errstr) when rko_type == 51;
+    ensures normal resource_arm_released(rko, rko_u.admin_result.results) when rko_type == 51;
+    // RD_KAFKA_OP_MOCK = 55 (rdkafka_op.h:170)
+    ensures normal resource_arm_released(rko, rko_u.mock.errs) when rko_type == 55;
+    ensures normal resource_arm_released(rko, rko_u.mock.metrics) when rko_type == 55;
+    ensures normal resource_arm_released(rko, rko_u.mock.name) when rko_type == 55;
+    ensures normal resource_arm_released(rko, rko_u.mock.str) when rko_type == 55;
+    // RD_KAFKA_OP_BROKER_MONITOR = 56 (rdkafka_op.h:171)
+    ensures normal resource_arm_released(rko, rko_u.broker_monitor.rkb) when rko_type == 56;
+    // RD_KAFKA_OP_TXN = 57 (rdkafka_op.h:172)
+    ensures normal resource_arm_released(rko, rko_u.txn.cgmetadata) when rko_type == 57;
+    ensures normal resource_arm_released(rko, rko_u.txn.group_id) when rko_type == 57;
+    ensures normal resource_arm_released(rko, rko_u.txn.offsets) when rko_type == 57;
+    // RD_KAFKA_OP_LEADERS = 59 (rdkafka_op.h:174)
+    ensures normal resource_arm_released(rko, rko_u.leaders.leaders) when rko_type == 59;
+    ensures normal resource_arm_released(rko, rko_u.leaders.partitions) when rko_type == 59;
+    // RD_KAFKA_OP_DESCRIBEUSERSCRAMCREDENTIALS = 62 (rdkafka_op.h:177)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 62;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 62;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 62;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 62;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 62;
+    // RD_KAFKA_OP_ALTERUSERSCRAMCREDENTIALS = 63 (rdkafka_op.h:180)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 63;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 63;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 63;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 63;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 63;
+    // RD_KAFKA_OP_LISTOFFSETS = 64 (rdkafka_op.h:183)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 64;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 64;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 64;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 64;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 64;
+    // RD_KAFKA_OP_METADATA_UPDATE = 65 (rdkafka_op.h:184)
+    ensures normal resource_arm_released(rko, rko_u.metadata.md) when rko_type == 65;
+    // RD_KAFKA_OP_SET_TELEMETRY_BROKER = 66 (rdkafka_op.h:185)
+    ensures normal resource_arm_released(rko, rko_u.telemetry_broker.rkb) when rko_type == 66;
+    // RD_KAFKA_OP_ELECTLEADERS = 68 (rdkafka_op.h:189)
+    ensures normal resource_arm_released(rko, rko_u.admin_request.args) when rko_type == 68;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.coordkey) when rko_type == 68;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_states.u.PTR) when rko_type == 68;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.options.match_consumer_group_types.u.PTR) when rko_type == 68;
+    ensures normal resource_arm_released(rko, rko_u.admin_request.replyq) when rko_type == 68;
+    // RD_KAFKA_OP_SHARE_FETCH = 69 (rdkafka_op.h:192)
+    ensures normal resource_arm_released(rko, rko_u.share_fetch.ack_details) when rko_type == 69;
+    ensures normal resource_arm_released(rko, rko_u.share_fetch.target_broker) when rko_type == 69;
+    // RD_KAFKA_OP_SHARE_FETCH_FANOUT = 70 (rdkafka_op.h:194)
+    ensures normal resource_arm_released(rko, rko_u.share_fetch_fanout.ack_batches) when rko_type == 70;
+    // RD_KAFKA_OP_SHARE_COMMIT_ASYNC_FANOUT = 71 (rdkafka_op.h:195)
+    ensures normal resource_arm_released(rko, rko_u.share_commit_async_fanout.ack_batches) when rko_type == 71;
+    // RD_KAFKA_OP_SHARE_COMMIT_SYNC_FANOUT = 72 (rdkafka_op.h:198)
+    ensures normal resource_arm_released(rko, rko_u.share_commit_sync_fanout.ack_batches) when rko_type == 72;
+    ensures normal resource_arm_released(rko, rko_u.share_commit_sync_fanout.results) when rko_type == 72;
+    // RD_KAFKA_OP_SHARE_COMMIT_SYNC_FANOUT_REPLY = 73 (rdkafka_op.h:202)
+    ensures normal resource_arm_released(rko, rko_u.share_commit_sync_fanout_reply.results) when rko_type == 73;
+    // RD_KAFKA_OP_SHARE_FETCH_RESPONSE = 76 (rdkafka_op.h:211)
+    ensures normal resource_arm_released(rko, rko_u.share_fetch_response.inflight_acks) when rko_type == 76;
+    ensures normal resource_arm_released(rko, rko_u.share_fetch_response.message_rkos) when rko_type == 76;
+    // RD_KAFKA_OP_SHARE_ACK_COMMIT_CB_EXECUTE = 77 (rdkafka_op.h:214)
+    ensures normal resource_arm_released(rko, rko_u.share_ack_commit_cb_execute.partitions) when rko_type == 77;
+    // `default: break;`
+    ensures normal resource_arm_empty(rko) otherwise;
+    ensures normal resource_return_none();
+};
+
+// END FQ-16 RK-OP-ERR-DESTROY-CONTRACT
+
 // BEGIN OP-CALLBACK-CANDIDATE-CONTRACTS (scripts/write_contracts.py)
 
 // # Op callback candidates
