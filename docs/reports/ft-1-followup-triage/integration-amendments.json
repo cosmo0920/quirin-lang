@@ -1,0 +1,226 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FT-1",
+  "base": "d861b75a6fb07b599aff9cc37798c96e55a09a56",
+  "measured_tip": "d861b75a6fb07b599aff9cc37798c96e55a09a56",
+  "increment_paragraph": "FT-1 (2026-12-13, base d861b75a6): triaged indices 0\u2013292 (293 entries, `P02-FLAKE` through `W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS`) of `docs/reviews/r0_3/acceptance_matrix.json`'s `named_followups` against current code, rules, providers, proofs, and reports (records-only; no code, test, proof, provider, or STATUS changes). Classified 19 DISCHARGED and 2 SUPERSEDED (retired via `integration-amendments.json`), 15 STALE-WORDING (amended to current paths/counts without narrowing scope), 205 ACTIONABLE (ranked by value, effort, and dependencies with suggested 5-entry batches), 20 USER-GATED, and 32 BOUNDARY. Report, `triage.json`, and `integration-amendments.json` are in `docs/reports/ft-1-followup-triage/`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "T03-CT-REST",
+      "operation": "retire",
+      "why": "All three mutex-family CT cases are now mapped: CT33 (wave 11), CT34 (wave 13), and CT46 (docs/reevaluation/ct_manifest.json: CT46 mapping_status='mapped', route='mutex_guard'; docs/STATUS.md:158 records 50/50 CT cases mapped, none unmapped).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "wave3-CT",
+      "operation": "retire",
+      "why": "CT35/CT36/CT38/CT39 mapped in wave 8 and CT11 mapped in wave 26 (docs/reevaluation/ct_manifest.json: CT11 mapping_status='mapped', route='sequential'); the entry's own title already states 'row closed' (docs/reports/remaining-wave3-ct-integration/README.md).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "TRANSFER-DERIVATION",
+      "operation": "retire",
+      "why": "QCore.Transferability decides both transferability matrices whole with checked-redundant composition, and its only cited remaining gate (CT46-MUTEX-CAPTURE for CT46) is now mapped and proved (docs/reevaluation/ct_manifest.json: CT46 mapped; docs/STATUS.md:158-160 records 50/50 mapped and 50/50 case-bound proof).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "D02-BUCKETS-STALE",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): CT is now 50/50 mapped (docs/reevaluation/ct_manifest.json), so D02-CTREASONS-ACCEPTANCE is moot; D02-B00-LEDGER-SNAPSHOT remains open with corpus.contract_modules at 247 beside B00's frozen 59-module contract_modules_per_directory and contract_clause_pin (docs/agents/evidence.md constraint 25).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "D02-BUCKETS-LABELS",
+      "operation": "retire",
+      "why": "HYGIENE-14 derived counts, CT-LABELS derived labels, HYGIENE-16 restored T00 coverage.json closing CT-LABELS-T00-REVERT (proof/QCore/BucketTally.lean), and all 50/50 CT cases are now mapped (docs/reevaluation/ct_manifest.json); remaining CT-LABELS-FLAKE was informational and is covered by constraint 16 (P02-FLAKE).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "DIFF-TOOL-CONTRACTS",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): the fourteen per-card artifact diffs referenced by DIFF-TOOL-CARD-DIFFS now live under docs/reports/archive/early-waves/remaining-*/artifacts/ following report archiving; the backfill residual remains open.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "WORKTREE-SUBMODULE-UNGATED",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): scripts/gate_scope.py now runs a submodules check in its preflight phase before expensive steps; the residual stays open for manual cargo test runs and fresh worktree creation (docs/agents/validation.md:65-68).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "LEASE-BOUNDARY-MUTATION-COUNT-OVERSTATED",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a72.2 and \u00a76): docs/agents/rules/15n.md:22 now reads 'and **three of its five tests** were shown non-vacuous by mutating the arm'.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "GATEWAY-LEAN-ABSTRACT-NOT-EXTRACTION",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a72.5 and \u00a76): docs/agents/rules/28.md:15-24 lists faithful C token/type extraction and Lean-model-to-Rust correspondence as trust premises, and docs/development/architecture.md:52 qualifies proof/ gateway modules as abstract rule theorems.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "RETURN-POSITION-SOUNDNESS-PREMISE-ELIDED",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a72.1 and \u00a76): docs/agents/rules/5b.md:27 now states the theorem is '**conditional on TrackedBasesAreBound**' in the Lean module's own words.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "GATEWAY-CONSERVATIVE-UNATTACHED",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): the overview moved from AGENTS.md to README.md; README.md:9 still reads 'provides a conservative checker for existing C' with no theorem pointer or abstract-model qualifier.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "LEDGER-CT-ROW-LEASE-ARM-STALE",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a76): AGENTS.md and docs/STATUS.md no longer carry the stale TRACE-ALPHABET-LEASE-REFUSAL-UNEXERCISED clause.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "PROVIDER-CONFORMANCE-UNIX-ONLY",
+      "operation": "retire",
+      "why": "Discharged on its first arm by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a78.2 qualified the carried 122 provider figure as Unix), and docs/STATUS.md:253-255 now names Ubuntu Clang 21.1.8 beside the current 224 provider figure.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "LEDGER-BINARY-COUNT-CORRECTED-IN-ONE-FILE-ONLY",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a76 and \u00a77): docs/reports/wave33-close/binary-count-provenance.md was published beside the frozen close artifacts, and docs/development/increments/wave-33.md:37,99,112 all read '216 test executables / 227 result summaries'.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "WAVE-33-RECORD-FUSED-PARAGRAPH",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a76 and \u00a77): docs/development/increments/wave-33.md:46 is now a blank line separating the two increment paragraphs, and the 216/227 binary counts are reconciled.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "DANGLING-THEOREM-CITATION-AFTER-LEAN-SWEEP",
+      "operation": "retire",
+      "why": "Discharged by DOCS-COMPACT-6 (docs/reports/docs-compact-6/README.md \u00a74 and \u00a76): docs/reports/archive/language-and-tooling/lean-proof-integrity/README.md:59-60 now names both wave19-or-and-lowering/README.md and wave19-if-statement/README.md in its supersession list.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "MUTEX-SHARE-CROSS-INTEGRATOR-LIST-UNLANDED",
+      "operation": "retire",
+      "why": "All three missing items from MUTEX-SHARE-CROSS's integrator list have landed: standing constraint 15o (docs/agents/rules/15o.md), Q600/Q610-Q627 diagnostics rows (docs/agents/diagnostics.md:131), and constraint 14's census bullet (docs/agents/rules/14.md:72-76).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "JPC-LEDGER-44-21-STALE",
+      "operation": "retire",
+      "why": "Stale 44/21 joined-provenance figures are no longer present in AGENTS.md, docs/STATUS.md, or docs/development/increments/wave-36.md (verified 0 hits across all three files; wave-36 arbiters landed).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "FOREVER-FOR-EXIT-EDGE-UNOWNED",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): rule 5c (docs/agents/rules/5c.md:21-33) is now narrowed to while(1) and records for(;;), and scalar_route_exit_edge.rs:412 pins for(;;) without break; the CFG builder moved to crates/qcore-c-gateway/src/legacy_cfg_builder.rs, and the for(;;) with-break pinning test and Lean ownership remain open.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "GATE-EXIT-SWALLOWED-BY-PIPE",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): scripts/gate_scope.py now captures every step's exit code in gate.json and fails closed on any non-zero exit; the residual stays open for manual standing-gate shell invocations (docs/agents/validation.md:65-68).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "STABILITY-REEVAL-1-RESIDUALS-ORPHANED",
+      "operation": "retire",
+      "why": "Both orphaned names (CT10-REASON-ROW and MATRIX-UPDATED-STALE-AT-WAVE-27) were registered (and CT10-REASON-ROW since resolved by CT-REMAINING-IMPLEMENTATION), and docs/agents/operations.md:193-194 now states the close rule: 'Rehome every residual whose sole tracker is retired. Compare --residuals before and after removal.'",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "FB-PLAN-STALE-RED-ASSERTION",
+      "operation": "retire",
+      "why": "Discharged at wave 36 close: docs/plans/fluent-bit-system-coverage/README.md:55-57 now carries 'Historical note on FB-PLAN-GATE-HOST-TIMEOUT' recording the wave-35 poll(2) repair and explicitly states '(FB-PLAN-STALE-RED-ASSERTION resolved at wave 36 close)'.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "WAVE-36-CARDS-UNCHARTERED",
+      "operation": "retire",
+      "why": "Both wave-36 arbiters (JOINED-PROVENANCE-CALL-FRAMES and W36-CORPUS-CONTRACTS-3) have landed with full reports (docs/reports/joined-provenance-call-frames/README.md, docs/reports/archive/waves-20-39/w36-corpus-contracts-3/README.md) and wave-36 increment records (docs/development/increments/wave-36.md).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "CORPUS-TOTALS-UNPINNED-BY-ANY-TEST",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): corpus headline figures moved from AGENTS.md to contract/evaluations/*/baseline.json and docs/STATUS.md, and scripts/land.py publish refuses mismatched baselines; no cargo test binary asserts the counts directly, so the decision/test discharge stays open.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "INTEGRATOR-HEADLINE-COUNT-HAND-WRITTEN-UNCHECKED",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): the hand-written named_followups count moved from AGENTS.md to docs/STATUS.md:164; no test or gate step yet checks docs/STATUS.md against len(named_followups) and dimensions.named_followups.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "POINTER-EMPTY-TARGETS-INVARIANT-UNSTATED",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): AbstractPointer moved from legacy_c.rs:5257 to crates/qcore-c-gateway/src/legacy_transfer.rs:35-45 (adding derivation: Derivation); the invariant targets.is_empty() => (unknown || may_be_null) is still undocumented and unasserted.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "ABSTRACT-POINTER-DEFAULT-IS-THE-UNSOUND-TRIPLE",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): AbstractPointer moved from legacy_c.rs:5257 to crates/qcore-c-gateway/src/legacy_transfer.rs:35-45 and still derives Default; remove #[derive(Default)] and spell the local temporaries explicitly.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "RDKAFKA-SORT-WITHDRAWN",
+      "operation": "retire",
+      "why": "The inline function-pointer declarator blocker (LOADER-ABI-INLINE-FNPTR-DECLARATOR) was discharged by CG22-INDIRECT-CALLS-AND-CALLBACKS (which moved both callers to Safe), and providers/qcore-provider-librdkafka/contracts/librdkafka/topic_partition.qv:151-178 now declares rd_kafka_topic_partition_list_sort with resource_callback_invoked(cmp, _, _, opaque) under CG22-CALLBACK-REGISTRY-CONTRACT.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "Q-SPACE-EXTENSION-TALLY-HAND-KEPT",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): the Q-space note and diagnostics table moved from AGENTS.md to docs/agents/diagnostics.md; the tally is still hand-kept prose with no mechanical cross-check.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "GATE-ROW-FIGURE-ATTRIBUTION-DRIFT",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): the merged-gate row moved from AGENTS.md to docs/STATUS.md ('Latest validated gate'); summary/target keys in gate.json and a mechanical check tying docs/STATUS.md's gate prose to the cited gate.json remain open.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "GATE-SUMMARY-PARSER-OK-ONLY",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): scripts/run_test_binaries.py now parses every test-result summary (ok and FAILED) fail-closed and writes summary.json; verify that merge-message generation reads summary.json exclusively before retiring.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "MERGED-GATE-ROW-LEAN-HAND-EDIT",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): the merged-gate row moved from AGENTS.md to docs/STATUS.md ('Latest validated gate'); no checker yet verifies docs/STATUS.md's gate figures against the gate.json it cites (see also STATUS-LATEST-GATE-STALE).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "GATE-ROW-SUMMARY-COUNT-UNCHECKED",
+      "operation": "retire",
+      "why": "Duplicate of GATE-SUMMARY-COUNT-LOOSE-GREP-ARTIFACT (index 203), which records the exact same 238-vs-240 loose-grep summary-count defect plus the wave-45 recurrence and names the same build_matrix.py --gate + summary.json discharge.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "AGENTS-MAP-FIGURES-UNDERIVED",
+      "operation": "retire",
+      "why": "Discharged on its first arm: the repository map moved from AGENTS.md to docs/development/architecture.md and no longer carries hand-kept contract-corpus or gateway-module counts (verified docs/development/architecture.md:29-55).",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "STATUS-SOURCES-CHECKPOINT-VS-LIVE-TRACKER",
+      "operation": "retire",
+      "why": "Exact duplicate of STATUS-SOURCES-CHECKPOINT-DIVERGES (index 212), registered in the same wave (wave 41) for the identical docs-structure-compression/rederive_status.py --check divergence against frozen status-sources.json.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    },
+    {
+      "id": "W43-LIBC-NAME-LIST-HOST-BOUND",
+      "operation": "amend",
+      "text": "AMENDED (FT-1, base d861b75a6): providers/quirin-provider-libc/libc-names.txt remains host-generated, scripts/libc_names.py is absent from scripts/, and provider contracts are now .qv; regenerating from C23/POSIX or on host updates stays open.",
+      "source": "docs/reports/ft-1-followup-triage/README.md"
+    }
+  ]
+}
