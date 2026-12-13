@@ -448,34 +448,35 @@ pub(super) fn read_keyed_wrapper(tokens: &[Token], function: &str) -> Option<Key
         .iter()
         .map(|t| t.text.as_str())
         .collect::<Vec<_>>();
-    let [
-        "{",
-        "return",
-        callee,
-        "(",
-        p,
-        ",",
-        k,
-        ",",
-        flag,
-        ")",
-        ";",
-        "}",
-    ] = body.as_slice()
-    else {
+    let ["{", "return", callee, "(", p, ",", k, ",", rest @ ..] = body.as_slice() else {
+        return None;
+    };
+    let [flag @ .., ")", ";", "}"] = rest else {
         return None;
     };
     if *p != parent || *k != key || !super::is_identifier(callee) || *callee == function {
         return None;
     }
-    let case_sensitive = match *flag {
+    let words = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+    let model = crate::typed_field_access::TypedAccessModel::read(&words);
+    // The flag is a literal `0`/`1`, or that literal cast to an integer type
+    // as the preprocessor prints cJSON's `false`/`true`
+    // (`((cJSON_bool)0)`, `cJSON_bool` an `int` typedef).
+    let literal = match flag {
+        [literal] => *literal,
+        ["(", "(", cast, ")", literal, ")"]
+            if super::is_identifier(cast) && model.integer_class(&[*cast]).is_some() =>
+        {
+            *literal
+        }
+        _ => return None,
+    };
+    let case_sensitive = match literal {
         "0" => false,
         "1" => true,
         _ => return None,
     };
     let inner = read_keyed(tokens, callee)?;
-    let words = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
-    let model = crate::typed_field_access::TypedAccessModel::read(&words);
     let tag = match type_words.as_slice() {
         [alias] => model.defining_struct_alias(alias)?,
         ["struct", tag] if model.record_definition_is_complete(tag) => tag,

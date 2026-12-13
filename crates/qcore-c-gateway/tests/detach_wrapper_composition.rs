@@ -405,9 +405,22 @@ fn keyed_object_wrappers_mutations_and_callers_stay_fail_closed() {
     // Mutating one wrapper rejects its own detach/delete pair while leaving the sibling intact.
     for (from, to, refused) in [
         (
-            "return get_object_item(object, string, 0);",
-            "return get_object_item(object, string, 2);",
+            "return get_object_item(object, string, ((cJSON_bool)0));",
+            "return get_object_item(object, string, ((cJSON_bool)2));",
             ["cJSON_DetachItemFromObject", "cJSON_DeleteItemFromObject"],
+        ),
+        (
+            "return get_object_item(object, string, ((cJSON_bool)0));",
+            "return get_object_item(object, string, ((float)0));",
+            ["cJSON_DetachItemFromObject", "cJSON_DeleteItemFromObject"],
+        ),
+        (
+            "return get_object_item(object, string, ((cJSON_bool)1));",
+            "return get_object_item(object, string, (cJSON_bool)1);",
+            [
+                "cJSON_DetachItemFromObjectCaseSensitive",
+                "cJSON_DeleteItemFromObjectCaseSensitive",
+            ],
         ),
         (
             "cJSON * cJSON_GetObjectItem(",

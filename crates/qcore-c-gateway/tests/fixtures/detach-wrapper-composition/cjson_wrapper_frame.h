@@ -92,11 +92,11 @@ static cJSON *get_object_item(const cJSON * const object, const char * const nam
 }
 cJSON * cJSON_GetObjectItem(const cJSON * const object, const char * const string)
 {
-    return get_object_item(object, string, 0);
+    return get_object_item(object, string, ((cJSON_bool)0));
 }
 cJSON * cJSON_GetObjectItemCaseSensitive(const cJSON * const object, const char * const string)
 {
-    return get_object_item(object, string, 1);
+    return get_object_item(object, string, ((cJSON_bool)1));
 }
 cJSON * cJSON_DetachItemViaPointer(cJSON *parent, cJSON * const item)
 {
