@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION",
+ "base": "56f0bf31b",
+ "measured_tip": "1270f18bf",
+ "profiles": [],
+ "increment_paragraph": "**MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION** (card FQ-03; gateway rule 12n amended in place; `crates/qcore-c-gateway/src/callback_member_closure.rs`; `QCore.MemberDefinitionIdentity` extended; no provider change; [report](../../reports/fq-03-member-closure-internal-by-prior-declara/README.md)). USER DIRECTION 2026-12-13: launch a card for the remaining named follow-ups. `MemberFacts::internal` now records a function definition with internal linkage when its own storage class is `static` or when its Clang `previousDecl` (file-scope or block-scope redeclaration, followed in source order) is already internal (C11 6.2.2p4-5); before, a definition without the keyword after a `static` prototype was read as an external function. Such a designator is now its unit's static (`name@ID`) and its `Formal` is scoped to its unit. A declaration the walk does not meet leaves its successors external, so no function is made internal that C does not. Lean `declIsInternal` with `prior_static_makes_redecl_internal`, `external_without_prior_static_is_not_internal`, `prior_internal_never_read_by_name_in_other_unit` and `linkage_vectors_hold` (= Rust `LINKAGE_VECTORS`); Clang controls for definition identity (direct, file-scope `extern` and block-scope `extern` chains; an external prototype and definition stays `@external`) and for Formal scoping. A Clang census of Fluent Bit 046accf6 found 615 of 1,412 production units with a moved definition (71 names: 49 msgpack-c `pack.h` functions declared `static` and defined `inline` in 607 units, among them `msgpack_packer_init`, and one designator, `flb_proxy_custom_cb_exit`) and 44 of 142 Monkey units (libevent `minheap`). Measured base 56f0bf31b against tip 1270f18bf, each from its own archive and release binary: system 165 / 8 / 271 / 4 and opt-in current 1,163 / 7 / 3,613 / 21 (Safe / Pending / Unknown / Unsafe) on both sides, no row changed status or diagnostic. Retires MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MEMBER-CLOSURE-INTERNAL-BY-PRIOR-DECLARATION",
+   "operation": "retire",
+   "why": "DISCHARGED (card FQ-03, base 56f0bf31b, gateway rule 12n amended in place): MemberFacts::note_function_decl applies decl_is_internal to every FunctionDecl in source order (top-level and block-scope), so a definition is internal when it spells static or its Clang previousDecl is already internal (C11 6.2.2p4-5); QCore.MemberDefinitionIdentity declIsInternal with five theorems and LINKAGE_VECTORS parity; Clang controls in tests/log_print_member_contracts.rs for definition identity and Formal scoping, with negative controls. Measured: a Clang census found 615 of 1,412 Fluent Bit 046accf6 production units and 44 of 142 Monkey units with a moved definition (msgpack-c pack.h, 607 units; flb_proxy_custom_cb_exit the one moved designator); the system and opt-in current routes at base and tip are equal row for row (165/8/271/4 and 1,163/7/3,613/21), no status or diagnostic moved.",
+   "source": "docs/reports/fq-03-member-closure-internal-by-prior-declara/README.md"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "base_totals": {
+  "Pending": 7,
+  "Safe": 1163,
+  "Unknown": 3613,
+  "Unsafe": 21
+ },
+ "changed_rows": [],
+ "moves": {},
+ "tip_totals": {
+  "Pending": 7,
+  "Safe": 1163,
+  "Unknown": 3613,
+  "Unsafe": 21
+ }
+}
