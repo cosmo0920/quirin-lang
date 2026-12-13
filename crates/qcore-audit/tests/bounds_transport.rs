@@ -586,6 +586,9 @@ fn g05a_bounds_inclusion_and_inheritance_end_to_end() {
         json!(["alpha/heap.qv"]),
         "{probed:#}"
     );
+    // The refused child has served its control; the crate's owned modules
+    // must match its contract directory from here on (QI014).
+    fs::remove_file(contracts.join("bad_child.qv")).unwrap();
 
     if !clang_available() {
         return;
@@ -656,4 +659,39 @@ fn g05a_bounds_inclusion_and_inheritance_end_to_end() {
         record["body_evidence"]["declarations"]["hget2"]["body_standing"], "held",
         "{record:#}"
     );
+}
+
+/// Card FL-02 (rule 14j) parity: no production bounds module uses G05a, so the
+/// published loader reads every production bounds view exactly as the
+/// path-less loader read it before the card (same declarations, module
+/// digests and environment digest, no inclusion evidence), and the bounds
+/// selection of the audit routes is unchanged.
+#[test]
+fn production_bounds_views_load_unchanged_through_the_published_loader() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest = qcore_contract::load_path_manifest::load_contract_load_path_manifest(
+        &root.join("providers/contract-load-path.json"),
+    )
+    .unwrap();
+    let (published, modules) = qcore_audit::bounds_selection::load_views(&manifest).unwrap();
+    let mut raw = std::collections::BTreeMap::new();
+    for (crate_name, view) in &manifest.bounds_views {
+        let krate = manifest.load_path.crate_named(crate_name).unwrap();
+        for module in view {
+            raw.insert(
+                format!("{crate_name}:{module}"),
+                krate.modules[module].clone(),
+            );
+        }
+    }
+    assert!(
+        !raw.is_empty(),
+        "the production load path names bounds views"
+    );
+    let pathless = qcore_contract::bounds_contract::load_bounds_contract_sources(&raw).unwrap();
+    assert_eq!(published.functions, pathless.functions);
+    assert_eq!(published.sources, pathless.sources);
+    assert_eq!(published.digest(), pathless.digest());
+    assert!(published.inclusion_evidence.is_empty());
+    assert_eq!(modules.len(), raw.len());
 }

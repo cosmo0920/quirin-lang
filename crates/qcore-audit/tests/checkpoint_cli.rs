@@ -364,8 +364,9 @@ fn per_configuration_checkpoints_match_whole_and_resume_independently() {
     let summary = fixture.dump(&[sample_path]);
     succeeded(&summary);
     let summary: serde_json::Value = serde_json::from_slice(&summary.stdout).unwrap();
-    // Card MEMBER-PREPASS-OTHER-ROUTES: schema 5 carries the run's member facts.
-    assert_eq!(summary["schema_version"], 5);
+    // Card MEMBER-PREPASS-OTHER-ROUTES: schema 5 carries the run's member facts;
+    // card FL-02: schema 6 carries the bounds selection.
+    assert_eq!(summary["schema_version"], 6);
     assert_eq!(summary["units"].as_array().unwrap().len(), 1);
     let full = fixture.dump(&["--full", sample_path]);
     succeeded(&full);
@@ -930,7 +931,9 @@ fn a_stale_bounds_checkpoint_recomputes_on_environment_or_refutation_change() {
              quant checks p, Idx #i: 0 <= #i && #i < 2;\n\
              ensures normal bounds_frame_reads(p);\n\
          };\n";
-    let bounds_v2 = bounds_v1.replace("0 <= #i && #i < 2", "0 <= #i && #i < 3");
+    // The same admitted indices in other text: the pin no longer matches
+    // (`contract-changed`), so the hold is the caller's only obstacle.
+    let bounds_v2 = bounds_v1.replace("0 <= #i && #i < 2", "0 <= #i && #i <= 1");
     let resource = "module contract;\n\
          extern fn dispose(p: ptr<mut, u8>) -> unit\n\
          contract {\n\
@@ -965,7 +968,7 @@ fn a_stale_bounds_checkpoint_recomputes_on_environment_or_refutation_change() {
         json!({
             "schema_version": 2,
             "load_path": "providers/contract-load-path.json",
-            "modules": [{"crate": "quirin-provider-alpha", "module": "alpha/heap.qv"}],
+            "modules": ["quirin-provider-alpha:alpha/heap.qv"],
         })
         .to_string(),
     )
