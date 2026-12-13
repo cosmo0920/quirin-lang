@@ -698,6 +698,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fb-teardown-destroy-declarations](archive/contracts-and-premises/fb-teardown-destroy-declarations/README.md) | FB-TEARDOWN-DESTROY-DECLARATIONS: rule 30 at a direct call, the parameter guard, and Fluent Bit's destroyers |
 
+| [fl-03-w44-callee-no-corpus-body](fl-03-w44-callee-no-corpus-body/README.md) | FL-03: W44-CALLEE-NO-CORPUS-BODY, OpenSSL slice |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |

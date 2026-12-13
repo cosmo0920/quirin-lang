@@ -1,0 +1,13 @@
+4804 4804 set()
+('lib/librdkafka-2.15.0/src/rdkafka_ssl.c', 'rd_kafka_ssl_cert_issuer_match', 1) Unknown -> Unknown
+  removed ['call to uncontracted function `X509_NAME_cmp` in branch condition']
+  added []
+  deps base ['OPENSSL_sk_value', 'X509_get_issuer_name'] tip ['OPENSSL_sk_value', 'X509_NAME_cmp', 'X509_get_issuer_name']
+('lib/librdkafka-2.15.0/src/rdkafka_ssl.c', 'rd_kafka_ssl_set_certs', 1) Unknown -> Unknown
+  removed ['call to uncontracted function `SSL_CTX_check_private_key` in branch condition', 'use of `bio` after a possibly-final drop of its reference (reference-dropped)', 'use of `store` after its object moved or its parent changed (interior-borrow-ended)']
+  added []
+  deps base ['BIO_free', 'BIO_new_file', 'EVP_PKEY_free', 'OPENSSL_sk_free', 'OPENSSL_sk_new_null', 'OPENSSL_sk_push', 'OPENSSL_sk_value', 'PEM_read_bio_X509', 'PKCS12_free', 'SSL_CTX_get_cert_store', 'SSL_CTX_load_verify_locations', 'SSL_CTX_set_cert_cb', 'SSL_CTX_set_default_verify_paths', 'SSL_CTX_use_PrivateKey', 'SSL_CTX_use_PrivateKey_file', 'SSL_CTX_use_certificate', 'SSL_CTX_use_certificate_chain_file', 'X509_STORE_add_cert', 'X509_STORE_get0_objects', 'X509_STORE_set_flags', 'X509_free', '__assert_fail', 'd2i_PKCS12_bio', 'memcpy', 'rd_kafka_log0', 'snprintf', 'strcmp', 'strlen'] tip ['BIO_free', 'BIO_new_file', 'EVP_PKEY_free', 'OPENSSL_sk_free', 'OPENSSL_sk_new_null', 'OPENSSL_sk_push', 'OPENSSL_sk_value', 'PEM_read_bio_X509', 'PKCS12_free', 'SSL_CTX_check_private_key', 'SSL_CTX_get_cert_store', 'SSL_CTX_load_verify_locations', 'SSL_CTX_set_cert_cb', 'SSL_CTX_set_default_verify_paths', 'SSL_CTX_use_PrivateKey', 'SSL_CTX_use_PrivateKey_file', 'SSL_CTX_use_certificate', 'SSL_CTX_use_certificate_chain_file', 'X509_STORE_add_cert', 'X509_STORE_get0_objects', 'X509_STORE_set_flags', 'X509_free', '__assert_fail', 'd2i_PKCS12_bio', 'memcpy', 'rd_kafka_log0', 'snprintf', 'strcmp', 'strlen']
+('lib/monkey/tls/tls_openssl.c', 'tls_load_credentials', 1) Unknown -> Unknown
+  removed ['unmodeled call, aggregate or indirect access in branch condition']
+  added []
+  deps base ['SSL_CTX_load_verify_locations', 'SSL_CTX_use_PrivateKey_file', 'SSL_CTX_use_certificate_chain_file', 'mk_print'] tip ['SSL_CTX_check_private_key', 'SSL_CTX_load_verify_locations', 'SSL_CTX_use_PrivateKey_file', 'SSL_CTX_use_certificate_chain_file', 'mk_print']
