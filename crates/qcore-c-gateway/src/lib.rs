@@ -327,6 +327,9 @@ mod pointer_store;
 // Card K3-POINTER-VALUED-STORES (rule 10v amended): arithmetic over a
 // pointer the destination's own object holds.
 mod pointer_store_derived;
+// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): the destination's
+// own value or a neutral value, chosen by a test of the destination.
+mod pointer_store_self_or_neutral;
 // Card CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT (rule 72).
 mod owned_out_member;
 // Card MEMBER-EFFECT-STORES (rule 38k): the hand-off store into a member of

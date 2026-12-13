@@ -282,6 +282,11 @@ mod va_condition_route;
 #[path = "legacy_elaboration.rs"]
 mod elaboration_route;
 
+// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): `return (STORE),
+// K;` as the store then `return K;`, from the elaborator's return hook.
+#[path = "legacy_store_comma_return.rs"]
+mod store_comma_return_route;
+
 // Card CG03-CALL-SUMMARY-INSTANTIATION (rule 10u): the one call-contract
 // application point and its new consumers (a scalar `return` operand, a call
 // whose actuals carry effects, a typed substitution), each a fallback after
@@ -5718,6 +5723,18 @@ impl Parser<'_> {
                 Some(&plan),
             );
         }
+        self.typed_plan_instruction(tokens, plan, fallback)
+    }
+
+    /// [`Self::typed_path_statement`]'s lowering of a plan (read out
+    /// unchanged; card K3-SELF-OR-LITERAL-ERRMSG-STORE lowers a return's
+    /// comma operand with it).
+    fn typed_plan_instruction(
+        &self,
+        tokens: &[Token],
+        plan: crate::typed_access_path::StatementPlan,
+        fallback: &LegacyInstruction,
+    ) -> Option<LegacyInstruction> {
         if plan.accesses == 0 {
             if plan.pointer_store.is_some() {
                 return None;

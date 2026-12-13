@@ -107,7 +107,7 @@ fn peel_pointer_casts(mut node: &Value) -> Option<&Value> {
 }
 
 /// The lvalue a pointer read loads: `LValueToRValue` over a place node.
-fn loaded_place(node: &Value) -> Option<&Value> {
+pub(crate) fn loaded_place(node: &Value) -> Option<&Value> {
     let node = peel_pointer_casts(node)?;
     if kind(node) != "ImplicitCastExpr" || node["castKind"].as_str() != Some("LValueToRValue") {
         return None;
@@ -129,13 +129,41 @@ fn integer(node: &Value) -> bool {
 /// parentheses and the implicit conversions a place reads, names compared by
 /// declaration id, integer literals by value. Anything else is not compared.
 pub(crate) fn same_spelling(a: &Value, b: &Value) -> bool {
+    compare(a, b, false)
+}
+
+/// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): [`same_spelling`]
+/// with parentheses skipped at every level, so nanopb's macro spelling
+/// `(stream)->errmsg` is the place `stream->errmsg`. A parenthesis changes no
+/// place C designates (C11 6.5.1p5).
+pub(crate) fn same_place_through_parentheses(a: &Value, b: &Value) -> bool {
+    compare(a, b, true)
+}
+
+fn skip_parentheses(mut node: &Value) -> &Value {
+    while kind(node) == "ParenExpr" {
+        match children(node).first() {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+/// [`same_spelling`]'s comparison; `through` skips parentheses first.
+fn compare(a: &Value, b: &Value, through: bool) -> bool {
+    let (a, b) = if through {
+        (skip_parentheses(a), skip_parentheses(b))
+    } else {
+        (a, b)
+    };
     let (ka, kb) = (kind(a), kind(b));
     if ka != kb {
         return false;
     }
     let ca = children(a);
     let cb = children(b);
-    let shape = ca.len() == cb.len() && ca.iter().zip(cb).all(|(x, y)| same_spelling(x, y));
+    let shape = ca.len() == cb.len() && ca.iter().zip(cb).all(|(x, y)| compare(x, y, through));
     match ka {
         "ParenExpr" => shape,
         "ImplicitCastExpr" => {

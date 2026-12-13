@@ -119,6 +119,8 @@ fn value_class(code: &str) -> ValueClass {
         crate::owned_out_member::OWNED_OUT => ValueClass::OwnedOut,
         // Card K3-POINTER-VALUED-STORES (rule 10v amended).
         "same-object-derived" => ValueClass::SameObjectDerived,
+        // Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended).
+        "self-or-neutral" => ValueClass::SelfOrNeutral,
         _ => ValueClass::Other,
     }
 }

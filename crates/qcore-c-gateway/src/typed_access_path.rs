@@ -1200,6 +1200,22 @@ impl StatementIndex {
         Some(reader.plan)
     }
 
+    /// Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): the
+    /// statement reading of `node`, a node of this function that is no
+    /// statement candidate (a return's comma operand), as
+    /// [`Self::statement_with`] reads a statement's node.
+    pub(crate) fn statement_of_node(
+        &self,
+        node: &Value,
+        never_bound: impl Fn(&str) -> bool,
+        decisions: Option<&crate::consultation_decisions::Decisions>,
+    ) -> Option<StatementPlan> {
+        let mut reader = self.reader(&never_bound).recording(decisions);
+        reader.pointer_stores = true;
+        reader.statement(node)?;
+        Some(reader.plan)
+    }
+
     /// The unique complete Clang statement whose tokens and internal line are
     /// exactly `texts` and `line`, several told apart by `occurrence`. Card
     /// CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (shared item, read out of
@@ -1674,6 +1690,16 @@ impl<'a> Reader<'a> {
                 } else {
                     self.expression(&children(decl)[0])
                 }
+            }
+            // Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): a
+            // parenthesised pointer store (nanopb's `PB_SET_ERROR(s, m);`) is
+            // the store; `expression` refuses every parenthesised `=`.
+            "ParenExpr"
+                if self.pointer_stores
+                    && crate::pointer_store::parenthesised_store(node).is_some() =>
+            {
+                let (place, value) = crate::pointer_store::parenthesised_store(node)?;
+                crate::pointer_store::read_store(self, place, value)
             }
             _ => self.expression(node),
         }

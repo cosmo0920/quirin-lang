@@ -476,6 +476,7 @@ import QCore.PointerOffsetPlace
 import QCore.PointerQualifierReader
 import QCore.PointerStore
 import QCore.PointerStoreDerived
+import QCore.PointerStoreSelfOrNeutral
 import QCore.PointerTypedefMember
 import QCore.PremiseFlow
 import QCore.PremiseFlowConsumer
