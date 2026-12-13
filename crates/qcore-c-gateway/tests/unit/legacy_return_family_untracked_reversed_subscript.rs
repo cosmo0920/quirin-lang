@@ -319,3 +319,18 @@ fn a_may_bind_root_inside_undecided_brackets_refuses() {
         assert_eq!(bases(expression), None, "{expression}");
     }
 }
+
+/// Card FQ-04 (`RETURN-AST-ROUTE-REVERSED-SUBSCRIPT-DEREF`): the admitting
+/// route of `return n[q[0]];` with a never-bound formal `q` is this untracked
+/// branch, not an older typed route. An untracked root subscripted inside the
+/// brackets of a declared scalar is a base, exactly as in the C11-equivalent
+/// `p [ 0 ] [ n ]`; only a may-bind root there refuses (`n [ q [ 0 ] ]` above).
+/// End to end: `tests/return_reversed_subscript_deref.rs`.
+#[test]
+fn an_untracked_subscripted_root_inside_scalar_brackets_is_a_base() {
+    assert_eq!(bases("n [ p [ 0 ] ]"), Some(vec!["p".to_owned()]));
+    assert_eq!(bases("n [ p [ 0 ] ]"), bases("p [ 0 ] [ n ]"));
+    assert!(bases("0 [ p [ 0 ] ]").is_some_and(|bases| bases.iter().any(|base| base == "p")));
+    assert!(bases("n [ 0 [ p ] ]").is_some_and(|bases| bases.iter().any(|base| base == "p")));
+    assert_eq!(bases("n [ q [ 0 ] ]"), None);
+}
