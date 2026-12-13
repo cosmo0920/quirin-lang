@@ -216,6 +216,32 @@ fn verdict_lock_matches() {
             "braced_null_array_elem_refuses",
             "long w(long n) { long *p = 0; long *a[2] = { p, 0 }; return n[a[0]]; }",
         ),
+        // Custody of `q[0]` itself: a slot freed, aliased through `&p`, or
+        // copied out and freed must never leave the reversed read `Safe`.
+        (
+            "freed_slot_q0_reversed_refuses",
+            "long w(long **q, long n) { k_free(q[0]); return n[q[0]]; }",
+        ),
+        (
+            "freed_slot_q0_normal_control",
+            "long w(long **q, long n) { k_free(q[0]); return q[0][n]; }",
+        ),
+        (
+            "copied_slot_freed_reversed_refuses",
+            "long w(long **q, long n) { long *p = q[0]; k_free(p); return n[q[0]]; }",
+        ),
+        (
+            "copied_slot_freed_normal_control",
+            "long w(long **q, long n) { long *p = q[0]; k_free(p); return q[0][n]; }",
+        ),
+        (
+            "address_of_freed_local_reversed_refuses",
+            "long w(long n) { long *p = k_alloc(8); if (!p) return 0; long **q = &p; k_free(p); return n[q[0]]; }",
+        ),
+        (
+            "address_of_freed_local_normal_control",
+            "long w(long n) { long *p = k_alloc(8); if (!p) return 0; long **q = &p; k_free(p); return q[0][n]; }",
+        ),
     ];
 
     for (id, body) in cases {
@@ -232,7 +258,7 @@ fn verdict_lock_matches() {
         );
     }
 
-    assert_eq!(session.len(), 16);
+    assert_eq!(session.len(), 22);
     session.verify_or_emit(include_str!(
         "locks/return_reversed_subscript_deref.verdicts.lock"
     ));

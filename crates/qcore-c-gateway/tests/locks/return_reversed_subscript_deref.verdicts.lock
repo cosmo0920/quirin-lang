@@ -1,5 +1,31 @@
 {
   "cases": {
+    "address_of_freed_local_normal_control": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0e0b292c3b3d68b4edc7d8ac4689c3aa074fd64d44d1a085a0f24bc8e0ef0bd2",
+      "verdict": "Unknown"
+    },
+    "address_of_freed_local_reversed_refuses": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "91d5ba081626be77e403e8c62cacba6d34c386e00a919c1aa63199e02880996c",
+      "verdict": "Unknown"
+    },
     "braced_null_array_elem_refuses": {
       "contracts": "descriptor_generic",
       "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
@@ -9,6 +35,52 @@
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "66e6b91ebd0f6736d7af9ed3262c0f81f5c2ec3e912092eb951fab376e770048",
+      "verdict": "Unknown"
+    },
+    "copied_slot_freed_normal_control": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "621c8a05ca90be675000385fb9e0f1ef21729ba035f34b9c5cc6f94af7084299",
+      "verdict": "Unknown"
+    },
+    "copied_slot_freed_reversed_refuses": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2d3fe6102c2d9aa51d48bb95ce971a743256d1ddf5d7300b3254f765472f1cbf",
+      "verdict": "Unknown"
+    },
+    "freed_slot_q0_normal_control": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c4b642d9b2781d5e1af20261275aa290c035267224a5ca72a9ba66c31ed2f5bc",
+      "verdict": "Unknown"
+    },
+    "freed_slot_q0_reversed_refuses": {
+      "contracts": "descriptor_generic",
+      "contracts_sha256": "ad8cdbe029370e5857432e6bf5f470246e3042585938f6c53b265de6ec9df5df",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1b339429460174128c9f8c32317ba299979f76e17217cc29de8c624cf510360f",
       "verdict": "Unknown"
     },
     "local_scalar_zero_reversed_n_q0": {
