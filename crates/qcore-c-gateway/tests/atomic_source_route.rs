@@ -356,6 +356,36 @@ fn g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse() {
     let run = g(union_bf_write);
     assert!(run.unknown(), "{run:?}");
 
+    // A plain (non-atomic) char-pointer read or write of an atomic object is
+    // no atomic node: the route emits no represented event for it, since the
+    // gateway produces no non-atomic weak-memory events from source.
+    for source in [
+        "int subject(_Atomic int *a) { return *(char *)a; }",
+        "void subject(_Atomic int *a) { ((unsigned char *)a)[1] = 1; }",
+    ] {
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let preprocessed = validate_unrestricted_c11(&unit).expect("valid C11 fixture");
+        let ast = translation_unit_ast(&preprocessed, &unit).expect("Clang AST");
+        let mut results = Vec::new();
+        atomic_nodes(&ast, &consume_only, &mut results);
+        assert!(
+            results.is_empty(),
+            "plain char-pointer access must emit no atomic event: {results:?}"
+        );
+    }
+
+    // Fail-closed boundary: a member reached through a typedef name whose
+    // type Clang does not desugar to `struct` (here a typedef of an anonymous
+    // struct) cannot be told from a union arm on the node alone, so it is
+    // refused, never routed (precision follow-up
+    // G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
+    parse_atomics(
+        "typedef struct { _Atomic int a; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
+    );
+
     // Positive control: a direct non-bitfield member of a named `struct` is
     // still routed to a represented event (no over-refusal of struct members).
     {

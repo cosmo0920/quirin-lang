@@ -463,7 +463,10 @@ impl RoutedAtomic<'_> {
 pub enum ObjectAccessShape {
     /// A direct same-size object expression (no union member, bit-field, or pointer cast).
     Direct,
-    /// Access through a union member (`MemberExpr` on a `union` or unresolved record base).
+    /// Access through a union member, or through a member whose base type
+    /// does not spell `struct` (a typedef name the route does not resolve,
+    /// such as a typedef of an anonymous union or struct): fail-closed, since
+    /// the node alone cannot tell such a base from a union.
     UnionArm,
     /// Access through a bit-field lvalue (`MemberExpr` with `isBitfield`).
     Bitfield,
@@ -589,7 +592,7 @@ impl AtomicRouteRefusal {
                 "atomic `{name}` of a pointer or aggregate value is not routed to the weak-memory model (CG19)"
             ),
             Self::MixedSizeOrOverlapping(name) => format!(
-                "atomic `{name}` accesses a union arm, bit-field, or cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)"
+                "atomic `{name}` accesses a union arm (or a member of a record not spelt as a struct), a bit-field, or a cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)"
             ),
             Self::UnsupportedShape(name) => format!(
                 "atomic `{name}` has an operand shape the atomic route does not read (CG19)"
