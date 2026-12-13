@@ -74,4 +74,27 @@ All six theorems and the extended `vectors_hold` are in `proof/QCore/ElementLink
 
 ## Gate table
 
-*(Pending gate completion.)*
+Scoped card gate on tip `d48bda539` (implementation `cda756fc3` plus this report), `sh private/toolchain/env.sh python3 scripts/gate_scope.py --base 56f0bf31b --out private/gate-r2`: exit 0, `gate_scope: 8 steps passed`; summary in [gate.json](gate.json), logs under the worktree's `private/gate-r2/`.
+
+| Step | Exit | Counts |
+| --- | --- | --- |
+| submodules | 0 | 1 submodule |
+| fmt (`cargo fmt --all -- --check`) | 0 | |
+| clippy (`cargo clippy --all-targets -- -D warnings`) | 0 | |
+| lean (4 scoped modules) | 0 | 4 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 922 tests, 0 skipped |
+| rust-suite | 0 | 760 units, 11071 passed, 0 failed, 25 ignored |
+| probe-reevaluation_probe | 0 | |
+| probe-reevaluation_followup | 0 | |
+
+Other checks:
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 652 Lean audits passed |
+| `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc -- -D warnings` | 0 | |
+| LLP64 fixture scan over the card's test diff | 0 | 0 counted, 0 found |
+| `apply_amendments.py integration-amendments.json --check` | 0 | valid |
+| `check_report_hygiene.py`, `build_docs_index.py --check`, `gen_rule_docs.py --check` | 0 | |
+
+An earlier scoped run on `cda756fc3` (worktree `private/gate/`) failed its Python step on two tests: the report index was stale because this report directory was being written during the run, and `test_gate_slot_starvation`'s resident-RSS threshold (46424 KiB < 65536 KiB) under host load. Both passed in the run above.
