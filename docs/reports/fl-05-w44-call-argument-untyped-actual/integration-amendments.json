@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FL-05",
+ "base": "56f0bf31b",
+ "measured_tip": "66162810c",
+ "increment_paragraph": "**FL-05 (2026-12-13).** Rule 10k's typed call-actual reader (`StatementIndex::argument`) now reads two shapes the triage named as the remainder of `W44-CALL-ARGUMENT-UNTYPED-ACTUAL` after K1's rule 75: an unevaluated `sizeof` operand (C11 6.5.3.4p2, rule 41's `QueryOperand::Unevaluated`), which reads nothing, and an explicit identity-preserving, non-punned object-pointer cast (`ByteView`, `TypedView`, `Qualifier`; positive pointee; no `volatile` or `_Atomic` on either side), peeled to its operand, which the existing reader reads with its root premises. A chain of casts is peeled only when its composed conversion is admitted too, so a `PunnedView` cannot be laundered through `void *`. The callee's declared position is still applied by the contract call the statement is re-classified into: casts at `Consumed` or `Released` positions and at uncontracted callees stay refused. Lean: 16 audited theorems with shared decision vectors. Three pinned controls move by design (two `Unknown` to `Safe`, one residual renamed); no corpus re-measure was run, so the follow-up is amended, not retired. [Report](../../reports/fl-05-w44-call-argument-untyped-actual/README.md).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W44-CALL-ARGUMENT-UNTYPED-ACTUAL",
+   "operation": "amend",
+   "text": "AMENDED (FL-05, base 56f0bf31b): rule 10k's typed call-actual reader now reads an unevaluated `sizeof` operand (reads nothing) and peels an explicit non-punned identity-preserving pointer cast (ByteView, TypedView, Qualifier; positive pointee; no volatile/_Atomic on either side; a chain only when its composition is admitted), Lean QCore.TypedActualCastSizeof (16 audited theorems); fixture rows in statements, conditions and returns move Unknown to Safe. REMAINS: (1) the corpus re-measure of the triage's 5 freed-alone functions on the user's current run; (2) rd_kafka_mock_error_stack_next stays blocked by its `&errstack->errs[1]` actual (W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS), not by sizeof; (3) casts kept refused by design: PunnedView and punned chains, a cast of an offset (rule 14d), volatile/_Atomic, union or opaque typedef pointees, and a cast at a release position (`k_free((void *)t->name)` Unknown where uncast is Safe); (4) the census classes outside casts and sizeof (incomplete records, unreadable declarations, chains, untyped bases and members, nested calls) as stated above.",
+   "source": "docs/reports/fl-05-w44-call-argument-untyped-actual/README.md"
+  },
+  {
+   "id": "W44-CALL-ACTUAL-POINTER-MEMBER-ELEMENT-ADDRESS",
+   "operation": "register",
+   "title": "The element address of a pointer member `&p->f[n]` at a Borrowed call actual stays refused",
+   "text": "FL-05 probe at 5377bc6a8: `d_copy(dst, &t->next[1], 4)` with `t` a formal and `d_copy` Borrowed at both pointers is Unknown (indirect memory access is outside the resource projection), while `&t->f` and decayed array members are read. This is the remaining blocker of rd_kafka_mock_error_stack_next (`memmove(errstack->errs, &errstack->errs[1], sizeof(*errstack->errs) * errstack->cnt)`), the one function W44-CALL-ARGUMENT-UNTYPED-ACTUAL's triage attributed to `sizeof(*v)`. DISCHARGE: the element address of a pointer-valued member read at a Borrowed/data-tail actual under the root's premise (the member read of `p->f`, no extent claim), with Lean parity and controls, or a recorded decision.",
+   "source": "docs/reports/fl-05-w44-call-argument-untyped-actual/README.md",
+   "recorded_by": "FL-05"
+  },
+  {
+   "id": "CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE",
+   "operation": "append",
+   "text": "FL-05 (5377bc6a8): rule 10k's typed actual reader now peels the byte view in `return un_peek((unsigned char *)item->valuestring, p)`, so that row's residual is the uncontracted callee (small_bundle.rs re-pinned); the contracted whole-call return `return rg_peek((unsigned char *)item->valuestring)` is still refused on rule 71a's return route.",
+   "source": "docs/reports/fl-05-w44-call-argument-untyped-actual/README.md"
+  }
+ ],
+ "profiles": []
+}
