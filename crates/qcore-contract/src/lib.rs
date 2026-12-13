@@ -77,6 +77,8 @@ pub mod hypothesis_bindings;
 
 pub mod premise_flow;
 
+pub mod premise_flow_consumer;
+
 pub mod premise_metadata_bridge;
 
 pub mod guarded_decomposition;

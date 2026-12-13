@@ -86,3 +86,152 @@ fn actual_direct_and_summary_consultations_retain_all_or_and_forbidden_dependenc
         "unrelated_unchanged":["unrelated"],"rewritten_verdicts":0
     })).unwrap());
 }
+
+#[test]
+fn production_cjson_detach_consumer_binds_gateway_dependencies_without_mutating_verdicts() {
+    use qcore_contract::{
+        guarded_decomposition as guarded, hypothesis,
+        premise_flow_consumer::{
+            self as consumer, CJSON_DETACH_DECLARATION, CJSON_DETACH_ELIGIBLE_ATOMS,
+            CJSON_DETACH_ELIGIBLE_GUARDED_SYMBOLS, CJSON_DETACH_MODULE, CheckedAtomEvidence,
+            CheckedGuardedEvidence, CheckedOutcome, ConsumerInput, ScopedTarget,
+        },
+    };
+    use qcore_schemas::{
+        hypothesis::{Context, Warrant},
+        premise_flow::View,
+        verdict::Verdict,
+    };
+    use std::{
+        collections::{BTreeMap, BTreeSet},
+        fs,
+        path::Path,
+    };
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cjson_source = fs::read_to_string(root.join(CJSON_DETACH_MODULE)).unwrap();
+    let source_sha256 = qcore_schemas::sha256_hex(cjson_source.as_bytes());
+    let helper_contracts = r#"module contract;
+extern fn gw_alloc() -> ptr<mut, u8> contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nonnull);
+};
+extern fn gw_store(parent: ptr<mut, u8>, item: ptr<mut, u8>) -> unit contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(parent, nonnull);
+    ensures normal resource_stored(item, parent, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn gw_free(p: ptr<mut, u8>) -> unit contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+"#;
+    let combined_sources = BTreeMap::from([
+        (CJSON_DETACH_MODULE.to_string(), cjson_source.clone()),
+        ("gw_helpers.qv".to_string(), helper_contracts.to_string()),
+    ]);
+    let contracts = load_resource_contract_sources(&combined_sources).unwrap();
+    let c_source = "void direct(void) { void *p = gw_alloc(); void *i = gw_alloc(); gw_store(p, i); void *r = cJSON_DetachItemViaPointer(p, i); gw_free(r); gw_free(p); } void caller(void) { direct(); } int unrelated(void) { return 7; }";
+
+    let recording = Recording::start();
+    let summary = analyze_legacy_c_translation_unit(c_source, "caller", &contracts).unwrap();
+    let record = recording.finish();
+    let before = summary.clone();
+    let rows = row_dependencies(&record, &summary, &contracts);
+
+    let cjson_only = BTreeMap::from([(CJSON_DETACH_MODULE.to_string(), cjson_source.clone())]);
+    let graphs = hypothesis::replay(&cjson_only).unwrap();
+    for function in ["direct", "caller"] {
+        let closure = hypothesis_closure(&rows[function], &graphs);
+        for atom in CJSON_DETACH_ELIGIBLE_ATOMS {
+            assert!(
+                closure[CJSON_DETACH_DECLARATION].contains(atom),
+                "{function} missing atom {atom}"
+            );
+        }
+    }
+    assert!(hypothesis_closure(&rows["unrelated"], &graphs).is_empty());
+
+    let graph = &graphs[CJSON_DETACH_DECLARATION];
+    let graph_sha256 = hypothesis::digest(graph).unwrap();
+    let inline =
+        consumer::inline_from_source(&cjson_source, CJSON_DETACH_DECLARATION, graph).unwrap();
+    let lowered = guarded::replay_inline(
+        View::Resource,
+        &cjson_only,
+        CJSON_DETACH_MODULE,
+        CJSON_DETACH_DECLARATION,
+        graph,
+        &inline,
+    )
+    .unwrap();
+    let ctx = Context {
+        artifact: "fixture.c#direct".into(),
+        property: "resource".into(),
+        semantic_profile: "c11-cjson-detach-v1".into(),
+        scope: "direct,caller,unrelated".into(),
+        bounds: "single-thread;bounded-list-representation".into(),
+        assumptions: "observed-caller-and-representation-witness".into(),
+        source_identity: qcore_schemas::sha256_hex(c_source.as_bytes()),
+        build_identity: "linux-x86_64-clang18-c11".into(),
+        evidence_version: "premise-flow-consumer.v1".into(),
+    };
+    let atoms: Vec<_> = CJSON_DETACH_ELIGIBLE_ATOMS
+        .iter()
+        .map(|&atom| CheckedAtomEvidence {
+            atom: atom.into(),
+            atom_sha256: qcore_schemas::sha256_hex(
+                &serde_json::to_vec(&graph.atoms[atom]).unwrap(),
+            ),
+            context: ctx.clone(),
+            disposition: Disposition::Supported,
+            warrant: Warrant::Observed,
+            reference: format!("observed://gateway/{atom}"),
+        })
+        .collect();
+    let guarded_ev: Vec<_> = CJSON_DETACH_ELIGIBLE_GUARDED_SYMBOLS
+        .iter()
+        .map(|&symbol| CheckedGuardedEvidence {
+            symbol: symbol.into(),
+            symbol_sha256: lowered.symbol_sha256(symbol).unwrap(),
+            context: ctx.clone(),
+            disposition: match symbol {
+                "invalid_membership" | "failure_case" => Disposition::Refuted,
+                _ => Disposition::Supported,
+            },
+            warrant: Warrant::Observed,
+            reference: format!("observed://gateway/guarded/{symbol}"),
+        })
+        .collect();
+
+    let target = ScopedTarget::cjson_detach_resource();
+    let discharge = consumer::consume(&ConsumerInput {
+        target: &target,
+        sources: &cjson_only,
+        expected_graph: graph,
+        expected_guarded: &inline,
+        expected_source_sha256: &source_sha256,
+        expected_graph_sha256: &graph_sha256,
+        held_context: &ctx,
+        presented_context: &ctx,
+        epoch: 1,
+        atom_evidence: &atoms,
+        guarded_evidence: &guarded_ev,
+    })
+    .unwrap();
+    assert_eq!(discharge.outcome(), CheckedOutcome::Discharged);
+    assert_eq!(
+        discharge.compose_verdict(Verdict::Safe, &ctx, 1, &BTreeSet::new()),
+        Verdict::Safe
+    );
+
+    let receipt = consumer::invalidate(&discharge, &ctx, 2, &["detach_no_writer".into()]).unwrap();
+    assert_eq!(receipt.post_invalidation_outcome(), CheckedOutcome::Open);
+    assert_eq!(
+        discharge.compose_verdict(Verdict::Safe, &ctx, 2, &BTreeSet::new()),
+        Verdict::Unknown
+    );
+    assert_eq!(summary, before);
+}

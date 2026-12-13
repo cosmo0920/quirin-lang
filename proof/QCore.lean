@@ -476,6 +476,7 @@ import QCore.PointerStore
 import QCore.PointerStoreDerived
 import QCore.PointerTypedefMember
 import QCore.PremiseFlow
+import QCore.PremiseFlowConsumer
 import QCore.PremiseFormula
 import QCore.PremiseFormula.CjsonGuardedSymbols
 import QCore.PremiseFormula.CjsonTypedAtoms
