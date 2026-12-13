@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.PremiseFlowConsumer
+import QCore.Vectors.PremiseFlowConsumerVectors
 #print axioms QCore.PremiseFlowConsumer.zero_epoch_refuses
 #print axioms QCore.PremiseFlowConsumer.out_of_scope_refuses
 #print axioms QCore.PremiseFlowConsumer.stale_identity_refuses
@@ -37,3 +38,7 @@ import QCore.PremiseFlowConsumer
 #print axioms QCore.PremiseFlowConsumer.invalidation_non_advancing_epoch_refuses
 #print axioms QCore.PremiseFlowConsumer.invalidation_returns_open_not_refuted
 #print axioms QCore.PremiseFlowConsumer.invalidation_retains_downstream_recheck
+#print axioms QCore.Vectors.PremiseFlowConsumerVectors.safe_admission_vectors_hold
+#print axioms QCore.Vectors.PremiseFlowConsumerVectors.safe_admission_vectors_count
+#print axioms QCore.Vectors.PremiseFlowConsumerVectors.classify_vectors_hold
+#print axioms QCore.Vectors.PremiseFlowConsumerVectors.classify_vectors_count
