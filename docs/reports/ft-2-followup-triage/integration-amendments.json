@@ -1,0 +1,100 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FT-2",
+  "base": "d861b75a6",
+  "measured_tip": "d861b75a6",
+  "increment_paragraph": "Card FT-2 (follow-up triage, indices 293-585 of docs/reviews/r0_3/acceptance_matrix.json on base d861b75a6) triaged all 293 entries from W43-COLLECTION-ACCUSING-UNEXERCISED-IN-CORPUS through W48-QR-FLOAT-NAN-BYTE-VIEW: 3 DISCHARGED, 7 SUPERSEDED, 5 STALE-WORDING, 251 ACTIONABLE, 17 USER-GATED, and 10 BOUNDARY. Records only (no code, test, proof, provider or STATUS change); retires 10 entries and amends 5 stale-wording entries in docs/reports/ft-2-followup-triage/integration-amendments.json.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "W43-DESC-FLB-CONFIG-DATA-PIPE-ZERO-GUARD",
+      "operation": "retire",
+      "why": "Discharged via the 'or a recorded decision' arm: docs/reports/cell-result-set-alignment/README.md records USER DECISION 2026-11-04 ('Accept the leak') for the > 0 guard leaving fd 0 unclosed; remaining analyzer policy is tracked separately under CELL-RESULT-SET-DESCRIPTOR-ZERO-POLICY.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W44-CONDITION-CALL-ERRNO-RESIDUAL",
+      "operation": "retire",
+      "why": "Discharged by commit bb6c2b0c3 (W48-BOTTOM-UP-BATCH3): crates/qcore-c-gateway/src/scalar_accessor_condition.rs (eligible, callee), crates/qcore-c-gateway/src/legacy_condition_desugar.rs:630 (scalar_accessor_condition), proof/QCore/ScalarAccessorCondition.lean, and __errno_location declared in providers/quirin-provider-libc/.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W44-CLANG-IDENTITY-RECAPTURE",
+      "operation": "retire",
+      "why": "Discharged by commit fd07ab8b7: crates/qcore-c-gateway/src/clang.rs:253 (captured_once) caches ClangIdentity::capture once per ResolutionKey (QCORE_CLANG/PATH), re-captures on change, never caches errors, and is pinned by unit tests at crates/qcore-c-gateway/src/clang.rs:528-586.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W45-FB-BACKLOG-REFERENCE-VOCABULARY",
+      "operation": "amend",
+      "text": "Wording updated (FT-2 triage): the storage-backlog contract module moved from providers/quirin-provider-fluent-bit/contracts/fluent_bit/storage_backlog.qcore to providers/quirin-provider-fluent-bit/contracts/fluent_bit/plugins/storage_backlog.qv; the OB-2/OB-3 reference-relation, return-conditioned-clause and per-element-identity discharge remains open.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W45-CONTAINER-CLAUSE-BODY-CHECK",
+      "operation": "amend",
+      "text": "Wording updated (FT-2 triage): the Monkey intrusive-list module was renamed from providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qcore to providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv (and providers/quirin-provider-cfl/contracts/cfl/intrusive_list.qv also carries declared container clauses); the per-path body check for declared container clauses remains open.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W46-EXTERNAL-RESIDUAL-RANKING",
+      "operation": "retire",
+      "why": "Superseded by W47-EXTERNAL-RESIDUAL-RANKING-R2 (index 472, docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md), which carries all 30 functions in the same classes plus the 53-function one-other-blocker tier and subsequent W48 updates.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W46-FLUENT-TLS-RETAINED-RESULT",
+      "operation": "amend",
+      "text": "Wording updated (FT-2 triage): flb_output_thread_instance_get is now declared custody-free in providers/quirin-provider-fluent-bit/contracts/fluent_bit/retry_lifecycle.qv:87 (FB-RETRY-LIFECYCLE-CONTRACTS); the retained-result relation discharge for TLS getters remains open.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "W47-FB-PIN-EXPORT-IDENTITIES",
+      "operation": "amend",
+      "text": "Wording updated (FT-2 triage): providers/quirin-provider-fluent-bit/contracts.lock currently records 0 identities at the 90978ac6 export (the earlier 13 were dropped/voided in later lock updates such as R131-INSTANCE-CONSTRUCTORS); reviewing/pinning the export identities or retiring the export pin remains open.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG10-COMMON-TYPED-PLACE",
+      "operation": "retire",
+      "why": "Candidate card landed as gateway rule 10t (crates/qcore-c-gateway/src/typed_place.rs, proof/QCore/TypedPlace.lean); remaining work is superseded by CG10-TYPED-PLACE-RESIDUALS (index 537) and the separately open absorbed entries (W44-CHAIN-NESTED-AGGREGATE, W43-INDIRECT-UNTYPED-SINGLE-ACCESS, REFUSED-HANDON-LINE-GRANULARITY); CG10-BOUND-UNTRACKED-ROOTS landed and retired as rule 11d.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG11-POINTER-VALUED-STORES",
+      "operation": "retire",
+      "why": "Candidate card landed as gateway rule 10v (proof/QCore/PointerStore.lean); remaining work is superseded by CG11-UNRESOLVED-OWNER-POINTER-STORES (540), CG11-POINTER-STORE-SUMMARY-MODE (541), CG11-UNREAD-POINTER-PLACES (543), W45-SUB-OBJECT-STORE-FORMAL-VALUE (361), W45-SUB-OBJECT-STORE-OWNED-VALUE (362), W44-CALL-RESULT-INDIRECT-DESTINATION (341), and CG13-UNION-LEAVES-OTHER-CAUSES (545).",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG12-VOID-VIEW-READBACK",
+      "operation": "retire",
+      "why": "Candidate card landed as gateway rule 11j (proof/QCore/VoidViewReadback.lean); remaining work is superseded by CG12-READBACK-NO-STORE-BASE (612), CG12-VIEW-RESIDUAL-FORMS (613), and W47-FIELDS-BY-MEMBER-VOID-ESCAPES (515).",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG14-AGGREGATE-VALUES-AND-INITIALIZERS",
+      "operation": "retire",
+      "why": "Candidate card landed as gateway rule 11f (proof/QCore/AggregateValue.lean); remaining work is superseded by CG14-POINTER-BEARING-COPIES-AND-INITIAL-ALIASES (603), CG14-AGGREGATE-VALUE-POSITIONS (604), CG14-DECLARATION-FORMS (605), and CG01-T-CONSUMER-ADMISSIONS (532) for route T.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG16-INDEX-AND-OFFSET-EXTENTS",
+      "operation": "retire",
+      "why": "Candidate card landed as gateway rule 11s (crates/qcore-core/src/index_extent.rs, proof/QCore/IndexExtent.lean); its remaining discharge clauses are explicitly superseded by CG16-BOUNDS-CONTRACT-TRANSPORT (635), CG16-BOUNDS-POINTER-EXTENTS (636), CG16-BOUNDS-UNSUPPORTED-FORMS (637), and CG16-BOUNDS-SYMBOLIC-RANGES (638).",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG27-LOOPS-RECURSION-BUDGETS",
+      "operation": "retire",
+      "why": "Candidate card landed as gateway rule 11x (proof/QCore/LoopInvariants.lean); its remaining work is explicitly superseded by CG27-LOOP-RECURSION-RESIDUALS (630).",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    },
+    {
+      "id": "CG00-G-CORRECTION-RESIDUALS",
+      "operation": "amend",
+      "text": "Wording updated (FT-2 triage): E14 (char c = 'a') is now Safe under AG2-UNRESOLVED-ALIAS rule 62 (crates/qcore-c-gateway/tests/clang_gap_phase1.rs:178-181) and N14 (_BitInt) is refused by name under CG30-DIALECTS-FLAGS-TYPES rule 11y (crates/qcore-c-gateway/tests/clang_gap_phase4.rs:691-701, beside the IND refusal); C11 (cleanup attribute) and C12 (inline asm) remain open for named refusal reasons.",
+      "source": "docs/reports/ft-2-followup-triage/README.md"
+    }
+  ]
+}
