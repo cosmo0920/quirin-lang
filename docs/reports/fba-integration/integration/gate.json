@@ -1,0 +1,13 @@
+{
+  "note": "Landing integrate/fba (FT-4 Batch A). USER DECISIONS 2026-12-13: \"Hey, launch the remaining cards related to FBA\"; \"Use Claude subagents for the remaining cards up to 5 cards\"; \"Land it when the gate passes and clean up\". Contents: FBA-1 (FLB-INPUT-DOWNSTREAM-SET-RETENTION, declaration withdrawn), FBA-2 (CALLBACK-CANDIDATE-OBLIGATION-PREMISE), FBA-3 (CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE), FBA-4 (LERI-PUBLISHED-ARM-LINK-MEMBER), FBA-5 (LERI-PLAIN-UNLINK-MEMBER), all from base 56f0bf31b; merged with --no-ff onto main 56f0bf31b; FBA-4/FBA-5 conflict in legacy_link_member.rs and rules/46.md resolved as the union of both additive blocks; generated files regenerated. Full landing gate via scripts/gate_scope.py --base 56f0bf31b --full --landing through private/toolchain/env.sh on ffaad5afd (raw record private/fba-gates/full/gate.json): Rust 760 units / 806 summaries, 11075 passed, 0 failed, 25 ignored; provider tests 224 passed, 0 failed, 1 ignored; provider fmt, Clippy, package build/verify exit 0; fmt, Clippy and both reevaluation examples exit 0; Lean 653 audits; Python 922 tests with one expected failure (test_the_derived_facts_are_recomputed_rather_than_carried: matrix Lean count 652 vs 653), fixed by regenerating the matrix here and rerun on the records tip with QUIRIN_LANDING_GATE=1. land.py publish is owed.",
+  "workspace_tests": 11075,
+  "provider_tests": 224,
+  "python_evidence_validator_tests": 922,
+  "reevaluation_probe_exit": 0,
+  "reevaluation_followup_exit": 0,
+  "cargo_fmt": "clean",
+  "cargo_clippy": "clean",
+  "standing_gate": "full landing gate on ffaad5afd (base 56f0bf31b): Rust 760 units, 11075 passed, 0 failed, 25 ignored; providers 224 passed, 1 ignored; Lean 653 audits; fmt, Clippy, provider fmt/Clippy/package build+verify, both reevaluation examples exit 0; Python 922 with the expected matrix Lean-count failure, rerun green on the records tip with QUIRIN_LANDING_GATE=1",
+  "clang": "present: Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "lean_audits": 653
+}
