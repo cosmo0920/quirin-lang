@@ -432,3 +432,55 @@ fn an_enumeration_member_is_a_scalar_on_positive_evidence() {
         safe()
     );
 }
+
+/// Card K6-RETURN-IDENTITY-CAST (rule 10k (2), rule 12h (3)): an
+/// identity-preserving cast of a returned pointer load (`rd_list_elem`'s
+/// `return (void *)rl->rl_elems[idx];`, a qualifier conversion; a typed or
+/// byte view) is read as the load, whose uncast spelling is decided.
+/// BEFORE: each cast return kept the return refusal.
+#[test]
+fn an_identity_cast_of_a_returned_load_certifies() {
+    if !clang_available() {
+        return;
+    }
+    let list = "struct c_list { void **elems; int cnt; struct c_leaf **leaves; }; ";
+    for body in [
+        "void *w(const struct c_list *l, int i) { if (i < l->cnt) return (void *)l->elems[i]; return 0; }",
+        "void *w(const struct c_list *l, int i) { return l->elems[i]; }",
+        "struct c_leaf *w(struct c_list *l, int i) { return (struct c_leaf *)l->elems[i]; }",
+        "char *w(struct c_list *l, int i) { return (char *)l->leaves[i]; }",
+        "const struct c_leaf *w(struct c_list *l, int i) { return (const struct c_leaf *)l->leaves[i]; }",
+    ] {
+        let body = format!("{list}{body}");
+        assert_eq!(outcome(&body), safe(), "{body}");
+    }
+}
+
+/// The negative controls: a released root is never read through the cast,
+/// and a function-pointer, function/object, integer-to-pointer or punned
+/// conversion keeps the return refusal.
+#[test]
+fn a_non_identity_cast_or_a_released_root_keeps_the_return_refusal() {
+    if !clang_available() {
+        return;
+    }
+    let list = "typedef void (*c_fn)(void); struct c_list { void **elems; __INTPTR_TYPE__ *nums; \
+        c_fn *fns; struct c_leaf **leaves; }; ";
+    let released = format!(
+        "{list}void *w(int n) {{ struct c_list *l = (struct c_list *)c_make(n); \
+         if (!l) return 0; c_drop(l); return (void *)l->elems[0]; }}"
+    );
+    let (status, keys) = outcome(&released);
+    assert_ne!(status, "Safe", "{keys:?}");
+    for body in [
+        "void *w(struct c_list *l, int i) { return (void *)l->nums[i]; }",
+        "c_fn w(struct c_list *l, int i) { return (c_fn)l->fns[i]; }",
+        "void *w(struct c_list *l, int i) { return (void *)l->fns[i]; }",
+        "struct c_item *w(struct c_list *l, int i) { return (struct c_item *)l->leaves[i]; }",
+    ] {
+        let body = format!("{list}{body}");
+        let (status, keys) = outcome(&body);
+        assert_eq!(status, "Unknown", "{body}: {keys:?}");
+        assert!(keys.contains(&RETURN.to_owned()), "{body}: {keys:?}");
+    }
+}
