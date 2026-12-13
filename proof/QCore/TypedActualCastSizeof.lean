@@ -18,7 +18,9 @@
 The abstract fail-closed rules implemented by
 `crates/qcore-c-gateway/src/typed_actual_cast_sizeof.rs`
 (`admit_unevaluated_sizeof`, `admit_pointer_cast_actual`,
-`UNEVALUATED_SIZEOF_VECTORS`, `POINTER_CAST_VECTORS`) and wired into
+with the decision vectors generated from
+`crates/qcore-c-gateway/tests/vectors/typed_actual_cast_sizeof.vectors.json`
+into `QCore.Vectors.TypedActualCastSizeofVectors`) and wired into
 `typed_access_positions.rs` (`StatementIndex::argument`) and
 `legacy_call_argument_access.rs`.
 -/
@@ -148,73 +150,42 @@ theorem pointer_cast_admit_characterization (input : PointerCastActualInput) :
       cases pos <;> cases cls <;> cases vol <;> cases pt <;>
         simp [admitPointerCastActual, isIdentityPreservingPointerCast]
 
+/-- `typed_actual_cast_sizeof::CastChainInput`: whether every link of a chain
+of explicit casts was admitted, and the composed conversion from the innermost
+operand to the outermost result. -/
+structure CastChainInput where
+  linksAdmitted : Bool
+  position : ActualPosition
+  castClass : CastClass
+  volatileOrAtomicResult : Bool
+  pointee : CastPointee
+  deriving DecidableEq, Repr
+
+/-- The composed conversion of a chain as a single cast's input. -/
+def CastChainInput.composed (input : CastChainInput) : PointerCastActualInput :=
+  ⟨input.position, input.castClass, input.volatileOrAtomicResult, input.pointee⟩
+
 /-- `typed_actual_cast_sizeof::admit_cast_chain`: a chain of explicit casts
 peeled around one actual is admitted only when every link is admitted and so
 is the composed conversion from the innermost operand to the outermost result
 (two non-punned links through `void *` can compose to a punned view). -/
-def admitCastChain (linksAdmitted : Bool) (composed : PointerCastActualInput) : Bool :=
-  linksAdmitted && admitPointerCastActual composed
+def admitCastChain (input : CastChainInput) : Bool :=
+  input.linksAdmitted && admitPointerCastActual input.composed
 
-theorem cast_chain_refuses_refused_link (composed : PointerCastActualInput) :
-    admitCastChain false composed = false := by
+theorem cast_chain_refuses_refused_link (pos : ActualPosition) (cls : CastClass) (vol : Bool)
+    (pt : CastPointee) :
+    admitCastChain ⟨false, pos, cls, vol, pt⟩ = false := by
   rfl
 
-theorem cast_chain_refuses_punned_composition (pos : ActualPosition) (links vol : Bool)
+theorem cast_chain_refuses_punned_composition (links : Bool) (pos : ActualPosition) (vol : Bool)
     (pt : CastPointee) :
-    admitCastChain links ⟨pos, .punnedView, vol, pt⟩ = false := by
+    admitCastChain ⟨links, pos, .punnedView, vol, pt⟩ = false := by
   cases links <;> cases pos <;> cases vol <;> cases pt <;> rfl
 
-theorem cast_chain_admit_characterization (links : Bool) (composed : PointerCastActualInput) :
-    admitCastChain links composed = true ↔
-      links = true ∧ admitPointerCastActual composed = true := by
-  cases links <;> simp [admitCastChain]
-
-/-- Shared decision vectors matching `UNEVALUATED_SIZEOF_VECTORS` in Rust. -/
-def unevaluatedSizeofVectors : List (UnevaluatedSizeofInput × Bool) :=
-  [ (⟨.borrowed, true, .unevaluated⟩, true)
-  , (⟨.variadicDataTail, true, .unevaluated⟩, true)
-  , (⟨.custody, true, .unevaluated⟩, false)
-  , (⟨.borrowed, false, .unevaluated⟩, false)
-  , (⟨.borrowed, true, .evaluated⟩, false)
-  , (⟨.borrowed, true, .refused⟩, false)
-  , (⟨.variadicDataTail, true, .evaluated⟩, false)
-  ]
-
-theorem unevaluated_sizeof_vectors_hold :
-    unevaluatedSizeofVectors.all (fun row => admitUnevaluatedSizeof row.1 == row.2) = true := by
-  decide
-
-/-- Shared decision vectors matching `POINTER_CAST_VECTORS` in Rust. -/
-def pointerCastVectors : List (PointerCastActualInput × Bool) :=
-  [ (⟨.borrowed, .byteView, false, .byte⟩, true)
-  , (⟨.borrowed, .typedView, false, .taggedStruct⟩, true)
-  , (⟨.borrowed, .punnedView, false, .scalar⟩, false)
-  , (⟨.borrowed, .qualifier, false, .byte⟩, true)
-  , (⟨.variadicDataTail, .byteView, false, .byte⟩, true)
-  , (⟨.custody, .byteView, false, .byte⟩, false)
-  , (⟨.borrowed, .byteView, true, .byte⟩, false)
-  , (⟨.borrowed, .typedView, false, .other⟩, false)
-  , (⟨.borrowed, .scalar, false, .scalar⟩, false)
-  , (⟨.borrowed, .pointerToInteger, false, .other⟩, false)
-  , (⟨.borrowed, .integerToPointer, false, .byte⟩, false)
-  , (⟨.borrowed, .nullPointer, false, .byte⟩, false)
-  , (⟨.borrowed, .functionPointer, false, .other⟩, false)
-  , (⟨.borrowed, .other, false, .byte⟩, false)
-  ]
-
-theorem pointer_cast_vectors_hold :
-    pointerCastVectors.all (fun row => admitPointerCastActual row.1 == row.2) = true := by
-  decide
-
-/-- Shared decision vectors matching `CAST_CHAIN_VECTORS` in Rust. -/
-def castChainVectors : List (Bool × PointerCastActualInput × Bool) :=
-  [ (true, ⟨.borrowed, .byteView, false, .byte⟩, true)
-  , (true, ⟨.borrowed, .punnedView, false, .taggedStruct⟩, false)
-  , (false, ⟨.borrowed, .qualifier, false, .byte⟩, false)
-  ]
-
-theorem cast_chain_vectors_hold :
-    castChainVectors.all (fun row => admitCastChain row.1 row.2.1 == row.2.2) = true := by
-  decide
+theorem cast_chain_admit_characterization (input : CastChainInput) :
+    admitCastChain input = true ↔
+      input.linksAdmitted = true ∧ admitPointerCastActual input.composed = true := by
+  cases input with
+  | mk links pos cls vol pt => cases links <;> simp [admitCastChain]
 
 end QCore.TypedActualCastSizeof

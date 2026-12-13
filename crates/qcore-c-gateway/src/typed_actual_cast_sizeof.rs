@@ -59,8 +59,9 @@
 //!    admitted ([`admit_cast_chain`]); otherwise nothing is peeled.
 //!
 //! Lean parity: `proof/QCore/TypedActualCastSizeof.lean`
-//! (`proof/AuditTypedActualCastSizeof.lean`), sharing
-//! [`UNEVALUATED_SIZEOF_VECTORS`] and [`POINTER_CAST_VECTORS`] entry for entry.
+//! (`proof/AuditTypedActualCastSizeof.lean`); the decision vectors are
+//! single-sourced in `tests/vectors/typed_actual_cast_sizeof.vectors.json`
+//! (generated Lean: `QCore.Vectors.TypedActualCastSizeofVectors`).
 
 use serde_json::Value;
 
@@ -226,6 +227,15 @@ pub const fn admit_pointer_cast_actual(input: PointerCastActualInput) -> bool {
         && !matches!(input.pointee, CastPointee::Other)
 }
 
+/// Input to [`admit_cast_chain`]: whether every link of a chain of explicit
+/// casts was admitted, and the composed conversion from the innermost operand
+/// to the outermost result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CastChainInput {
+    pub links_admitted: bool,
+    pub composed: PointerCastActualInput,
+}
+
 /// Pure decision for a chain of explicit casts peeled around one actual
 /// (`(struct list *)(void *)&c->waiters`): every link must be admitted by
 /// [`admit_pointer_cast_actual`], **and** so must the composed conversion
@@ -235,8 +245,8 @@ pub const fn admit_pointer_cast_actual(input: PointerCastActualInput) -> bool {
 /// composition keeps rule 12h's punned refusal from being laundered through
 /// `void *`.
 #[must_use]
-pub const fn admit_cast_chain(links_admitted: bool, composed: PointerCastActualInput) -> bool {
-    links_admitted && admit_pointer_cast_actual(composed)
+pub const fn admit_cast_chain(input: CastChainInput) -> bool {
+    input.links_admitted && admit_pointer_cast_actual(input.composed)
 }
 
 /// The decision input for an explicit cast from `from_text` to `to_text` of
@@ -332,268 +342,112 @@ pub(crate) fn peel_pointer_actual(
         cast_input(class, from_text, to_text, position)
     });
     match composed {
-        Some(composed) if admit_cast_chain(true, composed) => Some((node, true)),
+        Some(composed)
+            if admit_cast_chain(CastChainInput {
+                links_admitted: true,
+                composed,
+            }) =>
+        {
+            Some((node, true))
+        }
         _ => Some((outer, false)),
     }
 }
 
-/// Shared decision vectors for [`admit_unevaluated_sizeof`], mirrored entry
-/// for entry in `QCore.TypedActualCastSizeof.unevaluatedSizeofVectors`.
-#[cfg(test)]
-pub(crate) const UNEVALUATED_SIZEOF_VECTORS: &[(UnevaluatedSizeofInput, bool)] = &[
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::Borrowed,
-            is_sizeof: true,
-            operand_eval: SizeofOperandEval::Unevaluated,
-        },
-        true,
-    ),
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::VariadicDataTail,
-            is_sizeof: true,
-            operand_eval: SizeofOperandEval::Unevaluated,
-        },
-        true,
-    ),
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::Custody,
-            is_sizeof: true,
-            operand_eval: SizeofOperandEval::Unevaluated,
-        },
-        false,
-    ),
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::Borrowed,
-            is_sizeof: false,
-            operand_eval: SizeofOperandEval::Unevaluated,
-        },
-        false,
-    ),
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::Borrowed,
-            is_sizeof: true,
-            operand_eval: SizeofOperandEval::Evaluated,
-        },
-        false,
-    ),
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::Borrowed,
-            is_sizeof: true,
-            operand_eval: SizeofOperandEval::Refused,
-        },
-        false,
-    ),
-    (
-        UnevaluatedSizeofInput {
-            position: ActualPosition::VariadicDataTail,
-            is_sizeof: true,
-            operand_eval: SizeofOperandEval::Evaluated,
-        },
-        false,
-    ),
-];
-
-/// Shared decision vectors for [`admit_pointer_cast_actual`], mirrored entry
-/// for entry in `QCore.TypedActualCastSizeof.pointerCastVectors`.
-#[cfg(test)]
-pub(crate) const POINTER_CAST_VECTORS: &[(PointerCastActualInput, bool)] = &[
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::ByteView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        true,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::TypedView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::TaggedStruct,
-        },
-        true,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::PunnedView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Scalar,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::Qualifier,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        true,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::VariadicDataTail,
-            cast_class: CastClass::ByteView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        true,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Custody,
-            cast_class: CastClass::ByteView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::ByteView,
-            volatile_or_atomic_result: true,
-            pointee: CastPointee::Byte,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::TypedView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Other,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::Scalar,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Scalar,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::PointerToInteger,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Other,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::IntegerToPointer,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::NullPointer,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::FunctionPointer,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Other,
-        },
-        false,
-    ),
-    (
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::Other,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        false,
-    ),
-];
-
-/// Shared decision vectors for [`admit_cast_chain`], mirrored entry for
-/// entry in `QCore.TypedActualCastSizeof.castChainVectors`.
-#[cfg(test)]
-pub(crate) const CAST_CHAIN_VECTORS: &[(bool, PointerCastActualInput, bool)] = &[
-    (
-        true,
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::ByteView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        true,
-    ),
-    (
-        true,
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::PunnedView,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::TaggedStruct,
-        },
-        false,
-    ),
-    (
-        false,
-        PointerCastActualInput {
-            position: ActualPosition::Borrowed,
-            cast_class: CastClass::Qualifier,
-            volatile_or_atomic_result: false,
-            pointee: CastPointee::Byte,
-        },
-        false,
-    ),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decision_vectors;
 
-    #[test]
-    fn unevaluated_sizeof_decision_vectors_hold() {
-        for (input, expected) in UNEVALUATED_SIZEOF_VECTORS {
-            assert_eq!(admit_unevaluated_sizeof(*input), *expected, "{input:?}");
+    fn position(name: &str) -> ActualPosition {
+        match name {
+            "borrowed" => ActualPosition::Borrowed,
+            "variadicDataTail" => ActualPosition::VariadicDataTail,
+            "custody" => ActualPosition::Custody,
+            other => panic!("unknown ActualPosition `{other}`"),
+        }
+    }
+
+    fn operand_eval(name: &str) -> SizeofOperandEval {
+        match name {
+            "unevaluated" => SizeofOperandEval::Unevaluated,
+            "evaluated" => SizeofOperandEval::Evaluated,
+            "refused" => SizeofOperandEval::Refused,
+            other => panic!("unknown SizeofOperandEval `{other}`"),
+        }
+    }
+
+    fn cast_class(name: &str) -> CastClass {
+        match name {
+            "byteView" => CastClass::ByteView,
+            "typedView" => CastClass::TypedView,
+            "punnedView" => CastClass::PunnedView,
+            "qualifier" => CastClass::Qualifier,
+            "scalar" => CastClass::Scalar,
+            "pointerToInteger" => CastClass::PointerToInteger,
+            "integerToPointer" => CastClass::IntegerToPointer,
+            "nullPointer" => CastClass::NullPointer,
+            "functionPointer" => CastClass::FunctionPointer,
+            "other" => CastClass::Other,
+            other => panic!("unknown CastClass `{other}`"),
+        }
+    }
+
+    fn pointee(name: &str) -> CastPointee {
+        match name {
+            "byte" => CastPointee::Byte,
+            "scalar" => CastPointee::Scalar,
+            "taggedStruct" => CastPointee::TaggedStruct,
+            "other" => CastPointee::Other,
+            other => panic!("unknown CastPointee `{other}`"),
+        }
+    }
+
+    fn pointer_cast(row: &decision_vectors::VectorRow) -> PointerCastActualInput {
+        PointerCastActualInput {
+            position: position(row.str("position")),
+            cast_class: cast_class(row.str("cast_class")),
+            volatile_or_atomic_result: row.bool("volatile_or_atomic"),
+            pointee: pointee(row.str("pointee")),
         }
     }
 
     #[test]
-    fn pointer_cast_decision_vectors_hold() {
-        for (input, expected) in POINTER_CAST_VECTORS {
-            assert_eq!(admit_pointer_cast_actual(*input), *expected, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn cast_chain_decision_vectors_hold() {
-        for (links, composed, expected) in CAST_CHAIN_VECTORS {
-            assert_eq!(
-                admit_cast_chain(*links, *composed),
-                *expected,
-                "{composed:?}"
-            );
-        }
+    fn decision_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/typed_actual_cast_sizeof.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let sizeof_rows = harness.assert_table(
+            "unevaluated_sizeof",
+            |row| {
+                admit_unevaluated_sizeof(UnevaluatedSizeofInput {
+                    position: position(row.str("position")),
+                    is_sizeof: row.bool("is_sizeof"),
+                    operand_eval: operand_eval(row.str("operand_eval")),
+                })
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(sizeof_rows.len(), 7);
+        let cast_rows = harness.assert_table(
+            "pointer_cast",
+            |row| admit_pointer_cast_actual(pointer_cast(row)),
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(cast_rows.len(), 14);
+        let chain_rows = harness.assert_table(
+            "cast_chain",
+            |row| {
+                admit_cast_chain(CastChainInput {
+                    links_admitted: row.bool("links_admitted"),
+                    composed: pointer_cast(row),
+                })
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(chain_rows.len(), 5);
+        harness.finish();
     }
 
     #[test]

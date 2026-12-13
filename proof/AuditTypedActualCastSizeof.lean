@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.TypedActualCastSizeof
+import QCore.Vectors.TypedActualCastSizeofVectors
 
 /-! Audited companion to FL-05 (`W44-CALL-ARGUMENT-UNTYPED-ACTUAL`, amending gateway rule 10k):
 explicit identity-preserving pointer casts and unevaluated `sizeof` operands in typed call actuals. -/
@@ -27,9 +28,9 @@ explicit identity-preserving pointer casts and unevaluated `sizeof` operands in 
 #print axioms QCore.TypedActualCastSizeof.pointer_cast_refuses_other_pointee
 #print axioms QCore.TypedActualCastSizeof.pointer_cast_refuses_non_identity_preserving
 #print axioms QCore.TypedActualCastSizeof.pointer_cast_admit_characterization
-#print axioms QCore.TypedActualCastSizeof.unevaluated_sizeof_vectors_hold
-#print axioms QCore.TypedActualCastSizeof.pointer_cast_vectors_hold
 #print axioms QCore.TypedActualCastSizeof.cast_chain_refuses_refused_link
 #print axioms QCore.TypedActualCastSizeof.cast_chain_refuses_punned_composition
 #print axioms QCore.TypedActualCastSizeof.cast_chain_admit_characterization
-#print axioms QCore.TypedActualCastSizeof.cast_chain_vectors_hold
+#print axioms QCore.Vectors.TypedActualCastSizeofVectors.unevaluated_sizeof_vectors_hold
+#print axioms QCore.Vectors.TypedActualCastSizeofVectors.pointer_cast_vectors_hold
+#print axioms QCore.Vectors.TypedActualCastSizeofVectors.cast_chain_vectors_hold

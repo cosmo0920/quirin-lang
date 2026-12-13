@@ -30,6 +30,9 @@
 //! generic `x_*` surface: `Safe` here is `Safe` over synthetic trusted test
 //! assumptions and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -126,7 +129,19 @@ fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 }
 
 /// The status and the complete, sorted, de-duplicated diagnostic vector of `w`.
+/// Card FL-05: the analysis helper every case of this suite goes through; it
+/// reports each case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn outcome(body: &str) -> (&'static str, Vec<String>) {
+    let measured = outcome_unrecorded(body);
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{body}"),
+        measured.0,
+        measured.1.clone(),
+    );
+    measured
+}
+
+fn outcome_unrecorded(body: &str) -> (&'static str, Vec<String>) {
     let result = analyze(body);
     let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
@@ -507,4 +522,123 @@ fn an_object_linked_into_a_returned_owner_is_withdrawn_by_the_hand_on_rule() {
             "unsupported:indirect memory access is outside the resource projection",
         ],
     );
+}
+
+/// Card FL-05: every case above, replayed through `outcome` and pinned by
+/// `locks/call_argument_access.verdicts.lock` (verdict, complete diagnostic vector, source
+/// and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("call_argument_access.qcore", CONTRACTS)]);
+    let session = verdict_lock::replay_suite(
+        "call_argument_access",
+        "w",
+        "call_argument_access",
+        &contracts_sha,
+        &[
+            (
+                "the_brief_duplicate_of_an_element_certifies",
+                the_brief_duplicate_of_an_element_certifies as fn(),
+            ),
+            (
+                "a_scalar_member_of_a_caller_record_certifies",
+                a_scalar_member_of_a_caller_record_certifies as fn(),
+            ),
+            (
+                "reads_through_a_live_identity_certify",
+                reads_through_a_live_identity_certify as fn(),
+            ),
+            (
+                "an_existing_bound_read_keeps_its_own_answer",
+                an_existing_bound_read_keeps_its_own_answer as fn(),
+            ),
+            (
+                "a_pointer_read_through_a_linked_owner_refuses",
+                a_pointer_read_through_a_linked_owner_refuses as fn(),
+            ),
+            ("a_tail_actual_certifies", a_tail_actual_certifies as fn()),
+            (
+                "a_sub_object_address_certifies",
+                a_sub_object_address_certifies as fn(),
+            ),
+            (
+                "a_type_size_times_a_member_certifies",
+                a_type_size_times_a_member_certifies as fn(),
+            ),
+            (
+                "a_guarded_nullable_base_certifies",
+                a_guarded_nullable_base_certifies as fn(),
+            ),
+            (
+                "a_read_after_release_is_accused",
+                a_read_after_release_is_accused as fn(),
+            ),
+            (
+                "a_member_address_after_release_is_accused",
+                a_member_address_after_release_is_accused as fn(),
+            ),
+            (
+                "an_unguarded_nullable_base_refuses",
+                an_unguarded_nullable_base_refuses as fn(),
+            ),
+            (
+                "a_releasing_position_keeps_the_refusal",
+                a_releasing_position_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_consuming_position_keeps_the_refusal",
+                a_consuming_position_keeps_the_refusal as fn(),
+            ),
+            (
+                "an_uncontracted_callee_keeps_the_refusal",
+                an_uncontracted_callee_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_chain_keeps_the_refusal",
+                a_chain_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_pointer_member_address_keeps_the_refusal",
+                a_pointer_member_address_keeps_the_refusal as fn(),
+            ),
+            (
+                "an_expression_size_is_not_folded",
+                an_expression_size_is_not_folded as fn(),
+            ),
+            (
+                "a_leak_the_call_does_not_touch_is_kept",
+                a_leak_the_call_does_not_touch_is_kept as fn(),
+            ),
+            (
+                "a_collection_filled_from_a_caller_array_certifies",
+                a_collection_filled_from_a_caller_array_certifies as fn(),
+            ),
+            (
+                "a_misnamed_destination_keeps_the_refusal",
+                a_misnamed_destination_keeps_the_refusal as fn(),
+            ),
+            (
+                "the_pre_existing_suffix_destination_hole_is_pinned",
+                the_pre_existing_suffix_destination_hole_is_pinned as fn(),
+            ),
+            (
+                "an_unsanctioned_out_slot_store_is_withdrawn_by_the_hand_on_rule",
+                an_unsanctioned_out_slot_store_is_withdrawn_by_the_hand_on_rule as fn(),
+            ),
+            (
+                "a_release_through_an_uncontracted_helper_is_withdrawn_by_the_hand_on_rule",
+                a_release_through_an_uncontracted_helper_is_withdrawn_by_the_hand_on_rule as fn(),
+            ),
+            (
+                "an_object_linked_into_a_returned_owner_is_withdrawn_by_the_hand_on_rule",
+                an_object_linked_into_a_returned_owner_is_withdrawn_by_the_hand_on_rule as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/call_argument_access.verdicts.lock"));
 }

@@ -24,6 +24,9 @@
 //! All contract positions use `__SIZE_TYPE__` (never plain `long` / `unsigned
 //! long`) for LLP64 Windows compatibility (`docs/development/windows-types.md`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -99,7 +102,19 @@ fn key(kind: &LegacyDiagnosticKind) -> String {
     }
 }
 
+/// Card FL-05: the analysis helper every case of this suite goes through; it
+/// reports each case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn outcome(body: &str) -> (&'static str, Vec<String>) {
+    let measured = outcome_unrecorded(body);
+    verdict_lock::record_running_case(
+        &format!("{DECLARATIONS}\n{body}"),
+        measured.0,
+        measured.1.clone(),
+    );
+    measured
+}
+
+fn outcome_unrecorded(body: &str) -> (&'static str, Vec<String>) {
     let source = format!("{DECLARATIONS}\n{body}");
     let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -363,4 +378,52 @@ fn pointer_cast_negative_controls_refuse() {
     ] {
         assert_not_safe(label, body);
     }
+}
+
+/// Card FL-05: every case above, replayed through `outcome` and pinned by
+/// `locks/fl_05_typed_actual_cast_sizeof.verdicts.lock` (verdict, complete diagnostic vector, source
+/// and contract digests). The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        (
+            "descriptor_generic.qv",
+            include_str!("fixtures/contracts/descriptor_generic.qv"),
+        ),
+        (
+            "derived_result_generic.qv",
+            include_str!("fixtures/contracts/derived_result_generic.qv"),
+        ),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "fl_05_typed_actual_cast_sizeof",
+        "w",
+        "descriptor_generic+derived_result_generic",
+        &contracts_sha,
+        &[
+            (
+                "unevaluated_sizeof_actuals_are_admitted",
+                unevaluated_sizeof_actuals_are_admitted as fn(),
+            ),
+            (
+                "unevaluated_sizeof_negative_controls_refuse",
+                unevaluated_sizeof_negative_controls_refuse as fn(),
+            ),
+            (
+                "identity_preserving_pointer_casts_in_typed_actuals_are_admitted",
+                identity_preserving_pointer_casts_in_typed_actuals_are_admitted as fn(),
+            ),
+            (
+                "pointer_cast_negative_controls_refuse",
+                pointer_cast_negative_controls_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/fl_05_typed_actual_cast_sizeof.verdicts.lock"
+    ));
 }

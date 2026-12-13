@@ -1,0 +1,165 @@
+{
+  "cases": {
+    "a_borrowed_only_helper_was_already_safe#01": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "903bcf70716208696c0842110bf20b7359f926fae6ac4c8bd41c5f4f9542d6ca",
+      "verdict": "Safe"
+    },
+    "a_borrowed_only_helper_was_already_safe#02": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "54c78784de9cb5d32dd8fabf26ef7c5d2907664d88bd68116be2cd74e53e0353",
+      "verdict": "Safe"
+    },
+    "a_borrowed_only_helper_was_already_safe#03": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4eda14ace070953bf05bdadc6441ef74822bdb747bde0917e6967e4dbe50c5ac",
+      "verdict": "Safe"
+    },
+    "a_releasing_helper_on_a_borrowed_container_names_the_registry#01": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `c_list_destroy`: the registry holder `& c - > waiters` is not one this body names (callback-registry-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9e38cdc0b21b12fadcb672f6893f5b5064ab141cbc41108b89ea1d84ffdeb552",
+      "verdict": "Unknown"
+    },
+    "a_releasing_helper_on_a_borrowed_container_names_the_registry#02": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `c_list_clear`: the registry holder `& c - > in . on_new` is not one this body names (callback-registry-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b98f15647ecb0effb58218601816be9030c78d43a2c395fbd04e3a95103ca38",
+      "verdict": "Unknown"
+    },
+    "a_releasing_helper_on_a_borrowed_container_names_the_registry#03": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `c_list_destroy`: the registry holder `& k - > conf . in . on_new` is not one this body names (callback-registry-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2eb92741acca6a5f55dd6b9d3723e1d498e8b63d5c92438d38e4a26e63fc2cb5",
+      "verdict": "Unknown"
+    },
+    "a_retention_in_the_callers_container_stays_undecided#01": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `el_method_add` retains `f` in `& c - > in . on_new`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e48bbee72e0a910cba79376218827ff8ffc59387231b7e78da191357bcd7c60b",
+      "verdict": "Unknown"
+    },
+    "a_retention_in_the_callers_container_stays_undecided#02": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `el_method_add` retains `f` in `& c - > in . on_new`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "66562a68718fed6910b80f1cb2af987824c903a9352e97bd1c541f06c89b65d7",
+      "verdict": "Unknown"
+    },
+    "a_retention_in_the_callers_container_stays_undecided#03": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `el_method_add` retains `f` in `& k - > conf . in . on_new`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f30fdc8e564b725d5c140d8ca6d9f6417f9bbfd6afc8d4de2be87906b14dfe18",
+      "verdict": "Unknown"
+    },
+    "an_added_element_never_passes_to_a_borrowed_container#01": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "call to `c_list_add`: the registry holder `& c - > waiters` is not one this body names (callback-registry-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eb0bb1f74df9162a47a463daf323f8682cae6e1a3dab7f1dea612998cf4fe836",
+      "verdict": "Unknown"
+    },
+    "outside_the_rule_the_gate_or_another_route_decides#01": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection",
+        "unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5c25f69ecb4fc37c56589715551f4fa2e0eb5e0b6c328b145760bd3917421ae3",
+      "verdict": "Unknown"
+    },
+    "outside_the_rule_the_gate_or_another_route_decides#02": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "652d1a3ef29458ed868422f1f80fb55a4fb7e3e2a2a485a5d259ae95b9c85e63",
+      "verdict": "Safe"
+    },
+    "outside_the_rule_the_gate_or_another_route_decides#03": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d231031ab11ebd054b4bd0e9da1f4b5af2719900d212f2322ebb96b901eb0ca6",
+      "verdict": "Unknown"
+    },
+    "outside_the_rule_the_gate_or_another_route_decides#04": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "release of `&c->in.on_new`, an address inside the formal `c` (member-address-release-through-formal)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "136e2dff8b0720dbd3ec292cda3122b8326d80814acb6e5175f8dc2487677427",
+      "verdict": "Unknown"
+    },
+    "outside_the_rule_the_gate_or_another_route_decides#05": {
+      "contracts": "callbacks+embedded_list",
+      "contracts_sha256": "ef0cb083adfecfebe604c80ee704cea013a7df9632c786e86f6a45d52684ec64",
+      "diagnostics": [
+        "UnknownAlias { variable: \"e\" }",
+        "nullable resource `e` used by a non-null contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a50ee080174aace64d0833bc6892fb1722b7de934ac08bbc25b2e176a1516969",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "embedded_list_borrowed_container"
+}

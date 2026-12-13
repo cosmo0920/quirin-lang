@@ -303,6 +303,82 @@ impl VerdictLockSession {
     }
 }
 
+/// Card FL-05: a replay recorder for suites whose cases are spread over
+/// many `#[test]` functions that share one central analysis helper. The lock
+/// test installs a recording on its own thread, calls each test function in
+/// turn, and the central helper reports every analysed case through
+/// [`record_running_case`]; ids are `<test function>#<nn>` in call order.
+/// Outside a replay (every ordinary test thread) recording is a no-op.
+struct Recording {
+    session: VerdictLockSession,
+    entry: String,
+    contracts: String,
+    contracts_sha256: String,
+    test: String,
+    index: usize,
+}
+
+thread_local! {
+    static RECORDING: std::cell::RefCell<Option<Recording>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Report one analysed case to the replay running on this thread, if any.
+pub fn record_running_case(full_source: &str, verdict: &str, diagnostics: Vec<String>) {
+    RECORDING.with(|cell| {
+        if let Some(recording) = cell.borrow_mut().as_mut() {
+            recording.index += 1;
+            let id = format!("{}#{:02}", recording.test, recording.index);
+            let (entry, contracts, sha) = (
+                recording.entry.clone(),
+                recording.contracts.clone(),
+                recording.contracts_sha256.clone(),
+            );
+            recording
+                .session
+                .record(id, entry, contracts, sha, full_source, verdict, diagnostics);
+        }
+    });
+}
+
+/// Replay `tests` on this thread with a recording installed, and return the
+/// session holding every case their central helper reported.
+pub fn replay_suite(
+    suite: &str,
+    entry: &str,
+    contracts: &str,
+    contracts_sha256: &str,
+    tests: &[(&str, fn())],
+) -> VerdictLockSession {
+    RECORDING.with(|cell| {
+        *cell.borrow_mut() = Some(Recording {
+            session: VerdictLockSession::new(suite),
+            entry: entry.to_owned(),
+            contracts: contracts.to_owned(),
+            contracts_sha256: contracts_sha256.to_owned(),
+            test: String::new(),
+            index: 0,
+        });
+    });
+    for (name, test) in tests {
+        RECORDING.with(|cell| {
+            let mut borrowed = cell.borrow_mut();
+            let recording = borrowed
+                .as_mut()
+                .expect("the replay recording is installed");
+            recording.test = (*name).to_owned();
+            recording.index = 0;
+        });
+        test();
+    }
+    RECORDING.with(|cell| {
+        cell.borrow_mut()
+            .take()
+            .expect("the replay recording is installed")
+            .session
+    })
+}
+
 #[test]
 fn verdict_lock_helper_self_checks() {
     // 1. Canonical LF SHA-256 normalizes CRLF and CR to LF.
