@@ -153,7 +153,25 @@ behaviour. It is not made worse, but it is not fixed either. A chain
 
 ## 7. Gate
 
-Filled in after the scoped gate on the tip.
+The scoped gate ran on the tip `92e6e776f`. It plans `full` mode because the
+diff reaches `qcore-c-gateway`; it was not run with `--full` or `--landing`.
+Logs are under `private/gate-3/`, which is untracked.
+
+| Command | Exit | Counts |
+|---|---|---|
+| `env.sh python3 scripts/gate_scope.py --base 56f0bf31b --out private/gate-3`: submodules | 0 | 1 submodule |
+| fmt / clippy (`-D warnings`) | 0 / 0 | |
+| lean (`check_lean_audits.py`) | 0 | 653 audits |
+| python (`unittest discover -s scripts/tests`) | 0 | 922 tests, 0 skipped |
+| rust-suite (`run_test_binaries.py`) | 0 | 761 units, 11,077 passed, 0 failed, 25 ignored |
+| probes `reevaluation_probe`, `reevaluation_followup` | 0 / 0 | |
+| `env.sh python3 scripts/gate_slot.py lean -- python3 scripts/check_lean_audits.py` | 0 | 653 audits (`private/lean-audits.log`) |
+| Windows Clippy: `cargo clippy -p qcore-c-gateway --all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings` | 0 | `private/win-clippy-2.log` |
+| LLP64 scan over the changed test files | 0 | 0 counted |
+| `apply_amendments.py … --check`, `check_report_hygiene.py`, `gen_rule_docs.py` | 0 / 0 / 0 | |
+
+An earlier gate on `4ce516f51` (`private/gate-2/`) exited 1. The rust suite
+had 2 failures, attributed and fixed in §5. All its other steps passed.
 
 ## 8. Findings
 
