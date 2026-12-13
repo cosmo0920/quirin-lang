@@ -19,12 +19,17 @@
 //!
 //! ## Soundness boundary
 //!
-//! 1. **Positions.** Both admissions apply **only** at a declared `Borrowed`
-//!    parameter or a declared variadic data tail (`resource_variadic_data_tail`
-//!    / `resource_variadic_borrowed_tail`) of a callee whose contract or
-//!    validated summary is in force. Custody-taking positions (`Owned`,
-//!    `Consumed`, `Released`, `Out`, `Stored`, `Removed`), beyond-declaration
-//!    positions without a tail, and uncontracted callees stay refused.
+//! 1. **Positions.** `StatementIndex::argument` (rule 10k's typed actual
+//!    reading) reads an actual independently of the callee's declared
+//!    position, as a `Borrowed` reading, so it calls both decisions with
+//!    [`ActualPosition::Borrowed`]. The callee's declared
+//!    position is applied afterwards by the contract call the statement is
+//!    re-classified into: a peeled cast actual at a custody-taking position
+//!    (`Consumed`, `Released`) stays refused exactly as its uncast operand
+//!    does, and an uncontracted callee stays refused (controls in
+//!    `tests/fl_05_typed_actual_cast_sizeof.rs`). [`ActualPosition::Custody`]
+//!    exists for the decision vectors and the Lean theorem that a
+//!    custody position is never admitted by these decisions.
 //! 2. **Unevaluated `sizeof` operand (C11 6.5.3.4p2).** A `sizeof`
 //!    `UnaryExprOrTypeTraitExpr` whose operand Clang's
 //!    [`crate::cast_representation::query_operand`] classifies as
@@ -37,9 +42,10 @@
 //! 3. **Identity-preserving explicit pointer casts.** An explicit
 //!    `CStyleCastExpr` at a typed call actual whose conversion class in rule
 //!    12h's table ([`crate::cast_semantics::classify_node`]) is an
-//!    identity-preserving object-pointer conversion (`ByteView`, `TypedView`,
-//!    `PunnedView`, or `Qualifier`, with neither `volatile` nor `_Atomic` on
-//!    the result pointee) preserves the operand's custody identity
+//!    identity-preserving, non-punned object-pointer conversion (`ByteView`,
+//!    `TypedView`, or `Qualifier`; never `PunnedView`), with neither
+//!    `volatile` nor `_Atomic` on the result pointee and a positively
+//!    classified pointee ([`CastPointee`] other than `Other`), preserves the operand's custody identity
 //!    (`QCore.CastSemantics.view_preserves_identity`). Peeling it exposes the
 //!    operand to the existing typed actual reader (`&PATH`, interior offset,
 //!    decayed scalar array, or pointer-valued path read) with all existing

@@ -1772,9 +1772,11 @@ decided with no identity refusal; every other unknown binding keeps it.
     **Amendment (FL-05 / `W44-CALL-ARGUMENT-UNTYPED-ACTUAL`):** in (3)'s typed
     call-actual reader (`StatementIndex::argument`, pure decisions in
     `typed_actual_cast_sizeof.rs`, Lean `QCore.TypedActualCastSizeof`,
-    `AuditTypedActualCastSizeof.lean`), consulted only at a declared `Borrowed`
-    or variadic data-tail position (never a custody-taking position or an
-    uncontracted callee): (a) an unevaluated `sizeof` operand (C11 6.5.3.4p2,
+    `AuditTypedActualCastSizeof.lean`), which reads an actual as a `Borrowed`
+    reading whatever the callee declares; the declared position is applied
+    afterwards by the contract call the statement is re-classified into, so a
+    peeled cast at a `Consumed` or `Released` position, or at an uncontracted
+    callee, stays refused as its uncast operand does: (a) an unevaluated `sizeof` operand (C11 6.5.3.4p2,
     `cast_representation::query_operand` `Unevaluated`) reads nothing
     (`sizeof(*v)`, `sizeof(*p->f) * p->cnt`), while evaluated/VLA or refused
     operands stay refused and evaluated sibling sub-expressions keep their

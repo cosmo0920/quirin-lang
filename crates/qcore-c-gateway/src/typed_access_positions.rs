@@ -414,8 +414,9 @@ impl StatementIndex {
         let mut reader = self.reader(&never_bound).recording(decisions);
         // Card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL, amending rule 10k):
         // unevaluated `sizeof` operands (C11 6.5.3.4p2, `QueryOperand::Unevaluated`)
-        // read nothing in a typed call actual at a `Borrowed` / data-tail
-        // position; variably modified `sizeof` operands remain refused.
+        // read nothing (as rule 41 reads them); variably modified `sizeof`
+        // operands remain refused. A scalar that reads nothing is position
+        // independent; the decision is asked at this reading's `Borrowed`.
         reader.unevaluated_queries = crate::typed_actual_cast_sizeof::admit_unevaluated_sizeof(
             crate::typed_actual_cast_sizeof::UnevaluatedSizeofInput {
                 position: crate::typed_actual_cast_sizeof::ActualPosition::Borrowed,
@@ -425,8 +426,10 @@ impl StatementIndex {
         );
         // Rule 10n: an address `&PATH` is a pointer value, never a read.
         // Card FL-05: peel admitted explicit identity-preserving pointer casts
-        // (`ByteView`, `TypedView`, `PunnedView`, `Qualifier`, non-volatile,
-        // non-atomic) around a typed call actual.
+        // (`ByteView`, `TypedView`, `Qualifier`; never `PunnedView`;
+        // non-volatile, non-atomic; positive pointee) around a typed call
+        // actual. The callee's declared position is applied afterwards by the
+        // contract call the statement is re-classified into.
         let mut pointer_kind = crate::borrowed_actual_decay_cast::PointerActualKind::MemberRead;
         let peeled = crate::typed_actual_cast_sizeof::peel_pointer_actual(
             actual,

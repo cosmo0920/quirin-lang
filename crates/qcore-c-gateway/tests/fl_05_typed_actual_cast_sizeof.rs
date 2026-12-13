@@ -18,7 +18,7 @@
 //! 1. Unevaluated `sizeof` operands (`sizeof(*v)`, `sizeof(*errstack->errs) * errstack->cnt`)
 //!    in typed call actuals at `Borrowed` / variadic data-tail positions.
 //! 2. Explicit identity-preserving pointer casts (`ByteView`, `TypedView`,
-//!    `PunnedView`, `Qualifier`, non-volatile, non-atomic) in typed call
+//!    `Qualifier`; never `PunnedView`; non-volatile, non-atomic) in typed call
 //!    actuals at `Borrowed` / variadic data-tail positions.
 //!
 //! All contract positions use `__SIZE_TYPE__` (never plain `long` / `unsigned
@@ -168,6 +168,20 @@ fn unevaluated_sizeof_actuals_are_admitted() {
             "sizeof(p->cnt) in statement",
             "int w(t_t *t, void *dst, const void *src) {\n d_copy(dst, src, sizeof(t->cnt));\n return 0;\n}",
         ),
+        // Discriminating rows: each is Unknown at base 56f0bf31b (the actual
+        // reaches the typed reader, which had no unevaluated-operand arm).
+        (
+            "sizeof(*p->f) * p->cnt beside a member actual, statement",
+            "int w(t_t *t, const void *src) {\n d_copy(t->data, src, sizeof(*t->next) * t->cnt);\n return 0;\n}",
+        ),
+        (
+            "sizeof(*p->f) * p->cnt beside a member actual, condition",
+            "int w(t_t *t, void *dst) {\n if (d_copy(dst, t->data, sizeof(*t->next) * t->cnt))\n  return 1;\n return 0;\n}",
+        ),
+        (
+            "sizeof(*p->f) * p->cnt, return comparison",
+            "int w(t_t *t, void *dst, const void *src) {\n return d_copy(dst, src, sizeof(*t->next) * t->cnt) != 0;\n}",
+        ),
         (
             "sizeof(*v) in condition",
             "int w(t_t *t, void *dst, const void *src) {\n if (d_copy(dst, src, sizeof(*t)) != 0)\n  return 1;\n return 0;\n}",
@@ -243,6 +257,19 @@ fn identity_preserving_pointer_casts_in_typed_actuals_are_admitted() {
             "int w(t_t *t) {\n if (d_len((const unsigned char *)t->name) > 0)\n  return 1;\n return 0;\n}",
         ),
         (
+            "tracked root borrowed behind a cast, then released",
+            "int w(void) {\n char *p = k_alloc(8);\n if (!p) return 0;\n d_len((const unsigned char *)p);\n k_free(p);\n return 0;\n}",
+        ),
+        // Discriminating rows: Unknown at base 56f0bf31b.
+        (
+            "return comparison, qualifier cast of pointer member",
+            "int w(t_t *t) {\n return d_len((const char *)t->name) > 0;\n}",
+        ),
+        (
+            "return arithmetic, qualifier cast of pointer member",
+            "int w(t_t *t) {\n return (int)d_len((const char *)t->name) + 1;\n}",
+        ),
+        (
             "nested identity-preserving casts",
             "int w(t_t *t) {\n d_len((const void *)(const unsigned char *)t->name);\n return 0;\n}",
         ),
@@ -288,6 +315,34 @@ fn pointer_cast_negative_controls_refuse() {
         (
             "uncontracted callee with cast actual refuses",
             "int w(t_t *t) {\n uncontracted_fn((const unsigned char *)t->name);\n return 0;\n}",
+        ),
+        (
+            "released tracked root read behind a cast is not Safe",
+            "int w(void) {\n char *p = k_alloc(8);\n if (!p) return 0;\n k_free(p);\n d_len((const unsigned char *)p);\n return 0;\n}",
+        ),
+        (
+            "tracked root consumed behind a cast then released is not Safe",
+            "int w(void) {\n char *p = k_alloc(8);\n if (!p) return 0;\n d_consume((void *)p);\n k_free(p);\n return 0;\n}",
+        ),
+        (
+            "tracked root borrowed behind a cast and never released is not Safe",
+            "int w(void) {\n char *p = k_alloc(8);\n if (!p) return 0;\n d_len((const void *)p);\n return 0;\n}",
+        ),
+        (
+            "released member read behind a cast is not Safe",
+            "int w(t_t *t) {\n k_free(t->name);\n d_len((const char *)t->name);\n return 0;\n}",
+        ),
+        (
+            "member of a released tracked root behind a cast in a return comparison is not Safe",
+            "int w(void) {\n t_t *p = k_alloc(sizeof(t_t));\n if (!p) return 0;\n k_free((void *)p);\n return d_len((const char *)p->name) > 0;\n}",
+        ),
+        (
+            "released member behind a cast in a release position stays refused",
+            "int w(t_t *t) {\n k_free((void *)t->name);\n return 0;\n}",
+        ),
+        (
+            "released tracked root in a cast inside a return expression is not Safe",
+            "int w(void) {\n char *p = k_alloc(8);\n if (!p) return 0;\n k_free(p);\n return 1 + (int)d_len((const char *)p);\n}",
         ),
     ] {
         assert_not_safe(label, body);
