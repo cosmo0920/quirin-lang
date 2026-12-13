@@ -189,4 +189,26 @@ checks the recorded runs; it does not rerun them.
 
 ## Gate
 
-See [gate.json](gate.json) and the table below.
+Scoped card gate on tip `74cd19b98` (implementation `74906760a`, base `bfdd25118`):
+`sh private/toolchain/env.sh python3 scripts/gate_scope.py --base bfdd25118 --out <worktree>/private/gate`,
+record [gate.json](gate.json). It exited 1 only because its Lean step raced a
+`check_lean_audits.py` run this card started at the same time in the same
+`proof/.lake` (missing `.olean` errors, no proof error). That step was rerun on
+its own on the same tree and passed.
+
+| Command / Step | Exit | Counts / Notes | Log / Receipt |
+|---|---|---|---|
+| `gate_scope.py` `submodules` | 0 | 1 submodule | `private/gate/submodules.log` |
+| `gate_scope.py` `fmt` | 0 | clean | `private/gate/fmt.log` |
+| `gate_scope.py` clippy (5 targets incl. `qcore-contract --test otel_encode_failure_witness`) | 0 | clean | `private/gate/clippy-*.log` |
+| `gate_scope.py` `lean` | 1 | concurrent-build race (see above), superseded by the rerun below | `private/gate/lean.log` |
+| `gate_scope.py` `python` | 0 | 922 tests, 0 skipped | `private/gate/python.log` |
+| `gate_scope.py` `rust-suite` | 0 | 14 units, 71 passed, 0 failed | `private/gate/rust-suite.log` |
+| `gate_slot.py lean -- python3 scripts/check_lean_audits.py` (rerun, alone) | 0 | 654 / 654 audits passed | `private/fq14-audits-2.log`, `private/fq14-lean-rerun.json` |
+| `gate_slot.py lean -- python3 scripts/gate_lean.py --audit AuditOtelEncodeFailureWitness.lean` | 0 | 10 theorems, standard axioms only | `private/fq14-lean-3.log` |
+| `gate_slot.py build -- cargo clippy --target x86_64-pc-windows-msvc -p qcore-contract --test otel_encode_failure_witness -- -D warnings` | 0 | clean | `private/fq14-winclippy.log` |
+| `run_witness.py` (six native runs) | 0 | 6 runs, all exit 0 | `private/fq14-witness/run-4/` |
+| LLP64 scan over changed `*tests*` paths | 0 | 0 counted, 0 found | stdout |
+| `gen_decision_vectors.py --check`, `gen_lean_roots.py --check` | 0 | 23 vector files; 733 modules | stdout |
+| `apply_amendments.py --check` | 0 | retires 1, registers 2 | stdout |
+| `check_report_hygiene.py` | 0 | clean | stdout |
