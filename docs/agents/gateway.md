@@ -6508,9 +6508,24 @@ own anchor here.
     its initializer list does not; a union key aliases the records it
     embeds). *Registrations:* every call of a declaration stating
     `resource_callback_member_registered(P, TAG.FIELD, F)` with `P` a
-    parameter (a setter) is a store of its `F` actual, and a constructor's
-    stated function default (`quant live #result: TAG.FIELD |-> f;`) a store
-    of `f` (`member_run_facts::declarations_unit`). *The run's set:* the
+    parameter (a setter) or `result` (a constructor's callback parameter,
+    `MemberValue::Callback`, card FBA-3 /
+    `CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE`) is a store of its `F`
+    actual, and a constructor's stated function default
+    (`quant live #result: TAG.FIELD |-> f;`) a store of `f`
+    (`callback_member_fold::declared_stores`,
+    `member_run_facts::declarations_unit`; `QCore.ConstructorCallbackRunStore`:
+    `a_callback_registration_emits_a_parameter_store`,
+    `an_absent_member_emits_no_store`,
+    `a_callback_registration_is_a_candidate`,
+    `an_open_constructor_call_keeps_the_member_open`,
+    `an_open_constructor_call_never_decides`,
+    `a_non_identity_registered_candidate_refuses`,
+    `a_null_only_constructor_call_invokes_nothing`,
+    `an_identity_registered_candidate_admits`,
+    `the_legacy_omission_decided_effectful_candidates_as_identity`,
+    `constructor_registration_vectors_hold` =
+    `CONSTRUCTOR_REGISTRATION_VECTORS`). *The run's set:* the
     pinned route's pre-pass (`qcore_audit::member_prepass`) preprocesses
     every unit of the production compile database with its own command,
     reads every C unit naming a token of an invoked member's closure graph

@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FBA-3",
+ "base": "56f0bf31b",
+ "measured_tip": "0e5771b98",
+ "profiles": [],
+ "increment_paragraph": "**FBA-3 / CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE** (gateway rule 12n amended in place; no contract, provider, schema or vocabulary change; Lean `QCore.ConstructorCallbackRunStore` beside `QCore.AppRkCallbacks`; [report](../../reports/fba-3-constructor-registration-store/README.md)). `qcore_audit::callback_member_fold::declared_stores` turned a setter's registration and a constructor's stated function default into stores of the run's member closure, but not a constructor's registration of its callback parameter into its result's member (`resource_callback_member_registered(result, TAG.FIELD, cb)`, `MemberValue::Callback`), so with run facts installed and the constructor's body outside the run an effectful candidate registered through the constructor read Safe over an empty closed set. It now emits `DeclaredStore::Parameter` (the constructor, the callback's position) for each such registration, so every call's actual there joins the run's closure: effectful, uncontracted and premise-carrying candidates refuse, an open actual opens the member, identity and null-only calls stay Safe (q_op_new / q_op_destroy harness, four negative and two positive controls; ten audited theorems bound by `CONSTRUCTOR_REGISTRATION_VECTORS`). Stricter only; no pinned verdict moved in the scoped gate. The one shipped instance, librdkafka's `rd_kafka_op_new_cb`, already stores `cb` in its own body, which every measured Fluent Bit run reads. Retires CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONSTRUCTOR-PARAMETER-REGISTRATION-RUN-STORE",
+   "operation": "retire",
+   "why": "DISCHARGED by FBA-3 (base 56f0bf31b, tip 0e5771b98): callback_member_fold::declared_stores emits DeclaredStore::Parameter { member, function: constructor, index: cb } for every MemberValue::Callback (resource_callback_member_registered(result, TAG.FIELD, cb)), so the run's member closure reads every call's actual at the constructor's callback parameter (rule 12n amended). The source report's q_op_new / q_op_destroy harness under run facts built by declared_stores now reads the registered candidate: effectful q_frees (callback-effectful), premise-carrying q_put and uncontracted q_opaque (callback-uncontracted) and an open actual (callback-member-open) are Unknown; identity q_put_any and a null actual stay Safe (callback_member_fold tests a_constructor_callback_registration_is_a_declared_store, a_constructor_callback_registration_joins_the_run_closure). Lean QCore.ConstructorCallbackRunStore (ten audited theorems, including the_legacy_omission_decided_effectful_candidates_as_identity and constructor_registration_vectors_hold bound to CONSTRUCTOR_REGISTRATION_VECTORS).",
+   "source": "docs/reports/fba-3-constructor-registration-store/README.md"
+  }
+ ]
+}

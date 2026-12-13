@@ -700,6 +700,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fba-2-callback-obligation-premise](fba-2-callback-obligation-premise/README.md) | FBA-2: CALLBACK-CANDIDATE-OBLIGATION-PREMISE |
 
+| [fba-3-constructor-registration-store](fba-3-constructor-registration-store/README.md) | FBA-3: a constructor's callback-parameter registration is a run store |
+
 | [flb-sds-realloc-contracts](flb-sds-realloc-contracts/README.md) | FLB-SDS-REALLOC-CONTRACTS |
 
 | [fluent-bit-contracts-2026-09-05](archive/language-and-tooling/fluent-bit-contracts-2026-09-05/README.md) | QCore contracts against actual Fluent Bit source — 2026-09-05 |
