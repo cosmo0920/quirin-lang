@@ -307,4 +307,6 @@ Other commands:
 - `python3 scripts/apply_amendments.py
   docs/reports/fl-01-w48-bottom-up-residual-plan/integration-amendments.json
   --check`: exit 0.
-- PYTHON_RERUN
+- Python suite rerun after the records commit `d92d46f08`: `sh
+  private/toolchain/env.sh python3 -m unittest discover -s scripts/tests`.
+  Exit 0, 922 tests OK. Log: `private/python-rerun.log`.
