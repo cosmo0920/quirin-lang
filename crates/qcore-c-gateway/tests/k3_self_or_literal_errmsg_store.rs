@@ -19,9 +19,13 @@
 //!
 //! Every `Safe` here is `Safe` over the synthetic `q_*` fixture contracts and
 //! promotes nothing; every `Safe` certificate is rechecked by the harness.
+//! Every case's verdict, diagnostics and digests are also pinned by
+//! `locks/k3_self_or_literal_errmsg_store.verdicts.lock`.
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
 
@@ -30,14 +34,122 @@ use clang_gap::*;
 const S: &str = "struct pb_istream_s { const char *errmsg; void *state; char *buf; int n; };\n\
 typedef struct pb_istream_s pb_istream_t;\nint f(void);\n";
 
-/// `PB_SET_ERROR(stream, msg)` and `PB_RETURN_ERROR(stream, msg)`, expanded.
-fn set_error(msg: &str) -> String {
-    format!("(stream->errmsg = (stream)->errmsg ? (stream)->errmsg : ({msg}))")
-}
+/// `PB_SET_ERROR` and `PB_RETURN_ERROR`, expanded as nanopb's `pb.h` spells
+/// them: `(stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (msg))`.
+const ADMITTED_STORES: &[(&str, &str)] = &[
+    (
+        "set_error_statement",
+        "void subject(pb_istream_t *stream) { (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"io error\")); }",
+    ),
+    (
+        "self_or_literal_store",
+        "void subject(pb_istream_t *stream) { stream->errmsg = stream->errmsg ? stream->errmsg : \"x\"; }",
+    ),
+    (
+        "self_in_else_arm",
+        "void subject(pb_istream_t *stream) { stream->errmsg = stream->errmsg ? \"x\" : stream->errmsg; }",
+    ),
+    (
+        "self_or_null_void_place",
+        "void subject(pb_istream_t *stream) { stream->state = stream->state ? stream->state : 0; }",
+    ),
+];
 
-fn return_error(msg: &str) -> String {
-    format!("return {}, 0;", set_error(msg))
-}
+const ADMITTED_RETURNS: &[(&str, &str)] = &[
+    (
+        "return_error_int",
+        "int subject(pb_istream_t *stream) { return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"io error\")), 0; }",
+    ),
+    (
+        "return_error_bool",
+        "_Bool subject(pb_istream_t *stream) { return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"io error\")), 0; }",
+    ),
+    (
+        "return_error_guarded",
+        "_Bool subject(pb_istream_t *stream, int n) { if (stream->n < n) return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"end-of-stream\")), 0; stream->n -= n; return 1; }",
+    ),
+    (
+        "return_string_store_negative_constant",
+        "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), -1; }",
+    ),
+];
+
+/// A value that may add a reference: `Unknown`, the statement's refusal.
+const REFUSED_STORES: &[(&str, &str)] = &[
+    (
+        "formal_pointer_other_arm",
+        "void subject(pb_istream_t *stream, char *b) { stream->buf = stream->buf ? stream->buf : b; }",
+    ),
+    (
+        "another_objects_value_in_own_arm",
+        "void subject(pb_istream_t *stream, pb_istream_t *t) { stream->buf = stream->buf ? t->buf : \"x\"; }",
+    ),
+    (
+        "condition_not_the_place",
+        "void subject(pb_istream_t *stream, int n) { stream->buf = n ? stream->buf : \"x\"; }",
+    ),
+    (
+        "both_arms_own",
+        "void subject(pb_istream_t *stream) { stream->buf = stream->buf ? stream->buf : stream->buf; }",
+    ),
+];
+
+/// Another return shape: `Unknown`, the return's refusal.
+const REFUSED_RETURNS: &[(&str, &str)] = &[
+    (
+        "pointer_result",
+        "void *subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), (void *) 0; }",
+    ),
+    (
+        "non_constant_value",
+        "int subject(pb_istream_t *stream, int n) { return (stream->errmsg = \"x\"), n; }",
+    ),
+    (
+        "refused_store",
+        "int subject(pb_istream_t *stream, pb_istream_t *t) { return (stream->buf = t->buf), 0; }",
+    ),
+    (
+        "two_stores",
+        "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), (stream->buf = 0), 0; }",
+    ),
+];
+
+/// A tracked or released owner: never `Safe`.
+const NEVER_SAFE: &[(&str, &str)] = &[
+    (
+        "tracked_owner_store",
+        "void subject(void) { pb_istream_t *o = q_alloc(); o->buf = o->buf ? o->buf : \"x\"; q_free(o); }",
+    ),
+    (
+        "released_local_owner_return",
+        "int subject(void) { pb_istream_t *stream = q_alloc(); q_free(stream); return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"x\")), 0; }",
+    ),
+    (
+        "released_formal_owner_return",
+        "int subject(pb_istream_t *stream) { q_free(stream); return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"x\")), 0; }",
+    ),
+    (
+        "release_through_kept_value",
+        "void subject(pb_istream_t *stream) { stream->buf = stream->buf ? stream->buf : \"x\"; q_free(stream->buf); }",
+    ),
+];
+
+/// A statement and its comma form, decided alike.
+const STATEMENT_AND_COMMA: &[(&str, &str, &str)] = &[
+    (
+        "retained_formal",
+        "int subject(pb_istream_t *stream, char *b) { stream->buf = b; return 0; }",
+        "int subject(pb_istream_t *stream, char *b) { return (stream->buf = b), 0; }",
+    ),
+    (
+        "string_store",
+        "int subject(pb_istream_t *stream) { stream->errmsg = \"x\"; return 0; }",
+        "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), 0; }",
+    ),
+];
+
+const SUMMARY: &str = "int fail(pb_istream_t *stream) { return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"x\")), 0; }\n\
+int subject(pb_istream_t *stream) { return fail(stream); }";
 
 fn gs(source: &str) -> G {
     g(&format!("{S}{source}"))
@@ -56,14 +168,9 @@ fn the_self_or_literal_store_is_admitted() {
     if !clang_available() {
         return;
     }
-    for body in [
-        format!("void subject(pb_istream_t *stream) {{ {}; }}", set_error("\"io error\"")),
-        "void subject(pb_istream_t *stream) { stream->errmsg = stream->errmsg ? stream->errmsg : \"x\"; }".to_owned(),
-        "void subject(pb_istream_t *stream) { stream->errmsg = stream->errmsg ? \"x\" : stream->errmsg; }".to_owned(),
-        "void subject(pb_istream_t *stream) { stream->state = stream->state ? stream->state : 0; }".to_owned(),
-    ] {
-        let run = gs(&body);
-        assert!(run.safe(), "{body}: {run:?}");
+    for (id, body) in ADMITTED_STORES {
+        let run = gs(body);
+        assert!(run.safe(), "{id}: {run:?}");
     }
 }
 
@@ -72,26 +179,28 @@ fn the_return_comma_is_the_store_then_the_constant() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // nanopb's `PB_RETURN_ERROR` in an `int` and a `_Bool` function.
-        format!(
-            "int subject(pb_istream_t *stream) {{ {} }}",
-            return_error("\"io error\"")
-        ),
-        format!(
-            "_Bool subject(pb_istream_t *stream) {{ {} }}",
-            return_error("\"io error\"")
-        ),
-        // Guarded, as nanopb's readers use it.
-        format!(
-            "_Bool subject(pb_istream_t *stream, int n) {{ if (stream->n < n) {} stream->n -= n; return 1; }}",
-            return_error("\"end-of-stream\"")
-        ),
-        // Any rule-10v store and any integer constant.
-        "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), -1; }".to_owned(),
-    ] {
-        let run = gs(&body);
-        assert!(run.safe(), "{body}: {run:?}");
+    for (id, body) in ADMITTED_RETURNS {
+        let run = gs(body);
+        assert!(run.safe(), "{id}: {run:?}");
+    }
+}
+
+/// The return is the statement then `return K;`: a store the statement
+/// lowering decides is decided alike in the comma (rule 70's retention of a
+/// formal into a formal's member, `Safe` as a statement, is `Safe` here too).
+#[test]
+fn the_comma_store_is_decided_as_its_statement() {
+    if !clang_available() {
+        return;
+    }
+    for (id, statement, comma) in STATEMENT_AND_COMMA {
+        let (statement, comma) = (gs(statement), gs(comma));
+        assert_eq!(
+            statement.safe(),
+            comma.safe(),
+            "{id}: {statement:?} {comma:?}"
+        );
+        assert!(comma.safe(), "{id}: {comma:?}");
     }
 }
 
@@ -104,19 +213,10 @@ fn a_value_that_may_add_a_reference_keeps_the_refusal() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // A formal's pointer in the other arm (example C).
-        "void subject(pb_istream_t *stream, char *b) { stream->buf = stream->buf ? stream->buf : b; }",
-        // Another object's value in the own arm.
-        "void subject(pb_istream_t *stream, pb_istream_t *t) { stream->buf = stream->buf ? t->buf : \"x\"; }",
-        // A condition that is not the place.
-        "void subject(pb_istream_t *stream, int n) { stream->buf = n ? stream->buf : \"x\"; }",
-        // Both arms the place's own value is no form of this card.
-        "void subject(pb_istream_t *stream) { stream->buf = stream->buf ? stream->buf : stream->buf; }",
-    ] {
+    for (id, body) in REFUSED_STORES {
         let run = gs(body);
-        assert!(run.unknown(), "{body}: {run:?}");
-        assert!(run.refused(IND), "{body}: {run:?}");
+        assert!(run.unknown(), "{id}: {run:?}");
+        assert!(run.refused(IND), "{id}: {run:?}");
     }
 }
 
@@ -125,47 +225,10 @@ fn another_return_comma_keeps_the_refusal() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // A pointer result: the constant is no longer scalar custody-free.
-        "void *subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), (void *) 0; }"
-            .to_owned(),
-        // A value that is not a constant.
-        "int subject(pb_istream_t *stream, int n) { return (stream->errmsg = \"x\"), n; }"
-            .to_owned(),
-        // A store the statement lowering refuses: another object's pointer.
-        "int subject(pb_istream_t *stream, pb_istream_t *t) { return (stream->buf = t->buf), 0; }"
-            .to_owned(),
-        // Two stores.
-        "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), (stream->buf = 0), 0; }"
-            .to_owned(),
-    ] {
-        let run = gs(&body);
-        assert!(run.unknown(), "{body}: {run:?}");
-        assert!(run.refused(RETURN), "{body}: {run:?}");
-    }
-}
-
-/// The return is the statement then `return K;`: a store the statement
-/// lowering decides is decided alike in the comma (rule 70's retention of a
-/// formal into a formal's member, `Safe` as a statement, is `Safe` here too).
-#[test]
-fn the_comma_store_is_decided_as_its_statement() {
-    if !clang_available() {
-        return;
-    }
-    for (statement, comma) in [
-        (
-            "int subject(pb_istream_t *stream, char *b) { stream->buf = b; return 0; }",
-            "int subject(pb_istream_t *stream, char *b) { return (stream->buf = b), 0; }",
-        ),
-        (
-            "int subject(pb_istream_t *stream) { stream->errmsg = \"x\"; return 0; }",
-            "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), 0; }",
-        ),
-    ] {
-        let (statement, comma) = (gs(statement), gs(comma));
-        assert_eq!(statement.safe(), comma.safe(), "{statement:?} {comma:?}");
-        assert!(comma.safe(), "{comma:?}");
+    for (id, body) in REFUSED_RETURNS {
+        let run = gs(body);
+        assert!(run.unknown(), "{id}: {run:?}");
+        assert!(run.refused(RETURN), "{id}: {run:?}");
     }
 }
 
@@ -174,25 +237,9 @@ fn a_tracked_or_released_owner_is_never_safe() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // A tracked owner may own its member.
-        "void subject(void) { pb_istream_t *o = q_alloc(); o->buf = o->buf ? o->buf : \"x\"; q_free(o); }"
-            .to_owned(),
-        format!(
-            "int subject(void) {{ pb_istream_t *stream = q_alloc(); q_free(stream); {} }}",
-            return_error("\"x\"")
-        ),
-        // The owner released before the store.
-        format!(
-            "int subject(pb_istream_t *stream) {{ q_free(stream); {} }}",
-            return_error("\"x\"")
-        ),
-        // A release through the kept value after the store.
-        "void subject(pb_istream_t *stream) { stream->buf = stream->buf ? stream->buf : \"x\"; q_free(stream->buf); }"
-            .to_owned(),
-    ] {
-        let run = gs(&body);
-        assert!(!run.safe(), "{body}: {run:?}");
+    for (id, body) in NEVER_SAFE {
+        let run = gs(body);
+        assert!(!run.safe(), "{id}: {run:?}");
     }
 }
 
@@ -201,13 +248,62 @@ fn a_body_with_the_store_publishes_no_summary() {
     if !clang_available() {
         return;
     }
-    let source = format!(
-        "int fail(pb_istream_t *stream) {{ {} }}\n\
-         int subject(pb_istream_t *stream) {{ return fail(stream); }}",
-        return_error("\"x\"")
-    );
-    let callee = gs_function(&source, "fail");
+    let callee = gs_function(SUMMARY, "fail");
     assert!(callee.safe(), "{callee:?}");
-    let caller = gs_function(&source, "subject");
+    let caller = gs_function(SUMMARY, "subject");
     assert!(!caller.safe(), "{caller:?}");
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let sources_map = contract_sources();
+    let source_pairs: Vec<(&str, &str)> = sources_map
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&source_pairs);
+    let mut session = verdict_lock::VerdictLockSession::new("k3_self_or_literal_errmsg_store");
+    let mut record_case = |id: &str, entry: &str, source: &str| {
+        let full_source = format!("{DECLARATIONS}\n{S}{source}\n");
+        let run = gs_function(source, entry);
+        let verdict = match run.status {
+            qcore_c_gateway::legacy_c::AnalysisStatus::Safe => "Safe",
+            qcore_c_gateway::legacy_c::AnalysisStatus::Unsafe => "Unsafe",
+            qcore_c_gateway::legacy_c::AnalysisStatus::Unknown => "Unknown",
+            qcore_c_gateway::legacy_c::AnalysisStatus::Pending => "Pending",
+        };
+        session.record(
+            id,
+            entry,
+            "clang_gap",
+            &contracts_sha,
+            &full_source,
+            verdict,
+            run.diagnostics,
+        );
+    };
+    for table in [
+        ADMITTED_STORES,
+        ADMITTED_RETURNS,
+        REFUSED_STORES,
+        REFUSED_RETURNS,
+        NEVER_SAFE,
+    ] {
+        for (id, body) in table {
+            record_case(id, "subject", body);
+        }
+    }
+    for (id, statement, comma) in STATEMENT_AND_COMMA {
+        record_case(&format!("{id}_statement"), "subject", statement);
+        record_case(&format!("{id}_comma"), "subject", comma);
+    }
+    record_case("summary_callee", "fail", SUMMARY);
+    record_case("summary_caller", "subject", SUMMARY);
+    assert_eq!(session.len(), 26);
+    session.verify_or_emit(include_str!(
+        "locks/k3_self_or_literal_errmsg_store.verdicts.lock"
+    ));
 }

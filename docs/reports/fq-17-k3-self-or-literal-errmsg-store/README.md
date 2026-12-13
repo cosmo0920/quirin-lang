@@ -86,7 +86,9 @@ everything else in it is a behaviour-preserving extraction.
 - `docs/agents/rules/10v.md`. Generated: `docs/agents/gateway.md` and
   `docs/agents/README.md`.
 - Tests:
-  - `tests/k3_self_or_literal_errmsg_store.rs` (new, 7 tests),
+  - `tests/k3_self_or_literal_errmsg_store.rs` (new, 8 tests) and its
+    verdict lock `tests/locks/k3_self_or_literal_errmsg_store.verdicts.lock`
+    (26 cases, 13 Safe / 13 Unknown, synced with `--rule 10v`),
     `tests/unit/pointer_store_self_or_neutral.rs` (new, 3 tests) and
     `tests/unit/legacy_store_comma_return.rs` (new, 3 tests).
   - The new class code was added to the exhaustive class lists in
@@ -189,6 +191,7 @@ no project axiom.
 | `another_return_comma_keeps_the_refusal` | negative | pointer result, non-constant value, refused store, two stores: `Unknown`, RET refusal |
 | `a_tracked_or_released_owner_is_never_safe` | adversarial | tracked owner, released owner (statement and return), release through the kept value |
 | `a_body_with_the_store_publishes_no_summary` | summary gate | callee `Safe`, its caller not |
+| `verdict_lock_matches` | lock | every case above, verdict and diagnostics pinned |
 
 ## 4. Measured movement (unit reproduction)
 
