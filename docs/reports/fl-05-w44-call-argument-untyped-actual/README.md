@@ -198,4 +198,29 @@ Released; `uncontracted_fn`):
 
 ## Gate
 
-GATE_TABLE
+Scoped gate `scripts/gate_scope.py --base 56f0bf31b` at `66162810c` (log
+`private/gate-66162810c/`, `gate.json`), run through `private/toolchain/env.sh`:
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules | 0 | 1 submodule |
+| fmt | 0 | |
+| clippy (Linux, all targets) | 0 | |
+| lean (`check_lean_audits.py`, whole: a proof root changed) | 0 | 653 audits |
+| python (`unittest discover -s scripts/tests`) | 1 | 922 tests, 1 failure (below) |
+| rust-suite | 0 | 761 units; 11,086 passed, 0 failed, 25 ignored |
+| probes (reevaluation probe, follow-up) | 0, 0 | |
+
+The one Python failure, `test_report_hygiene`'s stale-`INDEX.md` check, came
+from this report's directory sitting untracked in the worktree during the run.
+The report and the regenerated index were committed in `8198fa46f`, and the
+same command re-run there exits 0 (922 tests, OK;
+`private/python-rerun.log`). No code changed after `66162810c`.
+
+Other commands: Windows-target Clippy (`cargo clippy -p qcore-c-gateway
+--all-targets --target x86_64-pc-windows-msvc --keep-going -- -D warnings`)
+exit 0. The LLP64 fixture scan over the changed tests counted 0.
+`gateway_verdicts.py check --base 56f0bf31b` is OK (11 locks).
+`gen_decision_vectors.py --check` is OK (23 files). `gate_lean.py` for both
+modules and the audit exits 0, with 16 theorems at `propext` or no axioms.
+`apply_amendments.py --check` exits 0, and `check_report_hygiene.py` passes.
