@@ -77,4 +77,16 @@ by value), and lists its user-gated entries with the decision each needs.
 
 ## Landing gate
 
-See the [gate record](integration/gate.json).
+The records were committed first, so the full landing gate ran once on the
+final records tip: `scripts/gate_scope.py --base d861b75a6 --full --landing`
+through `private/toolchain/env.sh` on `6fb0d118e`. All 7 selected steps
+exit 0:
+
+- Rust: 760 units, 11,070 passed, 0 failed, 25 ignored.
+- fmt, Clippy and both reevaluation examples.
+- Python: 922 tests, with `QUIRIN_LANDING_GATE=1`.
+
+The Lean and provider gates were not selected (no `proof/` or `providers/`
+change); 652 Lean audits and 224 provider tests are carried from the full
+gate on `d861b75a6`. The [gate record](integration/gate.json) holds the
+figures.
