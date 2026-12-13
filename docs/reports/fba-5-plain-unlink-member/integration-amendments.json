@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "FBA-5-PLAIN-UNLINK-MEMBER",
+  "base": "56f0bf31b",
+  "measured_tip": "059568880",
+  "profiles": [],
+  "increment_paragraph": "**FBA-5-PLAIN-UNLINK-MEMBER** (Batch FB-A, base `56f0bf31b`, discharges `LERI-PLAIN-UNLINK-MEMBER`; gateway rules 10f(2) and 46 amended, Lean `QCore.ElementLinkPremises`; [report](../../reports/fba-5-plain-unlink-member/README.md)). Rule 10f(2)'s plain foreign unlink (`mk_list_del(&E->F)`) now keeps the entry actual's spelled member `F` via `link_member::unlink_link(is_destroyer, declared, spelled)` (element destroyers read only their declared `resource_unpublished(p, MEMBER)`, while plain unlinks read `entry_member`) and requires `link_member::admits(foreign, link)` in `apply_with` — the same exact-match check against every `container_of` binding member in `Foreign::members` that rule 46 applied only to element destroyers. A plain foreign unlink naming another member, an element bound through mixed members, or a plain unlink naming no member (`raw_del(p)`) refuses fail-closed (`while the call unlinks M` / `names no link member`) with zero accusations; no pinned verdict or existing test expectation moved. Added positive and negative controls in `crates/qcore-c-gateway/tests/link_member_premises.rs`, `PLAIN_UNLINK_VECTORS` unit tests in `legacy_link_member.rs`, and 6 audited Lean theorems in `QCore.ElementLinkPremises` / `AuditElementLinkPremises.lean` (`plain_unlink_only_refuses`, `an_admitted_plain_unlink_removes_the_element`, `a_plain_unlink_of_another_member_refuses_and_leaves_linked`, `a_plain_unlink_without_member_refuses`, `a_memberless_destroyer_ignores_spelled_member`, `plain_unlink_vectors_hold`).",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "LERI-PLAIN-UNLINK-MEMBER",
+      "operation": "retire",
+      "why": "DISCHARGED by FBA-5-PLAIN-UNLINK-MEMBER (gateway rules 10f(2) and 46): plain foreign unlinks (`mk_list_del(&E->F)`) now keep the entry's spelled link member (`unlink_link` / `entry_member`) and require `link_member::admits(foreign, link)` to match every `container_of` binding member in `Foreign::members`, refusing mismatched, mixed, or unspelled members fail-closed (and keeping element destroyers restricted to their declared `resource_unpublished(p, MEMBER)`). Bound to `PLAIN_UNLINK_VECTORS` and positive/negative fixtures in `crates/qcore-c-gateway/tests/link_member_premises.rs`, with Lean parity in `QCore.ElementLinkPremises` (`plain_unlink_only_refuses`, `an_admitted_plain_unlink_removes_the_element`, `a_plain_unlink_of_another_member_refuses_and_leaves_linked`, `a_plain_unlink_without_member_refuses`, `a_memberless_destroyer_ignores_spelled_member`, `plain_unlink_vectors_hold`, audited in `AuditElementLinkPremises.lean`).",
+      "source": "docs/reports/fba-5-plain-unlink-member/README.md"
+    }
+  ]
+}
